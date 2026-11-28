@@ -48,8 +48,10 @@ const P = (d) => `${ROOT}/${d}`;
   };
   const lim = await B.claudeDayLimitNow({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' });
   const panel = B.aiDayLimit({ claudeDailyUsd: 3 }, B.aiDayUsages(B.aiCarryKeys().map((day) => ({ day, mml: {}, acl: {}, mws: {} })), 'claude-opus-5-5'));
-  ok(lim.limit === 24 && lim.limit === panel.limit, `문지기 한도 ${lim.limit} = 소유자 화면 한도 ${panel.limit} (24불)`);
-  ok((await B.claudeOverDailyCap({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' })) === false, '오늘 8불 사용 < 24불 → 막지 않음(기본 3불이었다면 막혔을 것)');
+  //  5.29-07: 이 칸은 실제 시계(Date.now)를 쓴다 — 11-28 부터 이월이 없어 오늘 날짜에 따라 기대값이 다르다(2026-11-29 빌드에서 24 기대로 실패).
+  const _noCarry = Date.now() >= Date.parse('2026-11-28T00:00:00+09:00'), _exp = _noCarry ? 3 : 24;
+  ok(lim.limit === _exp && lim.limit === panel.limit, `문지기 한도 ${lim.limit} = 소유자 화면 한도 ${panel.limit} (${_exp}불)`);
+  ok((await B.claudeOverDailyCap({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' })) === _noCarry, _noCarry ? '오늘 8불 사용 > 3불(11-28 이후 이월 없음) → 막음' : '오늘 8불 사용 < 24불 → 막지 않음(기본 3불이었다면 막혔을 것)');
   global.fetch = () => Promise.reject(new Error('연막: 네트워크 없음'));
 
   console.log('[건10] 실번호 대소문자');

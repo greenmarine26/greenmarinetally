@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.29-06';
-const NOTE = '5.29-06 미르에게 왜 작업 안 해·중단 사유를 물으면 중단 보고가 없을 때 마지막 완료 시각으로 답하고, 미르 칸의 작업 중단 말이 시작으로 바뀌지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.29-07';
+const NOTE = '5.29-07 미르에게 언제 다시 작업이 시작됐는지 물으면 재개 보고가 없어도 호기별 완료 기록으로 멈춘 때와 다시 시작한 때를 답합니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

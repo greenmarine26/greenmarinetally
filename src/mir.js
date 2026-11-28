@@ -2726,6 +2726,32 @@ function _answerOneRawCore(query, ctx) {
         if (!_wk && _la && _n1 - _la < 12 * 3600000 && /(?:중단|멈춘|대기)\s*(?:사유|이유)|사유\s*(?:가|는|이)?\s*(?:뭐|무엇|알려)|무슨\s*사유/.test(q)) { _via('workStopNone'); return `${hasShip && ship ? ship + ' — ' : ''}앱에 중단 보고는 없어 사유를 몰라요. 마지막 완료 기록은 ${_lm === 'loading' ? '선적' : '양하'} ${_hm(_la)}(${_d1(_n1 - _la)} 전)이고, ${_wn ? '지금은 작업 시간(근무표 일하는 창) 밖이에요' : '이 배는 지금 터미널에 작업 중으로 잡혀 있지 않아요'}.`; }
       }
     }
+    //  ★ 5.29-07 «언제 다시 작업이 시작되었지?» — 다시 시작(재개)한 때. 종전엔 받는 갈래가 없어 답이 비거나 인사·도선 예보로 빠졌다(실측 2026-11-29 05:17 STMJ 2675E).
+    //    검수사 2026-11-29 05:25 «중단 보고 시작보고가 없었다 하더라도 작업한 내용은 알고 있을것입니다» — 재개 보고가 있으면 그 시각, 없으면 호기마다 완료 기록이 25분 넘게 끊겼다 다시 이어진 첫 완료를 재개로 본다.
+    if (v && resumeAskOf(q)) {
+      _via('resumeWhen');
+      const _n = c._now || Date.now();
+      const _eqM = q.match(/(\d{1,2})\s*호기/), _eqQ = _eqM ? `${Number(_eqM[1])}호기` : '';   // 감사 중 3 — «3호기 언제 다시 시작했어» 는 그 호기만
+      const _mdQ = /선적|적하|로딩/.test(q) ? 'loading' : /양하|하역|디스/.test(q) ? 'discharge' : '';
+      const r0 = workResumesOf(v, _n, 25 * MIN, { equip: _eqQ, mode: _mdQ });
+      const _dl = (t) => { const a = new Date(t), b = new Date(_n); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); const d = Math.round((b - a) / 86400000); return (d === 1 ? '어제 ' : d >= 2 ? `${new Date(t).getMonth() + 1}/${new Date(t).getDate()} ` : '') + _hm(t); };
+      const _dur = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
+      const head = (hasShip && ship ? ship + ' — ' : '') + (_eqQ ? _eqQ + ' ' : '') + (_mdQ === 'loading' ? '선적 ' : _mdQ === 'discharge' ? '양하 ' : '') + ((_eqQ || _mdQ) ? '— ' : '');
+      if (!r0.gaps.length) return r0.lastAt ? `${head}끊긴 데 없이 이어서 일했어요 — 완료 기록이 25분 넘게 끊긴 때가 없어요. 마지막 완료는 ${_dl(r0.lastAt)}이에요.` : `${head}완료 기록이 없어 다시 시작한 때를 몰라요 🐱`;
+      const grp = (gs) => gs.map((g) => `${g.equip ? g.equip + ' ' : ''}${_dl(g.resumeAt)}`).join(' · ');
+      const lastG = r0.gaps[r0.gaps.length - 1];
+      const sameLast = r0.gaps.filter((g) => Math.abs(g.resumeAt - lastG.resumeAt) <= 10 * MIN);
+      const stopTxt = sameLast.map((g) => `${g.equip ? g.equip + ' ' : ''}${_dl(g.stopAt)}`).join(' · ');
+      let out = `${head}마지막으로 다시 시작한 때는 ${grp(sameLast)}이에요. ${stopTxt}에 멈춰 ${_dur(lastG.resumeAt - lastG.stopAt)} 쉬었어요.`;
+      const older = r0.gaps.filter((g) => !sameLast.includes(g));
+      if (older.length) {
+        const bunches = []; for (const g of older) { const b = bunches.find((x) => Math.abs(x[0].resumeAt - g.resumeAt) <= 10 * MIN); if (b) b.push(g); else bunches.push([g]); }
+        out += ` 그 앞은 ` + bunches.slice(-3).reverse().map((b) => `${_dl(Math.min(...b.map((g) => g.stopAt)))} 멈춤 → ${_dl(Math.min(...b.map((g) => g.resumeAt)))} 재개(${_dur(Math.min(...b.map((g) => g.resumeAt)) - Math.min(...b.map((g) => g.stopAt)))})`).join(' · ') + '.';
+      }
+      if (r0.pausedNow) out += ` 지금은 ${_dl(r0.lastAt)} 뒤로 완료 기록이 없어요(${_dur(_n - r0.lastAt)}째).`;
+      out += r0.fromReport ? ' 재개 보고 시각을 썼어요.' : ' 중단·재개 보고는 없어 호기별 완료 기록으로 셌어요.';
+      return out;
+    }
     //  ★ 5.29-04 «작업이 멈춘 지 얼마나 됐지» — 멈춘 뒤 지난 시간. 종전엔 답이 없어 모델이 «얼마나 남았어»(잔여 대수)로 바꿨다(실측 2026-11-28 17:24 STMJ 2675E).
     //    중단 보고(말한 시각 saidAt 포함)가 있으면 그때부터, 없으면 마지막 완료 기록 시각으로 말한다(중단 보고가 없다는 것도 말한다).
     if (v && !/남았|남은|남아|남나|끝나|끝날|끝내|마칠|완료\s*예정/.test(q) && !/(?:바람|비|눈|소리|알림|화면|폰|앱|노래|음악|진동)\s*(?:이|가|은|는)?\s*(?:멈|그친|그쳤|중단)/.test(q) && /(?:멈춘|멈췄|멈춰|중단된|중단한|중단되|쉰|쉬기\s*시작한|작업\s*안\s*한)\s*(?:지|게|거|것)\s*(?:얼마|몇\s*(?:분|시간))|(?:멈춘|중단된|쉰)\s*지\s*(?:얼마|몇)|언제부터\s*(?:멈췄|멈춘|중단(?:됐|된|했)|쉬었|쉰|작업\s*안\s*했)/.test(q)) {   // 감사 중 4 — «멈춘 다음 얼마나 남았어»·«언제부터 쉬는 시간이야» 는 아니다
@@ -3443,7 +3469,7 @@ export function isWeakAnswer(q0, answer, trace) {
   if (via === 'workHint') return false;   // 4.89 감사 막음 2: 작업용 검색줄의 «"미르야" 하고 부르시면 …» 안내는 답이다(모델로 안 보낸다)
   if (via === 'thread') return false;   // 3.68: 대화 층이 직접 받은 말(응·아니·끝맺음·되물음) — 모델·miss 로 보내지 않는다
   if (via === 'coneRest') return false; // ConeOne 2.64-01: 콘앱 «N번 홀드 콘 몇 개 남았어» 는 완료 기록을 센 자료 답 — «몇개»·«콘이» 가 사전에 없어도 모델로 보내지 않는다(보내면 질문이 고쳐져 컨테이너 대수 답으로 덮인다)
-  if (via === 'fieldQA' || via === 'fieldSplit' || via === 'unknownShip' || via === 'noBay' || via === 'pauseAgo' || via === 'workReportHint' || via === 'workReport' || via === 'workStopNone') return false;   // 5.29-04   // 5.28-05: 없는 베이 답도 답이다   // 5.28: 없는 배 «자료 없음» 도 답이다   // 5.27: 현장 문답 원장·묶음 대수 답은 답이다(모델로 덮지 않는다)
+  if (via === 'fieldQA' || via === 'fieldSplit' || via === 'unknownShip' || via === 'noBay' || via === 'pauseAgo' || via === 'workReportHint' || via === 'workReport' || via === 'workStopNone' || via === 'resumeWhen') return false;   // 5.29-04   // 5.28-05: 없는 베이 답도 답이다   // 5.28: 없는 배 «자료 없음» 도 답이다   // 5.27: 현장 문답 원장·묶음 대수 답은 답이다(모델로 덮지 않는다)
   if (via === 'termDef' || via === 'featureHelp') return false;   // 4.35-02: 사전·원장이 낸 뜻풀이 · 기능 이름이 질문에 든 매뉴얼 답
   if (via === 'pastDay' || via === 'collecting' || via === 'shipAsk') return false;   // 4.17 (§7.8-③⑫⑧): 지난 날 완료 기록 · 자료 수집중 · 같은 거리 두 배 되묻기는 자료 답이다
   if (via === 'defer') return false;   // 4.38: 작업 중 사담 미루기는 답이다(모델로 안 보낸다)
@@ -4658,6 +4684,29 @@ const _WORK_ACT_RE = /(^|_)(start|pause|resume|done)$/;   // 4.06 감사: 카톡
 //  4.63-04 own = { inspector, equip } — «내 호기의 중단인가». 다른 호기가 계속 일하면 터미널 실적(src:'term')이 중단 뒤에도 찍혀
 //  종전엔 그것을 «재개»로 읽어 장비 고장 중단을 잊었다(검수사 2026-11-04 08:58 «장비고장으로 작업중단보고를 했는데 자꾸 해치커버를 열거냐고 물어보는데»
 //  — STSE 2685E: 2호기 고장 보고 22분 뒤에도 1호기 터미널 실적이 찍혀 재개로 읽힘). own 이 오면 내 완료(by·호기가 같은 것)만 재개로 본다.
+//  5.29-07 «언제 다시 시작했어» 물음 — 과거의 재개를 묻는 말. «언제 재개해?»(앞날)·«작업 시작 언제 해» 는 아니다.
+export function resumeAskOf(q) {
+  const t = String(q || '');
+  if (!/언제|몇\s*시|시각|시간|시점/.test(t)) return false;
+  if (!/재개|다시\s*(?:작업|일\s*(?:했|을|시작)|시작|돌아|돌았)|멈췄다가|중단\s*(?:됐|되었|했)다가|쉬었다가/.test(t)) return false;
+  //  감사 중 2 — 앞날(«언제 재개되나요»·«언제 다시 시작해요?»)은 아니다. 지난 일을 묻는 말(했·됐·되었·시작한·재개한)만 받는다.
+  if (!/했|됐|되었|었|았|시작한|재개한|재개된|시작된|돌아온/.test(t)) return false;
+  if (/남았|남은|끝날|끝나(?!고)|예정|하면|되면/.test(t)) return false;
+  return true;
+}
+//  5.29-07 호기별 끊김·재개 — 완료 기록(호기 칸)이 25분 넘게 끊겼다 이어진 곳. 재개 보고(work_status *resume)가 그 끊김 안에 있으면 그 시각을 재개로 쓴다. 지난 24시간.
+export function workResumesOf(v, now = Date.now(), gapMs = 25 * MIN, o = {}) {   // o.equip — 그 호기만 · o.mode — 양하/선적만
+  const byEq = new Map(); let lastAt = 0;
+  for (const m of (o.mode ? [o.mode] : ['discharge', 'loading'])) { const comp = v && v[m] && v[m].completed; if (!comp || typeof comp !== 'object') continue; for (const x of Object.values(comp)) { const at = x && Number(x.at); if (!at || at > now + 5 * MIN || now - at > 24 * 3600000) continue; const eq = String((x && x.equip) || ''); if (o.equip && eq !== o.equip) continue; if (!byEq.has(eq)) byEq.set(eq, []); byEq.get(eq).push(at); if (at > lastAt) lastAt = at; } }
+  //  감사 상 — 호기 칸 빈 완료는 어느 호기인지 몰라 끊김 판정에 넣지 않는다(빈 것끼리 떨어져 있어도 가짜 끊김). 호기 있는 기록이 하나도 없을 때만 배 단위로 본다.
+  if (byEq.has('') && byEq.size > 1) byEq.delete('');
+  const res = []; try { for (const [k, r] of Object.entries((v && v.reports) || {})) { if (!r || r.type !== 'work_status' || !/(^|_)resume$/.test(String(r.action || ''))) continue; const t = Number(r.saidAt) || Number(r.ts) || Number(k) || 0; if (t && now - t < 24 * 3600000) res.push({ t, equip: String(r.equip || '') }); } } catch (e) { console.warn('[미르] 재개 보고 읽기 실패:', e); }
+  const gaps = []; let fromReport = false;
+  for (const [eq, ts] of byEq) { ts.sort((a, b) => a - b); for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > gapMs) { const rp = res.filter((r) => (!r.equip || !eq || r.equip === eq) && r.t > ts[i - 1] && r.t <= ts[i]).sort((a, b) => b.t - a.t)[0]; if (rp) fromReport = true; gaps.push({ equip: eq, stopAt: ts[i - 1], resumeAt: rp ? rp.t : ts[i] }); } }
+  gaps.sort((a, b) => a.resumeAt - b.resumeAt || String(a.equip).localeCompare(String(b.equip), 'ko'));
+  let pausedNow = false; try { pausedNow = !!lastAt && now - lastAt > gapMs && !!isWorkingNow(v, now); } catch (e) { console.warn('[미르] 작업 중 판정 실패:', e); }
+  return { gaps, lastAt, pausedNow, fromReport };
+}
 export function workPauseOf(v, now = Date.now(), own = null, o = {}) {   // 5.29-04 재감사(3차): o.perEquip — 답 문구에서만 호기별(재개 안 한 호기의 중단)을 본다. 배 단위 판정(사담·화남·5180)은 종전 그대로
   const reps = v && v.reports;
   if (!reps || typeof reps !== 'object') return null;
