@@ -40,7 +40,7 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.31-01'   // 5.31-01 작업 보고 창 멈춤 수리 — MAMP 646N 2026-11-29 14:53 «선적중단 양하시작 보고시에 멈춤현상». 진행 표시(activeWork) 쓰기가 신호 끊김에 끝없이 기다리던 것을 8초 뒤 «신호 약함·연결되면 저장» 으로(firebase.fbSetAckOrQueue = _ackOrQueue 한 벌)
+export const APP_VERSION = 'TallyOne 5.31-02'   // 5.31-02 KKLC 2611N 2026-11-29 — ① 앱에서 올린 배 전체 리스트가 타항분(인천·광양·부산·필리핀 658대)까지 들어가던 것(19:04 «다른 터미널까지 읽어 들입니다» · 19:10 «앱스스로 평택것만 추출해서 읽어와야»), 수집기와 같은 기준(EDI 평택분)으로 올릴 때 거르고 읽어 올 때도 가린다(utils.listOtherPortDrops · dropOtherPortRecords — firebase._postVoyage·보관 항차 · ptkDischargeUnitsOf 콘앱 한 벌) ② ⚡ 지금 처리가 양하만 있는 배에서 선적 항차(2612S)를 처리시키던 것, 자료가 있는 방향마다 그 방향 항차를 보낸다
 // (앞 판) APP_VERSION 'TallyOne 5.31'   // 5.31 선적 순서 고르기 — 검수사 2026-11-29 11:10 «아무리 바꿔도 순서대로가 안됨»(NSFR 2623S 16번 데크) → «여러모드로 놓아주면 됩니다». 도착항 묶음(기본) ⇄ 로우 순서(같은 단은 로우대로), 호기별 기억
 // (앞 판) APP_VERSION 'TallyOne 5.30'   // 5.30 선적 베이모드 — 검수사 2026-11-29 09:58 «양하 베이모드에선 트윈시 다른곳을 찍으면 앞뒤둘다 보여주는데 선적에서 그기능이 안되는데 될수있게 해주세요». 선적 베이뷰에도 🎯 베이모드 — 컨을 누르면 작은 카드(트윈은 앞뒤 두 장), 홀드부터 열고 데크 먼저 막기·보류 위 얹힘은 양하만
 // (앞 판) APP_VERSION 'TallyOne 5.29-07'   // 5.29-07 미르 오답 수리(STMJ 2675E 05:17) — «언제 다시 작업이 시작되었지?» 가 빈 답·인사·도선 예보로 빠지던 것. 재개 보고가 없어도 호기별 완료 기록이 25분 넘게 끊겼다 이어진 첫 완료로 다시 시작한 때를 답한다
@@ -52,7 +52,7 @@ export const APP_VERSION = 'TallyOne 5.31-01'   // 5.31-01 작업 보고 창 멈
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.31-01 신호가 약할 때 작업 보고 창이 저장 중에서 멈추던 것을 고쳤습니다. 8초 안에 답이 없으면 신호 약함을 알리고 연결되면 저장합니다.'
+export const APP_NOTE = '5.31-02 배 전체 리스트를 올려도 앱이 평택분만 골라 읽습니다. 지금 처리 단추가 양하만 있는 배에서 선적 항차를 처리시키던 것도 고쳤습니다.'
 // (앞 판) APP_NOTE 5.31 선적 순서를 도착항 묶음과 로우 순서 중에서 고를 수 있습니다. 로우 순서는 같은 단을 도착항과 상관없이 로우대로 냅니다.
 // (앞 판) APP_NOTE 5.30 선적 베이뷰에도 베이모드가 생겼습니다. 베이 그림에서 컨을 누르면 작은 카드로 뜨고 트윈은 앞뒤 두 장이 함께 나옵니다.
 // (앞 판) APP_NOTE 5.29-07 미르에게 언제 다시 작업이 시작됐는지 물으면 재개 보고가 없어도 호기별 완료 기록으로 멈춘 때와 다시 시작한 때를 답합니다.
@@ -5637,6 +5637,66 @@ export function isOppositeDirRecord(r, mode) {
   return mode === 'discharge' ? polPtk : podPtk;  // 양하인데 POL만 평택 = 선적분, 반대도 같다
 }
 
+/** ★ 5.31-02 — 앱에서 직접 올린 리스트의 **타항분**(평택이 아닌 항구로 가는·오는 컨) — 뺄 컨번호 목록.
+ *  사건: KKLC 2611N 2026-11-29 19:04 검수사 «리스트를 첨부해서 넣었더니 다른 터미널까지 읽어 들입니다» —
+ *    배 전체 리스트(평택 170 · 인천 419 · 광양 152 · 부산 71 · 필리핀 16)를 올리자 828대가 그대로 들어갔다.
+ *    isOppositeDirRecord 는 «POL만 평택»처럼 반대 방향이 확정된 것만 뺐고, 둘 다 평택이 아닌 컨은 «근거 없음»으로 남겼다.
+ *  기준 — 수집기 자동등록과 같다(EDI 가 평택분이라고 한 컨이 평택분). 그 방향 항구 칸(양하 POD · 선적 POL)이
+ *    **적혀 있고 평택이 아닌** 컨을 빼되, 아래는 남긴다.
+ *    ① EDI 가 그 컨을 평택분으로 담았다(환적 — 리스트 POD 가 최종 목적지인 경우) ② 완료 기록이 있다 ③ 항구 칸이 비었다.
+ *  근거가 없으면 빼지 않는다 — 파일 안에 평택 항구가 하나도 없고 EDI 도 없으면(항구 칸이 다른 뜻일 수 있다) 통째로 남긴다.
+ *  @param cnMap 올린 리스트 {cn: rec}  @param mode 'discharge'|'loading'  @param ediMap sec.ediContainers  @param doneMap sec.completed */
+export function listOtherPortDrops(cnMap, mode, ediMap, doneMap) {
+  if (!cnMap || (mode !== 'discharge' && mode !== 'loading')) return [];
+  const portOf = (r) => String((mode === 'discharge' ? r?.pod : r?.pol) || '').trim();
+  const isPtkP = (p) => isPyeongtaekPort(p) || /평택/.test(p);   // 한글 항구명(«평택») 파일
+  const edi = ediMap || {};
+  //  EDI 컨을 컨번호로 찾는다 — 키가 자리표시(__SLOT_…)인 컨도 c.cn 으로(감사 하)
+  const ediByCn = new Map();
+  for (const [k, e] of Object.entries(edi)) { if (!e || typeof e !== 'object') continue; const cn = String(e.cn || k || '').trim().toUpperCase(); if (cn) ediByCn.set(cn, e); }
+  const ediOurs = (cn) => {
+    const e = ediByCn.get(String(cn).toUpperCase());
+    if (!e) return false;
+    if (e._mode === mode) return true;
+    return isPyeongtaekPort(mode === 'discharge' ? e.pod : e.pol);
+  };
+  const keys = Object.keys(cnMap);
+  const hasEdi = [...ediByCn.keys()].some((k) => /^[A-Z]{4}\d{7}$/.test(k));
+  const filePtk = keys.some((cn) => { const p = portOf(cnMap[cn]); return p && isPtkP(p); });
+  //  선적은 EDI 가 있을 때만 — 환적·재선적 행의 POL 이 원 출발항으로 적힌 리스트가 있다(감사 중). 양하는 파일에 평택이 섞였으면 그것이 근거다.
+  if (!hasEdi && (mode === 'loading' || !filePtk)) return [];
+  return keys.filter((cn) => {
+    const r = cnMap[cn];
+    if (!r || typeof r !== 'object') return false;
+    //  남기는 행 — 세관 목록(POD 칸이 «최종항»이다 · 4.20 «세관 최종항은 평택 판정에 쓰지 않는다») · 검수사가 POD 를 고른 행(pod_pick — 다시 고르기를 살린다)
+    if (r._customs || r.pod_pick) return false;
+    const p = portOf(r);
+    if (!p || isPtkP(p)) return false;
+    if (doneMap && doneMap[cn]) return false;
+    if (ediOurs(cn)) return false;
+    return true;
+  });
+}
+
+/** ★ 5.31-02 — **읽어 올 때** 타항분 리스트 행을 가린다(메모리만 — RTDB 는 그대로). 검수사 2026-11-29 «앱스스로 평택것만 추출해서 읽어와야 합니다».
+ *  들어오는 자리 두 곳(firebase._postVoyage 현재 항차 · 보관 항차 읽기)이 부른다 — 화면·미르·출력·수석 대시보드가 모두 이 결과를 받는다.
+ *  기준은 올리기와 같은 한 벌 listOtherPortDrops(EDI 평택분 · 완료 기록 · 항구 빈칸은 남김). 가린 수는 그 방향 `_otherPortHidden`, 가린 행은 `_otherPortRows`(보관 때 restoreStaleRawEdi 가 되돌림) · 홈 상세 «자료» 줄이 «타항 N 제외»로 밝힌다. */
+export function dropOtherPortRecords(voyage) {
+  if (!voyage || typeof voyage !== 'object') return voyage;
+  let out = voyage;
+  for (const m of ['discharge', 'loading']) {
+    const sec = out[m];
+    const recs = sec && sec.records;
+    if (!recs || typeof recs !== 'object') continue;
+    const drop = listOtherPortDrops(recs, m, sec.ediContainers, sec.completed);
+    if (!drop.length) continue;
+    const kept = { ...recs }, hid = {};
+    drop.forEach((cn) => { hid[cn] = recs[cn]; delete kept[cn]; });
+    out = { ...out, [m]: { ...sec, records: kept, _otherPortHidden: drop.length, _otherPortRows: hid } };   // 가린 행은 들고 있다가 보관할 때 restoreStaleRawEdi 가 되돌린다(감사 중 — 보관본에서 빠지지 않게)
+  }
+  return out;
+}
+
 /** 반대 방향 레코드를 걸러낸 컨번호 목록 — 카운트 모수·컨테이너 병합이 함께 쓴다. */
 export function ownDirCns(records, mode) {
   return Object.keys(records || {}).filter(cn => !isOppositeDirRecord(records[cn], mode));
@@ -9799,6 +9859,12 @@ export function restoreStaleRawEdi(voyage) {
     const raw = { ...(rest.raw || {}) }; if (st.edi) raw.edi = st.edi;
     out = { ...out, [mode]: { ...rest, raw } };
   }
+  for (const mode of ['discharge', 'loading']) {   // 5.31-02: 읽을 때 가린 타항 리스트 행도 되돌린다(보관본은 RTDB 그대로)
+    const sec = out[mode]; const hr = sec && sec._otherPortRows;
+    if (!hr) continue;
+    const { _otherPortRows, _otherPortHidden, ...rest } = sec;
+    out = { ...out, [mode]: { ...rest, records: { ...(rest.records || {}), ...hr } } };
+  }
   for (const mode of ['discharge', 'loading']) {   // 4.84-01: 항차가 달라 가려 둔 덱플랜도 되돌린다
     const sec = out[mode]; const op = sec && sec._otherVoyPlan;
     if (!op) continue;
@@ -10564,7 +10630,8 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
     if (isPyeongtaekPort(resolvedPod(c, recs[cn]))) { ediPtk.add(cn); ediNotPtk.delete(cn); }
     else if (!ediPtk.has(cn)) ediNotPtk.add(cn);
   }
-  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge'));
+  const _othP = new Set(listOtherPortDrops(recs, 'discharge', edi, comp));   // 5.31-02: 배 전체 리스트의 타항분은 평택 양하분이 아니다(KKLC 2611N) — 콘앱처럼 records 를 날로 받는 길도 같은 한 벌
+  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge') && !_othP.has(cn));
   const cust = rows.filter(([, r]) => r._customs);
   const basis = cust.length ? 'customs' : (rows.length ? 'list' : 'edi');
   const extra = new Set();

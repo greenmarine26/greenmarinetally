@@ -446,7 +446,11 @@ module.exports = async function r35({ ROOT, TMP, ok, head, fx, stub, css = '', s
       const w0 = await writes();
       await click(`[data-ship-detail="${kD}"] [data-act="zap"]`); await sleep(400);
       const zapLog = await pg.evaluate(() => (window.__memlog || []).map((x) => x.path));
-      st.zap = (await writes()) === w0 + 1 && /^collector_commands\//.test(zapLog[zapLog.length - 1]) && /처리 중/.test(await textOf(`[data-ship-detail="${kD}"] [data-act="zap"]`));
+      //  5.31-02 — 자료가 있는 방향마다 그 방향 항차 한 건(양하 voy_d||voy · 선적 voy_l). 종전엔 선적 항차 하나만 보냈다(KKLC 2611N 사건).
+      const _iD = VOY[kD].info || {}; const _hD = !!(VOY[kD].discharge && Object.keys(VOY[kD].discharge).length); const _hL = !!(VOY[kD].loading && Object.keys(VOY[kD].loading).length);
+      const _wantV = [...new Set([_hD ? (_iD.voy_d || _iD.voy) : '', _hL ? _iD.voy_l : ''].filter(Boolean).map((x) => String(x).toUpperCase()))];
+      const _zc = zapLog.slice(-_wantV.length);
+      st.zap = (await writes()) === w0 + _wantV.length && _zc.every((p) => /^collector_commands\//.test(p)) && _wantV.every((v) => _zc.some((p) => p.includes(`_${v}_`))) && /처리 중/.test(await textOf(`[data-ship-detail="${kD}"] [data-act="zap"]`));
       //  다른 배를 보고 와도 «처리 중» 이 남는다(배마다 상태)
       await detOf('OBWH_2763E'); await detOf(kD);
       st.zap = st.zap && /처리 중/.test(await textOf(`[data-ship-detail="${kD}"] [data-act="zap"]`));

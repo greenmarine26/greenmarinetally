@@ -2193,6 +2193,7 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
                 {m === 'loading' && voyage.discharge ? ' / ' : ''}{m === 'loading' ? '선적' : '양하'} EDI <b className="text-dim-100">{nE}</b>
                 {nC > 0 && <> · 세관 목록 <b className="text-dim-100">{nC}</b></>}
                 {' · '}리스트 <b className="text-dim-100">{nL}</b>
+                {sec._otherPortHidden > 0 && <span data-ship-otherport={sec._otherPortHidden} title="배 전체 리스트에 섞인 다른 항구 컨 — 평택분이 아니라 세지 않습니다(자료는 그대로)"> · 타항 {sec._otherPortHidden} 제외</span>}
               </span>
             );
           })}
@@ -2206,8 +2207,13 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
               자료를 폴더에 넣은 직후 수집기 5분 사이클을 기다리지 않고 이 항차만 즉시 합본·등록시킨다. */}
           {(() => {
             const _vsl = voyage?.info?.vsl || '';
-            const _voy = voyage?.info?.voy_l || voyage?.info?.voy || voyage?.info?.voy_d || '';
-            if (!_vsl || !_voy) return null;
+            //  5.31-02 (KKLC 2611N 2026-11-29 19:01 «합본 0대») — 종전엔 선적 항차(voy_l)를 먼저 골라, 양하만 있는 배에서도
+            //    아직 자료 없는 선적 항차(2612S)를 처리시켰다. 자료가 있는 방향마다 그 방향 항차를 보낸다(양하 voy_d||voy · 선적 voy_l).
+            const _dV = voyage?.info?.voy_d || voyage?.info?.voy || '';
+            const _lV = voyage?.info?.voy_l || '';
+            const _voys = [...new Set([modeDone?.hasD ? _dV : '', modeDone?.hasL ? _lV : ''].filter(Boolean).map((x) => x.toUpperCase()))];
+            if (!_voys.length) { const _f = _dV || _lV || voyage?.info?.voy || ''; if (_f) _voys.push(_f.toUpperCase()); }
+            if (!_vsl || !_voys.length) return null;
             const busy = zap === 'run';
             return (
               <button data-act="zap"
@@ -2216,14 +2222,21 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
                   if (busy) return;
                   setZap('run'); setZapMsg('요청 보냄');
                   try {
-                    const k = await fbRequestProcessNow(_vsl, _voy, inspector || '');
-                    const off = fbSubscribeProcessDone(k, (r) => {
-                      if (!r) return;
-                      setZap(r.ok ? 'ok' : 'fail');
-                      setZapMsg(r.ok ? `✅ ${r.msg || ''}` : `❌ ${r.msg || ''}`);
-                      try { off && off(); } catch { /* skip */ }
-                      setTimeout(() => { setZap(''); setZapMsg(''); }, 20000);
-                    });
+                    const _res = {};
+                    for (const _v of _voys) {
+                      const k = await fbRequestProcessNow(_vsl, _v, inspector || '');
+                      const off = fbSubscribeProcessDone(k, (r) => {
+                        if (!r) return;
+                        _res[_v] = r;
+                        try { off && off(); } catch (offErr) { console.warn('[지금 처리] 구독 해제 실패', offErr); }
+                        if (Object.keys(_res).length < _voys.length) return;
+                        const _ok = _voys.every((x) => _res[x] && _res[x].ok);
+                        const _m = _voys.map((x) => (_voys.length > 1 ? `${x} ` : '') + (_res[x].msg || '')).join(' / ');
+                        setZap(_ok ? 'ok' : 'fail');
+                        setZapMsg(_ok ? `✅ ${_m}` : `❌ ${_m}`);
+                        setTimeout(() => { setZap(''); setZapMsg(''); }, 20000);
+                      });
+                    }
                     setTimeout(() => setZap((s) => (s === 'run' ? 'timeout' : s)), 180000);
                   } catch (err) {
                     setZap('fail'); setZapMsg('❌ 요청 실패');
