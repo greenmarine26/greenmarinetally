@@ -646,6 +646,34 @@ export default function App() {
     // TallyOne 1.0 (B-1): 양하/선적 모드까지 해시에 인코딩 — #/voyage/KEY/discharge|loading
     else if (target.voyageKey) window.location.hash = `#/voyage/${encodeURIComponent(target.voyageKey)}${target.mode ? `/${target.mode}` : ''}`;
   }, []);
+  //  ★ 5.31-04 — 없는 항차 주소로 들어오면(앱을 껐다 켤 때 옛 주소가 다시 열린 경우 등) 2초 기다렸다가 다시 보고, 그래도 없으면 첫 화면으로 옮긴다.
+  //    실근거 2026-11-30 00:15 검수사(PC·폰) — 앱을 다시 켜고 로그인하면 가끔 #/voyage/TNJP_26334E(voyages·archive·archive_trash 어디에도 없음) «항차를 찾을 수 없습니다».
+  //    검수사 «앱을 껏다가 다시 켜면 가끔 이렇습니다» · «폰도 마찬가지입니다». 받은 목록(voyagesAll — 본문 전 info 만 온 항차 포함)에 있으면 건드리지 않는다.
+  const [missingVoyNote, setMissingVoyNote] = useState('');
+  const _voyAllRef = React.useRef(voyagesAll);
+  _voyAllRef.current = voyagesAll;
+  const missingVoyKey = route.name === 'voyage' ? route.voyageKey : '';
+  const missingVoyHas = !!(missingVoyKey && voyagesAll[missingVoyKey]);   // 의존성은 참거짓으로 — 쓰기마다 새 객체가 와도 타이머를 다시 시작하지 않게(감사 권고)
+  useEffect(() => {
+    if (!inspector || !missingVoyKey || !voyagesLoaded) return undefined;
+    if (missingVoyHas || !canSeeVoyage(workChoice, inspector, missingVoyKey)) return undefined;   // 있거나 «내 작업 선박 아님» 화면이 따로 맡는다
+    const key = missingVoyKey;
+    const t = setTimeout(() => {
+      const r = _routeRef.current || {};
+      if (r.name !== 'voyage' || r.voyageKey !== key || _voyAllRef.current[key]) return;
+      const target = canOpenChief(inspector, isOwnerName(inspector)) ? '#/chief' : '#/';
+      console.warn('[5.31-04] 없는 항차 주소 — 첫 화면으로 옮김:', key);
+      setMissingVoyNote(`${String(key).replace('_', ' ')} 항차는 지금 없어서 첫 화면으로 옮겼습니다.`);
+      window.history.replaceState(null, '', target);
+      setRoute(parseHash(target));
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [inspector, missingVoyKey, missingVoyHas, voyagesLoaded, workChoice]);
+  useEffect(() => {
+    if (!missingVoyNote) return undefined;
+    const t = setTimeout(() => setMissingVoyNote(''), 8000);
+    return () => clearTimeout(t);
+  }, [missingVoyNote]);
   //  ★ 4.40 — 미르 [이동](guideGoto.js): 다른 화면(홈·수석·다른 항차)에서 눌렀으면 그 항차 작업 화면으로 옮긴다 — 화면이 열리면서 요청을 꺼내 간다(VoyagePage).
   //    그 항차 화면이 이미 열려 있으면 그 화면이 바로 꺼내 가므로 옮기지 않는다. 미르 플랜 덮개는 걷는다(가이드가 보이게).
   const _routeRef = React.useRef(route);
@@ -774,6 +802,11 @@ export default function App() {
           1.60-01: 그 자리에 잠깐 있던 「이 기기 사본을 올렸습니다」 통지도 없앴다.
           자동 업로드가 지운 허상 72건을 되살린 사고(2026-08-13) 뒤 장치 자체를 폐기했다. */}
       <main className="pb-20" data-app-main="1">{/* 4.24: 수석 상황판(컴)이 화면 한 장일 때 아래 여백을 접는 표식(index.css data-chief-fill) */}
+        {missingVoyNote && (
+          <div className="max-w-3xl mx-auto mt-2 px-3" data-missing-voy="1">
+            <button onClick={() => setMissingVoyNote('')} className="w-full text-left text-sm px-3 py-2 rounded bg-amber-900/60 border border-amber-500/60 text-amber-100">{missingVoyNote} <span className="text-amber-300/80">(닫기)</span></button>
+          </div>
+        )}
         <React.Suspense fallback={<LazyLoading />}>{/* 4.89: 지연 받는 화면(수석·관리앱·맛집·보조·건강·자료센터·통합검색)을 받는 동안 */}
         {/* 4.08: 범위가 바뀐 직후(폰에서 수석이 로그인해 뿌리 전체를 받는 중 등)에는 빈 홈·빈 대시보드 대신 «불러오는 중» — «오늘 항차가 없다» 로 읽히지 않게 */}
         {!voyagesLoaded && ['home', 'chief', 'data'].includes(route.name) && (
