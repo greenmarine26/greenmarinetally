@@ -16,7 +16,7 @@ import { frBundlesOf, bundleExplainOf, bundleDocExpect, bundleDocOffText, bundle
 import { CountUp } from '../components/MotionBits.jsx';   // 5.02: 숫자가 올라가는 큰 숫자
 import { workBaysOf, bayGroupsOf, twinSingleOf, twinSingleText, twinSingleParts } from '../workBays.js';   // 5.02: 지금 작업중인 베이(호기별 — craneBoardOf 한 벌)
 import { termAggOf } from '../termBoard.js';   // 4.05: 항차 카드에 터미널 본선 집계(완료·잔여)를 참고 숫자로 — 숫자는 termBoardOf 한 벌
-import { paceFromRecords, voyageDoneAts, voyageFirstTermAt, myTodayByShip, myTodayWindowStart, termProgressOf } from '../nlSearch.js';
+import { paceFromRecords, voyageDoneAts, voyageFirstTermAt, myTodayByShip, myTodayWindowStart } from '../nlSearch.js';   // 5.31-03: termProgressOf 는 자동 완료에서 뺐다
 import { isViewOnlyNow } from '../workChoice.js';   // 3.55-01: 조회만이면 쓰는 버튼을 아예 안 그린다   // 3.6-01: 페이스 한 벌 — 분모는 배가 일한 시간
 import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 건강 요약
 // V9.57: PortMisCaptureModal 임포트 제거 — V9.42에서 홈 상단 카드가 ChiefDashboard로 이동한 뒤
@@ -1616,7 +1616,9 @@ export function completeFieldsOf(mode, at = Date.now(), auto = false) {
   return f;
 }
 //  자동으로 쓸 모드 목록 [{ mode, fields }] — 순수 함수(시험이 부른다). canWrite=false(조회만·테스터 계정)면 빈 목록.
-//  ① 모드별 termProgressOf done>=total 이거나 remD/remL===0(앱 자신의 완료 기록이 전부)
+//  ① 모드별 remD/remL===0(앱 자신의 완료 기록이 전부)일 때만. ★ 5.31-03 — 터미널 본선현황 합계(termProgressOf done>=total)로는 쓰지 않는다.
+//     실근거 TNJP 26379W 2026-11-28 23:04:05 — 앱 282/283(B18 CKFU8260026 확인 전)인데 동방 QC 합계 283/283 이라 자동 완료, 23:05:20 보관소 이동.
+//     검수사 2026-11-29 «마지막에 선적확인을 누르려고 했더니 앱이 스스로 완료 처리를 하고 마감처리가 된것입니다» → 규칙 «앱 잔여 0일 때만»(같은 날 선택). 남은 건 사람이 확인하거나 완료 단추로.
 //  ② 사람이 취소한 항차(…DoneCancelled)·이미 자동으로 쓴 적 있는데 지금 표식이 없는 항차(수석 일괄 취소)는 되쓰지 않는다
 //  ③ 선적 EDI 대기 배(선적 방향은 있는데 선적 자료가 없다 — hasLoadingSide)는 양하·선적 모두 쓰지 않는다. 캔슬된 쪽은 없는 일이다.
 export function autoCompleteTargets(voyage, { remD = null, remL = null, canWrite = false, now = Date.now() } = {}) {
@@ -1627,7 +1629,6 @@ export function autoCompleteTargets(voyage, { remD = null, remL = null, canWrite
   const hasD = has(voyage.discharge), hasL = has(voyage.loading);
   if (!hasD && !hasL) return [];
   if (hasLoadingSide(voyage) && !hasL) return [];   // 선적 EDI 대기 — 끝났다고 보지 않는다
-  const T = termProgressOf(info, now);
   const out = [];
   for (const mode of ['discharge', 'loading']) {
     const pre = mode === 'discharge' ? 'discharge' : 'loading';
@@ -1636,9 +1637,7 @@ export function autoCompleteTargets(voyage, { remD = null, remL = null, canWrite
     if (info[pre + 'Done']) continue;
     if (info[pre + 'DoneCancelled'] || info[pre + 'DoneAuto']) continue;
     const rem = mode === 'discharge' ? remD : remL;
-    const tm = T && T.byMode && T.byMode[mode];
-    const byTerm = !!(tm && tm.total > 0 && tm.done >= tm.total);
-    if (!(rem === 0 || byTerm)) continue;
+    if (rem !== 0) continue;   // 5.31-03: 앱 잔여 0 일 때만(터미널 합계 완료로는 쓰지 않는다)
     //  완료 시각 — 그 모드 마지막 완료 기록(없으면 지금). 늦게 열린 화면이 쓰더라도 실제 끝난 때로 남는다.
     const last = Math.max(0, ...Object.values((voyage[mode] && voyage[mode].completed) || {}).map((r) => (r && typeof r === 'object' ? Number(r.at) || 0 : 0)));
     //  5.03 감사 수리: 마지막 완료 기록이 36시간 넘은 옛 항차는 자동으로 쓰지 않는다(배포 직후 옛 항차 일괄 기록 방지 — 수동 단추는 그대로).

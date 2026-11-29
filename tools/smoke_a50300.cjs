@@ -73,7 +73,10 @@ console.log('건1 — 양하·선적이 모두 끝나면 자동 완료(순수 �
   ok(JSON.stringify(manual) === JSON.stringify({ loadingDone: true, loadingDoneAt: 123 }), '수동 완료 필드는 종전과 한 칸도 다르지 않다(Auto 표식 없음)', JSON.stringify(manual));
   //  터미널 진행(termProgressOf)
   const term = { termStat: { dis: { tot: 50, done: 50 }, lod: { tot: 30, done: 10 }, at: NOW } };
-  ok(modes(mk(term), { remD: 9, remL: 9 }) === 'discharge', 'termProgressOf done>=total 이면 양하만(선적은 10/30)');
+  ok(modes(mk(term), { remD: 9, remL: 9 }) === '', '5.31-03 — 터미널 합계가 끝났어도(양하 50/50) 앱 잔여가 남으면 쓰지 않는다');
+  const qc = { planLod: 283, qcWork: { QC102: { lodDone: 152, lodRest: 0 }, QC104: { lodDone: 131, lodRest: 0 } } };   // TNJP 26379W 2026-11-28 23:04 모양
+  ok(modes(mk(qc), { remD: 0, remL: 1 }) === 'discharge', '5.31-03 — 동방 QC 합계 283/283 인데 앱 선적 잔여 1 이면 선적은 쓰지 않는다(TNJP 26379W)');
+  ok(modes(mk(qc), { remD: 0, remL: 0 }) === 'discharge|loading', '5.31-03 — 검수원이 마지막 컨을 확인해 앱 잔여 0 이 되면 선적도 쓴다');
   //  안전망
   ok(modes(mk({ dischargeDone: true }), { remD: 0, remL: 9 }) === '', '이미 완료 표식이 있으면 다시 쓰지 않는다');
   ok(modes(mk({ dischargeDoneCancelled: true }), { remD: 0, remL: 9 }) === '', '사람이 취소한 양하는 되쓰지 않는다(…DoneCancelled)');
