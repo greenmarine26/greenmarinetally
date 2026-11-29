@@ -2003,6 +2003,7 @@ export function mirSee(q, ctx) {
       streamPref: null,
       rowFrom: wo.rowFrom,                                   // 3.3: 양하 «해상부터» — 자동 가이드와 한 벌 (4.09: 이 기기 호기의 순서 조건)
       orderPrefs: mode === 'discharge' ? wo.prefs : null,    // 4.09: 양하 부류 조건(리퍼부터·20부터…) — 화면과 같은 읽기
+      loadOrder: mode === 'loading' ? wo.loadOrder : 'pod',  // 5.31 선적 순서(도착항 묶음·로우 순서) — 화면과 같은 읽기
       //  3.72-01: 선적 도착항 순위는 완료한 컨을 포함한 전체 계획으로 잰다 — 화면(GuidedWorkPanel)과 한 벌
       planAll: all.filter((c) => c && c._ptk !== false && (c._mode || mode) === mode && c.bay),
     }) || [];

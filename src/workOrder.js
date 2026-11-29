@@ -48,8 +48,13 @@ export function workOrderOf(info, equip) {
   const legacy = info && info.seqRowFrom === 'sea' ? 'sea' : 'land';
   const own = rec && (rec.rowFrom === 'sea' || rec.rowFrom === 'land') ? rec.rowFrom : null;
   if (!rec && info && info.seqRowFrom === 'sea') from = 'legacy';
-  return { rowFrom: own || legacy, prefs: normalizePrefs(rec && rec.prefs), from, at: (rec && rec.at) || 0, by: (rec && rec.by) || '' };
+  //  5.31 — 선적 순서(loadOrder) — 'pod' 도착항 묶음(기본, 3.72-01) | 'row' 같은 단은 로우 순서. 검수사 2026-11-29 11:10 «아무리 바꿔도 순서대로가 안됨» → «여러모드로 놓아주면 됩니다».
+  const loadOrder = rec && rec.loadOrder === 'row' ? 'row' : 'pod';
+  return { rowFrom: own || legacy, prefs: normalizePrefs(rec && rec.prefs), loadOrder, from, at: (rec && rec.at) || 0, by: (rec && rec.by) || '' };
 }
+
+//  5.31 선적 순서 이름 — 화면 칩·미르가 같은 글을 쓴다.
+export const LOAD_ORDER_LABEL = { pod: '도착항 묶음', row: '로우 순서' };
 
 //  한 줄 문구 — «육상부터 · 리퍼 → 20부터». 화면 줄·미르 답이 같은 글을 쓴다.
 export function workOrderText(wo) {

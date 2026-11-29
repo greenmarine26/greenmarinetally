@@ -83,7 +83,7 @@ function _frontFirst(cards, frontCns) {
   return hit.length ? [...hit, ...rest] : cards;
 }
 
-export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin = null, streamPref = null, frontCns = null, rowFrom = null, planAll = null, bayFirst = null, orderPrefs = null }) {
+export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin = null, streamPref = null, frontCns = null, rowFrom = null, planAll = null, bayFirst = null, orderPrefs = null, loadOrder = 'pod' }) {
   const landToSea = mode === 'discharge' && rowFrom !== 'sea';   // 3.3: 양하 «해상부터»면 해상→육상
   //  4.42: «베이 먼저» 는 베이 하나(3.77·미르 [이동]) 또는 베이사전 한 쪽의 베이들(«(24)25번» 단추 — 24 40피트와 25 20피트를 같이)
   const bfSet = bayFirst == null ? null : new Set([].concat(bayFirst).map((b) => parseInt(b, 10)).filter((b) => b > 0));
@@ -163,7 +163,13 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
     const out = arr.slice();
     for (const idxs of Object.values(slots)) {
       if (idxs.length < 2) continue;
-      const ranked = idxs.map((i, n) => [arr[i], n]).sort((p, q) => (podRank(keyOf(p[0])) - podRank(keyOf(q[0]))) || (p[1] - q[1]));
+      //  ★ 5.31 — 선적 순서 «로우 순서»(loadOrder 'row'): 같은 단(티어) 안에서는 도착항 묶음을 걸지 않고 물리 순서(로우)대로. 단이 다르면 아래 단 먼저(physCmp)라
+      //    남의 칸 위에 얹히는 일은 없다. 도착항 순위는 같은 단·같은 순번일 때만 가른다. 검수사 2026-11-29 NSFR 2623S 16번 데크 82단 — 현장 09→07→05→03, 앱은 하이퐁 묶음이라 09 다음 03.
+      //    기본 'pod' 는 3.72-01 그대로(ATPR 2644W 28베이 «WEI 가 바닥인데 DLC 부터» — 바닥 도착항 묶음 먼저).
+      const tierOf = (x) => { const t = parseInt(keyOf(x).tier, 10); return Number.isFinite(t) ? t : 9999; };
+      const ranked = loadOrder === 'row'
+        ? idxs.map((i, n) => [arr[i], n]).sort((p, q) => (tierOf(p[0]) - tierOf(q[0])) || (p[1] - q[1]) || (podRank(keyOf(p[0])) - podRank(keyOf(q[0]))))
+        : idxs.map((i, n) => [arr[i], n]).sort((p, q) => (podRank(keyOf(p[0])) - podRank(keyOf(q[0]))) || (p[1] - q[1]));
       idxs.forEach((i, n) => { out[i] = ranked[n][0]; });
     }
     return out;

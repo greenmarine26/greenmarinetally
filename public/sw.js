@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.30';
-const NOTE = '5.30 선적 베이뷰에도 베이모드가 생겼습니다. 베이 그림에서 컨을 누르면 작은 카드로 뜨고 트윈은 앞뒤 두 장이 함께 나옵니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.31';
+const NOTE = '5.31 선적 순서를 도착항 묶음과 로우 순서 중에서 고를 수 있습니다. 로우 순서는 같은 단을 도착항과 상관없이 로우대로 냅니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

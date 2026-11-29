@@ -553,6 +553,7 @@ export async function fbSetWorkOrder(voyageKey, equip, order, by) {
   const rec = order ? {
     rowFrom: order.rowFrom === 'sea' ? 'sea' : 'land',
     prefs: normalizePrefs(order.prefs).join(','),
+    ...(order.loadOrder === 'row' ? { loadOrder: 'row' } : {}),   // 5.31 선적 순서 — 기본(도착항 묶음)은 칸을 두지 않는다
     at: Date.now(),
     by: by || '',
   } : null;

@@ -300,7 +300,7 @@ const sizeOf = (card) => (card.twin ? '20' : (is20(card.main) ? '20' : '40'));
       ok('화면: 저장은 fbSetWorkOrder 만(옛 seqRowFrom 을 더 이상 쓰지 않는다)', /fbSetWorkOrder\(voyageKey, equip, next, inspector\)/.test(gw) && !/seqRowFrom:\s*(rowFrom|'sea'|next)/.test(gw));
       ok('화면: 부류 조건이 바뀌면(저장 응답이 아니라 값이 바뀔 때) 갈림 칩을 끈다', /useEffect\(\(\) => \{ (?:prefPinRef\.current = false; )?setStreamPref\(null\); \}, \[orderKey\]\)/.test(gw));
       ok('화면: 조건을 걸어 둔 호기는 3대 연속 자동 감지를 하지 않는다', /if \(orderKey\) return;/.test(gw));
-      ok('화면: 조건이 바뀌면 큐를 다시 만든다(의존성에 orderKey)', /rowFrom, orderKey, bayFirst\]\)/.test(gw));
+      ok('화면: 조건이 바뀌면 큐를 다시 만든다(의존성에 orderKey)', /rowFrom, orderKey, bayFirst(?:, wo\.loadOrder)?\]\)/.test(gw));
       ok('미르: 화면과 같은 workOrderOf 로 읽고 같은 orderPrefs 를 넘긴다', /workOrderOf\(info, myEquip\)/.test(mir) && /orderPrefs:\s*mode === 'discharge' \? wo\.prefs : null/.test(mir) && /rowFrom:\s*wo\.rowFrom/.test(mir));
       ok('저장: 양하 순서 변경은 «조회만» 이면 막는다(assertCanWork)', /assertCanWork\('양하 순서 변경'\)/.test(fb));
       ok('큐: 양하 가지에서만 orderPrefs 를 쓰고, 데크와 홀드를 따로 당긴다', /orderPrefs && orderPrefs\.length/.test(gq) && /body\.filter\(\(c\) => isDeckTier\(c\.main\.tier\)\)/.test(gq));

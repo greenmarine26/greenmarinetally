@@ -1469,6 +1469,7 @@ fi
     TZ=Asia/Seoul node tools/smoke_mirpause52903.cjs "$(pwd)" || { echo "✗ 5.29-04 작업 중단 알림·멈춘 지 얼마나 연막검사 실패 — 배포 금지"; exit 1; }   # 5.29-03 STMJ 2675E 실측
     TZ=Asia/Seoul node tools/smoke_mirresume52907.cjs "$(pwd)" || { echo "✗ 5.29-07 미르 다시 시작한 때 연막검사 실패 — 배포 금지"; exit 1; }   # 5.29-07 STMJ 2675E 05:17 오답
     TZ=Asia/Seoul node tools/smoke_loadbaymode530.cjs "$(pwd)" || { echo "✗ 5.30 선적 베이모드 연막검사 실패 — 배포 금지"; exit 1; }   # 5.30 검수사 2026-11-29 09:58
+    TZ=Asia/Seoul node tools/smoke_loadorder531.cjs "$(pwd)" || { echo "✗ 5.31 선적 순서 연막검사 실패 — 배포 금지"; exit 1; }   # 5.31 검수사 2026-11-29 11:10 NSFR
     TZ=Asia/Seoul node tools/smoke_shipmove514.cjs "$(pwd)" || { echo "✗ 5.14 호기 다른 배로 옮김 연막검사 실패 — 배포 금지"; exit 1; }
   else
     echo "✗ 미르의 눈 번들 실패 — 검사를 못 돌렸다. 배포 금지"; exit 1

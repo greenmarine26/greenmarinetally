@@ -102,6 +102,15 @@ const ok = (name, cond, detail = '') => { n += 1; if (cond) console.log(`  ✔ $
   const single = all.filter((c) => /20/.test(c.tp) && gcx(c.bay) === 22).find((c) => { const tg = all.filter((x) => gcx(x.bay) === 22 && ((parseInt(x.tier, 10) >= 80) === (parseInt(c.tier, 10) >= 80))); const q = U.buildGuidedQueue({ containers: tg, mode: 'loading', evenRowsSeaSide: false, findTwin: ft, frontCns: [c.cn], planAll: all }); return q[0] && q[0].main.cn === c.cn && !q[0].twin; });
   if (single) { const r3 = await press(single.cn); ok(`② 짝 없는 20피트(${single.cn.slice(-4)} ${single.bay}-${single.row}-${single.tier})는 한 장`, r3.cards.length === 1 && r3.cards[0].cn === single.cn, JSON.stringify(r3)); }
   else ok('② 22 장에 짝 없는 20피트가 있어야 한다(실자료 STMJ 2676W — 없으면 자료가 바뀐 것)', false);
+  //  5.31 — 선적 베이모드 한 줄에 선적 순서 칩(도착항 묶음 · 로우 순서). 누르면 호기 칸(info.workOrder/3호기)에 loadOrder 를 적는다(메모리 스텁).
+  {
+    const mini = d.querySelector('[data-gw-mini-loadorder]');
+    const rowB = mini && mini.querySelector('[data-gw-loadorder-pick="row"]');
+    ok('② 5.31 베이모드 한 줄에 선적 순서 칩 둘(도착항 묶음 · 로우 순서)', !!mini && mini.querySelectorAll('button').length === 2 && /도착항 묶음/.test(txt(mini)) && /로우 순서/.test(txt(mini)));
+    await click(rowB, 600);
+    const wo = (((W.__memdb.voyages[vk] || {}).info || {}).workOrder || {});
+    ok(`② 5.31 [로우 순서]를 누르면 3호기 칸에 loadOrder row — ${JSON.stringify(wo)}`, !!wo['3호기'] && wo['3호기'].loadOrder === 'row');
+  }
   ok('② 화면 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
   //  ③ 실제 기록은 하지 않았다(눌러 보기만)
   ok('③ 누르기만으로는 완료 기록이 생기지 않는다', !Object.keys(((W.__memdb.voyages[vk] || {}).loading || {}).completed || {}).length);
