@@ -12,6 +12,8 @@ export const fbSetWorkOrder = async () => true;   // 4.09: GuidedWorkPanel 의 �
 export const fbReleaseHold = async () => true;
 export const fbSnoozeHold = async () => true;
 export const fbUpdateVoyageInfo = async () => true;
+export const fbUpdateVoyageInfoAck = async () => true;   // 5.31-01
+export const fbSetAckOrQueue = async () => undefined;   // 5.31-01
 export const fbUpdateRecordSeal = async () => true;
 export const fbSetXraySeal = async () => true;
 export const fbSetEmptySeal = async () => true;   // 3.71: GuidedWorkPanel → EsealVoiceBar 가 부른다

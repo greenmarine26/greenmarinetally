@@ -196,6 +196,8 @@ export const fbUpdateAdminGuard = async () => true;
 export const fbUpdateRecordField = async () => true;
 export const fbUpdateRecordSeal = async () => true;
 export const fbUpdateVoyageInfo = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };
+export const fbUpdateVoyageInfoAck = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };   // 5.31-01: 해치 표시 8초 규칙 판(같은 기록)
+export const fbSetAckOrQueue = async (path, val) => { window.__calls.push({ fn: 'setPath', path, val }); return undefined; };   // 5.31-01: 작업 보고 창 진행 표시
 export const fbWatchServerOffset = async () => true;
 export const fbWriteMirLexicon = async () => true;
 function resolveSeqMode(info) {

@@ -9,7 +9,7 @@ import {
   buildHatchMessage,
   buildConBoxMessage,
 } from '../kakaoShare.js';
-import { fbAddWorkReport, fbUpdateVoyageInfo } from '../firebase.js';
+import { fbAddWorkReport, fbUpdateVoyageInfo, fbUpdateVoyageInfoAck, fbSetAckOrQueue } from '../firebase.js';
 import { canWorkNow, canRecordWorkNow, isAdminNow } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
 import AdminWorkStart from './AdminWorkStart.jsx';   // 5.20: 관리자 작업 선박 등록하고 시작
 // TallyOne 1.8-09: 수동 해치 보고도 자동 유도와 **같은** 그룹 계산·같은 표시를 쓰게 한다.
@@ -18,7 +18,7 @@ import { getBayPairs } from '../twin.js';
 import { myReportEquipOf } from '../utils.js';   // 5.24-03: 그 조 등록 호기를 «내 호기»로(판정 한 벌)
 import { cleanReportBays, canEditReport, otherRunningWork, switchReasonOf, pauseSwitchReasonsFor, getPierFromBerth, equipNumbersForPier, reportShiftToShow, buildShiftReport, shiftReportContainers, isFerry1700Ship, ferryReportCuts, isHatchSkipShipInfo, hatchOpenableFor, hatchPanelDetailOf, formatHatchBays, getEquipNumber, setEquipNumber, buildGangShiftReport, crewCraneNo, shiftCutMs, shiftReportKey } from '../utils.js';   // 3.36: 시작보고 호기 = 앱 호기(한 벌)
 import { VoyageBlock, ferryPagesOf, ferryCutItem } from './Ferry1700Alert.jsx';   // 3.66: 주야간 작업보고도 17시 창과 같은 갱별 카드·계산 한 벌
-import { ref, set, onValue } from 'firebase/database';  // V9.57(I9): off 미사용 — 광역 해제 제거
+import { ref, onValue } from 'firebase/database';  // V9.57(I9): off 미사용 — 광역 해제 제거
 import { db } from '../firebase.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인
@@ -292,7 +292,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
         검수원은 «보고했다»고 믿고 배를 마친다. ⇒ 실패를 화면에 띄우고 false 를 돌려준다.
       ⚠ 훅이 아니다 — «if (!open) return null» 뒤에 두어도 안전(2.88-01 error #310 함정 회피). */
   const setActiveWorkSafe = async (path, val, what) => {
-    try { await set(ref(db, path), val); return true; }
+    try { await fbSetAckOrQueue(path, val, what); return true; }   // 5.31-01: 끝없이 기다리지 않는다(8초 뒤 «신호 약함» 띠 · 연결되면 저장) — MAMP 646N 14:53 멈춤
     catch (e) {
       alert('\u26a0 ' + what + ' \uc800\uc7a5 \uc2e4\ud328\n\n\uc2e0\ud638\ub97c \ud655\uc778\ud558\uace0 \ub2e4\uc2dc \ub20c\ub7ec \uc8fc\uc138\uc694.\n(' + (e && e.message ? e.message : e) + ')');
       return false;
@@ -612,7 +612,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       }
       if (Object.keys(next).length !== Object.keys(prev).length ||
           JSON.stringify(next) !== JSON.stringify(prev)) {
-        await fbUpdateVoyageInfo(voyageKey, { hatchDone: next });
+        await fbUpdateVoyageInfoAck(voyageKey, { hatchDone: next }, '해치 표시');   // 5.31-01: 끝없이 기다리지 않는다(감사 중 — 보고 뒤 여기서 멈추면 카톡·창 닫기가 안 돌았다)
       }
     } catch (e) {
       console.warn('[해치 수동보고] hatchDone 표시 저장 실패 — 자동 유도가 다시 물을 수 있습니다', e);

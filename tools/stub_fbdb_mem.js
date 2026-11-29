@@ -29,10 +29,12 @@ function assertNoUndefined(v, p = '') {
   if (v === undefined) throw new Error(`set failed: value argument contains undefined in property '${p}'`);
   if (v && typeof v === 'object') for (const k of Object.keys(v)) assertNoUndefined(v[k], p ? p + '.' + k : k);
 }
-export async function set(r, v) { if (global.__setfail && global.__setfail(r.path)) throw new Error('PERMISSION_DENIED 흉내');   // 3.70: 저장 실패를 흉내 낼 때만(검사가 켠다)
+export async function set(r, v) { if (global.__sethang && global.__sethang(r.path)) return new Promise(() => {});   // 5.31-01: 신호 끊김 흉내 — 서버 응답이 영영 안 온다
+  if (global.__setfail && global.__setfail(r.path)) throw new Error('PERMISSION_DENIED 흉내');   // 3.70: 저장 실패를 흉내 낼 때만(검사가 켠다)
   assertNoUndefined(v, r.path); LOG().push({ op: 'set', path: r.path }); setAt(r.path, v);
   if (global.__memlag) await new Promise((ok) => setTimeout(ok, global.__memlag)); }   // 4.27: 로컬엔 곧 반영 · 서버 확인(약속 풀림)은 늦게 — 검사가 켤 때만
 export async function update(r, patch) {
+  if (global.__updhang && global.__updhang(r.path)) return new Promise(() => {});   // 5.31-01: 응답 없는 update 흉내
   assertNoUndefined(patch, r.path);
   LOG().push({ op: 'update', path: r.path });
   if (global.__updDrop && global.__updDrop(r.path)) return;   // 4.48: 서버에 안 닿은 쓰기(되읽기 검사가 잡는지) 흉내 — 검사가 켤 때만
@@ -41,6 +43,7 @@ export async function update(r, patch) {
 }
 export async function remove(r) { LOG().push({ op: 'remove', path: r.path }); setAt(r.path, null); }
 export function onValue(r, cb) { if (typeof global !== 'undefined' && global.__memNoValue && global.__memNoValue(r.path)) return () => {};   // 4.42-01: 구독 값이 안 오는(통신 끊김) 흉내 — 검사가 켤 때만
+  if (r.path === '.info/connected' && typeof global !== 'undefined') (global.__connCbs = global.__connCbs || []).push(cb);   // 5.31-01: 연결 끊김·살아남을 검사가 흉내 낸다
   try { cb(snap(getAt(r.path))); } catch (e) { /* 검사 밖 */ } return () => {}; }
 export function off() {}
 export function push(r) { const k = 'k' + Math.random().toString(36).slice(2, 8); return { path: [r.path, k].join('/'), key: k }; }

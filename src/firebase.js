@@ -219,6 +219,15 @@ export async function fbUpdateVoyageInfo(voyageKey, patch) {
   }
   await update(ref(db, `voyages/${voyageKey}/info`), patch);
 }
+//  5.31-01 (감사 중) — 작업 보고 창의 해치 표시(hatchDone)처럼 «기다리면 창이 멈추는» 자리에서만 쓴다. 문지기·쓰기는 fbUpdateVoyageInfo 와 같고 기다림만 _ackOrQueue(8초).
+//    fbUpdateVoyageInfo 자체는 그대로 둔다 — 업로드·항차 관리 등 28곳이 «저장이 끝난 뒤» 를 전제로 이어 간다.
+export async function fbUpdateVoyageInfoAck(voyageKey, patch, what = '항차 정보') {
+  if (patch && typeof patch === 'object'
+      && ['berthSide', 'berthSidePick', 'seqRowFrom', 'hatchDone', 'gangs', 'gangsBy', 'craneCrew', 'workStart', 'status', 'startedAt', 'endedAt'].some((k) => Object.keys(patch).some((pk) => pk === k || pk.startsWith(k + '/')))) {
+    assertCanWork('작업 설정 변경');
+  }
+  return _ackOrQueue(update(ref(db, `voyages/${voyageKey}/info`), patch), what);
+}
 
 // TallyOne 1.54: **풀 컨테이너 시퀀스 작업인지는 항차 속성이다.** (검수사 확정 2026-08-12)
 //   원문 — *"선적을 하기 전에 묻습니다. 풀 컨테이너 시퀀스 작업인지 아닌지를.
@@ -1383,13 +1392,30 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
 //    SDK 의 set·update 약속은 서버가 받아 줘야 끝난다 — 신호가 약하면 화면의 «처리 중»(busy)이 안 풀려 다음 컨 확인이 막힌다.
 //    쓰기 자체는 SDK 가 화면에 바로 반영하고 연결되면 보낸다(종전과 같음). 여기서는 8초 뒤 «기다림»만 놓아 주고, 나중에 실패하면 띠로 알린다.
 const WRITE_ACK_WAIT_MS = 8000;
+//  5.31-01 (감사 중) — 끊긴 줄 이미 알면 다음 쓰기부터는 8초를 다시 기다리지 않는다(1.5초). 종전엔 «중단+시작» 바꿈 보고의 네 쓰기가 8초씩 32초를 기다려 또 멈춘 것처럼 보였다.
+//    «한 번 붙었다가 끊긴» 것만 끊김으로 본다 — 켜자마자의 false(아직 붙기 전)와 연막 스텁(값 없음)은 종전 8초 그대로.
+const WRITE_ACK_WAIT_OFFLINE_MS = 1500;
+let _connSeen = false, _connNow = null, _connSub = null;
+function _connWatch() {
+  if (_connSub) return;
+  try { _connSub = onValue(ref(db, '.info/connected'), (s) => { const v = !!(s && s.val()); if (v) _connSeen = true; _connNow = v; }); }
+  catch (e) { _connSub = () => {}; console.warn('[5.31-01] 연결 상태 구독 실패 — 늘 8초 기다림:', e); }
+}
 function _ackOrQueue(p, what) {
+  _connWatch();
+  const waitMs = (_connSeen && _connNow === false) ? WRITE_ACK_WAIT_OFFLINE_MS : WRITE_ACK_WAIT_MS;
   let t = null, waited = false;
   p.catch((e) => { if (waited) _writeNotice(`${what} 저장이 서버에서 거절됐어요 — 다시 확인해 주세요 (${String((e && e.message) || e).slice(0, 60)})`); });
   return Promise.race([
     p,
-    new Promise((res) => { t = setTimeout(() => { waited = true; _writeNotice(`${what} — 신호가 약해요. 화면에는 반영했고 연결되면 저장됩니다(그때까지 앱을 닫지 마세요)`); res(undefined); }, WRITE_ACK_WAIT_MS); }),
+    new Promise((res) => { t = setTimeout(() => { waited = true; _writeNotice(`${what} — 신호가 약해요. 화면에는 반영했고 연결되면 저장됩니다(그때까지 앱을 닫지 마세요)`); res(undefined); }, waitMs); }),
   ]).finally(() => { if (t) clearTimeout(t); });
+}
+//  5.31-01: 작업 보고 창의 진행 표시(activeWork) 쓰기 — 서버 응답을 끝없이 기다리지 않는다(_ackOrQueue 한 벌, 8초 뒤 «신호가 약해요 — 연결되면 저장» 띠).
+//    실사건 MAMP 646N 2026-11-29 14:53 — 2호기 «선적 중단하고 양하 시작» 중 신호가 끊겨 양하 진행 표시 쓰기가 응답을 기다리며 «저장 중…» 에서 멈췄고,
+//    검수사가 다시 접속하느라 앱을 닫아 줄 서 있던 «선적 중단» 보고 글도 사라졌다(검수사 15:06 «선적중단 양하시작 보고시에 멈춤현상이 있었고»).
+export function fbSetAckOrQueue(path, val, what) {
+  return _ackOrQueue(set(ref(db, path), val), what);
 }
 //  3.60-09: 지금 값을 «막지 않고» 본다 — 구독 캐시면 즉시, 아니면 1.5초까지만 기다리고 모르면 null(쓰는 쪽은 종전대로 진행).
 async function _peekVal(r, ms = 1500) {
