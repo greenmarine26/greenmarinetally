@@ -149,7 +149,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     if (!bayModeRef.current || center == null || String(center) === String(bayModeRef.current.bay) || bmHatchOf(center) === bmHatchOf(bayModeRef.current.bay)) { setBmList(false); return; }   // 5.21-01: 같은 그림(해치)이면 옮기지 않는다
     const g = bmHatches.find((x) => String(x.center) === String(center)) || bmBays.find((x) => String(x.center) === String(center));   // 5.21-01: 해치로 합친 칩의 대수
     setBayMode((b) => (b ? { ...b, bay: center } : b)); setBayPick(null); setCardCns([]); setBmList(false);
-    setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: center, tier: bayModeTierOf(g), guide: true, twin: null }));   // 데크 남음 → 데크 · 데크 0·홀드 열림 → 홀드 · 이웃 데크로 잠김 → 단 고르기 화면(거기서 «같은 해치 데크» 안내)
+    setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: center, tier: bayModeTierOf(g, mode), guide: true, twin: null }));   // 데크 남음 → 데크 · 데크 0·홀드 열림 → 홀드 · 이웃 데크로 잠김 → 단 고르기 화면(거기서 «같은 해치 데크» 안내)
   };
   //  5.21-01: 베이모드에서 위 칸(자동 가이드)이 장을 바꾸면 아래 그림도 그 장으로 — 검수사 2026-11-23 09:21 «베이모드 베이를 바꿨는데 컨테이너 카드만 바뀌고 베이는 그대로임».
   //    실근거 TNJP 26378E — 26 장(25·27) 을 다 내리고 가이드의 [다음 22 로 →] 를 누르니 카드는 CKFU9241231(22-05-06) 인데 그림·띠는 26 그대로였다.
@@ -162,12 +162,14 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   }, [live.bay]);   // eslint-disable-line react-hooks/exhaustive-deps — 가이드가 장을 바꿀 때만. 띠의 [◀ 장]·[장 ▶]·목록은 moveBayMode 가 두 쪽을 같이 바꾼다.
   //  5.21-01: 띠의 장 이동·목록은 그림(해치) 단위 — 같은 그림 안의 장으로는 옮기지 않는다(감사 — TNJP 21·22). 해치 판정은 cargoPlanCore.hatchEvenOf 한 벌.
   const bmHatchOf = useCallback((b) => { const h = hatchEvenOf(parseInt(b, 10), pages); return h == null ? parseInt(b, 10) : h; }, [pages]);
-  const bmHatches = useMemo(() => bayModeHatchesOf(bmBays, bmHatchOf), [bmBays, bmHatchOf]);
-  const bmPrev = bayMode ? bayModeStepOf(bmBays, bayMode.bay, -1, bmHatchOf) : null, bmNext = bayMode ? bayModeStepOf(bmBays, bayMode.bay, 1, bmHatchOf) : null;
+  const bmHatches = useMemo(() => bayModeHatchesOf(bmBays, bmHatchOf, mode), [bmBays, bmHatchOf, mode]);
+  const bmPrev = bayMode ? bayModeStepOf(bmBays, bayMode.bay, -1, bmHatchOf, mode) : null, bmNext = bayMode ? bayModeStepOf(bmBays, bayMode.bay, 1, bmHatchOf, mode) : null;
   //  베이 그림에서 컨을 눌렀을 때 — 남은 양하 컨이면 상세 카드가 아니라 자동 가이드의 작은 카드로(요청만 보낸다, 판정·기록은 자동 가이드 것). 이미 완료된 컨은 종전대로 상세.
   const onBayCellTap = (c) => {
     if (!c) return;
     if ((overlay.compMap && overlay.compMap[c.cn]) || !c.cn) { if (onOpenContainer) onOpenContainer(c); return; }
+    //  5.30 감사 중2 — 선적 «📝 컨번호 대기» 칸(__SLOT_·예약·번호 대기)은 카드로 올릴 컨이 아니다 — 종전대로 상세(입력 대기 안내)를 연다.
+    if (/^__SLOT_/.test(String(c.cn)) || c.isBooking || c.pendingCn) { if (onOpenContainer) onOpenContainer(c); return; }
     setBayPick(bayPickRequest(c.cn));
   };
   //  고른 카드가 위 칸 머리글(설정·갈림·다음 예측) 아래에 있어 잘려 보이므로, 카드가 바뀌면 위 칸을 그 카드 띠까지 민다(종전 compact 배치 그대로 — 스크롤만).
@@ -294,8 +296,8 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     <div ref={boxRef} className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" data-bayview="view" data-bayview-wide={isWide ? '1' : '0'} style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 위·아래 막대 */}
       <div className="h-10 shrink-0 flex items-center gap-1.5 px-2 bg-ink-900 border-b border-line overflow-x-auto whitespace-nowrap">
         <button onClick={() => { if (bayMode) releaseBayMode(); setStep('pick'); }} className={chip('bg-ink-800 border border-line text-dim-200')} title="선택 화면으로">◀</button>
-        {!bayMode && <span className={chip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{modeLabel}</span>}{/* 5.17: 베이모드는 양하뿐 — 위 띠 폭을 장 옮기기 단추에 준다 */}
-        {bayMode ? <span className={chip('bg-fuchsia-700 text-white')} data-bayview-baymode="1" title="베이모드(양하)">🎯</span> : follow ? <span className={chip('bg-violet-700 text-white')} data-bayview-follow="1">따라가기{fol.no ? ` ${fol.no}호기` : ''}</span>
+        {!bayMode && <span className={chip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{modeLabel}</span>}{/* 5.17: 베이모드 중에는 모드 칩을 접어 위 띠 폭을 장 옮기기 단추에 준다(5.30 — 선적도 베이모드, 🎯 칩 title 이 모드를 말한다) */}
+        {bayMode ? <span className={chip('bg-fuchsia-700 text-white')} data-bayview-baymode="1" title={`베이모드(${modeLabel})`}>🎯</span> : follow ? <span className={chip('bg-violet-700 text-white')} data-bayview-follow="1">따라가기{fol.no ? ` ${fol.no}호기` : ''}</span>
           : <span className={chip(live.guide ? 'bg-violet-700 text-white' : 'bg-amber-700 text-white')}>{live.guide ? '자동' : (live.twin ? '수동·트윈' : '수동·싱글')}</span>}
         {bayMode ? (<>
           {/* 5.17: 베이모드 베이 옮기기 — [◀ 장] 앞 장 · 장 이름 눌러 목록 · [장 ▶] 뒷 장(남은 컨이 있는 장만) */}
@@ -307,7 +309,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
           className={chip(bright === 'hold' ? 'bg-amber-700 text-white' : 'bg-sky-700 text-white')} title="데크 ⇄ 홀드">{bright === 'hold' ? '🟠 홀드' : '🔵 데크'} ⇄</button>
         {bayModeOkFor(mode) && (bayMode
           ? <button onClick={releaseBayMode} className={chip('bg-red-700 border border-red-300 text-white')} data-bayview-baymode-off="1" title="베이모드 해제 — 원래 화면으로">🎯 해제</button>
-          : <button onClick={enterBayMode} disabled={gridBay == null} className={chip('bg-fuchsia-800 border border-fuchsia-400 text-white disabled:opacity-40')} data-bayview-baymode-on="1" title="이 베이를 확대·고정하고 컨을 누르면 작은 카드로 양하">🎯 베이모드</button>)}
+          : <button onClick={enterBayMode} disabled={gridBay == null} className={chip('bg-fuchsia-800 border border-fuchsia-400 text-white disabled:opacity-40')} data-bayview-baymode-on="1" title={`이 베이를 확대·고정하고 컨을 누르면 작은 카드로 ${modeLabel}`}>🎯 베이모드</button>)}
         {(nConf > 0 || nNoTerm > 0) && (
           <button onClick={() => setShowConf((v) => !v)} className={chip(nConf > 0 ? 'bg-red-700 text-white' : 'bg-slate-600 text-white')} data-bayview-conf={String(nConf + nNoTerm)}>
             ⚠ {nConf > 0 ? `불일치 ${nConf}` : ''}{nConf > 0 && nNoTerm > 0 ? ' · ' : ''}{nNoTerm > 0 ? `터미널 미확인 ${nNoTerm}` : ''}
@@ -321,7 +323,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
       </div>
       {bayMode && bmList && (
         <div className="shrink-0 max-h-40 overflow-auto bg-ink-900 border-b border-fuchsia-800 px-2 py-2 flex flex-wrap gap-1.5" data-bayview-bm-strip="1">
-          {bmHatches.length === 0 && <span className="text-xxs text-dim-300">남은 양하 컨이 있는 장이 없습니다.</span>}
+          {bmHatches.length === 0 && <span className="text-xxs text-dim-300">남은 {modeLabel} 컨이 있는 장이 없습니다.</span>}
           {bmHatches.map((g) => {
             const cur = g.hatch === bmHatchOf(bayMode.bay);   // 5.21-01: 같은 그림(해치)이면 지금 장
             return (

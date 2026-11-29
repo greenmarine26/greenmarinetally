@@ -5,7 +5,8 @@
 //   ⚠ 여기는 판정만 한다. 카드·일괄 양하·싱글 변환·앞뒤 베이 먼저·보류는 자동 가이드(GuidedWorkPanel)의 것을 그대로 쓴다 — 기록 함수를 두 벌로 만들지 않는다.
 
 /** 베이모드가 되는 모드 — 양하만(검수사 «베이모드 양하»). */
-export function bayModeOkFor(mode) { return mode === 'discharge'; }
+//  5.30 — 선적도 연다. 검수사 2026-11-29 09:58 «양하 베이모드에선 트윈시 다른곳을 찍으면 앞뒤둘다 보여주는데 선적에서 그기능이 안되는데 될수있게 해주세요» → 10:12 «네»(관문 4 — STMJ 2676W 선적 계획 347대, 20피트 130대 누르면 130대 맨 앞 · 트윈 118대 앞뒤 두 장).
+export function bayModeOkFor(mode) { return mode === 'discharge' || mode === 'loading'; }
 
 let _seq = 0;
 /** 자동 가이드에 넘기는 «이 컨을 카드로» 요청. seq 는 항상 늘어난다(같은 컨을 다시 눌러도 다시 돈다). */
@@ -22,12 +23,12 @@ export function bayPickRequest(cn, now = Date.now()) {
  *   done = 남은 목록에 없다(이미 완료됐거나 평택 양하분이 아님) → 호출부가 종전대로 컨 상세를 연다.
  *   held = 보류 중 → 해제는 보류 목록에서(보류 UI 를 새로 만들지 않는다).
  */
-export function bayModeTargetOf(remaining, heldSet, cn, groupCenterOf) {
+export function bayModeTargetOf(remaining, heldSet, cn, groupCenterOf, mode = 'discharge') {
   const u = String(cn || '').toUpperCase();
   const c = (remaining || []).find((x) => String(x.cn || '').toUpperCase() === u);
   if (!c) return { state: 'done', c: null, center: null, tier: null };
   if (heldSet && heldSet.has(u)) return { state: 'held', c, center: groupCenterOf(c.bay), tier: parseInt(c.tier, 10) >= 80 ? 'deck' : 'hold' };
-  const _by = underHeldOf(remaining, heldSet).get(u);   // 4.82-01 — 같은 칸 위에 보류 컨이 얹혀 있으면 못 내린다
+  const _by = mode === 'discharge' ? underHeldOf(remaining, heldSet).get(u) : null;   // 5.30 — 선적은 아래 칸부터 싣는다(보류 위 얹힘은 양하 판정)   // 4.82-01 — 같은 칸 위에 보류 컨이 얹혀 있으면 못 내린다
   if (_by) return { state: 'under', by: _by, c, center: groupCenterOf(c.bay), tier: parseInt(c.tier, 10) >= 80 ? 'deck' : 'hold' };
   return { state: 'ok', c, center: groupCenterOf(c.bay), tier: parseInt(c.tier, 10) >= 80 ? 'deck' : 'hold' };
 }
@@ -115,11 +116,11 @@ export function bayModeBaysOf(remaining, groupCenterOf) {
 //  지금 장(cur)에서 dir(-1 앞 · +1 뒤)으로 남은 컨이 있는 다음 장 — 없으면 null. cur 가 목록에 없으면(다 내린 장) 번호로 다음을 찾는다.
 //  5.21-01: hatchOf(장 → 그림 해치 번호)를 넘기면 같은 그림(해치) 안의 장은 건너뛴다 — 감사: TNJP 처럼 짝 없는 21 과 22 가 띠 목록에 따로 잡히는데
 //    그림은 한 장(«BAY 21 BAY 22»)이라 첫 [◀ 장] 이 같은 그림 안에서만 옮겨 «눌렀는데 그림이 안 바뀐다» 가 되던 것.
-export function bayModeStepOf(list, cur, dir, hatchOf = null) {
+export function bayModeStepOf(list, cur, dir, hatchOf = null, mode = 'discharge') {
   const L0 = list || [];
   if (!L0.length) return null;
   if (hatchOf) {
-    const H = bayModeHatchesOf(L0, hatchOf);
+    const H = bayModeHatchesOf(L0, hatchOf, mode);
     const h = parseInt(hatchOf(String(cur)), 10);
     if (dir > 0) { const x = H.find((g) => g.hatch > h); return x ? x.center : null; }
     const xs = H.filter((g) => g.hatch < h); return xs.length ? xs[xs.length - 1].center : null;
@@ -131,8 +132,9 @@ export function bayModeStepOf(list, cur, dir, hatchOf = null) {
 }
 
 //  옮긴 장을 무슨 단으로 열까 — 데크가 남았으면 데크, 데크가 없고 홀드가 열려 있으면 홀드, 같은 해치 이웃 장 데크로 잠긴 장(lock)은 null(단 고르기 화면 — 거기서 데크 안내).
-export function bayModeTierOf(g) {
+export function bayModeTierOf(g, mode = 'discharge') {
   if (!g) return null;
+  if (mode === 'loading') return g.hold > 0 ? 'hold' : (g.deck > 0 ? 'deck' : null);   // 5.30 선적 — 홀드부터 싣는다(커버 덮고 데크). 데크 잠김(lock)은 양하만이라 보지 않는다
   if (g.deck > 0) return 'deck';
   if (g.hold > 0 && !g.lock) return 'hold';
   return null;
@@ -150,7 +152,7 @@ export function bayModeFollowOf(fixedBay, guideBay) {
 //  5.21-01: 띠 목록을 그림(해치) 단위로 — 같은 해치의 장(예 TNJP 21·22)은 칩 하나로 합치고 데크·홀드 대수를 더한다.
 //    칩·[◀ 장]·[장 ▶] 이 옮겨 갈 장(center)은 그 해치에서 데크가 남은 장 먼저, 없으면 앞 장. 해치 안 다음 장은 가이드가 넘기고 그림은 bayModeFollowOf 로 따라온다.
 //    @returns [{ center, hatch, deck, hold, lock, centers }] — hatch 오름차순
-export function bayModeHatchesOf(list, hatchOf) {
+export function bayModeHatchesOf(list, hatchOf, mode = 'discharge') {
   const m = new Map();
   for (const g of list || []) {
     if (!g || g.center == null) continue;
@@ -162,7 +164,9 @@ export function bayModeHatchesOf(list, hatchOf) {
     m.set(h, x);
   }
   return [...m.values()].sort((a, b) => a.hatch - b.hatch).map((x) => {
-    const pick = x.parts.find((g) => g.deck > 0) || x.parts.find((g) => g.hold > 0 && !g.lock) || x.parts[0];
+    //  5.30 감사 하3 — 선적은 홀드가 남은 장 먼저(홀드부터 싣는다). 양하는 종전 — 데크가 남은 장 먼저.
+    const pick = mode === 'loading' ? (x.parts.find((g) => g.hold > 0) || x.parts.find((g) => g.deck > 0) || x.parts[0])
+      : (x.parts.find((g) => g.deck > 0) || x.parts.find((g) => g.hold > 0 && !g.lock) || x.parts[0]);
     return { center: String(pick.center), hatch: x.hatch, deck: x.deck, hold: x.hold, lock: !!pick.lock, centers: x.centers };
   });
 }

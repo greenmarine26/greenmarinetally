@@ -1166,21 +1166,22 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [_pickTick, _setPickTick] = useState(0);
   useEffect(() => {
     const p = bayPick, st = _pickRef.current;
-    if (!p || !p.seq || st.done === p.seq || mode !== 'discharge') return undefined;
+    if (!p || !p.seq || st.done === p.seq || (mode !== 'discharge' && mode !== 'loading')) return undefined;   // 5.30 — 선적 베이모드도(트윈 앞뒤 두 장은 큐가 이미 묶는다)
     if (st.seq !== p.seq) { st.seq = p.seq; st.tries = 0; st.busy = false; st.lastG = undefined; st.lastT = undefined; }
     const again = () => { const t = setTimeout(() => _setPickTick((n) => n + 1), 150); return () => clearTimeout(t); };
     const note = (m) => { try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: m } })); } catch (e) { console.warn('[베이모드] 알릴 화면 없음:', m); } };
     const finish = () => { st.done = p.seq; return undefined; };
-    const tg = bayModeTargetOf(remaining, heldSet, p.cn, groupCenterOf);
+    const tg = bayModeTargetOf(remaining, heldSet, p.cn, groupCenterOf, mode);
+    const _kr = mode === 'loading' ? '선적' : '양하';
     if (tg.state !== 'ok') {
-      note(tg.state === 'held' ? `${String(p.cn).slice(-4)} 는 보류 중입니다 — 보류 목록에서 해제하면 카드로 올라옵니다.` : tg.state === 'under' ? `${String(p.cn).slice(-4)} 는 위에 보류한 ${String(tg.by).slice(-4)} 가 얹혀 있어 못 내립니다 — 그 컨의 보류를 풀거나 먼저 내리세요.` : `${String(p.cn).slice(-4)} 는 남은 양하 컨이 아닙니다(이미 완료됐거나 평택 양하분이 아님).`);
+      note(tg.state === 'held' ? `${String(p.cn).slice(-4)} 는 보류 중입니다 — 보류 목록에서 해제하면 카드로 올라옵니다.` : tg.state === 'under' ? `${String(p.cn).slice(-4)} 는 위에 보류한 ${String(tg.by).slice(-4)} 가 얹혀 있어 못 내립니다 — 그 컨의 보류를 풀거나 먼저 내리세요.` : `${String(p.cn).slice(-4)} 는 남은 ${_kr} 컨이 아닙니다(이미 완료됐거나 평택 ${_kr}분이 아님).`);
       return finish();
     }
     const hostOwn = groups.find((x) => x.center === tg.center);
     if (!hostOwn) { note(`${String(p.cn).slice(-4)} 가 든 장을 찾지 못했습니다 — 장 칩에서 직접 고르세요.`); return finish(); }
     //  4.80-02 — 홀드 컨은 «같은 해치»의 데크가 다 내려간 뒤에만(짝 없는 홀수 베이는 사이 짝수 베이와 다른 장이라 장 단위로만 보면 한 번은 되고 한 번은 막혔다).
     //    막히면 데크가 남은 장(자기 장에 데크가 있으면 자기 장, 아니면 이웃 장)의 데크로 안내한다. 통과는 종전처럼 누른 컨의 장·단.
-    const gate = tg.tier === 'hold' ? holdDeckGateOf(tg.center) : null;
+    const gate = (mode === 'discharge' && tg.tier === 'hold') ? holdDeckGateOf(tg.center) : null;   // 5.30 — 데크 먼저 막기는 양하만(선적 자동 가이드와 같다)
     const host = (gate && groups.find((x) => x.center === gate.center)) || hostOwn;
     if (st.busy) return again();
     if (st.lastG !== selectedGroup || st.lastT !== selectedTier) { st.lastG = selectedGroup; st.lastT = selectedTier; return (++st.tries > 30) ? (note('장·단이 자리 잡지 않아 멈췄습니다 — 한 번 더 눌러 주세요.'), finish()) : again(); }
@@ -1196,7 +1197,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (deckBlock) { note(`${gate.own ? '이 장' : '이 해치'} 데크 ${gate.n}대가 남아 홀드 컨(${String(p.cn).slice(-4)})은 아직 못 내립니다 — 데크를 먼저 내리세요. 데크 컨이 못 내리는 컨이면 ⏸ 보류.`); return finish(); }
     const arr = [String(p.cn).toUpperCase()];
     setBayFirst(null); singleBaysRef.current = []; prefPinRef.current = false; setStreamPref(null);
-    closeFix(); setHoldOpen(false); setSingleMode(false); setPosPick(false);
+    closeFix(); setHoldOpen(false); setSingleMode(false); setPosPick(false); setSlotMode(false);   // 5.30 감사 하6 — 📍 자리 확인 칸도 닫는다(새 카드에 옛 입력칸이 남지 않게)
     setResumeCns(arr); setPulled(arr); setPulledBay(true);
     return finish();
   }, [bayPick && bayPick.seq, _pickTick, mode, groups, remaining, heldSet, selectedGroup, selectedTier, bayPairs]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -2529,7 +2530,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
           {/* 4.80 베이모드 — 고른 카드 위에 아직 안 내린 컨이 있으면(물리 종속 = 자동 가이드의 blockedByAbove 한 벌) 알린다. 막지는 않는다 — 실물을 보는 것은 검수원이다. 못 내리는 컨은 ⏸ 보류. */}
           {pulledOn && pulledBay && card && !availCards.includes(card) && (
             <div className={`rounded-pill px-3 text-xs font-bold bg-rose-950/60 border border-rose-700 text-rose-200 ${bayMini ? 'py-0.5' : 'py-1.5'}`} data-gw-baypick-blocked="1">
-              {bayMini ? '⚠ 위에 안 내린 컨이 있음 — 위 컨부터, 못 내리면 ⏸' : '⚠ 이 카드 위에 아직 내리지 않은 컨이 있습니다 — 위 컨부터 누르세요. 못 내리는 컨이면 그 컨을 ⏸ 보류.'}
+              {mode === 'loading'   /* 5.30 감사 중1 — 선적은 «아래 칸이 아직 안 실림»(availableCardsOf 'below') — 양하 문구는 방향이 반대였다 */
+                ? (bayMini ? '⚠ 아래에 안 실은 칸이 있음 — 아래부터, 못 실으면 ⏸' : '⚠ 이 카드 아래 칸에 아직 싣지 않은 컨이 있습니다 — 아래 컨부터 누르세요. 못 싣는 컨이면 그 컨을 ⏸ 보류.')
+                : (bayMini ? '⚠ 위에 안 내린 컨이 있음 — 위 컨부터, 못 내리면 ⏸' : '⚠ 이 카드 위에 아직 내리지 않은 컨이 있습니다 — 위 컨부터 누르세요. 못 내리는 컨이면 그 컨을 ⏸ 보류.')}
             </div>
           )}
     </>),

@@ -37,7 +37,7 @@ const read = (f) => fs.readFileSync(f, 'utf8');
 const bv = read('src/components/BayViewWork.jsx'), gw = read('src/components/GuidedWorkPanel.jsx'), sp = read('src/components/SearchPanel.jsx');
 ok(/data-bayview-bm-prev/.test(bv) && /data-bayview-bm-next/.test(bv) && /data-bayview-bm-strip/.test(bv) && /moveBayMode\(/.test(bv), '베이모드 위 띠 — ◀ 장 · 장 목록 · 장 ▶');
 ok(/setBayMode\(\(b\) => \(b \? \{ \.\.\.b, bay: center \}/.test(bv), '옮겨도 해제 때 돌아갈 원래 화면(saved)은 그대로');
-ok(/tier: bayModeTierOf\(g\)/.test(bv) && /holdDeckGateOf\(Number\(g\.center\)\)/.test(gw), '여는 단은 bayModeTierOf · 잠김은 자동 가이드 holdDeckGateOf 한 벌');
+ok(/tier: bayModeTierOf\(g, mode\)/.test(bv) && /holdDeckGateOf\(Number\(g\.center\)\)/.test(gw), '여는 단은 bayModeTierOf · 잠김은 자동 가이드 holdDeckGateOf 한 벌');
 ok(/bayModeBaysOf\(remaining, groupCenterOf\)/.test(gw) && /onBayModeBays/.test(sp), '장 목록은 자동 가이드의 remaining·groupCenterOf 한 벌');
 ok(!/from '\.\.\/firebase\.js'/.test(bv), '베이뷰는 기록 함수를 부르지 않는다(4.80)');
 ok(/베이모드에서 장 옮기기/.test(read('src/data/helpData.js')), '매뉴얼');

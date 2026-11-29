@@ -19,7 +19,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
   const gwp = read('src/components/GuidedWorkPanel.jsx');
   //  ── ① 소스 배선 ──
   ok('① 홀드 게이트 함수가 한 곳(holdDeckGateOf)이고 bayMode.bayModeDeckGateOf 를 부른다', (gwp.match(/const holdDeckGateOf = /g) || []).length === 1 && /const holdDeckGateOf = \(center\) => bayModeDeckGateOf\(remaining, center, groupCenterOf, \(a, b\) => sameBayGroup\(a, b, bayPairs\)\)/.test(gwp));
-  ok('① 베이모드 호출부(bayPick)가 holdDeckGateOf 를 부른다', /const gate = tg\.tier === 'hold' \? holdDeckGateOf\(tg\.center\) : null/.test(gwp));
+  ok('① 베이모드 호출부(bayPick)가 holdDeckGateOf 를 부른다(5.30 — 양하만, 선적은 막지 않는다)', /const gate = \(mode === 'discharge' && tg\.tier === 'hold'\) \? holdDeckGateOf\(tg\.center\) : null/.test(gwp));
   ok('① 일반 단 고르기 화면(deckFirstBlock)이 같은 holdDeckGateOf 를 부른다 · 양하에서만', /const deckGate = mode === 'discharge' && !!g \? holdDeckGateOf\(g\.center\) : null/.test(gwp) && /const deckFirstBlock = !!deckGate/.test(gwp));
   ok('① 옛 장 단위 판정(g.deck > 0 으로 홀드 잠금)이 남아 있지 않다', !/deckFirstBlock = mode === 'discharge' && !!g && g\.deck > 0/.test(gwp));
   ok('① 판정 함수를 두 번째로 복제하지 않았다(bayModeDeckGateOf 정의는 bayMode.js 한 곳)', (read('src/bayMode.js').match(/export function bayModeDeckGateOf/g) || []).length === 1 && !/function \w*[Dd]eckGate\w*\(/.test(gwp));

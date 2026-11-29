@@ -25,7 +25,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('② 보류 단추는 카드의 종전 ⏸ 보류(doHold) 그대로 — 새 보류 UI 없음', /exBtn\('hold', '⏸ 보류'/.test(gwp) && !/export function .*[Hh]old/.test(bm));
   ok('② SearchPanel 은 bayPick·onCardCns 를 GuidedWorkPanel 로 그대로 넘긴다', /bayPick=\{bayView \? bayView\.bayPick : null\}/.test(sp) && /onBayPickCns=\{bayView \? bayView\.onCardCns : null\}/.test(sp));
   ok('② 해제 = 따라가기·비율·배율·자동/수동·베이·단 복귀(saved) · 뒤로가기는 먼저 해제', /saved: \{ follow, ratio, zoom, ctx:/.test(bvw) && /bayModeRef\.current && releaseRef\.current\) releaseRef\.current\(\)/.test(bvw));
-  ok('② 데크가 남은 해치의 홀드 컨은 홀드 단을 열지 않는다(4.80-02 — 판정은 bayMode.bayModeDeckGateOf 한 벌, 이웃 장 데크까지)', /const gate = tg\.tier === 'hold' \? holdDeckGateOf\(tg\.center\) : null/.test(gwp) && /const holdDeckGateOf = \(center\) => bayModeDeckGateOf\(remaining, center, groupCenterOf, \(a, b\) => sameBayGroup\(a, b, bayPairs\)\)/.test(gwp) && /const deckBlock = !!gate/.test(gwp) && /export function bayModeDeckGateOf/.test(bm));
+  ok('② 데크가 남은 해치의 홀드 컨은 홀드 단을 열지 않는다(4.80-02 — 판정은 bayMode.bayModeDeckGateOf 한 벌, 이웃 장 데크까지)', /const gate = \(mode === 'discharge' && tg\.tier === 'hold'\) \? holdDeckGateOf\(tg\.center\) : null/.test(gwp) && /const holdDeckGateOf = \(center\) => bayModeDeckGateOf\(remaining, center, groupCenterOf, \(a, b\) => sameBayGroup\(a, b, bayPairs\)\)/.test(gwp) && /const deckBlock = !!gate/.test(gwp) && /export function bayModeDeckGateOf/.test(bm));
   const fb = read('src/components/FitBox.jsx');
   ok('② 4.80-01 소스 — 작은 카드는 bayMini 한 갈래(SearchPanel→GuidedWorkPanel)이고 FitBox 가운데 상자는 베이모드에서만(center={!!bayMode})', /bayMini=\{!!\(bayView && bayView\.mini\)\}/.test(sp) && /mini: !!bayMode/.test(bvw) && /center=\{!!bayMode\}/.test(bvw) && /center \? \(/.test(fb));
   ok('② 4.80-01 소스 — 폰 베이모드도 세로 쌓기·가로 나란히 중 큰 쪽을 고른다(layoutPick 한 벌 재사용 — 판정을 새로 만들지 않는다)', /if \(!isWide && !bayMode\) \{ setLayoutPick\('col'\)/.test(bvw) && /onlyLayout=\{isWide \|\| bayMode \? layoutPick : 'col'\}/.test(bvw));
@@ -62,7 +62,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const cells = U.bayModeCellsOf(['SEKU1384558', 'BEAU2297940'], all, new Map([['39-07-84', 'conflict']]));
   ok('① 그림 칸 표시 — 보라 테두리 키 37-07-84(pick) · 불일치 키는 빨강이 이긴다', cells.get('37-07-84') === 'pick' && cells.get('39-07-84') === 'conflict');
   ok('① 요청 번호는 같은 컨을 다시 눌러도 늘어난다', (() => { const a = U.bayPickRequest('seku1384558', 5), b = U.bayPickRequest('SEKU1384558', 5); return a.cn === 'SEKU1384558' && b.seq > a.seq; })());
-  ok('① 베이모드는 양하만', U.bayModeOkFor('discharge') && !U.bayModeOkFor('loading'));
+  ok('① 베이모드는 양하·선적(5.30 — 선적도 연다, smoke_loadbaymode530)', U.bayModeOkFor('discharge') && U.bayModeOkFor('loading'));
   //  4.80-02 — 홀드 컨의 데크 게이트(같은 해치 이웃 장까지). 센터 계산은 실소스 규칙(짝수=자기 · 짝 없는 홀수=자기 · 짝 있는 홀수=사이 짝수).
   {
     const mk = (bay, tier) => ({ cn: `T${bay}${tier}`, bay: String(bay), tier: String(tier) });
