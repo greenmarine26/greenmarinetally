@@ -1,6 +1,6 @@
-# DEPLOY.md — 배포 절차 정본(하나) · DEPLOY v2.0-03 · 2026-10-26
+# DEPLOY.md — 배포 절차 정본(하나) · DEPLOY v2.0-04 · 2026-11-30
 
-> **판.** DEPLOY v2.0-03 · 2026-10-26 · 규범 v2.1 §8의 절차 전문이다. 배포 절차 정본은 **이 파일 하나**다. G드라이브 `★배포_표준절차_모든클로드_필독.md`는 이 파일을 가리키는 글만 둔다(두 사본 체계는 2026-10-22 폐기 — 25KB 대 56KB로 갈라져 서로를 정본이라 가리키고 있었다).
+> **판.** DEPLOY v2.0-04 · 2026-11-30 · 규범 v2.1 §8의 절차 전문이다. 배포 절차 정본은 **이 파일 하나**다. G드라이브 `★배포_표준절차_모든클로드_필독.md`는 이 파일을 가리키는 글만 둔다(두 사본 체계는 2026-10-22 폐기 — 25KB 대 56KB로 갈라져 서로를 정본이라 가리키고 있었다).
 > **대상.** 저장소 `greenmarine26/greenmarinetally` — TallyOne(검수앱)·ConeOne(콘앱)·벌크탤리가 한 저장소. MailPilot(수집기)은 §6. 배포 경로는 push → `.github/workflows/deploy.yml`(«Deploy to GitHub Pages», 저장소 루트 그대로) → Pages. Pages Source는 **GitHub Actions**(branch 모드로 되돌리지 않는다).
 > **세 줄 요약.** ① 배포는 클로드가 끝까지 직접 한다 — «push 하시면 됩니다»·«푸시 권한이 없다» 금지. ② 길은 하나 — 고정 이름 넷 + `_deploy_run.bat` 워처(§3). ③ 완료는 라이브 되읽기까지(§4) — 커밋·푸시 «성공»은 완료가 아니다.
 > 이 파일을 고치면 규범 §8·`tally-deploy` 스킬·모드 `tally-guard`의 점검표를 같은 날 맞춘다(규범 §10-7).
@@ -87,9 +87,11 @@ tr -d '\000' < $M/_deploy_log.txt | grep -a -v "^warning: in the working copy" |
 
 ## 4. 배포 후 — 확인 선언(규범 §0-B-③)과 폰 알림
 
+**4-0. 기다리는 방법 — 반복문 하나로 한 번에 기다린다(2026-11-30 검수사 «네»).** 워처가 push 한 뒤 sw.js·Actions를 따로따로 여러 번 되읽지 않는다. 클로드 셸(앞에서 도는 명령)에서 `bash tools/wait_live.sh '<이번 판 APP_VERSION>'` 하나로 기다린다. 콘앱만 올린 판은 `bash tools/wait_live.sh '<__CONEV>' 540 cone.html`. 20초마다 라이브를 읽고(`const VERSION` 줄만 — sw.js 주석에 옛 판 글자가 셋 더 있다), 새 판이 뜨면 «라이브 반영 확인»(종료코드 0), 9분이 지나면 «시간 초과»(종료코드 1) 한 줄로 **반드시** 끝난다. 시간은 횟수가 아니라 시계로 잰다 — 클로드 셸은 앞에서 도는 명령을 10분에 끊어서, 횟수로 세면 «시간 초과» 줄이 찍히기 전에 잘린다(조용한 실패, 규범 §2). 컴퓨터 쪽 셸(device_bash, 3분 상한)에서는 둘째 인자를 150 이하로 주고 끝나지 않았으면 다시 부른다. «시간 초과»면 아래 2(Actions 결론)부터 본다. Monitor 도구는 이 용도에 쓰지 않는다(한 번 일어나는 일이다 — Actions 단계를 하나씩 보고 싶을 때만 고른다). 반복문이 «반영 확인»으로 끝나도 아래 1~5는 그대로 한다 — 버전 글자가 바뀐 것은 완료가 아니다.
+
 ```bash
 B=https://greenmarine26.github.io/greenmarinetally
-curl -s "$B/sw.js?cb=$(date +%s)" | grep -oE "TallyOne [0-9.]+(-[0-9]+)?" | head -1       # 새 버전
+curl -s "$B/sw.js?cb=$(date +%s)" | grep -oE "^const VERSION = '[^']+'"                   # 새 버전(주석 속 옛 판 글자는 안 읽는다)
 for f in $(curl -s "$B/index.html?cb=$(date +%s)" | grep -oE 'assets/[A-Za-z0-9_.-]+\.(js|css)'); do
   echo "$f $(curl -s -o /dev/null -w '%{http_code}' "$B/$f?cb=$(date +%s)")"; done        # 파일마다 200
 curl -s "$B/<새 번들>" | grep -c "<이번 판 핵심 문자열>"                                    # 라이브 번들 되읽기
@@ -159,6 +161,7 @@ curl -s "https://api.github.com/repos/greenmarine26/greenmarinetally/actions/run
 ---
 
 ## 개정 이력
+- 2026-11-30 v2.0-04 — §4-0 «기다리는 방법» — `tools/wait_live.sh`(시계로 9분 · `const VERSION` 줄만 · 반영 확인 0/시간 초과 1). 일반 창 클로드 전달 메모를 프로젝트 클로드가 실측으로 두 곳 고쳐(횟수 30번×20초는 10분 상한에 잘림 · sw.js 버전 글자 넷 중 맨 앞 것을 읽음) 검수사 2026-11-30 01:24 «네». 규범 §8 배포 후·`tally-deploy` 스킬을 같은 날 맞춘다.
 - 2026-10-26 v2.0-03 — 기기 쪽 payload 대조 규칙. 09:43 `9fe7874` 가 4.51 메시지로 나갔는데 묶음은 4.49-03 옛 내용이었다(윈도 쪽 `_deploy_payload.tgz` 가 앞 판으로 남은 채 같은 이름의 `device_commit_files` 가 덮이지 않음). §2 7항·§3-2 에 «기기에서 md5sum 대조 뒤 트리거 · 스테이징은 새 파일명»을 적었다. 규범 §8·`tally-deploy` 스킬·`tally-guard` 점검표는 같은 날 맞춘다.
 - 2026-10-22 v2.0-01 — `_deploy.bat` ASCII화(한글 주석·로그 문구 → 영문, 명령 줄 불변)에 맞춰 §3 표의 bat 메시지 문구와 `_deploy_out_last.txt`(정상이면 0바이트) 확인 항목을 적었다. 규범 §4-8(bat은 주석까지 ASCII) 적용.
 - 2026-10-22 v2.0 — 배포 절차 정본을 이 파일 하나로 통일(규범 v2.0 표준화). 두 사본(저장소 25KB 2026-07-26 체계 · G드라이브 56KB 2026-09-25)과 `tally-deploy` 스킬을 대조해 갈린 23곳을 정리 — 채널 넷(`_deploy_base.txt` 포함)·한 벌 절차·자가 점검 10항·배포 후 확인·폰 알림 한 번·폐기 목록. 옛 판의 사고 기록(2.38 tar 실패·2.63-01 del.txt·2.64 슬래시·CP949·1GB·#1085·2026-08-27 queued·2026-09-04 잠금)은 §3·§4·§7에 압축해 남겼다.
