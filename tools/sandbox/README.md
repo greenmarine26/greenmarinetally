@@ -25,3 +25,19 @@ V=PCSZ_2635E M=loading   NODE_PATH=/opt/npm-tools/node_modules node tools/sandbo
 ## 한계
 - PDF 베이플랜 읽기는 빈 모듈이다. 엑셀 내보내기·사진 올리기·폰 알림은 나가지 않는다.
 - 터미널 실적·작업 보고·보류 기록은 지우고 연다. 실적 재생은 없다.
+
+## 재생 시험 (2026-11-30 추가)
+
+끝난 항차의 터미널 실적(`loading.completed` 시각 + `loading.records` 의 `*_actual` 자리)을 그 순서대로 앱 화면에서 다시 싣는다. 계획 자리가 아니라 **실제 자리** 순서다.
+
+```
+node tools/sandbox/bundle.mjs /tmp/gm_sandbox
+V=PCSZ_2635E EQ=3호기 CAP=900 NODE_PATH=/opt/npm-tools/node_modules node tools/sandbox/run.cjs /tmp/gm_sandbox tools/sandbox/scenario_replay.cjs
+```
+
+- `EQ` 한 호기만 화면에서 누르고 나머지 호기는 메모리에 완료로 넣는다. `CAP` 은 초. 188대에 8분쯤 걸린다(물음 창이 많으면 더).
+- 순서 설정을 바꿔 돌릴 때 `ROW=land` · `LO=로우` · `LO=포트` · `PREF=…`, 결과 이름은 `TAG=`.
+- 결과 `/tmp/gm_sandbox/replay_<EQ>_<TAG>.json` — out(집계)·log(대마다 카드·다음 예정·결과).
+- 스크립트가 처리하는 앱 창 — «이 자리 화물이 아닙니다 [그래도 넣는다]» · «순서가 3번 연속 달랐습니다 [자동 그대로]» · «이 베이는 다른 갱도 작업했습니다 [N호기 그대로]» · 베이를 바꾼 뒤 «작업할 단을 선택하세요».
+- 알려진 한계 — 끝 4자리 후보가 여러 대일 때 못 고르는 일이 있다(PCSZ 2635E 2호기 7건). `scenario_full.cjs` 는 양하 «해치커버 오픈» 단계에서 멈춘다(미완).
+- `lib.cjs` — `enter`(?as=클로드 로그인 → 항차 → 작업 시작) · `register`(작업 보고에서 호기 등록).

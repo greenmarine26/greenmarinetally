@@ -103,4 +103,5 @@ export async function getToken() { return ''; }
 export async function deleteToken() { return true; }
 export function onMessage() { return () => {}; }
 // 시험장 도구
+W.__sbxSnap = snap;   // 시나리오가 «터미널 실적이 들어온 것처럼» 넣은 뒤 구독자를 깨울 때 쓴다
 export const sbx = { state: S, getAt, setAt: (p, v) => { setAt(p, v); notify(p); }, markLoaded: (top) => { S.top[top] = 'ok'; }, BASE };

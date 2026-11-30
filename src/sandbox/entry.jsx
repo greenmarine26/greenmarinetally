@@ -18,6 +18,8 @@ export function resetVoyage(v) {
   const o = JSON.parse(JSON.stringify(v || {}));
   for (const k of Object.keys(o)) if (k.startsWith('_arch')) delete o[k];
   for (const m of ['discharge', 'loading']) if (o[m] && typeof o[m] === 'object') { delete o[m].completed; delete o[m].held; delete o[m].holds; }
+  //  실제로 실린 자리·시각(records 의 *_actual)도 지운다 — 작업 전에는 없던 값이다. 시나리오가 따로 쥐고 있다가 터미널 실적처럼 넣는다.
+  for (const m of ['discharge', 'loading']) for (const r of Object.values((o[m] && o[m].records) || {})) if (r && typeof r === 'object') for (const k of ['bay_actual', 'row_actual', 'tier_actual', 'actual_at', 'actual_by', 'moves']) delete r[k];
   delete o.reports;
   const i = (o.info = o.info || {});
   for (const k of ['dischargeDone', 'dischargeDoneAt', 'dischargeDoneAuto', 'loadingDone', 'loadingDoneAt', 'loadingDoneAuto', 'hatchDone', 'departBadgeAt', 'workEndAt', 'workOrder', 'craneCrew', 'equipTrack', 'activeEquip']) delete i[k];
@@ -60,9 +62,16 @@ async function start() {
   try { v = await getJson(`archive/${encodeURIComponent(key)}.json`); if (!v) v = await getJson(`voyages/${encodeURIComponent(key)}.json`); }
   catch (e) { $('root').innerHTML = `<div style="padding:24px;color:#fca5a5">항차를 읽지 못했습니다 — ${esc(e && e.message)}</div>`; return; }
   if (!v) { $('root').innerHTML = `<div style="padding:24px;color:#fca5a5">보관소에 ${esc(key)} 가 없습니다. <a href="?" style="color:#fbbf24">다시 고르기</a></div>`; return; }
+  //  터미널이 실제로 한 순서(보관 항차의 완료 기록 — 시각·호기)를 따로 쥐어 둔다. 시나리오가 이 순서대로 앱에서 눌러 본다(화면에는 안 쓴다).
+  W.__sbxActualFull = { records: JSON.parse(JSON.stringify((v.loading && v.loading.records) || {})), dRecords: JSON.parse(JSON.stringify((v.discharge && v.discharge.records) || {})) };
+  W.__sbxActual = { discharge: (v.discharge && v.discharge.completed) || {}, loading: (v.loading && v.loading.completed) || {} };
   sbx.setAt(`voyages/${key}`, resetVoyage(v));
   band();
   if (!location.hash || location.hash === '#/') { try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { console.warn('[시험장] 주소 정리 실패', e); } }
+  //  as=클로드 — 시험 기기는 신뢰 기기가 아니라 로그인 화면이 비밀번호를 묻는다. 테스터 계정(«클로드»·«클로드2»)에 한해 이 창 메모리의 «비밀번호 통과» 표식을 미리 켠다.
+  //    (메모리 사본에만 적힌다 — 본 앱 저장소·실 DB 와 무관. 소유자·검수원 이름에는 쓰지 않는다. 문(gate)은 그대로 직급을 본다.)
+  const as = new URLSearchParams(location.search).get('as') || '';
+  if (/^클로드\d*$/.test(as)) { try { sessionStorage.setItem('gm_admin_session_ok:' + as, '1'); } catch (e) { console.warn('[시험장] 테스터 통과 표식 실패', e); } }
   try { localStorage.removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }   // 메모리 사본에서만 지운다 — 시험장 안에서 다시 로그인한 이름으로 문을 연다
   await import('./boot.jsx');
   setInterval(() => { band(); gate(); }, 1000);

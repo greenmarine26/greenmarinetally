@@ -10,7 +10,7 @@ const swap = { name: 'swap', setup(b) { b.onResolve({ filter: /boot\.jsx$/ }, (a
 await esbuild.build({ entryPoints: [path.join(ROOT, 'src/sandbox/entry.jsx')], bundle: true, outfile: path.join(OUT, LOCAL ? 'gm_local.js' : 'gm_sandbox.js'), format: 'iife', platform: 'browser', jsx: 'automatic',
   loader: { '.js': 'jsx', '.png': 'dataurl', '.json': 'json', '.css': 'empty', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' }, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
   alias: { 'pdfjs-dist/build/pdf': path.join(ROOT, 'tools/stub_pdfjs.js'), 'firebase/app': M, 'firebase/database': M, 'firebase/storage': M, 'firebase/messaging': M },
-  external: ['fs', 'path', 'url'], plugins: [swap], logLevel: 'error' });
+  external: ['fs', 'path', 'url'], plugins: [swap], minify: !!process.env.MIN, logLevel: 'error' });
 const css = fs.readdirSync(path.join(ROOT, 'dist/assets')).find((f) => /^index-.*\.css$/.test(f));
 if (!css) { console.error('✗ dist/assets 에 빌드한 CSS 가 없다 — bash build.sh 를 먼저 돌린다'); process.exit(1); }
 fs.copyFileSync(path.join(ROOT, 'dist/assets', css), path.join(OUT, 'app.css'));
