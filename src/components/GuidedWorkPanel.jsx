@@ -16,7 +16,7 @@ import { NUM_INPUT_PROPS } from '../inputUtils.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';   // TallyOne 1.53: 경고는 앱 안에서 띄운다.
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인
 import { fbHoldContainers, fbReleaseHold, fbCompleteContainer, fbCompleteContainersAtomic, fbUpdateVoyageInfo, fbUpdateRecordSeal, fbSetXraySeal, fbReassignContainerPosition, fbSetActualPosition, fbPeekCompleted, fbAddWorkReport, fbSetInspectorActivity, fbPickIso, fbSetWorkOrder } from '../firebase.js';   // ★ 3.47: 규격 3자 확정
-import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LABEL, ALL_EQUIP_KEY, LOAD_ORDER_LABEL } from '../workOrder.js';   // 4.09: 양하 순서 조건 한 벌(호기별 기억)
+import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LABEL, ALL_EQUIP_KEY, LOAD_ORDER_LABEL, modeOrderOf, nextWorkOrder, isDefaultWorkOrder, DEFAULT_ROW_FROM } from '../workOrder.js';   // 4.09: 양하 순서 조건 한 벌(호기별 기억)
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
@@ -118,11 +118,15 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     window.dispatchEvent(new CustomEvent('equipChanged', { detail: num }));
     setEquipStep(false);
   };
-  //  ★ 4.09 — 지금 이 호기에 걸린 양하 순서. 양하만 쓴다(선적은 로우 방향·부류 조건이 없다).
+  //  ★ 4.09 — 지금 이 호기에 걸린 순서. 5.32부터 선적도 로우 방향·부류 조건·묶음이 있다(선적 칸은 따로).
   const wo = workOrderOf(voyage?.info, equip);
-  const rowFrom = wo.rowFrom;
-  const orderPrefs = mode === 'discharge' ? wo.prefs : null;
-  const orderKey = orderPrefs ? orderPrefs.join(',') : '';   // useMemo 의존성은 문자열로(배열은 매번 새것이라)
+  //  ★ 5.32 — 양하·선적이 같은 단추·같은 창으로 고른다. 값은 모드마다 따로(선적 칸 loadRowFrom·loadPrefs·loadOrder) — modeOrderOf 한 벌.
+  const mo = modeOrderOf(wo, mode);
+  const rowFrom = mo.rowFrom;
+  const orderPrefs = mo.prefs;
+  const orderKey = orderPrefs.join(',');   // useMemo 의존성은 문자열로(배열은 매번 새것이라)
+  const modeKo = mode === 'loading' ? '선적' : '양하';
+  const orderChanged = rowFrom !== DEFAULT_ROW_FROM[mode === 'loading' ? 'loading' : 'discharge'] || orderPrefs.length > 0 || (mode === 'loading' && mo.loadOrder !== 'pod');
   const [orderOpen, setOrderOpen] = useState(false);
 
   //  2.90 (검수사 «수동작업 크레인 지정해서 작업하다 자동가이드로 넘어가면 재지정하게 한다 …
@@ -298,26 +302,41 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   };
   //  ★ 4.09: 양하 순서 조건 저장 — 로우 방향·부류 조건 모두 항차 info.workOrder/{호기} 한 칸에 적는다(PATCH, 다른 호기는 그대로).
   //    종전 3.3 의 «⇄ 육상부터/해상부터» 항차 단위 저장(seqRowFrom)은 읽기만 남는다 — 호기 칸이 없으면 그 값이 로우 방향이다.
+  //  ★ 5.32 — 마지막으로 적은 값을 기억해 두고 다음 변경은 그 위에 쌓는다. 항차 구독이 돌아오기 전에 두 번 누르면(묶음 → 육상부터)
+  //    화면의 옛 값(wo)을 바탕으로 적어 앞서 고른 것이 지워졌다(연막 smoke_loadbaymode530 이 잡음). 호기가 바뀌거나 구독 값이 더 새로우면 구독 값을 쓴다.
+  //    구독 값(wo)이 바뀌면 — 내 저장이 돌아왔든 남이 바꿨든 — 기억은 버리고 구독 값을 쓴다.
+  const lastSavedRef = useRef(null);
+  const woSig = `${equip}|${voyageKey}|${wo.rowFrom}|${wo.prefs.join(',')}|${wo.loadRowFrom}|${wo.loadPrefs.join(',')}|${wo.loadOrder}|${wo.at}`;
+  useEffect(() => { lastSavedRef.current = null; }, [woSig]);
+  const woBase = () => {
+    const l = lastSavedRef.current;
+    return l && l.equip === equip && l.voyageKey === voyageKey ? l.order : wo;
+  };
   const saveWorkOrder = async (next) => {
     if (!canWorkNow()) { alert(workGateText('작업 설정 변경')); return false; }   // 3.51: 조회만은 보기만 — 남의 작업 큐를 바꾸지 않는다
+    lastSavedRef.current = { equip, voyageKey, order: next || { rowFrom: 'land', prefs: [], loadRowFrom: 'sea', loadPrefs: [], loadOrder: 'pod' } };
     try { await fbSetWorkOrder(voyageKey, equip, next, inspector); return true; }
-    catch (e) { console.warn('[4.09] 양하 순서 저장 실패', e); alert(`${mode === 'loading' ? '선적' : '양하'} 순서 저장에 실패했습니다. 네트워크 확인 후 다시 눌러 주세요.`); return false; }
+    catch (e) { lastSavedRef.current = null; console.warn('[4.09] 작업 순서 저장 실패', e); alert(`${mode === 'loading' ? '선적' : '양하'} 순서 저장에 실패했습니다. 네트워크 확인 후 다시 눌러 주세요.`); return false; }
   };
-  const pickRow = (r) => { if (r !== rowFrom) saveWorkOrder({ rowFrom: r, prefs: wo.prefs, loadOrder: wo.loadOrder }); };
-  const pickPref = (k) => saveWorkOrder({ rowFrom, prefs: togglePref(wo.prefs, k), loadOrder: wo.loadOrder });
+  //  ★ 5.32 — 그 모드 칸만 바꾼다(양하를 바꿔도 선적 순서, 선적을 바꿔도 양하 순서는 그대로 — nextWorkOrder).
+  const pickRow = (r) => { const b = woBase(); if (r !== modeOrderOf(b, mode).rowFrom) saveWorkOrder(nextWorkOrder(b, mode, { rowFrom: r })); };
+  const pickPref = (k) => { const b = woBase(); saveWorkOrder(nextWorkOrder(b, mode, { prefs: togglePref(modeOrderOf(b, mode).prefs, k) })); };
   //  5.31 선적 순서 — 도착항 묶음 ⇄ 로우 순서. 호기별(같은 workOrder 칸)로 기억 — 양하 조건은 그대로 둔다.
-  const pickLoadOrder = (k) => { if (k !== wo.loadOrder) saveWorkOrder({ rowFrom, prefs: wo.prefs, loadOrder: k }); };
+  const pickLoadOrder = (k) => { const b = woBase(); if (k !== modeOrderOf(b, 'loading').loadOrder) saveWorkOrder(nextWorkOrder(b, 'loading', { loadOrder: k })); };
   const resetWorkOrder = async () => {
     if (!canWorkNow()) { alert(workGateText('작업 설정 변경')); return; }
+    const defText = mode === 'loading' ? '해상부터 · 도착항 묶음 · 부류 조건 없음' : '육상부터 · 부류 조건 없음';
     const ok = await ask({
-      title: '양하 순서를 기본으로',
-      message: `${equip || '이 항차'} 의 양하 순서 조건을 지우고 기본(육상부터 · 부류 조건 없음)으로 돌립니다.\n기사가 바뀌었을 때 쓰십시오. 맞습니까?`,
+      title: `${modeKo} 순서를 기본으로`,
+      message: `${equip || '이 항차'} 의 ${modeKo} 순서 조건을 지우고 기본(${defText})으로 돌립니다.\n기사가 바뀌었을 때 쓰십시오. 맞습니까?`,
       confirmLabel: '맞습니다', cancelLabel: '취소',
     });
     if (!ok) return;
-    //  호기 칸을 지우면 «전체» 칸이나 옛 항차 단위 seqRowFrom 이 다시 읽힌다 — 그런 칸이 남아 있으면 지워서는 기본으로 안 돌아오므로 기본값을 이 호기 칸에 적어 둔다.
+    //  ★ 5.32 — 이 모드 칸만 기본으로(다른 모드 순서는 남긴다). 모두 기본이 되면 호기 칸을 지운다.
+    //    호기 칸을 지우면 «전체» 칸이나 옛 항차 단위 seqRowFrom 이 다시 읽힌다 — 그런 칸이 남아 있으면 지워서는 기본으로 안 돌아오므로 기본값을 이 호기 칸에 적어 둔다.
+    const next = nextWorkOrder(woBase(), mode, mode === 'loading' ? { rowFrom: 'sea', prefs: [], loadOrder: 'pod' } : { rowFrom: 'land', prefs: [] });
     const fallbackLeft = voyage?.info?.seqRowFrom === 'sea' || (!!equip && !!voyage?.info?.workOrder?.[ALL_EQUIP_KEY]);
-    await saveWorkOrder(fallbackLeft ? { rowFrom: 'land', prefs: [], loadOrder: wo.loadOrder } : (wo.loadOrder === 'row' ? { rowFrom: 'land', prefs: [], loadOrder: 'row' } : null));   // 5.31: 양하 순서를 돌려도 선적 순서는 남긴다
+    await saveWorkOrder(!fallbackLeft && isDefaultWorkOrder(next) ? null : next);
   };
   const changeBerth = async () => {
     if (!canWorkNow()) { alert(workGateText('작업 설정 변경')); return; }   // 3.51: 조회만은 보기만 — 남의 작업 큐를 바꾸지 않는다
@@ -629,12 +648,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       //    (이 큐엔 없어 아무것도 안 올리면서) 해제·한 대씩 남은 짝(4.08-02)·한 대만 남은 컨(4.25-02)·다음 예정 줄의 «맨 앞» 을 전부 지웠다.
       frontCns: dueHere.length ? dueHere : (resumeCns.length ? resumeCns : null),   // 2.75: 해제·되묻기는 맨 앞
       rowFrom,                                              // 3.3: 양하 «해상부터» (4.09: 호기별)
-      orderPrefs,                                           // 4.09: 양하 부류 조건(리퍼부터·20부터…) — 호기별로 기억한 것
+      orderPrefs,                                           // 4.09: 양하 부류 조건(리퍼부터·20부터…) — 호기별로 기억한 것 · 5.32: 선적도(선적 칸)
       bayFirst,                                             // 3.77: 양하·선적 «베이 먼저»
       planAll: modeAll,                                     // 3.72-01: 선적 도착항 순위는 완료한 컨을 포함한 전체 계획으로 잰다(진행 중 순위가 안 뒤집히게)
-      loadOrder: mode === 'loading' ? wo.loadOrder : 'pod', // 5.31: 선적 순서(도착항 묶음·로우 순서) — 호기별
+      loadOrder: mode === 'loading' ? mo.loadOrder : 'pod', // 5.31: 선적 순서(도착항 묶음·로우 순서) — 호기별 · 5.32: 포트 블록
     });
-  }, [remaining, modeAll, selectedGroup, selectedTier, mode, berthSide, bayPairs, shipImo, shipName, streamPref, heldSet, holdDue, resumeCns, rowFrom, orderKey, bayFirst, wo.loadOrder]);
+  }, [remaining, modeAll, selectedGroup, selectedTier, mode, berthSide, bayPairs, shipImo, shipName, streamPref, heldSet, holdDue, resumeCns, rowFrom, orderKey, bayFirst, mo.loadOrder]);
 
   const card = queue[0] || null;
   //  4.25-02 (2차 시뮬 하): XRAY 입력칸은 그 카드에서만 — 카드가 넘어가면 닫는다(카드 밖 수정 컨의 칸이 다음 카드 아래에 남아 있었다).
@@ -1648,20 +1667,19 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     setFixOpen(false); setFixQuery(''); setFixQuery2(''); setFixPickFront(null); setFixPickBack(null);
     if (n >= AUTO_MANUAL_THRESHOLD) {
       //  ★ 4.26-02 (모의 작업 — OBWH 1호기 11회 · MCAP 4호기: 기사는 «한 열을 세로로», 앱은 «층 먼저» 라 세 번 고치면 2.6초 토스트 뒤 가이드가 꺼져 베이·단을 다시 골랐다):
-      //    말없이 수동으로 넘기지 않는다. 큰 단추는 [자동 그대로], 회색은 양하 [순서 바꾸기 ⚙](4.09 순서 창) · 선적 [수동으로]. ✕ 도 그대로다.
+      //    말없이 수동으로 넘기지 않는다. 큰 단추는 [자동 그대로], 회색은 [순서 바꾸기 ⚙](4.09 순서 창 · 5.32 선적도). ✕ 도 그대로다.
       //    세는 수는 물은 뒤 0 으로 — 다시 세 번 다르면 또 묻는다.
       setConsecFix(0);
       try { speak('순서가 계속 다릅니다'); } catch { /* 소리 꺼짐 */ }
       askPick({
         title: `순서가 ${AUTO_MANUAL_THRESHOLD}번 연속 달랐습니다`,
-        message: mode === 'discharge'
-          ? `기사 작업 순서가 앱 순서(${workOrderText(wo)})와 다릅니다.\n[순서 바꾸기]에서 해상부터·리퍼부터 같은 조건을 고르면 가이드가 그 순서로 내밉니다.\n먼저 올 컨이 «다음 예정» 줄에 있으면 그 줄을 눌러도 됩니다.\n수동으로 가려면 맨 아래 [수동 모드로 전환].`
-          : `실제로 실은 컨이 앱 순서와 계속 다릅니다.\n먼저 실을 컨이 «다음 예정» 줄에 있으면 그 줄을 누르면 카드로 올라옵니다.`,
+        //  ★ 5.32 — 선적도 같은 [순서 바꾸기 ⚙](종전 선적은 [수동으로]). 수동은 맨 아래 단추 그대로.
+        message: `기사 작업 순서가 앱 순서(${workOrderText(wo, mode)})와 다릅니다.\n[순서 바꾸기]에서 ${mode === 'loading' ? '육상부터·로우 순서·포트 블록·20부터' : '해상부터·리퍼부터'} 같은 조건을 고르면 가이드가 그 순서로 내밉니다.\n먼저 올 컨이 «다음 예정» 줄에 있으면 그 줄을 눌러도 됩니다.\n수동으로 가려면 맨 아래 [수동 모드로 전환].`,
         confirmLabel: '자동 그대로',
-        cancelLabel: mode === 'discharge' ? '순서 바꾸기 ⚙' : '수동으로',
+        cancelLabel: '순서 바꾸기 ⚙',
       }).then((pick) => {
         if (pick !== 'cancel') return;
-        if (mode === 'discharge') setOrderOpen(true); else onSwitchManual?.();
+        setOrderOpen(true);
       });
     }
   };
@@ -1862,19 +1880,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         className="flex items-center gap-1 px-2 py-1.5 rounded-pill bg-ink-800 border border-line text-sky-300 font-bold hover:bg-ink-750 disabled:opacity-40">
         <Anchor className="w-3.5 h-3.5"/>{berthSide ? (berthSide === 'starboard' ? '우현 접안' : '좌현 접안') : '접안?'}
       </button>
-      {/* 3.3: 양하 로우 순서 — 케빈이 해상부터 내리면 여기서 바꾼다. 선적은 무관(해상→육상 고정).
-          4.09: 누르면 «양하 순서» 창이 열린다 — 로우 방향과 풀·엠티·일반·리퍼·20·40부터를 겹쳐 고르고 호기별로 항차에 기억한다. */}
-      {mode === 'discharge' && !hideOrder && (
-        <button onClick={() => setOrderOpen((v) => !v)} disabled={!berthSide}
-          className={`flex items-center gap-1 px-2 py-1.5 rounded-pill bg-ink-800 border border-line font-bold hover:bg-ink-750 disabled:opacity-40 ${rowFrom === 'sea' ? 'text-orange-300 border-orange-700/60' : 'text-teal-300'}`}>
-          ⇄ {rowFrom === 'sea' ? '해상부터' : '육상부터'}{wo.prefs.length ? ` +${wo.prefs.length}` : ''}
-        </button>
-      )}
-      {/* 5.31 선적 순서 — 누를 때마다 도착항 묶음 ⇄ 로우 순서(호기별 기억). 검수사 2026-11-29 «여러모드로 놓아주면 됩니다». */}
-      {mode === 'loading' && !hideOrder && (
-        <button onClick={() => pickLoadOrder(wo.loadOrder === 'row' ? 'pod' : 'row')} data-gw-loadorder={wo.loadOrder}
-          className={`flex items-center gap-1 px-2 py-1.5 rounded-pill bg-ink-800 border border-line font-bold hover:bg-ink-750 ${wo.loadOrder === 'row' ? 'text-orange-300 border-orange-700/60' : 'text-teal-300'}`}>
-          ⇄ {LOAD_ORDER_LABEL[wo.loadOrder]}
+      {/* 3.3: 양하 로우 순서 — 케빈이 해상부터 내리면 여기서 바꾼다. 4.09: 누르면 순서 창 — 로우 방향과 부류 조건을 호기별로 항차에 기억한다.
+          ★ 5.32: 선적도 같은 자리·같은 단추(검수사 2026-11-30 «양하따로 선적 따로 버튼위치가 틀리지 않게»). 선적은 묶음(도착항 묶음·로우 순서·포트 블록)이 창 안에 하나 더 있다. */}
+      {!hideOrder && (
+        <button onClick={() => setOrderOpen((v) => !v)} disabled={!berthSide} data-gw-order-btn={mode}
+          className={`flex items-center gap-1 px-2 py-1.5 rounded-pill bg-ink-800 border border-line font-bold hover:bg-ink-750 disabled:opacity-40 ${orderChanged ? 'text-orange-300 border-orange-700/60' : 'text-teal-300'}`}>
+          ⇄ {rowFrom === 'sea' ? '해상부터' : '육상부터'}{orderPrefs.length ? ` +${orderPrefs.length}` : ''}{mode === 'loading' && mo.loadOrder !== 'pod' ? ` · ${LOAD_ORDER_LABEL[mo.loadOrder]}` : ''}
         </button>
       )}
       {selectedGroup != null && (
@@ -1888,44 +1899,57 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
 
 
   //  ★ 4.09 — «양하 순서» 창. 기사의 작업 방법을 호기별로 정한다(검수사 «장비 기사의 작업 방법이 틀려서 입니다»).
+  //  ★ 5.32 — 선적도 같은 창(로우 → 묶음(선적만) → 먼저 할 것 → 기본으로). 칸 순서·칩 순서는 두 모드가 같다.
   //    고르는 즉시 저장하고(다시 누르면 해제) 같은 호기를 쓰는 모든 화면·미르가 같은 순서를 따른다. 번호 = 우선순위(먼저 누른 것이 먼저).
   const orderSheet = () => (
     <div className="bg-ink-900 border-2 border-teal-700 rounded-pill p-3 space-y-2">
       <div className="flex items-center justify-between">
-        <div className="text-sm font-bold text-teal-300">양하 순서 — {equip || '호기 미지정'}</div>
+        <div className="text-sm font-bold text-teal-300" data-gw-order-sheet={mode}>{modeKo} 순서 — {equip || '호기 미지정'}</div>
         <button onClick={() => setOrderOpen(false)} className="px-2 py-1 rounded text-xs text-dim-300 hover:text-teal-300">닫기</button>
       </div>
       <div className="text-xxs text-dim-300 leading-snug">
         기사의 작업 방법에 맞춥니다. {equip ? `${equip}` : '이 항차'}를 쓰는 모든 검수원 화면과 미르가 같은 순서를 따릅니다.
-        위에 컨이 남은 칸은 앞당기지 않고, 데크가 홀드보다 먼저입니다.
+        {' '}{mode === 'loading' ? '아래 칸이 안 실린 칸은 앞당기지 않고, 홀드가 데크보다 먼저입니다. 홀드의 짝 없는 20피트(키자리 포함)는 늘 먼저, FR·높이 있는 OT 는 늘 마지막입니다.' : '위에 컨이 남은 칸은 앞당기지 않고, 데크가 홀드보다 먼저입니다. FR·높이 있는 OT 는 늘 먼저입니다.'}
       </div>
       <div>
         <div className="text-2xs font-bold text-dim-200 mb-1">로우</div>
         <div className="flex gap-1.5">
           {[['land', '육상부터'], ['sea', '해상부터']].map(([k, l]) => (
-            <button key={k} onClick={() => pickRow(k)}
+            <button key={k} onClick={() => pickRow(k)} data-gw-row-pick={k}
               className={`flex-1 py-2 rounded-pill border text-xs font-bold ${rowFrom === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
           ))}
         </div>
       </div>
+      {mode === 'loading' && (
+        <div>
+          <div className="text-2xs font-bold text-dim-200 mb-1">묶음 — 야적 상태에 맞춥니다</div>
+          <div className="flex gap-1.5" data-gw-loadorder-row="1">
+            {['pod', 'row', 'block'].map((k) => (
+              <button key={k} onClick={() => pickLoadOrder(k)} data-gw-loadorder-pick={k}
+                className={`flex-1 py-2 rounded-pill border text-xs font-bold ${mo.loadOrder === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{LOAD_ORDER_LABEL[k]}</button>
+            ))}
+          </div>
+          <div className="text-3xs text-dim-400 leading-snug mt-1">도착항 묶음 = 한 베이에서 도착항별로(바닥 칸 도착항부터) · 로우 순서 = 단마다 로우대로 · 포트 블록 = 같은 도착항 로우 묶음을 바닥부터 맨 위까지 다 싣고 로우 방향으로 다음 묶음.</div>
+        </div>
+      )}
       <div>
-        <div className="text-2xs font-bold text-dim-200 mb-1">먼저 내릴 것 — 먼저 누른 것이 우선입니다</div>
+        <div className="text-2xs font-bold text-dim-200 mb-1">먼저 {mode === 'loading' ? '실을' : '내릴'} 것 — 먼저 누른 것이 우선입니다</div>
         <div className="grid grid-cols-3 gap-1.5">
           {ORDER_PREF_KEYS.map((k) => {
-            const n = wo.prefs.indexOf(k);
+            const n = orderPrefs.indexOf(k);
             return (
-              <button key={k} onClick={() => pickPref(k)}
+              <button key={k} onClick={() => pickPref(k)} data-gw-pref-pick={k}
                 className={`py-2 rounded-pill border text-xs font-bold ${n >= 0 ? 'bg-violet-700 border-violet-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>
                 {n >= 0 ? `${n + 1}. ` : ''}{ORDER_PREF_LABEL[k]}부터
               </button>
             );
           })}
         </div>
-        <div className="text-3xs text-dim-400 leading-snug mt-1">20↔40 · 트윈↔싱글 · 풀↔엠티 · 일반↔리퍼 · 엠티↔일반·리퍼는 함께 못 겁니다(새로 누른 쪽으로 바뀝니다). 내릴 수 있는 칸에서만 앞당기고, 갈림 칩이 켜져 있으면 그것이 먼저입니다.</div>
+        <div className="text-3xs text-dim-400 leading-snug mt-1">20↔40 · 트윈↔싱글 · 풀↔엠티 · 일반↔리퍼 · 엠티↔일반·리퍼는 함께 못 겁니다(새로 누른 쪽으로 바뀝니다). {mode === 'loading' ? '실을' : '내릴'} 수 있는 칸에서만 앞당기고, 갈림 칩이 켜져 있으면 그것이 먼저입니다.</div>
       </div>
       <div className="flex items-center justify-between gap-2">
         <div className="text-xxs text-dim-400 min-w-0">
-          지금 <span className="text-dim-100 font-bold">{workOrderText(wo)}</span>
+          지금 <span className="text-dim-100 font-bold">{workOrderText(wo, mode)}</span>
           {wo.by ? ` · ${wo.by} ${wo.at ? new Date(wo.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}` : ''}
         </div>
         <button onClick={resetWorkOrder}
@@ -1994,7 +2018,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return (
       <div className="space-y-2">
         {!compact && <SettingsBar/>}
-        {!compact && mode === 'discharge' && orderOpen && orderSheet()}
+        {!compact && orderOpen && orderSheet()}
         <div className="bg-ink-900 border border-line rounded-pill p-3 space-y-2">
           <div className="text-sm font-bold text-violet-300">작업할 베이를 선택하세요</div>
           {pickGroups.length === 0 && unassigned.length === 0 && <div className="text-xs text-dim-400 text-center py-4">남은 {mode === 'discharge' ? '양하' : '선적'} 작업이 없습니다.</div>}
@@ -2101,7 +2125,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return (
       <div className="space-y-2">
         {!compact && <SettingsBar/>}
-        {!compact && mode === 'discharge' && orderOpen && orderSheet()}
+        {!compact && orderOpen && orderSheet()}
         <div className="bg-ink-900 border border-line rounded-pill p-3 space-y-3">
           <div className="flex items-center gap-2">
             <button onClick={() => setSelectedGroup(null)} className="flex items-center gap-1 text-xs text-dim-300 hover:text-violet-300">
@@ -2407,48 +2431,28 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         </div>
       )}
   </>);
+  //  ★ 4.09 — 순서 한 줄(폰 베이뷰 포함). 누르면 순서 창이 열린다.
+  //  ★ 5.32 — 양하·선적 같은 줄·같은 자리(종전 선적은 «선적 순서» 칩 두 개였다). 선적 묶음은 창 안에서 고른다.
   const orderEl = (<>
-      {/* 5.31 선적 순서 한 줄(폰 베이뷰 포함) — 도착항 묶음 ⇄ 로우 순서 */}
-      {mode === 'loading' && (
-        <div className="w-full flex items-center gap-1.5 bg-ink-900 border border-line rounded-pill px-2 py-1" data-gw-loadorder-row="1">
-          <span className="shrink-0 text-2xs text-dim-300">선적 순서</span>
-          {[['pod', LOAD_ORDER_LABEL.pod], ['row', LOAD_ORDER_LABEL.row]].map(([k, l]) => (
-            <button key={k} onClick={() => pickLoadOrder(k)} data-gw-loadorder-pick={k}
-              className={`flex-1 py-1 rounded-pill border text-xxs font-bold ${wo.loadOrder === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
-          ))}
-        </div>
-      )}
-      {/* ★ 4.09 — 양하 순서 한 줄(폰 베이뷰 포함). 누르면 «양하 순서» 창이 열린다. */}
-      {mode === 'discharge' && (
-        <button onClick={() => setOrderOpen((v) => !v)}
-          className="w-full flex items-center justify-between gap-2 bg-ink-900 border border-line rounded-pill px-2 py-1.5 text-left hover:bg-ink-850">
-          <span className="min-w-0 truncate text-2xs text-dim-300">순서 <span className={`font-bold ${(wo.prefs.length || rowFrom === 'sea') ? 'text-orange-300' : 'text-teal-300'}`}>{workOrderText(wo)}</span></span>
-          <span className="shrink-0 text-xxs text-dim-400">{orderOpen ? '닫기' : '바꾸기 ⚙'}</span>
-        </button>
-      )}
-      {mode === 'discharge' && orderOpen && orderSheet()}
+      <button onClick={() => setOrderOpen((v) => !v)} data-gw-order-row={mode}
+        className="w-full flex items-center justify-between gap-2 bg-ink-900 border border-line rounded-pill px-2 py-1.5 text-left hover:bg-ink-850">
+        <span className="min-w-0 truncate text-2xs text-dim-300">{modeKo} 순서 <span className={`font-bold ${orderChanged ? 'text-orange-300' : 'text-teal-300'}`}>{workOrderText(wo, mode)}</span></span>
+        <span className="shrink-0 text-xxs text-dim-400">{orderOpen ? '닫기' : '바꾸기 ⚙'}</span>
+      </button>
+      {orderOpen && orderSheet()}
   </>);
-  //  ★ 5.03 건9 — 베이모드(bayMini)도 «육상부터/해상부터» 를 바로 고른다. 한 줄 칩 둘 + ⚙(부류 조건은 orderSheet 재사용). 선택값은 pickRow → 호기별 workOrder.rowFrom → buildGuidedQueue 의 rowFrom 으로 큐 정렬에 반영된다.
+  //  ★ 5.03 건9 — 베이모드(bayMini)도 «육상부터/해상부터» 를 바로 고른다. 한 줄 칩 둘 + ⚙(부류 조건은 orderSheet 재사용). 선택값은 pickRow → 호기별 workOrder → buildGuidedQueue 의 rowFrom 으로 큐 정렬에 반영된다.
+  //  ★ 5.32 — 선적도 같은 [육상부터][해상부터][⚙](종전 선적은 [도착항 묶음][로우 순서]). 선적 묶음을 바꿨으면 ⚙ 앞에 짧게 보인다.
+  const LO_SHORT = { pod: '', row: '로우', block: '블록' };
   const miniOrderEl = (<>
-      {/* 5.31 선적 베이모드에서도 선적 순서를 바로 고른다 */}
-      {mode === 'loading' && (
-        <div className="flex items-center gap-1" data-gw-mini-loadorder="1">
-          {[['pod', LOAD_ORDER_LABEL.pod], ['row', LOAD_ORDER_LABEL.row]].map(([k, l]) => (
-            <button key={k} onClick={() => pickLoadOrder(k)} data-gw-loadorder-pick={k}
-              className={`flex-1 py-0.5 rounded-pill border text-2xs font-bold ${wo.loadOrder === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
-          ))}
-        </div>
-      )}
-      {mode === 'discharge' && (
-        <div className="flex items-center gap-1" data-gw-mini-order="1">
-          {[['land', '육상부터'], ['sea', '해상부터']].map(([k, l]) => (
-            <button key={k} onClick={() => pickRow(k)}
-              className={`flex-1 py-0.5 rounded-pill border text-2xs font-bold ${rowFrom === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
-          ))}
-          <button onClick={() => setOrderOpen((v) => !v)} className="shrink-0 px-2 py-0.5 rounded-pill border border-line bg-ink-800 text-2xs text-dim-300">{wo.prefs.length ? `+${wo.prefs.length} ` : ''}⚙</button>
-        </div>
-      )}
-      {mode === 'discharge' && orderOpen && orderSheet()}
+      <div className="flex items-center gap-1" data-gw-mini-order={mode}>
+        {[['land', '육상부터'], ['sea', '해상부터']].map(([k, l]) => (
+          <button key={k} onClick={() => pickRow(k)} data-gw-row-pick={k}
+            className={`flex-1 py-0.5 rounded-pill border text-2xs font-bold ${rowFrom === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
+        ))}
+        <button onClick={() => setOrderOpen((v) => !v)} data-gw-mini-gear={mode} className={`shrink-0 px-2 py-0.5 rounded-pill border bg-ink-800 text-2xs ${orderPrefs.length || (mode === 'loading' && mo.loadOrder !== 'pod') ? 'border-orange-700/60 text-orange-300' : 'border-line text-dim-300'}`}>{orderPrefs.length ? `+${orderPrefs.length} ` : ''}{mode === 'loading' && LO_SHORT[mo.loadOrder] ? `${LO_SHORT[mo.loadOrder]} ` : ''}⚙</button>
+      </div>
+      {orderOpen && orderSheet()}
   </>);
   const heldEl = (<>
       {/* ★ 2.75 — ⏸ 보류 줄. 검수사가 먼저 풀렸으면 되묻기를 기다릴 것 없이 여기서 [해제] 하면

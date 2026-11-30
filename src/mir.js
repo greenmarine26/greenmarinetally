@@ -68,11 +68,11 @@ import {
   isPlanOutlookQuery, outlookModeOf, answerShipSpeed, isSpeedQuery, answerShipOverview, buildGangShift, gangBriefLines, answerGangShift,
 } from './chiefAnswers.js';
 import { buildGuidedQueue } from './guidedQueue.js';
-import { workOrderOf, workOrderText } from './workOrder.js';   // 4.09: 양하 순서 조건 한 벌 — 자동 가이드 화면과 같은 읽기
+import { workOrderOf, workOrderText, modeOrderOf, DEFAULT_ROW_FROM } from './workOrder.js';   // 4.09: 양하 순서 조건 한 벌 — 자동 가이드 화면과 같은 읽기
 import { findTwinCandidate, getBayPairs } from './twin.js';
 import { bayGroupCenter } from './swapGrade.js';
 import { mirKnowledge, mirKnowledgeMulti } from './data/mirKnowledge.js';
-import { isoCheckDigit, isoFixLastDigit, parseSpokenTimeMs } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
+import { isoCheckDigit, isoFixLastDigit, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
 import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테스터(«클로드»·«클로드2») 말은 사전에 익히지 않는다(검수사 2026-11-27 «테스터는 익히지 않음»)   // 5.27: 묶음 답의 컨번호 검산(nlSearch 가 쓰는 것과 같은 한 벌)
 import { PORT_CODE_KR } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
 import { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP } from './coneKnowledge.js';
@@ -1986,6 +1986,8 @@ export function mirSee(q, ctx) {
   //  4.09: 이 기기의 호기로 읽는다 — 호기 칸 → 전체 칸 → 옛 항차 seqRowFrom (화면 GuidedWorkPanel 과 같은 workOrderOf 한 벌)
   let myEquip = ''; try { myEquip = String(getEquipNumber() || '').trim(); } catch (e) { myEquip = ''; }
   const wo = workOrderOf(info, myEquip);
+  const mo = modeOrderOf(wo, mode);   // 5.32: 양하·선적 모두 이 모드 칸으로 — 화면과 같은 한 벌
+  const woChanged = mo.rowFrom !== DEFAULT_ROW_FROM[mode === 'loading' ? 'loading' : 'discharge'] || mo.prefs.length > 0 || (mode === 'loading' && mo.loadOrder !== 'pod');
   //  4.82-01: 화면 자동 가이드와 같은 한 벌 — 위에 보류한 컨이 얹힌 아래 컨(양하만)은 순서에서 뺀다(bayMode.underHeldOf).
   let _qPool = pool;
   if (mode === 'discharge') {
@@ -2001,9 +2003,9 @@ export function mirSee(q, ctx) {
       evenRowsSeaSide: side === 'starboard',    // 우현 접안 = 짝수 로우가 해상쪽
       findTwin: guideTwinOf((t, arr, used) => findTwinCandidate(t, arr, used, info.imo || '', info.vsl || '')),   // 4.23-01 3차: 화면 자동 가이드와 같은 트윈 묶기(맞교환 자리는 짝 짐작 안 함)
       streamPref: null,
-      rowFrom: wo.rowFrom,                                   // 3.3: 양하 «해상부터» — 자동 가이드와 한 벌 (4.09: 이 기기 호기의 순서 조건)
-      orderPrefs: mode === 'discharge' ? wo.prefs : null,    // 4.09: 양하 부류 조건(리퍼부터·20부터…) — 화면과 같은 읽기
-      loadOrder: mode === 'loading' ? wo.loadOrder : 'pod',  // 5.31 선적 순서(도착항 묶음·로우 순서) — 화면과 같은 읽기
+      rowFrom: mo.rowFrom,                                   // 3.3: 양하 «해상부터» — 자동 가이드와 한 벌 (4.09: 이 기기 호기의 순서 조건 · 5.32 선적도)
+      orderPrefs: mo.prefs,                                  // 4.09: 부류 조건(리퍼부터·20부터…) — 화면과 같은 읽기 · 5.32 선적도
+      loadOrder: mo.loadOrder,                               // 5.31 선적 순서(도착항 묶음·로우 순서·5.32 포트 블록) — 화면과 같은 읽기
       //  3.72-01: 선적 도착항 순위는 완료한 컨을 포함한 전체 계획으로 잰다 — 화면(GuidedWorkPanel)과 한 벌
       planAll: all.filter((c) => c && c._ptk !== false && (c._mode || mode) === mode && c.bay),
     }) || [];
@@ -2015,12 +2017,12 @@ export function mirSee(q, ctx) {
   if (head) {
     lines.push(head);
     //  4.09: 조건을 걸어 둔 호기는 어떤 순서로 부르는지 한 줄 밝힌다(조건이 없으면 종전과 같은 답)
-    if (mode === 'discharge' && (wo.rowFrom === 'sea' || wo.prefs.length)) lines.push(`순서 ${workOrderText(wo)}`);
+    if (woChanged) lines.push(`순서 ${workOrderText(wo, mode)}`);   // 5.32: 선적도
   } else {
     //  2.51: 베이를 안 댔으면 **어느 베이부터인지 반드시 말한다.** 갱마다 베이가 다르다 —
     //    「4호기」를 단 검수사에게 남의 베이를 부르면 그것이 틀린 답이다.
     const b0 = queue[0] && queue[0].main ? String(queue[0].main.bay) : '';
-    lines.push(`${mode === 'loading' ? '선적' : '양하'} — 남은 ${remaining.length}대 (완료 ${done}대) · ${side === 'starboard' ? '우현' : '좌현'} 접안${mode === 'discharge' && (wo.rowFrom === 'sea' || wo.prefs.length) ? ` · ${workOrderText(wo)}` : ''}`
+    lines.push(`${mode === 'loading' ? '선적' : '양하'} — 남은 ${remaining.length}대 (완료 ${done}대) · ${side === 'starboard' ? '우현' : '좌현'} 접안${woChanged ? ` · ${workOrderText(wo, mode)}` : ''}`
       + (b0 ? `\n  ${b0}번 베이부터입니다. 다른 베이면 «○번 베이 ${mode === 'loading' ? '선적' : '양하'}하자» 라고 하십시오.` : ''));
   }
   lines.push(sayCard(queue[0], wish ? null : (goneHere != null ? goneHere + 1 : done + 1), info.pier || ''));
@@ -3776,7 +3778,7 @@ const _pos = (c) => c.deckPos ? String(c.deckPos) : [c.bay, c.row, c.tier].filte
 const _iso = (c) => c.iso || c.tp || c.type || c.size || '';
 const _isRf = (c) => !!(c.rf || c.isReefer || isReeferIso(String(_iso(c))));   // 3.60-10 (진단 M6): 리퍼 한 벌 — 옛 식은 rf 없는 45R1 을 놓쳤다
 const _isRfFull = (c) => _isRf(c) && isFullReefer({ ...c, rf: true });   // 4.15 (§7.8-⑪): 요약 «리퍼» 대수는 풀 리퍼만 — 엠티·리퍼드라이·제작컨 빼는 규칙은 utils.isFullReefer 한 벌
-const _isDg = (c) => !!(c.dg || c.imdg || c.dgc || c.un || c.dgClass);
+const _isDg = (c) => isDgContainer(c);   // 5.32: 위험물 판정 한 벌(utils) — 판정은 종전과 같다
 const _isX = (c) => !!(c._xray || c.isXray);
 const _isDone = (c) => !!(c._comp || c.comp);
 const _doneAt = (c) => { const k = c._comp || c.comp; return k ? Number(k.at || k.time || 0) : 0; };
@@ -5416,7 +5418,7 @@ export const FIELD_QA = [
   { id: 'rf_power_off', p: /리퍼.{0,24}(?:전원|꺼져|케이블).{0,24}(?:어디|적어|기록|손상)/, a: '📖 리퍼 전원 이상 기록\n전원이 꺼져 있었거나 케이블이 손상된 리퍼는 컨 상세의 [📷 데미지 보고]로 사진(온도 표시창·케이블)과 메모를 남기고 수석에게 바로 알려요. 케이블 손상은 데미지 부위로 고를 수 있어요. 온도가 많이 올라갔으면 표시 온도도 함께 적어요.' },
   { id: 'rf_who', p: /리퍼.{0,24}(?:검수사가\s*확인|꽂혀\s*있는지)/, a: '📖 리퍼 확인은 누가\n전원을 꽂고 빼는 일은 터미널 리퍼 담당이 하고, 검수원은 설정 온도와 표시 온도를 확인하고 풀 리퍼 사진을 남겨요. 온도가 리스트와 다르면 사진을 찍어 수석에게 보고해요(검수원이 설정을 바꾸지는 않아요).' },
   { id: 'rf_empty', p: /리퍼.{0,12}엠티|엠티.{0,12}리퍼/, a: '📖 엠티 리퍼\n빈 리퍼는 화물이 없으니 온도를 맞출 필요가 없어 온도 확인·사진 대상이 아니에요. 대수도 «리퍼 몇 대» 에는 풀 리퍼만 세고, 엠티 리퍼는 엠티 묶음에서 «리퍼 엠티» 로 따로 표기해요(검수사 2026-10-09).' },
-  { id: 'rf_order', p: /리퍼.{0,20}(?:순서|먼저|나중)/, a: '📖 리퍼 양하 순서\n양하 순서는 크레인 작업 순서(데크 → 홀드, 위 단부터)를 따르고 리퍼만 따로 먼저 빼지는 않아요. 다만 규격이 섞인 베이에서는 OOG·FR/OT → 40피트(일반 먼저, 리퍼 나중) → 20피트 순이 기본이에요. 앱 자동 가이드에서 호기마다 «리퍼부터» 를 고를 수도 있어요. 전원은 터미널 리퍼 담당이 양하 전에 빼요.' },
+  { id: 'rf_order', p: /리퍼.{0,20}(?:순서|먼저|나중)/, a: '📖 리퍼 양하 순서\n양하 순서는 크레인 작업 순서(데크 → 홀드, 위 단부터)를 따르고 리퍼만 따로 먼저 빼지는 않아요. FR·높이 있는 OT 는 양하 때 먼저, 선적 때 나중이고, 양하는 같은 단에서 40피트가 먼저예요. 앱 자동 가이드에서 호기마다 «리퍼부터» 를 고를 수 있어요(양하·선적 둘 다). 전원은 터미널 리퍼 담당이 양하 전에 빼요.' },
   { id: 'rf_plug_pos', p: /플러그.{0,12}위치|리퍼.{0,10}플러그/, a: '📖 리퍼 플러그 자리\n배의 리퍼 전원 소켓은 보통 리퍼를 실을 수 있는 칸(주로 데크 아래 단·홀드 특정 줄)에만 있어요. 정확한 자리는 그 배 리퍼 콘센트 배치라 베이플랜의 ❄ 표시 칸이 리퍼가 실린 자리예요. 앱은 소켓 위치 자료는 없어요.', ask: false },
   { id: 'rf_vent', p: /벤트|습도/, a: '📖 리퍼 벤트·습도\n벤트(환기구 개방)·습도 설정은 앱 자료(EDI·리스트)에 칸이 없어 미르가 셀 수 없어요. 리퍼 설정은 기계 표시창에서 확인하고, 리스트 특기사항에 적혀 오면 수석에게 확인해요.', ask: false },
 

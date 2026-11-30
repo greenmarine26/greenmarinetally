@@ -196,16 +196,30 @@ const sizeOf = (card) => (card.twin ? '20' : (is20(card.main) ? '20' : '40'));
       }
       ok('해상부터 + 리퍼→20 도 카드가 그대로이고 종속 위반이 늘지 않는다', okAll);
     }
-    //  선적에는 조건이 없다 — orderPrefs 를 줘도 선적 순서는 그대로
+    //  ★ 5.32 선적에도 조건이 있다 — 빈 조건은 종전과 같고, 조건을 주면 같은 카드를 아래 칸 종속(허공 적재 금지)을 지키며 앞당긴다
     {
-      let same = true;
+      let same = true, perm = true, below = true, changed = 0, n = 0;
+      const pos = (c) => `${parseInt(c.bay, 10)}|${c.row}`;
       for (const list of Object.values(FX.voyages)) for (const cs of Object.values(groupsOf(list))) {
         const lc = cs.map((c) => ({ ...c, _mode: 'loading' }));
-        const a = sig(B.buildGuidedQueue({ containers: lc, mode: 'loading', evenRowsSeaSide: true, findTwin }));
-        const b = sig(B.buildGuidedQueue({ containers: lc, mode: 'loading', evenRowsSeaSide: true, findTwin, orderPrefs: ['RF', '20'] }));
-        if (a !== b) same = false;
+        const q0 = B.buildGuidedQueue({ containers: lc, mode: 'loading', evenRowsSeaSide: true, findTwin });
+        const qE = B.buildGuidedQueue({ containers: lc, mode: 'loading', evenRowsSeaSide: true, findTwin, orderPrefs: [] });
+        const qP = B.buildGuidedQueue({ containers: lc, mode: 'loading', evenRowsSeaSide: true, findTwin, orderPrefs: ['RF', '20'] });
+        if (sig(q0) !== sig(qE)) same = false;
+        const cnsOf = (q) => q.flatMap((cd) => [cd.main.cn, cd.twin && cd.twin.cn]).filter(Boolean).sort().join(',');
+        if (cnsOf(q0) !== cnsOf(qP)) perm = false;
+        n += 1; if (sig(q0) !== sig(qP)) changed += 1;
+        //  허공 적재 — 같은 자리(베이·로우)의 아래 단 컨이 뒤에 나오면 안 된다(40 이 20 둘을 덮는 경우는 종전 종속 검사가 본다)
+        const seen = new Map();
+        for (const cd of qP) for (const c of [cd.main, cd.twin].filter(Boolean)) {
+          for (const [k, t] of seen) if (k === pos(c) && t > parseInt(c.tier, 10)) below = false;
+          const k = pos(c); seen.set(k, Math.max(seen.get(k) || 0, parseInt(c.tier, 10)));
+        }
       }
-      ok('선적은 orderPrefs 를 받아도 순서가 그대로다(선적에는 없다)', same);
+      ok('5.32 선적 — 빈 조건(orderPrefs [])은 조건 없을 때와 같다', same);
+      ok('5.32 선적 — 조건(리퍼→20)을 줘도 같은 카드만 순서를 바꾼다', perm);
+      ok('5.32 선적 — 조건을 줘도 같은 자리 아래 단보다 위 단이 먼저 나오지 않는다', below);
+      ok(`5.32 선적 — 조건이 실제로 순서를 바꾸는 묶음이 있다 (${changed}/${n})`, changed > 0);
     }
     console.log('    설정별 바뀐 묶음 — ' + Object.entries(stat).map(([k, v]) => `${k.replace(/→/g, '→')} ${v.changed}/${v.groups}`).join(' · '));
 
@@ -300,9 +314,9 @@ const sizeOf = (card) => (card.twin ? '20' : (is20(card.main) ? '20' : '40'));
       ok('화면: 저장은 fbSetWorkOrder 만(옛 seqRowFrom 을 더 이상 쓰지 않는다)', /fbSetWorkOrder\(voyageKey, equip, next, inspector\)/.test(gw) && !/seqRowFrom:\s*(rowFrom|'sea'|next)/.test(gw));
       ok('화면: 부류 조건이 바뀌면(저장 응답이 아니라 값이 바뀔 때) 갈림 칩을 끈다', /useEffect\(\(\) => \{ (?:prefPinRef\.current = false; )?setStreamPref\(null\); \}, \[orderKey\]\)/.test(gw));
       ok('화면: 조건을 걸어 둔 호기는 3대 연속 자동 감지를 하지 않는다', /if \(orderKey\) return;/.test(gw));
-      ok('화면: 조건이 바뀌면 큐를 다시 만든다(의존성에 orderKey)', /rowFrom, orderKey, bayFirst(?:, wo\.loadOrder)?\]\)/.test(gw));
-      ok('미르: 화면과 같은 workOrderOf 로 읽고 같은 orderPrefs 를 넘긴다', /workOrderOf\(info, myEquip\)/.test(mir) && /orderPrefs:\s*mode === 'discharge' \? wo\.prefs : null/.test(mir) && /rowFrom:\s*wo\.rowFrom/.test(mir));
-      ok('저장: 양하 순서 변경은 «조회만» 이면 막는다(assertCanWork)', /assertCanWork\('양하 순서 변경'\)/.test(fb));
+      ok('화면: 조건이 바뀌면 큐를 다시 만든다(의존성에 orderKey)', /rowFrom, orderKey, bayFirst(?:, (?:wo|mo)\.loadOrder)?\]\)/.test(gw));
+      ok('미르: 화면과 같은 workOrderOf 로 읽고 같은 orderPrefs 를 넘긴다', /workOrderOf\(info, myEquip\)/.test(mir) && /const mo = modeOrderOf\(wo, mode\)/.test(mir) && /orderPrefs:\s*mo\.prefs/.test(mir) && /rowFrom:\s*mo\.rowFrom/.test(mir) && /const mo = modeOrderOf\(wo, mode\)/.test(gw) && /const orderPrefs = mo\.prefs/.test(gw));   // 5.32: 화면·미르 같은 modeOrderOf
+      ok('저장: 작업 순서 변경은 «조회만» 이면 막는다(assertCanWork)', /assertCanWork\('(?:양하|작업) 순서 변경'\)/.test(fb));
       ok('큐: 양하 가지에서만 orderPrefs 를 쓰고, 데크와 홀드를 따로 당긴다', /orderPrefs && orderPrefs\.length/.test(gq) && /body\.filter\(\(c\) => isDeckTier\(c\.main\.tier\)\)/.test(gq));
       const help = rd('src/data/helpData.js'), fi = rd('src/data/featureIndex.js'), ut = rd('src/utils.js');
       ok('매뉴얼에 «양하 순서» 창 설명(호기별·먼저 고른 것 우선·함께 못 거는 짝)', /양하 순서» 창/.test(help) && /호기\(1호기·2호기…\)별로 항차에 저장/.test(help) && /20↔40·풀↔엠티·일반↔리퍼, 그리고 엠티↔일반·리퍼/.test(help));

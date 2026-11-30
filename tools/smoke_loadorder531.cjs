@@ -11,7 +11,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 try {
   const TMP = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm/hometmp') ? '/dev/shm/hometmp' : os.tmpdir(), 'lo531_'));
   const ent = path.join(TMP, 'e.mjs'), out = path.join(TMP, 'b.cjs');
-  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf } from "${ROOT}/src/utils.js"; export { workOrderOf, LOAD_ORDER_LABEL } from "${ROOT}/src/workOrder.js";`);
+  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf } from "${ROOT}/src/utils.js"; export { workOrderOf, LOAD_ORDER_LABEL, workOrderRecord, nextWorkOrder, modeOrderOf } from "${ROOT}/src/workOrder.js";`);
   const stub = './tools/stub_fbdb_mem.js';
   execSync(`npx esbuild "${ent}" --bundle --platform=node --format=cjs --outfile="${out}" --loader:.js=jsx --jsx=automatic --alias:firebase/app=${stub} --alias:firebase/database=${stub} --alias:firebase/storage=${stub} --log-level=error`, { cwd: ROOT, stdio: 'pipe' });
   const U = require(out);
@@ -31,10 +31,14 @@ try {
   //  workOrder — 저장 칸
   ok('② workOrderOf — loadOrder 기본 pod · 호기 칸에 row 면 row · 양하 조건은 그대로', U.workOrderOf({}, '2호기').loadOrder === 'pod' && U.workOrderOf({ workOrder: { '2호기': { rowFrom: 'sea', prefs: 'RF', loadOrder: 'row' } } }, '2호기').loadOrder === 'row' && U.workOrderOf({ workOrder: { '2호기': { rowFrom: 'sea', prefs: 'RF', loadOrder: 'row' } } }, '2호기').rowFrom === 'sea' && U.LOAD_ORDER_LABEL.row === '로우 순서');
   const fb = read('src/firebase.js'), gw = read('src/components/GuidedWorkPanel.jsx'), mir = read('src/mir.js');
-  ok('② fbSetWorkOrder 가 loadOrder(row)를 적고 기본은 칸을 두지 않는다', /\.\.\.\(order\.loadOrder === 'row' \? \{ loadOrder: 'row' \} : \{\}\)/.test(fb));
-  ok('② 양하 순서를 바꿔도(pickRow·pickPref) 선적 순서를 지우지 않는다', /saveWorkOrder\(\{ rowFrom: r, prefs: wo\.prefs, loadOrder: wo\.loadOrder \}\)/.test(gw) && /saveWorkOrder\(\{ rowFrom, prefs: togglePref\(wo\.prefs, k\), loadOrder: wo\.loadOrder \}\)/.test(gw));
-  ok('② 화면 큐·미르가 같은 loadOrder 를 쓴다(한 벌)', /loadOrder: mode === 'loading' \? wo\.loadOrder : 'pod', \/\/ 5\.31/.test(gw) && /loadOrder: mode === 'loading' \? wo\.loadOrder : 'pod',  \/\/ 5\.31/.test(mir) && /bayFirst, wo\.loadOrder\]\);/.test(gw));
-  ok('② 칩 세 자리 — 위 설정 줄(data-gw-loadorder) · 베이뷰 한 줄(data-gw-loadorder-row) · 베이모드 한 줄(data-gw-mini-loadorder)', /data-gw-loadorder=\{wo\.loadOrder\}/.test(gw) && /data-gw-loadorder-row="1"/.test(gw) && /data-gw-mini-loadorder="1"/.test(gw));
+  //  ★ 5.32 — 저장 칸은 workOrderRecord 한 벌(fbSetWorkOrder 가 부른다) · 모드 칸만 바꾸는 nextWorkOrder · 화면·미르 같은 modeOrderOf
+  const R0 = (o) => U.workOrderRecord(o, 1, 'x');
+  ok('② 저장 칸 — loadOrder row·block 은 적고 기본(pod)은 칸을 두지 않는다 · fbSetWorkOrder 가 workOrderRecord 를 쓴다', R0({ rowFrom: 'land', prefs: [], loadOrder: 'row' }).loadOrder === 'row' && R0({ rowFrom: 'land', prefs: [], loadOrder: 'block' }).loadOrder === 'block' && !('loadOrder' in R0({ rowFrom: 'land', prefs: [], loadOrder: 'pod' })) && /const rec = workOrderRecord\(order, Date\.now\(\), by\)/.test(fb));
+  const wo0 = U.workOrderOf({ workOrder: { '2호기': { rowFrom: 'land', prefs: '', loadOrder: 'row' } } }, '2호기');
+  const nx = U.nextWorkOrder(wo0, 'discharge', { rowFrom: 'sea', prefs: ['RF'] });
+  ok('② 양하 순서를 바꿔도(pickRow·pickPref) 선적 순서를 지우지 않는다', nx.loadOrder === 'row' && nx.rowFrom === 'sea' && nx.loadRowFrom === 'sea' && /saveWorkOrder\(nextWorkOrder\(b, mode, \{ rowFrom: r \}\)\)/.test(gw) && /saveWorkOrder\(nextWorkOrder\(b, mode, \{ prefs: togglePref\(modeOrderOf\(b, mode\)\.prefs, k\) \}\)\)/.test(gw) && /const b = woBase\(\)/.test(gw));
+  ok('② 화면 큐·미르가 같은 loadOrder 를 쓴다(한 벌)', /loadOrder: mode === 'loading' \? mo\.loadOrder : 'pod', \/\/ 5\.31/.test(gw) && /loadOrder: mo\.loadOrder,\s+\/\/ 5\.31/.test(mir) && /bayFirst, mo\.loadOrder\]\);/.test(gw) && U.modeOrderOf(wo0, 'loading').loadOrder === 'row');
+  ok('② 5.32 단추 자리 — 위 설정 줄(data-gw-order-btn) · 작업 화면 한 줄(data-gw-order-row) · 베이모드 한 줄(data-gw-mini-order) 은 양하·선적 같은 것 · 선적 묶음은 순서 창 안(data-gw-loadorder-row · 세 가지)', /data-gw-order-btn=\{mode\}/.test(gw) && /data-gw-order-row=\{mode\}/.test(gw) && /data-gw-mini-order=\{mode\}/.test(gw) && /data-gw-loadorder-row="1"/.test(gw) && /\['pod', 'row', 'block'\]\.map/.test(gw) && !/data-gw-mini-loadorder/.test(gw) && !/mode === 'discharge' && !hideOrder/.test(gw));
 } catch (e) { bad += 1; console.log('  ✘ 실행 오류 — ' + (e && e.stack || e)); }
 console.log(`5.31 선적 순서 연막검사 ${n - bad}/${n}`);
 process.exit(bad ? 1 : 0);

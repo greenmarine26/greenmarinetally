@@ -50,7 +50,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const p0 = firstPos(t);
   if (!/^1?\d-09-88$/.test(p0)) fail(`육상부터 첫 카드 자리가 10-09-88 이 아니다 (${p0}): ` + t.slice(0, 200));
   //  4.09: 줄을 누른다 → «양하 순서» 창이 열린다(확인 모달 없음) → [해상부터] → fbSetWorkOrder(호기 칸에 PATCH)
-  if (!clickBy(/^순서\s*육상부터.*바꾸기/)) fail('«순서 … 바꾸기 ⚙» 줄을 못 눌렀다');
+  if (!clickBy(/^(?:양하 )?순서\s*육상부터.*바꾸기/)) fail('«순서 … 바꾸기 ⚙» 줄을 못 눌렀다');
   await wait(300);
   t = txt();
   if (!/양하 순서 — 1호기/.test(t)) fail('«양하 순서 — 1호기» 창이 안 열렸다: ' + t.slice(0, 200));

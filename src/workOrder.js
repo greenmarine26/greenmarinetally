@@ -1,14 +1,14 @@
-// 양하 순서 조건(4.09) — 호기별로 기억한 «육상부터·해상부터 + 풀·엠티·일반·리퍼·20·40부터» 를 읽고 고르는 한 벌 (자동 가이드·미르·시험이 같이 쓴다)
+// 양하·선적 작업 순서 조건 한 벌(4.09 양하 · 5.32 선적) — 호기별로 기억한 로우 방향·부류 조건(풀·엠티·일반·리퍼·20·40·트윈·싱글·위험물부터)·선적 묶음을 읽고 고른다 (자동 가이드·미르·시험이 같이 쓴다)
 //
 //  검수사 2026-10-07 «양하 방법을 해상 부터 육상부터 20부터 40부터 리퍼부터 이런조건들을 다 적용할수 있게 해주세요» ·
 //  «장비 기사의 작업 방법이 틀려서 입니다» · «리퍼부터 일반부터등등».
-//  저장 자리 — 항차 info.workOrder/{N호기} = { rowFrom:'land'|'sea', prefs:'RF,20', at, by }.
+//  저장 자리 — 항차 info.workOrder/{N호기} = { rowFrom:'land'|'sea', prefs:'RF,20', loadRowFrom?:'land', loadPrefs?:'20,DG', loadOrder?:'row'|'block', at, by } (5.32 선적 칸은 기본값이면 안 둔다).
 //    호기를 모르는 기기는 '전체' 칸에 쓴다. 읽을 때는 그 호기 칸 → '전체' 칸 → 옛 항차 info.seqRowFrom(로우 방향만) 순서다.
 //  prefs 는 «먼저 고른 것이 우선» 인 순서 목록이다. 서로 어긋나는 조건은 한 번에 못 건다(togglePref).
 //  ⚠ 이 파일은 순수 함수만 둔다(firebase·utils 를 부르지 않는다) — guidedQueue·mir·firebase 어디서 불러도 순환이 안 생긴다.
 
-export const ORDER_PREF_KEYS = ['F', 'E', 'GEN', 'RF', '20', '40', 'TW', 'SG'];   // 4.78: 트윈부터(TW)·싱글부터(SG) 추가
-export const ORDER_PREF_LABEL = { F: '풀', E: '엠티', GEN: '일반', RF: '리퍼', '20': '20', '40': '40', TW: '트윈', SG: '싱글' };   // «○부터» 앞 글자
+export const ORDER_PREF_KEYS = ['F', 'E', 'GEN', 'RF', '20', '40', 'TW', 'SG', 'DG'];   // 4.78: 트윈부터(TW)·싱글부터(SG) 추가 · 5.32: 위험물부터(DG)
+export const ORDER_PREF_LABEL = { F: '풀', E: '엠티', GEN: '일반', RF: '리퍼', '20': '20', '40': '40', TW: '트윈', SG: '싱글', DG: '위험물' };   // «○부터» 앞 글자
 export const ALL_EQUIP_KEY = '전체';
 
 //  함께 걸 수 없는 조건 — 새로 누른 쪽이 이긴다. 엠티는 «풀 일반·풀 리퍼» 와 모순이고(1.57 «리퍼 엠티는 일반 엠티와 같다»), 20↔40·일반↔리퍼·트윈↔싱글도 한 가지만.
@@ -49,16 +49,61 @@ export function workOrderOf(info, equip) {
   const own = rec && (rec.rowFrom === 'sea' || rec.rowFrom === 'land') ? rec.rowFrom : null;
   if (!rec && info && info.seqRowFrom === 'sea') from = 'legacy';
   //  5.31 — 선적 순서(loadOrder) — 'pod' 도착항 묶음(기본, 3.72-01) | 'row' 같은 단은 로우 순서. 검수사 2026-11-29 11:10 «아무리 바꿔도 순서대로가 안됨» → «여러모드로 놓아주면 됩니다».
-  const loadOrder = rec && rec.loadOrder === 'row' ? 'row' : 'pod';
-  return { rowFrom: own || legacy, prefs: normalizePrefs(rec && rec.prefs), loadOrder, from, at: (rec && rec.at) || 0, by: (rec && rec.by) || '' };
+  //  ★ 5.32 — 'block' 포트 블록(같은 도착항 로우 묶음을 바닥부터 맨 위까지, 검수사 2026-11-30 «포트별로 야적했는지 베이별로 야적했는지에 따라»).
+  const loadOrder = rec && (rec.loadOrder === 'row' || rec.loadOrder === 'block') ? rec.loadOrder : 'pod';
+  //  ★ 5.32 — 선적 로우 방향·부류 조건은 양하와 따로 적는다(loadRowFrom·loadPrefs). 선적 기본은 해상부터(종전 고정값) —
+  //    검수사 2026-11-30 «육상 해상부터가 있으면 그걸 번갈아 선택하면서 육상과 해상쪽을 선적 할수 있고 나머지 중간은 순서대로 하면 실릴수 있을것입니다».
+  const loadRowFrom = rec && rec.loadRowFrom === 'land' ? 'land' : 'sea';
+  return { rowFrom: own || legacy, prefs: normalizePrefs(rec && rec.prefs), loadRowFrom, loadPrefs: normalizePrefs(rec && rec.loadPrefs), loadOrder, from, at: (rec && rec.at) || 0, by: (rec && rec.by) || '' };
+}
+
+//  ★ 5.32 — 이 모드(양하·선적)에 걸 순서 한 벌. 화면 큐·미르·단추가 같은 값을 쓴다.
+export function modeOrderOf(wo, mode) {
+  const w = wo || {};
+  if (mode === 'loading') return { rowFrom: w.loadRowFrom === 'land' ? 'land' : 'sea', prefs: normalizePrefs(w.loadPrefs), loadOrder: w.loadOrder === 'row' || w.loadOrder === 'block' ? w.loadOrder : 'pod' };
+  return { rowFrom: w.rowFrom === 'sea' ? 'sea' : 'land', prefs: normalizePrefs(w.prefs), loadOrder: 'pod' };
+}
+//  ★ 5.32 — 모드의 기본 로우 방향(양하 육상부터 · 선적 해상부터). 바꾼 값이 기본과 다르면 단추를 주황으로 칠한다.
+export const DEFAULT_ROW_FROM = { discharge: 'land', loading: 'sea' };
+//  ★ 5.32 — 저장할 칸(fbSetWorkOrder 가 그대로 적는다). 기본값은 칸을 두지 않는다 — 옛 판 앱이 읽어도 종전과 같다.
+export function workOrderRecord(order, at, by) {
+  if (!order) return null;
+  const lp = normalizePrefs(order.loadPrefs);
+  return {
+    rowFrom: order.rowFrom === 'sea' ? 'sea' : 'land',
+    prefs: normalizePrefs(order.prefs).join(','),
+    ...(order.loadOrder === 'row' || order.loadOrder === 'block' ? { loadOrder: order.loadOrder } : {}),
+    ...(order.loadRowFrom === 'land' ? { loadRowFrom: 'land' } : {}),
+    ...(lp.length ? { loadPrefs: lp.join(',') } : {}),
+    at, by: by || '',
+  };
+}
+//  ★ 5.32 — 그 모드 칸만 바꾼 새 순서(다른 모드 칸은 그대로). 모두 기본이면 null(그 호기 칸을 지운다).
+export function nextWorkOrder(wo, mode, patch) {
+  const cur = { rowFrom: wo.rowFrom, prefs: wo.prefs, loadRowFrom: wo.loadRowFrom, loadPrefs: wo.loadPrefs, loadOrder: wo.loadOrder };
+  const p = patch || {};
+  if (mode === 'loading') {
+    if ('rowFrom' in p) cur.loadRowFrom = p.rowFrom;
+    if ('prefs' in p) cur.loadPrefs = p.prefs;
+    if ('loadOrder' in p) cur.loadOrder = p.loadOrder;
+  } else {
+    if ('rowFrom' in p) cur.rowFrom = p.rowFrom;
+    if ('prefs' in p) cur.prefs = p.prefs;
+  }
+  return cur;
+}
+export function isDefaultWorkOrder(o) {
+  return !o || ((o.rowFrom || 'land') === 'land' && !normalizePrefs(o.prefs).length && (o.loadRowFrom || 'sea') === 'sea' && !normalizePrefs(o.loadPrefs).length && (o.loadOrder || 'pod') === 'pod');
 }
 
 //  5.31 선적 순서 이름 — 화면 칩·미르가 같은 글을 쓴다.
-export const LOAD_ORDER_LABEL = { pod: '도착항 묶음', row: '로우 순서' };
+export const LOAD_ORDER_LABEL = { pod: '도착항 묶음', row: '로우 순서', block: '포트 블록' };   // 5.32: 포트 블록
 
 //  한 줄 문구 — «육상부터 · 리퍼 → 20부터». 화면 줄·미르 답이 같은 글을 쓴다.
-export function workOrderText(wo) {
-  const row = wo && wo.rowFrom === 'sea' ? '해상부터' : '육상부터';
-  const p = normalizePrefs(wo && wo.prefs);
-  return p.length ? `${row} · ${p.map((k) => `${ORDER_PREF_LABEL[k]}부터`).join(' → ')}` : row;
+//  ★ 5.32 — mode 를 주면 그 모드 칸(선적이면 loadRowFrom·loadPrefs·묶음)으로 쓴다. 안 주면 종전(양하) 그대로.
+export function workOrderText(wo, mode) {
+  const m = modeOrderOf(wo, mode === 'loading' ? 'loading' : 'discharge');
+  const row = m.rowFrom === 'sea' ? '해상부터' : '육상부터';
+  const head = mode === 'loading' ? `${row} · ${LOAD_ORDER_LABEL[m.loadOrder]}` : row;
+  return m.prefs.length ? `${head} · ${m.prefs.map((k) => `${ORDER_PREF_LABEL[k]}부터`).join(' → ')}` : head;
 }

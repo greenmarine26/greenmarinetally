@@ -22,7 +22,7 @@ import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전
 import { isChief } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
 import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
-import { workOrderKey, normalizePrefs } from './workOrder.js';
+import { workOrderKey, workOrderRecord } from './workOrder.js';
 import { sameRtdbVal } from './workReportParse.js';
 import { timedCrewPlanOf } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.13: 미르 보고 취소 — 쓴 값 그대로인가(키 순서·null 칸 무시)   // 4.09: 양하 순서 조건 한 벌(순수 함수 — 순환 없음)
 import { setServerOffset } from './workShift.js';   // 4.79: 주야 근무조 판정은 서버 시각 기준
@@ -557,15 +557,10 @@ export async function fbRelieveCrane(voyageKey, shiftKey, equipNo, from, me, why
 //    order 가 null 이면 그 호기 칸을 지운다(기본으로). ⚠ 작업 순서를 통째로 바꾸므로 «조회만» 은 막는다(seqRowFrom 과 같은 문지기). PATCH 한 칸만 건드린다 — 다른 호기·수집기 칸은 그대로.
 export async function fbSetWorkOrder(voyageKey, equip, order, by) {
   if (!voyageKey) return null;
-  assertCanWork('양하 순서 변경');
+  assertCanWork('작업 순서 변경');
   const key = workOrderKey(equip);
-  const rec = order ? {
-    rowFrom: order.rowFrom === 'sea' ? 'sea' : 'land',
-    prefs: normalizePrefs(order.prefs).join(','),
-    ...(order.loadOrder === 'row' ? { loadOrder: 'row' } : {}),   // 5.31 선적 순서 — 기본(도착항 묶음)은 칸을 두지 않는다
-    at: Date.now(),
-    by: by || '',
-  } : null;
+  //  5.31 선적 순서 — 기본(도착항 묶음)은 칸을 두지 않는다 · ★ 5.32 선적 로우 방향·부류 조건(loadRowFrom·loadPrefs)도 같은 칸 규칙 — workOrder.workOrderRecord 한 벌
+  const rec = workOrderRecord(order, Date.now(), by);
   await update(ref(db, `voyages/${voyageKey}/info`), { [`workOrder/${key}`]: rec });
   return rec;
 }

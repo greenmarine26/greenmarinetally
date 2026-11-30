@@ -9,7 +9,7 @@
 //   "최종은 포맨 지시가 우선" · 시간 답에는 "2갱 기준, 1갱이면 ×2".
 import { ptkDischargeJudgeOf, isKeepShift, parsePortMisDateTime } from './utils.js';
 import { departAtOf } from './badgeRule.js';   // 5.23-04: 브리핑 출항 시각도 홈·항차 화면과 같은 한 벌(도선 → PORT-MIS)   // 4.48: 본선 잔류 예보(노란 ◆) 판정 한 벌
-import { voyagePierOf } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
+import { voyagePierOf, isDgContainer } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
 import { activeHeldOf } from './utils.js';   // 4.26-02: 지금 걸린 보류 한 벌(자동 가이드 보류 줄 · 미르와 같은 목록)   // 4.20 후속: 평택 양하분 한 벌
 import { isPyeongtaekPort, normalizeBay, shiftingMapForDisplay, currentShift, shiftGangKey, sideCancelled, shipHasShifts, voyagePlanMs, voyagePlanEndMs , hatchReportTs, isReeferContainer, isFullReefer } from './utils.js';   // 2.65-01: 조 경계 한 벌
@@ -267,7 +267,7 @@ export function answerXrayShifts(voyage, bayDef, opts = {}) {
 //   크레인은 서로 못 넘는다 — 배정은 연속 구간 분할(예상시간 최균등 절단, 그룹 경계 위에서만).
 const _isFRlike = (c) => { const t = String(c.iso || ''); return !!c.fr || !!c.oog || (t.length > 2 && 'PU'.includes(t[2])); };
 const _isRF = (c) => isFullReefer(c);   // 3.60-10 (진단 M6): 리퍼 한 벌 — 숫자 리퍼(4530·2230)를 놓치던 것 · 4.15 (§7.8-⑪ · 감사 375): 풀 리퍼만(엠티·리퍼드라이·제작컨은 일반)
-const _isDG = (c) => !!c.dg || !!c.dgc || !!c.un;
+const _isDG = (c) => isDgContainer(c);   // 5.32: 위험물 판정 한 벌(utils)
 
 //  그룹별 특수 분류·예상시간(계획 모델: 일반 25/h · 리퍼/DG 15/h · FR류 그룹당 0.25h+개당 0.05h).
 //  실측 페이스(perGangHour)가 오면 그것이 이긴다 — 실측엔 특수 지연이 이미 녹아 있다.

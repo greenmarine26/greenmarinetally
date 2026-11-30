@@ -1470,6 +1470,7 @@ fi
     TZ=Asia/Seoul node tools/smoke_mirresume52907.cjs "$(pwd)" || { echo "✗ 5.29-07 미르 다시 시작한 때 연막검사 실패 — 배포 금지"; exit 1; }   # 5.29-07 STMJ 2675E 05:17 오답
     TZ=Asia/Seoul node tools/smoke_loadbaymode530.cjs "$(pwd)" || { echo "✗ 5.30 선적 베이모드 연막검사 실패 — 배포 금지"; exit 1; }   # 5.30 검수사 2026-11-29 09:58
     TZ=Asia/Seoul node tools/smoke_loadorder531.cjs "$(pwd)" || { echo "✗ 5.31 선적 순서 연막검사 실패 — 배포 금지"; exit 1; }   # 5.31 검수사 2026-11-29 11:10 NSFR
+    TZ=Asia/Seoul node tools/smoke_order532.cjs "$(pwd)" || { echo "✗ 5.32 양하·선적 순서 한 벌 연막검사 실패 — 배포 금지"; exit 1; }   # 5.32 검수사 2026-11-30 «양하따로 선적 따로 버튼위치가 틀리지 않게» · 선적 육상부터·포트 블록·위험물부터
     TZ=Asia/Seoul node tools/smoke_reporthang53101.cjs "$(pwd)" || { echo "✗ 5.31-01 보고 멈춤 연막검사 실패 — 배포 금지"; exit 1; }   # 5.31-01 MAMP 646N 14:53
     TZ=Asia/Seoul node tools/smoke_listdrop53102.cjs "$(pwd)" || { echo "✗ 5.31-02 타항 리스트 연막검사 실패 — 배포 금지"; exit 1; }   # 5.31-02 KKLC 2611N 19:04
     TZ=Asia/Seoul node tools/smoke_shipmove514.cjs "$(pwd)" || { echo "✗ 5.14 호기 다른 배로 옮김 연막검사 실패 — 배포 금지"; exit 1; }

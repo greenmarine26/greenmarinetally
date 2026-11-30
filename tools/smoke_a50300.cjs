@@ -112,7 +112,7 @@ console.log('건9 — 베이모드 칩이 부르는 큐 정렬(rowFrom)');
   ok(/if \(!inspector \|\| !missingVoyKey \|\| !voyagesLoaded\)/.test(ap) && /if \(missingVoyHas \|\| !canSeeVoyage/.test(ap) && /_voyAllRef\.current\[key\]\) return/.test(ap) && /\}, 2000\)/.test(ap), '5.31-04 — 없는 항차 주소는 받은 목록(voyagesAll)에도 없을 때만, 2초 뒤 다시 보고 옮긴다');
   ok(/canOpenChief\(inspector, isOwnerName\(inspector\)\) \? '#\/chief' : '#\/'/.test(ap) && /data-missing-voy/.test(ap), '5.31-04 — 옮길 곳은 로그인과 같은 첫 화면(수석이면 #/chief) · 한 줄 알림');
   ok(/bayMini \? miniOrderEl : orderEl/.test(g) && /data-gw-mini-order/.test(g), '베이모드(bayMini)는 한 줄 칩 miniOrderEl, 평소는 종전 orderEl');
-  ok(/rowFrom,\s+\/\/ 3\.3: 양하/.test(g) && /const pickRow = \(r\) => \{ if \(r !== rowFrom\) saveWorkOrder/.test(g), '칩 → pickRow → saveWorkOrder → rowFrom → buildGuidedQueue(rowFrom) 가 이어진다');
+  ok(/rowFrom,\s+\/\/ 3\.3: 양하/.test(g) && /const pickRow = \(r\) => \{ (?:const b = woBase\(\); if \(r !== modeOrderOf\(b, mode\)\.rowFrom\)|if \(r !== rowFrom\)) saveWorkOrder/.test(g) && /const rowFrom = mo\.rowFrom/.test(g), '칩 → pickRow → saveWorkOrder → rowFrom → buildGuidedQueue(rowFrom) 가 이어진다');
   ok((g.match(/\{orderEl\}|bayMini \? miniOrderEl : orderEl/g) || []).length === 2, 'orderEl 호출부 전수 — 2곳(수동 전환 판 P.pred 줄 · 본 줄)');
 }
 
