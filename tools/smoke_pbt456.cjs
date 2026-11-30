@@ -49,7 +49,10 @@ const effSlot = (r) => (r.bay_actual != null && r.bay_actual !== '' ? `${parseIn
 const noAt = (o) => JSON.stringify(o, (k, x) => (k === 'assign_at' ? undefined : x));   // 배정 시각은 시계라 비교에서 뺀다
 const LPROPS = [
   ['맞교환: 입력을 바꾸지 않는다', (U, v) => { const s = JSON.stringify(v); U.applyAutoSwap(v); return JSON.stringify(v) === s; }],
-  ['맞교환: 실린 컨의 실제 자리는 안 바뀐다', (U, v) => { const o = U.applyAutoSwap(v); return Object.entries(v.loading.records).every(([cn, r]) => JSON.stringify(o.loading.records[cn]) === JSON.stringify(r) || (o.loading.records[cn].bay_actual === r.bay_actual && o.loading.records[cn].row_actual === r.row_actual && o.loading.records[cn].tier_actual === r.tier_actual)); }],
+  ['맞교환: 실린 컨의 실제 자리는 안 바뀐다(한 칸에 겹쳐 자리를 내준 컨만 예외 — 5.32-03)', (U, v) => { const o = U.applyAutoSwap(v); return Object.entries(v.loading.records).every(([cn, r]) => JSON.stringify(o.loading.records[cn]) === JSON.stringify(r) || o.loading.records[cn]._swap_src === 'yield' || (o.loading.records[cn].bay_actual === r.bay_actual && o.loading.records[cn].row_actual === r.row_actual && o.loading.records[cn].tier_actual === r.tier_actual)); }],
+  //  5.32-03 — 검수사 2026-12-01 «자리바꿈을 제대로 한다면 빈칸과 겹침이 발생하지 않습니다» · «선적이 된곳만 확정 … 대기실이죠». 이 줄이 떨어지면 유령 자리가 다시 생긴 것이다.
+  ['맞교환: 실적 자리끼리 한 칸에 두 대가 남지 않는다 — 나중에 실린 컨이 갖고 먼저 적힌 컨은 내준다', (U, v) => { const rs = U.applyAutoSwap(v).loading.records; const by = {}; for (const r of Object.values(rs)) if (r.bay_actual != null && r.bay_actual !== '') { const k = effSlot(r); by[k] = (by[k] || 0) + 1; } return Object.values(by).every((n) => n === 1); }],
+  ['맞교환: 자리를 내준 컨은 원래 값을 남기고(_swap_orig) 벗기면 그대로 돌아온다', (U, v) => { const o = U.applyAutoSwap(v); const back = U.stripCatosPos(o); return Object.entries(v.loading.records).every(([cn, r]) => { const b = (back.loading.records || {})[cn] || {}; return String(b.bay_actual) === String(r.bay_actual) && b.row_actual === r.row_actual && b.tier_actual === r.tier_actual && !b._swap_orig; }); }],
   ['맞교환: 자동 배정된 컨은 다른 컨(실린 컨·다른 배정)과 같은 자리에 겹치지 않는다', (U, v) => { const rs = U.applyAutoSwap(v).loading.records; const used = {}; for (const r of Object.values(rs)) if (r.bay_actual) { const k = effSlot(r); used[k] = (used[k] || 0) + 1; }
     for (const r of Object.values(rs)) if (r._assign_src === 'autoswap') { const k = effSlot(r); if (used[k]) return false; used[k] = 1; } return true; }],
   ['맞교환: 두 번 돌려도 같다(배정 시각 제외)', (U, v) => { const a = U.applyAutoSwap(v); return noAt(a) === noAt(U.applyAutoSwap(a)); }],
@@ -58,7 +61,7 @@ const run = (U, runs = 3000) => { const bad = []; for (const [name, f, gen] of [
 (async () => {
   console.log('속성 시험(4.56) — 양하 칸 추정·양하 정확도, 무작위 입력 3000개씩(맞교환 포함)');
   const build = async () => (await esbuild.build({
-    stdin: { contents: "export { inferDischargePos, dischargeAccuracyOf, applyAutoSwap } from './src/utils.js';", resolveDir: path.join(__dirname, '..'), loader: 'js' },
+    stdin: { contents: "export { inferDischargePos, dischargeAccuracyOf, applyAutoSwap, stripCatosPos } from './src/utils.js';", resolveDir: path.join(__dirname, '..'), loader: 'js' },
     bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent',
     plugins: [{ name: 'fb', setup(b) { b.onResolve({ filter: /^firebase\// }, a => ({ path: a.path, namespace: 'fb' })); b.onLoad({ filter: /.*/, namespace: 'fb' }, () => ({ contents: STUB, loader: 'js' })); } }]
   })).outputFiles[0].text;

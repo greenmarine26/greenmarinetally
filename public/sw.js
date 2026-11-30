@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.32-02';
-const NOTE = '5.32-02 같은 베이에서 «그래도 넣는다»를 두 번 누르면 더 묻지 않습니다. «순서가 3번 연속» 물음도 줄였습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.32-03';
+const NOTE = '5.32-03 실린 컨 둘이 한 칸에 겹쳐 적히면 먼저 적힌 컨이 자리를 내주고 빈 칸으로 갑니다. 베이 그림에 겹침과 빈 칸이 남지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

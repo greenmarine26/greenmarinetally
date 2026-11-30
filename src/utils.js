@@ -40,7 +40,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.32-02'   // 5.32-02 시험장 재생(터미널 실제 자리 순서 — PCSZ 2635E·머스크 MCAP 644N·MCAT 645N·MAMP 646N·SWBT 2618N·DPRT 2613N·STSE 2685E)에서 걸린 셋 수리 — 같은 베이·단에 [그래도 넣는다] 두 번 뒤에는 양하항 같은 컨을 되묻지 않음 · «순서가 3번 연속» 은 [자동 그대로] 라고 답한 베이·단에서 다시 안 물음 · 끝 4자리 후보에 번호 가운데만 맞는 컨 뺌 (검수사 2026-11-30 16:52 «다방면으로 검토후에 방법을 찾아서 수정 … 무리없이 선적이 가능하게되면 배포»)
+export const APP_VERSION = 'TallyOne 5.32-03'   // 5.32-03 실린 컨 둘이 한 칸에 적히면 나중에 실린 컨이 그 칸을 갖고 먼저 적힌 컨은 자리를 내주고 빈 칸(대기실)으로 — PCSZ 2635E 29-08-82·31-08-82 겹침과 19-08-86·21-08-86 흰 빈 칸(검수사 2026-12-01 «자리바꿈을 제대로 한다면 빈칸과 겹침이 발생하지 않습니다» · «선적이 된곳만 확정 … 대기실이죠»)
+// (앞 판) APP_VERSION = 'TallyOne 5.32-02'   // 5.32-02 시험장 재생(터미널 실제 자리 순서 — PCSZ 2635E·머스크 MCAP 644N·MCAT 645N·MAMP 646N·SWBT 2618N·DPRT 2613N·STSE 2685E)에서 걸린 셋 수리 — 같은 베이·단에 [그래도 넣는다] 두 번 뒤에는 양하항 같은 컨을 되묻지 않음 · «순서가 3번 연속» 은 [자동 그대로] 라고 답한 베이·단에서 다시 안 물음 · 끝 4자리 후보에 번호 가운데만 맞는 컨 뺌 (검수사 2026-11-30 16:52 «다방면으로 검토후에 방법을 찾아서 수정 … 무리없이 선적이 가능하게되면 배포»)
 // (앞 판) APP_VERSION = 'TallyOne 5.32-01'   // 5.32-01 접안 방향을 앱이 먼저 정해 보이고 확인만 받는다(자료 없으면 RZOR 좌현·나머지 우현) — 검수사 2026-11-30 09:54 · 도선 예보의 접안 방향은 MailPilot 2.56-08 이 항차에 적는다
 // (앞 판) APP_VERSION 'TallyOne 5.32'   // 5.32 양하·선적 순서 한 벌 — 검수사 2026-11-30 «선적과 양하에서만 되는기능만 빼고 나머지는 둘다 적용 … 버튼위치가 틀리지 않게». 선적에도 육상부터·해상부터·부류 조건(위험물부터 신설), 선적 묶음에 포트 블록, 단추 자리·순서 통일. 카토스 실적 PCTC 선적 69항차·양하 64항차로 시험
 // (앞 판) APP_VERSION 'TallyOne 5.31-04'   // 5.31-04 없는 항차 주소(앱을 다시 켤 때 옛 주소 TNJP_26334E 가 열려 «항차를 찾을 수 없습니다»)는 2초 뒤 다시 보고 첫 화면으로 옮김(App.jsx). 앞 판 5.31-03 자동 완료는 앱 잔여 0 일 때만
@@ -55,7 +56,8 @@ export const APP_VERSION = 'TallyOne 5.32-02'   // 5.32-02 시험장 재생(터�
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.32-02 같은 베이에서 «그래도 넣는다»를 두 번 누르면 더 묻지 않습니다. «순서가 3번 연속» 물음도 줄였습니다.'
+export const APP_NOTE = '5.32-03 실린 컨 둘이 한 칸에 겹쳐 적히면 먼저 적힌 컨이 자리를 내주고 빈 칸으로 갑니다. 베이 그림에 겹침과 빈 칸이 남지 않습니다.'
+// (앞 판) APP_NOTE = '5.32-02 같은 베이에서 «그래도 넣는다»를 두 번 누르면 더 묻지 않습니다. «순서가 3번 연속» 물음도 줄였습니다.'
 // (앞 판) APP_NOTE = '5.32-01 접안 방향을 앱이 먼저 정해서 보여 드립니다. 맞는지 확인만 하시면 됩니다.'
 // (앞 판) APP_NOTE 5.32 선적도 양하처럼 순서 조건을 고를 수 있고 포트 블록이 생겼습니다. 양하와 선적 순서 단추가 같은 자리에 있습니다.
 // (앞 판) APP_NOTE 5.31-04 앱을 다시 켤 때 지금 없는 항차 화면이 열리면 첫 화면으로 옮기고 한 줄로 알려 드립니다.
@@ -12121,6 +12123,31 @@ export function applyAutoSwap(voyage) {
       actual[cn] = key(ba, r.row_actual, r.tier_actual);
     }
     const isHuman = (r) => !!(r && (r.actual_by || (Array.isArray(r.moves) && r.moves.length)));   // 터미널 기록은 actual_by 가 비고 moves 가 없다(수집기가 올린 값에는 _pos_src 도 없다)
+    //  ★ 5.32-03 — **실린 컨 둘이 한 칸에 적혀 있으면, 나중에 실린 컨이 그 칸을 갖고 먼저 적힌 컨은 자리를 내준다(대기실).**
+    //    검수사 2026-12-01 02:22 «자리바꿈을 제대로 한다면 빈칸과 겹침이 발생하지 않습니다» · 02:23 «어는 한곳에서 자리바꿈을 하지 않으니 겹침이 일어나는것이고 겹침이 생기니 빈칸이 생기는 것입니다» ·
+    //    02:27 «계획은 계획일뿐 확정이 아닙니다. 선적이 된곳만 확정입니다. 자리를 다른컨이 와서 내주고 다른곳에 가서 자리를 잡습니다. 그자리도 확정이 아니라는 이야기 입니다 대기실이죠».
+    //    실측 PCSZ 2635E 선적 — 3호기 트윈 SKLU0700834·SKLU2056947 이 터미널 실적으로 29-08-82·31-08-82 에 적힌 뒤 54분 뒤 1호기 SKLU1596452·HALU2030746 이 같은 칸에 적혔다.
+    //    아래 두 맞교환은 «안 실린 밀려난 컨»과 «계획에 없는 칸에 나간 컨»만 봐서 이 넷은 손대지 않았고, 두 칸이 겹친 채 19-08-86·21-08-86 이 흰 빈 칸으로 남았다(위 88단은 찼다).
+    //    규칙 — 사람이 찍은 쪽이 먼저 이기고(종전 그대로), 그다음은 **나중 시각**이 이긴다. 진 쪽이 터미널 값이면 그 자리를 메모리에서만 내려놓고(`_swap_orig` 에 원래 값 · stripCatosPos 가 되돌린다 · DB 에 안 쓴다)
+    //    아래 «밀려난 컨» 길로 넘긴다 — 사슬 끝의 빈 칸으로 가고, 못 찾으면 제 계획 칸에 남는다. 사람이 찍은 둘이 겹친 것은 건드리지 않는다(위 경고 «한 칸에 두 대»가 알린다). 선적만.
+    let hitY = 0;
+    if (mode === 'loading') {
+      const slotCns = {};
+      for (const [cn, k] of Object.entries(actual)) (slotCns[k] = slotCns[k] || []).push(cn);
+      const tOf = (cn) => Number(recs[cn] && recs[cn].actual_at) || Number(comp[cn] && comp[cn].at) || 0;
+      for (const list of Object.values(slotCns)) {
+        if (list.length < 2) continue;
+        const win = list.slice().sort((x, y) => ((isHuman(recs[y]) ? 1 : 0) - (isHuman(recs[x]) ? 1 : 0)) || (tOf(y) - tOf(x)))[0];
+        if (isHuman(recs[win])) continue;   // 사람이 찍은 칸과 겹친 터미널 컨은 종전 4.56-03 길(아래 — 사슬 칸으로 실적 자리째 옮김)이 그대로 맡는다(감사 중2)
+        for (const X of list) {
+          const rX = recs[X];
+          if (X === win || isHuman(rX) || rX._swap_orig || !plan[X]) continue;
+          recs[X] = { ...rX, bay_actual: null, row_actual: null, tier_actual: null,
+                      _swap_orig: { bay: rX.bay_actual, row: rX.row_actual, tier: rX.tier_actual }, _swap_src: 'yield' };
+          delete actual[X]; hitY++;
+        }
+      }
+    }
     const occupied = {};                   // 자리 키 → 실린 cn
     for (const [cn, k] of Object.entries(actual)) if (!isHuman(recs[cn])) occupied[k] = cn;
     for (const [cn, k] of Object.entries(actual)) if (isHuman(recs[cn])) occupied[k] = cn;     // 한 칸에 둘이면 사람이 찍은 쪽이 이긴다(키 순서에 안 흔들린다 — 감사 4.56-03)
@@ -12165,7 +12192,7 @@ export function applyAutoSwap(voyage) {
     //    실측 SWMM 2611S — 34번 베이 계획 컨 5대가 10번 베이 88단으로 실리고(실적 자리 있음), 그 10번 베이 칸 주인 5대는 터미널 완료만 있고 자리가 없어
     //    «이미 실림» 으로 세어져 맞교환에서 빠졌다. 그래서 둘이 한 칸에 겹치고 34번 베이 88단 5칸(01·02·04·08·10)이 흰 빈 칸으로 남았다. 완료만 있는 쪽은 그 칸에 있을 수 없으니(남이 앉았다) 비운 자리로 보낸다.
     const displaced = Object.keys(plan).filter((cn) => !actual[cn] && occupied[plan[cn]] && occupied[plan[cn]] !== cn);
-    if (!displaced.length) { if (hitO) { out[mode] = { ...sec, records: recs }; touched = true; } continue; }
+    if (!displaced.length) { if (hitO || hitY) { out[mode] = { ...sec, records: recs }; touched = true; } continue; }
     //  비운 자리 — 실린 컨의 계획 자리인데 아무도 안 앉음(실적 기준)
     const takenBySwap = new Set();
     const isFree = (k) => k && !occupied[k] && !takenBySwap.has(k);
@@ -12182,6 +12209,14 @@ export function applyAutoSwap(voyage) {
         A = occupied[pA];
       }
       const firstA = occupied[plan[B]];
+      //  5.32-03: 자리를 내준 컨(위 «한 칸 두 대»에서 진 쪽)은 사슬이 끊겨도 겹쳐 두지 않는다 — 주인이 다른 칸에 실려 비어 있는 계획 칸 중 규격·풀엠티·항구가 같은 칸으로 보낸다(제 계획 베이에 가까운 칸부터).
+      //    PCSZ 2635E — SKLU2056947 의 사슬은 SKLU0700834 가 먼저 잡은 21-08-86 에서 끝나, 남은 빈 칸 19-08-86 에 닿지 못했다.
+      if (!target && r._swap_src === 'yield' && edi[B]) {
+        const pb = parseInt(plan[B].split('_')[0], 10);
+        const cand = Object.keys(planAt).filter((k) => isFree(k) && actual[planAt[k]] && actual[planAt[k]] !== k && edi[planAt[k]] && sameAttr(edi[planAt[k]], edi[B]))
+          .sort((x, y) => Math.abs(parseInt(x.split('_')[0], 10) - pb) - Math.abs(parseInt(y.split('_')[0], 10) - pb) || (x < y ? -1 : 1));
+        if (cand.length) target = cand[0];
+      }
       if (target) {
         const [tb, tr, tt] = target.split('_'); takenBySwap.add(target);
         //  ★ 4.23-01 2차 — 견주는 상대는 **보내는 칸(target)의 계획 주인**이다(사슬이 하나면 종전과 같은 컨 firstA). 문구는 검수사 말로(감사 하-3) —
@@ -12198,7 +12233,7 @@ export function applyAutoSwap(voyage) {
       //  빈 자리를 못 찾으면(초과 컨이 앉았거나 사슬이 끊김) 그대로 둔다 — 제 계획 칸에 ⊕ 로 겹쳐 남는다.
       //  숨기지 않는다: 검수사 «이유는 화면상에서 남은 컨 넘버를 확인 할수가 있어야 해서 입니다».
     }
-    if (hit || hitO) { out[mode] = { ...sec, records: recs }; touched = true; }
+    if (hit || hitO || hitY) { out[mode] = { ...sec, records: recs }; touched = true; }
   }
   return touched ? out : voyage;
 }

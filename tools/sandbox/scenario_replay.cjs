@@ -72,6 +72,23 @@ module.exports = async (p, shot) => {
     else { await B(idx === 0 ? /^앞만 다름$/ : /^뒤만 다름$/).click(); await p.waitForTimeout(500); const ok = await pick(p.locator('input[placeholder^="실제 온 컨"]:visible').first(), s.cn); const go = B(/고른 컨으로 선적확인/); if (ok && await go.count()) { await go.click(); await p.waitForTimeout(500); await guard(); } res[s.cn] = (await isDone(s.cn)) ? 'diff-in' : (ok ? 'diff-fail' : 'no-candidate'); }
     if (!otherBefore && await isDone(other)) { out.sideEffect += 1; res.__side = other; }   // 안 온 짝까지 완료로 찍혔다
     return res; };
+  //  STATE=끝4자리,끝4자리 — 화면으로 누르지 않고 그 컨들만 빼고 전부 실제 자리로 넣은 상태를 만들어 베이 그림만 찍는다(SHOTS=자리,자리)
+  if (process.env.STATE) { const skip = process.env.STATE.split(','); await inject(data.seq.filter((s) => s.slot && !skip.some((t) => s.cn.endsWith(t)))); await p.waitForTimeout(1500);
+    for (const sl of (process.env.VIEW || '').split(',').filter(Boolean)) { try { const nav = await gotoBay(sl); await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/상태_${sl}.png`, fullPage: true }); console.log('상태 사진', sl, nav); } catch (e) { console.log('상태 사진 실패', sl, String(e.message).slice(0, 100)); } }
+    const names = await p.locator('button:visible').evaluateAll((bs) => bs.map((b) => (b.innerText || '').replace(/\s+/g, ' ').trim()).filter((t) => t && t.length < 30));
+    console.log('단추', JSON.stringify(names));
+    if (process.env.CLICK) { for (const lab of process.env.CLICK.split('|')) { const b = p.locator('button:visible').filter({ hasText: new RegExp(lab) }).first(); if (await b.count()) { await b.click({ timeout: 4000 }).catch((e) => console.log('누름 실패', lab)); await p.waitForTimeout(1200); await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/누름_${lab.replace(/[^가-힣A-Za-z0-9]/g, '')}.png`, fullPage: true }); console.log('누름 사진', lab); } else console.log('단추 없음', lab); } }
+    if (process.env.BAYS) { await p.setViewportSize({ width: 1100, height: 1500 }); await p.waitForTimeout(600);
+      await p.evaluate(() => { for (const e of document.querySelectorAll('div')) { if (/^시험장 — 정본 아님/.test((e.innerText || '').trim()) && getComputedStyle(e).position === 'fixed') e.style.display = 'none'; } });
+      for (let i = 0; i < 4; i++) { const plus = p.locator('button:visible').filter({ hasText: /^[+＋]$/ }).first(); if (await plus.count()) { await plus.click().catch(() => {}); await p.waitForTimeout(200); } }
+      const opts = await p.locator('select:visible').first().evaluate((el) => [...el.options].map((o) => [o.value, o.text]));
+      console.log('베이 목록', JSON.stringify(opts.map((o) => o[1])));
+      for (const b of process.env.BAYS.split(',')) { const o = opts.find((x) => new RegExp(`(^|\\D)${b}(\\D|$)`).test(x[1])); if (!o) { console.log('베이 없음', b); continue; }
+        await p.locator('select:visible').first().selectOption(o[0]); await p.waitForTimeout(1200);
+        const h = p.getByText(new RegExp(`^BAY .*${b}`)).first(); let box = null; if (await h.count()) { await h.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(400); box = await h.boundingBox(); }
+        const vp = p.viewportSize(); const y = box ? Math.max(0, box.y - 20) : 0;
+        await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/베이_${b}.png`, clip: { x: 0, y, width: vp.width, height: Math.min(900, vp.height - y) } }); console.log('베이 사진', b, o[1], JSON.stringify(box)); } }
+    return; }
   for (const s of mine) {
     if (steps >= N || Date.now() - t0 > CAP) break; if (done.has(s.cn)) continue;
     const pre = []; while (gi < data.seq.length && data.seq[gi].at <= s.at) { const o = data.seq[gi]; if (o.eq !== EQ && !done.has(o.cn)) { pre.push(o); done.add(o.cn); } gi += 1; }
@@ -92,6 +109,23 @@ module.exports = async (p, shot) => {
     } catch (e) { out.scriptErr = (out.scriptErr||0) + 1; log.push({ n: steps, cn: s.cn, slot: s.slot, plan: s.plan, r: 'script-err', msg: String(e.message).slice(0, 120) }); await p.keyboard.press('Escape').catch(()=>{}); for (const re of [/^닫기$/, /고르기 취소/, /계획대로 확인하는 방식으로 돌아가기/]) { const x = p.locator('button:visible:enabled').filter({ hasText: re }).first(); if (await x.count()) await x.click({timeout:2000}).catch(()=>{}); } await inject([s]); await p.waitForTimeout(200); }
   }
   await shot('재생_끝');
+  //  유령 자리 점검 — 끝난 뒤 앱(메모리) 기록의 자리와 터미널 실제 자리를 전수 대조한다
+  const ghost = await p.evaluate(([k]) => { const L = window.__sbx.db.voyages[k].loading || {}; const edi = L.ediContainers || {}; const rec = L.records || {}; const truth = (window.__sbxActualFull.records) || {}; const done = L.completed || {};
+    const nb = (x) => String(parseInt(x, 10) || 0).padStart(2, '0'); const key = (b, r, t) => (b && b !== '__STG__') ? `${nb(b)}-${nb(r)}-${nb(t)}` : '';
+    const cns = new Set([...Object.keys(edi), ...Object.keys(rec)]); const bySlot = {}; const pos = {}; let stg = 0, nopos = 0;
+    for (const cn of cns) { const c = Object.assign({}, edi[cn] || {}, rec[cn] || {}); if (c.bay_actual === '__STG__') { stg += 1; continue; } const s = c.bay_actual ? key(c.bay_actual, c.row_actual, c.tier_actual) : key(c.bay, c.row, c.tier); if (!s) { nopos += 1; continue; } pos[cn] = s; (bySlot[s] = bySlot[s] || []).push(cn); }
+    const tSlot = {}; for (const cn of Object.keys(truth)) { const t = truth[cn] || {}; const s = key(t.bay_actual, t.row_actual, t.tier_actual); if (s) tSlot[s] = cn; }
+    const dup = Object.entries(bySlot).filter(([, v]) => v.length > 1).map(([s2, v]) => `${s2}=${v.map((x) => x.slice(-4)).join('/')}`);
+    const extra = Object.keys(bySlot).filter((s2) => !tSlot[s2]); const hole = Object.keys(tSlot).filter((s2) => !bySlot[s2]);
+    const wrong = Object.keys(truth).filter((cn) => { const t = truth[cn]; const s2 = key(t.bay_actual, t.row_actual, t.tier_actual); return s2 && pos[cn] && pos[cn] !== s2; });
+    return { total: cns.size, done: Object.keys(done).length, stg, nopos, dup, extra, hole, wrong: wrong.map((cn) => `${cn.slice(-4)}:${pos[cn]}≠실제`).slice(0, 12), wrongN: wrong.length, wrongDone: wrong.filter((cn) => done[cn]).length, notDone: [...cns].filter((cn) => !done[cn]).map((cn) => cn.slice(-4)), dupDone: Object.entries(bySlot).filter(([, v]) => v.filter((cn) => done[cn]).length > 1).map(([s2, v]) => `${s2}=${v.map((x) => x.slice(-4)).join('/')}`) }; }, [KEY]);
+  out.ghost = ghost;
+  console.log(`  유령 자리 점검 — 컨 ${ghost.total} · 완료 ${ghost.done} · 한 자리에 두 대 ${ghost.dup.length} · 실제에 없는 자리를 차지 ${ghost.extra.length} · 실제 자리인데 빈 칸 ${ghost.hole.length} · 실제와 다른 자리에 적힌 컨 ${ghost.wrongN} · 창고 ${ghost.stg} · 자리 없음 ${ghost.nopos}`);
+  console.log(`    그중 완료된 컨끼리 한 자리에 두 대 ${ghost.dupDone.length} ${ghost.dupDone.slice(0,8).join(' , ')} · 완료됐는데 실제와 다른 자리 ${ghost.wrongDone} · 아직 완료 안 된 컨 ${ghost.notDone.length} (${ghost.notDone.slice(0,10).join(' ')})`);
+  if (ghost.dup.length) console.log('    두 대 — ' + ghost.dup.slice(0, 10).join(' , '));
+  if (ghost.extra.length) console.log('    없는 자리 — ' + ghost.extra.slice(0, 12).join(' '));
+  if (ghost.hole.length) console.log('    빈 칸 — ' + ghost.hole.slice(0, 12).join(' '));
+  if (ghost.wrong.length) console.log('    다른 자리 — ' + ghost.wrong.join(' '));
   const tot = out.slotOk + out.nextOk + out.slotMiss + (out.scriptErr||0); const pc = (x) => (tot ? Math.round(x * 1000 / tot) / 10 : 0);
   console.log(`재생 선적 ${EQ} — ${tot}대 · ${Math.round((Date.now() - t0) / 1000)}초 · 트윈으로 온 쌍 ${out.twinLift}`);
   console.log(`  자리 순서 — 카드가 그 자리 ${out.slotOk}(${pc(out.slotOk)}%) · «다음 예정»에 있음 ${out.nextOk}(${pc(out.nextOk)}%) · 둘 다 아님 ${out.slotMiss}(${pc(out.slotMiss)}%)`);

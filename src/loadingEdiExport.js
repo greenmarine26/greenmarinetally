@@ -31,9 +31,11 @@ export function collectActualLoading(voyage) {
   const done = all.filter(c => doneKeys.has(c.cn));
   const useDoneOnly = done.length > 0;
   const rows = (useDoneOnly ? done : all).map(c => {
-    const bay = String(c.bay_actual && c.bay_actual !== '__STG__' ? c.bay_actual : (c.bay || '')).trim();
-    const row = String(c.bay_actual && c.bay_actual !== '__STG__' ? (c.row_actual || '') : (c.row || '')).trim();
-    const tier = String(c.bay_actual && c.bay_actual !== '__STG__' ? (c.tier_actual || '') : (c.tier || '')).trim();
+    //  5.32-03: 한 칸에 겹쳐 적혀 자리를 내준 컨(`_swap_src:'yield'`)은 실적 자리가 비어 있다 — 계획 칸(남이 앉은 칸)이 아니라 옮겨 간 칸(`bay_assign`)을 낸다. 한 칸에 두 대가 회신에 나가지 않게.
+    const _y = !c.bay_actual && c._swap_src === 'yield' && c.bay_assign != null && c.bay_assign !== '';
+    const bay = String(_y ? c.bay_assign : c.bay_actual && c.bay_actual !== '__STG__' ? c.bay_actual : (c.bay || '')).trim();
+    const row = String(_y ? (c.row_assign || '') : c.bay_actual && c.bay_actual !== '__STG__' ? (c.row_actual || '') : (c.row || '')).trim();
+    const tier = String(_y ? (c.tier_assign || '') : c.bay_actual && c.bay_actual !== '__STG__' ? (c.tier_actual || '') : (c.tier || '')).trim();
     return {
       cn: c.cn,
       iso: (c.iso_orig_parsed || c.iso || '').toUpperCase(),   // 파서가 엠티 정규화한 경우 원본 ISO 우선 (왕복 보존)

@@ -255,6 +255,8 @@ export function ptkContainers(voyage, mode) {
     if (r.bay_actual != null && String(r.bay_actual) !== '') out.bay_actual = r.bay_actual;
     if (r.row_actual != null && String(r.row_actual) !== '') out.row_actual = r.row_actual;
     if (r.tier_actual != null && String(r.tier_actual) !== '') out.tier_actual = r.tier_actual;
+    //  5.32-03: 자리를 내준 컨(`_swap_src:'yield'`)은 옮겨 간 칸을 서류 자리로 쓴다(계획 칸은 남이 앉았다) — loadingEdiExport 와 한 벌.
+    if ((r.bay_actual == null || String(r.bay_actual) === '') && r._swap_src === 'yield' && r.bay_assign != null && String(r.bay_assign) !== '') { out.bay_actual = r.bay_assign; out.row_actual = r.row_assign; out.tier_actual = r.tier_assign; }
     return out;
   });
   //  ★ 3.37(감사 실측) — 마감텔리도 제 목록을 만든다. 특수제작컨 표시를 여기서 찍어야
