@@ -25,7 +25,7 @@ import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중�
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
 import { isoOtHeightConflict, pickConfirmLineOf } from '../utils.js';   // 4.27-01: 오픈탑 높이 갈림 = 점검요망
-import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, equipNumbersForPier, seqFullConfirmText , isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
+import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, berthSideGuessOf, equipNumbersForPier, seqFullConfirmText , isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
 import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { inspectionSealOf, isFullReefer, applySpecialMarks, tagForecastMarks } from '../utils.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 · 실오류 한 줄   // 4.26 작업 카드: 실번호 칸(검수리스트와 한 벌) · 풀 리퍼만 ❄ · 수화물·제작컨·긴급 표시(목록 입구와 한 벌)
@@ -98,6 +98,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const isHatchSkipShip = isHatchSkipShipInfo(voyage?.info);   // 1.56-06: 단일 소스(utils) — ATPR 추가(자동 해치, 검수사 확정 2026-08-12)
   //  3.40: 접안 현측은 utils 한 벌로 읽는다 — 수집기가 적는 한글('좌현'·'우현')과 앱이 적는 영문을
   //    같은 답으로 만든다(검수사 «선박이 좌현으로 고정됨 바꿔도 다시바뀜»). 모르는 값은 ''(접안?) 이다.
+  const berthGuess = berthSideGuessOf(voyage?.info, voyageKey);   // 5.32-01 자료가 없을 때 앱이 먼저 내미는 방향
   const berthSide = berthSideOf(voyage?.info);              // 'starboard'(우현) | 'port'(좌현) | ''(모름)
   //  ★ 3.3 (김성일 메모 2026-09-03 «양하순서 추가 해상부터»): 양하 로우 순서 — 'land'(기본, 육상→해상) | 'sea'(해상→육상).
   //  ★ 4.09: 로우 방향과 부류 조건(20부터·리퍼부터…)을 **호기별로** 항차 info.workOrder 에 기억한다 — 읽기는 아래 workOrderOf(호기 칸 → 전체 칸 → 옛 seqRowFrom).
@@ -1992,18 +1993,18 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         {!compact && <SettingsBar/>}
         <div className="bg-ink-900 border-2 border-violet-700 rounded-pill p-4 space-y-3">
           <div className="text-sm font-bold text-violet-300 text-center flex items-center justify-center gap-1.5">
-            <Anchor className="w-4 h-4"/>접안 방향을 선택하세요
+            <Anchor className="w-4 h-4"/>접안 방향 확인
           </div>
-          <div className="text-xxs text-dim-300 text-center">크레인 작업 순서(육상↔해상)의 기준입니다. 선택 후 확인을 한 번 더 묻습니다.</div>
+          {/* ★ 5.32-01 — 묻기 전에 앱이 먼저 정한다(검수사 2026-11-30 «정해놓고 앱이 맞게 정했나만 확인»). 도선 예보·터미널 현황이 있으면 수집기가 이미 적어 이 화면은 안 뜬다.
+              여기는 자료가 없을 때 — 평소 규칙(RZOR 좌현 · 나머지 우현)으로 정한 쪽을 진하게 내민다. 누르면 종전처럼 한 번 확인하고 저장한다. */}
+          <div className="text-xxs text-dim-300 text-center" data-gw-berth-guess={berthGuess}>앱이 정한 방향은 <b className="text-violet-200">{berthGuess === 'port' ? '좌현 접안' : '우현 접안'}</b>입니다(도선·터미널 자료가 아직 없어 평소 규칙으로 정함). 맞으면 그 단추를, 아니면 반대쪽을 누르세요.</div>
           <div className="flex gap-2">
-            <button onClick={() => pickBerth('port')}
-              className="flex-1 py-5 rounded-pill bg-ink-800 hover:bg-violet-800 border border-line font-bold text-base text-dim-100">
-              좌현 접안<div className="text-2xs font-normal text-dim-300 mt-1">홀수 로우가 해상쪽</div>
-            </button>
-            <button onClick={() => pickBerth('starboard')}
-              className="flex-1 py-5 rounded-pill bg-ink-800 hover:bg-violet-800 border border-line font-bold text-base text-dim-100">
-              우현 접안<div className="text-2xs font-normal text-dim-300 mt-1">짝수 로우가 해상쪽</div>
-            </button>
+            {[['port', '좌현 접안', '홀수'], ['starboard', '우현 접안', '짝수']].map(([k, l, r]) => (
+              <button key={k} onClick={() => pickBerth(k)}
+                className={`flex-1 py-5 rounded-pill border font-bold text-base ${berthGuess === k ? 'bg-violet-700 hover:bg-violet-600 border-violet-400 text-white' : 'bg-ink-800 hover:bg-violet-800 border-line text-dim-300'}`}>
+                {l}<div className="text-2xs font-normal mt-1 opacity-80">{r} 로우가 해상쪽{berthGuess === k ? ' · 앱이 정한 방향' : ''}</div>
+              </button>
+            ))}
           </div>
         </div>
         {/* 1.53: 확인창은 앱 안에서 뜬다 — 이 화면에서도 접안 변경 등을 묻는다. */}

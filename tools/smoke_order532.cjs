@@ -12,7 +12,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 try {
   const TMP = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm/hometmp') ? '/dev/shm/hometmp' : os.tmpdir(), 'or532_'));
   const ent = path.join(TMP, 'e.mjs'), out = path.join(TMP, 'b.cjs');
-  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf, isDgContainer } from "${ROOT}/src/utils.js"; export * from "${ROOT}/src/workOrder.js";`);
+  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf, isDgContainer, berthSideGuessOf } from "${ROOT}/src/utils.js"; export * from "${ROOT}/src/workOrder.js";`);
   const stub = './tools/stub_fbdb_mem.js';
   execSync(`npx esbuild "${ent}" --bundle --platform=node --format=cjs --outfile="${out}" --loader:.js=jsx --jsx=automatic --alias:firebase/app=${stub} --alias:firebase/database=${stub} --alias:firebase/storage=${stub} --log-level=error`, { cwd: ROOT, stdio: 'pipe' });
   const U = require(out);
@@ -77,6 +77,8 @@ try {
   ok('⑥ 순서 창은 두 모드가 같은 함수(orderSheet) · 양하 전용 조건 없음', (gw.match(/orderOpen && orderSheet\(\)/g) || []).length >= 4 && !/mode === 'discharge' && orderOpen/.test(gw));
   ok('⑥ 3번 연속 다르면 선적도 [순서 바꾸기 ⚙]', /cancelLabel: '순서 바꾸기 ⚙'/.test(gw) && !/cancelLabel: mode === 'discharge' \? '순서 바꾸기 ⚙' : '수동으로'/.test(gw));
   ok('⑥ 부류 칩 순서 = ORDER_PREF_KEYS(풀·엠티·일반·리퍼·20·40·트윈·싱글·위험물)', U.ORDER_PREF_KEYS.join() === 'F,E,GEN,RF,20,40,TW,SG,DG' && U.ORDER_PREF_LABEL.DG === '위험물');
+  //  5.32-01 접안 방향 — 묻기 전에 앱이 먼저 정한다(RZOR 좌현 · 나머지 우현), 화면은 정한 쪽을 내민다
+  ok('5.32-01 접안 짐작 — RZOR 좌현 · 그 밖 우현 · 화면이 정한 방향을 내민다(data-gw-berth-guess)', U.berthSideGuessOf({ vsl: 'RZOR' }) === 'port' && U.berthSideGuessOf({}, 'PCSZ_2636E') === 'starboard' && U.berthSideGuessOf(null, 'RZOR_R132E') === 'port' && /data-gw-berth-guess=\{berthGuess\}/.test(gw) && /앱이 정한 방향/.test(gw));
   //  ⑦ 매뉴얼·기능 찾기
   ok('⑦ 매뉴얼(helpData) 5.32 · 기능 찾기(featureIndex) 선적 묶음·위험물부터', /5\.32 양하·선적 순서 한 벌/.test(read('src/data/helpData.js')) && /선적 묶음 — 도착항 묶음 · 로우 순서 · 포트 블록/.test(read('src/data/featureIndex.js')) && /'위험물부터'/.test(read('src/data/featureIndex.js')));
 } catch (e) { bad += 1; console.log('  ✘ 실행 오류 — ' + (e && e.stack || e)); }
