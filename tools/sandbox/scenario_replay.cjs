@@ -80,14 +80,14 @@ module.exports = async (p, shot) => {
     if (process.env.CLICK) { for (const lab of process.env.CLICK.split('|')) { const b = p.locator('button:visible').filter({ hasText: new RegExp(lab) }).first(); if (await b.count()) { await b.click({ timeout: 4000 }).catch((e) => console.log('누름 실패', lab)); await p.waitForTimeout(1200); await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/누름_${lab.replace(/[^가-힣A-Za-z0-9]/g, '')}.png`, fullPage: true }); console.log('누름 사진', lab); } else console.log('단추 없음', lab); } }
     if (process.env.BAYS) { await p.setViewportSize({ width: 1100, height: 1500 }); await p.waitForTimeout(600);
       await p.evaluate(() => { for (const e of document.querySelectorAll('div')) { if (/^시험장 — 정본 아님/.test((e.innerText || '').trim()) && getComputedStyle(e).position === 'fixed') e.style.display = 'none'; } });
-      for (let i = 0; i < 4; i++) { const plus = p.locator('button:visible').filter({ hasText: /^[+＋]$/ }).first(); if (await plus.count()) { await plus.click().catch(() => {}); await p.waitForTimeout(200); } }
+      for (let i = 0; i < Number(process.env.PLUS || 4); i++) { const plus = p.locator('button:visible').filter({ hasText: /^[+＋]$/ }).first(); if (await plus.count()) { await plus.click().catch(() => {}); await p.waitForTimeout(200); } }
       const opts = await p.locator('select:visible').first().evaluate((el) => [...el.options].map((o) => [o.value, o.text]));
       console.log('베이 목록', JSON.stringify(opts.map((o) => o[1])));
       for (const b of process.env.BAYS.split(',')) { const o = opts.find((x) => new RegExp(`(^|\\D)${b}(\\D|$)`).test(x[1])); if (!o) { console.log('베이 없음', b); continue; }
         await p.locator('select:visible').first().selectOption(o[0]); await p.waitForTimeout(1200);
         const h = p.getByText(new RegExp(`^BAY .*${b}`)).first(); let box = null; if (await h.count()) { await h.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(400); box = await h.boundingBox(); }
         const vp = p.viewportSize(); const y = box ? Math.max(0, box.y - 20) : 0;
-        await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/베이_${b}.png`, clip: { x: 0, y, width: vp.width, height: Math.min(900, vp.height - y) } }); console.log('베이 사진', b, o[1], JSON.stringify(box)); } }
+        await p.screenshot({ path: `${process.env.SHOTS || '/tmp'}/베이_${b}.png`, clip: { x: 0, y, width: vp.width, height: Math.min(Number(process.env.CLIPH || 900), vp.height - y) } }); console.log('베이 사진', b, o[1], JSON.stringify(box)); } }
     return; }
   for (const s of mine) {
     if (steps >= N || Date.now() - t0 > CAP) break; if (done.has(s.cn)) continue;

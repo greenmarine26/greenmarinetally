@@ -511,10 +511,13 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
     //  ★ 4.16 (§7.8-② «확정아님 표기»): 예측 시프팅(선적 자리도 선사 서류도 없음)은 점선 테두리 + 칸 아래 ◇ — 카고플랜 종이와 같은 표식이다.
     //    cell-shift-pred 는 색이 아니라 표식 이름이다(BayPage 가 이것을 보고 ◇ 를 얹는다 — cell-podbg 와 같은 방식).
     //  ★ 4.48 — 선사 지시 본선 잔류의 시프팅 예보는 노란 칸 + 칸 아래 노란 ◆(cell-shift-keep — 표식 이름). 확정·예측과 따로 보인다.
-    if (restowMap && restowMap[c.cn] && isKeepShift(restowMap[c.cn])) return 'bg-yellow-50 text-ink-950 border-yellow-500 border-dashed ring-1 ring-yellow-400 cell-shift-keep';
+    //  ★ 5.32-04 — 시프팅 칸 바탕을 팔레트 이름(주황 50·노랑 50 스톱) 대신 색값으로 못 박는다.
+    //    밝은 화면(4 사무실)은 brightLight.css 가 팔레트 스톱을 뒤집어(50↔950) 이 칸만 진한 갈색(rgb 67 20 7)이 되고, 글자(text-ink-950)는 그대로 검어서 **컨번호가 안 보였다**
+    //    (MCSC 633N/635S 38번 베이 시프팅 15칸 — 검수사 2026-12-01 «어떤경우엔 검정색으로 바뀌는 것입니다. 어떤컨이 들어 있는지 조차 보이지 않습니다»). 다른 칸(bg-white)은 뒤집히지 않는 «종이 칸»이라 이 칸도 같은 취급이다.
+    if (restowMap && restowMap[c.cn] && isKeepShift(restowMap[c.cn])) return 'bg-[#fefce8] text-ink-950 border-yellow-500 border-dashed ring-1 ring-yellow-400 cell-shift-keep';
     if (restowMap && restowMap[c.cn]) return isPredShift(restowMap[c.cn])
-      ? 'bg-orange-50 text-ink-950 border-orange-500 border-dashed ring-1 ring-orange-400 cell-shift-pred'
-      : 'bg-orange-50 text-ink-950 border-orange-500 ring-1 ring-orange-400';
+      ? 'bg-[#fff7ed] text-ink-950 border-orange-500 border-dashed ring-1 ring-orange-400 cell-shift-pred'
+      : 'bg-[#fff7ed] text-ink-950 border-orange-500 ring-1 ring-orange-400';
     //  ★ 3.7 — 무늬를 버리고 **목적지 고정 바탕색**을 쓴다(검수사 «격자를 없앱니다… 목적지별 색으로»).
     //    실제 칠은 인라인 style 이라 여기서는 «색이 붙는 칸»이라는 표시만 준다.
     //    ⚠ 색값은 `podBgKey` 가 따로 돌려준다 — 자식(BayPage)은 mode 를 안 받으므로

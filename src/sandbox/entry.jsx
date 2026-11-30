@@ -65,7 +65,8 @@ async function start() {
   //  터미널이 실제로 한 순서(보관 항차의 완료 기록 — 시각·호기)를 따로 쥐어 둔다. 시나리오가 이 순서대로 앱에서 눌러 본다(화면에는 안 쓴다).
   W.__sbxActualFull = { records: JSON.parse(JSON.stringify((v.loading && v.loading.records) || {})), dRecords: JSON.parse(JSON.stringify((v.discharge && v.discharge.records) || {})) };
   W.__sbxActual = { discharge: (v.discharge && v.discharge.completed) || {}, loading: (v.loading && v.loading.completed) || {} };
-  sbx.setAt(`voyages/${key}`, resetVoyage(v));
+  //  ?raw=1 — 작업 전으로 되돌리지 않고 보관된 그대로 연다(끝난 항차의 베이 그림을 눈으로 볼 때)
+  sbx.setAt(`voyages/${key}`, new URLSearchParams(location.search).get('raw') ? v : resetVoyage(v));
   band();
   if (!location.hash || location.hash === '#/') { try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { console.warn('[시험장] 주소 정리 실패', e); } }
   //  as=클로드 — 시험 기기는 신뢰 기기가 아니라 로그인 화면이 비밀번호를 묻는다. 테스터 계정(«클로드»·«클로드2»)에 한해 이 창 메모리의 «비밀번호 통과» 표식을 미리 켠다.
