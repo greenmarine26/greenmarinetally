@@ -1,0 +1,70 @@
+// 시험장 진입점 — 보관된 완료 항차를 읽기로만 받아 «작업 전» 상태로 메모리에 올리고, 본 앱 화면(App)을 그대로 띄운다.
+//   주소 sandbox.html?v=<항차키> · 일반 검수원 화면에는 입구가 없다 · 테스터와 소유자만 쓴다 · 누른 것은 메모리에만 적히고 창을 닫으면 사라진다.
+import './guard.js';   // ⛔ 맨 먼저 — 앱 코드보다 앞에서 쓰기 통로를 막는다
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { sbx } from './memfb.js';
+
+const W = window;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function getJson(path) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
+  try { const r = await W.__sbxRawFetch(`${sbx.BASE}/${path}`, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(tm); }
+}
+/** 보관 항차 → 작업 전 상태(완료 기록·완료 표식·작업 보고만 지운다. 자료·플랜·리스트·접안은 그대로). */
+export function resetVoyage(v) {
+  const o = JSON.parse(JSON.stringify(v || {}));
+  for (const k of Object.keys(o)) if (k.startsWith('_arch')) delete o[k];
+  for (const m of ['discharge', 'loading']) if (o[m] && typeof o[m] === 'object') { delete o[m].completed; delete o[m].held; delete o[m].holds; }
+  delete o.reports;
+  const i = (o.info = o.info || {});
+  for (const k of ['dischargeDone', 'dischargeDoneAt', 'dischargeDoneAuto', 'loadingDone', 'loadingDoneAt', 'loadingDoneAuto', 'hatchDone', 'departBadgeAt', 'workEndAt', 'workOrder', 'craneCrew', 'equipTrack', 'activeEquip']) delete i[k];
+  i.terminalStatus = 'working'; i.sandbox = true;
+  return o;
+}
+function band() {
+  let el = $('sbx-band');
+  if (!el) { el = document.createElement('div'); el.id = 'sbx-band'; el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#b45309;color:#fff;font:700 12px/1.5 system-ui,sans-serif;padding:3px 10px;text-align:center;pointer-events:none;opacity:.94'; document.body.appendChild(el); }
+  const g = W.__sbxGuard || { blocked: [] }; const st = sbx.state;
+  el.textContent = `시험장 — 정본 아님 · ${W.__sbxKey || ''} · 메모리 기록 ${st.log.length}건 · 바깥 쓰기 막음 ${g.blocked.length}건` + (st.fail && st.fail.length ? ` · 읽기 실패 ${st.fail.length}` : '') + (g.storeFail ? ' · ⚠ 저장소 분리 실패' : '');
+}
+W.__sbxNote = band;
+/** 문 — 테스터와 소유자만. 시험장 안에서 로그인한 이름을 직원 명단(메모리로 읽어 온 것)의 직급으로 가린다. */
+const OWNER = '김성일';
+function gate() {
+  let who = ''; try { who = String(localStorage.getItem('gm_login_inspector') || '').trim(); } catch (e) { who = ''; }
+  if (!who || W.__sbxGateOk === who) return;
+  const role = String(((sbx.getAt('staffList/' + who) || {}).role) || '');
+  if (who === OWNER || /테스터/.test(role)) { W.__sbxGateOk = who; return; }
+  W.__sbxDenied = who;
+  document.body.innerHTML = '<div style="padding:28px;color:#fca5a5;font:16px system-ui,sans-serif;background:#0b0f14;min-height:100vh">시험장은 테스터와 소유자만 들어갑니다.<br><span style="color:#9ca3af;font-size:13px">검수 작업은 본 앱에서 하십시오.</span></div>';
+}
+async function picker() {
+  $('root').innerHTML = '<div style="max-width:560px;margin:24px auto;padding:16px;color:#e5e7eb;font:14px system-ui,sans-serif"><h1 style="font-size:20px;font-weight:800;color:#fbbf24;margin:0 0 6px">시험장</h1><p style="color:#9ca3af;margin:0 0 12px">보관된 완료 항차를 골라 작업 전 상태로 엽니다. 여기서 누른 것은 저장되지 않고 정본은 바뀌지 않습니다.</p><input id="sbx-q" placeholder="배 이름·항차 (예: PCSZ)" style="width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#111827;color:#fff;font-size:15px"><div id="sbx-list" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">보관 항차 목록을 받는 중…</div></div>';
+  let keys = [];
+  try { keys = Object.keys((await getJson('archive.json?shallow=true')) || {}).sort().reverse(); }
+  catch (e) { $('sbx-list').textContent = '보관 항차 목록을 받지 못했습니다 — ' + (e && e.message); return; }
+  const draw = () => { const q = $('sbx-q').value.trim().toUpperCase(); const ks = keys.filter((k) => !q || k.toUpperCase().includes(q)).slice(0, 80);
+    $('sbx-list').innerHTML = ks.map((k) => `<a href="?v=${encodeURIComponent(k)}" style="padding:7px 10px;border-radius:999px;border:1px solid #374151;background:#1f2937;color:#e5e7eb;text-decoration:none;font-weight:700">${esc(k)}</a>`).join('') || '맞는 항차가 없습니다'; };
+  $('sbx-q').addEventListener('input', draw); draw();
+}
+async function start() {
+  band();
+  const key = new URLSearchParams(location.search).get('v');
+  if (!key) return picker();
+  W.__sbxKey = key;
+  $('root').innerHTML = `<div style="padding:24px;color:#e5e7eb;font:15px system-ui,sans-serif">시험장 — ${esc(key)} 자료를 읽는 중…</div>`;
+  let v = null;
+  try { v = await getJson(`archive/${encodeURIComponent(key)}.json`); if (!v) v = await getJson(`voyages/${encodeURIComponent(key)}.json`); }
+  catch (e) { $('root').innerHTML = `<div style="padding:24px;color:#fca5a5">항차를 읽지 못했습니다 — ${esc(e && e.message)}</div>`; return; }
+  if (!v) { $('root').innerHTML = `<div style="padding:24px;color:#fca5a5">보관소에 ${esc(key)} 가 없습니다. <a href="?" style="color:#fbbf24">다시 고르기</a></div>`; return; }
+  sbx.setAt(`voyages/${key}`, resetVoyage(v));
+  band();
+  if (!location.hash || location.hash === '#/') { try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { console.warn('[시험장] 주소 정리 실패', e); } }
+  try { localStorage.removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }   // 메모리 사본에서만 지운다 — 시험장 안에서 다시 로그인한 이름으로 문을 연다
+  await import('./boot.jsx');
+  setInterval(() => { band(); gate(); }, 1000);
+}
+start().catch((e) => { console.error('[시험장] 시작 실패', e); $('root').innerHTML = `<div style="padding:24px;color:#fca5a5">시험장을 열지 못했습니다 — ${esc(e && e.message)}</div>`; });
