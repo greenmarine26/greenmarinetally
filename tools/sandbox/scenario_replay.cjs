@@ -17,6 +17,7 @@ module.exports = async (p, shot) => {
   console.log(`실제 기록 ${data.seq.length}대 · ${EQ} ${mine.length}대 · 그중 계획과 다른 자리 ${mine.filter((s) => s.slot !== s.plan).length}대`);
   await B(/자동 가이드/).click(); await p.waitForTimeout(600);
   if (await p.locator('text=작업 장비(호기)를 선택하세요').count()) { await p.locator('button:visible').filter({ hasText: new RegExp(EQ) }).last().click(); await p.waitForTimeout(600); }
+  { const bs = p.locator('button:visible:enabled').filter({ hasText: /앱이 정한 방향/ }).first(); if (await bs.count()) { await bs.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(500); const yes = p.locator('button:visible:enabled').filter({ hasText: /^맞습니다$/ }).first(); if (await yes.count()) { await yes.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(700); } global.__berthAsked = 1; } }
   if (process.env.ROW || process.env.PREF || process.env.LO) {
     await p.locator('[data-gw-order-btn]:visible').first().click(); await p.waitForTimeout(500);
     if (process.env.ROW) await p.locator(`[data-gw-row-pick="${process.env.ROW}"]:visible`).first().click();
@@ -39,10 +40,10 @@ module.exports = async (p, shot) => {
     if (!cur && target) { { let ok=true; await chips.nth(target.i).click({timeout:4000}).catch(()=>{ok=false;}); if(!ok) return 'nav-fail'; } await p.waitForTimeout(500); await guard(); if (await tierPick()) {} else { const c2 = p.locator('button:visible:enabled').filter({ hasText: /^B\d[\d·]* (데크|홀드) ⇄/ }).first(); if (await c2.count() && !(await c2.innerText()).includes(want)) { await c2.click(); await p.waitForTimeout(600); } } return 'bay'; }
     if (cur && !cur.tx.includes(want)) { await chips.nth(cur.i).click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(600); return 'tier'; }
     return cur ? 'same' : 'none'; };
-  const out = { asked: 0, consec3: 0, slotOk: 0, nextOk: 0, slotMiss: 0, cnSame: 0, cnDiffIn: 0, cnDiffFail: 0, twinLift: 0, sideEffect: 0 }; const log = []; const done = new Set(); let gi = 0; let steps = 0;
+  p.setDefaultTimeout(6000); const out = { asked: 0, consec3: 0, slotOk: 0, nextOk: 0, slotMiss: 0, cnSame: 0, cnDiffIn: 0, cnDiffFail: 0, twinLift: 0, sideEffect: 0 }; const log = []; const done = new Set(); let gi = 0; let steps = 0;
   const partner = (slot) => { const a = slot.split('-'); return [`${Number(a[0]) - 2}-${a[1]}-${a[2]}`, `${Number(a[0]) + 2}-${a[1]}-${a[2]}`]; };
   //  앱이 «이 자리 화물이 아닙니다 — 다른 갱 화물» 이라고 물으면, 터미널이 실제로 거기 실은 것이므로 [그래도 넣는다]로 간다(몇 번 물었는지 센다)
-  const guard = async () => { let n = 0; { const og = p.locator('button:visible:enabled').filter({ hasText: /^\d호기 그대로$/ }).first(); if (await og.count()) { await og.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(450); out.otherGang = (out.otherGang||0) + 1; } } for (let k = 0; k < 3; k += 1) { const g = p.locator('button:visible:enabled').filter({ hasText: /^그래도 넣는다$/ }).first(); if (!(await g.count())) break; await g.click(); await p.waitForTimeout(450); n += 1; } out.asked += n; const k3 = p.locator('button:visible:enabled').filter({ hasText: /^자동 그대로$/ }).first(); if (await k3.count()) { await k3.click(); await p.waitForTimeout(350); out.consec3 += 1; } return n; };
+  const guard = async () => { let n = 0; { const bs = p.locator('button:visible:enabled').filter({ hasText: /앱이 정한 방향/ }).first(); if (await bs.count()) { await bs.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(500); out.berthAsk = (out.berthAsk||0) + 1;  const yes = p.locator('button:visible:enabled').filter({ hasText: /^맞습니다$/ }).first(); if (await yes.count()) { await yes.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(600); } } } { const og = p.locator('button:visible:enabled').filter({ hasText: /^\d호기 그대로$/ }).first(); if (await og.count()) { await og.click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(450); out.otherGang = (out.otherGang||0) + 1; } } for (let k = 0; k < 3; k += 1) { const g = p.locator('button:visible:enabled').filter({ hasText: /^그래도 넣는다$/ }).first(); if (!(await g.count())) break; await g.click(); await p.waitForTimeout(450); n += 1; } out.asked += n; const k3 = p.locator('button:visible:enabled').filter({ hasText: /^자동 그대로$/ }).first(); if (await k3.count()) { await k3.click(); await p.waitForTimeout(350); out.consec3 += 1; } return n; };
   const pick = async (input, cn) => { await input.fill(cn); await p.waitForTimeout(550); const cand = p.locator('button:visible:enabled').filter({ hasText: new RegExp(cn) }).filter({ hasNotText: /먼저/ }).first(); if (!(await cand.count())) return false; await cand.click(); await p.waitForTimeout(450); await guard(); return true; };
   //  카드(한 대)가 그 자리를 가리킬 때 — 같은 컨이면 확인, 다른 컨이면 자리 확인 방식으로
   const placeSingle = async (s, c) => {
@@ -78,6 +79,7 @@ module.exports = async (p, shot) => {
     steps += 1; done.add(s.cn);
     if (await isDone(s.cn)) { log.push({ n: steps, cn: s.cn, r: 'already' }); continue; }
     if (!s.slot) { out.slotMiss += 1; log.push({ n: steps, cn: s.cn, r: '실제 자리 기록 없음' }); await inject([s]); continue; }
+    try {
     await guard(); const nav = await gotoBay(s.slot); await guard(); let c = await read(); let via = 'card';
     if (!c.slots.includes(s.slot)) { const ps = partner(s.slot); const k = c.next.findIndex((x) => x.slot === s.slot || ps.includes(x.slot)); if (k >= 0) { const row = p.locator('button:visible:enabled').filter({ hasText: new RegExp(c.next[k].cn) }).filter({ hasText: /먼저/ }).first(); if (await row.count()) { await row.click(); await p.waitForTimeout(450); c = await read(); via = 'next'; } } }
     if (!c.slots.includes(s.slot)) { out.slotMiss += 1; if (out.slotMiss <= 2) await shot(`재생_자리빗나감_${out.slotMiss}`); log.push({ n: steps, cn: s.cn, slot: s.slot, plan: s.plan, nav, r: 'slot-miss', card: c.cns.map((x, i) => `${x}@${c.slots[i]}`).join('+') || '-', next: c.next.slice(0, 4).map((x) => x.slot).join(',') }); await inject([s]); await p.waitForTimeout(200); continue; }
@@ -87,12 +89,13 @@ module.exports = async (p, shot) => {
     for (const [cn, r] of Object.entries(res)) { if (cn === '__side') continue; if (via === 'card') out.slotOk += 1; else out.nextOk += 1;
       if (r === 'same') out.cnSame += 1; else if (r === 'diff-in') out.cnDiffIn += 1; else { out.cnDiffFail += 1; if (out.cnDiffFail <= 3) await shot(`재생_못넣음_${out.cnDiffFail}`); const o = data.seq.find((x) => x.cn === cn); if (o) await inject([o]); const x = p.locator('button:visible:enabled').filter({ hasText: /^닫기$/ }).first(); if (await x.count()) await x.click().catch(() => {}); }
       const o = data.seq.find((x) => x.cn === cn) || {}; log.push({ n: steps, cn, slot: o.slot, plan: o.plan, via, r, side: res.__side }); }
+    } catch (e) { out.scriptErr = (out.scriptErr||0) + 1; log.push({ n: steps, cn: s.cn, slot: s.slot, plan: s.plan, r: 'script-err', msg: String(e.message).slice(0, 120) }); await p.keyboard.press('Escape').catch(()=>{}); for (const re of [/^닫기$/, /고르기 취소/, /계획대로 확인하는 방식으로 돌아가기/]) { const x = p.locator('button:visible:enabled').filter({ hasText: re }).first(); if (await x.count()) await x.click({timeout:2000}).catch(()=>{}); } await inject([s]); await p.waitForTimeout(200); }
   }
   await shot('재생_끝');
-  const tot = out.slotOk + out.nextOk + out.slotMiss; const pc = (x) => (tot ? Math.round(x * 1000 / tot) / 10 : 0);
+  const tot = out.slotOk + out.nextOk + out.slotMiss + (out.scriptErr||0); const pc = (x) => (tot ? Math.round(x * 1000 / tot) / 10 : 0);
   console.log(`재생 선적 ${EQ} — ${tot}대 · ${Math.round((Date.now() - t0) / 1000)}초 · 트윈으로 온 쌍 ${out.twinLift}`);
   console.log(`  자리 순서 — 카드가 그 자리 ${out.slotOk}(${pc(out.slotOk)}%) · «다음 예정»에 있음 ${out.nextOk}(${pc(out.nextOk)}%) · 둘 다 아님 ${out.slotMiss}(${pc(out.slotMiss)}%)`);
-  console.log(`  그 자리에 넣기 — 계획과 같은 컨 ${out.cnSame} · 다른 컨을 넣음 ${out.cnDiffIn} · 다른 컨을 못 넣음 ${out.cnDiffFail} · 안 온 짝까지 완료로 찍힘 ${out.sideEffect} · «이 자리 화물이 아닙니다» 물음 ${out.asked}번 · «순서가 3번 연속 달랐습니다» ${out.consec3}번 · «이 베이는 다른 갱도 작업했습니다» ${out.otherGang||0}번`);
+  console.log(`  그 자리에 넣기 — 계획과 같은 컨 ${out.cnSame} · 다른 컨을 넣음 ${out.cnDiffIn} · 다른 컨을 못 넣음 ${out.cnDiffFail} · 안 온 짝까지 완료로 찍힘 ${out.sideEffect} · «이 자리 화물이 아닙니다» 물음 ${out.asked}번 · «순서가 3번 연속 달랐습니다» ${out.consec3}번 · «이 베이는 다른 갱도 작업했습니다» ${out.otherGang||0}번 · 접안 확인 ${(out.berthAsk||0) + (global.__berthAsked||0)}번 · 스크립트 오류 ${out.scriptErr||0}건`);
   console.log('  못 넣은 것', JSON.stringify(log.filter((x) => /fail|no-/.test(x.r)).slice(0, 6)));
   console.log('  자리 빗나간 것', JSON.stringify(log.filter((x) => x.r === 'slot-miss').slice(0, 6)));
   fs.writeFileSync(`/tmp/gm_sandbox/replay_${EQ}_${process.env.TAG || 'base'}.json`, JSON.stringify({ out, log }, null, 1));

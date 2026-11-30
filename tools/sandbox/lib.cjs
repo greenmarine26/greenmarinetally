@@ -1,6 +1,6 @@
 // 시험장 시나리오 공용 — «클로드»로 로그인해 항차 작업 화면까지 들어가는 길과 자주 쓰는 도우미
 exports.enter = async (p, key, mode) => {
-  await p.goto(`http://127.0.0.1:8765/page.html?v=${key}&as=클로드`, { waitUntil: 'load' }); await p.waitForTimeout(8000);
+  await p.goto(`http://127.0.0.1:${process.env.PORT||8765}/page.html?v=${key}&as=클로드`, { waitUntil: 'load' }); await p.waitForTimeout(8000);
   await p.locator('input').first().fill('클로드'); await p.waitForTimeout(300);
   await p.getByText('선택', { exact: true }).first().click(); await p.waitForTimeout(400);
   await p.locator('button').filter({ hasText: /님으로 시작/ }).last().click(); await p.waitForTimeout(2500);

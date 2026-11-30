@@ -5,7 +5,7 @@ module.exports = async (p, shot) => {
   const head = async () => (await p.locator('body').innerText()).match(/(양하|선적) \d+\/\d+/)?.[0];
   const step = async (name, fn) => { try { await fn(); await p.waitForTimeout(1100); await shot(name); return true; } catch (e) { console.log('✘', name, e.message.split('\n')[0].slice(0, 140)); await shot(name + '_실패').catch(() => {}); return false; } };
   const M = process.env.M || 'discharge'; const ko = M === 'loading' ? '선적' : '양하';
-  await p.goto('http://127.0.0.1:8765/local.html?v=' + (process.env.V || 'PCSZ_2635E') + '&m=' + M, { waitUntil: 'load' });
+  await p.goto('http://127.0.0.1:' + (process.env.PORT||8765) + '/local.html?v=' + (process.env.V || 'PCSZ_2635E') + '&m=' + M, { waitUntil: 'load' });
   await p.waitForTimeout(9000);
   await p.getByRole('tab', { name: /작업 시작/ }).click(); await p.waitForTimeout(800);
   await B(/자동 가이드/).click(); await p.waitForTimeout(500); await B(/1호기/).click(); await p.waitForTimeout(800);

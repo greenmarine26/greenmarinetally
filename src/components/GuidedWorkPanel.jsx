@@ -182,6 +182,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [hatchCloseDone, setHatchCloseDone] = useState(false);  // 홀드 완료 → 클로즈 보고 발송됨(로컬 즉시반영)
   const [hatchBusy, setHatchBusy] = useState(false);
   const [consecFix, setConsecFix] = useState(0);
+  const keepAutoRef = useRef('');   // 5.32-02: «순서가 3번 연속 달랐습니다» 에 [자동 그대로] 라고 답한 베이·단 — 같은 베이·단에서는 다시 묻지 않는다
+  const awayOkRef = useRef({ key: '', n: 0 });   // 5.32-02: 이 베이·단에서 «이 자리 화물이 아닙니다» 에 [그래도 넣는다] 라고 답한 횟수(양하항 같은 컨만)
   const [busy, setBusy] = useState(false);
   //  ★ 2.75: 보류·해제·싱글 전환
   const [resumeCns, setResumeCns] = useState([]);   // 해제 직후 한 번 맨 앞으로 끌어올릴 컨
@@ -1011,8 +1013,11 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const ex = new Set((Array.isArray(excludeCns) ? excludeCns : [excludeCns]).filter(Boolean));
     // V8.71: 완료로 기록된 컨도 후보에 포함 — 실물이 눈앞에 있으면 그 완료는 오선적 기록일 확률이 높다(사용자 확정).
     //   렌더에서 ⚠완료 배지 + 선택 시 확인. 정렬은 미완료 우선.
-    const hits = modeAll.filter(c => !ex.has(c.cn) &&
+    const hits0 = modeAll.filter(c => !ex.has(c.cn) &&
       (c.cn.includes(q) || (c.l4 || c.cn.slice(-4)).includes(q)));
+    //  5.32-02 (시험장 재생 PCSZ 2635E 2호기 — «0745» 에 SKLU0745989·SKLU0745675 가 «끝자리 같은 컨»으로 같이 떴다): 네 글자를 쳤고 끝 4자리가 맞는 컨이 있으면 번호 가운데만 맞는 컨은 후보에서 뺀다.
+    const tail = q.length === 4 ? hits0.filter(c => (c.l4 || c.cn.slice(-4)) === q) : [];
+    const hits = tail.length ? tail : hits0;
     // 정렬: 현재 카드 자리 > 현재 그룹·단 > 그 외(렌더에서 ⚠ 다른 베이 표시). 완료분은 항상 뒤.
     const pos = card?.main?.pos || (card?.main ? `${card.main.bay}-${card.main.row}-${card.main.tier}` : '');
     const rankOf = (c) => (c._comp ? 10 : 0) + (`${parseInt(c.bay,10)}-${c.row}-${c.tier}` === pos ? 0 : (inWorkTier(c) ? 1 : 2));
@@ -1671,6 +1676,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       //    말없이 수동으로 넘기지 않는다. 큰 단추는 [자동 그대로], 회색은 [순서 바꾸기 ⚙](4.09 순서 창 · 5.32 선적도). ✕ 도 그대로다.
       //    세는 수는 물은 뒤 0 으로 — 다시 세 번 다르면 또 묻는다.
       setConsecFix(0);
+      //  ★ 5.32-02 (시험장 재생 — PCSZ 2635E 1호기 188대에 22번·3호기 255대에 14번 같은 물음): [자동 그대로] 라고 답한 베이·단에서는 다시 묻지 않는다. 베이나 단을 바꾸면 다시 묻는다.
+      const _bayKey = `${mode}|${selectedGroup}|${selectedTier}`;
+      if (keepAutoRef.current === _bayKey) return;
       try { speak('순서가 계속 다릅니다'); } catch { /* 소리 꺼짐 */ }
       askPick({
         title: `순서가 ${AUTO_MANUAL_THRESHOLD}번 연속 달랐습니다`,
@@ -1679,6 +1687,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         confirmLabel: '자동 그대로',
         cancelLabel: '순서 바꾸기 ⚙',
       }).then((pick) => {
+        if (pick === 'confirm' || pick === true) keepAutoRef.current = _bayKey;
         if (pick !== 'cancel') return;
         setOrderOpen(true);
       });
@@ -1708,11 +1717,23 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const guide = samePod
       ? `이미 실었다면 통제실에 무전하십시오.\n«${parseInt(c.bay, 10)}번 베이 ${c.cn} 를 실었다» 고 알리고 컨번호를 불러 주면,\n이 베이에 남을 컨 한 대를 그쪽으로 보내 줍니다.\n\n[그래도 넣는다] 를 누르면 앱도 두 자리를 맞바꿔 둡니다.`
       : `⛔ 양하항이 다릅니다 — 여기는 ${slotC.pod || '?'}, 그 컨은 ${c.pod || '?'} 입니다.\n맞바꿔 담을 수 없으니 통제실에 먼저 무전해 확인하십시오.`;
-    return ask({
+    //  ★ 5.32-02 (시험장 재생 2026-11-30 — 터미널이 실제로 채운 자리대로 다시 실어 보니 계획과 다른 컨마다 이 물음이 떴다: PCSZ 2635E 1·2·3호기 다른 컨 407대에 326번 · STSE 2685E 1호기 185대에 153번 · DPRT 2613N 4호기 74대에 50번).
+    //    같은 베이·단에 [그래도 넣는다] 를 두 번 답했으면, 그 베이·단에서는 양하항이 같은 컨을 되묻지 않고 알림 한 줄만 낸다 — 자리 확인 방식과 트윈 앞만·뒤만·둘 다 다름이 같은 한 벌이다(첫 판은 자리 확인 방식만 풀었더니 트윈이 많은 PCSZ 1호기에서 115번이 110번으로만 줄었다).
+    //    양하항이 다른 컨(⛔)과 양하항이 비어 있는 컨은 종전대로 매번 묻는다. 베이나 단을 바꾸면 다시 두 번 묻는다.
+    const _awayKey = `${mode}|${selectedGroup}|${selectedTier}`;
+    if (awayOkRef.current.key !== _awayKey) awayOkRef.current = { key: _awayKey, n: 0 };
+    const _podKnown = !!String(c.pod || '').trim() && !!String(slotC.pod || '').trim();   // 감사 중 — 양하항이 둘 다 비어 «같다»가 된 컨은 종전대로 매번 묻는다
+    if (samePod && _podKnown && awayOkRef.current.n >= 2) {
+      try { alert(`${c.cn.slice(-4)} — ${away}. 지금 자리 ${slotPos} 에 넣습니다`); } catch { /* 알림 없이 진행 */ }   // alert 는 toast.js 가 가로채 막지 않는 알림으로 나간다
+      return true;
+    }
+    const _ok = await ask({
       title: '이 자리 화물이 아닙니다',
       message: `${c.cn.slice(-4)} 는 ${away}.\n지금 자리는 ${slotPos} 입니다.\n\n${guide}`,
       confirmLabel: '그래도 넣는다', cancelLabel: '취소',
     });
+    if (_ok && samePod && _podKnown && awayOkRef.current.key === _awayKey) awayOkRef.current.n += 1;
+    return _ok;
   };
 
   // 단독 카드 수정: 실제 온 컨 1대

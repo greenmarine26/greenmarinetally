@@ -5,7 +5,7 @@ module.exports = async (p, shot) => {
   const body = async () => p.locator('body').innerText();
   const head = async () => (await body()).match(/(양하|선적) (\d+)\/(\d+)/);
   const M = process.env.M || 'discharge'; const ko = M === 'loading' ? '선적' : '양하'; const CAP = (Number(process.env.CAP) || 480) * 1000; const t0 = Date.now();
-  await p.goto('http://127.0.0.1:8765/local.html?v=' + (process.env.V || 'PCSZ_2635E') + '&m=' + M, { waitUntil: 'load' });
+  await p.goto('http://127.0.0.1:' + (process.env.PORT||8765) + '/local.html?v=' + (process.env.V || 'PCSZ_2635E') + '&m=' + M, { waitUntil: 'load' });
   await p.waitForTimeout(9000);
   await p.getByRole('tab', { name: /작업 시작/ }).click(); await p.waitForTimeout(700);
   await B(/자동 가이드/).click(); await p.waitForTimeout(400); await B(/1호기/).click(); await p.waitForTimeout(700);
