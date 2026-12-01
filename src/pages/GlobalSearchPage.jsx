@@ -475,7 +475,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
       if (c.isXray) parts.push('엑스레이');
       speak(parts.join(', '), { rate: cnRate() });   // 5.34-01
     } else if (matches.length <= 5) {
-      speak(`${matches.length}개 일치. 첫번째. ${cnSpoken(matches[0].cn || '')}`);
+      speak(`${matches.length}개 일치. 첫번째. ${cnSpoken(matches[0].cn || '')}`, { rate: cnRate() });   // 5.35
     } else {
       speak(`${matches.length}개 일치. 더 자세히`);
     }

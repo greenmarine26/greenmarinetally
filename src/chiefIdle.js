@@ -6,8 +6,8 @@
 import { judgeMode } from './dataReadiness.js';
 import { sealIssuesOf, briefCountsOf } from './nlSearch.js';
 import { runDiagnostics } from './diagnostics.js';
-import { shiftSplitOf, sideCancelled, overDims, keepOnboardOf, thruCnSetOf, listTypoTwins } from './utils.js';
-import { answerOne, flattenVoyages } from './mir.js';
+import { shiftSplitOf, sideCancelled, overDims, keepOnboardOf, thruCnSetOf, listTypoTwins, dropFilledBookingSlots } from './utils.js';
+import { answerOne, flattenVoyages, voyageCountsOf } from './mir.js';
 
 const MODES = [['discharge', '양하'], ['loading', '선적']];
 const _n = (x) => (Array.isArray(x) ? x.length : 0);
@@ -85,10 +85,19 @@ export function idleBriefOf(key, v, voyages, flat = null, issues = null) {
   if (isl.length) parts.push(`⚠ 특이사항 ${issues.length}가지\n${isl.map((l) => '  · ' + l).join('\n')}`);
   for (const [m, kr] of MODES) {
     if (!cs.some((x) => x._mode === m && x._ptk !== false)) continue;
+    //  ★ 5.35 — 작업이 시작된 쪽은 지금 상황으로 말한다(검수사 2026-12-01 21:01 «양하가 끝났는데 양하브리핑이 남아있고 선적이 거의 끝나가는데 기본 브리핑이 유지»).
+    //    다 끝난 쪽은 한 줄로 줄이고, 하는 중인 쪽은 남은 컨만으로 브리핑을 만든다(완료 = 미르와 같은 _comp).
+    //    대수는 미르 «얼마나 남았어» 와 같은 한 벌(voyageCountsOf — 예약 칸과 그 칸을 채운 실번호를 둘 다 세지 않는다 · 평택분만). 감사 2026-12-01.
+    const base = dropFilledBookingSlots(cs.filter((x) => x._mode === m || x._mode === 'transit'));
+    let tot = base.filter((x) => x._mode === m && x._ptk !== false).length; let doneN = base.filter((x) => x._mode === m && x._ptk !== false && !!x._comp).length;
+    try { const bm = ((voyageCountsOf(v, cs) || {}).byMode || {})[m]; if (bm && Number(bm.total) > 0) { tot = Number(bm.total); doneN = Number(bm.done) || 0; } } catch (e) { console.warn('[대기 화면] 진행 대수 읽기 실패', key, m, e); }
+    if (doneN > 0 && doneN >= tot) { parts.push(`【${kr}】 완료 — 평택분 ${tot}대를 모두 마쳤습니다.`); continue; }
+    const rest = doneN > 0 ? base.filter((x) => !(x._mode === m && x._comp)) : cs;
+    const head = doneN > 0 ? `【${kr} — 남은 ${tot - doneN}대 · 완료 ${doneN} / ${tot}대】\n(아래는 남은 컨 기준입니다)` : `【${kr}】`;
     try {
-      const a = answerOne(`${kr} 브리핑`, { voyageKey: key, voyage: v, info: v.info, mode: m, containers: cs, voyages });
-      if (a && /평택분 컨테이너가 없어요/.test(a)) { const st = idleModeState(v, m); parts.push(`【${kr}】\n리스트 ${st.list}대 · EDI 대기 — 적부 자리와 상세 브리핑은 EDI 가 온 뒤에 나옵니다.`); continue; }
-      if (a) parts.push(`【${kr}】\n${String(a).replace(/\n+"[^\n]*상세 확인\s*$/, '').replace(/\n[^\n]*갱 배분 — 몇 갱인지 알려주세요[^\n]*/, '').trim()}`);
+      const a = answerOne(`${kr} 브리핑`, { voyageKey: key, voyage: v, info: v.info, mode: m, containers: rest, voyages });
+      if (a && /평택분 컨테이너가 없어요/.test(a)) { const st = idleModeState(v, m); parts.push(`${doneN > 0 ? `【${kr} — 남은 ${tot - doneN}대 · 완료 ${doneN} / ${tot}대】` : `【${kr}】`}\n리스트 ${st.list}대 · EDI 대기 — 적부 자리와 상세 브리핑은 EDI 가 온 뒤에 나옵니다.`); continue; }
+      if (a) parts.push(`${head}\n${String(a).replace(/\n+"[^\n]*상세 확인\s*$/, '').replace(/\n[^\n]*갱 배분 — 몇 갱인지 알려주세요[^\n]*/, '').trim()}`);
     } catch (e) { console.warn('[대기 화면] 브리핑 실패', key, m, e); }
   }
   if (parts.length) return parts.join('\n\n');

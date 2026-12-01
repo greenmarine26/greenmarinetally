@@ -55,5 +55,13 @@ ok(/자료·브리핑/.test(H) && /소리 켬/.test(H) && /20초마다/.test(H),
   const W = { JJJJ_9W: { info: { vsl: 'JJJJ', voy: '9W', voy_l: '9W', planLod: 4, _eta: now + 5 * 3600000 }, loading: { records: r } } };
   const J = buildIdleRows(W, { schedOf, now })[0]; const t = idleBriefOf('JJJJ_9W', W.JJJJ_9W, W, J._flat, J.issues);
   ok(!/LOLO/.test(t) && !/\(\)/.test(t), '리스트만 온 일반 선박 브리핑에 LOLO·빈 괄호가 없다 — ' + t.replace(/\n/g, ' / ').slice(0, 260)); }
+// 5.35 — 작업이 시작된 쪽은 지금 상황으로(끝난 쪽은 한 줄, 하는 중인 쪽은 남은 컨 기준)
+{ const d = sec(4), l = sec(6); Object.values(l.ediContainers).forEach((c) => { c.pol = 'KRPTK'; c.pod = 'CNTAO'; }); const dk = Object.keys(d.ediContainers), lk = Object.keys(l.ediContainers);
+  d.completed = Object.fromEntries(dk.map((k) => [k, { at: now, by: '검사' }])); l.completed = Object.fromEntries(lk.slice(0, 4).map((k) => [k, { at: now, by: '검사' }]));
+  const P = { PPPP_1W: { info: { vsl: 'PPPP', voy: '1W', pier: 'PNCT', planDis: 4, planLod: 6, _eta: now - 3600000 }, discharge: d, loading: l } };
+  const t = idleBriefOf('PPPP_1W', P.PPPP_1W, P);
+  ok(/【양하】 완료 — 평택분 4대를 모두 마쳤습니다/.test(t), '양하가 끝난 배는 양하 브리핑 대신 완료 한 줄(5.35) — ' + t.slice(0, 120));
+  ok(/【선적 — 남은 2대 · 완료 4 \/ 6대】/.test(t), '선적 중인 배는 남은 컨 기준 브리핑(5.35) — ' + t.slice(0, 200));
+  const u = idleBriefOf('AAAA_1E', V.AAAA_1E, V); ok(/【양하】\n/.test(u) && !/남은/.test(u.split('\n')[0]), '시작 전인 배는 종전 브리핑 그대로(5.35)'); }
 console.log(fail ? `✗ 수석 상황판 대기 화면 연막검사 ${fail}건 실패` : '✓ 수석 상황판 대기 화면(5.33) 연막검사 통과');
 process.exit(fail ? 1 : 0);

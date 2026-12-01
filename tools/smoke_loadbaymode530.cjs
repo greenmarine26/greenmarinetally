@@ -106,7 +106,7 @@ const ok = (name, cond, detail = '') => { n += 1; if (cond) console.log(`  ✔ $
   //    누르면 호기 칸(info.workOrder/3호기)에 loadOrder 를 적는다(메모리 스텁).
   {
     const mini = d.querySelector('[data-gw-mini-order="loading"]');
-    ok('② 5.32 선적 베이모드 한 줄 = 양하와 같은 [육상부터][해상부터][⚙]', !!mini && mini.querySelectorAll('button').length === 3 && /육상부터/.test(txt(mini)) && /해상부터/.test(txt(mini)) && !!mini.querySelector('[data-gw-mini-gear]'));
+    ok('② 5.32 선적 베이모드 한 줄 = 양하와 같은 [육상부터][해상부터][🔊][속도][⚙] (5.35 소리·속도 단추)', !!mini && mini.querySelectorAll('button').length === 5 && !!mini.querySelector('[data-gw-rate="mini"]') && !!mini.querySelector('[data-gw-voice="mini"]') && /육상부터/.test(txt(mini)) && /해상부터/.test(txt(mini)) && !!mini.querySelector('[data-gw-mini-gear]'));
     await click(mini && mini.querySelector('[data-gw-mini-gear]'), 400);
     const rowB = d.querySelector('[data-gw-loadorder-pick="row"]');
     ok('② 5.32 ⚙ 로 연 선적 순서 창에 묶음 셋(도착항 묶음 · 로우 순서 · 포트 블록)', !!d.querySelector('[data-gw-order-sheet="loading"]') && d.querySelectorAll('[data-gw-loadorder-pick]').length === 3 && !!d.querySelector('[data-gw-loadorder-pick="block"]'));

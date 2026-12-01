@@ -196,7 +196,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [holdList, setHoldList] = useState(false);  // «⏸ 보류 N대» 줄 펼침
   const [singleMode, setSingleMode] = useState(false);  // 트윈을 한 대씩
   const [voiceOn, setVoiceOn] = useState(true);
-  const [rateStep, setRateStep] = useState(() => cnRateStep());   // 5.34-02: 컨번호 부르는 속도(느리게·보통·빠르게)
+  const [rateStep, setRateStep] = useState(() => cnRateStep());
+  useEffect(() => { const h = () => setRateStep(cnRateStep()); window.addEventListener('gm-cn-rate', h); return () => window.removeEventListener('gm-cn-rate', h); }, []);   // 5.35: 설정 창에서 바꾼 속도도 단추 글자에   // 5.34-02: 컨번호 부르는 속도(느리게·보통·빠르게)
   // V7.94-05: 카드 내 실번호/XRAY 번호 인라인 입력 (검수사가 카드에서 바로 확인·입력)
   const [editSealCn, setEditSealCn] = useState(null);
   const [sealVal, setSealVal] = useState('');
@@ -2408,6 +2409,18 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
 
   //  ★ 4.27 — 화면 블록을 이름 붙여 둔다(안의 내용·순서는 종전 그대로). 기존 자동(compact 아님)에서 카드가 있으면 한 화면 틀(WorkFrame)에 나눠 담는다 —
   //    검수사 2026-10-15 08:43 «상단엔 카드 앞뒤 두장과 일괄선적(양하)버튼 하단엔 변경사항». 베이뷰 위 칸(compact)은 종전 배치 그대로.
+  //  5.35 — 소리 켜고 끄기 · 컨번호 속도. 큰 틀은 확인 단추 아래, 베이모드 작은 카드는 순서 칩 줄 끝(검수사 2026-12-01 20:51 «요즘은 그모드 잘 사용 안합니다. 베이모드를 사용합니다»).
+  const voiceRateEl = (
+        <div className="flex items-center gap-2">
+          <button onClick={() => setVoiceOn(v => !v)} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-voice="1">
+            {voiceOn ? <Volume2 className="w-4 h-4"/> : <VolumeX className="w-4 h-4"/>}{voiceOn ? '소리 켜짐' : '소리 꺼짐'}
+          </button>
+          {/* 5.34-02 — 컨번호 부르는 속도. 누를 때마다 느리게 → 보통 → 빠르게, 바꾸면 지금 카드를 그 속도로 한 번 더 부른다(검수사 2026-12-01 «템포도 한단계 느리게» · «지금은 너무 느려요»). */}
+          <button onClick={() => { const n = setCnRateStep(rateStep + 1); setRateStep(n); lastSpokenRef.current = ''; }} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-rate={rateStep} title="컨번호를 부르는 속도">
+            속도 {CN_RATES[rateStep][0]}
+          </button>
+        </div>
+  );
   const settingsEl = (<>
       {!compact && <SettingsBar hideOrder/>}
   </>);
@@ -2481,6 +2494,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
           <button key={k} onClick={() => pickRow(k)} data-gw-row-pick={k}
             className={`flex-1 py-0.5 rounded-pill border text-2xs font-bold ${rowFrom === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{l}</button>
         ))}
+        <button onClick={() => setVoiceOn(v => !v)} data-gw-voice="mini" title={voiceOn ? '소리 켜짐' : '소리 꺼짐'} className="shrink-0 px-2 py-0.5 rounded-pill border border-line bg-ink-800 text-2xs text-dim-200">{voiceOn ? <Volume2 className="w-3.5 h-3.5"/> : <VolumeX className="w-3.5 h-3.5"/>}</button>
+        <button onClick={() => { const n = setCnRateStep(rateStep + 1); setRateStep(n); lastSpokenRef.current = ''; }} data-gw-rate="mini" style={{ whiteSpace: 'nowrap' }} className="shrink-0 px-2 py-0.5 rounded-pill border border-line bg-ink-800 text-2xs font-bold text-dim-200">속도 {CN_RATES[rateStep][0]}</button>
         <button onClick={() => setOrderOpen((v) => !v)} data-gw-mini-gear={mode} className={`shrink-0 px-2 py-0.5 rounded-pill border bg-ink-800 text-2xs ${orderPrefs.length || (mode === 'loading' && mo.loadOrder !== 'pod') ? 'border-orange-700/60 text-orange-300' : 'border-line text-dim-300'}`}>{orderPrefs.length ? `+${orderPrefs.length} ` : ''}{mode === 'loading' && LO_SHORT[mo.loadOrder] ? `${LO_SHORT[mo.loadOrder]} ` : ''}⚙</button>
       </div>
       {orderOpen && orderSheet()}
@@ -3050,17 +3065,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       top={<>{P.pulled}{P.cards}{P.sealDup}{P.wt}{P.holdDue}{P.eseal}</>}
       action={P.action}
       bottom={<>
-        {forkEl}{P.ex}{posPickEl}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}
+        {forkEl}{P.ex}{posPickEl}{voiceRateEl}{/* 5.35: 소리·속도 단추를 변경 단추 줄 바로 아래로 — 끝까지 내리지 않아도 보인다(변경 단추가 아래 칸 맨 앞이라는 r43 기준은 그대로) */}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}
         {manualEl}{P.pred}{orderEl}{heldEl}{bayFirstEl}{P.next}{unassignedEl}{chipsEl}
-        <div className="flex items-center gap-2">
-          <button onClick={() => setVoiceOn(v => !v)} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-voice="1">
-            {voiceOn ? <Volume2 className="w-4 h-4"/> : <VolumeX className="w-4 h-4"/>}{voiceOn ? '소리 켜짐' : '소리 꺼짐'}
-          </button>
-          {/* 5.34-02 — 컨번호 부르는 속도. 누를 때마다 느리게 → 보통 → 빠르게, 바꾸면 지금 카드를 그 속도로 한 번 더 부른다(검수사 2026-12-01 «템포도 한단계 느리게» · «지금은 너무 느려요»). */}
-          <button onClick={() => { const n = setCnRateStep(rateStep + 1); setRateStep(n); lastSpokenRef.current = ''; }} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-rate={rateStep} title="컨번호를 부르는 속도">
-            속도 {CN_RATES[rateStep][0]}
-          </button>
-        </div>
         {settingsEl}
         {modalsEl}
       </>} />

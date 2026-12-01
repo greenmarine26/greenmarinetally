@@ -9,13 +9,13 @@
 //     같은 사람이라도 기기가 다르면 답이 다르다. 계정에 묶으면 폰까지 같이 밝아진다.
 //   ⚠ 값은 여기서 만들지 않는다. utils 의 BRIGHT_STEPS·VOLUME_STEPS·TEXT_STEPS 가 단일 소스다.
 //   4.23 — 글자 «보통 / 크게»(검수사 2026-10-12 «수석들이 노안이 심한 사람이 많습니다. 두가지 모드로 했으면 합니다.»). 밝기처럼 기기마다 따로.
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Sun, Volume2, Type } from 'lucide-react';
 import {
   BRIGHT_STEPS, VOLUME_STEPS, TEXT_STEPS,
   getBrightness, applyBrightness, getVolumeStep, setVolumeStep, getTextSize, applyTextSize,
 } from '../utils.js';
-import { speak } from '../voice.js';
+import { speak, cnSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { SKINS, getSkin, applySkin } from '../skin.js';   // 5.00 화면 고르기
 import { markSkinChosen } from './SkinIntro.jsx';
 
@@ -24,6 +24,8 @@ export default function DisplaySettingsModal({ open, onClose }) {
   const [vol, setVol] = useState(getVolumeStep);
   const [txt, setTxt] = useState(getTextSize);
   const [skin, setSkin] = useState(getSkin);
+  const [cnStep, setCnStep] = useState(cnRateStep);
+  useEffect(() => { const h = () => setCnStep(cnRateStep()); window.addEventListener('gm-cn-rate', h); return () => window.removeEventListener('gm-cn-rate', h); }, []);   // 5.35: 컨번호 부르는 속도(자동 가이드 [속도] 단추와 같은 값)
   if (!open) return null;
 
   //  누르는 즉시 화면이 바뀐다 — 「적용」 버튼을 따로 두지 않는다.
@@ -37,6 +39,9 @@ export default function DisplaySettingsModal({ open, onClose }) {
     //  소리는 귀로 확인해야 정해진다. 고른 즉시 그 크기로 한 마디 들려준다.
     if (n > 0) setTimeout(() => speak('소리 크기 이 정도예요.', { conversational: true }), 60);
   };
+
+  //  5.35 — 속도도 귀로 정한다. 고르면 그 속도로 예시 번호를 한 번 부른다.
+  const pickCnRate = (i) => { setCnStep(setCnRateStep(i)); setTimeout(() => speak(cnSpoken('ABCU1234567'), { rate: cnRate() }), 60); };
 
   return (
     <>
@@ -115,6 +120,18 @@ export default function DisplaySettingsModal({ open, onClose }) {
                 className={`rounded-btn border px-2 py-2 text-center text-xs2 font-bold ${
                   vol === s.n ? 'border-act bg-act/10 text-act' : 'border-line-faint bg-ink-800 text-dim-200'}`}>
                 {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="text-2xs text-dim-300 mb-2 mt-3 flex items-center gap-1.5" data-ds-cnrate-head="1">
+            <Volume2 className="w-3.5 h-3.5"/>컨번호 속도
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {CN_RATES.map(([label], i) => (
+              <button key={label} onClick={() => pickCnRate(i)} data-ds-cnrate={i}
+                className={`rounded-btn border px-2 py-2 text-center text-xs2 font-bold ${
+                  cnStep === i ? 'border-act bg-act/10 text-act' : 'border-line-faint bg-ink-800 text-dim-200'}`}>
+                {label}
               </button>
             ))}
           </div>
