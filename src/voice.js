@@ -65,14 +65,17 @@ export function spellKo(text) {
 //  ★ 5.34 — 컨번호는 전체를 부른다(검수사 2026-12-01 14:05 «끝자리 네자리로 불러주면 검수원들이 앞자리 알파벳4자와 앞자리 3자리를 알수 있을까요?» ·
 //    14:09 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다» · 14:11 «뒤도 마찬가지 입니다. 알파벳 + 3자리 + 4자리»).
 //    열한 자(알파벳 4 + 숫자 7)면 «엠 에스 케이 유, 칠 팔 구, 공 구 일 공» 으로 알파벳·세 자리·네 자리를 끊어 읽는다. 열한 자가 아니면(자리 예약·끝자리만 아는 번호) 한 자씩.
+export const CN_RATE = 1.0;   // 5.34-01: 컨번호를 부를 때의 속도 — 종전 1.3~1.5 는 전체 번호를 알아듣기에 빨랐다
 export function cnSpoken(cn) {
   if (/^__/.test(String(cn || ''))) return '번호 없는 자리';   // 자리표(__SLOT_·__BOOK_)는 번호가 아니다
   const s = String(cn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const m = s.match(/^([A-Z]{4})(\d{3})(\d{4})$/);
-  return m ? `${spellKo(m[1])}, ${spellKo(m[2])}, ${spellKo(m[3])}` : spellKo(s);
+  //  ★ 5.34-01 — 글자마다 쉼표로 끊는다. 붙여 읽으면 «일 일 공» 이 «일 이 공» 으로, «씨 비 엘 유» 가 «씨 피 에이 유» 로 들렸다(검수사 2026-12-01 18:07 «발음이 정확하지 않습니다» — CBLU1107945 를 받아쓰기 앱이 «cpau 120 7945» 로 적음).
+  const sp = (t) => spellKo(t).split(' ').join(', ');
+  return m ? `${sp(m[1])}. ${sp(m[2])}. ${sp(m[3])}` : sp(s);
 }
 //  트윈 — «앞 … , 뒤 …» 둘 다 전체.
-export function twinSpoken(front, back) { return `앞 ${cnSpoken(front)}. 뒤 ${cnSpoken(back)}`; }
+export function twinSpoken(front, back) { return `앞. ${cnSpoken(front)}. 뒤. ${cnSpoken(back)}`; }
 //  문장 속 열한 자 컨번호를 읽는 말로 바꾼다 — 미르 답·알림 문구를 소리로 읽을 때(speak·speakLong 이 부른다). 영문 낱말로 읽거나 숫자를 천만 단위로 읽지 않게.
 const CN_IN_SPEECH = /(?<![A-Z0-9])([A-Z]{4}\d{7})(?![0-9])/g;
 export function spellCnInText(text) { return String(text == null ? '' : text).replace(CN_IN_SPEECH, (m) => ` ${cnSpoken(m)} `); }
@@ -260,7 +263,7 @@ export function speakContainer(c, opts = {}) {
     u.lang = 'ko-KR';
     const kov = ensureKoVoice();   // V7.99-15: 자연스러운 한국어 목소리 적용
     if (kov) u.voice = kov;
-    u.rate = opts.rate || 1.2;
+    u.rate = opts.rate || CN_RATE;   // 5.34-01
     u.pitch = 1.0;
     window.speechSynthesis.speak(u);
   } catch (e) { /* 음성 합성 실패는 무해(소리만 안 난다) */ }
@@ -272,11 +275,11 @@ export function speakContainer(c, opts = {}) {
 export function speakDoneMany(cns) {
   const a = (cns || []).filter(Boolean);
   if (!a.length) return;
-  speak(`${a.map((x) => cnSpoken(x)).join('. ')} 완료`, { rate: 1.5, priority: 'high' });
+  speak(`${a.map((x) => cnSpoken(x)).join('. ')}. 완료`, { rate: CN_RATE, priority: 'high' });
 }
 export function speakDone(c) {
   if (!c) return;
-  speak(`${cnSpoken(c.cn || c.l4 || '')} 완료`, { rate: 1.5, priority: 'high' });
+  speak(`${cnSpoken(c.cn || c.l4 || '')}. 완료`, { rate: CN_RATE, priority: 'high' });
 }
 
 

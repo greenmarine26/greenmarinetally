@@ -2028,7 +2028,10 @@ export function mirSee(q, ctx) {
   lines.push(sayCard(queue[0], wish ? null : (goneHere != null ? goneHere + 1 : done + 1), info.pier || ''));
   //  다음 둘까지만 미리 알려 준다 — 갑판에서는 귀로 듣는다. 길면 안 들린다.
   const nBase = wish ? 1 : (goneHere != null ? goneHere + 1 : done + 1);
-  const peek = queue.slice(1, 3).map((c, i) => `  ${nBase + 1 + i}. ${c.main.cn || l4(c.main)} ${eyePosOf(c.main)}${c.twin ? ` + ${c.twin.cn || l4(c.twin)} (트윈)` : ''}`);
+  const peek = queue.slice(1, 3).map((c, i) => `  ${nBase + 1 + i}. ${c.main.cn || l4(c.main)} ${eyePosOf(c.main)}${c.twin ? ` + ${c.twin.cn || l4(c.twin)}` : ''}`);
+  //  ★ 5.34-01 — «(트윈)» 을 줄마다 달지 않는다. 지금 카드는 한 대인데 다음 카드가 두 대면 그때 한 번 «다음부터는 트윈 작업입니다.» 라고 말한다
+  //    (검수사 2026-12-01 18:11 «트윈작업중일떄는 뺴주시고 트윈작업으로 바뀔떄 ‹다음부터는 트윈 작업입니다›. 를 넣어주세요»).
+  if (queue[0] && !queue[0].twin && queue[1] && queue[1].twin) lines.push('다음부터는 트윈 작업입니다.');
   if (peek.length) lines.push('다음 예정\n' + peek.join('\n'));
   return lines.filter(Boolean).join('\n');
 }

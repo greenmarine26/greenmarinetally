@@ -20,7 +20,7 @@ import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LAB
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
-import { speak, spellKo, cnSpoken, twinSpoken } from '../voice.js';
+import { speak, spellKo, cnSpoken, twinSpoken, CN_RATE } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
@@ -1539,7 +1539,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  5.34 — 전체를 부른다. 트윈은 «앞 … 뒤 …» 둘 다 알파벳·세 자리·네 자리(검수사 2026-12-01).
     const parts = [card.twin ? `다음, ${twinSpoken(card.main.cn, card.twin.cn)}` : `다음, ${cnSpoken(card.main.cn)}`];   // «트윈» 이라는 말은 하지 않는다 — 두 대를 부르면 트윈인 줄 안다(검수사 14:13)
     if (card.main._xray || card.twin?._xray) parts.push('엑스레이');
-    speak(parts.join(', '));
+    //  5.34-01 — 지금은 한 대, 다음 카드가 두 대면 한 번 알린다(검수사 «트윈작업으로 바뀔떄 ‹다음부터는 트윈 작업입니다›»). 트윈이 이어지는 동안에는 말하지 않는다.
+    if (!card.twin && queue[1] && queue[1].twin) parts.push('다음부터는 트윈 작업입니다');
+    speak(parts.join(', '), { rate: CN_RATE });   // 5.34-01: 천천히
   }, [card, voiceOn, choicePrompt]);
 
   // TallyOne 1.54: **자리 배정 한 번 — 시퀀스 항차면 되묻고 다시 부른다.**
