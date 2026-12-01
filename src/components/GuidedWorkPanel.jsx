@@ -1224,7 +1224,13 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (selectedTier !== want) { if (++st.tries > 30) { note('단을 옮기지 못했습니다 — 단 단추에서 직접 고르세요.'); return finish(); } setSelectedTier(want); return again(); }
     if (deckBlock) { note(`${gate.own ? '이 장' : '이 해치'} 데크 ${gate.n}대가 남아 홀드 컨(${String(p.cn).slice(-4)})은 아직 못 내립니다 — 데크를 먼저 내리세요. 데크 컨이 못 내리는 컨이면 ⏸ 보류.`); return finish(); }
     const arr = [String(p.cn).toUpperCase()];
-    setBayFirst(null); singleBaysRef.current = []; prefPinRef.current = false; setStreamPref(null);
+    //  ★ 5.32-05 — **싱글모드(«N번 베이 먼저»)에서는 베이 그림에서 컨을 눌러도 싱글을 풀지 않는다.** 종전에는 누를 때마다 «베이 먼저» 를 풀어서 남은 짝이 다시 트윈 카드로 묶였다.
+    //    검수사 2026-12-01 09:10 «싱글작업 뒷베이 먼저를 지정하고 작업하다가 케빈의 양하습성때문에 순서를 바꿔서 다른컨을 선택하니 자꾸 트윈모드가 활성화 되어 몇번을 되풀이» ·
+    //    09:17 «싱글을 선택하고 뒷베이 먼저라는건 둘다 싱글모드입니다. 전에도 트윈모드가 활성화 되어서 만든 장치입니다. 베이모드에서 컨을 선택하면 짝 컨테이너까지 보여주는건 트윈모드에서 홀수베이 선택없이 베이자체를 선택했을때 적용 되어야 하는것입니다.»
+    //    실측 ATPR 2653E 양하 2호기 6번 홀드(2026-11-30 23:25~23:56) — 7번 베이 11대를 단 순서가 아닌 순서로, 이어 5번 베이를 열마다 위아래로 내렸다.
+    //    장이나 단이 바뀌어 넘어온 경우는 위 효과들이 «베이 먼저» 를 이미 풀었으므로(트윈모드) 여기서는 손대지 않는다 — 같은 장·단에서 고른 때만 싱글이 이어진다.
+    if (bayFirst == null) singleBaysRef.current = [];
+    prefPinRef.current = false; setStreamPref(null);
     closeFix(); setHoldOpen(false); setSingleMode(false); setPosPick(false); setSlotMode(false);   // 5.30 감사 하6 — 📍 자리 확인 칸도 닫는다(새 카드에 옛 입력칸이 남지 않게)
     setResumeCns(arr); setPulled(arr); setPulledBay(true);
     return finish();
