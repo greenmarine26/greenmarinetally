@@ -110,7 +110,12 @@ export default function ChiefIdleBoard({ voyages, rows, onOpenVoyage = null, onC
     try { localStorage.setItem(VOICE_KEY, nv ? '1' : '0'); } catch (e) { console.warn('[대기 화면] 소리 설정을 기억하지 못했습니다', e); }
     if (!nv) { try { stopSpeak(); } catch (e) { console.warn('[대기 화면] 소리를 못 멈췄습니다', e); } }
   };
-  const pick = (key) => { hold.current = Date.now() + IDLE_HOLD_MS; since.current = Date.now(); setSel(key); };
+  //  ★ 5.33-01 — 옆 칸(브리핑 위 · 목록 아래)에서 아래 줄을 누르면 브리핑이 바로 보이게 맨 위로 올린다(검수사 2026-12-01 12:34 «밑에 선박을 선택하면 다음 화면에 브리핑화면이 바로 보이게 해주세요 지금은 선박 선택후 다시 위로 올려봐야 합니다»).
+  const scrollRef = useRef(null);
+  const pick = (key) => {
+    hold.current = Date.now() + IDLE_HOLD_MS; since.current = Date.now(); setSel(key);
+    try { const el = scrollRef.current; if (el && el.scrollTop > 0) el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { console.warn('[대기 화면] 브리핑으로 올리지 못했습니다', e); }
+  };
 
   const list = rows || [];
   const waiting = list.filter((r) => !r.working);
@@ -198,7 +203,7 @@ export default function ChiefIdleBoard({ voyages, rows, onOpenVoyage = null, onC
         {onClose && <button type="button" onClick={onClose} data-idle-close="1" className="px-2.5 py-1 rounded bg-ink-800 border border-line text-sm font-black text-dim-200">✕ 닫기</button>}
       </div>
       {note && <div className="px-2 py-1 rounded bg-red-500/15 text-red-300 text-xs font-bold" data-idle-note="1">{note}</div>}
-      <div className={`flex gap-1.5 min-h-0 flex-1 ${split ? '' : 'flex-col overflow-y-auto'}`} style={split ? { flexDirection: 'row' } : undefined}>
+      <div ref={scrollRef} data-idle-scroll="1" className={`flex gap-1.5 min-h-0 flex-1 ${split ? '' : 'flex-col overflow-y-auto'}`} style={split ? { flexDirection: 'row' } : undefined}>
         {split ? <>{listBox}{briefBox || emptyBox}</> : <>{briefBox}{listBox}</>}
       </div>
     </div>

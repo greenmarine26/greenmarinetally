@@ -17,6 +17,9 @@ module.exports = async (p, shot) => {
     scroll: document.documentElement.scrollHeight - window.innerHeight }));
   console.log('처음', JSON.stringify(await info()));
   if (E.PANEL) { const b = p.locator('[data-chief-idle-toggle]').first(); if (await b.count()) { await b.click(); await p.waitForTimeout(2500); console.log('옆 칸 엶', JSON.stringify(await info())); } else console.log('✗ [자료·브리핑] 단추가 없다'); }
+  if (E.PANEL && E.PICK) { const sc = p.locator('[data-idle-scroll]').first(); await sc.evaluate((el) => { el.scrollTop = el.scrollHeight; }); await p.waitForTimeout(400);
+    await p.locator('[data-idle-row="' + E.PICK + '"]').first().click(); await p.waitForTimeout(1500);
+    console.log('아래 줄 누름', E.PICK, JSON.stringify({ top: await sc.evaluate((el) => el.scrollTop), brief: (await info()).brief })); }
   await shot(`chief_${tag}_pc`);
   const first = (await info()).brief;
   if (E.ROTATE) { await p.waitForTimeout(22000); const n = (await info()).brief; console.log('22초 뒤', first, '→', n, first !== n ? '넘어감' : '그대로'); await shot(`chief_${tag}_pc_2`); }

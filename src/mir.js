@@ -2553,7 +2553,8 @@ function _answerOneRawCore(query, ctx) {
           try {
             const b = generateBriefing(sub, m === 'loading' ? '선적' : '양하', m, c.pairsMap || null, c.pier || '',
               { rfSkip: !!c.rfSkip, eseal: m === 'loading' ? (c.esealBrief || c.eseal || null) : null, photos: c.photos || null,
-                gang: c.gangBrief ? c.gangBrief() : null, cancelled: sideCancelled(info, m), compMap: c.compMap || null, shiftMap: c.shiftMap || null, records: (v && v[m] && v[m].records) || null, edi: (v && v[m] && v[m].ediContainers) || null });
+                gang: c.gangBrief ? c.gangBrief() : null, cancelled: sideCancelled(info, m), compMap: c.compMap || null, shiftMap: c.shiftMap || null, records: (v && v[m] && v[m].records) || null, edi: (v && v[m] && v[m].ediContainers) || null,
+              lolo: (c.isLoloShip === true) || isLoloShipByPolicy(String((info && info.vsl) || '').toUpperCase(), {}, [info && info.voy, info && info.voyage, info && info.callsign].filter(Boolean)) });   // 5.33-01
             if (b) parts.push('【' + (m === 'loading' ? '선적' : '양하') + '】\n' + b);
           } catch (e) { /* 한쪽이 막혀도 다른 쪽은 낸다 */ }
         }
@@ -3202,7 +3203,8 @@ function _answerOneRawCore(query, ctx) {
       const arr = dropFilledBookingSlots(cs.filter((x) => x._mode === m || x._mode === 'transit'));   // 통과분은 양쪽 다 넘긴다(_ptk false 라 집계엔 안 들고 «자리 주의»에만 쓴인다)
       if (!arr.filter((x) => x._ptk !== false).length) continue;
       try {
-        const b = generateBriefing(arr, kr, m, c.pairsMap || null, c.pier || '', { rfSkip: !!c.rfSkip, eseal: m === 'loading' ? (c.esealBrief || c.eseal || null) : null, photos: c.photos || null, gang: c.gangBrief ? c.gangBrief() : null, cancelled: sideCancelled(info, m), compMap: c.compMap || null, shiftMap: c.shiftMap || null, records: (v && v[m] && v[m].records) || null, edi: (v && v[m] && v[m].ediContainers) || null });
+        const b = generateBriefing(arr, kr, m, c.pairsMap || null, c.pier || '', { rfSkip: !!c.rfSkip, eseal: m === 'loading' ? (c.esealBrief || c.eseal || null) : null, photos: c.photos || null, gang: c.gangBrief ? c.gangBrief() : null, cancelled: sideCancelled(info, m), compMap: c.compMap || null, shiftMap: c.shiftMap || null, records: (v && v[m] && v[m].records) || null, edi: (v && v[m] && v[m].ediContainers) || null,
+              lolo: (c.isLoloShip === true) || isLoloShipByPolicy(String((info && info.vsl) || '').toUpperCase(), {}, [info && info.voy, info && info.voyage, info && info.callsign].filter(Boolean)) });   // 5.33-01
         if (b) parts.push(c.mode ? b : `【${kr}】\n` + b);
       } catch (e) { console.warn('[미르] 브리핑 실패:', e); }
     }

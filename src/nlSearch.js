@@ -2468,6 +2468,7 @@ export function generateBriefing(containers, modeLabel, mode = 'discharge', pair
     const bs = [...new Set(arr.map(c => parseInt(c.bay, 10)).filter(Number.isFinite))].sort((a, b) => a - b);
     return bs.length ? `베이 ${bs.join(', ')}` : '';
   };
+  const baysP = (arr) => { const b = baysOf(arr); return b ? ` (${b})` : ''; };   // 5.33-01: 자리가 없으면(EDI 대기) 빈 괄호 «()» 를 찍지 않는다
   // ── 주의사항 수집 (일반적이지 않은 것만)
   const warns = [];
   // 2.05-01 (검수사 확정 «이번 브리핑이 중요합니다. 아까 데미지 이슈부터 FR 수화물을 몰라서 이적으로
@@ -2510,21 +2511,21 @@ export function generateBriefing(containers, modeLabel, mode = 'discharge', pair
       : _s.nUnverified ? ` · ⚠ 실물온도 미확인 ${_s.nUnverified}대 — 재고 사진으로 올리십시오`
       : _s.nGaps ? ` · ⚠ 세팅과 차이 ${_s.nGaps}대 (${_s.gaps.slice(0, 3).map(r => `${r.cn} ${r.set}→${r.act}`).join(' · ')})`
       : ' — 온도 전부 확인됨';
-    warns.push({ k: `리퍼 ${rf.length}`, line: `❄ 리퍼 ${rf.length}대 (${baysOf(rf)})${tail}` });
+    warns.push({ k: `리퍼 ${rf.length}`, line: `❄ 리퍼 ${rf.length}대${baysP(rf)}${tail}` });
   }
   if (dg.length) {
     const cls = {};
     for (const c of dg) { const cl = c.dgc || '?'; (cls[cl] = cls[cl] || []).push(parseInt(c.bay, 10)); }
-    const detail = Object.keys(cls).sort().map(cl => `cl.${cl} 베이${[...new Set(cls[cl])].filter(Number.isFinite).sort((a,b)=>a-b).join('·')}`).join(' / ');
+    const detail = Object.keys(cls).sort().map(cl => { const _b = [...new Set(cls[cl])].filter(Number.isFinite).sort((a,b)=>a-b).join('·'); return `cl.${cl}${_b ? ` 베이${_b}` : ''}`; }).join(' / ');   // 5.33-01: 자리가 없으면 «베이» 낱말만 남지 않게
     warns.push({ k: `위험물 ${dg.length}`, line: `☣ 위험물 ${dg.length}대 — ${detail} — 별도 취급` });
   }
   if (xr.length && mode === 'discharge') {
-    warns.push({ k: `엑스레이 ${xr.length}`, line: `🩻 X-RAY 대상 ${xr.length}대 (${baysOf(xr)}) — ${xr.slice(0, 8).map(c => c.cn?.slice(-4)).join(', ')} — 양하 후 별도 처리` });
+    warns.push({ k: `엑스레이 ${xr.length}`, line: `🩻 X-RAY 대상 ${xr.length}대${baysP(xr)} — ${xr.slice(0, 8).map(c => c.cn?.slice(-4)).join(', ')} — 양하 후 별도 처리` });
   }
-  if (fr.length) warns.push({ k: `FR ${fr.length}`, line: `⊞ FR ${fr.length}대 (${baysOf(fr)}) — 치수·고박 확인` });
-  if (ot.length) warns.push({ k: `OT ${ot.length}`, line: `△ O/T ${ot.length}대 (${baysOf(ot)}) — 상부 확인` });
-  if (tk.length) warns.push({ k: `탱크 ${tk.length}`, line: `🛢 탱크 ${tk.length}대 (${baysOf(tk)})` });
-  if (oog.length) warns.push({ k: `OOG ${oog.length}`, line: `📐 OOG ${oog.length}대 (${baysOf(oog)}) — 규격 외 치수 확인` });
+  if (fr.length) warns.push({ k: `FR ${fr.length}`, line: `⊞ FR ${fr.length}대${baysP(fr)} — 치수·고박 확인` });
+  if (ot.length) warns.push({ k: `OT ${ot.length}`, line: `△ O/T ${ot.length}대${baysP(ot)} — 상부 확인` });
+  if (tk.length) warns.push({ k: `탱크 ${tk.length}`, line: `🛢 탱크 ${tk.length}대${baysP(tk)}` });
+  if (oog.length) warns.push({ k: `OOG ${oog.length}`, line: `📐 OOG ${oog.length}대${baysP(oog)} — 규격 외 치수 확인` });
   // V7.93: 트윈 무게 예견 — 합계 55톤 초과(불가)·무게 불균형(수평 주의). pairsMap 있을 때만.
   if (pairsMap) {
     const limit = twinDiffLimit(pier);
@@ -2562,7 +2563,10 @@ export function generateBriefing(containers, modeLabel, mode = 'discharge', pair
   }
   // V8.06-02: RORO/LOLO 혼용선(셀 좌표 없는 IFCSUM) 리스트 검증 — 작업 시작 전 확인 메시지.
   //   추측·자동변환 대신 검수사가 현장에서 직접 확인하도록 브리핑에 띄운다(사용자 원칙: 데이터·사람이 확정).
-  const isLoloBrief = cs.length > 0 && cs.every(c => !c.bay && !c.row && !c.tier);
+  //  ★ 5.33-01 — 자리가 하나도 없다고 다 LOLO 배가 아니다. 일반 선박이 선적 리스트만 오고 EDI 가 아직이면(DXQD 2647W 선적 321대 · 검수사 2026-12-01 «일반 선박에 왜 LOLO용어가 쓰이는지?»)
+  //    자리가 없는 것은 «EDI 대기» 다. 부른 쪽이 opts.lolo 로 그 배가 덱플랜 배인지 알려 주면 그 값을 따르고(false 면 LOLO 라 적지 않는다), 안 알려 주면 종전대로.
+  const noPosBrief = cs.length > 0 && cs.every(c => !c.bay && !c.row && !c.tier);
+  const isLoloBrief = noPosBrief && !(opts && opts.lolo === false);
   if (isLoloBrief) {
     // ① 45HC 규격 확인 — 45HC는 진짜 45피트(L5)이나 표기/해석이 40HC로 흔들릴 수 있음.
     const hc45 = cs.filter(c => {
@@ -2592,6 +2596,8 @@ export function generateBriefing(containers, modeLabel, mode = 'discharge', pair
   // V8.06-02: RORO/LOLO 혼용선(셀 좌표 없음)은 베이/갑판/홀드 표기 생략 — undefined·0 표시 방지.
   if (isLoloBrief) {
     lines.push(`📌 작업: ${total}대 (Full ${F} / ${emptySplitLabel(E, ERf, 'Empty')} · ${szStr}) · LOLO(리스트 검수)`);   // 4.15-01: 엠티 구분
+  } else if (noPosBrief) {
+    lines.push(`📌 작업: ${total}대 (Full ${F} / ${emptySplitLabel(E, ERf, 'Empty')} · ${szStr}) · EDI 대기 — 자리는 EDI 가 온 뒤에 나옵니다`);   // 5.33-01
   } else {
     lines.push(`📌 작업: ${total}대 (Full ${F} / ${emptySplitLabel(E, ERf, 'Empty')} · ${szStr}) · 베이 ${bayArr[0]}~${bayArr[bayArr.length - 1]} (${bayArr.length}개) · 갑판 ${deck} / 홀드 ${hold}`);
   }

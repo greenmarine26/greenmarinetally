@@ -43,11 +43,17 @@ const C = fs.readFileSync(new URL('../src/components/ChiefIdleBoard.jsx', import
 ok(/IDLE_ROTATE_MS = 20000/.test(C) && /IDLE_HOLD_MS = 60000/.test(C), '번갈아 20초 · 붙잡기 1분');
 ok(/data-idle-voice=/.test(C) && /gm_chief_idle_voice/.test(C) && /speakLong\(/.test(C) && (C.match(/stopSpeak\(\)/g) || []).length >= 2, '스피커 켬·끔 — 끄거나 떠나면 멈춘다');
 ok(/data-idle-close/.test(C) && /if \(t < hold\.current\) return/.test(C) && /special\[0\] \|\| \(rows \|\| \[\]\)\.find\(\(r\) => r\.working\) \|\| null/.test(C) && /data-idle-nospecial/.test(C), '닫기 단추 · 손으로 고른 배는 붙잡는다 · 특이사항 배가 없으면 작업 중인 배만 저절로 고른다');
+ok(/scrollRef\.current/.test(C) && /scrollTo\(\{ top: 0/.test(C) && /data-idle-scroll/.test(C), '옆 칸에서 아래 줄을 누르면 브리핑이 보이게 맨 위로 올린다(5.33-01)');
 const D = fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8');
 ok(/const idleShown = tab === 'board' && wideUI && \(boardRows\.length === 0 \|\| idleOpen\)/.test(D), '대기 화면은 컴 상황판에서만');
 ok(/data-chief-idle-toggle="1"/.test(D) && /tab === 'board' && wideUI && boardRows\.length > 0 && \(\s*<button type="button" onClick=\{\(\) => setIdleOpen/.test(D), '[자료·브리핑] 단추는 작업 중인 배가 있을 때만(컴)');
 ok(/지금 작업 중인 배가 없습니다 — 예정 항차는 홈 카드·일정에서 봅니다/.test(D), '폰 빈 화면은 종전 문구 그대로');
 const H = fs.readFileSync(new URL('../src/data/helpDataChief.js', import.meta.url), 'utf8');
 ok(/자료·브리핑/.test(H) && /소리 켬/.test(H) && /20초마다/.test(H), '매뉴얼에 대기 화면 설명');
+{ //  5.33-01 — 일반 선박이 리스트만 있고 EDI 가 없으면 LOLO 라 적지 않는다 · 빈 괄호 없음
+  const r = {}; for (let i = 0; i < 4; i++) r['LIST' + (1000000 + i)] = { cn: 'LIST' + (1000000 + i), iso: i ? '22G1' : '22P1', fe: 'F', pol: 'KRPTK', pod: 'CNTAO', sl: 'S' + i, wt: 9000 };
+  const W = { JJJJ_9W: { info: { vsl: 'JJJJ', voy: '9W', voy_l: '9W', planLod: 4, _eta: now + 5 * 3600000 }, loading: { records: r } } };
+  const J = buildIdleRows(W, { schedOf, now })[0]; const t = idleBriefOf('JJJJ_9W', W.JJJJ_9W, W, J._flat, J.issues);
+  ok(!/LOLO/.test(t) && !/\(\)/.test(t), '리스트만 온 일반 선박 브리핑에 LOLO·빈 괄호가 없다 — ' + t.replace(/\n/g, ' / ').slice(0, 260)); }
 console.log(fail ? `✗ 수석 상황판 대기 화면 연막검사 ${fail}건 실패` : '✓ 수석 상황판 대기 화면(5.33) 연막검사 통과');
 process.exit(fail ? 1 : 0);
