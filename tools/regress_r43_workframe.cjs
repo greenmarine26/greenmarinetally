@@ -184,7 +184,7 @@ module.exports = async function r43({ ROOT, TMP, ok, head, fx, stub, css = '' })
       const after = await S2.mem('loading');
       const closed = await S2.modalProbe();
       ok(`②-2 가이드 선적 [📍 위치 틀림] → [${pick.join('][')}] → [둘 다] → 위치 수정 창 ${mo.open}(${mo.cn}) → 지금 칸 → «${mc.also}» · 트윈 둘 다 ${mc.twinBoth} → 닫음(${!closed.open}) → 쓰기 ${after.completed.length - before.completed.length}`,
-        pick.length === 3 && /^앞 \d{4}$/.test(pick[0]) && /^뒤 \d{4}$/.test(pick[1]) && pick[2] === '둘 다' && mo.open && mo.cn === front && /— 켬$/.test(mc.also) && mc.twinBoth && !closed.open && after.completed.length === before.completed.length && !S2.errs.length,
+        pick.length === 3 && /^앞 [A-Z]{4}\d{7}$/.test(pick[0]) && /^뒤 [A-Z]{4}\d{7}$/.test(pick[1]) && pick[2] === '둘 다' && mo.open && mo.cn === front && /— 켬$/.test(mc.also) && mc.twinBoth && !closed.open && after.completed.length === before.completed.length && !S2.errs.length,
         JSON.stringify({ pick, mo, mc, front, errs: S2.errs }));
       //  ②-3 ◀ 전 화면 → 틀이 닫히고 단 고르기(데크·홀드) 화면
       await S2.sel('[data-wf-back]', 500);

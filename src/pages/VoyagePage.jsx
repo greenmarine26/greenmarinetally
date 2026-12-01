@@ -875,12 +875,12 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     if (g) { alert(g); return; }
     //  감사 중2: 창을 연 사이 다른 호기가 이 칸에 넣었으면 막는다(한 칸 두 대)
     const taken = listOnlyCellTakenOf(allEdiContainers, B, R, T, c.cn, (x) => !!compMap[x.cn]);
-    if (taken) { alert(`⛔ ${parseInt(B, 10)}-${R}-${T} 에는 이미 ${String(taken.cn).slice(-4)} 가 실려 있습니다${taken.actual_by ? ` (${taken.actual_by})` : ''}.\n다른 칸을 누르거나, 잘못 넣은 것이면 ${String(taken.cn).slice(-4)} 컨 상세에서 자리를 고치세요.`); return; }
+    if (taken) { alert(`⛔ ${parseInt(B, 10)}-${R}-${T} 에는 이미 ${String(taken.cn)} 가 실려 있습니다${taken.actual_by ? ` (${taken.actual_by})` : ''}.\n다른 칸을 누르거나, 잘못 넣은 것이면 ${String(taken.cn)} 컨 상세에서 자리를 고치세요.`); return; }
     setListBusy(true);
     try {
       //  감사 중1·하1: 자리 + 완료 한 번의 update(firebase.fbPlaceAndCompleteLoading — 두 함수의 문지기 그대로 · 8초 뒤 기다림을 놓는다)
       const r = await fbPlaceAndCompleteLoading(voyageKey, c.cn, B, R, T, inspector, getEquipNumber());
-      if (r && r.already) { alert(`${String(c.cn).slice(-4)} 는 이미 완료돼 있어 아무것도 적지 않았습니다. 자리는 컨 상세의 «위치 지정»으로 넣으세요.`); return; }
+      if (r && r.already) { alert(`${String(c.cn)} 는 이미 완료돼 있어 아무것도 적지 않았습니다. 자리는 컨 상세의 «위치 지정»으로 넣으세요.`); return; }
       setListCell(null);
     } catch (e) {
       console.error('[5.29-01] 빈 칸 넣기 실패', c.cn, e);

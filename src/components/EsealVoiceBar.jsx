@@ -5,7 +5,7 @@
    ⚠ 다른 선박·다른 POD 엠티에는 아무것도 하지 않는다(isAtprWeiEmpty). 트윈이면 컨마다 차례로 묻는다.
    ⚠ 선적확인을 막지는 않는다 — 실 없이 넘기면 붉은 안내가 남는다(컨 상세에서도 넣을 수 있다). */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { speak, spellKo } from '../voice.js';
+import { speak, spellKo, cnSpoken } from '../voice.js';
 import { fbSetEmptySeal } from '../firebase.js';
 import { canWorkNow, workGateText } from '../workChoice.js';
 import { isAtprWeiEmpty, esealPoolOf, esealUsedMap, resolveSpokenSeal } from '../esealVoice.js';
@@ -128,7 +128,7 @@ export default function EsealVoiceBar({ voyage, voyageKey, inspector, card, mode
     };
     if (voiceOn) {
       later(() => whenIdle(() => {
-        const who = live.current.targets.length > 1 ? `${spellKo(String(active.l4 || activeCn.slice(-4)))} ` : '';
+        const who = live.current.targets.length > 1 ? `${cnSpoken(activeCn || active.l4)} ` : '';
         try { speak(`${who}엠티실 뒷 세 자리`, { conversational: true }); } catch { /* 소리 꺼짐 */ }
         later(() => whenIdle(() => startListen()), 500);
       }), 900);   // 부모의 «다음, ○○○○» 낭독이 시작될 틈을 준다
@@ -138,7 +138,7 @@ export default function EsealVoiceBar({ voyage, voyageKey, inspector, card, mode
 
   if (!targets.length) return null;
 
-  const l4 = (c) => String(c.l4 || c.cn.slice(-4));
+  const l4 = (c) => String(c.cn || c.l4);   // 5.34: 전체 번호
   const prefixes = Array.from(new Set(pool.map((s) => s.slice(0, s.length - 3))));
 
   return (

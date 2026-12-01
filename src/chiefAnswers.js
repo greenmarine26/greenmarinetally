@@ -250,9 +250,9 @@ export function answerXrayShifts(voyage, bayDef, opts = {}) {
   const unk = rows.filter((r) => r.shift === '위치미상');
   const pos = (c) => c ? `${parseInt(c.bay, 10)}-${c.row}-${c.tier}` : '';
   const L = [`X-RAY ${cns.length}대 — 주간조 ${day.length} · 야간조 ${night.length}${unk.length ? ` · 위치미상 ${unk.length}` : ''} (2갱·시간당 ${pace}무브·작업시작 ${_hm(new Date(startMs))} 기준).`];
-  if (day.length) L.push('', `주간: ${day.map((r) => `${r.cn.slice(-4)} @${pos(r.c)}`).join(' · ')}`);
-  if (night.length) L.push(`야간: ${night.map((r) => `${r.cn.slice(-4)} @${pos(r.c)} (${_hm(r.eta)}쯤)`).join(' · ')}`);
-  if (unk.length) L.push(`위치미상: ${unk.map((r) => r.cn.slice(-4)).join(' · ')}`);
+  if (day.length) L.push('', `주간: ${day.map((r) => `${r.cn} @${pos(r.c)}`).join(' · ')}`);
+  if (night.length) L.push(`야간: ${night.map((r) => `${r.cn} @${pos(r.c)} (${_hm(r.eta)}쯤)`).join(' · ')}`);
+  if (unk.length) L.push(`위치미상: ${unk.map((r) => r.cn).join(' · ')}`);
   L.push('', '갱 진행 순서(끝→중앙·데크 먼저)로 내려오는 시각을 근무시간표에 얹어 계산했습니다. 1갱이면 시간이 ×2 로 늘어 조가 바뀔 수 있습니다. 최종은 포맨 지시가 우선입니다.');
   return L.join('\n');
 }

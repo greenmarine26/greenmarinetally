@@ -47,7 +47,7 @@ execSync(`npx esbuild tools/smoke_rzorslotpick.jsx --bundle --loader:.jsx=jsx --
   const emptyAt = (pos) => emptyBtns().find((g) => gT(g).split(' · ')[0] === pos);
   const input = () => D.querySelector('input[placeholder^="컨번호 끝자리"]');
   const modal = () => D.querySelector('.fixed');
-  const candBtns = () => [...D.querySelectorAll('button')].filter((b) => /^[A-Z]{4}\d{7}/.test((b.textContent || '').trim()));
+  const candBtns = () => [...D.querySelectorAll('button')].filter((b) => !b.closest('[data-recent]') && /^[A-Z]{4}\d{7}/.test((b.textContent || '').trim()));   // 5.34: «최근 양하» 칩도 전체 번호라 후보 단추와 가른다
   const cand = (cn) => candBtns().find((b) => b.textContent.startsWith(cn));
   const posKey = (pos) => pos.replace(/^([DCU])덱 (\d)줄 (\d+)칸$/, '$1-$2-$3');
 

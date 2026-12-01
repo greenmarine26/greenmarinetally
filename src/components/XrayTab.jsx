@@ -333,8 +333,8 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
       if (!alive.current) return;
       setBulk({ run: false, ask: false,
         msg: `${done}대를 ${name} 몫으로 등록했습니다.`
-          + (skipped.length ? ` ${skipped.length}대는 그 사이 봉인자나 번호가 바뀌어 건너뛰었습니다 — ${skipped.map((c) => c.slice(-4)).join(' · ')}.` : '')
-          + (fails.length ? ` ${fails.length}대는 저장하지 못했습니다 — ${fails.map((c) => c.slice(-4)).join(' · ')} · 다시 눌러 주십시오.` : '') });
+          + (skipped.length ? ` ${skipped.length}대는 그 사이 봉인자나 번호가 바뀌어 건너뛰었습니다 — ${skipped.map((c) => c).join(' · ')}.` : '')
+          + (fails.length ? ` ${fails.length}대는 저장하지 못했습니다 — ${fails.map((c) => c).join(' · ')} · 다시 눌러 주십시오.` : '') });
     } finally { bulkBusy.current = false; }
   }
   //  내 몫이 한 대도 없는데 누르면 한 번 묻는다 — 내 컨까지 전부 파트너 이름으로 가는 실수를 막는다.

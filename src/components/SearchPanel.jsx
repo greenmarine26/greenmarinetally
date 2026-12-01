@@ -12,7 +12,7 @@ import { askRecordSwitch, switchedAt } from '../modeSwitch.js';   // 5.26: 관�
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { shipOpMapper } from '../data/tallyFormats.js';   // 3.51-02: 배별 선사 별칭 — 이 패널도 제 목록을 따로 병합하므로 같은 한 벌을 지나야 한다(§4-4)
 import { Search as SearchIcon, X, Volume2, VolumeX, Mic, MicOff, Truck, Check, Sparkles, Loader2, Link2, HelpCircle, SendHorizontal } from 'lucide-react';   // TallyOne 1.22: 전송키
-import { parseSpokenDigits, speak, speakLong, stopSpeak, spellKo, pickSpeechAlternative, speakDone, spokenDigitsInText } from '../voice.js';   // 2.65: speakLong — 브리핑 낭독
+import { parseSpokenDigits, speak, speakLong, stopSpeak, spellKo, cnSpoken, pickSpeechAlternative, speakDone, speakDoneMany, spokenDigitsInText } from '../voice.js';   // 2.65: speakLong — 브리핑 낭독
 import { deckCoordMap } from '../rzorPlan.js';   // 4.04-02: 덱플랜 좌표 «덱_줄_칸»
 import { isTransitContainer, canCompleteContainer, isoCheckDigit, isoFixLastDigit, dropFilledBookingSlots, isPtk, pickCarrierOp, pickDischargePol, EDI_PROTECTED_KEYS, EDI_EMPTY_FILL_KEYS, ediCoreEmpty, isReeferContainer, plausibleListWtKg, ediWtField, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, degText } from '../utils.js';   // 3.2-01: 통과분 판정 한 벌
 import { isoToLabel, fmtPos, isPyeongtaekPort, computeShiftingMapCached, restowDisSigOf, shiftingMapForDisplay, isShiftOffPtk, effectivePos, formatWt, seqFullConfirmText, buildSlotUniverse, buildOccupancy, getEquipNumber, ediMapFromRaw, applySwapFix, swapFixList, fullContainerNo, isSentenceQuery, gangKeyFromWords, parseSpokenTimeMs, crewShiftKey, resolveCrewSides, koJosa} from '../utils.js';   // TallyOne 1.53: 위치 판정은 effectivePos 하나로 · 트윈 안내 무게   // 1.54: 시퀀스 되묻기 문구(한 벌)
@@ -432,7 +432,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
       const g0 = (map[NOBAY] ||= { center: NOBAY, noBay: true, bays: new Set(), count: 0, deck: 0, hold: 0, deck20: 0, deck40: 0, hold20: 0, hold40: 0, displaced: 0, swapHints: [], cns: [] });
       if (displaced && swapTo) {
         // 목적지가 확정된 맞교환 — 재배정 카드 count 엔 안 넣고 안내만. 컨 수는 목적지 베이(contLeft)로 이관.
-        g0.swapHints.push({ l4: String(c.cn || '').slice(-4), to: `${String(swapTo.bay).padStart(2, '0')}-${swapTo.row}-${swapTo.tier}`, taker: String(taker).slice(-4) });
+        g0.swapHints.push({ l4: String(c.cn || ''), to: `${String(swapTo.bay).padStart(2, '0')}-${swapTo.row}-${swapTo.tier}`, taker: String(taker) });
         swapDestByCn.set(c.cn, swapTo);   // 아래 contLeft 집계에서 사용 — 지역 Map(원본 객체 오염 금지)
         return;
       }
@@ -1090,8 +1090,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
 }
 
 function announceContainer(c) {
-  const last4 = c.l4 || c.cn?.slice(-4) || '';
-  const parts = [spellKo(last4)];
+  const parts = [cnSpoken(c.cn || c.l4 || '')];   // 5.34: 전체를 부른다
   if (c.sl) parts.push(`실번호 ${spellKo(inspectionSealOf(c) || c.sl)}`);   // 4.49 감사(하-7): 읽어 주는 실도 큰 실(세관 값) — 화면 카드와 같은 값
   else parts.push('실번호 미입력');
   if (c._xray) parts.push('엑스레이');
@@ -1123,7 +1122,7 @@ function twinHintOf(c, allContainers, shipImo, shipName) {
   const sameIso = isoToLabel(c.iso) === isoToLabel(mate.iso);
   return {
     mate, pos, samePod, sameIso,
-    l4: mate.l4 || String(mate.cn || '').slice(-4),
+    l4: String(mate.cn || '') || mate.l4,   // 5.34: 문구에 전체 번호
     wt: formatWt(mate.wt),
     podText: samePod ? '목적지 같음' : `목적지 다름 (이 컨 ${c.pod || '-'} · 짝 ${mate.pod || '-'})`,
     isoText: sameIso ? '규격 같음' : `규격 다름 (이 컨 ${isoToLabel(c.iso) || '-'} · 짝 ${isoToLabel(mate.iso) || '-'})`,
@@ -2393,16 +2392,16 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
     const done = [c1, c2].filter(c => c._comp);
     // 1.53: 네이티브 confirm() 제거 — 브라우저 확인창은 뜨는 순간 앱이 통째로 멈춘다(실측 2026-08-12).
     if (done.length && !(await askYN('이미 선적확인된 컨입니다',
-      `${done.map(c => c.cn.slice(-4)).join(', ')}는 이미 선적확인 기록이 있습니다(그 기록은 그대로 둡니다).\n나머지만 진행할까요?`))) return;
+      `${done.map(c => c.cn).join(', ')}는 이미 선적확인 기록이 있습니다(그 기록은 그대로 둡니다).\n나머지만 진행할까요?`))) return;
     {   //  3.2-01: 통과분 문지기 — 쓰는 자리 앞에서 한 번 더
       const _tr = [c1, c2].filter(c => !canCompleteContainer(c, 'loading'));
-      if (_tr.length) { alert(`평택 선적 대상이 아닙니다 — 통과화물 ${_tr.map(c => `${c.cn?.slice(-4)}(${c.pol || '?'})`).join(', ')}은 선적확인할 수 없습니다.`); return; }
+      if (_tr.length) { alert(`평택 선적 대상이 아닙니다 — 통과화물 ${_tr.map(c => `${c.cn}(${c.pol || '?'})`).join(', ')}은 선적확인할 수 없습니다.`); return; }
     }
     setBusy(true);
     try {
       // TallyOne 1.55: 마지막 인자 = 갱(호기). 갱이 안 남으면 갱별 대수를 되살릴 수 없다(인건비가 걸린 값).
       const _r = await fbCompleteContainersAtomic(voyageKey, 'loading', [c1.cn, c2.cn], inspector, _eqNow);
-      ((_r && _r.done) || []).forEach((cn, i) => setTimeout(() => speakDone({ cn }), i * 900));   // 4.86-02: 실제로 완료된 컨만 읽는다(이미 완료된 컨은 덮지 않는다)
+      speakDoneMany((_r && _r.done) || []);   // 4.86-02: 실제로 완료된 컨만 읽는다(이미 완료된 컨은 덮지 않는다)
       resetAll();
     } catch (e) {
       alert(`처리 실패 — 선적확인은 찍지 않았습니다. 다시 시도하세요.\n${e?.message || e}`);
@@ -2417,7 +2416,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
     if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
     const done = [c1, c2].filter(c => c._comp);
     if (done.length && !(await askYN('이미 선적확인된 컨입니다',
-      `${done.map(c => c.cn.slice(-4)).join(', ')}는 이미 선적확인 기록이 있습니다.\n오선적 기록일 수 있습니다. 계속할까요?`))) return;
+      `${done.map(c => c.cn).join(', ')}는 이미 선적확인 기록이 있습니다.\n오선적 기록일 수 있습니다. 계속할까요?`))) return;
     setBusy(true);
     try {
       await fbUnassignContainer(voyageKey, 'loading', c1.cn, inspector);
@@ -2444,7 +2443,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
         { actualWork: true, seqConfirmed: true });
     }
     if (!res || res.ok === false) {
-      alert(`${cn.slice(-4)} 자리를 배정하지 못했습니다 — 선적확인은 찍지 않았습니다.${halfNote ? `\n${halfNote}` : ''}`);
+      alert(`${cn} 자리를 배정하지 못했습니다 — 선적확인은 찍지 않았습니다.${halfNote ? `\n${halfNote}` : ''}`);
       return null;
     }
     return res;
@@ -2499,7 +2498,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       const _occAt = (b, r, t) => { const n = parseInt(b, 10); const o = slotOcc.get(`${Number.isFinite(n) ? n : b}/${r}/${t}`); return (o && o.done) ? o : null; };
       const _hits = [_occAt(bay, rowP, tierP), _occAt(backPos.bay, backPos.row, backPos.tier)].filter(Boolean);
       if (_hits.length && !(await askYN('이미 실물이 실린 칸입니다',
-        `${_hits.map(o => String(o.cn).slice(-4)).join(', ')} 가 그 칸에 이미 선적확인돼 있습니다.\n계속하면 그 기록이 밀려납니다. 계속할까요?`))) return;
+        `${_hits.map(o => String(o.cn)).join(', ')} 가 그 칸에 이미 선적확인돼 있습니다.\n계속하면 그 기록이 밀려납니다. 계속할까요?`))) return;
       // V9.52: 자리 교환 — 밀려난 계획 컨은 이 컨의 옛 자리로 옮겨 대기(미배정 떠돌이 방지)
       // TallyOne 1.54: `actualWork` 는 **자연어 탭의 자동/수동 모드**에서 온 것이지 시퀀스 여부가 아니다.
       //   (앞선 판이 "자동=시퀀스, 수동=액츄얼"로 잘못 읽었다 — 검수사가 오늘 정정했다.
@@ -2509,14 +2508,14 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       const r1 = await _seqAsk(c1.cn, bay, rowP, tierP);
       if (!r1) return;
       const r2 = await _seqAsk(c2.cn, backPos.bay, backPos.row, backPos.tier,
-        `앞 컨 ${c1.cn.slice(-4)} 은(는) ${parseInt(bay, 10)}-${rowP}-${tierP} 에 넣었습니다.\n뒤 컨 ${c2.cn.slice(-4)} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.`);
+        `앞 컨 ${c1.cn} 은(는) ${parseInt(bay, 10)}-${rowP}-${tierP} 에 넣었습니다.\n뒤 컨 ${c2.cn} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.`);
       if (!r2) return;
       {   //  3.2-01: 통과분 문지기
         const _tr = [c1, c2].filter(c => !canCompleteContainer(c, 'loading'));
-        if (_tr.length) { alert(`평택 선적 대상이 아닙니다 — 통과화물 ${_tr.map(c => `${c.cn?.slice(-4)}(${c.pol || '?'})`).join(', ')}은 선적확인할 수 없습니다.`); return; }
+        if (_tr.length) { alert(`평택 선적 대상이 아닙니다 — 통과화물 ${_tr.map(c => `${c.cn}(${c.pol || '?'})`).join(', ')}은 선적확인할 수 없습니다.`); return; }
       }
       await fbCompleteContainersAtomic(voyageKey, 'loading', [c1.cn, c2.cn], inspector, _eqNow);   // 1.55: 갱(호기)
-      speakDone({ cn: c1.cn }); setTimeout(() => speakDone({ cn: c2.cn }), 900);
+      speakDoneMany([c1.cn, c2.cn]);   // 5.34: 한 번에 이어 부른다
       resetAll();
     } catch (e) { alert(`처리 실패 — 선적확인은 찍지 않았습니다. 다시 시도하세요.\n${e?.message || e}`); }
     finally { setBusy(false); }
@@ -2586,7 +2585,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
           {c1 && c2 && planPair && planPair.swapped && (
             <div className="bg-indigo-950/50 border border-indigo-700 rounded-pill p-3 space-y-2">
               <div className="text-xs2 text-indigo-200 leading-snug">
-                ⚠ 플랜상 앞은 <b className="mono">{c2.cn?.slice(-4)}</b>(B{_bn(c2.bay)}) 입니다 — 앞뒤가 반대로 들어왔습니다.
+                ⚠ 플랜상 앞은 <b className="mono">{c2.cn}</b>(B{_bn(c2.bay)}) 입니다 — 앞뒤가 반대로 들어왔습니다.
                 <div className="text-xxs text-indigo-300/80 mt-1 leading-snug">
                   입력 순서만 바뀐 것이면 <b>⇅</b> 를 누르세요.<br/>
                   실제로 맞바뀌어 실렸으면 그대로 <b>[위치 지정]</b> 으로 사실대로 적으세요 — 막지 않습니다.
@@ -2602,7 +2601,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
           {/* ★ 4.23-01 2차: 앞 컨이 맞교환 자리면 뒤 컨을 앱이 정하지 않는다 — 검수원이 넣는다 */}
           {c1 && !c2 && isSwapSlot(c1) && (
             <div className="rounded-pill p-3 border bg-amber-950/40 border-amber-700/60 text-xxs font-bold text-amber-200">
-              앞 컨 {c1.cn?.slice(-4)} 은 맞교환 자리({fmtPos(c1)} · 계획 {loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.
+              앞 컨 {c1.cn} 은 맞교환 자리({fmtPos(c1)} · 계획 {loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.
             </div>
           )}
           {/* V9.48: 지정 자리가 우선 — 플랜 짝 자리 그대로면 미배정 없이 바로 확인 */}
@@ -2613,9 +2612,9 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
                   <Link2 className="w-3.5 h-3.5"/>{(isSwapSlot(c1) || isSwapSlot(c2)) ? '지정 자리 — 맞교환 자리가 들어 있습니다 (계획 짝이 아님 — 두 번호를 실물과 대조)' : planPair.swapped ? '지정 자리 — 앞뒤가 플랜과 반대입니다' : '지정 자리 — 플랜 그대로 (짝 확인됨)'}
                 </div>
                 <div className="flex items-center justify-center gap-3 text-sm mono">
-                  <span className="text-amber-200 font-black">{c1.cn?.slice(-4)} <span className="text-dim-300 font-normal">{fmtPos(c1)}</span></span>
+                  <span className="text-amber-200 font-black">{c1.cn} <span className="text-dim-300 font-normal">{fmtPos(c1)}</span></span>
                   <span className="text-dim-500">+</span>
-                  <span className="text-cyan-200 font-black">{c2.cn?.slice(-4)} <span className="text-dim-300 font-normal">{fmtPos(c2)}</span></span>
+                  <span className="text-cyan-200 font-black">{c2.cn} <span className="text-dim-300 font-normal">{fmtPos(c2)}</span></span>
                 </div>
               </div>
               {/* 자리를 옮기지 않고 확인만 찍는다 — 앞뒤 입력 순서와 무관하게 안전하다.
@@ -2675,7 +2674,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       )}
       {step === 'pos' && c1 && c2 && (
         <div className="bg-ink-900 border border-amber-700 rounded-pill p-3 space-y-3">
-          <div className="text-xs text-amber-300 font-bold">앞 {c1.cn?.slice(-4)} 위치 — 자리 선택</div>
+          <div className="text-xs text-amber-300 font-bold">앞 {c1.cn} 위치 — 자리 선택</div>
           {/* TallyOne 1.55: 칸의 세 갈래를 그대로 적어 준다 — 「이름표만 걸린 칸」은 고를 수 있다. */}
           <div className="text-2xs text-dim-300 leading-snug">
             <span className="text-dim-400">✓회색</span> = 그 칸에 <b>실린 컨</b>이 있습니다(선택 불가) ·
@@ -2749,7 +2748,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
           {bay && rowP && tierP && (
             backPos ? (
               <div className="bg-cyan-950/40 border border-cyan-800 rounded p-2 text-xs text-cyan-200">
-                뒤 <span className="mono font-bold">{c2.cn?.slice(-4)}</span> → 짝꿍 자리 <span className="mono font-black">{backPos.bay}-{backPos.row}-{backPos.tier}</span> 자동 배정
+                뒤 <span className="mono font-bold">{c2.cn}</span> → 짝꿍 자리 <span className="mono font-black">{backPos.bay}-{backPos.row}-{backPos.tier}</span> 자동 배정
                 {!pairSlotPlanned && <div className="mt-1 text-amber-300 font-bold">⚠ 플랜에 없는 자리(싱글 자리)입니다 — 실물 기준으로 진행 가능</div>}
               </div>
             ) : (
@@ -2922,11 +2921,11 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
     //  ★ 4.27 감사 중-2: 한 화면 틀은 지금 목록 값으로 본다(컨 상세에서 넣은 XRAY 실번호 · 이미 확인한 한 대).
     const _pair = full ? [c1, c2].map((x) => ({ ...x, ...(liveOf(x) || {}) })) : [c1, c2];
     //  3.2-01: 통과분은 완료할 수 없다(감사 P1-2 — 뒤 칸에 통과분이 남는 길).
-    const _tr = _pair.filter(c => !c._comp && !canCompleteContainer(c, c._mode)).map(c => `${c.cn?.slice(-4)}(${c._mode === 'loading' ? c.pol : c.pod})`);
+    const _tr = _pair.filter(c => !c._comp && !canCompleteContainer(c, c._mode)).map(c => `${c.cn}(${c._mode === 'loading' ? c.pol : c.pod})`);
     if (_tr.length) { alert(`평택 작업 대상이 아닙니다 — 통과화물 ${_tr.join(', ')}은 확인할 수 없습니다.`); return; }
     // V8.09-06: XRAY 대상은 XRAY 실번호(seal) 입력 전까지 양하확인 차단.
     const xMiss = (c) => c._mode === 'discharge' && c._xray && !String(c._xraySeal?.seal || '').trim();
-    const miss = _pair.filter(c => !c._comp && xMiss(c)).map(c => c.cn?.slice(-4));
+    const miss = _pair.filter(c => !c._comp && xMiss(c)).map(c => c.cn);
     if (miss.length) {
       alert(`XRAY 실번호를 먼저 입력하세요.\nXRAY 대상 (${miss.join(', ')})은 실번호 입력 전까지 양하확인할 수 없습니다.`);
       return;
@@ -2984,7 +2983,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
     //   실측 2026-08-11: 이 버튼을 누르고 30초 무응답이 두 번. 화면이 멈춘 게 아니라 대화상자가 떠 있었다.
     askConfirm({
       title: '앞뒤 위치 맞바꾸기',
-      message: `앞 ${c1.cn?.slice(-4)} ↔ 뒤 ${c2.cn?.slice(-4)}\n자리만 교환합니다. 완료 처리는 하지 않습니다.`,
+      message: `앞 ${c1.cn} ↔ 뒤 ${c2.cn}\n자리만 교환합니다. 완료 처리는 하지 않습니다.`,
       confirmLabel: '맞바꾸기',
       onConfirm: () => doSwapPos(),
     });
@@ -3034,7 +3033,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
     const L1 = c1 ? { ...c1, ...(liveOf(c1) || {}), _comp: doneNow(c1) } : null;   // 감사 중-2: 지금 목록 값(XRAY 실번호 등)
     const L2 = (!singleOnly && !c1Is40 && c2) ? { ...c2, ...(liveOf(c2) || {}), _comp: doneNow(c2) } : null;
     const twin = !!(L1 && L2);
-    const l4 = (x) => String((x && x.cn) || '').slice(-4);
+    const l4 = (x) => String((x && x.cn) || '');   // 5.34: 전체 번호
     const posTxt = (x) => (x ? (x.deckPos || (x.bay ? `${parseInt(x.bay, 10)}-${x.row}-${x.tier}` : '자리 없음')) : '');
     const bar = <WorkBarInfo mode={workFilter} kind="manual" bayText={barInfo && barInfo.bayText} tier={barInfo && barInfo.tier} remain={barInfo ? barInfo.remain : null} />;
     const exB = (key, text, onClick, on = false, tone = 'amber', disabled = false) => (
@@ -3197,8 +3196,8 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
             <div className="bg-ink-900 border border-orange-700 rounded-xl p-2 space-y-1.5" data-twin-panel="pos">
               <div className="text-xs font-black text-orange-300">📍 어느 컨의 자리가 틀렸습니까? — 고르면 위치 수정 창(베이 → 칸)이 열리고, 칸을 고르면 그 자리로 {verb}확인합니다</div>
               <div className="flex gap-1.5">
-                {exB('posFront', `앞 ${l4(L1)}`, () => { setPanel(null); frontRef.current?.openPos({ twin: false }); }, false, 'orange', L1._comp)}
-                {exB('posBack', `뒤 ${l4(L2)}`, () => { setPanel(null); backRef.current?.openPos({ twin: false }); }, false, 'orange', L2._comp)}
+                {exB('posFront', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`앞 ${l4(L1)}`}</span>, () => { setPanel(null); frontRef.current?.openPos({ twin: false }); }, false, 'orange', L1._comp)}
+                {exB('posBack', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`뒤 ${l4(L2)}`}</span>, () => { setPanel(null); backRef.current?.openPos({ twin: false }); }, false, 'orange', L2._comp)}
                 {exB('posBoth', '둘 다', () => { setPanel(null); frontRef.current?.openPos({ twin: true }); }, false, 'orange', L1._comp || L2._comp)}
               </div>
             </div>
@@ -3207,8 +3206,8 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
             <div className="bg-ink-900 border border-rose-800 rounded-xl p-2 space-y-1.5" data-twin-panel="missing">
               <div className="text-xs font-black text-rose-300">🚫 선박에 없는 컨은? (누락으로 기록하고 완료합니다)</div>
               <div className="flex gap-1.5">
-                {exB('missFront', `앞 ${l4(L1)}`, () => { setPanel(null); frontRef.current?.missing(); }, false, 'rose', L1._comp)}
-                {exB('missBack', `뒤 ${l4(L2)}`, () => { setPanel(null); backRef.current?.missing(); }, false, 'rose', L2._comp)}
+                {exB('missFront', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`앞 ${l4(L1)}`}</span>, () => { setPanel(null); frontRef.current?.missing(); }, false, 'rose', L1._comp)}
+                {exB('missBack', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`뒤 ${l4(L2)}`}</span>, () => { setPanel(null); backRef.current?.missing(); }, false, 'rose', L2._comp)}
               </div>
             </div>
           )}
@@ -3353,11 +3352,11 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
           **앞 컨만 기록되고 뒤 컨은 미배정으로 떠돌았다**(실측: 5881 완료 / 짝 5755 자리·완료 모두 없음). */}
       {c1 && c2 && [c1, c2].some((x) => x && x._mode === 'loading' && !x._comp && loadingSlotOf(x).kind === 'swapWarn') ? (
         <div className="rounded-pill p-2 border bg-orange-950/40 border-orange-700/60 text-xxs font-bold text-orange-200">
-          ⚠ 규격·풀엠티·항구가 다른 맞교환 컨({[c1, c2].filter((x) => x && x._mode === 'loading' && !x._comp && loadingSlotOf(x).kind === 'swapWarn').map((x) => x.cn.slice(-4)).join(' · ')})이 있어 앱이 자리를 정하지 않습니다 — 그 카드의 [실린 칸 지정] 으로 실린 칸을 넣으세요.
+          ⚠ 규격·풀엠티·항구가 다른 맞교환 컨({[c1, c2].filter((x) => x && x._mode === 'loading' && !x._comp && loadingSlotOf(x).kind === 'swapWarn').map((x) => x.cn).join(' · ')})이 있어 앱이 자리를 정하지 않습니다 — 그 카드의 [실린 칸 지정] 으로 실린 칸을 넣으세요.
         </div>
       ) : swapNoPair ? (
         <div className="rounded-pill p-2 border bg-orange-950/40 border-orange-700/60 text-xxs font-bold text-orange-200">
-          ⚠ 앞 {c1.cn.slice(-4)}({fmtPos(c1)}) · 뒤 {c2.cn.slice(-4)}({fmtPos(c2)}) 는 한 트윈 칸이 아닙니다 — 맞교환 자리는 앱이 짐작한 칸입니다. 앞 카드의 «📍 위치 지정» 으로 실린 칸을 넣으세요(뒤는 짝 칸으로 같이 들어갑니다).
+          ⚠ 앞 {c1.cn}({fmtPos(c1)}) · 뒤 {c2.cn}({fmtPos(c2)}) 는 한 트윈 칸이 아닙니다 — 맞교환 자리는 앱이 짐작한 칸입니다. 앞 카드의 «📍 위치 지정» 으로 실린 칸을 넣으세요(뒤는 짝 칸으로 같이 들어갑니다).
         </div>
       ) : c1 && c2 && (
         <button onClick={handleCompleteBoth} disabled={twinBusy}
@@ -3403,7 +3402,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
 
       {c1 && !c2 && (
         <ManualTwinPicker allContainers={allContainers} c1={c1} onPick={setC2}
-          note={isSwapSlot(c1) ? `앞 컨 ${c1.cn?.slice(-4)} 은 맞교환 자리(${fmtPos(c1)} · 계획 ${loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.` : ''}/>
+          note={isSwapSlot(c1) ? `앞 컨 ${c1.cn} 은 맞교환 자리(${fmtPos(c1)} · 계획 ${loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.` : ''}/>
       )}
 
       {c1 && c2 && (

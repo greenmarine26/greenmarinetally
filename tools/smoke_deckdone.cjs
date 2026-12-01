@@ -80,13 +80,13 @@ const MAXAT = doneInPlan[0][1].at;
   const exp6 = doneInPlan.slice(0, 6);
   const rb = recentBtns();
   //  같은 시각(분 단위로 묶여 오는 터미널 실적)에 찍힌 컨끼리는 순서를 정하지 않는다 — 각 칩이 가리키는 컨의 완료 시각이 늦은 순 6대의 시각과 같은지로 잰다.
-  const atOfLast4 = (l4) => { const m = doneInPlan.filter(([cn]) => cn.slice(-4) === l4); return m.length === 1 ? m[0][1].at : -1; };
-  ok('6대가 늦은 순으로 나온다(각 칩 컨의 완료 시각 = 실데이터에서 센 늦은 순 6대의 시각)', rb.length === 6 && new Set(rb.map((b) => b.textContent.trim().slice(0, 4))).size === 6 && rb.every((b, i) => atOfLast4(b.textContent.trim().slice(0, 4)) === exp6[i][1].at), rb.map((b) => b.textContent.trim()).join(' | '));
-  ok('각 칩에 그 컨의 완료 시각(KST HH:MM)이 붙는다', rb.every((b) => b.textContent.includes(kst(atOfLast4(b.textContent.trim().slice(0, 4))))), rb.map((b) => b.textContent.trim()).join(' | '));
+  const atOfLast4 = (full) => { const m = doneInPlan.filter(([cn]) => cn === full); return m.length === 1 ? m[0][1].at : -1; };   // 5.34: 칩이 전체 번호(이름은 종전대로)
+  ok('6대가 늦은 순으로 나온다(각 칩 컨의 완료 시각 = 실데이터에서 센 늦은 순 6대의 시각)', rb.length === 6 && new Set(rb.map((b) => b.textContent.trim().slice(0, 11))).size === 6 && rb.every((b, i) => atOfLast4(b.textContent.trim().slice(0, 11)) === exp6[i][1].at), rb.map((b) => b.textContent.trim()).join(' | '));
+  ok('각 칩에 그 컨의 완료 시각(KST HH:MM)이 붙는다', rb.every((b) => b.textContent.includes(kst(atOfLast4(b.textContent.trim().slice(0, 11))))), rb.map((b) => b.textContent.trim()).join(' | '));
   const nowA = MAXAT + 2 * 60000;
   const freshInD = (now) => F.plan.decks.find((d) => d.deck === 'D').slots.filter((s) => !s.empty && COMP[s.cn] && now - COMP[s.cn].at < 600000).length;
   ok('완료 10분 안(«방금») 칸만 data-done="fresh" 이고 그 배지만 깜박(animate-pulse)이다', doneCells().filter((b) => b.getAttribute('data-done') === 'fresh').length === freshInD(nowA) && badges().filter((s) => (s.getAttribute('class') || '').includes('dp-pulse')).length === freshInD(nowA) && freshInD(nowA) > 0 && freshInD(nowA) < byDeck.D.done, `기대 ${freshInD(nowA)} · 실제 ${doneCells().filter((b) => b.getAttribute('data-done') === 'fresh').length}`);
-  ok('칩도 10분 안은 밝은 초록·그보다 오래면 어두운 바탕', rb.every((b) => (nowA - atOfLast4(b.textContent.trim().slice(0, 4)) < 600000) === b.className.includes('bg-emerald-600')));
+  ok('칩도 10분 안은 밝은 초록·그보다 오래면 어두운 바탕', rb.every((b) => (nowA - atOfLast4(b.textContent.trim().slice(0, 11)) < 600000) === b.className.includes('bg-emerald-600')));
   W.__render({ nowMs: MAXAT + 30 * 60000 }); await wait(60);
   ok('30분 뒤 — 방금 표식·깜박임이 모두 꺼진다(완료 표식은 그대로)', doneCells().filter((b) => b.getAttribute('data-done') === 'fresh').length === 0 && badges().filter((s) => (s.getAttribute('class') || '').includes('dp-pulse')).length === 0 && doneCells().length === byDeck.D.done && !recentBtns().some((b) => b.className.includes('bg-emerald-600')));
 
@@ -99,7 +99,7 @@ const MAXAT = doneInPlan[0][1].at;
   const notYet = newest3.every((cn) => posOf(cn).deck !== 'D' || !cellByPos(posOf(cn).pos).hasAttribute('data-done'));
   ok(`앞 상태 — 마지막 3대를 뺀 완료 ${Object.keys(before).length}건이면 그 3대는 아직 완료가 아니다`, notYet && doneCells().length === byDeck.D.done - inD.length, `D덱 표식 ${doneCells().length}`);
   W.__render({ compMap: COMP, nowMs: nowA }); await wait(60);
-  ok('완료 3건이 들어오면 — 그 칸이 초록으로 바뀌고 머리 숫자·«최근 양하» 첫 칸이 따라온다', inD.every((cn) => cellByPos(posOf(cn).pos).hasAttribute('data-done')) && doneCells().length === byDeck.D.done && recentBtns()[0].textContent.trim().startsWith(newest3[0].slice(-4)) && head().includes(`덱플랜 전체 ${allDone}/${allTotal}`));
+  ok('완료 3건이 들어오면 — 그 칸이 초록으로 바뀌고 머리 숫자·«최근 양하» 첫 칸이 따라온다', inD.every((cn) => cellByPos(posOf(cn).pos).hasAttribute('data-done')) && doneCells().length === byDeck.D.done && recentBtns()[0].textContent.trim().startsWith(newest3[0]) && head().includes(`덱플랜 전체 ${allDone}/${allTotal}`));
 
   console.log('■ ④ 종전 동작은 그대로 — 누르면 컨 상세 · 예측(?)·확정(📌) 칸은 자기 색');
   W.__opened.length = 0;
@@ -145,11 +145,11 @@ const MAXAT = doneInPlan[0][1].at;
     cm[newestCn] = COMP[newestCn];
     W.__render({ plan: plan3, compMap: cm, nowMs: NOW }); await wait(60);
     const at = (s0) => cellByPos(s0.pos).getAttribute('data-done');
-    ok('완료 시각이 없는 완료(by 만) — 초록·✓ 는 서고, 방금이 아니며, 최근 줄에는 안 오른다', at(a) === '1' && !!cellByPos(a.pos).querySelector('[data-badge]') && !recentBtns().some((x) => x.textContent.includes(a.cn.slice(-4) + ' ')));
+    ok('완료 시각이 없는 완료(by 만) — 초록·✓ 는 서고, 방금이 아니며, 최근 줄에는 안 오른다', at(a) === '1' && !!cellByPos(a.pos).querySelector('[data-badge]') && !recentBtns().some((x) => x.textContent.includes(a.cn + ' ')));
     ok('문자열 시각(«1790…»)도 숫자로 읽어 방금 판정이 선다(5분 전 → 방금)', at(b2) === 'fresh');
     ok('경계 — 599초 전은 방금, 601초 전은 방금 아님(10분)', at(c2) === 'fresh' && at(d3) === '1');
     ok('폰 시계가 느려 완료 시각이 5분 뒤로 찍혀도 방금으로 본다(차이의 절댓값) — 30분이나 어긋나면 방금이 아니다', at(fut) === 'fresh' && at(far) === '1');
-    ok('같은 컨이 두 칸에 있어도 «최근 양하» 줄에는 한 번만 오른다', recentBtns().filter((x) => x.textContent.trim().startsWith(newestCn.slice(-4))).length === 1);
+    ok('같은 컨이 두 칸에 있어도 «최근 양하» 줄에는 한 번만 오른다', recentBtns().filter((x) => x.textContent.trim().startsWith(newestCn)).length === 1);
     //  완료 시각이 있는 완료가 3건뿐이면 «최근 양하» 줄도 3칩이다(시각 없는 완료는 줄에 오르지 않는다)
     const cmFew = {}; let k = 0;
     for (const s0 of dD.slots) { if (s0.empty || !s0.cn || !COMP[s0.cn]) continue; cmFew[s0.cn] = k < 3 ? COMP[s0.cn] : { by: '김성일' }; k += 1; }

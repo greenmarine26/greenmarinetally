@@ -136,7 +136,7 @@ export default function StatsTab({ containers, compMap, xrayMap, mode, voyage })
               <div className="font-bold mb-1">X-RAY 위치:</div>
               <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 mono">
                 {stats.xrayList.slice(0, 10).map(c => (
-                  <div key={c.cn}>• <span className="text-amber-300">{fmtPos(c)}</span> <span className="text-dim-400">{c.cn?.slice(-4)}</span></div>
+                  <div key={c.cn}>• <span className="text-amber-300">{fmtPos(c)}</span> <span className="text-dim-400">{c.cn}</span></div>
                 ))}
                 {stats.xrayList.length > 10 && <div className="text-dim-400">... 외 {stats.xrayList.length - 10}대</div>}
               </div>

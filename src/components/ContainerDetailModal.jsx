@@ -4,7 +4,7 @@ import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateTe
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { X, Check, Edit3, Snowflake, AlertTriangle, AlertOctagon, MapPin, Volume2, RotateCcw, History, Lock, Camera } from 'lucide-react';
 import { isoToLabel, formatWt, getEquipNumber, isUnknownIso, isReeferContainer, reeferTempExempt, applySpecialMarks, isISO403, isISO403PhotoTaken, isBookingSlot, bayParityError, slotAdjacencyError, podZoneMismatch, buildMovePath, describeMovePath, loadingNoPosAsk, degText } from '../utils.js';   // TallyOne 1.53: 지나온 자리 — 배가 떠난 뒤에도 봐야 한다.
-import { speakContainer, speakDone } from '../voice.js';
+import { speakContainer, speakDone, speakDoneMany } from '../voice.js';
 import { xraySealerOf, xraySealCheckOf } from '../utils.js';   // 2.39: 봉인자 판정 공용 한 벌 · 4.88: X-RAY 실 점검 한 벌
 import { ptkDischargeUnitsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING } from '../utils.js';   // 4.58: MFN 상자·배지는 앱이 지금 계산한 U.mfn 으로
 import { canCompleteContainer } from '../utils.js';   // 3.2-01: 통과분 문지기 한 벌
@@ -261,7 +261,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
     } else {
       // V8.09-06: XRAY 대상은 XRAY 실번호(seal) 입력 전까지 양하확인 차단.
       if (mode === 'discharge' && isXray && !String(xSeal || '').trim()) {
-        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn?.slice(-4)}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
+        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
         return;
       }
       //  ★ 3.2-01 (NSDC 2608N 실측 — 부산행 SEGU2520320 이 양하 완료로 기록됨): 통과분은 완료할 수 없다.
@@ -296,9 +296,9 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
     // 1.53: 네이티브 confirm() 제거 — 앱 안 모달로 묻고 기다린다.
     return new Promise(resolve => askConfirm({
       title: '실번호가 겹칩니다',
-      message: `⚠ 이 실번호는 ${owner.cn?.slice(-4)} (${owner.cn})의 리스트 실번호와 같습니다.\n\n`
+      message: `⚠ 이 실번호는 ${owner.cn} 의 리스트 실번호와 같습니다.\n\n`
         + `두 컨테이너의 실번호가 서로 바뀌어 있을 가능성이 큽니다 — `
-        + `${owner.cn?.slice(-4)}번도 실물 실번호를 확인하세요.\n\n그대로 기록하시겠습니까?`,
+        + `${owner.cn} 도 실물 실번호를 확인하세요.\n\n그대로 기록하시겠습니까?`,
       confirmLabel: '그대로 기록', danger: true,
       onConfirm: () => resolve(true), onCancel: () => resolve(false),
     }));
@@ -864,7 +864,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
                 ) : (() => {
                   //  ★ 4.23-01 2차 — 보이는 자리 = 저장되는 자리. 종전엔 맞교환 자리·지정 자리가 있어도 «계획 위치대로» 라고 했는데 [선적확인] 은 그 자리를 적었다.
                   const ls = loadingSlotOf(c);
-                  const who = ls.byCn ? `${String(ls.byCn).slice(-4)} 이(가)` : '다른 컨이';
+                  const who = ls.byCn ? `${String(ls.byCn)} 이(가)` : '다른 컨이';
                   if (ls.kind === 'swap') return (
                     <div className="text-xs text-sky-300 font-bold">미입력 — [선적확인] 하면 맞교환 자리 {ls.pos} 로 저장됩니다 (계획 칸 {ls.plan} 은 {who} 차지)</div>
                   );
@@ -1811,7 +1811,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
           if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
           if (cns.length > 1) await fbCompleteContainersAtomic(voyageKey, mode, cns, inspector, getEquipNumber()); else for (const cn of cns) await fbCompleteContainer(voyageKey, mode, cn, inspector, 'normal', '', getEquipNumber());   // 4.86-02: 여러 대는 한 번의 묶음 쓰기로(둘 다 되거나 둘 다 안 되거나 · 호기 물음도 한 번) — 한 대씩 쓰면 둘째가 실패할 때 트윈 한 대만 완료된다
           // V8.70: 자동 선적확인 완료 음성 — 무음 오해 방지.
-          cns.forEach((cn2, i) => setTimeout(() => speakDone({ cn: cn2 }), i * 900));
+          speakDoneMany(cns);   // 5.34: 한 번에 이어 부른다
         }}
         workBay={workBay}
         workTier={workTier}

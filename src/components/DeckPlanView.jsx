@@ -177,7 +177,7 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
             <button key={r.cn} onClick={() => onOpenContainer?.(byCn[r.cn] || { cn: r.cn, iso: String(r.iso || '').replace(/\s/g, ''), fe: r.fe, pos: r.pos })}
               title={r.pos || `${r.deck}덱`}
               className={`px-1.5 py-0.5 rounded border mono font-black ${isFresh(now, r.at) ? 'bg-emerald-600 border-emerald-300 text-emerald-50' : 'bg-ink-800 border-emerald-700 text-emerald-200'}`}>
-              {r.cn.slice(-4)} <span className="font-normal">{r.deck} {fmtShiftTime(r.at)}</span>
+              {r.cn} <span className="font-normal">{r.deck} {fmtShiftTime(r.at)}</span>
             </button>
           ))}
         </div>

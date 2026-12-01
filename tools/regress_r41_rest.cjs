@@ -356,7 +356,7 @@ module.exports = async function r41({ ROOT, TMP, ok, head, fx, stub }) {
     const uFTxt = S.fn.seqFullConfirmText(res.uF);
     reset(); res.uE = await mv('loading', uX, eB);
     const q = (r) => r.ok === false && r.needConfirm === 'seqFull';
-    const own4 = (c) => c.cn.slice(-4);
+    const own4 = (c) => c.cn;   // 5.34: 문구에 전체 번호
     const pos2 = (c) => `${String(parseInt(c.bay, 10)).padStart(2, '0')}-${c.row}-${c.tier}`;
     const noWarn = (t) => !/⚠/.test(t);
     ok(`⑤-2 답 없는 항차 = 전체 시퀀스 — 풀 ${own4(fA)}→풀 ${own4(fB)} 칸 ${q(res.ff) ? '묻는다' : '안 묻는다'}(«주인 ${own4(fB)}(풀)» ${ffTxt.includes(`${pos2(fB)} 주인 ${own4(fB)}(풀)`)} · 경고 없음 ${noWarn(ffTxt)}) · [그래도 넣는다] → ${own4(fA)} ${ffRecA.bay ? `${parseInt(ffRecA.bay, 10)}-${ffRecA.row}-${ffRecA.tier}` : '-'} · 엠티 ${own4(eA)}→엠티 ${own4(eB)} 칸 ${q(res.ee) ? '묻는다' : '안 묻는다'}(주인 기록 손 안 댐 ${!eeRecB.bay && eeRecB.bay !== ''}) · 풀→엠티 칸·엠티→풀 칸 «⚠ 풀과 엠티는 서로 바뀌지 않습니다» ${/⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 풀 · 그 칸 주인 엠티/.test(feTxt)}·${/⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 엠티 · 그 칸 주인 풀/.test(efTxt)} · 포트 다른 풀 ${fX ? own4(fX) : '-'}(${fX && fX.pod})→${fXo ? own4(fXo) : '-'} «⚠ 포트가 다릅니다» ${/⚠ 포트가 다릅니다/.test(pxTxt)}`,
@@ -413,8 +413,8 @@ module.exports = async function r41({ ROOT, TMP, ok, head, fx, stub }) {
     const L5 = S5.mem().loading, r5 = (L5.records || {})[cn5] || {}, o5 = (L5.records || {})[own5 ? own5.cn : ''] || {};
     const podDiff5 = !!own5 && L[cn5].pod !== own5.pod;   // 원자료 — 포트가 다르면 위치 창 강한 확인(목적지가 다릅니다) + 물음 맨 위 «⚠ 포트가 다릅니다»
     const podLine5 = own5 ? `⚠ 포트가 다릅니다 — 이 컨 ${L[cn5].pod} · 그 칸 주인 ${own5.pod}` : '';
-    ok(`⑤-5 선적 가이드 풀 ${cn5}(${cn5 && L[cn5].pod}) [📍] 직접 입력 ${own5 ? posOf(own5) : '-'}(같은 베이 풀 ${own5 ? `${own5.cn} ${own5.pod}` : '-'} 계획 칸) → 강한 확인 ${strong5 ? '뜸 → [바꾸기]' : '안 뜸'}(포트 다름 ${podDiff5}) · «시퀀스 자리입니다» ${seqTxt5 ? '뜸' : '안 뜸'}(주인 ${own5 ? own5.cn.slice(-4) : '-'}(풀) ${!!own5 && seqTxt5.includes(`주인 ${own5.cn.slice(-4)}(풀)`)} · 포트 경고 ${seqTxt5.includes(podLine5)}) → [취소] → 쓰기 ${Object.keys(r5).length + Object.keys(o5).length + Object.keys(L5.completed || {}).length}`,
-      !!cn5 && !!own5 && strong5 === podDiff5 && !!seqTxt5 && seqTxt5.includes(`주인 ${own5.cn.slice(-4)}(풀)`) && (podDiff5 ? seqTxt5.includes(podLine5) : !/⚠/.test(seqTxt5)) && !/풀과 엠티/.test(seqTxt5)
+    ok(`⑤-5 선적 가이드 풀 ${cn5}(${cn5 && L[cn5].pod}) [📍] 직접 입력 ${own5 ? posOf(own5) : '-'}(같은 베이 풀 ${own5 ? `${own5.cn} ${own5.pod}` : '-'} 계획 칸) → 강한 확인 ${strong5 ? '뜸 → [바꾸기]' : '안 뜸'}(포트 다름 ${podDiff5}) · «시퀀스 자리입니다» ${seqTxt5 ? '뜸' : '안 뜸'}(주인 ${own5 ? own5.cn.slice(-4) : '-'}(풀) ${!!own5 && seqTxt5.includes(`주인 ${own5.cn}(풀)`)} · 포트 경고 ${seqTxt5.includes(podLine5)}) → [취소] → 쓰기 ${Object.keys(r5).length + Object.keys(o5).length + Object.keys(L5.completed || {}).length}`,
+      !!cn5 && !!own5 && strong5 === podDiff5 && !!seqTxt5 && seqTxt5.includes(`주인 ${own5.cn}(풀)`) && (podDiff5 ? seqTxt5.includes(podLine5) : !/⚠/.test(seqTxt5)) && !/풀과 엠티/.test(seqTxt5)
         && !r5.bay && !r5.bay_actual && !Object.keys(o5).length && !Object.keys(L5.completed || {}).length && !S5.errs.length,
       JSON.stringify({ cn5, own5: own5 && own5.cn, strong5, seqTxt5: seqTxt5.slice(0, 200), r5, o5, errs: S5.errs.slice(0, 3) }));
     S5.close();
@@ -438,7 +438,7 @@ module.exports = async function r41({ ROOT, TMP, ok, head, fx, stub }) {
     await S6.click(dd6 ? S6.btn(/^취소$/, dd6) : null, 400);
     const L6 = S6.mem().loading, w6 = Object.keys(L6.records || {}).length + Object.keys(L6.completed || {}).length;
     ok(`⑤-6 엠티 카드 ${c6}(${(L[c6] || {}).fe}) «자리 확인» 에 풀 ${full6 ? full6.cn : '-'} → 맞바꾸지 않고 «시퀀스 자리입니다» ${t6 ? '뜸' : '안 뜸'}(«⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 풀 · 그 칸 주인 엠티» ${/⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 풀 · 그 칸 주인 엠티/.test(t6)}) → [취소] → 쓰기 ${w6}`,
-      (L[c6] || {}).fe === 'E' && !slotAuto6 && !!slotIn && !!full6 && /⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 풀 · 그 칸 주인 엠티/.test(t6) && t6.includes(`주인 ${c6.slice(-4)}(엠티)`) && w6 === 0 && !S6.errs.length,
+      (L[c6] || {}).fe === 'E' && !slotAuto6 && !!slotIn && !!full6 && /⚠ 풀과 엠티는 서로 바뀌지 않습니다 — 이 컨 풀 · 그 칸 주인 엠티/.test(t6) && t6.includes(`주인 ${c6}(엠티)`) && w6 === 0 && !S6.errs.length,
       JSON.stringify({ c6, full6: full6 && full6.cn, slotIn: !!slotIn, t6: t6.slice(0, 200), w6, errs: S6.errs.slice(0, 3) }));
     //  ⑤-6b 같은 길에서 [그래도 넣는다] — 풀이 그 칸에 들어가 선적확인 · 이동 사유는 «actual»(실제 실린 자리 — 2차 시뮬 하-1, 종전 맞바꿈과 같은 사유) · 계획 엠티는 맞바꿈 없이 «자리 없음»
     const slotIn2 = S6.d.querySelector('input[placeholder="끝 4자리"]');

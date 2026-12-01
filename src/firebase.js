@@ -1337,7 +1337,7 @@ export async function fbCompleteContainer(voyageKey, mode, cn, by, flag = 'norma
   const r = ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`);
   const prev = await _peekVal(r);
   if (prev && !isAutoDone(prev)) {   // 4.12: 마감 EDI 적용(src:'edi')도 사람이 아니므로 사람 완료가 덮는다
-    _writeNotice(`${String(cn || '').slice(-4)} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
+    _writeNotice(`${String(cn || '')} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
     return { ok: false, already: true, prev };
   }
   await _ackOrQueue(set(r, rec), '완료');
@@ -1357,7 +1357,7 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   const base = `voyages/${voyageKey}/loading`;
   const prev = await _peekVal(ref(db, `${base}/completed/${cn}`));
   if (prev && !isAutoDone(prev)) {
-    _writeNotice(`${String(cn || '').slice(-4)} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
+    _writeNotice(`${String(cn || '')} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
     return { ok: false, already: true, prev };
   }
   //  지나온 자리 — 못 읽으면(1.5초·통신) moves 를 덮지 않는다(3.60-08 과 같은 원칙)
@@ -1478,7 +1478,7 @@ export async function fbCompleteContainersAtomic(voyageKey, mode, cns, by, equip
   const prevs = await Promise.all(all.map((cn) => _peekVal(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))));
   const already = all.filter((cn, i) => prevs[i] && !isAutoDone(prevs[i]));
   const list = all.filter((cn) => !already.includes(cn));
-  if (already.length) _writeNotice(`${already.map((cn) => String(cn || '').slice(-4)).join('·')} 는 이미 완료돼 있어요 (덮지 않았어요)`);
+  if (already.length) _writeNotice(`${already.map((cn) => String(cn || '')).join('·')} 는 이미 완료돼 있어요 (덮지 않았어요)`);
   if (!list.length) return { ok: false, already: true, done: [], skipped: already };
   for (const cn of list) {
     patch[`voyages/${voyageKey}/${mode}/completed/${cn}`] = eq ? { by, at, equip: eq } : { by, at };
@@ -1721,7 +1721,7 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
   } catch (e) {
     // 실패는 실패로 답한다 — 호출부가 검수사에게 "취소됐다"고 잘못 알리면 그 컨은 영영 안 고쳐진다.
     //  ★ 4.86-02: 완료는 이미 지워졌는데 자리 원복에서 끊긴 경우 — «취소 실패»라고만 하면 화면과 자료가 어긋난다. 어디까지 됐는지 함께 답한다.
-    if (_removed) _writeNotice(`${String(cn || '').slice(-4)} 완료는 취소됐지만 자리 원복을 못 했어요 — 자리를 확인해 주세요`);
+    if (_removed) _writeNotice(`${String(cn || '')} 완료는 취소됐지만 자리 원복을 못 했어요 — 자리를 확인해 주세요`);
     return { ok: false, reason, completedRemoved: _removed, error: (_removed ? '완료는 취소됐지만 자리 원복 실패 — ' : '') + String(e && e.message ? e.message : e) };
   }
 }

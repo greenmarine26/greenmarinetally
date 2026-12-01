@@ -833,7 +833,7 @@ export default function PositionEditModal({
                             if (x._comp) {
                               askConfirm({
                                 title: '이미 선적확인된 컨입니다',
-                                message: `${x.cn?.slice(-4)}는 이미 선적확인으로 기록된 컨입니다.\n실물이 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다. 계속할까요?`,
+                                message: `${x.cn}는 이미 선적확인으로 기록된 컨입니다.\n실물이 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다. 계속할까요?`,
                                 confirmLabel: '계속',
                                 danger: true,
                                 onConfirm: () => setPartnerPick(x),

@@ -62,6 +62,21 @@ export function spellKo(text) {
   }).join(' ');
 }
 
+//  ★ 5.34 — 컨번호는 전체를 부른다(검수사 2026-12-01 14:05 «끝자리 네자리로 불러주면 검수원들이 앞자리 알파벳4자와 앞자리 3자리를 알수 있을까요?» ·
+//    14:09 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다» · 14:11 «뒤도 마찬가지 입니다. 알파벳 + 3자리 + 4자리»).
+//    열한 자(알파벳 4 + 숫자 7)면 «엠 에스 케이 유, 칠 팔 구, 공 구 일 공» 으로 알파벳·세 자리·네 자리를 끊어 읽는다. 열한 자가 아니면(자리 예약·끝자리만 아는 번호) 한 자씩.
+export function cnSpoken(cn) {
+  if (/^__/.test(String(cn || ''))) return '번호 없는 자리';   // 자리표(__SLOT_·__BOOK_)는 번호가 아니다
+  const s = String(cn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const m = s.match(/^([A-Z]{4})(\d{3})(\d{4})$/);
+  return m ? `${spellKo(m[1])}, ${spellKo(m[2])}, ${spellKo(m[3])}` : spellKo(s);
+}
+//  트윈 — «앞 … , 뒤 …» 둘 다 전체.
+export function twinSpoken(front, back) { return `앞 ${cnSpoken(front)}. 뒤 ${cnSpoken(back)}`; }
+//  문장 속 열한 자 컨번호를 읽는 말로 바꾼다 — 미르 답·알림 문구를 소리로 읽을 때(speak·speakLong 이 부른다). 영문 낱말로 읽거나 숫자를 천만 단위로 읽지 않게.
+const CN_IN_SPEECH = /(?<![A-Z0-9])([A-Z]{4}\d{7})(?![0-9])/g;
+export function spellCnInText(text) { return String(text == null ? '' : text).replace(CN_IN_SPEECH, (m) => ` ${cnSpoken(m)} `); }
+
 // 음성 인식용: 한국어 숫자 → 아라비아
 const KOR_DIGITS_RECOGNIZE = [
   ['영','0'],['공','0'],['일','1'],['이','2'],['삼','3'],['사','4'],
@@ -118,7 +133,7 @@ export function speak(text, opts = {}) {
     }
     currentSpeakPriority = isHigh ? 'high' : null;
     // M3.1: 좌표 자동 한국어화 (AI 답변 등 자유 텍스트에서 좌표를 자연스럽게 읽기)
-    let spoken = spellPosString(text);
+    let spoken = spellPosString(spellCnInText(text));   // 5.34: 문장 속 컨번호는 전체를 끊어 읽는다
     // V8.13: 붙어 있는 4자리 이상 연속 숫자(컨번호 끝자리)는 한 자 한 자 또박또박 읽는다.
     //   "1250"→"일 이 오 공". 수량(20대)·시각(17시)·온도(18도)·베이(38번)는 1~3자리라 보존.
     //   좌표(spellPosString)가 먼저 처리된 뒤라 좌표 숫자와 충돌 없음.
@@ -164,7 +179,7 @@ export function speakLong(lines, opts = {}) {
     const kov = ensureKoVoice();
     const vol = opts.volume != null ? opts.volume : currentVolume();
     arr.forEach((line, i) => {
-      let spoken = spellPosString(line);
+      let spoken = spellPosString(spellCnInText(line));   // 5.34
       spoken = spoken.replace(/\d{4,}/g, (m) => m.split('').map((d) => NUM_KO[parseInt(d)]).join(' '));
       const u = new SpeechSynthesisUtterance(spoken);
       u.lang = 'ko-KR';
@@ -198,8 +213,7 @@ export function speakContainer(c, opts = {}) {
     }
 
     const cn = c.cn || '';
-    const last4 = c.l4 || cn.slice(-4);
-    const cnSpoken = spellKo(last4);
+    const cnSpokenTxt = cnSpoken(cn || c.l4);   // 5.34: 전체
 
     const parts = [];
 
@@ -208,8 +222,8 @@ export function speakContainer(c, opts = {}) {
       parts.push('엑스레이 대상');
     }
 
-    // 컨번호 끝 4자리
-    parts.push(cnSpoken);
+    // 컨번호 전체(5.34)
+    parts.push(cnSpokenTxt);
 
     // 위치 (M3.1: 베이는 정수, row/tier는 자릿수별 발음)
     if (c.bay) {
@@ -254,10 +268,15 @@ export function speakContainer(c, opts = {}) {
 
 // 검수 완료 — 짧고 빠르게
 // M5.20: priority='high'로 보호 — 진단/검색 등 다른 음성이 와도 끊기지 않음
+//  ★ 5.34 — 두 대 이상은 한 번에 이어 부른다. 전체 번호는 한 대에 3~4초라, 종전처럼 0.9초 간격으로 따로 부르면 뒤 컨이 앞 컨을 끊는다(감사).
+export function speakDoneMany(cns) {
+  const a = (cns || []).filter(Boolean);
+  if (!a.length) return;
+  speak(`${a.map((x) => cnSpoken(x)).join('. ')} 완료`, { rate: 1.5, priority: 'high' });
+}
 export function speakDone(c) {
   if (!c) return;
-  const last4 = c.l4 || c.cn?.slice(-4) || '';
-  speak(`${spellKo(last4)} 완료`, { rate: 1.5, priority: 'high' });
+  speak(`${cnSpoken(c.cn || c.l4 || '')} 완료`, { rate: 1.5, priority: 'high' });
 }
 
 

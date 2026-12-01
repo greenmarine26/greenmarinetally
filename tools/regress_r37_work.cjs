@@ -214,7 +214,7 @@ module.exports = async function r37({ ROOT, TMP, ok, head, fx, stub }) {
     await S.click(bs[0], 400);
     const doneX = doneCns(S);
     ok(`③-1 트윈 카드 ${front}(앞)·${back}(뒤) — 픽스처 앞뒤 짝 ${realPair} · 뒤 칸에 실제 온 컨 ${act} 를 고르고 적용 → 물음 «${title}» · 큰 단추 «${big ? S.txt(big) : '-'}» · 회색 «${grey ? S.txt(grey) : '-'}» · ✕ 로 닫으면 완료 그대로(${doneX.length - done0.length}대 늘음)`,
-      realPair && !!act && /^앞쪽 \d{4} 도 왔습니까$/.test(title || '') && !!big && S.txt(big) === '싱글 — 이 한 대만' && !!grey && S.txt(grey) === `${front.slice(-4)} 도 확인` && doneX.length === done0.length && !S.dialog() && !S.errs.length,
+      realPair && !!act && /^앞쪽 [A-Z]{4}\d{7} 도 왔습니까$/.test(title || '') && !!big && S.txt(big) === '싱글 — 이 한 대만' && !!grey && S.txt(grey) === `${front} 도 확인` && doneX.length === done0.length && !S.dialog() && !S.errs.length,
       JSON.stringify({ front, back, act, title, big: big && S.txt(big), grey: grey && S.txt(grey), done0: done0.length, doneX: doneX.length, errs: S.errs.slice(0, 3) }));
     //  [이 한 대만] — 고른 컨만 완료, 카드의 두 컨은 남고 앞(남은 짝)이 바로 다음 카드
     await S.click(S.btn(/^고른 컨으로/), 400);
@@ -269,7 +269,7 @@ module.exports = async function r37({ ROOT, TMP, ok, head, fx, stub }) {
     const _m = S.mem().discharge || {}, _fr = (_m.records || {})[front] || {}, _be = (_m.ediContainers || {})[back] || {};
     const frontLands = !_fr.bay_actual && !_fr.row_actual && !_fr.tier_actual;   // 5.24-02: 양하는 카드와 다른 컨을 확인해도 자리를 카드 칸으로 옮기지 않는다(완료만 · SWAL 2611N 26번 홀드)
     ok(`③-4 엇갈림(뒤 칸에 카드 앞 컨 ${front}) → 물음 «${title}» · 회색 «${grey ? S.txt(grey) : '-'}» · [이 한 대만] 완료 ${add.join(',')} · 다음 카드 맨 앞 ${next[0]}(5.24-02 — 앞 컨 자리는 EDI 그대로, 맞바꿈 없음)`,
-      title === `${back.slice(-4)} 도 왔습니까` && !!grey && S.txt(grey) === `${back.slice(-4)} 도 확인` && add.length === 1 && add[0] === front && !doneCns(S).includes(back) && frontLands && !S.errs.length,   // 4.42-04: 양하는 앞 컨이 뒤 칸에 내리면 뒤 컨이 비운 앞 칸으로 자동 맞바꿈 — 맨 앞 카드는 그 칸 순서를 따른다(남은 뒤 컨은 완료 안 됨·큐에 남음)
+      title === `${back} 도 왔습니까` && !!grey && S.txt(grey) === `${back} 도 확인` && add.length === 1 && add[0] === front && !doneCns(S).includes(back) && frontLands && !S.errs.length,   // 4.42-04: 양하는 앞 컨이 뒤 칸에 내리면 뒤 컨이 비운 앞 칸으로 자동 맞바꿈 — 맨 앞 카드는 그 칸 순서를 따른다(남은 뒤 컨은 완료 안 됨·큐에 남음)
       JSON.stringify({ title, add, next: next.slice(0, 2), errs: S.errs.slice(0, 3) }));
     S.close();
   }

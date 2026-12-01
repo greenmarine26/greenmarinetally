@@ -9,7 +9,7 @@ import { inspectionSealOf, formatWt, isoShown, sealCheckOf } from '../utils.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 한 줄   // 4.49: sealCheckOf — 실오류 판정 한 벌   // ★ 4.27 한 화면 카드(look='work') — 자동 가이드 카드와 같은 실번호 값·무게·규격 글자   // 3.2-01: 통과분 문지기   // 1.50: 지나온 자리 · 1.55: 지금 작업 중인 칸
 import { NUM_INPUT_PROPS } from '../inputUtils.js';
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbReassignContainerPosition } from '../firebase.js';
-import { speakDone, speak } from '../voice.js';
+import { speakDone, speakDoneMany, speak } from '../voice.js';
 import { getBayPairs } from '../twin.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import ChoiceModal, { useChoice } from './ChoiceModal.jsx';   // TallyOne 1.53: 취소는 뜻이 둘 — 갈래를 고르게 한다.
@@ -120,7 +120,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
       onConfirm: async () => {
         if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
         await fbCompleteContainer(voyageKey, c._mode, c.cn, inspector, 'missing', '선박에 없음', getEquipNumber());
-        speak(`${(c.cn || '').slice(-4)} 누락 처리`, { conversational: true });
+        speak(`${(c.cn || '')} 누락 처리`, { conversational: true });
         if (onAfterComplete) setTimeout(() => onAfterComplete(c), 500);
       },
     });
@@ -160,7 +160,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
     } else {
       // V8.09-06: XRAY 대상은 XRAY 실번호(seal) 입력 전까지 양하확인 차단.
       if (isDischarge && c._xray && !String(c._xraySeal?.seal || '').trim()) {
-        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn?.slice(-4)}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
+        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
         return;
       }
       // 1.56: 갱(호기) 없이 완료 금지 — 갱 없는 완료는 그 갱 인원의 인건비 근거가 없다(검수사 확정).
@@ -238,12 +238,12 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
           //  3.2-01: 짝꿍이 통과분이면 둘 다 안 찍는다(감사 P1-2).
           const _src = slotSource || allContainers || [];
           const _bad = cns.map(cn => _src.find(x => x && x.cn === cn)).filter(o => o && !canCompleteContainer(o, c._mode));
-          if (_bad.length) { alert(`평택 작업 대상이 아닙니다 — 통과화물 ${_bad.map(o => o.cn?.slice(-4)).join(', ')}은 확인할 수 없습니다.`); return; }
+          if (_bad.length) { alert(`평택 작업 대상이 아닙니다 — 통과화물 ${_bad.map(o => o.cn).join(', ')}은 확인할 수 없습니다.`); return; }
           if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
           if (!getEquipNumber()) { alert(equipGateText()); return; }   // ★ 4.27 감사 하-4: 📍 위치 틀림으로 확인할 때도 호기 없이 완료 금지(카드 [확인] 과 같은 문지기)
           if (cns.length > 1) await fbCompleteContainersAtomic(voyageKey, c._mode, cns, inspector, getEquipNumber()); else for (const cn of cns) await fbCompleteContainer(voyageKey, c._mode, cn, inspector, 'normal', '', getEquipNumber());   // 4.86-02: 여러 대는 한 번의 묶음 쓰기로(둘 다 되거나 둘 다 안 되거나 · 호기 물음도 한 번) — 한 대씩 쓰면 둘째가 실패할 때 트윈 한 대만 완료된다
           // V8.70: 자동 선적확인에도 완료 음성·화면 정리 — 무음이라 "처리 안 된 줄" 오해하던 문제.
-          cns.forEach((cn2, i) => setTimeout(() => speakDone({ cn: cn2 }), i * 900));
+          speakDoneMany(cns);   // 5.34: 한 번에 이어 부른다
           if (onAfterComplete) setTimeout(() => onAfterComplete(c), 600);
         }}
       />
@@ -283,8 +283,8 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
         {ls && ls.plan && (ls.kind === 'swap' || ls.kind === 'swapWarn') && (
           <div className={`text-2xs font-bold mb-1 ${ls.kind === 'swap' ? 'text-sky-300' : 'text-orange-300'}`}>
             {ls.kind === 'swap'
-              ? `🔄 맞교환 자리 — 계획 칸(${ls.plan})${ls.byCn ? `에 ${String(ls.byCn).slice(-4)} 이(가) 실렸습니다` : '은 다른 컨이 차지했습니다'}`
-              : `⚠ 계획 칸(${ls.plan})은 ${ls.byCn ? `${String(ls.byCn).slice(-4)} 이(가)` : '다른 컨이'} 차지했습니다 — 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다. 📍 위치 틀림으로 실린 칸을 지정하세요`}
+              ? `🔄 맞교환 자리 — 계획 칸(${ls.plan})${ls.byCn ? `에 ${String(ls.byCn)} 이(가) 실렸습니다` : '은 다른 컨이 차지했습니다'}`
+              : `⚠ 계획 칸(${ls.plan})은 ${ls.byCn ? `${String(ls.byCn)} 이(가)` : '다른 컨이'} 차지했습니다 — 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다. 📍 위치 틀림으로 실린 칸을 지정하세요`}
           </div>
         )}
         <button onClick={onOpen} className="w-full text-left">
@@ -498,8 +498,8 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
           {ls && (ls.kind === 'swap' || ls.kind === 'swapWarn') && ls.plan && (
             <span className={`ml-1 px-1 rounded text-2xs font-bold ${ls.kind === 'swap' ? 'bg-sky-900 text-sky-200' : 'bg-orange-900 text-orange-200'}`}>
               {ls.kind === 'swap'
-                ? `🔄 맞교환 자리 · 계획 칸 ${ls.plan}${ls.byCn ? `에 ${String(ls.byCn).slice(-4)} 이(가) 실렸습니다` : '은 다른 컨이 차지했습니다'}`
-                : `⚠ 계획 칸 ${ls.plan} 은 ${ls.byCn ? `${String(ls.byCn).slice(-4)} 이(가)` : '다른 컨이'} 차지했습니다 — 이 컨은 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다. 실제 실린 칸을 지정하세요 (${ls.warn})`}
+                ? `🔄 맞교환 자리 · 계획 칸 ${ls.plan}${ls.byCn ? `에 ${String(ls.byCn)} 이(가) 실렸습니다` : '은 다른 컨이 차지했습니다'}`
+                : `⚠ 계획 칸 ${ls.plan} 은 ${ls.byCn ? `${String(ls.byCn)} 이(가)` : '다른 컨이'} 차지했습니다 — 이 컨은 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다. 실제 실린 칸을 지정하세요 (${ls.warn})`}
             </span>
           )}
           {!(ls && (ls.kind === 'swap' || ls.kind === 'swapWarn')) && c.bay_orig !== undefined && ((c.bay || '') !== (c.bay_orig || '') || (c.row || '') !== (c.row_orig || '') || (c.tier || '') !== (c.tier_orig || '')) && (
@@ -605,7 +605,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
                     askConfirm({
                       title: '이미 완료로 기록된 컨',
                       danger: true,
-                      message: `${x.cn?.slice(-4)}는 이미 선적확인으로 기록된 컨입니다.\n실물이 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다. 계속할까요?`,
+                      message: `${x.cn}는 이미 선적확인으로 기록된 컨입니다.\n실물이 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다. 계속할까요?`,
                       confirmLabel: '계속', cancelLabel: '취소',
                       onConfirm: () => setCnFixPick(x),
                     });

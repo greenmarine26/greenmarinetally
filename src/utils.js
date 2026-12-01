@@ -40,7 +40,7 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.33-01'   // 5.33-01 미르 브리핑 — 일반 선박이 리스트만 오고 EDI 가 아직일 때 «LOLO(리스트 검수)» 라 적던 것을 «EDI 대기 — 자리는 EDI 가 온 뒤에» 로(덱플랜 배만 LOLO), 자리가 없을 때 «FR 8대 ()»·«cl.9 베이 —» 빈 표기 없앰(DXQD 2647W 선적 321대 · 검수사 2026-12-01 «일반 선박에 왜 LOLO용어가 쓰이는지?») · 5.33 수석 상황판 대기 화면(컴) — 작업 중인 배가 없으면 예정 선박 자료 상태 + 특이사항 있는 배를 20초마다 번갈아 골라 미르 브리핑, 스피커 켬·끔, 작업 중에는 [📋 자료·브리핑] 으로 옆 칸 여닫기(검수사 2026-12-01 «작업이 없을때는 … 다음 선박들의 자료모집상태를 보여주고 … 미르가 브리핑 하는 화면» · «스피커를 만들고 온오프기능» · «폰은 넣지 않아도 됩니다») · 5.32-05 싱글모드(«N번 베이 먼저»)에서 베이 그림의 컨을 눌러도 싱글을 풀지 않는다 — 종전에는 누를 때마다 풀려 남은 짝이 트윈 카드로 되살아났다(ATPR 2653E 양하 6번 홀드 · 검수사 2026-12-01 «베이모드에서 컨을 선택하면 짝 컨테이너까지 보여주는건 트윈모드에서 … 베이자체를 선택했을때 적용»)
+export const APP_VERSION = 'TallyOne 5.34'   // 5.34 컨번호는 열한 자 전체로 적고 전체로 부른다 — 알림·경고·미르 답의 끝 네 자리 표기를 전체로, 소리는 «알파벳 네 자, 세 자리, 네 자리», 트윈은 «앞 … 뒤 …» 둘 다 전체(검수사 2026-12-01 14:05 «끝자리 네자리로 불러주면 검수원들이 앞자리 알파벳4자와 앞자리 3자리를 알수 있을까요?» · 14:09 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다» · 14:11 «뒤도 마찬가지 입니다. 알파벳 + 3자리 + 4자리»). 끝 네 자리 검색은 그대로 · 5.33-01 미르 브리핑 — 일반 선박이 리스트만 오고 EDI 가 아직일 때 «LOLO(리스트 검수)» 라 적던 것을 «EDI 대기 — 자리는 EDI 가 온 뒤에» 로(덱플랜 배만 LOLO), 자리가 없을 때 «FR 8대 ()»·«cl.9 베이 —» 빈 표기 없앰(DXQD 2647W 선적 321대 · 검수사 2026-12-01 «일반 선박에 왜 LOLO용어가 쓰이는지?») · 5.33 수석 상황판 대기 화면(컴) — 작업 중인 배가 없으면 예정 선박 자료 상태 + 특이사항 있는 배를 20초마다 번갈아 골라 미르 브리핑, 스피커 켬·끔, 작업 중에는 [📋 자료·브리핑] 으로 옆 칸 여닫기(검수사 2026-12-01 «작업이 없을때는 … 다음 선박들의 자료모집상태를 보여주고 … 미르가 브리핑 하는 화면» · «스피커를 만들고 온오프기능» · «폰은 넣지 않아도 됩니다») · 5.32-05 싱글모드(«N번 베이 먼저»)에서 베이 그림의 컨을 눌러도 싱글을 풀지 않는다 — 종전에는 누를 때마다 풀려 남은 짝이 트윈 카드로 되살아났다(ATPR 2653E 양하 6번 홀드 · 검수사 2026-12-01 «베이모드에서 컨을 선택하면 짝 컨테이너까지 보여주는건 트윈모드에서 … 베이자체를 선택했을때 적용»)
 // (앞 판) APP_VERSION = 'TallyOne 5.32-04'   // 5.32-04 밝은 화면에서 베이 그림 시프팅 칸이 진한 갈색으로 칠해져 컨번호가 안 보이던 것 — 바탕을 뒤집히지 않는 색값으로(MCSC 633N/635S 38번 베이 · 검수사 2026-12-01 «어떤경우엔 검정색으로 바뀌는 것입니다. 어떤컨이 들어 있는지 조차 보이지 않습니다»)
 // (앞 판) APP_VERSION = 'TallyOne 5.32-03'   // 5.32-03 실린 컨 둘이 한 칸에 적히면 나중에 실린 컨이 그 칸을 갖고 먼저 적힌 컨은 자리를 내주고 빈 칸(대기실)으로 — PCSZ 2635E 29-08-82·31-08-82 겹침과 19-08-86·21-08-86 흰 빈 칸(검수사 2026-12-01 «자리바꿈을 제대로 한다면 빈칸과 겹침이 발생하지 않습니다» · «선적이 된곳만 확정 … 대기실이죠»)
 // (앞 판) APP_VERSION = 'TallyOne 5.32-02'   // 5.32-02 시험장 재생(터미널 실제 자리 순서 — PCSZ 2635E·머스크 MCAP 644N·MCAT 645N·MAMP 646N·SWBT 2618N·DPRT 2613N·STSE 2685E)에서 걸린 셋 수리 — 같은 베이·단에 [그래도 넣는다] 두 번 뒤에는 양하항 같은 컨을 되묻지 않음 · «순서가 3번 연속» 은 [자동 그대로] 라고 답한 베이·단에서 다시 안 물음 · 끝 4자리 후보에 번호 가운데만 맞는 컨 뺌 (검수사 2026-11-30 16:52 «다방면으로 검토후에 방법을 찾아서 수정 … 무리없이 선적이 가능하게되면 배포»)
@@ -58,7 +58,7 @@ export const APP_VERSION = 'TallyOne 5.33-01'   // 5.33-01 미르 브리핑 — 
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.33-01 일반 선박의 EDI 가 아직 안 왔을 때 미르 브리핑이 LOLO 라고 하던 것을 «EDI 대기»로 고쳤습니다.'
+export const APP_NOTE = '5.34 컨번호를 열한 자 전체로 적고 전체로 불러 줍니다. 끝 네 자리로 찾는 것은 그대로입니다.'
 // (앞 판) APP_NOTE = '5.32-04 밝은 화면에서 베이 그림의 시프팅 칸이 검게 칠해져 번호가 안 보이던 것을 고쳤습니다.'
 // (앞 판) APP_NOTE = '5.32-03 실린 컨 둘이 한 칸에 겹쳐 적히면 먼저 적힌 컨이 자리를 내주고 빈 칸으로 갑니다. 베이 그림에 겹침과 빈 칸이 남지 않습니다.'
 // (앞 판) APP_NOTE = '5.32-02 같은 베이에서 «그래도 넣는다»를 두 번 누르면 더 묻지 않습니다. «순서가 3번 연속» 물음도 줄였습니다.'
@@ -11721,7 +11721,7 @@ export function describeMovePath(c, isCompleted = false) {
     switch (m.why) {
       // 1.54: 이름표가 내려온 사건. 실물은 안 움직였다 — 문장이 그렇게 읽혀야 한다.
       case 'planTaken': {
-        const b4 = m.byCn ? String(m.byCn).slice(-4) : '';
+        const b4 = m.byCn ? String(m.byCn) : '';
         line = b4
           ? `${m.from}는 ${b4}${_iga(b4)} 가져갔습니다. 그 컨은 아직 안 실렸습니다.`
           : `${m.from} 계획 자리를 내줬습니다. 그 컨은 아직 안 실렸습니다.`;
@@ -11743,7 +11743,7 @@ export function describeMovePath(c, isCompleted = false) {
                           ? '자리를 비웠습니다. (사유 기록 없음 — 이력 도입 전)'
                           : `${to} 옮겼습니다. (사유 기록 없음 — 이력 도입 전)`; break;
     }
-    if (m.byCn) { const b4 = String(m.byCn).slice(-4); line += ` 그 자리엔 ${b4}${_iga(b4)} 실렸습니다.`; }
+    if (m.byCn) { const b4 = String(m.byCn); line += ` 그 자리엔 ${b4}${_iga(b4)} 실렸습니다.`; }
     return { m, line, nameOnly: wasInStg && (m.why === 'move' || m.why === 'actual') };
   });
 
@@ -11776,8 +11776,8 @@ export function seqFullConfirmText(res) {
   if (!res) return '';
   const t = res.target || {};
   const pos = t.bay ? `${String(parseInt(t.bay, 10)).padStart(2, '0')}-${t.row}-${t.tier}` : '그 자리';
-  const cns = (res.seqConflict || []).map(x => String(x).slice(-4));
-  const who = cns.length > 1 ? `${cns.join(', ')} (${cns.length}대)` : (cns[0] || String(res.displaced || '').slice(-4));
+  const cns = (res.seqConflict || []).map(x => String(x));
+  const who = cns.length > 1 ? `${cns.join(', ')} (${cns.length}대)` : (cns[0] || String(res.displaced || ''));
   //  4.26-03: 전체 시퀀스가 기본이 되어 엠티 주인 칸도 묻는다 — 주인의 풀·엠티를 firebase 가 실어 보낸 대로 쓴다(없으면 종전 «풀»).
   //    값은 풀 true · 엠티 false · 모름 null — 모르는 것은 라벨·경고에 쓰지 않는다(감사 하-1).
   const fl = Array.isArray(res.seqConflictFull) && res.seqConflictFull.length === cns.length ? res.seqConflictFull : null;
@@ -12618,7 +12618,7 @@ export function xraySealCheckOf(seals) {
   const digits = list.filter((x) => !/^\d{6}$/.test(x.seal)).map((x) => ({ cn: x.cn, seal: x.seal }));
   const byCn = {};
   const put = (cn) => (byCn[cn] = byCn[cn] || { dup: [], prefix: false, digits: false, why: [] });
-  for (const d of dup) for (const cn of d.cns) { const o = put(cn); o.dup = d.cns.filter((k) => k !== cn); o.why.push(`실번호 중복 — ${d.seal} 이 ${d.cns.length}대(${o.dup.map((k) => k.slice(-4)).join('·')})`); }
+  for (const d of dup) for (const cn of d.cns) { const o = put(cn); o.dup = d.cns.filter((k) => k !== cn); o.why.push(`실번호 중복 — ${d.seal} 이 ${d.cns.length}대(${o.dup.map((k) => k).join('·')})`); }
   for (const x of prefix) { const o = put(x.cn); o.prefix = true; o.why.push(`앞 세 자리 확인 — ${x.seal} (이 배 X-RAY 실 다수는 ${major}…)`); }
   for (const x of digits) { const o = put(x.cn); o.digits = true; o.why.push(`자릿수 확인 — ${x.seal} (X-RAY 실은 6자리)`); }
   for (const cn of Object.keys(byCn)) byCn[cn].text = byCn[cn].why.join(' · ');
@@ -12768,10 +12768,10 @@ export function loadingNoPosAsk(c, mode) {
   //  ★ 4.23-01 2차: 규격·풀엠티·항구가 다른 맞교환(3.13 _assign_warn)은 앱이 자리를 정하지 않는다 — 확인하면 자리 없이 완료된다(firebase._markLoadedPos).
   const ls = loadingSlotOf(c);
   if (ls.kind === 'swapWarn') {
-    return `${String(c.cn || '').slice(-4) || '이 컨'} — 계획 칸 ${ls.plan || ''} 은 ${ls.byCn ? String(ls.byCn).slice(-4) + ' 이(가)' : '다른 컨이'} 차지했습니다.\n이 컨은 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다.\n(${ls.warn})\n\n이대로 확인하면 자리 없이 완료됩니다.\n[취소] 를 누르고 «위치 지정» 이나 «기록지 사진» 으로 실린 칸을 먼저 넣어 주세요.\n\n그래도 자리 없이 완료할까요?`;
+    return `${String(c.cn || '') || '이 컨'} — 계획 칸 ${ls.plan || ''} 은 ${ls.byCn ? String(ls.byCn) + ' 이(가)' : '다른 컨이'} 차지했습니다.\n이 컨은 규격·풀엠티·항구가 달라 앱이 자리를 정하지 않습니다.\n(${ls.warn})\n\n이대로 확인하면 자리 없이 완료됩니다.\n[취소] 를 누르고 «위치 지정» 이나 «기록지 사진» 으로 실린 칸을 먼저 넣어 주세요.\n\n그래도 자리 없이 완료할까요?`;
   }
   if (has(c.bay) || has(c.bay_actual) || has(c.bay_assign)) return '';
-  return `${String(c.cn || '').slice(-4) || '이 컨'} — 선적 자리가 없습니다.\n\n자리 없이 완료하면 베이 그림·콘앱에 나오지 않습니다.\n[취소] 를 누르고 «위치 지정» 이나 «기록지 사진» 으로 자리를 먼저 넣어 주세요.\n\n그래도 자리 없이 완료할까요?`;
+  return `${String(c.cn || '') || '이 컨'} — 선적 자리가 없습니다.\n\n자리 없이 완료하면 베이 그림·콘앱에 나오지 않습니다.\n[취소] 를 누르고 «위치 지정» 이나 «기록지 사진» 으로 자리를 먼저 넣어 주세요.\n\n그래도 자리 없이 완료할까요?`;
 }
 
 /* ★ 5.29-01 — **선적 EDI 가 오기 전 «리스트만» 선적**(OBWH·RZOR 가상 선적 EDI — autoRegApi 가 선사 리스트를 자리 없이 올린 것).

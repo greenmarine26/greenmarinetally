@@ -250,7 +250,7 @@ module.exports = async function r39({ ROOT, TMP, ok, head, fx, stub }) {
     await S.click(dlg ? [...dlg.querySelectorAll('button')][0] : null, 400);   // ✕
     const after = { n: ins().length, h: fh(), kept: S.txt(S.d.body).includes(act) };
     ok(`④-2 [뒤만 다름] → 뒤 칸에 ${act} → 적용 → «${title}» → ✕ → 두 칸으로(${after.h} — 앞은 입력칸 ${after.n}개 · 뒤는 고른 ${act.slice(-4)} 그대로 ${after.kept}) · 완료 늘음 ${S.done().length - done0.length}`,
-      !!act && /^앞쪽 \d{4} 도 왔습니까$/.test(title || '') && after.n === 1 && after.h === 'both' && after.kept && S.done().length === done0.length && !S.dialog() && !S.errs.length,
+      !!act && /^앞쪽 [A-Z]{4}\d{7} 도 왔습니까$/.test(title || '') && after.n === 1 && after.h === 'both' && after.kept && S.done().length === done0.length && !S.dialog() && !S.errs.length,
       JSON.stringify({ act, title, after }));
     S.close();
   }

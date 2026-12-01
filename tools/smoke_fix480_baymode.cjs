@@ -260,9 +260,9 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const press = async (cn) => { H.notices.length = 0; const c = await H.until(() => H.cell(cn), 3000); await H.click(c, 1300); return { cards: H.cards(), notices: H.notices.slice(), prompt: /해치커버를 열어야 합니다/.test(H.d.body.textContent) }; };
     const deckCard = (r) => r.cards.length >= 1 && r.cards.every((x) => parseInt(String(x.pos).split('-')[2], 10) >= 80);
     const r1 = await press(H10);
-    ok(`F1 데크가 남은 해치에서 10번 홀드 컨을 누르면 막힌다 — 알림 «${r1.notices[0] || ''}» · 카드는 데크 ${r1.cards.map((x) => x.pos).join()}`, r1.notices.length === 1 && /데크 16대가 남아 홀드 컨\(1384\)은 아직 못 내립니다/.test(r1.notices[0]) && deckCard(r1), JSON.stringify(r1));
+    ok(`F1 데크가 남은 해치에서 10번 홀드 컨을 누르면 막힌다 — 알림 «${r1.notices[0] || ''}» · 카드는 데크 ${r1.cards.map((x) => x.pos).join()}`, r1.notices.length === 1 && /데크 16대가 남아 홀드 컨\(LYGU4031384\)은 아직 못 내립니다/.test(r1.notices[0]) && deckCard(r1), JSON.stringify(r1));
     const r2 = await press(H11);
-    ok(`F2 이어서 11번 홀드 20피트를 눌러도 똑같이 막힌다(종전엔 통과) — 알림 «${r2.notices[0] || ''}» · 카드는 데크 ${r2.cards.map((x) => x.pos).join()}`, r2.notices.length === 1 && /해치 데크 16대가 남아 홀드 컨\(5367\)은 아직 못 내립니다/.test(r2.notices[0]) && deckCard(r2) && !r2.prompt, JSON.stringify(r2));
+    ok(`F2 이어서 11번 홀드 20피트를 눌러도 똑같이 막힌다(종전엔 통과) — 알림 «${r2.notices[0] || ''}» · 카드는 데크 ${r2.cards.map((x) => x.pos).join()}`, r2.notices.length === 1 && /해치 데크 16대가 남아 홀드 컨\(SPSU2025367\)은 아직 못 내립니다/.test(r2.notices[0]) && deckCard(r2) && !r2.prompt, JSON.stringify(r2));
     const r3 = await press(H10);
     ok('F3 다시 10번 홀드를 눌러도 같은 결과(앞뒤가 맞는다)', r3.notices.length === 1 && /이 장 데크 16대/.test(r3.notices[0]) && deckCard(r3), JSON.stringify(r3));
     //  데크를 모두 내린다(완료 기록 — 스텁 메모리). 이제 11번 홀드는 통과해야 한다.

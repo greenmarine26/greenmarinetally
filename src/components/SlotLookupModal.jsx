@@ -7,7 +7,7 @@ import { effectivePos, getEquipNumber, canCompleteContainer, isoToLabel, fmtPos 
 import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbReassignContainerPosition } from '../firebase.js';
-import { speakDone } from '../voice.js';
+import { speakDoneMany } from '../voice.js';
 import { getBayPairs } from '../twin.js';
 import PositionEditModal from './PositionEditModal.jsx';
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
@@ -39,7 +39,7 @@ export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = nu
               <span className="text-sm font-black text-cyan-200">📍 {posTxt || '이 칸'}</span>
               <button onClick={close} className="ml-auto px-2 py-0.5 rounded text-xs font-black bg-ink-800 text-dim-200">닫기</button>
             </div>
-            <div className="text-2xs text-dim-300 mb-2">계획 컨 {String(base.cn).slice(-4)} 대신 실제로 온 컨을 끝자리로 찾아 고르세요. 고르면 이 칸에 싣는 확인 창으로 갑니다.</div>
+            <div className="text-2xs text-dim-300 mb-2">계획 컨 {String(base.cn)} 대신 실제로 온 컨을 끝자리로 찾아 고르세요. 고르면 이 칸에 싣는 확인 창으로 갑니다.</div>
             <input autoFocus inputMode="numeric" value={q} onChange={(e) => setQ(e.target.value)} placeholder="컨번호 끝자리 (3자리부터)"
               className="w-full px-3 py-2 rounded bg-ink-800 border border-line text-sm mono text-white mb-2" />
             {q.replace(/[^A-Za-z0-9]/g, '').length < 3 ? <div className="text-xs text-dim-300">끝 3자리 이상을 치면 맞는 컨이 나옵니다.</div>
@@ -83,11 +83,11 @@ export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = nu
         onSavePartner={async (cn, b2, r2, t2, opts) => fbReassignContainerPosition(voyageKey, mode, cn, b2, r2, t2, inspector, { actualWork: true, ...(opts || {}) })}
         onCompleteBoth={async (cns) => {
           const bad = cns.map((cn) => allContainers.find((x) => x && x.cn === cn)).filter((o) => o && !canCompleteContainer(o, mode, records, shiftCns));
-          if (bad.length) { alert(`평택 작업 대상이 아닙니다 — 통과화물 ${bad.map((o) => o.cn?.slice(-4)).join(', ')}은 확인할 수 없습니다.`); return; }
+          if (bad.length) { alert(`평택 작업 대상이 아닙니다 — 통과화물 ${bad.map((o) => o.cn).join(', ')}은 확인할 수 없습니다.`); return; }
           if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */
           if (!getEquipNumber()) { alert(equipGateText()); return; }
           if (cns.length > 1) await fbCompleteContainersAtomic(voyageKey, mode, cns, inspector, getEquipNumber()); else for (const cn of cns) await fbCompleteContainer(voyageKey, mode, cn, inspector, 'normal', '', getEquipNumber());   // 4.86-02: 여러 대는 한 번의 묶음 쓰기로(둘 다 되거나 둘 다 안 되거나 · 호기 물음도 한 번) — 한 대씩 쓰면 둘째가 실패할 때 트윈 한 대만 완료된다
-          cns.forEach((cn2, i) => setTimeout(() => speakDone({ cn: cn2 }), i * 900));
+          speakDoneMany(cns);   // 5.34: 한 번에 이어 부른다
           setQ(''); setPicked(null); onDone?.(); onClose?.();
         }}
       />

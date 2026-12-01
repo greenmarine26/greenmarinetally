@@ -63,7 +63,7 @@ export function resolveSpokenSeal(alts, pool, used, cn) {
     const x = expandSeal(t, pool);
     if (x.seal) {
       const who = used && used[x.seal];
-      if (who && who !== cn) { firstFail = firstFail || { seal: null, tail: t, choices: [], why: `${x.seal.slice(-3)} 실은 이미 ${who.slice(-4)} 에 붙어 있어요` }; continue; }
+      if (who && who !== cn) { firstFail = firstFail || { seal: null, tail: t, choices: [], why: `${x.seal.slice(-3)} 실은 이미 ${who} 에 붙어 있어요` }; continue; }
       return { seal: x.seal, tail: t, choices: [], why: '' };
     }
     if (x.choices.length > 1) {

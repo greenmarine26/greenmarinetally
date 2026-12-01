@@ -463,7 +463,7 @@ function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyage
     } else {
       // V8.09-06: XRAY 대상은 XRAY 실번호(seal) 입력 전까지 양하확인 차단.
       if (mode === 'discharge' && isXray && !String(xraySeal?.seal || '').trim()) {
-        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn?.slice(-4)}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
+        alert(`XRAY 실번호를 먼저 입력하세요.\n${c.cn}은 XRAY 대상으로 실번호 입력 전까지 양하확인할 수 없습니다.`);
         return;
       }
       // TallyOne 1.55: 마지막 인자는 **갱(호기)**. 검수사 원문 — *"장비를 바꿔서 해야 하는데
@@ -566,7 +566,7 @@ function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyage
               {dupPartners.length > 0 && (
                 <span className="bg-rose-700/90 text-rose-50 bdg font-black"
                   title={`이 실번호가 다른 컨테이너에도 들어 있습니다 — ${dupPartners.join(' / ')}. 양쪽 모두 실물 확인.`}>
-                  🔒 실번호 중복 {dupPartners.map(x => (x || '').slice(-4)).join('·')}
+                  🔒 실번호 중복 {dupPartners.map(x => (x || '')).join('·')}
                 </span>
               )}
               {sealConflict && (

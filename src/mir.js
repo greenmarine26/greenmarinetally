@@ -1064,7 +1064,7 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
   if (K.fr) warn.push(`FR 사진 ${K.fr}대`);
   if (K.xr) warn.push(`XRAY 실 달기 ${K.xr}대`);
   if ((K.rf20 + K.rf40) && !opts.rfSkip) warn.push(`리퍼 온도 체크 ${K.rf20 + K.rf40}대`);
-  if (SP.length) warn.push(`예상 실오류 ${SP.length}건(${SP.slice(0, 3).map((x) => `${x.cn.slice(-4)} 「${x.seal}」`).join(', ')}${SP.length > 3 ? ' 등' : ''} — 실물 확인)`);   // 4.39-02 검수사 2026-10-20 «실오류 하나 있었는데 왜 안알려줬어?»   // 감사 B2 — 온도 세부(기준 없음·실물 미확인)는 두 앱 행의 온도 칸이 달라 여기서 세지 않는다(«리퍼» 조회·브리핑이 말한다)
+  if (SP.length) warn.push(`예상 실오류 ${SP.length}건(${SP.slice(0, 3).map((x) => `${x.cn} 「${x.seal}」`).join(', ')}${SP.length > 3 ? ' 등' : ''} — 실물 확인)`);   // 4.39-02 검수사 2026-10-20 «실오류 하나 있었는데 왜 안알려줬어?»   // 감사 B2 — 온도 세부(기준 없음·실물 미확인)는 두 앱 행의 온도 칸이 달라 여기서 세지 않는다(«리퍼» 조회·브리핑이 말한다)
   if (noList.length) warn.push(`${noList.join('·')} 리스트 받기`);
   if (K.dg) warn.push(`위험물 ${K.dg}대 별도 취급`);
   if (warn.length) L.push(`· 주의 — ${warn.join(' · ')}`);
@@ -2028,7 +2028,7 @@ export function mirSee(q, ctx) {
   lines.push(sayCard(queue[0], wish ? null : (goneHere != null ? goneHere + 1 : done + 1), info.pier || ''));
   //  다음 둘까지만 미리 알려 준다 — 갑판에서는 귀로 듣는다. 길면 안 들린다.
   const nBase = wish ? 1 : (goneHere != null ? goneHere + 1 : done + 1);
-  const peek = queue.slice(1, 3).map((c, i) => `  ${nBase + 1 + i}. ${l4(c.main)} ${eyePosOf(c.main)}${c.twin ? ` + ${l4(c.twin)} (트윈)` : ''}`);
+  const peek = queue.slice(1, 3).map((c, i) => `  ${nBase + 1 + i}. ${c.main.cn || l4(c.main)} ${eyePosOf(c.main)}${c.twin ? ` + ${c.twin.cn || l4(c.twin)} (트윈)` : ''}`);
   if (peek.length) lines.push('다음 예정\n' + peek.join('\n'));
   return lines.filter(Boolean).join('\n');
 }
@@ -3243,7 +3243,7 @@ function _answerOneRawCore(query, ctx) {
       for (const r of real) { const k = r.x.voyageKey || '?'; if (!byShip.has(k)) byShip.set(k, []); byShip.get(k).push(r); }
       const L = [real.length ? `⚠ 실오류 ${real.length}건 — ${byShip.size}척` : '실오류로 확정된 컨은 없습니다.'];
       for (const [k, arr] of byShip) { L.push(`【${k}】 ${arr.length}건`); arr.slice(0, 10).forEach(({ x }) => L.push(`  ${x.cn} — 신고 ${sealCheckOf(x).from} → 실물 ${sealCheckOf(x).actual || x.sl}`)); if (arr.length > 10) L.push(`  … 외 ${arr.length - 10}건`); }
-      if (soft.length) L.push(`🔎 리스트 실이 서로 다른 컨 ${soft.length}대(${soft.slice(0, 3).map((r) => String(r.x.cn).slice(-4)).join('·')}${soft.length > 3 ? ' 등' : ''}) — 실 패턴이 달라 보이니 유의하세요 · 실물 확인`);
+      if (soft.length) L.push(`🔎 리스트 실이 서로 다른 컨 ${soft.length}대(${soft.slice(0, 3).map((r) => String(r.x.cn)).join('·')}${soft.length > 3 ? ' 등' : ''}) — 실 패턴이 달라 보이니 유의하세요 · 실물 확인`);
       return L.join('\n');
     } catch (e) { console.warn('[미르] 홈 실오류 현황 답 실패 — 다음 갈래로 갑니다:', e); }
   }
@@ -5265,7 +5265,7 @@ function _ydPctc(kind, y, age, o, now) {
   if (kind === 'trend') return `${base} ${trend}`;
   if (kind === 'block') {
     if (!rts.length && !owned.length) return `${base} ${y.partialWork ? '장비·잠금 표는 이번에 못 읽었어요.' : '지금 야드 장비가 붙은 블록은 안 보여요.'}${locked.length ? ` 반출 막힌 블록 ${locked.length}곳(${locked.join(' ')}).` : ''}`;   // 재감사 4
-    const L = work.map((w) => `${w.blk} ${w.rt || ''}${w.cn ? ' ' + w.cn.slice(-4) : ''}${w.at ? ' ' + w.at : ''}`.replace(/\s+/g, ' ').trim());
+    const L = work.map((w) => `${w.blk} ${w.rt || ''}${w.cn ? ' ' + w.cn : ''}${w.at ? ' ' + w.at : ''}`.replace(/\s+/g, ' ').trim());
     return `${base} 야드 장비가 붙은 블록: ${L.join(', ')}.${locked.length ? ` 반출 막힌 블록 ${locked.length}곳(${locked.join(' ')}).` : ''}`;
   }
   //  why — 느린 이유 설명(검수사 '왜'): 등급·대기 물량·잠긴 블록 수·장비 중 우리 몫·마지막 우리 컨·추이·대처.
@@ -5955,7 +5955,7 @@ export function fieldSplitAnswer(q0, cs, H) {
       const L = [`📍 ${lab} — 이번 항차 컨 ${rows.length}대`];
       for (const m of ['discharge', 'loading']) {
         const r = rows.filter((x) => (m === 'loading') === (x._mode === 'loading')).sort((a1, b1) => Number(a1.tier) - Number(b1.tier));
-        if (r.length) L.push(`${m === 'loading' ? '선적' : '양하'} ${r.length}대 — ` + r.map((x) => `${S(x.cn).slice(-4)} @ ${String(x.bay).padStart(2, '0')}-${String(x.row).padStart(2, '0')}-${String(x.tier).padStart(2, '0')}`).join(' · '));
+        if (r.length) L.push(`${m === 'loading' ? '선적' : '양하'} ${r.length}대 — ` + r.map((x) => `${S(x.cn)} @ ${String(x.bay).padStart(2, '0')}-${String(x.row).padStart(2, '0')}-${String(x.tier).padStart(2, '0')}`).join(' · '));
       }
       return { id: 'bayRow', a: L.join('\n') };
     }
@@ -6091,7 +6091,7 @@ export function fieldSplitAnswer(q0, cs, H) {
     if (!rows.length) return { id: 'dgClass', a: '📭 위험물(DG) 0대 — 이 항차 평택분에 위험물이 없어요(EDI·리스트 기준).' };
     const g = {};
     rows.forEach((c) => { const k = S(c.dgc || c.imdg || '').split(/[,\s/]+/)[0] || '미상'; g[k] = g[k] || []; g[k].push(c); });
-    return { id: 'dgClass', a: `⚠ 위험물 ${rows.length}대 — 클래스별\n` + Object.keys(g).sort().map((k) => `  클래스 ${k}: ${g[k].length}대 — ` + g[k].slice(0, 8).map((c) => `${S(c.cn).slice(-4)}(${c._mode === 'loading' ? '선적' : '양하'} ${[c.bay, c.row, c.tier].filter(Boolean).join('-')}${c.un ? ' UN' + c.un : ''})`).join(' · ')).join('\n') };
+    return { id: 'dgClass', a: `⚠ 위험물 ${rows.length}대 — 클래스별\n` + Object.keys(g).sort().map((k) => `  클래스 ${k}: ${g[k].length}대 — ` + g[k].slice(0, 8).map((c) => `${S(c.cn)}(${c._mode === 'loading' ? '선적' : '양하'} ${[c.bay, c.row, c.tier].filter(Boolean).join('-')}${c.un ? ' UN' + c.un : ''})`).join(' · ')).join('\n') };
   }
   //  ⑪ 리퍼 온도 조건 — «영하 20도 이하만» · «온도 미기재된 컨»
   if (/리퍼|냉동/.test(qm)) {

@@ -20,7 +20,7 @@ import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LAB
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
-import { speak, spellKo } from '../voice.js';
+import { speak, spellKo, cnSpoken, twinSpoken } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
@@ -243,13 +243,13 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  4.26 (재감사 하-B): 실번호 칸이 엠티실을 보여 주며 열렸는데(sl 비어 있음) 고치지 않고 [저장] 하면 쓰지 않고 닫는다 — 안 그러면 sl·이력이 생겨, 뒤에 엠티실 리스트가 고쳐 들어와도 검수리스트가 옛 값을 읽는다.
     if (!String(c.sl || '').trim() && sealVal.trim() && sealVal.trim() === inspectionSealOf(c)) { setEditSealCn(null); setSealVal(''); return; }
     const dup = dupSealOwner(sealVal, c.cn, 'normal');
-    if (dup) { alert(`실번호 중복입니다.\n${sealVal.trim()} 은(는) 이미 ${dup.slice(-4)} 컨에 입력돼 있습니다.\n(실 부족이면 0000으로 입력하세요.)`); return; }
+    if (dup) { alert(`실번호 중복입니다.\n${sealVal.trim()} 은(는) 이미 ${dup} 컨에 입력돼 있습니다.\n(실 부족이면 0000으로 입력하세요.)`); return; }
     await fbUpdateRecordSeal(voyageKey, mode, c.cn, sealVal.trim(), inspector);
     setEditSealCn(null); setSealVal('');
   };
   const saveXSeal = async (c) => {
     const dup = dupSealOwner(xVal, c.cn, 'xray');
-    if (dup) { alert(`XRAY 실번호 중복입니다.\n${xVal.trim()} 은(는) 이미 ${dup.slice(-4)} 컨에 입력돼 있습니다.\n(실 부족이면 0000으로 입력하세요.)`); return; }
+    if (dup) { alert(`XRAY 실번호 중복입니다.\n${xVal.trim()} 은(는) 이미 ${dup} 컨에 입력돼 있습니다.\n(실 부족이면 0000으로 입력하세요.)`); return; }
     await fbSetXraySeal(voyageKey, c.cn, xVal.trim(), xEVal.trim(), inspector);
     setEditXCn(null); setXVal(''); setXEVal('');
   };
@@ -260,7 +260,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const needXray = (cn, listTxt = '') => {
     const src = allContainers.find(x => x.cn === cn && x._mode === mode) || {};
     setEditXCn(cn); setXVal(src._xraySeal?.seal || ''); setXEVal(src._xraySeal?.eseal || '');
-    alert(`XRAY 실번호를 먼저 입력하세요.\n${listTxt || String(cn || '').slice(-4)}은 XRAY 대상입니다 — 열린 칸에 넣고 [XRAY 저장] 뒤 다시 누르세요.`);
+    alert(`XRAY 실번호를 먼저 입력하세요.\n${listTxt || String(cn || '')}은 XRAY 대상입니다 — 열린 칸에 넣고 [XRAY 저장] 뒤 다시 누르세요.`);
   };
 
   //  ★ 3.47 — **규격이 자료마다 다른 컨은 여기서 실물을 보고 확정한다.**
@@ -278,7 +278,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     setBusy(true);
     try {
       await fbPickIso(voyageKey, mode, c.cn, src.k, src.iso, src.label, inspector);   // 원문이 아니라 **정규화한 ISO**
-      try { speak(`${c.cn.slice(-4)} 규격 ${src.spec} 확정했습니다.`, { conversational: true }); } catch { /* 소리 꺼짐 */ }
+      try { speak(`${c.cn} 규격 ${src.spec} 확정했습니다.`, { conversational: true }); } catch { /* 소리 꺼짐 */ }
     } catch (e) {
       //  §4-3 조용히 실패하지 않는다 — 안 저장됐는데 단추만 다시 켜지면 확정한 줄 안다.
       alert(`규격 확정을 저장하지 못했습니다. 다시 눌러 주세요.\n(${(e && e.message) || e})`);
@@ -856,7 +856,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (card?.main && xraySealMissing(card.main)) miss.push(card.main);
     if (card?.twin && xraySealMissing(card.twin)) miss.push(card.twin);
     if (miss.length) {
-      needXray(miss[0].cn, miss.map((x) => x.l4 || x.cn?.slice(-4)).join(', '));   // 4.25-02: 경고만이 아니라 첫 컨의 입력칸을 연다
+      needXray(miss[0].cn, miss.map((x) => x.cn).join(', '));   // 4.25-02: 경고만이 아니라 첫 컨의 입력칸을 연다
       return true;
     }
     return false;
@@ -1028,7 +1028,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const confirmIfDone = async (c) => !c?._comp || await ask({
     title: '이미 완료로 기록된 컨',
     danger: true,
-    message: `${c.cn?.slice(-4)}는 이미 선적확인으로 기록된 컨입니다.\n실물이 지금 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다.\n이 자리로 옮기고 진행할까요? (완료 기록은 유지)`,
+    message: `${c.cn}는 이미 선적확인으로 기록된 컨입니다.\n실물이 지금 눈앞에 있다면 앞선 기록이 오선적일 수 있습니다.\n이 자리로 옮기고 진행할까요? (완료 기록은 유지)`,
     confirmLabel: '진행', cancelLabel: '취소',
   });
   const fixMatches = useMemo(() => matchFor(fixQuery, [fixPickBack?.cn, card?.main?.cn]), [fixQuery, remaining, card, fixPickBack]);
@@ -1202,11 +1202,11 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const tg = bayModeTargetOf(remaining, heldSet, p.cn, groupCenterOf, mode);
     const _kr = mode === 'loading' ? '선적' : '양하';
     if (tg.state !== 'ok') {
-      note(tg.state === 'held' ? `${String(p.cn).slice(-4)} 는 보류 중입니다 — 보류 목록에서 해제하면 카드로 올라옵니다.` : tg.state === 'under' ? `${String(p.cn).slice(-4)} 는 위에 보류한 ${String(tg.by).slice(-4)} 가 얹혀 있어 못 내립니다 — 그 컨의 보류를 풀거나 먼저 내리세요.` : `${String(p.cn).slice(-4)} 는 남은 ${_kr} 컨이 아닙니다(이미 완료됐거나 평택 ${_kr}분이 아님).`);
+      note(tg.state === 'held' ? `${String(p.cn)} 는 보류 중입니다 — 보류 목록에서 해제하면 카드로 올라옵니다.` : tg.state === 'under' ? `${String(p.cn)} 는 위에 보류한 ${String(tg.by)} 가 얹혀 있어 못 내립니다 — 그 컨의 보류를 풀거나 먼저 내리세요.` : `${String(p.cn)} 는 남은 ${_kr} 컨이 아닙니다(이미 완료됐거나 평택 ${_kr}분이 아님).`);
       return finish();
     }
     const hostOwn = groups.find((x) => x.center === tg.center);
-    if (!hostOwn) { note(`${String(p.cn).slice(-4)} 가 든 장을 찾지 못했습니다 — 장 칩에서 직접 고르세요.`); return finish(); }
+    if (!hostOwn) { note(`${String(p.cn)} 가 든 장을 찾지 못했습니다 — 장 칩에서 직접 고르세요.`); return finish(); }
     //  4.80-02 — 홀드 컨은 «같은 해치»의 데크가 다 내려간 뒤에만(짝 없는 홀수 베이는 사이 짝수 베이와 다른 장이라 장 단위로만 보면 한 번은 되고 한 번은 막혔다).
     //    막히면 데크가 남은 장(자기 장에 데크가 있으면 자기 장, 아니면 이웃 장)의 데크로 안내한다. 통과는 종전처럼 누른 컨의 장·단.
     const gate = (mode === 'discharge' && tg.tier === 'hold') ? holdDeckGateOf(tg.center) : null;   // 5.30 — 데크 먼저 막기는 양하만(선적 자동 가이드와 같다)
@@ -1222,7 +1222,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const deckBlock = !!gate;
     const want = deckBlock ? 'deck' : tg.tier;
     if (selectedTier !== want) { if (++st.tries > 30) { note('단을 옮기지 못했습니다 — 단 단추에서 직접 고르세요.'); return finish(); } setSelectedTier(want); return again(); }
-    if (deckBlock) { note(`${gate.own ? '이 장' : '이 해치'} 데크 ${gate.n}대가 남아 홀드 컨(${String(p.cn).slice(-4)})은 아직 못 내립니다 — 데크를 먼저 내리세요. 데크 컨이 못 내리는 컨이면 ⏸ 보류.`); return finish(); }
+    if (deckBlock) { note(`${gate.own ? '이 장' : '이 해치'} 데크 ${gate.n}대가 남아 홀드 컨(${String(p.cn)})은 아직 못 내립니다 — 데크를 먼저 내리세요. 데크 컨이 못 내리는 컨이면 ⏸ 보류.`); return finish(); }
     const arr = [String(p.cn).toUpperCase()];
     //  ★ 5.32-05 — **싱글모드(«N번 베이 먼저»)에서는 베이 그림에서 컨을 눌러도 싱글을 풀지 않는다.** 종전에는 누를 때마다 «베이 먼저» 를 풀어서 남은 짝이 다시 트윈 카드로 묶였다.
     //    검수사 2026-12-01 09:10 «싱글작업 뒷베이 먼저를 지정하고 작업하다가 케빈의 양하습성때문에 순서를 바꿔서 다른컨을 선택하니 자꾸 트윈모드가 활성화 되어 몇번을 되풀이» ·
@@ -1536,8 +1536,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const key = card.main.cn + (card.twin?.cn || '');
     if (lastSpokenRef.current === key) return;
     lastSpokenRef.current = key;
-    const parts = [`다음, ${spellKo(card.main.l4 || card.main.cn.slice(-4))}`];
-    if (card.twin) parts.push(`트윈 ${spellKo(card.twin.l4 || card.twin.cn.slice(-4))}`);
+    //  5.34 — 전체를 부른다. 트윈은 «앞 … 뒤 …» 둘 다 알파벳·세 자리·네 자리(검수사 2026-12-01).
+    const parts = [card.twin ? `다음, ${twinSpoken(card.main.cn, card.twin.cn)}` : `다음, ${cnSpoken(card.main.cn)}`];   // «트윈» 이라는 말은 하지 않는다 — 두 대를 부르면 트윈인 줄 안다(검수사 14:13)
     if (card.main._xray || card.twin?._xray) parts.push('엑스레이');
     speak(parts.join(', '));
   }, [card, voiceOn, choicePrompt]);
@@ -1563,7 +1563,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (!res || res.ok === false) {
       //  4.26-02(감사 하-3): failMsg 알림(엇갈림 남은 컨 — 앞 컨은 이미 선적확인)은 닫을 때까지 기다린다 — 곧바로 이어지는 «순서가 3번 연속» 물음이 같은 창을 덮어 못 보았다.
       if (failMsg) { await new Promise((r) => askConfirm({ title: '자리를 넣지 못했습니다', message: failMsg, confirmLabel: '확인', cancelLabel: '닫기', onConfirm: r, onCancel: r, onClose: r })); return null; }
-      notify('자리를 넣지 못했습니다', `${String(cn).slice(-4)} — 신호를 확인하고 다시 해 주세요.\n선적확인은 찍지 않았습니다.`);
+      notify('자리를 넣지 못했습니다', `${String(cn)} — 신호를 확인하고 다시 해 주세요.\n선적확인은 찍지 않았습니다.`);
       return null;
     }
     return res;
@@ -1629,7 +1629,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     // 1.53: 여기 confirm() 이 실제로 두 번 앱을 얼렸다(실측 2026-08-12). 앱 안 모달로 묻는다.
     const ok = await ask({
       title: '앞뒤 맞교환',
-      message: `앞뒤 위치를 맞바꿉니다.\n앞 ${a.cn.slice(-4)} ↔ 뒤 ${b.cn.slice(-4)}\n(자리만 교환, 완료 처리는 안 됨)`,
+      message: `앞뒤 위치를 맞바꿉니다.\n앞 ${a.cn} ↔ 뒤 ${b.cn}\n(자리만 교환, 완료 처리는 안 됨)`,
       confirmLabel: '맞바꾼다', cancelLabel: '취소',
     });
     if (!ok) return;
@@ -1657,9 +1657,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         { swapWith: b.cn, actualWork: true });
       // 조용히 실패하지 않는다 — 안 바뀐 것을 모르면 그림에서 한 칸에 두 대가 된다.
       if (!r || r.ok === false) {
-        notify('맞바꾸지 못했습니다', `앞 ${a.cn.slice(-4)} ↔ 뒤 ${b.cn.slice(-4)}\n신호를 확인하고 다시 눌러 주세요.`);
+        notify('맞바꾸지 못했습니다', `앞 ${a.cn} ↔ 뒤 ${b.cn}\n신호를 확인하고 다시 눌러 주세요.`);
       } else if (r.displaced !== b.cn) {
-        notify('앞 컨만 옮겼습니다', `뒤 ${b.cn.slice(-4)}는 그 자리 주인이 아니어서 옮기지 않았습니다.\n두 컨의 위치를 확인하세요.`);
+        notify('앞 컨만 옮겼습니다', `뒤 ${b.cn}는 그 자리 주인이 아니어서 옮기지 않았습니다.\n두 컨의 위치를 확인하세요.`);
       } else {
         speak('앞뒤 위치를 맞바꿨습니다');
       }
@@ -1730,12 +1730,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (awayOkRef.current.key !== _awayKey) awayOkRef.current = { key: _awayKey, n: 0 };
     const _podKnown = !!String(c.pod || '').trim() && !!String(slotC.pod || '').trim();   // 감사 중 — 양하항이 둘 다 비어 «같다»가 된 컨은 종전대로 매번 묻는다
     if (samePod && _podKnown && awayOkRef.current.n >= 2) {
-      try { alert(`${c.cn.slice(-4)} — ${away}. 지금 자리 ${slotPos} 에 넣습니다`); } catch { /* 알림 없이 진행 */ }   // alert 는 toast.js 가 가로채 막지 않는 알림으로 나간다
+      try { alert(`${c.cn} — ${away}. 지금 자리 ${slotPos} 에 넣습니다`); } catch { /* 알림 없이 진행 */ }   // alert 는 toast.js 가 가로채 막지 않는 알림으로 나간다
       return true;
     }
     const _ok = await ask({
       title: '이 자리 화물이 아닙니다',
-      message: `${c.cn.slice(-4)} 는 ${away}.\n지금 자리는 ${slotPos} 입니다.\n\n${guide}`,
+      message: `${c.cn} 는 ${away}.\n지금 자리는 ${slotPos} 입니다.\n\n${guide}`,
       confirmLabel: '그래도 넣는다', cancelLabel: '취소',
     });
     if (_ok && samePod && _podKnown && awayOkRef.current.key === _awayKey) awayOkRef.current.n += 1;
@@ -1809,7 +1809,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  선적 엇갈림 — 고른 컨(카드의 다른 쪽 컨)이 이 칸에 실렸으니 남은 이 칸 계획 컨은 비워진 저쪽 칸으로 옮겨 둔다(회색 [도 확인] 길과 같은 두 번째 재배정, 완료는 안 함).
     //    안 옮기면 계획 칸을 내줘 «자리 없음» 으로 가 «다음 카드에 남습니다» 를 못 지켰다(재감사 하 — 엠티 1037 · 풀 9509). 못 옮기면 종전대로 🅿 배치 목록에 남는다.
     if (mode === 'loading' && tangled && rest && mate.bay && mate.row && mate.tier) {
-      try { await reassignAsk(rest.cn, mate.bay, mate.row, mate.tier, undefined, `${String(rest.cn).slice(-4)} 를 비워진 칸(${parseInt(mate.bay, 10)}-${mate.row}-${mate.tier})으로 옮기지 못했습니다 — 🅿 자리 없음 목록에 남습니다.\n고른 ${String(pick.cn).slice(-4)} 는 이미 선적확인됐습니다.`); } catch (e) { console.warn('[4.25-02] 엇갈림 남은 컨 옮기기 실패 — 자리 없음 목록에 남는다', e); }
+      try { await reassignAsk(rest.cn, mate.bay, mate.row, mate.tier, undefined, `${String(rest.cn)} 를 비워진 칸(${parseInt(mate.bay, 10)}-${mate.row}-${mate.tier})으로 옮기지 못했습니다 — 🅿 자리 없음 목록에 남습니다.\n고른 ${String(pick.cn)} 는 이미 선적확인됐습니다.`); } catch (e) { console.warn('[4.25-02] 엇갈림 남은 컨 옮기기 실패 — 자리 없음 목록에 남는다', e); }
     }
     afterFix();
     if (rest && rest.cn && rest.cn !== pick.cn) setResumeCns([rest.cn]);
@@ -1833,7 +1833,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       //  엇갈림 — 카드의 다른 쪽 컨을 이 칸에 골랐다(앞뒤가 바뀌어 옴). 그때 «같이 왔는지» 물을 컨은 카드에 남은 다른 한 대다(감사·2차 시뮬 — «3791 도 왔습니까 … 3791 은 다음 카드에 남습니다» 자기모순).
       const tangled = pick.cn === card.main.cn || pick.cn === card.twin.cn;
       const other = tangled ? [card.main, card.twin].find((x) => x.cn !== pick.cn) : (!pf ? card.main : card.twin);
-      const o4 = String(other.cn || '').slice(-4), p4 = String(pick.cn || '').slice(-4);
+      const o4 = String(other.cn || ''), p4 = String(pick.cn || '');
       const how = await askPick({
         title: tangled ? `${o4} 도 왔습니까` : `${sideName}쪽 ${o4} 도 왔습니까`,
         message: tangled
@@ -1850,7 +1850,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  ★ 4.23-01 2차: 고치지 않은 쪽이 규격·풀엠티·항구가 다른 맞교환이면 «예측대로» 완료하지 않는다 — 그 칸은 앱이 정하지 않는다(큰 확인 단추와 같은 기준 · 위치 지정으로).
     if (mode === 'loading') {
       const _keepW = [!pf && card.main, !pb && card.twin].filter(Boolean).find((x) => loadingSlotOf(x).kind === 'swapWarn');
-      if (_keepW) { notify('실린 칸을 먼저 지정하세요', `${_keepW.cn.slice(-4)} 는 규격·풀엠티·항구가 다른 맞교환이라 앱이 자리를 정하지 않습니다.\n그쪽도 실제 온 컨을 고르거나, [📍 실린 칸 지정] 으로 실린 칸을 먼저 넣어 주세요.`); return; }
+      if (_keepW) { notify('실린 칸을 먼저 지정하세요', `${_keepW.cn} 는 규격·풀엠티·항구가 다른 맞교환이라 앱이 자리를 정하지 않습니다.\n그쪽도 실제 온 컨을 고르거나, [📍 실린 칸 지정] 으로 실린 칸을 먼저 넣어 주세요.`); return; }
     }
     //  4.25-02 (2차 시뮬 재검 하): 둘 다 확인하는 길에도 카드 밖 컨이면 단독 수정·한 대만과 같은 «이 자리 화물이 아닙니다» 를 먼저 묻는다(종전부터 없던 안내 — CNSHD 컨이 CNTAO 칸에 경고 없이 실렸다).
     const _cardCn = new Set([card.main.cn, card.twin.cn]);
@@ -1862,7 +1862,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const frontMiss = pf ? xrayMissingByCn(frontCn) : xraySealMissing(card.main);
     const backMiss = pb ? xrayMissingByCn(backCn) : xraySealMissing(card.twin);
     if (frontMiss || backMiss) {
-      const miss = [frontMiss && frontCn?.slice(-4), backMiss && backCn?.slice(-4)].filter(Boolean);
+      const miss = [frontMiss && frontCn, backMiss && backCn].filter(Boolean);
       needXray(frontMiss ? frontCn : backCn, miss.join(', '));   // 4.25-02: 경고만이 아니라 첫 컨의 입력칸을 연다
       return;
     }
@@ -1878,7 +1878,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         //   (자리는 안 들어갔는데 완료만 찍히는 것이 가장 나쁘다 — 그림과 기록이 갈린다).
         if (pf && !(await reassignAsk(pf.cn, card.main.bay, card.main.row, card.main.tier))) { setBusy(false); return; }
         //  4.26-03(감사 하-2): 앞 컨을 이미 넣었으면 뒤 컨 물음 취소·실패를 말없이 넘기지 않는다(전체 시퀀스가 기본이 되어 답 없는 항차에서도 뜬다).
-        const _half = pf ? `앞 컨 ${pf.cn.slice(-4)} 은(는) ${parseInt(card.main.bay, 10)}-${card.main.row}-${card.main.tier} 에 넣었습니다.\n뒤 컨 ${pb ? pb.cn.slice(-4) : ''} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.` : '';
+        const _half = pf ? `앞 컨 ${pf.cn} 은(는) ${parseInt(card.main.bay, 10)}-${card.main.row}-${card.main.tier} 에 넣었습니다.\n뒤 컨 ${pb ? pb.cn : ''} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.` : '';
         if (pb && !(await reassignAsk(pb.cn, card.twin.bay, card.twin.row, card.twin.tier, undefined, _half, _half))) { setBusy(false); return; }
       }
       await fbCompleteContainersAtomic(voyageKey, mode,
@@ -2234,7 +2234,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       {(() => {
         const ls = mode === 'loading' ? loadingSlotOf(c) : null;
         if (!ls || !ls.plan || (ls.kind !== 'swap' && ls.kind !== 'swapWarn')) return null;
-        const who = ls.byCn ? String(ls.byCn).slice(-4) : '';
+        const who = ls.byCn ? String(ls.byCn) : '';
         return ls.kind === 'swap' ? (
           <div className="text-2xs font-bold mb-1 text-sky-300">
             🔄 맞교환 자리 — 계획 칸({ls.plan}){who ? `에 ${who} 이(가) 실렸습니다` : '은 다른 컨이 차지했습니다'}
@@ -2396,8 +2396,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     <div className="bg-ink-900 border border-orange-700 rounded-xl p-2 space-y-1.5" data-gw-pospick="1">
       <div className="text-xs font-black text-orange-300">📍 어느 컨의 자리가 틀렸습니까? — 고르면 위치 수정 창(베이 → 칸)이 열리고, 칸을 고르면 그 자리로 선적확인합니다</div>
       <div className="flex gap-1.5">
-        {exBtn('posFront', `앞 ${String(card.main.cn).slice(-4)}`, () => pickPosWrong('front'), false, 'orange')}
-        {exBtn('posBack', `뒤 ${String(card.twin.cn).slice(-4)}`, () => pickPosWrong('back'), false, 'orange')}
+        {exBtn('posFront', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`앞 ${String(card.main.cn)}`}</span>, () => pickPosWrong('front'), false, 'orange')}
+        {exBtn('posBack', <span className="whitespace-normal leading-tight" style={{ fontSize: "12px" }}>{`뒤 ${String(card.twin.cn)}`}</span>, () => pickPosWrong('back'), false, 'orange')}
         {exBtn('posBoth', '둘 다', () => pickPosWrong('both'), false, 'orange')}
       </div>
     </div>
@@ -2621,8 +2621,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
               <div className="space-y-0.5 text-left">
                 {sealDupWarn.map(d => (
                   <div key={d.cn}>
-                    🔒 실번호 중복 — {d.lab ? `${d.lab} ` : ''}{(d.cn || '').slice(-4)} 의 실 <span className="mono">{d.seal}</span> 이(가)
-                    {' '}<span className="mono">{d.partners.map(x => (x || '').slice(-4)).join('·')}</span> 와 같습니다. 양쪽 다 실물 확인.
+                    🔒 실번호 중복 — {d.lab ? `${d.lab} ` : ''}{(d.cn || '')} 의 실 <span className="mono">{d.seal}</span> 이(가)
+                    {' '}<span className="mono">{d.partners.map(x => (x || '')).join('·')}</span> 와 같습니다. 양쪽 다 실물 확인.
                   </div>
                 ))}
               </div>
@@ -2681,7 +2681,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
               <button onClick={handleTwinFixApply} disabled={busy} data-gw-pick-go="1"
                 className="gw-go w-full rounded-pill font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white flex flex-col items-center justify-center">
                 <span className="flex items-center gap-2">{busy ? <Loader2 className="w-5 h-5 animate-spin"/> : <Check className="w-6 h-6"/>}고른 컨으로 {mode === 'discharge' ? '양하' : '선적'}확인</span>
-                <span className="mono text-sm">{fixPickFront ? `앞 ${String(fixPickFront.cn).slice(-4)}` : '앞은 계획대로 묻습니다'} · {fixPickBack ? `뒤 ${String(fixPickBack.cn).slice(-4)}` : '뒤는 계획대로 묻습니다'}</span>
+                <span className="mono text-sm">{fixPickFront ? `앞 ${String(fixPickFront.cn)}` : '앞은 계획대로 묻습니다'} · {fixPickBack ? `뒤 ${String(fixPickBack.cn)}` : '뒤는 계획대로 묻습니다'}</span>
               </button>
               <button onClick={() => { const a = fixPickFront || fixPickBack, b = fixPickFront && fixPickBack ? fixPickBack : null; closeFix(); setHoldOpen(false); setPosTwin(b); setPosMateCn(b ? null : (fixPickFront ? card.twin.cn : card.main.cn));   /* 감사 하3: 한쪽만 고쳤으면 남은 짝이 다음 카드(pickPosWrong 과 같다) */ setPosFor(a); }} disabled={busy} data-gw-pick-pos="1"
                 className="gw-ex w-full rounded-pill font-bold border bg-ink-800 border-sky-800 text-sky-300 hover:bg-sky-900 disabled:opacity-50">
@@ -2700,18 +2700,18 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
               <button onClick={applySinglePick} disabled={busy} data-gw-pick-go="1"
                 className="gw-go w-full rounded-pill font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white flex items-center justify-center gap-2">
                 {busy ? <Loader2 className="w-5 h-5 animate-spin"/> : <Check className="w-6 h-6"/>}
-                {mode === 'discharge' ? '양하' : '선적'}확인 — {String(fixPick.cn).slice(-4)}{mode === 'discharge' ? '' : ` 를 ${card.pos} 에`}
+                {mode === 'discharge' ? '양하' : '선적'}확인 — {String(fixPick.cn)}{mode === 'discharge' ? '' : ` 를 ${card.pos} 에`}
               </button>
               <button onClick={() => { const c = fixPick; closeFix(); setHoldOpen(false); setPosFor(c); }} disabled={busy} data-gw-pick-pos="1"
                 className="gw-ex w-full rounded-pill font-bold border bg-ink-800 border-sky-800 text-sky-300 hover:bg-sky-900 disabled:opacity-50">
-                📍 위치 수정 — {String(fixPick.cn).slice(-4)} 를 다른 칸에
+                📍 위치 수정 — {String(fixPick.cn)} 를 다른 칸에
               </button>
             </div>
           ) : (
             warnOf(card) ? (
               <button onClick={handleConfirm} disabled={busy}
                 className="gw-go w-full rounded-pill font-bold bg-orange-700 hover:bg-orange-600 disabled:opacity-50 text-white flex items-center justify-center gap-2">
-                📍 실린 칸 지정 — {String(warnOf(card).cn).slice(-4)}
+                📍 실린 칸 지정 — {String(warnOf(card).cn)}
               </button>
             ) : (
             <button onClick={handleConfirm} disabled={busy}
@@ -2764,7 +2764,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
           {mode === 'loading' && !card.twin && !slotMode && !warnOf(card) && (
             <button data-gw-ex="slot" onClick={() => { closeFix(); setHoldOpen(false); setPosFor(card.main); }} disabled={busy}
               className="gw-ex w-full rounded-pill font-bold border bg-ink-800 border-sky-800 text-sky-300 hover:bg-sky-900 disabled:opacity-50">
-              📍 이 컨을 다른 칸에 실음 — {String(card.main.cn).slice(-4)}
+              📍 이 컨을 다른 칸에 실음 — {String(card.main.cn)}
             </button>
           )}
     </>),
@@ -2962,7 +2962,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                     data-gw-next-cn={q.main.cn} data-gw-next-twin={q.twin ? q.twin.cn : ''} data-gw-next-pos={_np}
                     className="gw-next w-full flex items-center gap-2 pl-1 pr-11 text-left border-b border-line last:border-0 hover:bg-ink-850 disabled:opacity-50">{/* 4.26 (2차 시뮬 하-C): 오른쪽 44px 는 화면 고정 TOP 단추 자리 — «먼저 ▲» 가 그 밑에 깔리지 않게 */}
                     <span className="text-xs text-dim-400 w-6 shrink-0">{groupDone + 2 + i}.</span>
-                    <span className="mono text-sm text-dim-200 flex-1 min-w-0 truncate"><CnText cn={q.main.cn} where="line" />{q.twin ? ` +${q.twin.l4 || q.twin.cn.slice(-4)}` : ''}</span>
+                    <span className="mono text-sm text-dim-200 flex-1 min-w-0"><CnText cn={q.main.cn} where="line" />{q.twin ? <>{' '}<span className="block">+{q.twin.cn}</span></> : null}</span>
                     <span className="mono text-xs text-dim-300 shrink-0">{_np}{q.single ? ' 싱글' : ''}</span>
                     <span className="text-2xs font-bold text-violet-300 shrink-0">먼저 ▲</span>
                   </button>

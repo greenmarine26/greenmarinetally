@@ -116,7 +116,7 @@ const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-b
   ok('⑨ 세관 신고가 앞자리 0 이 빠졌으면(01234567 ↔ 1234567) 실오류', U.sealCheckOf(diffZ).error === true && U.sealIssuesOf([diffZ]).errs.length === 1, JSON.stringify(U.sealIssuesOf([diffZ])));
   const many = Array.from({ length: 6 }, (_, i) => ({ cn: `TEST123457${i}`, _mode: 'discharge', _source: 'a.xlsx', sl: `1064540${i}`, sl_src: 'a.xlsx', sl_conflict: [{ sl: `1064540${i}`, src: 'a.xlsx' }, { sl: `PH052271${i}`, src: 'Excel_20261024122429.xls' }] }));
   const ansM = U.generateSealAuditAnswer(many, '양하');
-  ok('⑨ 미르가 «N대» 라고 말하면 그 컨 끝 4자리를 전부 적는다(«등» 없음)', /모양이 다른 컨 6대\(4570·4571·4572·4573·4574·4575\)/.test(ansM) && !/ 등\)/.test(ansM), ansM);
+  ok('⑨ 미르가 «N대» 라고 말하면 그 컨 번호를 전부 적는다(«등» 없음)', /모양이 다른 컨 6대\(TEST1234570·TEST1234571·TEST1234572·TEST1234573·TEST1234574·TEST1234575\)/.test(ansM) && !/ 등\)/.test(ansM), ansM);
 
   //  ⑧ 크로뮴 실측 — 넓은 실번호 여섯 개를 DXQD 사본에 심고 이어서·선사별 두 판을 A4 폭으로 잰다
   let pw;

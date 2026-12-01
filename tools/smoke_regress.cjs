@@ -2365,7 +2365,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ok(`⑦ 2차 — 2호기 ${Object.keys(GX.run2_2ho.completed).length}대 먼저(B30 계획 ${planB30.length}대 중 ${takenB30}대를 다른 칸에 실음) → 3호기 가이드 묶음 ${all.map((x) => x.t.split(' ')[0]).join('·')} · B30 데크 ${b30.missing ? '«없음»' : `카드 ${(b30.cards || []).map((c) => `${c.cn.slice(-4)}@${c.pos}`).join(',')}`}(수정 전 B30 이 «완료»로 목록에서 빠짐) · 모든 묶음·단 카드+남은 컨 ${seen}대 중 이미 실린 칸 ${ghost}`,
         takenB30 > 0 && !b30.missing && (b30.cards || []).length > 0 && ghost === 0 && seen > 0 && !G.errs.length, JSON.stringify({ b30, misses: misses.slice(0, 6), errs: G.errs.slice(0, 3) }).slice(0, 500));
       //  ⑧ 맞교환 자리 카드의 한 줄 — «🔄 맞교환 자리 — 계획 칸(그 컨의 EDI 계획)에 ○○○○(그 칸에 실린 컨) 이(가) 실렸습니다»(4.23-01 2차: 낱말 «맞교환» · 칸 글자는 fmtPos 처럼 두 자리)
-      const noteBad = noted.filter((c) => { const m = c.note.match(/계획 칸\((\d{1,3})-(\d{2})-(\d{2})\)에 (\d{4})/); const k = m ? P(m[1], m[2], m[3]) : ''; return !m || k !== planOf(c.cn) || !st.has(k) || st.get(k).slice(-4) !== m[4]; });
+      const noteBad = noted.filter((c) => { const m = c.note.match(/계획 칸\((\d{1,3})-(\d{2})-(\d{2})\)에 ([A-Z]{4}\d{7})/); const k = m ? P(m[1], m[2], m[3]) : ''; return !m || k !== planOf(c.cn) || !st.has(k) || st.get(k) !== m[4]; });   // 5.34: 문구에 전체 번호
       ok(`⑧ 맞교환 자리 카드 ${noted.length}장 — ${noted.slice(0, 3).map((c) => `${c.cn.slice(-4)}@${c.pos} «${c.note.trim()}»`).join(' · ')} · 계획 칸·그 칸 컨이 원자료와 다른 것 ${noteBad.length}`,
         noted.length > 0 && noteBad.length === 0, JSON.stringify({ noted: noted.slice(0, 4), noteBad }).slice(0, 400));
       G.close();
@@ -2445,7 +2445,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await G.click(cell, 300);
       await G.until(() => /배정 후 바로 선적확인/.test(G.d.body.textContent));
       const tgl = [...G.d.querySelectorAll('button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).find((t) => /배정 후 바로 선적확인/.test(t)) || '';
-      const wantNote = `계획 칸(${pp(planOf(FW))})은 ${EW.slice(-4)} 이(가) 차지했습니다`;
+      const wantNote = `계획 칸(${pp(planOf(FW))})은 ${EW} 이(가) 차지했습니다`;   // 5.34: 전체 번호
       const askW = U32.loadingNoPosAsk({ ...E0[FW], ...rv, cn: FW, _mode: 'loading' }, 'loading');
       //  베이 그림(항차 화면 allEdiContainers)에서 연 컨 모양 — _assign_src·_assign_from 을 안 실어 온다(assign_by 'auto' 만) · 2차 시뮬 paths2 O2 bay 실측
       const bpW = (() => { const { _assign_src: _a, _assign_from: _b, ...rest } = { ...E0[FW], ...rv }; return { ...rest, cn: FW, _mode: 'loading' }; })();
