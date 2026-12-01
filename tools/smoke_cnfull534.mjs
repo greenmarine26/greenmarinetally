@@ -4,14 +4,20 @@ globalThis.window = globalThis.window || { speechSynthesis: {} };
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {} };
 const v = await import('../src/voice.js');
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗', m); } };
-ok(v.cnSpoken('MSKU7890910') === '엠, 에스, 케이, 유. 칠, 팔, 구. 공, 구, 일, 공', '한 대 — 알파벳 네 자, 세 자리, 네 자리 — ' + v.cnSpoken('MSKU7890910'));
-ok(v.twinSpoken('MSKU7890910', 'TCLU2346789') === '앞. 엠, 에스, 케이, 유. 칠, 팔, 구. 공, 구, 일, 공. 뒤. 티, 씨, 엘, 유. 이, 삼, 사. 육, 칠, 팔, 구', '트윈 — 앞·뒤 둘 다 전체 — ' + v.twinSpoken('MSKU7890910', 'TCLU2346789'));
+ok(v.cnSpoken('MSKU7890910') === '엠, 에스, 케이, 유 ⏸ 칠, 팔, 구 ⏸ 공, 구, 일, 공', '한 대 — 알파벳 네 자, 세 자리, 네 자리 — ' + v.cnSpoken('MSKU7890910'));
+ok(v.twinSpoken('MSKU7890910', 'TCLU2346789') === '앞 ⏸ 엠, 에스, 케이, 유 ⏸ 칠, 팔, 구 ⏸ 공, 구, 일, 공 ⏸ 뒤 ⏸ 티, 씨, 엘, 유 ⏸ 이, 삼, 사 ⏸ 육, 칠, 팔, 구', '트윈 — 앞·뒤 둘 다 전체 — ' + v.twinSpoken('MSKU7890910', 'TCLU2346789'));
 ok(v.cnSpoken('1173') === '일, 일, 칠, 삼', '열한 자가 아니면 한 자씩');
-ok(/디, 더블유, 에스, 유\. 일, 이, 삼\. 일, 일, 칠, 삼/.test(v.spellCnInText('X-RAY 대상 — DWSU1231173 — 양하 후')), '문장 속 컨번호도 끊어 읽는다');
+ok(v.spellCnInText('X-RAY 대상 — DWSU1231173 — 양하 후').includes('디, 더블유, 에스, 유 ⏸ 일, 이, 삼 ⏸ 일, 일, 칠, 삼'), '문장 속 컨번호도 끊어 읽는다');
 ok(v.spellCnInText('베이 12 · 20ft 181대') === '베이 12 · 20ft 181대', '컨번호가 아닌 글은 그대로');
 ok(v.cnSpoken('__SLOT_38_02_84') === '번호 없는 자리', '자리표는 번호로 읽지 않는다');
 ok(typeof v.speakDoneMany === 'function', '두 대 완료는 한 번에 이어 부른다(speakDoneMany)');
-ok(v.CN_RATE <= 1.0, '컨번호를 부르는 속도는 1.0 이하(5.34-01)');
+ok(v.CN_RATES.length === 3 && v.cnRate() === 1.2 && v.CN_RATES[0][1] < v.CN_RATES[1][1] && v.CN_RATES[1][1] < v.CN_RATES[2][1], '부르는 속도 세 단계 — 기본 보통(5.34-02)');
+{ //  묶음마다 발화가 나뉘는지 — speak 가 큐에 쌓는 발화를 잡는다
+  const said = []; globalThis.SpeechSynthesisUtterance = function (t) { this.text = t; };
+  globalThis.window.speechSynthesis = { speaking: false, speak: (u) => said.push(u.text), cancel() {}, getVoices: () => [] };
+  v.speak('다음, ' + v.cnSpoken('DWSU2400750'), { rate: v.cnRate(), volume: 1 });
+  ok(JSON.stringify(said) === JSON.stringify(['다음, 디, 더블유, 에스, 유', '이, 사, 공', '공, 칠, 오, 공']), '«DWSU 240 0750» — 알파벳 네 자 · 세 자리 · 네 자리가 따로 발화된다 — ' + JSON.stringify(said));
+  said.length = 0; v.speak('엑스레이 대상 2대', { volume: 1 }); ok(said.length === 1, '컨번호가 없는 말은 종전처럼 한 발화'); }
 const R = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const V = R('voice.js'), G = R('components/GuidedWorkPanel.jsx');
 ok((V.match(/spellCnInText\(/g) || []).length >= 3, 'speak·speakLong 이 문장 속 컨번호를 풀어 읽는다');

@@ -65,20 +65,29 @@ export function spellKo(text) {
 //  ★ 5.34 — 컨번호는 전체를 부른다(검수사 2026-12-01 14:05 «끝자리 네자리로 불러주면 검수원들이 앞자리 알파벳4자와 앞자리 3자리를 알수 있을까요?» ·
 //    14:09 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다» · 14:11 «뒤도 마찬가지 입니다. 알파벳 + 3자리 + 4자리»).
 //    열한 자(알파벳 4 + 숫자 7)면 «엠 에스 케이 유, 칠 팔 구, 공 구 일 공» 으로 알파벳·세 자리·네 자리를 끊어 읽는다. 열한 자가 아니면(자리 예약·끝자리만 아는 번호) 한 자씩.
-export const CN_RATE = 1.0;   // 5.34-01: 컨번호를 부를 때의 속도 — 종전 1.3~1.5 는 전체 번호를 알아듣기에 빨랐다
+export const CN_GAP = ' ⏸ ';   // 발화를 나누는 표식 — 소리로 읽히지 않는다(나눈 뒤 버린다)
+const _gapSplit = (t) => String(t == null ? '' : t).split('⏸').map((x) => x.replace(/^[\s,.]+|[\s,]+$/g, '').trim()).filter(Boolean);
+//  ★ 5.34-02 — 컨번호를 부르는 속도는 검수원이 고른다(느리게·보통·빠르게). 5.34-01 의 1.0 고정은 «지금은 너무 느려요»(검수사 2026-12-01 19:23), 그 앞의 1.3~1.5 는 «템포도 한단계 느리게».
+//    귀로 맞추는 값이라 판을 올릴 때마다 고치지 않게 기기에 기억한다(gm_cn_rate_step). 기본은 보통.
+export const CN_RATES = [['느리게', 1.0], ['보통', 1.2], ['빠르게', 1.4]];
+export function cnRateStep() { try { const r = localStorage.getItem('gm_cn_rate_step'); const v = Number(r); return r != null && [0, 1, 2].includes(v) ? v : 1; } catch (e) { return 1; } }
+export function cnRate() { return CN_RATES[cnRateStep()][1]; }
+export function setCnRateStep(i) { try { localStorage.setItem('gm_cn_rate_step', String(((Number(i) % 3) + 3) % 3)); } catch (e) { console.warn('[소리] 속도 기억 실패', e); } return cnRateStep(); }
 export function cnSpoken(cn) {
   if (/^__/.test(String(cn || ''))) return '번호 없는 자리';   // 자리표(__SLOT_·__BOOK_)는 번호가 아니다
   const s = String(cn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const m = s.match(/^([A-Z]{4})(\d{3})(\d{4})$/);
   //  ★ 5.34-01 — 글자마다 쉼표로 끊는다. 붙여 읽으면 «일 일 공» 이 «일 이 공» 으로, «씨 비 엘 유» 가 «씨 피 에이 유» 로 들렸다(검수사 2026-12-01 18:07 «발음이 정확하지 않습니다» — CBLU1107945 를 받아쓰기 앱이 «cpau 120 7945» 로 적음).
   const sp = (t) => spellKo(t).split(' ').join(', ');
-  return m ? `${sp(m[1])}. ${sp(m[2])}. ${sp(m[3])}` : sp(s);
+  //  ★ 5.34-02 — 묶음(알파벳 네 자 · 세 자리 · 네 자리) 사이는 쉼표가 아니라 **발화 경계**(CN_GAP)다. 글자 사이 쉼과 묶음 사이 쉼이 비슷해
+  //    «DWSU 240 0750» 이 «DW SU2 400 750» 으로 들렸다(검수사 2026-12-01 19:22 «원칙은 DWSU 2400 750 또는 DWSU 240 0750»). speak·speakLong·speakContainer 가 CN_GAP 에서 발화를 나눠 큐에 쌓는다.
+  return m ? `${sp(m[1])}${CN_GAP}${sp(m[2])}${CN_GAP}${sp(m[3])}` : sp(s);
 }
 //  트윈 — «앞 … , 뒤 …» 둘 다 전체.
-export function twinSpoken(front, back) { return `앞. ${cnSpoken(front)}. 뒤. ${cnSpoken(back)}`; }
+export function twinSpoken(front, back) { return `앞${CN_GAP}${cnSpoken(front)}${CN_GAP}뒤${CN_GAP}${cnSpoken(back)}`; }
 //  문장 속 열한 자 컨번호를 읽는 말로 바꾼다 — 미르 답·알림 문구를 소리로 읽을 때(speak·speakLong 이 부른다). 영문 낱말로 읽거나 숫자를 천만 단위로 읽지 않게.
 const CN_IN_SPEECH = /(?<![A-Z0-9])([A-Z]{4}\d{7})(?![0-9])/g;
-export function spellCnInText(text) { return String(text == null ? '' : text).replace(CN_IN_SPEECH, (m) => ` ${cnSpoken(m)} `); }
+export function spellCnInText(text) { return String(text == null ? '' : text).replace(CN_IN_SPEECH, (m) => `${CN_GAP}${cnSpoken(m)}${CN_GAP}`); }
 
 // 음성 인식용: 한국어 숫자 → 아라비아
 const KOR_DIGITS_RECOGNIZE = [
@@ -141,25 +150,32 @@ export function speak(text, opts = {}) {
     //   "1250"→"일 이 오 공". 수량(20대)·시각(17시)·온도(18도)·베이(38번)는 1~3자리라 보존.
     //   좌표(spellPosString)가 먼저 처리된 뒤라 좌표 숫자와 충돌 없음.
     spoken = spoken.replace(/\d{4,}/g, m => m.split('').map(d => NUM_KO[parseInt(d)]).join(' '));
-    const u = new SpeechSynthesisUtterance(spoken);
-    u.lang = 'ko-KR';
+    //  5.34-02: CN_GAP 에서 발화를 나눠 차례로 큐에 쌓는다(묶음 사이가 또렷이 끊긴다 · 한 덩이가 길어 잘리는 일도 없다). 표식이 없으면 종전처럼 한 발화.
+    const pieces = _gapSplit(spoken);
+    if (!pieces.length) { currentSpeakPriority = null; return; }
     // V7.99-15: 골라둔 자연스러운 한국어 목소리 적용 (없으면 브라우저 기본 — 회귀 없음)
     const kov = ensureKoVoice();
-    if (kov) u.voice = kov;
-    // V7.99-15: 대화 모드 — 검수 호출은 빠르게(기본 1.3), 말 거는 대화는 느긋·부드럽게.
-    if (opts.conversational) {
-      u.rate = opts.rate || 1.0;
-      u.pitch = opts.pitch || 1.08;   // 살짝 높여 덜 무뚝뚝하게
-    } else {
-      u.rate = opts.rate || 1.3;
-      u.pitch = opts.pitch || 1.0;
-    }
-    //  2.40: 종전엔 여기 1.0 이 박혀 있어 소리를 줄일 방법이 없었다.
-    //    ⚠ opts.volume 을 명시로 넘긴 호출부는 그대로 존중한다(회귀 없음).
-    u.volume = opts.volume != null ? opts.volume : currentVolume();
-    u.onend = () => { currentSpeakPriority = null; };
-    u.onerror = () => { currentSpeakPriority = null; };
-    window.speechSynthesis.speak(u);
+    pieces.forEach((pz, i) => {
+      const u = new SpeechSynthesisUtterance(pz);
+      u.lang = 'ko-KR';
+      if (kov) u.voice = kov;
+      // V7.99-15: 대화 모드 — 검수 호출은 빠르게(기본 1.3), 말 거는 대화는 느긋·부드럽게.
+      if (opts.conversational) {
+        u.rate = opts.rate || 1.0;
+        u.pitch = opts.pitch || 1.08;   // 살짝 높여 덜 무뚝뚝하게
+      } else {
+        u.rate = opts.rate || 1.3;
+        u.pitch = opts.pitch || 1.0;
+      }
+      //  2.40: 종전엔 여기 1.0 이 박혀 있어 소리를 줄일 방법이 없었다.
+      //    ⚠ opts.volume 을 명시로 넘긴 호출부는 그대로 존중한다(회귀 없음).
+      u.volume = opts.volume != null ? opts.volume : currentVolume();
+      if (i === pieces.length - 1) {
+        u.onend = () => { currentSpeakPriority = null; };
+        u.onerror = () => { currentSpeakPriority = null; };
+      }
+      window.speechSynthesis.speak(u);
+    });
   } catch (e) { currentSpeakPriority = null; }
 }
 
@@ -173,7 +189,8 @@ let _keepAlive = null;
 function _clearKeepAlive() { if (_keepAlive) { clearInterval(_keepAlive); _keepAlive = null; } }
 
 export function speakLong(lines, opts = {}) {
-  const arr = (Array.isArray(lines) ? lines : String(lines || '').split('\n')).map((x) => String(x || '').trim()).filter(Boolean);
+  const arr0 = (Array.isArray(lines) ? lines : String(lines || '').split('\n')).map((x) => String(x || '').trim()).filter(Boolean);
+  const arr = arr0.flatMap((x) => _gapSplit(spellCnInText(x)));   // 5.34-02: 컨번호 묶음은 따로 발화
   if (!arr.length) return;
   if (opts.volume == null && currentVolume() === 0) return;   // 2.40: 「소리 끔」이면 말하지 않는다
   try {
@@ -182,7 +199,7 @@ export function speakLong(lines, opts = {}) {
     const kov = ensureKoVoice();
     const vol = opts.volume != null ? opts.volume : currentVolume();
     arr.forEach((line, i) => {
-      let spoken = spellPosString(spellCnInText(line));   // 5.34
+      let spoken = spellPosString(line);   // 5.34-02: 컨번호는 위에서 이미 풀었다
       spoken = spoken.replace(/\d{4,}/g, (m) => m.split('').map((d) => NUM_KO[parseInt(d)]).join(' '));
       const u = new SpeechSynthesisUtterance(spoken);
       u.lang = 'ko-KR';
@@ -257,15 +274,16 @@ export function speakContainer(c, opts = {}) {
     // POD (선적 모드일 때 유용)
     if (opts.suffix) parts.push(opts.suffix);
 
-    const text = parts.join(', ');
-    const u = new SpeechSynthesisUtterance(text);
-    u.volume = currentVolume();   // 2.40: 이 갈래도 같은 단일 소스를 쓴다
-    u.lang = 'ko-KR';
     const kov = ensureKoVoice();   // V7.99-15: 자연스러운 한국어 목소리 적용
-    if (kov) u.voice = kov;
-    u.rate = opts.rate || CN_RATE;   // 5.34-01
-    u.pitch = 1.0;
-    window.speechSynthesis.speak(u);
+    _gapSplit(parts.join(', ')).forEach((pz) => {   // 5.34-02: 컨번호 묶음마다 발화를 나눈다
+      const u = new SpeechSynthesisUtterance(pz);
+      u.volume = currentVolume();   // 2.40: 이 갈래도 같은 단일 소스를 쓴다
+      u.lang = 'ko-KR';
+      if (kov) u.voice = kov;
+      u.rate = opts.rate || cnRate();   // 5.34-02
+      u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+    });
   } catch (e) { /* 음성 합성 실패는 무해(소리만 안 난다) */ }
 }
 
@@ -275,11 +293,11 @@ export function speakContainer(c, opts = {}) {
 export function speakDoneMany(cns) {
   const a = (cns || []).filter(Boolean);
   if (!a.length) return;
-  speak(`${a.map((x) => cnSpoken(x)).join('. ')}. 완료`, { rate: CN_RATE, priority: 'high' });
+  speak(`${a.map((x) => cnSpoken(x)).join(CN_GAP)}${CN_GAP}완료`, { rate: cnRate(), priority: 'high' });
 }
 export function speakDone(c) {
   if (!c) return;
-  speak(`${cnSpoken(c.cn || c.l4 || '')}. 완료`, { rate: CN_RATE, priority: 'high' });
+  speak(`${cnSpoken(c.cn || c.l4 || '')}${CN_GAP}완료`, { rate: cnRate(), priority: 'high' });
 }
 
 

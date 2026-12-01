@@ -3,7 +3,7 @@ import { fbSaveTimedCrew } from '../firebase.js';   // 5.22 시각이 붙은 교
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { Search as SearchIcon, X, Volume2, VolumeX, Mic, MicOff, ArrowDown, ArrowUp, MapPin, ChevronRight, Snowflake, SendHorizontal } from 'lucide-react';   // 1.69-05: 전송 버튼
-import { parseSpokenDigits, speak, stopSpeak, spellKo, cnSpoken, CN_RATE, spokenDigitsInText } from '../voice.js';
+import { parseSpokenDigits, speak, stopSpeak, spellKo, cnSpoken, cnRate, spokenDigitsInText } from '../voice.js';
 import { fmtPos, isSentenceQuery, crewShiftKey, resolveCrewSides, koJosa, _storage, SK, isReeferContainer, inspectionSealOf, degText } from '../utils.js';   // 4.49: 큰 실(세관 값) 한 벌   // 3.42: _storage·SK — 모델 호출 기록에 검수원 이름   // 3.8: crewShiftKey·koJosa
 import { parseNaturalQuery, applyNLFilter, describeQuery, hasAnyCondition } from '../nlSearch.js';   // 3.8: 호기–검수원   // 1.85: 통합검색 브리핑 즉답 · 1.89: 관련 선사 · 2.41: 선박 연락처
 import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 «미르야» 하면 미르 시트를 부른다(호출어 없는 말은 검색 그대로)
@@ -473,7 +473,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
       if (c.sl) parts.push(`실번호 ${spellKo(inspectionSealOf(c) || c.sl)}`);   // 4.49 감사(하-7): 읽어 주는 실도 큰 실(세관 값)
       else parts.push('실번호 미입력');
       if (c.isXray) parts.push('엑스레이');
-      speak(parts.join(', '), { rate: CN_RATE });   // 5.34-01
+      speak(parts.join(', '), { rate: cnRate() });   // 5.34-01
     } else if (matches.length <= 5) {
       speak(`${matches.length}개 일치. 첫번째. ${cnSpoken(matches[0].cn || '')}`);
     } else {

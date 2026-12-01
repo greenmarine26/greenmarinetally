@@ -20,7 +20,7 @@ import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LAB
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
-import { speak, spellKo, cnSpoken, twinSpoken, CN_RATE } from '../voice.js';
+import { speak, spellKo, cnSpoken, twinSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
@@ -196,6 +196,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [holdList, setHoldList] = useState(false);  // «⏸ 보류 N대» 줄 펼침
   const [singleMode, setSingleMode] = useState(false);  // 트윈을 한 대씩
   const [voiceOn, setVoiceOn] = useState(true);
+  const [rateStep, setRateStep] = useState(() => cnRateStep());   // 5.34-02: 컨번호 부르는 속도(느리게·보통·빠르게)
   // V7.94-05: 카드 내 실번호/XRAY 번호 인라인 입력 (검수사가 카드에서 바로 확인·입력)
   const [editSealCn, setEditSealCn] = useState(null);
   const [sealVal, setSealVal] = useState('');
@@ -1541,8 +1542,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (card.main._xray || card.twin?._xray) parts.push('엑스레이');
     //  5.34-01 — 지금은 한 대, 다음 카드가 두 대면 한 번 알린다(검수사 «트윈작업으로 바뀔떄 ‹다음부터는 트윈 작업입니다›»). 트윈이 이어지는 동안에는 말하지 않는다.
     if (!card.twin && queue[1] && queue[1].twin) parts.push('다음부터는 트윈 작업입니다');
-    speak(parts.join(', '), { rate: CN_RATE });   // 5.34-01: 천천히
-  }, [card, voiceOn, choicePrompt]);
+    speak(parts.join(', '), { rate: cnRate() });   // 5.34-01: 천천히
+  }, [card, voiceOn, choicePrompt, rateStep]);
 
   // TallyOne 1.54: **자리 배정 한 번 — 시퀀스 항차면 되묻고 다시 부른다.**
   //   `fbReassignContainerPosition` 이 `{ ok:false, needConfirm:'seqFull' }` 로 돌아서면 **DB에 아무것도 안 썼다.**
@@ -3054,6 +3055,10 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         <div className="flex items-center gap-2">
           <button onClick={() => setVoiceOn(v => !v)} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-voice="1">
             {voiceOn ? <Volume2 className="w-4 h-4"/> : <VolumeX className="w-4 h-4"/>}{voiceOn ? '소리 켜짐' : '소리 꺼짐'}
+          </button>
+          {/* 5.34-02 — 컨번호 부르는 속도. 누를 때마다 느리게 → 보통 → 빠르게, 바꾸면 지금 카드를 그 속도로 한 번 더 부른다(검수사 2026-12-01 «템포도 한단계 느리게» · «지금은 너무 느려요»). */}
+          <button onClick={() => { const n = setCnRateStep(rateStep + 1); setRateStep(n); lastSpokenRef.current = ''; }} className="flex items-center gap-1 px-3 py-1.5 rounded-pill border border-line bg-ink-800 text-xs text-dim-200" data-gw-rate={rateStep} title="컨번호를 부르는 속도">
+            속도 {CN_RATES[rateStep][0]}
           </button>
         </div>
         {settingsEl}
