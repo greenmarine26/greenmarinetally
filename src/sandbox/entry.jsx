@@ -54,7 +54,27 @@ async function picker() {
 }
 async function start() {
   band();
-  const key = new URLSearchParams(location.search).get('v');
+  const QS = new URLSearchParams(location.search);
+  //  ?all=1 — 지금 등록된 항차 전부를 읽기로만 받아 그대로 올린다(수석 상황판·홈처럼 여러 배를 한꺼번에 보는 화면 시험). &idle=1 이면 작업 중 표식을 지워 «작업 중인 배 없음» 으로 연다.
+  if (QS.get('all')) {
+    $('root').innerHTML = '<div style="padding:24px;color:#e5e7eb;font:15px system-ui,sans-serif">시험장 — 등록된 항차 전부를 읽는 중…</div>';
+    const all = (await getJson('voyages.json')) || {};
+    const keep = String(QS.get('keep') || '').split(',').filter(Boolean);
+    for (const [k, v] of Object.entries(all)) {
+      if (!v || typeof v !== 'object') continue;
+      if (QS.get('idle') && !keep.includes(k)) { const o = resetVoyage(v); if (o.info) { for (const f of ['workStartAt', 'qcWork', 'workingNow']) delete o.info[f]; if (/^(work|working)$/i.test(String(o.info.terminalStatus || ''))) o.info.terminalStatus = 'planned'; } all[k] = o; }
+    }
+    sbx.setAt('voyages', all);
+    W.__sbxKey = '전체';
+    band();
+    const as0 = QS.get('as') || '';
+    if (/^클로드\d*$/.test(as0)) { try { sessionStorage.setItem('gm_admin_session_ok:' + as0, '1'); } catch (e) { console.warn('[시험장] 테스터 통과 표식 실패', e); } }
+    try { localStorage.removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }
+    await import('./boot.jsx');
+    setInterval(() => { band(); gate(); }, 1000);
+    return;
+  }
+  const key = QS.get('v');
   if (!key) return picker();
   W.__sbxKey = key;
   $('root').innerHTML = `<div style="padding:24px;color:#e5e7eb;font:15px system-ui,sans-serif">시험장 — ${esc(key)} 자료를 읽는 중…</div>`;

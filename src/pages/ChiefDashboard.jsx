@@ -1,5 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { LegendHero, LegendRows, LegendFE, LegendCompactRow } from '../components/LegendMotion.jsx';   // 5.02: 별첨1·2 모션 그림 + 4척 한 줄 요약
+import ChiefIdleBoard from '../components/ChiefIdleBoard.jsx';   // 5.33: 상황판 대기 화면(예정 선박 자료 상태 · 미르 브리핑)
+import { buildIdleRows } from '../chiefIdle.js';
 import ChiefMirBar from '../components/ChiefMirBar.jsx';   // 5.00-02: 탭 줄 안 넷째 칸 [미르](검수사 «이안에 넣으세요»)
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { FitBox } from '../components/FitBox.jsx';   // 3.48: 한 벌 — 베이뷰 작업과 공용
@@ -641,6 +643,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
   useEffect(() => { if (phoneSheet && !boardRows.some(r => r.key === phoneSheet)) setPhoneSheet(null); }, [boardRows, phoneSheet]);
   //  3.11-01: 보드 높이 = **보드 위 끝에서 화면 바닥까지**(검수사 «밑에 다른 항목만큼 화면이 줄어 들었습니다» — 고정 9rem 은 헤더·접기 단추 높이를 추정한 값이라 실제보다 짧았다).
   const boardScrollRef = React.useRef(null);
+  const [idleOpen, setIdleOpen] = useState(false);   // 5.33: 작업 중인 배가 있을 때 [📋 자료·브리핑] 옆 칸
   //  ★ 3.17 — **보드 확대.** 검수사 2026-09-06 «작업이 2척이다 보니 수석 화면이 작아 졌습니다. 확대기능 가능한지요?»
   //    보드 높이를 척수로 등분하므로 2척이면 그림이 절반이 된다. 사람이 배율을 정하고 그 값을 기억한다.
   //    ⚠ 폰마다 화면이 다르니 기기에 남긴다(localStorage). 읽기·쓰기 모두 try 로 감싼다 — 사생활 모드에서 던진다.
@@ -1049,13 +1052,36 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     return null;
   };
 
-  const boardEmpty = (
+  //  ★ 5.33 — 대기 화면(검수사 2026-12-01 «작업이 없을때는 … 다음 선박들의 자료모집상태를 보여주고 특이상항 … 많은 선박들은 번갈아 선택되면서 미르가 브리핑 하는 화면»).
+  //    작업 중인 배가 없으면 보드 자리 전체에, 있으면 상태 줄 [📋 자료·브리핑] 단추로 옆 칸에 열고 닫는다(«그화면을 열고 닫을수 있는 버튼»). 재료는 chiefIdle.js 한 벌.
+  const idleShown = tab === 'board' && wideUI && (boardRows.length === 0 || idleOpen);   // 컴만 — 검수사 2026-12-01 10:24 «폰은 넣지 않아도 됩니다»
+  //    감사(성능): 수석은 항차 뿌리 전체를 구독해 완료 한 건에도 voyages 가 통째로 새로 온다 — 그때마다 전 항차를 다시 읽지 않게 30초 눈금에 묶는다(대기 화면은 30초 늦어도 된다).
+  const idleVoyRef = React.useRef(voyages); idleVoyRef.current = voyages;
+  const [idleTick, setIdleTick] = useState(0);
+  useEffect(() => {
+    if (!idleShown) return undefined;
+    const iv = setInterval(() => setIdleTick((t) => (t + 1) % 1000000), 30000);
+    return () => clearInterval(iv);
+  }, [idleShown]);
+  const idleWorkKeys = boardRows.map((r) => r.key).join(',');
+  const idleVoyCount = Object.keys(voyages || {}).length;
+  const idleRows = useMemo(() => (idleShown
+    ? buildIdleRows(idleVoyRef.current, { schedOf: (i) => scheduleOf(i, pfMap), workingKeys: idleWorkKeys.split(',').filter(Boolean) })
+    : []), [idleShown, idleTick, idleWorkKeys, idleVoyCount, pfMap]);
+  const idleNote = hbView.state === 'down'
+    ? `수집기가 멈춰 «작업 중»을 판정할 수 없습니다 — 마지막 자료 ${hbView.ageMin}분 전 (앱을 쓰는 검수원이 있는 배는 그대로 뜹니다)` : '';   /* 감사: 빈 보드가 «없다»로 단정하지 않게 */
+  const boardEmpty = wideUI ? (
+    <div ref={boardScrollRef} data-board-empty="1" style={{ height: boardH ? boardH + 'px' : 'calc(100vh - 9rem)', minHeight: '20rem' }}>
+      <ChiefIdleBoard voyages={voyages} rows={idleRows} onOpenVoyage={onOpenVoyage} note={idleNote} height="100%" />
+    </div>
+  ) : (
     <div className="text-sm text-dim-400 text-center py-10 px-3" data-board-empty="1">
-      {hbView.state === 'down'
-        ? `수집기가 멈춰 «작업 중»을 판정할 수 없습니다 — 마지막 자료 ${hbView.ageMin}분 전 (앱을 쓰는 검수원이 있는 배는 그대로 뜹니다)`   /* 감사: 빈 보드가 «없다»로 단정하지 않게 */
-        : '지금 작업 중인 배가 없습니다 — 예정 항차는 홈 카드·일정에서 봅니다'}
+      {idleNote || '지금 작업 중인 배가 없습니다 — 예정 항차는 홈 카드·일정에서 봅니다'}
     </div>
   );
+  const idlePanel = wideUI && idleOpen && boardRows.length > 0 ? (
+    <ChiefIdleBoard voyages={voyages} rows={idleRows} onOpenVoyage={onOpenVoyage} onClose={() => setIdleOpen(false)} compact note={idleNote} height="100%" />
+  ) : null;
   const sheetRow = !wideUI && phoneSheet ? boardRows.find((r) => r.key === phoneSheet) : null;
 
   return (
@@ -1105,6 +1131,11 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             <button type="button" onClick={() => bumpZoom(1)} disabled={boardZoom >= BOARD_ZOOMS[BOARD_ZOOMS.length - 1]}
               className="w-7 h-7 rounded bg-ink-800 border border-line text-dim-200 font-black disabled:opacity-30" title="크게">+</button>
           </span>
+        )}
+        {tab === 'board' && wideUI && boardRows.length > 0 && (
+          <button type="button" onClick={() => setIdleOpen((x) => !x)} aria-pressed={idleOpen} data-chief-idle-toggle="1"
+            className={`px-2.5 h-7 rounded border text-xs font-black whitespace-nowrap ${idleOpen ? 'bg-amber-500/25 border-amber-500/60 text-amber-200' : 'bg-ink-800 border-line text-dim-200'}`}
+            title="예정 선박 자료 상태와 미르 브리핑을 옆에 엽니다">📋 자료·브리핑</button>
         )}
         <span className="flex-1" />
         <nav className="hud-dock w-full min-[700px]:w-auto" role="tablist" aria-label="수석 상황판 탭" data-chief-tabs="1">
@@ -1174,7 +1205,8 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           4.24 — 4.23 의 보드 전체 fs-keep 을 걷었다: 통계 칸의 머리·막대·요약·검수원·합계는 글자 모드를 따르고(크게면 커진다) 행이 낮으면 별첨 표 대신 한 줄 요약(index.css lsc-*).
           그림(FitBox·베이 격자)과 별첨 표는 제 fs-keep 이 그대로 4.22-04 글자로 묶는다 · 베이 제목은 boardTitlePx(모드 무관). */}
       {tab === 'board' && wideUI && (boardRows.length === 0 ? boardEmpty : (
-        <div ref={boardScrollRef} className="flex flex-col gap-1 overflow-y-auto" data-chief-board="pc" style={{ height: boardH ? boardH + 'px' : 'calc(100vh - 9rem)', minHeight: '20rem' }}>
+        <div className="flex gap-1.5" data-chief-board-wrap={idlePanel ? 'split' : 'full'}>
+        <div ref={boardScrollRef} className="flex flex-col gap-1 overflow-y-auto flex-1 min-w-0" data-chief-board="pc" style={{ height: boardH ? boardH + 'px' : 'calc(100vh - 9rem)', minHeight: '20rem' }}>
           {(() => {
             const focusRow = boardFocus ? boardRows.find(r => r.key === boardFocus) : null;
             const shown = focusRow ? [focusRow] : boardRows;
@@ -1198,6 +1230,8 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
               </div>
             ));
           })()}
+        </div>
+        {idlePanel && <div className="shrink-0 min-w-0" style={{ width: '36%', height: boardH ? boardH + 'px' : 'calc(100vh - 9rem)', minHeight: '20rem' }} data-chief-idle-side="1">{idlePanel}</div>}
         </div>
       ))}
 

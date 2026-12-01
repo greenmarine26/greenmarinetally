@@ -374,6 +374,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules" node tools/smoke_dischargeswap442.cjs || { echo "✗ 양하 실제 내린 자리 맞바꿈 연막검사 실패 — 배포 금지"; exit 1; }   # 4.42-04
   NODE_PATH="$PWD/node_modules" node tools/smoke_dischargeinfer455.cjs || { echo "✗ 양하 내린 순서 칸 추정 연막검사 실패 — 배포 금지"; exit 1; }   # 4.55-03
   NODE_PATH="$PWD/node_modules" node tools/smoke_pbt456.cjs || { echo "✗ 속성(무작위 입력) 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 양하 칸 추정·양하 정확도·자동 맞교환 + 변이 점검
+  node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다
   NODE_PATH="$PWD/node_modules" node tools/smoke_orphanswap456.cjs || { echo "✗ 선적 계획 밖 칸 사슬 닫기 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-03: 실린 컨이 계획 밖·사람 칸과 겹친 칸에 앉으면 사슬이 닫히는 빈 계획 칸으로 돌린다
   NODE_PATH="$PWD/node_modules" node tools/smoke_crewequip456.cjs || { echo "✗ 조 등록 뒤 기기 호기 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-04: 조 등록에 내 이름이 한 호기에만 있으면 gm_equip_no 가 따라간다
