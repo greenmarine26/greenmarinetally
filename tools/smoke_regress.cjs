@@ -1230,14 +1230,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const W = unitsByRule(v.discharge);
       const eRow = (cn) => Object.values(v.discharge.ediContainers).find((c) => c.cn === cn) || v.discharge.records[cn] || {};
       const is45 = (iso) => /^(L[013-9]|9[05])/.test(String(iso || '').toUpperCase());
-      const want45F = [...W.set].filter((cn) => is45(eRow(cn).iso) && String(eRow(cn).fe || (v.discharge.records[cn] || {}).fe) === 'F').length;
+      //  5.35-01 — 양하 제작컨(SAWTBP004 «空箱 … CONTAINER»)은 마감텔리에서 Empty(수석 R122E·R123E·R126E·R128E·R131E 실물 · 검수사 2026-12-02 «마감텔리작성만 수석과 같이») — Full 기대치에서 빼고 Empty 45 에 든다.
+      const _muE = (cn) => /^[A-Z]{2,6}\d{3,8}$/.test(cn) && !/^[A-Z]{4}\d{6,8}$/.test(cn);
+      const want45F = [...W.set].filter((cn) => !_muE(cn) && is45(eRow(cn).iso) && String(eRow(cn).fe || (v.discharge.records[cn] || {}).fe) === 'F').length;
       const t = B.computeTallyData(v), dis = B.ptkContainers(v, 'discharge');
       const su = dis.find((c) => c.cn === 'SAWTBP004') || {};
       const html = String(B.generateInspectionListHTML(dis, 'discharge', { vsl: 'RZOR', voy_d: 'R106E' }, []) || '');
       const i = html.indexOf('>SAWTBP004<'), rowH = i < 0 ? '' : html.slice(html.lastIndexOf('<tr', i), html.indexOf('</tr>', i));
       const seals = ['LF102335', 'LF102350', 'LF102345', 'LF102336'];
-      ok(`R106E 마감텔리 Final Work 45' Full ${t.totals.dis.F['45'] || 0} = 원자료(EDI iso L·9x · F) ${want45F} — SAWTBP004 포함(mkcon·제작컨 · 수화물 아님) · 검수 리스트 규격 칸 «제작컨» · 씰 넷 ${seals.join(' ')} 전부`,
-        want45F >= 1 && (t.totals.dis.F['45'] || 0) === want45F && su._madeUnit === true && su.mkcon === true && !su.lugg && />제작컨</.test(rowH) && !/>45HC</.test(rowH) && seals.every((x) => rowH.includes(x)) && rowH.includes(seals.join(' ')),
+      ok(`R106E 마감텔리 Final Work 45' Full ${t.totals.dis.F['45'] || 0} = 원자료(EDI iso L·9x · F, 제작컨 뺌) ${want45F} · 45' Empty ${t.totals.dis.E['45'] || 0} — SAWTBP004 는 Empty(5.35-01 · mkcon·제작컨 · 수화물 아님) · 검수 리스트 규격 칸 «제작컨» · 씰 넷 ${seals.join(' ')} 전부`,
+        want45F >= 1 && (t.totals.dis.F['45'] || 0) === want45F && (t.totals.dis.E['45'] || 0) >= 1 && su._madeUnit === true && su.mkcon === true && !su.lugg && />제작컨</.test(rowH) && !/>45HC</.test(rowH) && seals.every((x) => rowH.includes(x)) && rowH.includes(seals.join(' ')),
         `45F ${t.totals.dis.F['45']} · ${JSON.stringify({ mu: su._madeUnit, mk: su.mkcon, lg: su.lugg })} · ${rowH.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').slice(0, 160)}`);
     }
     //  ⑥ 씰 가르기 — 같은 꼴 토큰이 이어 붙은 것만

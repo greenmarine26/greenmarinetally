@@ -283,7 +283,7 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
   const _mgnSet = new Set();   // 5.28-04 — 자료별 대조가 MGN(목록엔 있으나 화물 없음) 신고 대상으로 본 컨 — «EDI에 없는 컨번호» 목록에도 같은 표기
   let _docOffTxt = '';   // 4.55 — 서류 기준 «터미널은 앱 − 서류 묶음 몫 이어야 한다» 와 실제가 다르면 그 문장(차이 0 이라 자료별 대조 줄이 안 서도 아래 bundle_doc 이 쓴다)
   if (voyage && mode === 'discharge') {
-    const R = reconcileSources(voyage, mode, { voyageKey, skip: (cn) => _isLug(cn) || _isThru(cn) || _isCanc(cn) || (mode === 'discharge' && _isShift(cn)) });
+    const R = reconcileSources(voyage, mode, { voyageKey, lug: _isLug, skip: (cn) => _isLug(cn) || _isThru(cn) || _isCanc(cn) || (mode === 'discharge' && _isShift(cn)) });
     _docOffTxt = (R.doc && R.doc.off) ? bundleDocOffText(R.doc, R.app, R.term.n) : '';
     (R.groups || []).forEach((g) => { if (g && g.code === 'MGN') (g.items || []).forEach((x) => { if (x && x.mgn) _mgnSet.add(String(x.cn || '').toUpperCase()); }); });
     //  ★ 4.54 — 앱 − 터미널 차이에서 «빈 FR 묶음»(터미널은 1대로 센다)이 설명하는 만큼은 어긋남이 아니다. gapOn 은 묶음으로 설명하고 남은 차이(gapRest)가 있을 때만 켠다.
@@ -358,6 +358,8 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
         details: R,
       });
     }
+    //  5.35-01 — 벌크 화물(R.bulk — 컨테이너 아님, 수석 마감텔리 Bulk 줄)은 알림을 만들지 않는다. 정보 알림 하나만 있어도 «이상없음» 줄이 가려지고 «정보 확인» 음성이 매 항차 나와
+    //    «매번 뜨는 알림을 없앤다» 는 이번 판의 뜻과 어긋난다(감사 중-1). 자료는 R.bulk 에 남는다.
   }
 
   // ─── 🟡 4. EDI vs 리스트 카운트 차이 ───
@@ -555,6 +557,9 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
   ediPtk.forEach(c => {
     const lr = listRecords?.[c.cn];
     if (!lr) return;
+    //  ★ 5.35-01 — 수화물은 풀/엠티·규격 대조 대상이 아니다. 수석 마감텔리는 수화물을 «(Lug)» 줄에 따로 센다 — OBWH 는 양하 «20ft Full CNTR (Lug)»·선적 «20ft Empty CNTR (Lug)»
+    //    (2691E·2785E·2795E~2805E 일곱 항차 같음 — 양하 EDI F · 세관 E 중량 0). 매 항차 SPSU2042317/2042322 가 «풀/엠티 불일치 1» 로 떴다(검수사 2026-12-02 «매번 생기는 수화물건»).
+    if (_isLug(c.cn)) return;
     const base = { cn: c.cn, bay: c.bay, row: c.row, tier: c.tier };
     const fe1 = feOf(c), fe2 = feOf(lr);
     if (fe1 && fe2 && fe1 !== fe2) feConf.push({ ...base, ediFe: fe1, lrFe: fe2 });

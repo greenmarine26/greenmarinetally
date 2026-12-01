@@ -6,7 +6,7 @@
 import { judgeMode } from './dataReadiness.js';
 import { sealIssuesOf, briefCountsOf } from './nlSearch.js';
 import { runDiagnostics } from './diagnostics.js';
-import { shiftSplitOf, sideCancelled, overDims, keepOnboardOf, thruCnSetOf, listTypoTwins, dropFilledBookingSlots } from './utils.js';
+import { shiftSplitOf, sideCancelled, overDims, keepOnboardOf, thruCnSetOf, listTypoTwins, dropFilledBookingSlots, shipLuggageCount, diagLuggageCnsOf } from './utils.js';
 import { answerOne, flattenVoyages, voyageCountsOf } from './mir.js';
 
 const MODES = [['discharge', '양하'], ['loading', '선적']];
@@ -64,6 +64,8 @@ export function idleIssuesOf(key, v, flat = null) {
         ediContainers: edi, listRecords: rec, xrayList: sec.xrayList || {}, mode: m, carrier: (v.info || {}).carrier || '', voyage: v, voyageKey: key,
         keepCns: Object.keys(keepOnboardOf(v) || {}), shiftCns: [...shSet], cancelReq: ((v.info || {}).amend || {}).cancelReq || [],
         thruCns: [...thruCnSetOf(m, sec.records || {}, sec.ediContainers || {}, (v.discharge || {}).ediContainers || null)], typoTwins: listTypoTwins(sec.records || {}),
+        //  5.35-01 — 수화물은 검증 대상이 아니다(항차 화면과 같은 한 벌). 종전엔 안 넘겨 OBWH 수화물이 «풀·엠티 불일치», RZOR 수화물이 «자료별 대수 불일치» 로 매 항차 떴다.
+        lugCount: shipLuggageCount(key), lugCns: diagLuggageCnsOf(v, key),
       }) || [];
       for (const a of alerts) {
         const label = DIAG_LABEL[a.code]; if (!label) continue;

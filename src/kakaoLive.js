@@ -16,6 +16,16 @@
 import { kakaoMessagesOf, parseKakaoWorkLog, diffAgainstReports } from './kakaoWorkLog.js';
 import { parseCargoForecast, forecastMatchOf } from './utils.js';
 import { planMirWorkReport } from './workReportPlan.js';
+import { isOwnerName } from './adminGuard.js';
+import { isHiddenStaff } from './staffList.js';
+
+//  ★ 5.35-01 — 카톡 방 글은 앱 안에서만 쓴다(예보·작업 시작/종료 기록). **글 자체를 화면에 보이는 것은 소유자(검수사)와 클로드(테스터 «클로드»·«클로드2»)뿐이다.**
+//    검수사 2026-12-02 06:17 «카톡 메시지가 앱에 노출이 되고 있습니다. 절대 노출이 되면 안됩니다. 앱 내부에서만 관리하고 외부엔 보이지 않게 처리 바랍니다. 클로드와 저만 보면 됩니다.»
+//    판정은 이 한 벌 — 카톡 글을 그리는 곳은 반드시 이것을 거친다(KakaoLiveBox).
+export function canSeeKakaoRoom(name) {
+  const n = String(name || '').trim();
+  return !!n && (isOwnerName(n) || isHiddenStaff(n));
+}
 
 export const KAKAO_ROOMS = [
   { id: 'ytferry', test: (t) => t === '연태페리', ship: 'OBWH', kind: 'line' },

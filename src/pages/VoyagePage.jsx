@@ -26,7 +26,7 @@ import { Thermometer,
 } from 'lucide-react';
 import {
   parseBAPLIE, parseAscFile, parseListExcel, isCancelListName, cancelListKind, removeCancelledFromMap, parseXrayList, loadSheetJS,
-  isoToLabel, shipLuggageCount
+  isoToLabel, shipLuggageCount, diagLuggageCnsOf
 , formatBerth, isValidBerth, getShipStatus, parsePortMisDateTime, _storage, computeShiftingMapCached, restowDisSigOf, ediMapFromRaw , tagForecastMarks, bayParityError, slotAdjacencyError, podZoneMismatch, predictShiftingFromVoyage, loadEdiIsDeparture, shiftingTruthCheck, solveHatchRows, dupSealMap, shiftingMapForDisplay, isSentenceQuery, sideCancelled, gangKeyFromWords, parseSpokenTimeMs, swapFixList, applySwapFix, swapFixGate, thruCnSetOf, isReeferIso, isReeferContainer, applySpecialMarks, shiftingListOf, shiftEvidenceOf, restowActualExtra, fmtShiftPos, fmtShiftTime, shiftSplitOf, isShiftOffPtk, ediShipVerdict} from '../utils.js';   // 4.55-02: ediShipVerdict — EDI 올리기 «다른 선박» 판정 한 벌   // 2.89: 컨 맞교환 한 벌   // 1.76: 배정표 이적 자가 대조 · 커버 역산   // 1.76-05: 실번호 중복 판정 단일 소스
 import {
   fbSaveEdiContainers, fbSaveListRecords, fbSaveXrayList,
@@ -111,7 +111,8 @@ import ReeferMemoModal from '../components/ReeferMemoModal.jsx';
 import { shipOpMapper, opFromListFileName } from '../data/tallyFormats.js';   // 3.60-21: 파일 이름 선사
 import PrintableCargoPlanV2 from '../components/PrintableCargoPlanV2.jsx';   // 2.87-01: 미르가 «카고플랜 보여줘» 하면 이것만 띄운다   // TallyOne 1.8: 리퍼 온도 확인
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
-import KakaoLiveBox from '../components/KakaoLiveBox.jsx';   // 5.29: 수집기가 읽은 카톡 방 글
+import KakaoLiveBox from '../components/KakaoLiveBox.jsx';
+import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-01: 카톡 글은 소유자·클로드만   // 5.29: 수집기가 읽은 카톡 방 글
 
 export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, portMisData = {}, pilotForecast = {}, onGoHome, onModeChange, initModeOverride = null,
   /* ★ 2.87 (검수사 지시 2026-08-29) — «홈화면에서 물었으면 홈화면에서 보여주고 닫아도 홈화면이어야 합니다».
@@ -1585,21 +1586,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       lugCount: shipLuggageCount(voyageKey),  // 1.56-02: 수화물은 검증 대상이 아니다(검수사 확정)
       // 1.56-03: 이 항차의 수화물 **번호**까지 넘긴다 — 번호는 항차마다 바뀌지만, 양하에서
       //   「리스트에만 있고 EDI에 없는 컨(상시 대수 이내)」으로 판정된 그 번호가 선적 검사(엠티 실 등)에도 그 컨이다.
-      lugCns: (() => {
-        // 1.56-04: CLL 본문이 선언한 수화물 번호(수집기 → forecast.luggageCns)가 1순위 —
-        //   상시 대수(SHIP_LUGGAGE) 미등록 선박(OBWH 등)도 이것으로 면제된다.
-        const out = new Set((Array.isArray(voyage?.info?.forecast?.luggageCns) ? voyage.info.forecast.luggageCns : []).map(x => String(x || '').trim().toUpperCase()).filter(Boolean));
-        const cap = shipLuggageCount(voyageKey);
-        if (cap) {
-          const dis = voyage?.discharge;
-          if (dis) {
-            const ediCns = new Set(Object.values(dis.ediContainers || {}).map(x => x?.cn).filter(Boolean));
-            const extras = Object.keys(dis.records || {}).filter(cn => !ediCns.has(cn));
-            if (extras.length <= cap) extras.forEach(cn => out.add(cn));
-          }
-        }
-        return [...out];
-      })(),
+      //  5.35-01: 판정은 utils.diagLuggageCnsOf 한 벌(수석 상황판 대기 화면도 같은 것을 넘긴다).
+      lugCns: diagLuggageCnsOf(voyage, voyageKey),
     });
   }, [containers, ediMap, recMap, xrayMap, mode, diagDismissed, voyageKey, shiftCnSet, shiftingList, voyage, shipPolicy, rfSkipShip]);
   /* ★ 3.41 — 떠 있는 미르(App 의 MirFab)에게 «지금 열린 항차» 재료를 놓아 둔다(검수사 «앱 어디에든 항상 띄워서»).
@@ -1792,7 +1780,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       })()}
 
       {/* ★ 5.29: 카톡 방 글 — 수집기(MailPilot 2.56)가 열린 카톡 창에서 읽어 voyages/{키}/kakao 에 둔다. */}
-      <KakaoLiveBox voyage={voyage} />
+      <KakaoLiveBox voyage={voyage} inspector={inspector} />   {/* 5.35-01: 소유자·클로드만 */}
 
       {/* ★ 5.18: 확정전 플랜 — 수집기(MailPilot 2.53)가 보낸메일함의 PRE PLAN 을 읽어 loading/prePlan 에 판정을 둔다.
            검수사 2026-11-21 «컨펌중인 플랜을 먼저 적용해서 예상을 할수있게 하고 받은 메일함에 확정 플랜이 오면 확정을 마무리» · «확정전으로 표기 바랍니다».
@@ -2033,7 +2021,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           </div>
         </div>
       )}
-      {!_sideCanc && tab === 'list' && <ForecastCard voyage={voyage} mode={mode} />}
+      {!_sideCanc && tab === 'list' && <ForecastCard voyage={voyage} mode={mode} inspector={inspector} />}
       {!_sideCanc && tab === 'list' && mode === 'loading' && esealInfo && (
         <EsealRangeCard voyageKey={voyageKey} info={esealInfo} inspector={inspector} voyInfo={voyage?.info} />
       )}
@@ -5311,7 +5299,7 @@ function WorkReportHistory({ voyageKey, voyage = null, inspector = '' }) {
 //   EDI(ediContainers)가 하나라도 들어오면 스스로 사라진다 — 예보는 실자료를 이기지 않는다.
 //   ⚠ '자료 도착' 판정은 ediContainers 로만 한다. _created 같은 메타 키를 도착으로 오인하면
 //     예보가 영영 안 보인다(V9.02-01 에서 RZOR_R075E 로 겪은 일).
-function ForecastCard({ voyage, mode }) {
+function ForecastCard({ voyage, mode, inspector = '' }) {
   const [zoom, setZoom] = useState(false);
   const f = voyage?.info?.forecast;
   if (!f) return null;
@@ -5404,7 +5392,8 @@ function ForecastCard({ voyage, mode }) {
         </div>
       )}
 
-      {f.raw && (
+      {/* ★ 5.35-01 — 예보 원문(카톡 방 글)은 소유자·클로드만(kakaoLive.canSeeKakaoRoom 한 벌 · 검수사 2026-12-02 06:17 «절대 노출이 되면 안됩니다»). */}
+      {f.raw && canSeeKakaoRoom(inspector) && (
         <details className="mt-2">
           <summary className="text-2xs text-dim-400 cursor-pointer">카톡 원문 보기</summary>
           <pre className="text-2xs text-dim-300 whitespace-pre-wrap mt-1 leading-relaxed">{f.raw}</pre>

@@ -14,6 +14,7 @@ import { parseKakaoWorkLog, diffAgainstReports } from '../kakaoWorkLog.js';
 import { bayGroupCenter } from '../swapGrade.js';
 import { getBayPairs } from '../twin.js';
 import { fbAddReportsAt, fbDeleteReport } from '../firebase.js';
+import { buildWorkStatusMessage, buildHatchMessage } from '../kakaoShare.js';   // 5.35-01: 기록 글은 앱이 만든 문구로(카톡 원문을 남기지 않는다)
 
 const HHMM = (ms) => new Date(ms).toLocaleString('ko-KR',
   { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -77,9 +78,14 @@ export default function KakaoLogImportModal({ voyage, voyageKey, base, onClose, 
     setBusy(true); setMsg('');
     try {
       //  3.53-01: `_replaceKey` 가 있으면 그 앱 기록을 카톡 시각으로 옮긴다(검수사 «카톡이 우선»).
+      //  ★ 5.35-01 — 보고 글(message)에 카톡 줄 원문을 쓰지 않는다. «이 항차 작업 보고» 목록은 모든 검수원이 보므로, 앱 작업 보고와 같은 문구로 다시 만든다.
+      //    검수사 2026-12-02 06:17 «카톡 메시지가 앱에 노출이 되고 있습니다. 절대 노출이 되면 안됩니다 … 클로드와 저만 보면 됩니다».
+      const _vi = (voyage && voyage.info) || {};
+      const _vsl = _vi.vsl || '', _voy = _vi.voy || _vi.voy_d || '';
+      const _act = (r) => (r.mode && !String(r.action || '').includes('_') ? `${r.mode}_${r.action}` : r.action);
       const items = take.map((r) => (r.kind === 'hatch'
-        ? { ts: r.ts, type: 'hatch', action: r.action, bays: r.bays, panelCount: r.panelCount ?? null, equip: r.equip || '', message: r.raw, _replaceKey: r.replaces || undefined }
-        : { ts: r.ts, type: 'work_status', action: r.action, mode: r.mode || '', equip: r.equip || '', message: r.raw, _replaceKey: r.replaces || undefined }));
+        ? { ts: r.ts, type: 'hatch', action: r.action, bays: r.bays, panelCount: r.panelCount ?? null, equip: r.equip || '', message: buildHatchMessage({ vsl: _vsl, voy: _voy, bays: r.bays, action: r.action, time: r.ts, equip: r.equip || '', panelCount: r.panelCount }), _replaceKey: r.replaces || undefined }
+        : { ts: r.ts, type: 'work_status', action: r.action, mode: r.mode || '', equip: r.equip || '', message: buildWorkStatusMessage({ vsl: _vsl, voy: _voy, action: _act(r), time: r.ts, equip: r.equip || '' }), _replaceKey: r.replaces || undefined }));
       const { added, skipped, replaced } = await fbAddReportsAt(base, items);
       setMsg(`✅ ${added}건 기록에 반영${replaced ? ` (그중 ${replaced}건은 앱 기록을 카톡 시각으로 바꿈)` : ''}${skipped ? ` · ${skipped}건 건너뜀(이미 있음)` : ''} — 마감 텔리를 다시 만들면 타임시트에 반영됩니다.`);
       setPicked(new Set());

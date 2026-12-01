@@ -4,7 +4,7 @@
 //   순수 계산만(파이어베이스 접근 없음) — 시뮬 가능. 렌더는 tallyExcel.js.
 import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L5U0(오픈탑)은 터미널 읽기로 40피트 하이큐브 — 크기 칸 한 벌
 import { sealCheckOf } from './utils.js';   // 4.49: Act. Cntr-Seal 실번호 상이 = 실오류 판정 한 벌
-import { emptySealSpec, isoToLabel, isPyeongtaekPort, computeShiftingMapCached, shiftingListOf, fmtShiftPos, shiftCnSetOf, isShiftOffPtk, voyageKeyOf, effectivePos , applySpecialMarks, hatchReportTs, pickCarrierOp, pickDischargePol, isFullReefer, isEmptyReefer, normPortCode, isFlatRackIso, ediMapFromRaw, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, isMadeUnitCn, isListOriginRecord, splitJoinedSeals, MADE_UNIT_LABEL, mfnIsChinaDest, mfnDestKo } from './utils.js';   // 3.60-20: 엠티 플랫랙 번들   // 3.49: hatchReportTs — 자동 해치 기록의 사건 시각   // TallyOne 1.55: 실적 자리 판정 단일 소스
+import { emptySealSpec, isoToLabel, isPyeongtaekPort, computeShiftingMapCached, shiftingListOf, fmtShiftPos, shiftCnSetOf, isShiftOffPtk, voyageKeyOf, effectivePos , applySpecialMarks, hatchReportTs, pickCarrierOp, pickDischargePol, isFullReefer, isEmptyReefer, normPortCode, isFlatRackIso, ediMapFromRaw, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, isMadeUnitCn, isListOriginRecord, splitJoinedSeals, MADE_UNIT_LABEL, mfnIsChinaDest, mfnDestKo, isMadeContainerUnit } from './utils.js';   // 3.60-20: 엠티 플랫랙 번들   // 3.49: hatchReportTs — 자동 해치 기록의 사건 시각   // TallyOne 1.55: 실적 자리 판정 단일 소스
 import { getTallyFormat, orderIndex, shipOpMapper, opParent, subIndex } from './data/tallyFormats.js';
 import { bayGroupCenter } from './swapGrade.js';   // 1.8-16: 해치 그룹 판정 단일 소스
 import { getBayPairs } from './twin.js';
@@ -262,8 +262,8 @@ export function ptkContainers(voyage, mode) {
   //  ★ 3.37(감사 실측) — 마감텔리도 제 목록을 만든다. 특수제작컨 표시를 여기서 찍어야
   //    RF condition report(`buildRF` 의 `!c.rfdry && !c.mkcon`)가 그 컨을 뺀다 —
   //    안 찍으면 **선사로 나가는 종이에** 제작컨이 Setting·Actual 빈칸으로 실린다(규범 §4-4 — 입구에 문지기).
-  //  3.70-01: applySpecialMarks 가 수화물(lugg)도 찍게 됐지만 **마감텔리 종이는 바꾸지 않는다** — 페리 집계 Lug 줄은 forecast.mode 가
-  //    맞을 때만(buildFerry fcOk, OBWH 2692W 실물 대조) 가른다. 여기서 lugg 를 찍으면 그 게이트가 풀린다(감사 지적) — 제작컨만 찍는다.
+  //  3.70-01: applySpecialMarks 가 수화물(lugg)도 찍게 됐지만 여기서는 제작컨만 찍는다 — 페리 집계 Lug 줄은 buildFerry 가 forecast.luggageCns 번호로 가른다.
+  //    5.35-01: 그 Lug 줄은 방향 무관이다(수석 마감텔리 OBWH 2691E·2785E·2795E~2805E — 양하 «20ft Full (Lug)»·선적 «20ft Empty (Lug)» 둘 다 1). 종전 forecast.mode 게이트는 없앴다.
   const _specOnly = { info: { forecast: { specialCns: voyage?.info?.forecast?.specialCns || [] } } };
   //  ★ 4.16 (§7.8-①): 시프팅이면 평택분이 아니다 — 문지기 한 벌(isShiftOffPtk). 시프팅은 SHIFTING 시트·Final Work 시프팅 칸에서 따로 센다.
   const _ss = shiftCnSetOf(voyageKeyOf(voyage), voyage);
@@ -641,6 +641,17 @@ export function buildOS(containers, compMap, mode, fmt) {
 }
 
 /** Act. Cntr-Seal(실번호 상이) — sl_orig ≠ sl 또는 리씰 */
+//  ★ 5.35-01 — 마감텔리에 적는 F/E 한 벌. 양하 제작컨(품명이 컨테이너인 비ISO 유닛 — SAWTBP… «空箱 / 1GT OF CONTAINER»)은 엠티로 적는다.
+//    수석 마감텔리 RZOR R122E·R123E·R126E·R128E·R131E 다섯 항차 모두 «40'/HC/45' Empty CNTR 1»(리스트·EDI 는 대부분 F).
+//    검수사 2026-12-02 «제작컨은 그 자체가 상품입니다. 그건 EDI대로 처리 하고 마감텔리작성만 수석과 같이». 그래서 EDI·리스트·화면은 그대로 두고 마감텔리(computeTallyData·buildSealList)만 이것을 부른다.
+//    선적은 실물 근거가 없어 자료대로.
+export function tallyFeOf(voyage, mode, c) {
+  const fe = c && c.fe;
+  if (mode !== 'discharge' || !c || !c.cn || fe === 'E') return fe;
+  const r = (sect(voyage, 'discharge').records || {})[c.cn] || c;
+  return isMadeContainerUnit(c.cn, r) ? 'E' : fe;
+}
+
 export function buildSealList(voyage, mode) {
   const recs = vals(sect(voyage, mode).records);
   //  3.31: 이 시트는 ptkContainers 를 안 지나므로 별칭을 여기서 따로 씌운다 —
@@ -670,7 +681,7 @@ export function buildSealList(voyage, mode) {
         cn: r.cn, manifestSeal: _sl(_k.error ? _k.from : (orig || act)), size: (mu && _col === '45') ? "45'" : _col === '20' ? "20'" : "40'",   // 4.15 (§7.8-⑥): 리스트 규격이 비면 같은 컨번호의 EDI·베이플랜 규격 · 4.20 감사: 제작컨은 45' 칸 그대로(SAWTBP L5G1)
         actualSeal: _k.error ? _sl(_k.actual || act) : '',
         reseal, remarks: _op(pickCarrierOp(r.op, _ediMap[r.cn] && _ediMap[r.cn].op, _vslS)),
-        fe: r.fe === 'E' ? 'EMPTY' : 'FULL',
+        fe: tallyFeOf(voyage, mode, r) === 'E' ? 'EMPTY' : 'FULL',   // 5.35-01: Final Work 와 같은 한 벌(제작컨 양하 엠티)
       });
     }
   }
@@ -724,7 +735,7 @@ export function buildRF(containers) {
 
 /** V9.21: 페리(여객선) 집계 — 규격군(20 vs 40/HC/45) × F/E × 수화물(Lug) × 주간/야간.
  *  주야 분해: 완료 시각(completed[cn].at) 기준 07~17시=주간, 그 외=야간. 미완료는 총계에만.
- *  Lug: voyage.info.forecast(수화물 예보, V9.03)의 luggageCns 목록 — 모드 일치 시에만.
+ *  Lug: voyage.info.forecast(수화물 예보, V9.03)의 luggageCns 목록 — 5.35-01 부터 방향 무관(그 방향 목록에 있는 컨만).
  *  TallyOne 1.4: 읽는 키를 fc.lugg -> fc.luggageCns 로 교정. 저장 경로(HomePage.jsx fbUpdateVoyageInfo)는
  *    처음부터 luggageCns 로 저장했고, lugg 를 저장하는 코드는 저장소 어디에도 없었다. 그래서 Lug 4행 x IN/OUT
  *    8칸과 PORTPERFORMANCE flug/elug 열이 상시 공란이었다. 구 데이터 호환을 위해 lugg 도 폴백으로 읽는다.
@@ -747,7 +758,11 @@ export function buildFerry(voyage, disCs, loadCs) {
                       '45F': { n: 0, hc: 0, rh: 0, dg: 0, port: '' }, '45E': { n: 0, hc: 0, rh: 0, dg: 0, port: '' },
                       '20LUGF': { n: 0, hc: 0, rh: 0, dg: 0, port: '' }, '20LUGE': { n: 0, hc: 0, rh: 0, dg: 0, port: '' },
                       '40LUGF': { n: 0, hc: 0, rh: 0, dg: 0, port: '' }, '40LUGE': { n: 0, hc: 0, rh: 0, dg: 0, port: '' } } };
-    const fcOk = fc && fc.mode === mode;
+    //  ★ 5.35-01 — 수화물 번호(luggageCns)는 **방향과 무관**하게 본다(그 방향 목록에 실재하는 컨만 걸린다 — 2.08-07~09 화면·인쇄물과 같은 원칙).
+    //    수석 마감텔리는 같은 수화물 컨을 양하·선적 두 쪽 다 «(Lug)» 줄에 적는다 — OBWH 2691E·2785E·2795E~2805E 일곱 항차 양하 «20ft Full (Lug) 1»·선적 «20ft Empty (Lug) 1»,
+    //    RZOR R131E·R132E 양하 «20ft Empty (Lug) 1». 종전 forecast.mode 게이트 때문에 예보가 선적 딱지인 항차(2805E 등)는 양하 수화물이 일반 20 줄로 셌다(검수사 2026-12-02).
+    const fcOk = !!fc;
+
     // V9.21-04: 일괄 마감 감지 — 완료 시각이 좁은 구간에 뭉치면(30분 내 20대+) 실제 작업시각이 아니다
     //   (26353 실측: 마감 일괄처리로 256대 전부 새벽 01시 → 주0/야256 오분해). 이때 주/야는 수기(빈칸).
     const ats = cs.map((c) => comp[c.cn]?.at || comp[String(c.cn).toUpperCase()]?.at).filter(Boolean);
@@ -1067,7 +1082,7 @@ export function computeTallyData(voyage) {
   const info = voyage?.info || {};
   const code = String(info.vsl || '').toUpperCase();
   const fmt = getTallyFormat(code) || { ops: [], ports: [], damage: null, shifting: true, performance: true, _unknown: true };
-  const disCs = ptkContainers(voyage, 'discharge');
+  const disCs = ptkContainers(voyage, 'discharge').map((c) => { const fe = tallyFeOf(voyage, 'discharge', c); return c && fe !== c.fe ? { ...c, fe, _madeUnitE: true } : c; });   // 5.35-01 제작컨 양하 엠티(tallyFeOf)
   const loadCs = ptkContainers(voyage, 'loading');
   const shiftRows = buildShifting(voyage);
   // 1.55: 베이 짝 사전 재료 — 계획 좌표(컨 원본) + 실적 좌표(effectivePos). 한 벌로 만들어 아래에서 쓴다.

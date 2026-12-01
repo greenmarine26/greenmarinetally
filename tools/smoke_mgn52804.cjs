@@ -20,7 +20,7 @@ ok(le && (le.details.extraCns || []).includes('FBIU5781671') && JSON.stringify(l
 const rz = FX.RZOR_R131E;
 const R2 = M.reconcileSources(rz, 'discharge', { voyageKey: 'RZOR_R131E' });
 const g2b = (R2.groups || []).find((g) => g.key === 'g2');
-ok(g2b && !g2b.code && !g2b.items.some((x) => x.mgn), 'RZOR 차량 번호(XNX26330006 전기버스)는 MGN 으로 세지 않음');
+ok((!g2b || (!g2b.code && !g2b.items.some((x) => x.mgn))) && (R2.bulk || []).some((x) => x.cn === 'XNX26330006'), 'RZOR 차량 번호(XNX26330006 전기버스)는 MGN 으로 세지 않음 — 5.35-01 부터 벌크(R.bulk)로 빠진다');
 const not = { ...ob, info: { ...ob.info, workStartAt: '', terminalStatus: 'planned' }, discharge: { ...ob.discharge, completed: {}, termSeen: {} } };
 const R3 = M.reconcileSources(not, 'discharge', { voyageKey: 'OBWH_2803E' });
 ok(!(R3.groups || []).some((g) => g.code === 'MGN'), '작업 시작 전에는 MGN 을 말하지 않음');

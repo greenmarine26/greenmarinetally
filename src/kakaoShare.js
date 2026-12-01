@@ -349,6 +349,8 @@ export function buildWorkStatusMessage({ vsl, voy, action, time, reason, equip }
     loading_start: '🟢 선적 시작',
     loading_pause: '⏸ 선적 중단',
     loading_done: '✅ 선적 완료',
+    discharge_resume: '▶ 양하 재개',   // 5.35-01: 카톡 기록 가져오기 재개 줄(원문 대신 이 문구)
+    loading_resume: '▶ 선적 재개',
   };
   const lines = [];
   if (equip) lines.push(`🏗 ${equip}`);
