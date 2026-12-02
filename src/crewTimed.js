@@ -122,7 +122,7 @@ export function timedCrewPlanOf(tc, nowMs = Date.now(), info = null) {
   const keep = [];
   const cc = (info && info.craneCrew && info.craneCrew[sk.key]) || {};
   const wroteStart = Object.values(start).some(Boolean);   // 처음 상태를 조 시작으로 적을 때만 — 안 적으면 등록 시각을 건드리지 않는다
-  if (wroteStart) for (const k of Object.keys(cc)) { const mm = /^(\d)\s*호기$/.exec(k); if (!mm || start[+mm[1]]) continue; const r = regOf(info, sk.key, +mm[1]); if (r && !r.pool) keep.push({ no: +mm[1], name: r.name }); }
+  if (wroteStart) for (const k of Object.keys(cc)) { const mm = /^(\d)\s*호기$/.exec(k); if (!mm || start[+mm[1]]) continue; const r = regOf(info, sk.key, +mm[1]); if (r && !r.pool) { const raw = cc[k]; keep.push({ no: +mm[1], name: r.name, src: raw && typeof raw === 'object' ? String(raw.src || '') : '' }); } }
   //  다시 말하면 그 호기의 옛 예정(plan)은 지운다 — 첫 새 시각 뒤 것만(감사 중5)
   const drop = [];
   const lg = (info && info.crewPoolLog) || {};

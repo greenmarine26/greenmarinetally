@@ -2571,7 +2571,8 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], lastReport, a
               <div key={c.no} className="flex flex-col gap-0 bg-ink-900/60 border border-line rounded-btn px-0.5 py-0.5 min-w-0 sm:min-h-0" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-baseline gap-1.5 mono text-2xs flex-wrap">
                   <span className="text-sm font-black text-cyan-200">{c.no}호기</span>
-                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name || (c.nameGone ? '검수원 없음' : '미등록')}</span>
+                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name || '검수원'}</span>
+                  {(!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
                   <span className={c.mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{c.mode === 'loading' ? '선적' : '양하'} {c.done}대</span>
                   {/* 4.58: 호기 교체 — 옛 호기는 줄에서 빠지고 여기에 «옛 호기 작업대수 N대 포함»으로 남는다 */}
                   {c.fold && c.fold.length > 0 && <span className="text-dim-400" data-crane-fold={c.no}>{c.fold.map((f) => `(${f.from}호기 작업대수 ${f.n}대 포함)`).join(' ')}</span>}

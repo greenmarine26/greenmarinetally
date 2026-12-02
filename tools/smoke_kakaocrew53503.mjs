@@ -1,7 +1,7 @@
 // 5.35-03 카톡 보고 → 호기 검수원 기록(조 등록·교대) 연막검사 — 실자료 OBWH 2807E info(2026-12-02 11:35 GET) · 보고 2건(10:42 2호기 이종부 · 10:45 1호기 이형출)
 import fs from 'fs';
 import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan } from '../src/kakaoLive.js';
-import { crewNameAt } from '../src/utils.js';
+import { crewNameAt, craneBoardOf } from '../src/utils.js';
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const info = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503.json', import.meta.url), 'utf8'));
 const T = (h) => Date.parse(`2026-12-02T${h}:00+09:00`);
@@ -52,5 +52,28 @@ const kakao = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503_kaka
 const sw = kakaoPlan({ nowMs: T('12:40'), rooms: [], seen: {}, voyages: [{ key: 'OBWH_2807E', info, kakao, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
 ok(sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기']?.name === '이형출' && sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기']?.name === '이종부' && Object.keys(sw.patch).length === 2, '새 글 없는 회차에도 쓸기로 1호기 이형출 · 2호기 이종부(보고·줄은 다시 안 씀)');
 ok(Object.keys(kakaoCrewSweepOf({ key: 'RZOR_R133E', info, kakao }, T('12:40')).patch).length === 0, '쓸기도 연태만');
+// ⑩ 5.35-05 수석 상황판 호기 칸 — 앱에 없는 사람도 카톡 등록으로 이름(검수사 13:38 «이형출은 보이는데 이종부는 어디에 있나요?») · 호기 단추로만 등록하고 로그아웃한 사람은 4.87-07 그대로 빠짐
+const T2 = (h) => Date.parse(`2026-12-02T${h}:00+09:00`);
+const infoB = { ...info, craneCrew: { '12-02 주간': { '1호기': { name: '이형출', at: T2('08:00'), src: 'kakao' }, '2호기': { name: '이종부', at: T2('08:00'), src: 'kakao' } } } };
+const comp = { AAAU0000001: { at: T2('11:00'), equip: '1호기', by: '', src: 'term' }, AAAU0000002: { at: T2('11:05'), equip: '2호기', by: '', src: 'term' } };
+const vb = { info: infoB, discharge: { completed: comp, records: {} } };
+const bd = craneBoardOf(vb, [{ name: '이형출', equip: '1호기' }], null, T2('13:40'), { roster: { 이형출: { loggedIn: true, here: true, no: 1 } } });
+ok(bd.find((c) => c.no === 2)?.name === '이종부' && bd.find((c) => c.no === 2)?.nameAi === true && bd.find((c) => c.no === 1)?.name === '이형출' && !bd.find((c) => c.no === 1)?.nameAi, '상황판 2호기 이종부 AI(카톡 등록 · 로그인 안 함) · 1호기 이형출(로그인 · AI 표기 없음)');
+ok(/\(!c\.name \|\| c\.nameAi\) && <span[^>]*data-crane-ai/.test(fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8')), '상황판 호기 칸에 AI 표기');
+// 검수사 예 — «ATPR 4호기 김성일 2호기 송제욱»(미르 등록): 김성일 로그인 · 송제욱 로그인 안 함 → 송제욱만 AI
+const vb3 = { info: { ...infoB, craneCrew: { '12-02 주간': { '4호기': { name: '김성일', at: T2('08:00'), src: 'mir' }, '2호기': { name: '송제욱', at: T2('08:00'), src: 'mir' } } } }, discharge: { completed: { AAAU0000003: { at: T2('11:00'), equip: '4호기', by: '', src: 'term' }, AAAU0000004: { at: T2('11:05'), equip: '2호기', by: '', src: 'term' } }, records: {} } };
+const bd3 = craneBoardOf(vb3, [], null, T2('13:40'), { roster: { 김성일: { loggedIn: true, here: true, no: 4 } } });
+ok(bd3.find((c) => c.no === 4)?.name === '김성일' && !bd3.find((c) => c.no === 4)?.nameAi && bd3.find((c) => c.no === 2)?.name === '송제욱' && bd3.find((c) => c.no === 2)?.nameAi === true, '미르 등록 — 김성일(로그인) 표기 없음 · 송제욱(로그인 안 함) AI');
+const vb2 = { info: { ...infoB, craneCrew: { '12-02 주간': { '2호기': { name: '김철수', at: T2('08:00') } } } }, discharge: { completed: comp, records: {} } };
+ok(!craneBoardOf(vb2, [], null, T2('13:40'), { roster: { 김철수: { loggedIn: false, here: false, no: 0 } } }).find((c) => c.no === 2)?.name, '호기 단추로 등록하고 로그아웃한 사람은 이름이 빠짐(4.87-07)');
+// 감사 지적 — 카페리 지난 날 카톡 등록은 다음 날 안 붙음 · 관리자로 떠난 칸은 떠난 뒤 안 붙음 · 새 조 첫 실적 전에도 지금 조 카톡 등록
+const TD = (d, h) => Date.parse(`2026-12-${d}T${h}:00+09:00`);
+const cmp = (arr) => Object.fromEntries(arr.map(([cn, at, eq]) => [cn, { at, equip: eq, by: '', src: 'term' }]));
+ok(!craneBoardOf({ info: { vsl: 'OBWH', craneCrew: { '12-01 주간': { '2호기': { name: '이종부', at: TD('01', '08:00'), src: 'kakao' } } } }, discharge: { completed: cmp([['A2', TD('01', '15:05'), '2호기']]), records: {} } }, [], null, TD('02', '10:00'), { roster: {} })[0].name, '카페리 어제 카톡 등록은 오늘 안 붙음');
+ok(!craneBoardOf({ info: { vsl: 'OBWH', craneCrew: { '12-02 주간': { '2호기': { name: '이종부', at: TD('02', '08:00'), src: 'kakao', leftAs: 'admin', leftAt: TD('02', '12:00') } } } }, discharge: { completed: cmp([['A2', TD('02', '11:05'), '2호기']]), records: {} } }, [], null, TD('02', '13:00'), { roster: {} })[0].name, '관리자로 떠난 칸은 떠난 뒤 안 붙음');
+const bdD = craneBoardOf({ info: { vsl: 'SWSP', craneCrew: { '12-01 야간': { '2호기': { name: '김성일', at: TD('01', '19:00') } }, '12-02 주간': { '2호기': { name: '이종부', at: TD('02', '08:00'), src: 'kakao' } } } }, discharge: { completed: cmp([['A2', TD('02', '05:05'), '2호기']]), records: {} } }, [], null, TD('02', '08:20'), { roster: {} });
+ok(bdD[0].name === '이종부' && bdD[0].nameAi === true, '주야 배 새 조 첫 실적 전에도 지금 조 카톡 등록 이종부 AI');
+const bdK = craneBoardOf({ info: { vsl: 'OBWH', craneCrew: { '12-02 주간': { '2호기': { name: '이종부', at: TD('02', '08:00'), src: 'kakao' } } } }, discharge: { completed: cmp([['A2', TD('02', '22:20'), '2호기']]), records: {} } }, [], null, TD('02', '22:30'), { roster: {} });
+ok(bdK[0].name === '이종부', '카페리 아침 등록으로 밤 22:30 까지 이어 일하면 이름 유지(재감사 중-하 1)');
 ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
 console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);

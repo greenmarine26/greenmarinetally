@@ -40,7 +40,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.35-04'   // 5.35-04 카톡 작업자 쓸기 — 새 글이 없는 회차에도 이미 읽어 둔 연태 검수사방 줄(voyages/{키}/kakao · kind crew)로 호기 작업자 기록을 채운다(kakaoLive.kakaoCrewSweepOf · kakaoPlan 끝 · 수집기 MailPilot 2.56-10 이 10분마다 방 없이 판정). 검수사 2026-12-02 12:38 «직접하는것은 의미가 없습니다. 저랑 클로드는 항상 언제나 있는것은 아니니까요». 사건 OBWH 2807E 5.35-03 배포 뒤에도 새 글이 없어 등록이 비어 있던 것.
+export const APP_VERSION = 'TallyOne 5.35-05'   // 5.35-05 수석 상황판 호기 칸 이름 — 앱 접속이 없어도 카톡·미르·따라가기로 등록된 그 시각 그 호기 사람(crewNameAt 한 벌 · X-RAY 봉인자와 같은 판정 · utils.crewRegSrcAt). 로그인 안 한 사람은 이름 옆 «AI», 작업자를 모르는 호기는 «검수원 AI»(종전 «검수원 없음»·«미등록» · 13:45 «AI를 크게 강조할 필요는 없습니다») (c.nameAi · 13:43 «1호기는 로그인 상태이고 2호기는 작업자 옆에 AI표기를 해주세요»). 호기 단추로만 등록하고 로그아웃한 사람은 4.87-07 그대로 빠짐. 검수사 2026-12-02 13:38 «이형출은 보이는데 이종부는 어디에 있나요? XRAY를 눌러보니 이종부가 한걸로 되어 있씁니다만» · 11:34 «모두 한건 입니다». 사건 OBWH 2807E 2호기 «검수원 없음».
+// (앞 판) APP_VERSION = 'TallyOne 5.35-04'   // 5.35-04 카톡 작업자 쓸기 — 새 글이 없는 회차에도 이미 읽어 둔 연태 검수사방 줄(voyages/{키}/kakao · kind crew)로 호기 작업자 기록을 채운다(kakaoLive.kakaoCrewSweepOf · kakaoPlan 끝 · 수집기 MailPilot 2.56-10 이 10분마다 방 없이 판정). 검수사 2026-12-02 12:38 «직접하는것은 의미가 없습니다. 저랑 클로드는 항상 언제나 있는것은 아니니까요». 사건 OBWH 2807E 5.35-03 배포 뒤에도 새 글이 없어 등록이 비어 있던 것.
 // (앞 판) APP_VERSION = 'TallyOne 5.35-03'   // 5.35-03 카톡 작업 보고(시작·완료·중단·재개)를 보낸 사람 = 그 시각 그 호기 검수원 — 그 조 등록이 비었으면 조 등록(info.craneCrew · src kakao), 있는데 그 시각 사람과 다르면 교대 기록(info.crewPoolLog · 미르 시각 교대와 같은 자리 · kakaoLive.kakaoCrewRegOf). 카톡 보고의 작업자 이름을 다시 모두에게(5.35-02 에서 숨긴 것 되돌림 — 숨기는 것은 카톡 글 내용뿐). 검수사 2026-12-02 11:32 «작업자는 공개가 원칙입니다» · 11:34 «갱호기를 선택하거나 미르에게 작업자를 알려주거나 수집기가 카톡에서 작업자를 알고 있거나 모두 한건 입니다» · 11:35 «연태의 교대문제가 카톡내용으로 일부 해소 될것입니다». 사건 OBWH 2807E 미르 «1호기 검수원이 아직 등록 안 됐어요».
 // (앞 판) APP_VERSION = 'TallyOne 5.35-02'   // 5.35-02 RZOR 마감텔리를 수석과 같은 바우처 양식(OBWH 서식 파일 · Final Work Bulk 줄 · OS-IN/OUT 있는 줄만 차례로 + BULK CARGO 묶음)으로 — 종전엔 표준 GM 서식. 양하 벌크(XNX 차량·잡화)는 컨테이너 줄에서 빼 Bulk 줄로(R123E 20F 38→37 · Bulk 1) · 벌크 화물은 평택 양하 유닛(컨테이너) 밖 — 홈·미르·브리핑·실번호 점검·검증 상자가 같은 수(RZOR R133E 187→186 · 검수사 08:36 «무의미한 알림 미지정1대 … 실오류예상1개») · 카톡에서 온 작업 보고의 보낸 사람 이름은 검수사·클로드만(검수사 2026-12-02 08:15 «1. 앱에서 안보이면 됩 2. 텔리도 수석이 한것처럼 수정바람»)
 // (앞 판) APP_VERSION = 'TallyOne 5.35-01'   // 5.35-01 수화물·벌크는 수석 마감텔리대로 — OBWH 수화물(양하 EDI F·리스트 E)은 «풀·엠티 불일치» 가 아니고, RZOR 수화물(EDI 밖)·벌크 화물(XNX 전기버스·잡화)은 «자료별 대수 불일치» 가 아니다. 마감텔리 Lug 줄은 방향 무관(양하·선적 둘 다). 양하 제작컨(SAWTBP)은 마감텔리에서만 40 Empty — 자료는 EDI 대로(검수사 «제작컨은 그 자체가 상품입니다. 그건 EDI대로 처리 하고 마감텔리작성만 수석과 같이»). 배 화면 카톡 방 글은 소유자·클로드만(kakaoLive.canSeeKakaoRoom — 검수사 2026-12-02 06:17 «절대 노출이 되면 안됩니다 … 클로드와 저만 보면 됩니다»). 수석 상황판도 항차 화면과 같은 수화물 판정을 넘김(검수사 2026-12-02 «매번 생기는 수화물건이면 수석 마감텔리에서 어떻게 적용했는지 보고 그대로 수정 … 여러 항차를 보고»)
@@ -63,7 +64,7 @@ export const APP_VERSION = 'TallyOne 5.35-04'   // 5.35-04 카톡 작업자 쓸�
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.35-04 카톡 새 글이 없어도 이미 읽은 연태 검수사방 글로 호기 작업자가 스스로 채워집니다.'
+export const APP_NOTE = '5.35-05 수석 상황판 호기 칸에 카톡·미르로 등록된 작업자도 이름이 보입니다. 로그인 안 한 작업자와 모르는 호기에는 작은 AI 표기가 붙습니다.'
 // (앞 판) APP_NOTE = '5.35-01 여객선 수화물 컨과 벌크 화물을 수석 마감텔리처럼 대조에서 따로 봅니다. 배 화면의 카톡 글은 이제 검수사만 봅니다.'
 // (앞 판) APP_NOTE = '5.35 베이모드에서도 [속도] 단추로 컨번호 부르는 빠르기를 고릅니다. 컨번호의 알파벳은 영어로, 숫자는 한국어로 부릅니다.'
 // (앞 판) APP_NOTE = '5.34-02 컨번호를 알파벳·세 자리·네 자리로 또렷이 끊어 부릅니다. 자동 가이드 아래 [속도] 단추로 빠르기를 고릅니다.'
@@ -8327,6 +8328,24 @@ export function craneNoAfterSwap(info, no, nowMs = Date.now()) {
   for (const sw of craneSwapsOf(info)) if (sw.from === n && sw.key === curKey) n = sw.to;
   return n;
 }
+//  ★ 5.35-05 — 그 시각 그 호기 이름을 준 기록 { src, at } (교대 기록 · 조 등록 — 조 키와 무관하게 그 시각 앞의 가장 늦은 것 · 감사 중-4)
+//    src: 'kakao'·'mir'·'follow'(앱 밖에서 알려 준 것) · '' (호기 단추 · 옛 문자열 등록)
+export function crewRegSrcAt(info, at, no, name) {
+  const nm = String(name || '').trim(); if (!nm || !no) return { src: '', at: 0 };
+  let best = null;
+  for (const e of Object.values((info && info.crewPoolLog) || {})) {
+    if (!e || crewCraneNo(e.equip) !== Number(no) || String(e.name || '').trim() !== nm) continue;
+    const t = Number(e.at) || 0; if (t > at) continue;
+    if (!best || t > best.at) best = { src: String(e.src || ''), at: t };
+  }
+  for (const ent of Object.values((info && info.craneCrew) || {})) {
+    const e = ent && typeof ent === 'object' ? ent[`${no}호기`] : null; if (!e) continue;
+    const en = typeof e === 'string' ? e.trim() : String(e.name || '').trim(); if (en !== nm) continue;
+    const t = typeof e === 'object' ? (Number(e.at) || 0) : 0; if (t > at) continue;
+    if (!best || t >= best.at) best = { src: typeof e === 'object' ? String(e.src || '') : '', at: t };
+  }
+  return best || { src: '', at: 0 };
+}
 //  ★ 4.87-07 — opt.roster 를 주면 호기 이름을 «지금 로그인해 있는 사람» 으로만 적는다(검수사 2026-11-11 19:02 «로그아웃 즉시 작업지 명단에서 사라져야 합니다»).
 //    실근거 OBWH 2789E — 로그아웃한 이형출이 1·2호기 이름으로 남았다(등록은 1호기 하나 · 2호기는 16:17~16:58 에 17대를 찍은 흔적 · 그 뒤 1호기로 돌아감).
 //    roster = { 이름: { loggedIn, here, no } } — loggedIn 로그인 중 · here 이 항차에 붙어 있음 · no 이 항차에서 등록한 호기(없으면 0).
@@ -8472,16 +8491,22 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
     const _prevShiftName = _shifted && c.src !== 'live' && c.name && c.nameAt && c.lastAt && currentShift(c.nameAt).startMs !== currentShift(c.lastAt).startMs;
     //  4.87-07 감사 지적: 조 등록(craneCrew)에서 채우는 이름도 로그인 명단을 거친다 — 로그아웃했거나 이 항차에 없거나 다른 호기로 등록한 사람은 조 등록에 남아 있어도 올리지 않는다.
     //    앱에 붙어 그 호기를 등록한 사람(workers 고리가 준 이름 — nameAt 이 지금 시각)은 그대로 둔다.
+    //  ★ 5.35-05 — 앱 밖에서 알려 준 등록(카톡·미르·따라가기)은 로그인하지 않았어도 이름을 올리고 «AI» 표기(c.nameAi).
+    //    검수사 2026-12-02 11:34 «… 모두 한건 입니다» · 13:38 «이형출은 보이는데 이종부는 어디에 있나요? XRAY를 눌러보니 이종부가 한걸로» · 13:43 «2호기는 작업자 옆에 AI표기».
+    //    그 등록이 14시간보다 오래되면(카페리 지난 날 · 감사 중-6) 올리지 않는다. 호기 단추로만 등록한 사람은 4.87-07 그대로 로그인해 있을 때만.
     const _crewNm = (at) => {
       const nm = crewNameAt(info, at, `${c.no}호기`);
       if (!roster || !nm) return nm;
       const r = roster[nm];
       if (r && r.loggedIn === true && r.here !== false && !(r.no && Number(r.no) !== Number(c.no))) return nm;
+      const rs = crewRegSrcAt(info, at, c.no, nm);
+      const others = out.some((o) => o !== c && o.name === nm) || (workers || []).some((w) => w && w.name === nm);
+      if (/^(?:kakao|mir|follow)$/.test(rs.src) && (rs.at >= _nowMs - 14 * 3600000 || (c.lastAt >= rs.at && c.lastAt >= _nowMs - 2 * 3600000)) && !(r && r.loggedIn === true) && !others && crewNameAt(info, _nowMs, `${c.no}호기`) === nm)   /* 지금도 그 호기 사람일 때만(관리자로 떠남·교대 뒤 옛 이름 막기) */ { c.nameAi = true; return nm; }
       if (!c.nameGone) c.nameGone = nm;
       return '';
     };
-    if (stale || _prevShiftName) c.name = _crewNm(stale ? _nowMs : c.lastAt);
-    else if (!c.name) c.name = _crewNm(c.lastAt || Date.now());
+    if (stale || _prevShiftName) { c.nameAi = false; c.name = _crewNm(stale ? _nowMs : c.lastAt); }
+    else if (!c.name) { c.nameAi = false; c.name = _crewNm(c.lastAt || Date.now()); }
     delete c.nameAt; delete c.posAt; delete c.ats;
   }
   return out;

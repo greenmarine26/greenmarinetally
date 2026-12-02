@@ -462,7 +462,7 @@ export async function fbSetCrewTimed(voyageKey, plan, by) {
   const I = `voyages/${voyageKey}/info`;
   const patch = {};
   for (const [no, name] of Object.entries(plan.start || {})) if (name) patch[`${I}/craneCrew/${plan.shiftKey}/${no}호기`] = { name, at: plan.shiftStart, by: by || '', src: 'mir' };
-  for (const k of plan.keep || []) patch[`${I}/craneCrew/${plan.shiftKey}/${k.no}호기`] = { name: k.name, at: plan.shiftStart, by: by || '', src: 'mir' };   // 이름만 적힌(문자열) 등록도 이름을 잃지 않게 통째로
+  for (const k of plan.keep || []) patch[`${I}/craneCrew/${plan.shiftKey}/${k.no}호기`] = { name: k.name, at: plan.shiftStart, by: by || '', src: k.src != null ? k.src : 'mir' };   // 5.35-05 감사 중-3: 다른 호기 등록은 원래 출처 그대로(호기 단추 등록이 «미르» 로 바뀌면 로그아웃해도 이름이 남는다)   // 이름만 적힌(문자열) 등록도 이름을 잃지 않게 통째로
   for (const x of plan.items || []) patch[`${I}/crewPoolLog/${x.ms}_${x.no}`] = { at: x.ms, equip: `${x.no}호기`, name: x.name, from: x.from || '', by: by || '', src: 'mir', ...(x.plan ? { plan: true } : {}) };
   for (const k of plan.drop || []) patch[`${I}/crewPoolLog/${k}`] = null;
   if (!Object.keys(patch).length) return null;

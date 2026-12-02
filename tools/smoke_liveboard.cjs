@@ -29,7 +29,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   if (!/2호기/.test(t)) fail('2호기가 없다');
   if (!/(양하|선적) \d+대/.test(t)) fail('호기별 대수가 없다');
   if (/CATOS|카토스/.test(t)) fail('카드에 터미널(CATOS) 글자가 있다');
-  if (!/미등록/.test(t)) fail('조 등록 전 이름 칸이 «미등록»이 아니다');
+  if (!/검수원/.test(t) || !doc.querySelector('[data-crane-ai]')) fail('조 등록 전 이름 칸이 «검수원 AI» 가 아니다(5.35-05 — 종전 «미등록»)');
   //  호기 칸이 옆으로(2칸 격자)
   const grid = [...doc.querySelectorAll('div')].find((d) => (d.className || '').split(/\s+/).includes('sm:grid-cols-2'));   // 4.24: 컴(sm 이상) 2칸 — 폰 시트만 세로 한 칸
   if (!grid) fail('호기 2개가 옆으로(grid-cols-2) 안 선다');

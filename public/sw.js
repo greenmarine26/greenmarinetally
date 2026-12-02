@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.35-04';
-const NOTE = '5.35-04 카톡 새 글이 없어도 이미 읽은 연태 검수사방 글로 호기 작업자가 스스로 채워집니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.35-05';
+const NOTE = '5.35-05 수석 상황판 호기 칸에 카톡·미르로 등록된 작업자도 이름이 보입니다. 로그인 안 한 작업자와 모르는 호기에는 작은 AI 표기가 붙습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
