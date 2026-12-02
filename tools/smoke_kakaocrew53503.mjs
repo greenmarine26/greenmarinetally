@@ -1,6 +1,6 @@
 // 5.35-03 카톡 보고 → 호기 검수원 기록(조 등록·교대) 연막검사 — 실자료 OBWH 2807E info(2026-12-02 11:35 GET) · 보고 2건(10:42 2호기 이종부 · 10:45 1호기 이형출)
 import fs from 'fs';
-import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan, kakaoCrewPresenceOf } from '../src/kakaoLive.js';
+import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan, kakaoCrewPresenceOf, kakaoStaffName } from '../src/kakaoLive.js';
 import { crewNameAt, craneBoardOf, aiCrewOf } from '../src/utils.js';
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const info = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503.json', import.meta.url), 'utf8'));
@@ -91,5 +91,9 @@ ok(Object.keys(kakaoCrewPresenceOf({ key: 'RZOR_R133E', info }, [{ ts: Date.pars
 { const cd = fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8'); ok(/data-ai-crew/.test(cd) && (cd.match(/showAi=\{canSeeKakaoRoom\(inspector\)\}/g) || []).length === 3 && (cd.match(/\{showAi && aiCrew\.filter\(/g) || []).length === 2, 'AI 표기는 검수사·클로드 화면에만(검수사 14:45 «AI건은 클로드와 저만 알아야») · AI 대기 줄도 검수사·클로드만(14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다»)'); }
 { const r = kakaoPlan({ nowMs: Date.parse('2026-12-02T15:50:00+09:00'), rooms: [{ title: '연태 11/4', text: '2026년 12월 2일 수요일\n[그린마린 이종부] [오후 3:49] 2호기 양하재개\n' }], seen: { '연태 11/4': [] }, voyages: [{ key: 'OBWH_2807E', info, kakao: kk2, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
   ok(['이형출', '이종부', '박진우'].every((n) => r.patch[`voyages/OBWH_2807E/info/crewPresent/12-02 주간/${n}`]), '새 글이 있는 회차에도 앞서 말한 박진우까지 그 조 작업자로(5.35-07 — 실측 15:52 crewPresent 비어 있던 것)'); }
+// ⑫ 5.35-09 — 서버 명단이 오면 명단 이름만(라이브 19:04 카톡 별명 «연지사랑»이 작업자로 적힌 것)
+ok(kakaoStaffName('연지사랑', ['이형출', '박진우']) === '' && kakaoStaffName('이형출', ['이형출']) === '이형출' && kakaoStaffName('그린마린 박진우'.replace(/^그린마린\s*/, ''), ['박진우']) === '박진우', '명단에 없는 카톡 별명은 작업자로 안 적음');
+{ const r = kakaoPlan({ nowMs: Date.parse('2026-12-02T18:00:00+09:00'), rooms: [], seen: {}, staff: ['이형출', '이종부', '박진우'], voyages: [{ key: 'OBWH_2807E', info, kakao: { ...kk2, q: { room: '연태 11/4', kind: 'crew', who: '연지사랑', at: Date.parse('2026-12-02T17:58:00+09:00'), body: '수고하셨습니다' } }, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
+  ok(!Object.keys(r.patch).some((p) => /연지사랑/.test(p)) && r.patch['voyages/OBWH_2807E/info/crewPresent/12-02 주간/박진우'], '쓸기도 명단 이름만 — 연지사랑 안 적고 박진우는 적음'); }
 ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
 console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);

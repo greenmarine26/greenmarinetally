@@ -18,7 +18,7 @@ import { parseCargoForecast, forecastMatchOf, matchStaffName, crewNameAt } from 
 import { keyFor as crewShiftAt } from './crewTimed.js';
 import { planMirWorkReport } from './workReportPlan.js';
 import { isOwnerName } from './adminGuard.js';
-import { isHiddenStaff } from './staffList.js';
+import { isHiddenStaff, allStaffNames } from './staffList.js';
 
 //  ★ 5.35-01 — 카톡 방 글은 앱 안에서만 쓴다(예보·작업 시작/종료 기록). **글 자체를 화면에 보이는 것은 소유자(검수사)와 클로드(테스터 «클로드»·«클로드2»)뿐이다.**
 //    검수사 2026-12-02 06:17 «카톡 메시지가 앱에 노출이 되고 있습니다. 절대 노출이 되면 안됩니다. 앱 내부에서만 관리하고 외부엔 보이지 않게 처리 바랍니다. 클로드와 저만 보면 됩니다.»
@@ -146,6 +146,17 @@ function multiCraneOf(body) {
   if (/\d\s*[,·.\/&]\s*\d\s*호기/.test(t)) return true;
   return new Set((t.match(/(\d)\s*호기/g) || []).map((x) => x[0])).size > 1;
 }
+
+//  5.35-09 카톡 보낸 사람 → 검수원 이름. 명단(앱 STAFF_LIST + 서버 staffList — 수집기가 input.staff 로 넘김)에 있는 이름만 받는다.
+//    검수사 2026-12-02 19:04 실측 — 카톡 별명 «연지사랑»(검수사 본인)이 한글 네 자라 작업자로 적혔다. 명단을 못 받았을 때만(옛 수집기) 한글 2~4자를 받는다.
+let _kakaoStaff = null;
+const KAKAO_NOT_NAME = /^(?:수석|부수석|관리자|검수원|검수사|검수|사무실|현장|반장|선사|본선|대리점|담당|기사|팀장|카톡|미르|클로드)$/;
+export function kakaoStaffName(w0, staff = _kakaoStaff) {
+  const w = String(w0 || '').trim(); if (!w) return '';
+  //  수집기가 명단을 넘겼으면(비어 있어도 — 읽기 실패) 명단 대조만. 옛 규칙으로 되돌아가지 않는다(5.35-09 감사 중-1).
+  if (Array.isArray(staff)) return matchStaffName(w, [...new Set([...allStaffNames(), ...staff])]);
+  return matchStaffName(w) || (/^[가-힣]{2,4}$/.test(w) && !KAKAO_NOT_NAME.test(w) ? w : '');
+}
 /** 검수사 방 글 → 작업 기록 줄 [{ it, m, eqOther? }] (시각 순) */
 function kakaoRowsOf(msgs) {
   const rows = [];
@@ -265,7 +276,7 @@ export function kakaoCrewRegOf(voy, signals, nowMs) {
     const no = +eq[0];
     const w0 = cleanWho(x.by);
     //  명단(앱 안 STAFF_LIST + 서버 명단)에 있으면 그 이름 — 수집기 헬퍼에는 서버 명단이 없어 검수사 방(검수사만 있는 방)의 한글 두~네 자 이름도 받는다(이형출 실측).
-    const nm = matchStaffName(w0) || (/^[가-힣]{2,4}$/.test(w0) && !NOT_NAME.test(w0) ? w0 : '');
+    const nm = kakaoStaffName(w0);
     const sk = crewShiftAt(x.ts).key;
     const hm = new Date(x.ts).toTimeString().slice(0, 5);
     const tag = `${key} ${sk} ${eq} ${hm} «${x.by || ''}»`;
@@ -322,7 +333,7 @@ export function kakaoCrewPresenceOf(voy, msgs, nowMs) {
     if (!m || !(m.ts > 0) || m.ts < nowMs - 14 * 3600000 || m.ts > nowMs + 10 * 60000) continue;
     if (/(?:수석|부장|과장|차장|실장|이사)\s*$/.test(String(m.who || '').trim())) continue;   // 직함이 붙은 관리자 글은 작업자로 안 셈(감사 중-1)
     const w0 = cleanWho(m.who);
-    const nm = matchStaffName(w0) || (/^[가-힣]{2,4}$/.test(w0) && !NOT_NAME.test(w0) ? w0 : '');
+    const nm = kakaoStaffName(w0);
     if (!nm || isOwnerName(nm) || isHiddenStaff(nm)) continue;   // 검수사 본인·클로드는 작업자 아님(관리자 — 호기는 카톡 시작 보고·미르로만)
     const sk = crewShiftAt(m.ts).key;
     if ((cp[sk] && cp[sk][nm]) || patch[`voyages/${key}/info/crewPresent/${sk}/${nm}`]) continue;
@@ -361,6 +372,14 @@ export function kakaoCrewSweepOf(voy, nowMs) {
  */
 const WAIT_H = 48;
 export function kakaoPlan(input) {
+  _kakaoStaff = Array.isArray(input && input.staff) ? input.staff : null;   // 5.35-09 서버 명단
+  try {
+    const out = kakaoPlanInner(input);
+    if (_kakaoStaff && !_kakaoStaff.length && out && Array.isArray(out.notes)) out.notes.push('서버 검수원 명단이 비어 앱 명단에 있는 이름만 작업자로 받음');
+    return out;
+  } finally { _kakaoStaff = null; }
+}
+function kakaoPlanInner(input) {
   const nowMs = Number(input && input.nowMs) || Date.now();
   const list = (input && input.voyages) || [];
   const seenIn = (input && input.seen) || {};
