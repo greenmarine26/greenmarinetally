@@ -4,7 +4,7 @@
 //   순수 계산만(파이어베이스 접근 없음) — 시뮬 가능. 렌더는 tallyExcel.js.
 import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L5U0(오픈탑)은 터미널 읽기로 40피트 하이큐브 — 크기 칸 한 벌
 import { sealCheckOf } from './utils.js';   // 4.49: Act. Cntr-Seal 실번호 상이 = 실오류 판정 한 벌
-import { emptySealSpec, isoToLabel, isPyeongtaekPort, computeShiftingMapCached, shiftingListOf, fmtShiftPos, shiftCnSetOf, isShiftOffPtk, voyageKeyOf, effectivePos , applySpecialMarks, hatchReportTs, pickCarrierOp, pickDischargePol, isFullReefer, isEmptyReefer, normPortCode, isFlatRackIso, ediMapFromRaw, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, isMadeUnitCn, isListOriginRecord, splitJoinedSeals, MADE_UNIT_LABEL, mfnIsChinaDest, mfnDestKo, isMadeContainerUnit } from './utils.js';   // 3.60-20: 엠티 플랫랙 번들   // 3.49: hatchReportTs — 자동 해치 기록의 사건 시각   // TallyOne 1.55: 실적 자리 판정 단일 소스
+import { emptySealSpec, isoToLabel, isPyeongtaekPort, computeShiftingMapCached, shiftingListOf, fmtShiftPos, shiftCnSetOf, isShiftOffPtk, voyageKeyOf, effectivePos , applySpecialMarks, hatchReportTs, pickCarrierOp, pickDischargePol, isFullReefer, isEmptyReefer, normPortCode, isFlatRackIso, ediMapFromRaw, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, isMadeUnitCn, isListOriginRecord, splitJoinedSeals, MADE_UNIT_LABEL, mfnIsChinaDest, mfnDestKo, isMadeContainerUnit, isBulkCargoUnit, isOppositeDirRecord } from './utils.js';   // 3.60-20: 엠티 플랫랙 번들   // 3.49: hatchReportTs — 자동 해치 기록의 사건 시각   // TallyOne 1.55: 실적 자리 판정 단일 소스
 import { getTallyFormat, orderIndex, shipOpMapper, opParent, subIndex } from './data/tallyFormats.js';
 import { bayGroupCenter } from './swapGrade.js';   // 1.8-16: 해치 그룹 판정 단일 소스
 import { getBayPairs } from './twin.js';
@@ -740,7 +740,25 @@ export function buildRF(containers) {
  *    처음부터 luggageCns 로 저장했고, lugg 를 저장하는 코드는 저장소 어디에도 없었다. 그래서 Lug 4행 x IN/OUT
  *    8칸과 PORTPERFORMANCE flug/elug 열이 상시 공란이었다. 구 데이터 호환을 위해 lugg 도 폴백으로 읽는다.
  *    (실물 대조: OBWH 2692W 20ft Empty 41->40, 20ft Empty(Lug) 0->1) */
-export function buildFerry(voyage, disCs, loadCs) {
+//  ★ 5.35-01 — 마감텔리 양하 벌크 목록 한 벌 — 모집단(cs) 안의 벌크 + 리스트에만 있는 평택 양하 벌크(앱 대수 밖). 칸: cn · desc(품명 영문 쪽) · at(완료 시각).
+export function tallyBulkOf(voyage, cs) {
+  const recs = sect(voyage, 'discharge').records || {};
+  const comp = sect(voyage, 'discharge').completed || {};
+  const _cr = ((voyage && voyage.info && voyage.info.amend) || {}).cancelReq || [];
+  const _canc = new Set((Array.isArray(_cr) ? _cr : Object.entries(_cr).map(([k, v]) => (typeof v === 'string' ? v : k))).map((c) => String(c || '').replace(/[\s-]/g, '').toUpperCase()).filter(Boolean));
+  const out = [], seen = new Set();
+  const add = (cn, r) => { if (seen.has(cn)) return; seen.add(cn); out.push({ cn, desc: String((r && r.desc) || '').split('/').pop().trim(), at: (comp[cn] && comp[cn].at) || null }); };
+  for (const c of cs || []) if (c && c.cn && isBulkCargoUnit(c.cn, recs[c.cn] || c)) add(c.cn, recs[c.cn] || c);
+  for (const [cn, r] of Object.entries(recs)) {
+    if (!r || seen.has(cn) || !isListOriginRecord(r) || isOppositeDirRecord(r, 'discharge')) continue;
+    if (!r.pod || !isPyeongtaekPort(r.pod)) continue;   // 감사 하-3: POD 가 빈 행은 평택으로 보지 않는다
+    if (_canc.has(String(cn).toUpperCase())) continue;   // 감사 하-3: 선사 취소 요청분은 Bulk 줄에 남기지 않는다
+    if (isBulkCargoUnit(cn, r)) add(cn, r);
+  }
+  return out;
+}
+
+export function buildFerry(voyage, disCs, loadCs, bulk = null) {
   const fc = voyage?.info?.forecast || null;
   const luggSet = new Set();
   const luggList = fc && (Array.isArray(fc.luggageCns) ? fc.luggageCns
@@ -762,6 +780,8 @@ export function buildFerry(voyage, disCs, loadCs) {
     //    수석 마감텔리는 같은 수화물 컨을 양하·선적 두 쪽 다 «(Lug)» 줄에 적는다 — OBWH 2691E·2785E·2795E~2805E 일곱 항차 양하 «20ft Full (Lug) 1»·선적 «20ft Empty (Lug) 1»,
     //    RZOR R131E·R132E 양하 «20ft Empty (Lug) 1». 종전 forecast.mode 게이트 때문에 예보가 선적 딱지인 항차(2805E 등)는 양하 수화물이 일반 20 줄로 셌다(검수사 2026-12-02).
     const fcOk = !!fc;
+    //  5.35-01 — 벌크(«Bulk (20/40/Grd)» 줄) — 컨테이너 줄과 따로, 총계에는 든다(수석 R131E TOTAL 158 = 컨테이너 153 + Bulk 5).
+    const _bk = ((bulk && bulk[mode === 'discharge' ? 'dis' : 'load']) || []);
 
     // V9.21-04: 일괄 마감 감지 — 완료 시각이 좁은 구간에 뭉치면(30분 내 20대+) 실제 작업시각이 아니다
     //   (26353 실측: 마감 일괄처리로 256대 전부 새벽 01시 → 주0/야256 오분해). 이때 주/야는 수기(빈칸).
@@ -811,6 +831,11 @@ export function buildFerry(voyage, disCs, loadCs) {
       else if (/^4[3-9]|^L|^9[05]|^2[56]|^228/.test(isoEff)) oe.hc += 1;   // 하이큐브 드라이
       if (c.dg) oe.dg += 1;
       if (!oe.port) oe.port = port3(mode === 'discharge' ? c.pol : c.pod) || '';
+    }
+    z.bulk = { total: 0, day: 0, night: 0, items: _bk };
+    for (const b of _bk) {
+      z.bulk.total += 1; z.total.total += 1;
+      if (b.at && !bulkClose) { const h = new Date(b.at).getHours(); const day = h >= 7 && h < 17; z.bulk[day ? 'day' : 'night'] += 1; z.total[day ? 'day' : 'night'] += 1; }
     }
     return z;
   };
@@ -1082,7 +1107,12 @@ export function computeTallyData(voyage) {
   const info = voyage?.info || {};
   const code = String(info.vsl || '').toUpperCase();
   const fmt = getTallyFormat(code) || { ops: [], ports: [], damage: null, shifting: true, performance: true, _unknown: true };
-  const disCs = ptkContainers(voyage, 'discharge').map((c) => { const fe = tallyFeOf(voyage, 'discharge', c); return c && fe !== c.fe ? { ...c, fe, _madeUnitE: true } : c; });   // 5.35-01 제작컨 양하 엠티(tallyFeOf)
+  const _disAll = ptkContainers(voyage, 'discharge').map((c) => { const fe = tallyFeOf(voyage, 'discharge', c); return c && fe !== c.fe ? { ...c, fe, _madeUnitE: true } : c; });   // 5.35-01 제작컨 양하 엠티(tallyFeOf)
+  //  ★ 5.35-01 — 양하 벌크 화물(XNX… 차량·잡화 — utils.isBulkCargoUnit)은 컨테이너 줄이 아니라 «Bulk» 줄이다(수석 RZOR R123E Bulk 1(2) · R131E Bulk 5 «BULK CARGO … BUS»).
+  //    검수사 2026-12-02 08:15 «텔리도 수석이 한것처럼 수정바람». 컨테이너 모집단에서 빼고(R123E 20F 38 → 37), 리스트에만 있어 앱 대수 밖인 것(R131E)도 평택 양하면 벌크로 센다.
+  const bulkDis = tallyBulkOf(voyage, _disAll);
+  const _bulkSet = new Set(bulkDis.map((x) => x.cn));
+  const disCs = _disAll.filter((c) => !(c && _bulkSet.has(c.cn)));
   const loadCs = ptkContainers(voyage, 'loading');
   const shiftRows = buildShifting(voyage);
   // 1.55: 베이 짝 사전 재료 — 계획 좌표(컨 원본) + 실적 좌표(effectivePos). 한 벌로 만들어 아래에서 쓴다.
@@ -1102,7 +1132,8 @@ export function computeTallyData(voyage) {
   }
   return {
     fmt, code,
-    ferry: buildFerry(voyage, disCs, loadCs),   // V9.21: 여객선(TNJP) 바우처용 — 타선박도 무해(집계만)
+    ferry: buildFerry(voyage, disCs, loadCs, { dis: bulkDis }),   // 5.35-01: 벌크는 Bulk 줄
+    bulk: { dis: bulkDis },   // V9.21: 여객선(TNJP) 바우처용 — 타선박도 무해(집계만)
     vslFull: info.vslFull || info.vsl || '',
     voyD: info.voy_d || '', voyL: info.voy_l || '',
     pier: info.pier || '', berth: info.berth || '',

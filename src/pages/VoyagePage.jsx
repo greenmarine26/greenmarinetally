@@ -5282,7 +5282,7 @@ function WorkReportHistory({ voyageKey, voyage = null, inspector = '' }) {
               {(r.text || r.message || r.summary) && (
                 <div className="text-dim-300 whitespace-pre-wrap mt-0.5 leading-snug">{String(r.text || r.message || r.summary).slice(0, 200)}</div>
               )}
-              {r.by && <div className="text-dim-500 text-xxs mt-0.5">{r.by}</div>}
+              {r.by && (r.via !== 'kakao' || canSeeKakaoRoom(inspector)) && <div className="text-dim-500 text-xxs mt-0.5">{r.by}</div>}   {/* 5.35-01: 카톡에서 온 보고의 보낸 사람 이름은 검수사·클로드만(검수사 2026-12-02 08:15 «앱에서 안보이면 됩») */}
               <ReportEditRow voyageKey={voyageKey} voyage={voyage} reports={reports} report={(reports || {})[r.k] || r} me={inspector}/>   {/* 원본을 넘긴다 — 목록용 k 칸이 고친 보고에 섞여 저장되지 않게(감사 하-1) */}
             </div>
           ))}

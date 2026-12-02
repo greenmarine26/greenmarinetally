@@ -7,7 +7,7 @@ import { runDiagnostics } from '../src/diagnostics.js';
 import { reconcileSources } from '../src/sourceRecon.js';
 import { computeTallyData, tallyFeOf } from '../src/tallyReport.js';
 import { canSeeKakaoRoom } from '../src/kakaoLive.js';
-import { diagLuggageCnsOf, isBulkCargoUnit, shipLuggageCount } from '../src/utils.js';
+import { diagLuggageCnsOf, isBulkCargoUnit, shipLuggageCount, ptkDischargeUnitsOf } from '../src/utils.js';
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗', m); } };
 const _w = console.warn; console.warn = () => {};
 const F = JSON.parse(fs.readFileSync(new URL('./fixtures_lugbulk53501.json', import.meta.url), 'utf8'));
@@ -67,6 +67,34 @@ ok(kakaoUsers.join() === 'KakaoLiveBox.jsx', '카톡 글을 그리는 화면은 
 ok(/f\.raw && canSeeKakaoRoom\(inspector\)/.test(vp) && /<ForecastCard voyage=\{voyage\} mode=\{mode\} inspector=\{inspector\}/.test(vp), '예보 카드의 카톡 원문도 판정 한 벌');
 const km = fs.readFileSync(new URL('../src/components/KakaoLogImportModal.jsx', import.meta.url), 'utf8');
 ok(!/message: r\.raw/.test(km) && /buildWorkStatusMessage\(/.test(km), '카톡 기록 가져오기는 원문을 보고 글로 남기지 않는다');
+// ⑧ RZOR 마감텔리는 수석과 같은 바우처 양식(OBWH 서식) · 벌크는 «Bulk (20/40/Grd)» 줄과 OS «BULK CARGO»(검수사 2026-12-02 08:15 «텔리도 수석이 한것처럼 수정바람»)
+{
+  const TD = computeTallyData(R);
+  ok(TD.ferry.inb.bulk.total === 1 && TD.bulk.dis[0].cn === 'XNX26330006' && TD.ferry.inb.total.total === TD.ferry.inb.f20.total + TD.ferry.inb.e20.total + TD.ferry.inb.f20lug.total + TD.ferry.inb.e20lug.total + TD.ferry.inb.f40.total + TD.ferry.inb.e40.total + TD.ferry.inb.f40lug.total + TD.ferry.inb.e40lug.total + 1, '벌크는 Bulk 줄 · 총계에 든다 — ' + JSON.stringify(TD.ferry.inb.bulk));
+  const { generateTallyExcel } = await import('../src/tallyExcel.js');
+  const ExcelJS = (await import('exceljs')).default;
+  const res = await generateTallyExcel(TD, { download: false });
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(res.buf);
+  const fw = wb.getWorksheet('Final work rpt-voucher'), os = wb.getWorksheet('OS-IN');
+  ok(!!fw && !/표준 GM 서식/.test(res.note || ''), 'RZOR 는 바우처 서식(표준 GM 서식 아님) — ' + res.note);
+  ok(fw && fw.getCell('E25').value === 1 && fw.getCell('E20').value === 1, 'Final Work — Bulk 25행 1 · 20ft Empty (Lug) 20행 1');
+  const osTxt = []; for (let r = 12; r <= 24; r++) osTxt.push([4, 5, 7, 8, 13].map((c) => os.getCell(r, c).value ?? '').join('|'));
+  ok(osTxt.some((x) => /^BULK CARGO\|.*PKG\|1\|BUS/.test(x)) && osTxt.some((x) => /20'\(LUG\)\| EMPTY/.test(x)) && !osTxt.some((x) => /20'\(LUG\)\| FULL/.test(x)), 'OS-IN — 20\'(LUG) EMPTY · BULK CARGO BUS · OBWH 옛 줄 이름 없음 — ' + osTxt.filter(Boolean).join(' / '));
+}
+ok(/r\.via !== 'kakao' \|\| canSeeKakaoRoom\(inspector\)/.test(vp), '카톡에서 온 보고의 보낸 사람 이름도 검수사·클로드만');
+// ⑨ 5.35-02 — 벌크는 평택 양하 유닛(컨테이너)에 안 든다 — 홈 카드·미르·브리핑·실번호 점검이 같은 수(RZOR R133E 187 → 186 · 검수사 08:36)
+{
+  const R4 = JSON.parse(JSON.stringify(R)); for (const k of Object.keys(R4.discharge.records)) if (R4.discharge.records[k]) delete R4.discharge.records[k]._customs;   // 세관 없는 배(리스트 기준 — R133E 꼴)
+  const U4 = ptkDischargeUnitsOf(R4);
+  ok(U4.basis === 'list' && !U4.set.has('XNX26330006') && U4.bulk.has('XNX26330006'), '리스트 기준 배에서도 벌크는 유닛 밖 · bulk 로 돌려줌 — ' + JSON.stringify({ b: U4.basis, n: U4.set.size, bulk: [...U4.bulk] }));
+  const R5 = JSON.parse(JSON.stringify(R4)); R5.discharge.completed = { ...(R5.discharge.completed || {}), XNX26330006: { at: 1, by: '홍길동' } }; R5.discharge.termWork = { XNX26330006: { pos: '' } };
+  const U5 = ptkDischargeUnitsOf(R5);
+  ok(!U5.set.has('XNX26330006') && !U5.extra.has('XNX26330006') && U5.set.size === U4.set.size, '완료·실적이 생긴 벌크도 유닛·추가분 밖(감사 상-1)');
+  const TB = computeTallyData(R5);
+  ok(TB.bulk.dis.filter((x) => x.cn === 'XNX26330006').length === 1 && !Object.values(TB.ferry.inb).some((z) => z && z.items === undefined && false), '마감텔리 Bulk 줄에 한 번만');
+  const vb = fs.readFileSync(new URL('../src/components/ValidationBox.jsx', import.meta.url), 'utf8');
+  ok(/isBulkCargoUnit\(r\.cn, r\)/.test(vb) && /data-bulk-cargo/.test(vb) && /!_bulkSet\.has\(r\.cn\)/.test(vb), '검증 상자 — 벌크는 «EDI 에 없음» 이 아니라 따로 한 줄');
+}
 console.warn = _w;
 if (fail) { console.log(`✗ 5.35-01 수화물·벌크 연막검사 실패 ${fail}건`); process.exit(1); }
 console.log('✓ 5.35-01 수화물·벌크 연막검사 통과');

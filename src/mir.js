@@ -1523,6 +1523,7 @@ export function answerVoyageFacts(parsed, ctx) {
         + (o.rfE > 0 ? ` — ${emptySplitLabel(['20', '40', 'HC', '45'].reduce((a, k) => a + (o.E[k] || 0), 0), o.rfE)}` : '');
       const L = [`${ship} ${S(info.voy)} 마감텔리 수치(지금 기준)`];
       L.push(`양하 ${t.totals.dis.n}대 — ${s(t.totals.dis)}`);
+      if (t.bulk && t.bulk.dis && t.bulk.dis.length) L.push(`양하 벌크 ${t.bulk.dis.length}대(컨테이너 아님 — 마감텔리 Bulk 줄 · 총계 ${t.totals.dis.n + t.bulk.dis.length}대)`);   // 5.35-02
       L.push(`선적 ${t.totals.load.n}대 — ${s(t.totals.load)}`);
       if (t.totals.shift && t.totals.shift.n) L.push(`시프팅 ${t.totals.shift.n}대`);
       //  ★ 5.28-05 — 종전 «OOG in N · out N» 은 OS 집계표(OS-IN·OS-OUT — 출발·도착 항 × 규격 × 풀/엠티 묶음) 줄 수였다. OOG 대수가 아니다(2026-11-27 클로드2 시험 — 규격초과 0대와 «OOG in 4 · out 8» 이 어긋나 보였다).

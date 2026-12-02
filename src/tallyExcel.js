@@ -380,13 +380,14 @@ async function fillTemplate(D, ExcelJS) {
   const base = (typeof document !== 'undefined' ? './' : 'public/');
   let ab;
   if (typeof document !== 'undefined') {
-    const res = await fetch(`${base}tally_templates/${tplCode}.xlsx`, { cache: 'no-store', signal: tmoSignal(30000) });
+    const res = await fetch(`${base}tally_templates/${M.file || tplCode}.xlsx`,   // 5.35-01: RZOR 는 OBWH 서식 파일(M.file)
+      { cache: 'no-store', signal: tmoSignal(30000) });
     if (!res.ok) throw new Error(`서식 파일을 받지 못함(${tplCode} · HTTP ${res.status})`);   // 4.86-02: 종전엔 null 이라 통신 실패도 «이 배는 템플릿 미보유»로 안내됐다 — 호출부 catch 가 «템플릿 실패(이유)»로 적는다
     ab = await res.arrayBuffer();
   } else {
     const _nodeFs = 'fs';   // 4.58: 변수로 불러 브라우저용 번들(esbuild·vite)이 node 내장 fs 를 풀려 하지 않게 한다(MFN 목록이 이 파일을 끌어와 생긴 번들 오류)
     const fs = await import(/* @vite-ignore */ _nodeFs);
-    ab = fs.readFileSync(`public/tally_templates/${tplCode}.xlsx`);
+    ab = fs.readFileSync(`public/tally_templates/${M.file || tplCode}.xlsx`);
   }
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(ab);
@@ -937,6 +938,12 @@ function fillFerrySheets(wb, M, D, dstr) {
         ws.getRow(r).getCell(cfg.cols.day).value = zv2(e.day);
         ws.getRow(r).getCell(cfg.cols.night).value = zv2(e.night);
       }
+      //  5.35-01 — «Bulk (20/40/Grd)» 줄(서식에 그 줄이 있는 배만 — RZOR · OBWH 서식 25·38행). 총계에는 이미 들어 있다.
+      if (rows.bulk && z.bulk) {
+        ws.getRow(rows.bulk).getCell(cfg.cols.total).value = zv2(z.bulk.total);
+        ws.getRow(rows.bulk).getCell(cfg.cols.day).value = zv2(z.bulk.day);
+        ws.getRow(rows.bulk).getCell(cfg.cols.night).value = zv2(z.bulk.night);
+      } else if (z.bulk && z.bulk.total) D._osMissed = (D._osMissed || []).concat([`Final Work Bulk=${z.bulk.total}(서식에 Bulk 줄 없음)`]);
       ws.getRow(rows.total).getCell(cfg.cols.total).value = z.total.total;
       ws.getRow(rows.total).getCell(cfg.cols.day).value = zv2(z.total.day);
       ws.getRow(rows.total).getCell(cfg.cols.night).value = zv2(z.total.night);
@@ -993,6 +1000,7 @@ function fillFerrySheets(wb, M, D, dstr) {
     const ws = wb.getWorksheet(cfg.name);
     const z = F[zk];
     if (!ws || !z) continue;
+    if (cfg.osDynamic) { fillOsDynamic(ws, cfg, z, D); continue; }   // 5.35-01: RZOR — 있는 줄만 차례로 + BULK CARGO 묶음
     let man = 0; let portDone = false;
     for (const rr of cfg.rows) {
       const o = z.os[`${rr.sz}${rr.fe}`] || { n: 0, hc: 0, rh: 0, dg: 0, port: '' };
@@ -1023,6 +1031,49 @@ function fillFerrySheets(wb, M, D, dstr) {
     // ⚠ H:I 병합 — 슬레이브(9)에 쓰면 마스터가 지워진다(실측). 마스터(8)만 쓴다. 잔재는 템플릿 빌드에서 이미 청소.
     tr.getCell(8).value = man; tr.getCell(10).value = man;
     tr.getCell(11).value = 'NIL'; tr.getCell(12).value = 'NIL';
+  }
+}
+
+// ── 5.35-01: 페리 OS 시트를 «있는 분류만 차례로» 채운다(RZOR) — 수석 실물(R131E OS-IN): 20' FULL · 20'(LUG) EMPTY · 40' FULL · 45' FULL · 45' EMPTY · T O T A L,
+//    두 줄 띄고 BULK CARGO(PKG · 비고 품명) · TOTAL. 서식의 옛 줄 글자·수식은 지운다(남기면 OBWH 줄 이름이 섞인다).
+//    D~F 가 병합된 줄(16행부터)은 병합 마스터(D) 한 칸에 이어 쓴다 — 슬레이브에 쓰면 마스터가 지워진다(실측).
+const OS_ORDER = [['20', 'F'], ['20', 'E'], ['20LUG', 'F'], ['20LUG', 'E'], ['40', 'F'], ['40', 'E'], ['40LUG', 'F'], ['40LUG', 'E'], ['45', 'F'], ['45', 'E']];
+function fillOsDynamic(ws, cfg, z, D) {
+  const merged = (r) => { try { return ws.getCell(r, 5).isMerged; } catch { return false; } };
+  for (let r = cfg.firstRow; r <= cfg.lastRow; r++) {
+    const row = ws.getRow(r);
+    for (const c of [2, 4, 5, 6, 7, 8, 10, 11, 12, 13]) { if (c === 5 || c === 6) { if (!merged(r)) row.getCell(c).value = null; } else row.getCell(c).value = null; }
+  }
+  const lines = OS_ORDER.map(([sz, fe]) => ({ sz, fe, o: z.os[`${sz}${fe}`] })).filter((x) => x.o && x.o.n > 0);
+  let r = cfg.firstRow, man = 0, portDone = false;
+  const put = (desc, unit, n, rm, port) => {
+    if (r > cfg.lastRow) { D._osMissed = (D._osMissed || []).concat([`${cfg.name} ${desc.join(' ')}=${n}(줄 모자람)`]); return; }
+    const row = ws.getRow(r);
+    if (port && !portDone) { row.getCell(2).value = port.split('').join(' '); portDone = true; }
+    if (merged(r)) row.getCell(4).value = desc.filter(Boolean).join('   ');
+    else { row.getCell(4).value = desc[0]; row.getCell(5).value = desc[1] || null; row.getCell(6).value = desc[2] || null; }
+    row.getCell(7).value = unit;
+    row.getCell(8).value = n; row.getCell(10).value = n;
+    row.getCell(11).value = 'NIL'; row.getCell(12).value = 'NIL';
+    row.getCell(13).value = rm || null;
+    r += 1;
+  };
+  for (const { sz, fe, o } of lines) {
+    const parts = [];
+    if (o.hc) parts.push(`HC x ${o.hc}`);
+    if (o.rh) parts.push(`${String(sz).startsWith('20') ? 'RF' : 'RH'} x ${o.rh}`);
+    let rm = parts.join(' , ');
+    if (o.dg) rm += `${rm ? ' ' : ''}( DG x ${o.dg} )`;
+    put([sz.endsWith('LUG') ? ` ${sz.slice(0, 2)}'(LUG)` : ` ${sz}'`, fe === 'F' ? ' FULL' : ' EMPTY', "CONT'R"], 'VAN', o.n, rm, o.port);
+    man += o.n;
+  }
+  put(['T O T A L'], 'VAN', man, '', '');
+  const bk = (z.bulk && z.bulk.items) || [];
+  if (bk.length) {
+    r += 2;
+    const what = [...new Set(bk.map((b) => (/BUS/i.test(b.desc) ? 'BUS' : (b.desc || '').split(/\s+/).slice(0, 3).join(' ')).trim()).filter(Boolean))].join(' , ');
+    put(['BULK CARGO'], 'PKG', bk.length, what, '');
+    put(['T O T A L'], 'PKG', bk.length, '', '');
   }
 }
 
@@ -1234,7 +1285,7 @@ export async function generateTallyExcel(D, opts = {}) {
     const fname0 = `${D.code} ${voy0} PTK TALLY REPORT.xlsx`;
     const buf0 = await tplWb.xlsx.writeBuffer();
     if (_wantDownload) _download(buf0, fname0);
-    const notes = [note, D._stdNote, D._overflow ? `⚠ 자리 부족으로 못 실은 선사·포트 ${D._overflow}건 — 확인 필요` : '', D._shiftFail ? '⚠ 시프팅 계산 실패 — 시프팅 칸이 비어 있습니다(확인 필요)' : ''].filter(Boolean);   // 4.86-02: 시프팅 계산 실패도 알린다
+    const notes = [note, D._stdNote, D._overflow ? `⚠ 자리 부족으로 못 실은 선사·포트 ${D._overflow}건 — 확인 필요` : '', (D._osMissed && D._osMissed.length) ? `⚠ 서식 줄에 못 실은 분류 ${D._osMissed.length}건(${D._osMissed.slice(0, 3).join(' · ')}) — 확인 필요` : '', /* 5.35-02: 감사 중-1 — 쌓기만 하던 _osMissed 를 알린다 */ D._shiftFail ? '⚠ 시프팅 계산 실패 — 시프팅 칸이 비어 있습니다(확인 필요)' : ''].filter(Boolean);   // 4.86-02: 시프팅 계산 실패도 알린다
     return { fname: fname0, buf: buf0, note: notes.join(' · ') || '실물 서식(템플릿) 기반' };
   }
   if (!note) note = '이 배는 템플릿 미보유 — 표준 서식으로 생성(배치가 실물과 다를 수 있음)';

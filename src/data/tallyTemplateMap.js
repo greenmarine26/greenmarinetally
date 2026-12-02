@@ -41,6 +41,24 @@ export default {
       rfFerry: { name: 'RF condition report', pages: [[11, 30], [58, 77]], voyCells: ['E6', 'E53'] },
     },
   },
+ // ★ 5.35-01: RZOR(RIZHAO ORIENT, 일조 카페리) — 수석 마감텔리가 OBWH 와 같은 «FINAL WORKING REPORT (VOUCHER)» 양식이다(R123E·R131E·R132E PDF 실측 — 20/40 × F/E × Lug 여덟 줄 + Bulk (20/40/Grd)).
+  //   종전엔 템플릿이 없어 표준 GM 서식(STANDARD)으로 나갔다. 검수사 2026-12-02 08:15 «텔리도 수석이 한것처럼 수정바람».
+  //   파일은 OBWH 서식을 그대로 쓰고(file), OS-IN/OUT 은 칸이 다르므로(양하 수화물 EMPTY · 제작컨 45' EMPTY · BULK CARGO 묶음) 줄을 있는 것만 차례로 쓴다(osDynamic).
+  RZOR: {
+    variant: 'ferry',
+    file: 'OBWH',
+    sheets: {
+      finalWork: { name: 'Final work rpt-voucher',
+        voyCells: ['C6', 'E6'],
+        inRows: { f20: 17, e20: 18, f20lug: 19, e20lug: 20, f40: 21, e40: 22, f40lug: 23, e40lug: 24, bulk: 25, total: 27 },
+        outRows: { f20: 30, e20: 31, f20lug: 32, e20lug: 33, f40: 34, e40: 35, f40lug: 36, e40lug: 37, bulk: 38, total: 40 },
+        cols: { total: 5, day: 6, night: 7 } },
+      osFerryIn:  { name: 'OS-IN',  osDynamic: true, firstRow: 12, lastRow: 24 },
+      osFerryOut: { name: 'OS-OUT', osDynamic: true, firstRow: 12, lastRow: 25 },
+      seal:  { name: 'Act. Cntr-Seal No List', dataStart: 12, dataEnd: 32 },
+      rfFerry: { name: 'RF condition report', pages: [[11, 30], [58, 77]], voyCells: ['E6', 'E53'] },
+    },
+  },
  "ATPR": {
   "sheets": {
    "finalWork": {

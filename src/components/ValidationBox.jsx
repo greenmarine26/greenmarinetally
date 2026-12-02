@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ShieldCheck, AlertTriangle, Printer, FileDown, X } from 'lucide-react';
 import { fmtPos, isPyeongtaekPort, loadSheetJS, isVirtualCn, isSlotEntry, isPtkResolved, fmtShiftPos, fmtShiftTime, fmtShiftAct } from '../utils.js';   // 3.53: POD 확정 반영 한 벌
-import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
+import { isoShown, isBulkCargoUnit } from '../utils.js';   // 5.35-02: 벌크 화물(컨테이너 아님)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
 // V8.98-08: 쉬프팅(재적부) 목록 모달 — 검증 카드의 ◆ 칸 클릭 시. 인쇄/PDF/엑셀 저장(청구 근거용).
@@ -172,7 +172,10 @@ export default function ValidationBox({ ediContainers, records, mode, shiftingLi
     //    «총 작업» 은 청구 근거(V8.98-07)라 한 번만 센다(4.34-03 원칙) — 확정 시프팅 행 가운데 EDI 평택 리스트에도 있는 컨을 겹침으로 뺀다. 예보 행은 위 칸 쉬프팅 수에 안 들어 겹치지 않는다.
     const _shConfSet = new Set((shiftingList || []).filter(x => x && !x.keep).map(x => String(x.cn || '').toUpperCase()).filter(Boolean));
     const shiftOverlap = mode === 'discharge' ? (() => { const _ptkCns = new Set(ptkInEdi.map(c => c.cn)); return (records || []).filter(r => r && _ptkCns.has(r.cn) && !thruSet.has(r.cn) && _shConfSet.has(String(r.cn || '').toUpperCase())); })() : [];
-    let extraInList = (records || []).filter(r => !ediCns.has(r.cn) && !thruSet.has(r.cn) && !_shInSet.has(r.cn));
+    //  ★ 5.35-02 — 벌크 화물(XNX… 차량·잡화)은 컨테이너가 아니다 — «EDI에 없음 · 선사 EDI 추가 필요» 가 아니다(EDI 에 올 수 없는 물건). 리스트 수에서 빼고 따로 한 줄로 알린다(RZOR R133E 전기버스 · 검수사 2026-12-02 08:36 «무의미한 알림»).
+    const bulkInList = (records || []).filter(r => r && !ediCns.has(r.cn) && isBulkCargoUnit(r.cn, r));
+    const _bulkSet = new Set(bulkInList.map(r => r.cn));
+    let extraInList = (records || []).filter(r => !ediCns.has(r.cn) && !thruSet.has(r.cn) && !_shInSet.has(r.cn) && !_bulkSet.has(r.cn));
     //  3.26: 부킹 자리가 있으면 EDI 밖 실번호는 그 자리를 채우는 것이다 — 자리 수만큼은 «추가»가 아니다. 남는 만큼만 추가.
     if (fill && fill.slots > 0) extraInList = extraInList.slice(fill.slots);
     let emptyConfirmed = 0;
@@ -201,7 +204,8 @@ export default function ValidationBox({ ediContainers, records, mode, shiftingLi
     return {
       ediTotal: (ediContainers || []).length,
       ptkTotal: ptkInEdi.length + (fill ? fill.slots : 0),                                  // 3.26: 부킹 자리도 EDI 평택 대상이다(ptkInEdi 는 자리를 뺀 뒤라 두 번 안 센다)
-      listTotal: (records || []).length - thruInList.length - shiftInList.length - _mfnRecN,   // 4.48-02: 지금 자료 그대로(본선 잔류도 센다 — 확정 아님)   // 2.94: 통과화물은 평택 선적 리스트가 아니다 · 4.34-03: 시프팅 대상이 리스트에 섞였으면 리스트 대수에서 뺀다(시프팅 쪽에서 센다)
+      listTotal: (records || []).length - thruInList.length - shiftInList.length - _mfnRecN - bulkInList.length,   // 5.35-02: 벌크 화물은 컨테이너 리스트 수에서 뺀다
+      bulkInList: bulkInList.map(r => ({ cn: r.cn, desc: String(r.desc || '').split('/').pop().trim().slice(0, 40) })),   // 4.48-02: 지금 자료 그대로(본선 잔류도 센다 — 확정 아님)   // 2.94: 통과화물은 평택 선적 리스트가 아니다 · 4.34-03: 시프팅 대상이 리스트에 섞였으면 리스트 대수에서 뺀다(시프팅 쪽에서 센다)
       matched: ptkInEdi.filter(c => recCns.has(c.cn) && !_mfnSet.has(String(c.cn || '').toUpperCase())).length + (fill ? Math.min(fill.real, fill.slots) : 0),   // 4.62-05: MFN 은 매칭이 아니다 — 기록이 생겨도(취소원복 등) 한 번 더 세지 않는다   // 3.26: 자리를 채운 실번호 = 매칭
       //  4.48-02 — 앱 예상(선사 메일 수정 적용): 본선 잔류 예보 컨을 EDI 평택·리스트·매칭에서 뺀 수
       keepPtkInEdi: ptkInEdi.filter(_isKeepC).length,
@@ -383,6 +387,11 @@ export default function ValidationBox({ ediContainers, records, mode, shiftingLi
         </div>
       )}
 
+      {(v.bulkInList || []).length > 0 && (
+        <div className="bg-ink-800/60 border border-line rounded p-2 mb-2 text-xxs text-dim-200" data-bulk-cargo={v.bulkInList.length}>
+          🚌 벌크 화물 {v.bulkInList.length}대 — 컨테이너 아님(EDI 에 오지 않는 것이 정상 · 마감텔리 Bulk 줄로 셈): <span className="mono">{v.bulkInList.map((b) => `${b.cn}${b.desc ? ' ' + b.desc : ''}`).join(' · ')}</span>
+        </div>
+      )}
       {v.extraCount > 0 && (
         <div className="bg-orange-950/40 border border-orange-800/50 rounded p-2">
           <div className="text-xxs text-orange-300 font-bold mb-1.5">

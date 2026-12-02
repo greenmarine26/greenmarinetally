@@ -40,7 +40,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.35-01'   // 5.35-01 수화물·벌크는 수석 마감텔리대로 — OBWH 수화물(양하 EDI F·리스트 E)은 «풀·엠티 불일치» 가 아니고, RZOR 수화물(EDI 밖)·벌크 화물(XNX 전기버스·잡화)은 «자료별 대수 불일치» 가 아니다. 마감텔리 Lug 줄은 방향 무관(양하·선적 둘 다). 양하 제작컨(SAWTBP)은 마감텔리에서만 40 Empty — 자료는 EDI 대로(검수사 «제작컨은 그 자체가 상품입니다. 그건 EDI대로 처리 하고 마감텔리작성만 수석과 같이»). 배 화면 카톡 방 글은 소유자·클로드만(kakaoLive.canSeeKakaoRoom — 검수사 2026-12-02 06:17 «절대 노출이 되면 안됩니다 … 클로드와 저만 보면 됩니다»). 수석 상황판도 항차 화면과 같은 수화물 판정을 넘김(검수사 2026-12-02 «매번 생기는 수화물건이면 수석 마감텔리에서 어떻게 적용했는지 보고 그대로 수정 … 여러 항차를 보고»)
+export const APP_VERSION = 'TallyOne 5.35-02'   // 5.35-02 RZOR 마감텔리를 수석과 같은 바우처 양식(OBWH 서식 파일 · Final Work Bulk 줄 · OS-IN/OUT 있는 줄만 차례로 + BULK CARGO 묶음)으로 — 종전엔 표준 GM 서식. 양하 벌크(XNX 차량·잡화)는 컨테이너 줄에서 빼 Bulk 줄로(R123E 20F 38→37 · Bulk 1) · 벌크 화물은 평택 양하 유닛(컨테이너) 밖 — 홈·미르·브리핑·실번호 점검·검증 상자가 같은 수(RZOR R133E 187→186 · 검수사 08:36 «무의미한 알림 미지정1대 … 실오류예상1개») · 카톡에서 온 작업 보고의 보낸 사람 이름은 검수사·클로드만(검수사 2026-12-02 08:15 «1. 앱에서 안보이면 됩 2. 텔리도 수석이 한것처럼 수정바람»)
+// (앞 판) APP_VERSION = 'TallyOne 5.35-01'   // 5.35-01 수화물·벌크는 수석 마감텔리대로 — OBWH 수화물(양하 EDI F·리스트 E)은 «풀·엠티 불일치» 가 아니고, RZOR 수화물(EDI 밖)·벌크 화물(XNX 전기버스·잡화)은 «자료별 대수 불일치» 가 아니다. 마감텔리 Lug 줄은 방향 무관(양하·선적 둘 다). 양하 제작컨(SAWTBP)은 마감텔리에서만 40 Empty — 자료는 EDI 대로(검수사 «제작컨은 그 자체가 상품입니다. 그건 EDI대로 처리 하고 마감텔리작성만 수석과 같이»). 배 화면 카톡 방 글은 소유자·클로드만(kakaoLive.canSeeKakaoRoom — 검수사 2026-12-02 06:17 «절대 노출이 되면 안됩니다 … 클로드와 저만 보면 됩니다»). 수석 상황판도 항차 화면과 같은 수화물 판정을 넘김(검수사 2026-12-02 «매번 생기는 수화물건이면 수석 마감텔리에서 어떻게 적용했는지 보고 그대로 수정 … 여러 항차를 보고»)
 // (앞 판) APP_VERSION = 'TallyOne 5.35'   // 5.35 베이모드 작은 카드에 [소리]·[속도] 단추 · «화면·소리·글자» 창에 «컨번호 속도» · 큰 틀은 확인 단추 바로 아래로(검수사 2026-12-01 «음성 속도를 사용자가 지정할수 있게» · «베이모드를 사용합니다»)
 // (앞 판) APP_VERSION = 'TallyOne 5.34-02'   // 5.34-02 컨번호 호출 — 묶음(알파벳 네 자·세 자리·네 자리) 사이를 발화로 나눠 또렷이 끊고, 속도를 느리게·보통·빠르게 로 고른다(검수사 2026-12-01 19:22 «DW SU2 400 750 >> 원칙은 DWSU 2400 750 또는 DWSU 240 0750» · 19:23 «지금은 너무 느려요») · 5.34-01 컨번호 호출을 글자마다 끊고 천천히(속도 1.3~1.5 → 1.0) — CBLU1107945 가 «cpau 120 7945» 로 들림(검수사 2026-12-01 18:07 «발음이 정확하지 않습니다») · 5.34 컨번호는 열한 자 전체로 적고 전체로 부른다 — 알림·경고·미르 답의 끝 네 자리 표기를 전체로, 소리는 «알파벳 네 자, 세 자리, 네 자리», 트윈은 «앞 … 뒤 …» 둘 다 전체(검수사 2026-12-01 14:05 «끝자리 네자리로 불러주면 검수원들이 앞자리 알파벳4자와 앞자리 3자리를 알수 있을까요?» · 14:09 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다» · 14:11 «뒤도 마찬가지 입니다. 알파벳 + 3자리 + 4자리»). 끝 네 자리 검색은 그대로 · 5.33-01 미르 브리핑 — 일반 선박이 리스트만 오고 EDI 가 아직일 때 «LOLO(리스트 검수)» 라 적던 것을 «EDI 대기 — 자리는 EDI 가 온 뒤에» 로(덱플랜 배만 LOLO), 자리가 없을 때 «FR 8대 ()»·«cl.9 베이 —» 빈 표기 없앰(DXQD 2647W 선적 321대 · 검수사 2026-12-01 «일반 선박에 왜 LOLO용어가 쓰이는지?») · 5.33 수석 상황판 대기 화면(컴) — 작업 중인 배가 없으면 예정 선박 자료 상태 + 특이사항 있는 배를 20초마다 번갈아 골라 미르 브리핑, 스피커 켬·끔, 작업 중에는 [📋 자료·브리핑] 으로 옆 칸 여닫기(검수사 2026-12-01 «작업이 없을때는 … 다음 선박들의 자료모집상태를 보여주고 … 미르가 브리핑 하는 화면» · «스피커를 만들고 온오프기능» · «폰은 넣지 않아도 됩니다») · 5.32-05 싱글모드(«N번 베이 먼저»)에서 베이 그림의 컨을 눌러도 싱글을 풀지 않는다 — 종전에는 누를 때마다 풀려 남은 짝이 트윈 카드로 되살아났다(ATPR 2653E 양하 6번 홀드 · 검수사 2026-12-01 «베이모드에서 컨을 선택하면 짝 컨테이너까지 보여주는건 트윈모드에서 … 베이자체를 선택했을때 적용»)
 // (앞 판) APP_VERSION = 'TallyOne 5.32-04'   // 5.32-04 밝은 화면에서 베이 그림 시프팅 칸이 진한 갈색으로 칠해져 컨번호가 안 보이던 것 — 바탕을 뒤집히지 않는 색값으로(MCSC 633N/635S 38번 베이 · 검수사 2026-12-01 «어떤경우엔 검정색으로 바뀌는 것입니다. 어떤컨이 들어 있는지 조차 보이지 않습니다»)
@@ -60,7 +61,8 @@ export const APP_VERSION = 'TallyOne 5.35-01'   // 5.35-01 수화물·벌크는 
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.35-01 여객선 수화물 컨과 벌크 화물을 수석 마감텔리처럼 대조에서 따로 봅니다. 배 화면의 카톡 글은 이제 검수사만 봅니다.'
+export const APP_NOTE = '5.35-02 RZOR 마감텔리가 수석과 같은 바우처 양식으로 나옵니다. 차량 같은 벌크 화물은 컨테이너 대수에서 빼고 Bulk 줄에 따로 셉니다.'
+// (앞 판) APP_NOTE = '5.35-01 여객선 수화물 컨과 벌크 화물을 수석 마감텔리처럼 대조에서 따로 봅니다. 배 화면의 카톡 글은 이제 검수사만 봅니다.'
 // (앞 판) APP_NOTE = '5.35 베이모드에서도 [속도] 단추로 컨번호 부르는 빠르기를 고릅니다. 컨번호의 알파벳은 영어로, 숫자는 한국어로 부릅니다.'
 // (앞 판) APP_NOTE = '5.34-02 컨번호를 알파벳·세 자리·네 자리로 또렷이 끊어 부릅니다. 자동 가이드 아래 [속도] 단추로 빠르기를 고릅니다.'
 // (앞 판) APP_NOTE = '5.32-04 밝은 화면에서 베이 그림의 시프팅 칸이 검게 칠해져 번호가 안 보이던 것을 고쳤습니다.'
@@ -10660,7 +10662,11 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
     else if (!ediPtk.has(cn)) ediNotPtk.add(cn);
   }
   const _othP = new Set(listOtherPortDrops(recs, 'discharge', edi, comp));   // 5.31-02: 배 전체 리스트의 타항분은 평택 양하분이 아니다(KKLC 2611N) — 콘앱처럼 records 를 날로 받는 길도 같은 한 벌
-  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge') && !_othP.has(cn));
+  //  ★ 5.35-02 — 벌크 화물(XNX… 차량·잡화 — isBulkCargoUnit)은 컨테이너 양하분이 아니다. 검수사 2026-12-02 08:36 RZOR R133E «양하 평택 187 · 갑판 186 · 미지정 1대(해당 선사 EDI 추가 필요) · 실번호 의심 1건» —
+  //    셋 다 전기버스 XNX26331001 한 대였다. 수석 마감텔리는 이것을 «Bulk» 줄로 따로 센다. 들어오는 자리(이 한 벌)에서 뺀다 — 홈 카드·미르·브리핑·실번호 점검·마감텔리 컨테이너 줄이 같은 수(186).
+  //    벌크 목록은 bulk 로 돌려준다(마감텔리 Bulk 줄 tallyReport.tallyBulkOf · 검증 상자 안내).
+  const _bulkU = new Set(Object.entries(recs).filter(([cn, r]) => r && !ediKeyOf.has(cn) && isBulkCargoUnit(cn, r)).map(([cn]) => cn));   // 감사 하-1: EDI 자리표시 키 행도 cn 으로(ediKeyOf)
+  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge') && !_othP.has(cn) && !_bulkU.has(cn));
   const cust = rows.filter(([, r]) => r._customs);
   const basis = cust.length ? 'customs' : (rows.length ? 'list' : 'edi');
   const extra = new Set();
@@ -10669,14 +10675,14 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
   //    20:08 «수정본이 오면 또 수정본 대로 맞아질것입니다. 자료가 맞춰서 올테니까요». 4.48 은 메일 한 통으로 317 → 315 를 만들었다(MAMP 641N). 이제 양하 EDI·리스트가 고쳐져 와야 수가 바뀐다.
   //    keepIn — 지시 컨 가운데 이 집합에 든 것(아직 안 내린 것). 세관 목록 밖이어도 «추가분(신고 대상)» 표식은 달지 않는다(메일이 설명한다) — 내렸으면(완료 기록) 종전대로 추가분.
   const keep = keepOnboardOf(voyage);
-  if (basis === 'edi') { const _ke = new Set([...ediPtk].filter((cn) => onPtk(cn) && keep[cn])); return { basis, set: new Set([...ediPtk].filter((cn) => onPtk(cn))), extra, listSet: new Set(), ediKeyOf, transit: new Set(), shiftSet: shSet, keepIn: _ke, mfn: new Set(), mfnItems: new Map() }; }   // 4.58: 목록 없는 배(basis 'edi')는 소비처가 U.set 을 안 보고 EDI POD 평택분을 직접 센다 — MFN 을 set 에 더하면 소비처마다 답이 갈려 더하지 않는다(MFN 목록 출력은 mfnList 를 직접 읽는다)
+  if (basis === 'edi') { const _ke = new Set([...ediPtk].filter((cn) => onPtk(cn) && keep[cn])); return { basis, set: new Set([...ediPtk].filter((cn) => onPtk(cn))), extra, listSet: new Set(), ediKeyOf, transit: new Set(), shiftSet: shSet, keepIn: _ke, mfn: new Set(), mfnItems: new Map(), bulk: _bulkU }; }   // 4.58: 목록 없는 배(basis 'edi')는 소비처가 U.set 을 안 보고 EDI POD 평택분을 직접 센다 — MFN 을 set 에 더하면 소비처마다 답이 갈려 더하지 않는다(MFN 목록 출력은 mfnList 를 직접 읽는다)
   const picked = (r) => !!(r.pod_pick && r.pod && !isPyeongtaekPort(r.pod));   // 3.53: 평택 아닌 POD 를 고른 행
   const listSet = new Set((basis === 'customs' ? cust : rows).filter(([cn, r]) => !picked(r)).map(([cn]) => cn));
   const keepIn = new Set();
   const _mfnAll = new Set(Object.entries(mfnItemsOf(voyage)).map(([k, it]) => String((it && it.cn) || k || '').trim()));   // 4.58: MFN 컨은 완료·실적이 생겨도 MFN 이다(추가분보다 먼저) — 터미널은 278대를 모두 내리므로 작업이 진행돼도 MFN 표시·대수가 줄면 안 된다
   const _doneCn = (cn) => { const w = comp[cn]; return !!(w && !(typeof w === 'object' && w.flag === 'missing')) || !!tw[cn]; };
   const add = (cn) => {
-    if (!(_unitKey(cn) && !listSet.has(cn) && !_mfnAll.has(cn) && !(recs[cn] && picked(recs[cn])) && onPtk(cn))) return;
+    if (!(_unitKey(cn) && !listSet.has(cn) && !_bulkU.has(cn) && !_mfnAll.has(cn) && !(recs[cn] && picked(recs[cn])) && onPtk(cn))) return;   // 5.35-02 감사 상-1: 완료·실적이 생긴 벌크가 추가분으로 되살아나지 않게
     if (keep[cn] && !_doneCn(cn)) { keepIn.add(cn); return; }   // 4.48-03: 예정 — 세지만 추가분(신고 대상) 표식은 안 단다
     extra.add(cn);
   };
@@ -10693,7 +10699,7 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
     if (!it || !_unitKey(cn) || listSet.has(cn) || extra.has(cn) || keepIn.has(cn) || !onPtk(cn) || (recs[cn] && picked(recs[cn]))) continue;
     mfn.add(cn); mfnItems.set(cn, it);
   }
-  return { basis, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems };
+  return { basis, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems, bulk: _bulkU };
 }
 //  4.20 후속 (Fable 판정 ④-4 — 규범 §4-4): 미르 «양하 몇 대»·«총 무브수»·교대 브리핑·갱 배분이 같은 양하 수를 말하게 하는 한 벌.
 //    pred(c) — 그 양하 행(EDI 행 등 cn 이 있는 행)이 평택 양하분인가(시프팅이면 아님). 목록 없는 배(basis 'edi')는 pred 가 null — 부르는 쪽 종전 POD 판정.
