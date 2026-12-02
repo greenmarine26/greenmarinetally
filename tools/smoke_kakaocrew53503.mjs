@@ -1,7 +1,7 @@
 // 5.35-03 카톡 보고 → 호기 검수원 기록(조 등록·교대) 연막검사 — 실자료 OBWH 2807E info(2026-12-02 11:35 GET) · 보고 2건(10:42 2호기 이종부 · 10:45 1호기 이형출)
 import fs from 'fs';
-import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan } from '../src/kakaoLive.js';
-import { crewNameAt, craneBoardOf } from '../src/utils.js';
+import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan, kakaoCrewPresenceOf } from '../src/kakaoLive.js';
+import { crewNameAt, craneBoardOf, aiCrewOf } from '../src/utils.js';
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const info = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503.json', import.meta.url), 'utf8'));
 const T = (h) => Date.parse(`2026-12-02T${h}:00+09:00`);
@@ -50,7 +50,7 @@ ok(c8 && c8.name === '이형출' && !p8.patch['voyages/OBWH_2807E/info/craneCrew
 // ⑨ 쓸기 — 새 글이 없어도 이미 읽어 둔 검수사방 줄(실 OBWH 2807E kakao 노드 12:3x)로 등록(검수사 12:38 «저랑 클로드는 항상 언제나 있는것은 아니니까요»)
 const kakao = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503_kakao.json', import.meta.url), 'utf8'));
 const sw = kakaoPlan({ nowMs: T('12:40'), rooms: [], seen: {}, voyages: [{ key: 'OBWH_2807E', info, kakao, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
-ok(sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기']?.name === '이형출' && sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기']?.name === '이종부' && Object.keys(sw.patch).length === 2, '새 글 없는 회차에도 쓸기로 1호기 이형출 · 2호기 이종부(보고·줄은 다시 안 씀)');
+ok(sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기']?.name === '이형출' && sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기']?.name === '이종부' && Object.keys(sw.patch).filter((p) => !/\/crewPresent\//.test(p)).length === 2, '새 글 없는 회차에도 쓸기로 1호기 이형출 · 2호기 이종부(보고·줄은 다시 안 씀)');
 ok(Object.keys(kakaoCrewSweepOf({ key: 'RZOR_R133E', info, kakao }, T('12:40')).patch).length === 0, '쓸기도 연태만');
 // ⑩ 5.35-05 수석 상황판 호기 칸 — 앱에 없는 사람도 카톡 등록으로 이름(검수사 13:38 «이형출은 보이는데 이종부는 어디에 있나요?») · 호기 단추로만 등록하고 로그아웃한 사람은 4.87-07 그대로 빠짐
 const T2 = (h) => Date.parse(`2026-12-02T${h}:00+09:00`);
@@ -59,7 +59,7 @@ const comp = { AAAU0000001: { at: T2('11:00'), equip: '1호기', by: '', src: 't
 const vb = { info: infoB, discharge: { completed: comp, records: {} } };
 const bd = craneBoardOf(vb, [{ name: '이형출', equip: '1호기' }], null, T2('13:40'), { roster: { 이형출: { loggedIn: true, here: true, no: 1 } } });
 ok(bd.find((c) => c.no === 2)?.name === '이종부' && bd.find((c) => c.no === 2)?.nameAi === true && bd.find((c) => c.no === 1)?.name === '이형출' && !bd.find((c) => c.no === 1)?.nameAi, '상황판 2호기 이종부 AI(카톡 등록 · 로그인 안 함) · 1호기 이형출(로그인 · AI 표기 없음)');
-ok(/\(!c\.name \|\| c\.nameAi\) && <span[^>]*data-crane-ai/.test(fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8')), '상황판 호기 칸에 AI 표기');
+ok(/showAi && \(!c\.name \|\| c\.nameAi\) && <span[^>]*data-crane-ai/.test(fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8')), '상황판 호기 칸에 AI 표기');
 // 검수사 예 — «ATPR 4호기 김성일 2호기 송제욱»(미르 등록): 김성일 로그인 · 송제욱 로그인 안 함 → 송제욱만 AI
 const vb3 = { info: { ...infoB, craneCrew: { '12-02 주간': { '4호기': { name: '김성일', at: T2('08:00'), src: 'mir' }, '2호기': { name: '송제욱', at: T2('08:00'), src: 'mir' } } } }, discharge: { completed: { AAAU0000003: { at: T2('11:00'), equip: '4호기', by: '', src: 'term' }, AAAU0000004: { at: T2('11:05'), equip: '2호기', by: '', src: 'term' } }, records: {} } };
 const bd3 = craneBoardOf(vb3, [], null, T2('13:40'), { roster: { 김성일: { loggedIn: true, here: true, no: 4 } } });
@@ -75,5 +75,18 @@ const bdD = craneBoardOf({ info: { vsl: 'SWSP', craneCrew: { '12-01 야간': { '
 ok(bdD[0].name === '이종부' && bdD[0].nameAi === true, '주야 배 새 조 첫 실적 전에도 지금 조 카톡 등록 이종부 AI');
 const bdK = craneBoardOf({ info: { vsl: 'OBWH', craneCrew: { '12-02 주간': { '2호기': { name: '이종부', at: TD('02', '08:00'), src: 'kakao' } } } }, discharge: { completed: cmp([['A2', TD('02', '22:20'), '2호기']]), records: {} } }, [], null, TD('02', '22:30'), { roster: {} });
 ok(bdK[0].name === '이종부', '카페리 아침 등록으로 밤 22:30 까지 이어 일하면 이름 유지(재감사 중-하 1)');
+// ⑪ 5.35-06 — 카톡만 쓰는 세 번째 작업자(박진우 14:31 «우측 데미지(돌출)» — 호기·컨번호 없음)는 호기 칸이 아니라 «박진우 AI (대기)»
+const kk2 = { ...kakao, p1: { room: '연태 11/4', kind: 'crew', who: '그린마린 박진우', at: Date.parse('2026-12-02T14:31:00+09:00'), body: '우측 데미지(돌출)' } };
+const sw2 = kakaoCrewSweepOf({ key: 'OBWH_2807E', info, kakao: kk2, reports: {} }, Date.parse('2026-12-02T14:40:00+09:00'));
+const pres = Object.entries(sw2.patch).filter(([p]) => /\/crewPresent\//.test(p)).map(([p]) => p.split('/').pop()).sort();
+ok(pres.join() === '박진우,이종부,이형출', '그 조 검수사방에서 말한 세 사람이 작업자로 — ' + pres.join());
+ok(!Object.keys(sw2.patch).some((p) => /craneCrew\/.*박진우|crewPoolLog/.test(p) || (sw2.patch[p] && sw2.patch[p].name === '박진우')), '호기·컨번호 없는 박진우 글로는 호기를 정하지 않음');
+const infoP = { ...info, crewPresent: { '12-02 주간': { 이형출: { at: 1 + Date.parse('2026-12-02T10:45:00+09:00') }, 이종부: { at: Date.parse('2026-12-02T10:42:00+09:00') }, 박진우: { at: Date.parse('2026-12-02T14:31:00+09:00') } } } };
+ok(aiCrewOf({ ...infoP, craneCrew: { '12-02 주간': { '1호기': { name: '이형출', at: Date.parse('2026-12-02T08:00:00+09:00'), src: 'kakao' }, '2호기': { name: '이종부', at: Date.parse('2026-12-02T08:00:00+09:00'), src: 'kakao' } } } }, Date.parse('2026-12-02T14:40:00+09:00')).join() === '박진우', '상황판 대기 줄 — 호기에 등록된 이형출·이종부는 빼고 박진우만');
+const pq = kakaoCrewPresenceOf({ key: 'OBWH_2807E', info }, [{ ts: Date.parse('2026-12-02T14:31:00+09:00'), who: '김성일', body: '수고하세요' }, { ts: Date.parse('2026-12-02T14:32:00+09:00'), who: '그린마린 홍길동 수석', body: 'ㅇㅋ' }, { ts: Date.parse('2026-12-02T14:33:00+09:00'), who: '그린마린 박진우', body: '몇대 남았나요?' }], Date.parse('2026-12-02T14:40:00+09:00'));
+ok(Object.keys(pq.patch).map((p) => p.split('/').pop()).join() === '박진우', '검수사 본인·직함 붙은 수석은 작업자로 안 셈 · 박진우 질문 글은 셈');
+ok(aiCrewOf(infoP, Date.parse('2026-12-03T10:00:00+09:00')).length === 0, '다음 날은 안 보임');
+ok(Object.keys(kakaoCrewPresenceOf({ key: 'RZOR_R133E', info }, [{ ts: Date.parse('2026-12-02T14:31:00+09:00'), who: '박진우', body: 'x' }], Date.parse('2026-12-02T14:40:00+09:00')).patch).length === 0, '연태만');
+{ const cd = fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8'); ok(/data-ai-crew/.test(cd) && (cd.match(/showAi=\{canSeeKakaoRoom\(inspector\)\}/g) || []).length === 3 && (cd.match(/\{showAi && aiCrew\.filter\(/g) || []).length === 2, 'AI 표기는 검수사·클로드 화면에만(검수사 14:45 «AI건은 클로드와 저만 알아야») · AI 대기 줄도 검수사·클로드만(14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다»)'); }
 ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
 console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);

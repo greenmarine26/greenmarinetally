@@ -16,7 +16,8 @@ import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(�
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
 import { craneMoveStateOf, CRANE_MOVE_KO } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
-import { isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
+import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
+import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
 import { healthSummary, heartbeatState } from '../health.js';  // TallyOne 1.0(L1): 수집기 상태 배너 — HomePage 204행과 같은 판정 헬퍼
 // TallyOne 1.7: 마감 서류 폴더 직결 — 다운로드를 거치지 않고 TALLYBOX에 바로 쓴다.
 import { isTallyboxSupported, pickTallyboxRoot, getSavedTallybox, requestWritePermission, readyRoot, writeTallyboxFile } from '../tallyboxFs.js';
@@ -1217,7 +1218,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                     통계 칸은 넘치면 숨김(lsc-stat · 한 줄 요약이 줄어든다)이라 낮아져도 겹치지 않는다.
                     4.24 2차: 10rem → 9rem — 1366·1440×768(노트북) 4척이 한 화면(보드 약 587px ÷ 4). 한 줄 요약은 칸 안에서 스크롤된다. */}
                 <LiveShipCard v={v}
-                  workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)}
+                  workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
                   lastReport={lastReportByVoyage[v.key]}
                   alerts={todayAlertsByVoyage[v.key]}
                   departed={v._departed}
@@ -1243,7 +1244,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             작업 중 {boardRows.length}척{voyageStats.length > boardRows.length ? ` · 등록 ${voyageStats.length}척` : ''}{boardRows.length ? ' · 누르면 그 배만 전체화면' : ''}
           </div>
           {boardRows.length === 0 ? boardEmpty : boardRows.map((v) => (
-            <PhoneShipCard key={v.key} v={v} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} departed={v._departed}
+            <PhoneShipCard key={v.key} v={v} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
               lastAt={lastCompletedAt(voyages?.[v.key])} onOpen={() => setPhoneSheet(v.key)} />
           ))}
         </div>
@@ -1260,7 +1261,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           {/* 640~699px 폰(가로 배치 카드)은 그릇 높이가 있어야 그림이 칸을 채운다 — 컴의 «그 배만 전체» 와 같은 그릇 */}
           <div className="p-1.5 pb-24" style={typeof window !== 'undefined' && window.innerWidth >= 640 ? { height: 'calc(100vh - 64px)' } : undefined}>
             <LiveShipCard v={sheetRow}
-              workers={activeByVoyage[sheetRow.key] || []} standby={standbyOf(sheetRow.key)}
+              workers={activeByVoyage[sheetRow.key] || []} standby={standbyOf(sheetRow.key)} aiCrew={aiCrewOf(voyages?.[sheetRow.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
               lastReport={lastReportByVoyage[sheetRow.key]}
               alerts={todayAlertsByVoyage[sheetRow.key]}
               departed={sheetRow._departed}
@@ -2363,7 +2364,7 @@ function BoardBayCell({ px = 24, fit = {}, plan = {} }) {
 //    그 옛 베이 그림이 «지금 작업 중인 베이» 로 계속 남아 터미널 표는 영영 안 나왔다. 앱 입력이 이 시간 넘게 없고 접속 검수원도 없으면 그림 대신 터미널 표를 낸다.
 //    시간이 한 곳이라 바꿀 때는 이 줄만 고친다(30분 — 갱 하나가 베이 하나를 도는 시간보다 길고, 점심·교대 사이 쉼보다 짧다).
 export const BOARD_APP_STALE_MS = 30 * 60 * 1000;
-export function LiveShipCard({ zoom = 1, v, workers, standby = [], lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
+export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
   // V9.57(I4): 100% 클램프
   const pct = pctOf(v.totalDone, v.totalAll);   // 4.24: 막대 % 한 벌(pctOf — MiniBar·폰 카드와 같은 식)
   const repIcon = lastReport ? (
@@ -2571,8 +2572,8 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], lastReport, a
               <div key={c.no} className="flex flex-col gap-0 bg-ink-900/60 border border-line rounded-btn px-0.5 py-0.5 min-w-0 sm:min-h-0" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-baseline gap-1.5 mono text-2xs flex-wrap">
                   <span className="text-sm font-black text-cyan-200">{c.no}호기</span>
-                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name || '검수원'}</span>
-                  {(!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
+                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name || (showAi ? '검수원' : (c.nameGone ? '검수원 없음' : '미등록'))}</span>
+                  {showAi && (!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
                   <span className={c.mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{c.mode === 'loading' ? '선적' : '양하'} {c.done}대</span>
                   {/* 4.58: 호기 교체 — 옛 호기는 줄에서 빠지고 여기에 «옛 호기 작업대수 N대 포함»으로 남는다 */}
                   {c.fold && c.fold.length > 0 && <span className="text-dim-400" data-crane-fold={c.no}>{c.fold.map((f) => `(${f.from}호기 작업대수 ${f.n}대 포함)`).join(' ')}</span>}
@@ -2745,6 +2746,11 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], lastReport, a
             <span className="w-1.5 h-1.5 bg-dim-500 rounded-full"/>{n} (대기)
           </span>
         ))}
+        {showAi && aiCrew.filter((n) => !standby.includes(n) && !(workers || []).some((w) => w.name === n) && !(cranes || []).some((c) => c && c.name === n)).map((n) => (
+          <span key={`ai-${n}`} data-ai-crew={n} title="카톡으로 작업자로 알려졌지만 지금 호기를 모릅니다(교대 대기 등)" className="inline-flex items-center gap-1 bg-ink-800 border border-line text-dim-300 text-2xs font-bold px-1.5 py-0.5 rounded-full">
+            <span className="w-1.5 h-1.5 bg-dim-500 rounded-full"/>{n} <span className="font-normal text-dim-400">AI</span> (대기)
+          </span>
+        ))}   {/* 5.35-06 검수사 2026-12-02 14:42 «박진우도 앱에선 AI입니다. 카톡만 사용하는 작업자죠» */}
       </div>
       <div className="flex items-center gap-2 pt-1.5 border-t border-line text-2xs flex-wrap" data-board-foot="1">{/* 4.24: 보드 행 아래 합계(작업량 완료/전체) — 회귀 R34 ④ 가 «NaN» 을 여기서 잰다 */}
         <span className="text-emerald-300 font-black mono">{v.totalDone}</span>
@@ -3313,7 +3319,7 @@ function PhoneBar({ kind, stats }) {
   );
 }
 //  폰 상황판 카드 — 배 한 척. 누르면 그 배만 전체화면 시트(onOpen). 같은 재료(voyageStats 행 · activeByVoyage · lastCompletedAt).
-function PhoneShipCard({ v, workers = [], standby = [], departed = false, lastAt = 0, onOpen }) {
+function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = false, departed = false, lastAt = 0, onOpen }) {
   const ago = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 ${m % 60}분 전`; };
   const berth = String(v.info?.berth || '').trim();
   return (
@@ -3341,6 +3347,11 @@ function PhoneShipCard({ v, workers = [], standby = [], departed = false, lastAt
             <span className="w-1.5 h-1.5 bg-dim-500 rounded-full" aria-hidden="true" />{n} (대기)
           </span>
         ))}
+        {showAi && aiCrew.filter((n) => !standby.includes(n) && !(workers || []).some((w) => w.name === n)).map((n) => (
+          <span key={`ai-${n}`} data-ai-crew={n} className="inline-flex items-center gap-1 bg-ink-800 border border-line text-dim-300 font-bold px-1.5 rounded-full">
+            <span className="w-1.5 h-1.5 bg-dim-500 rounded-full" aria-hidden="true" />{n} <span className="font-normal text-dim-400">AI</span>
+          </span>
+        ))}   {/* 5.35-06 */}
         <span className="ml-auto text-dim-400 whitespace-nowrap">{lastAt ? `최근 완료 ${ago(lastAt)}` : '완료 기록 없음'}</span>
       </div>
     </button>

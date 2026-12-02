@@ -209,6 +209,8 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
   const sig = crewSignalsOf(voy, rows, msgs, notes);
   const cr = kakaoCrewRegOf(voy, sig, nowMs);
   Object.assign(patch, cr.patch); said.push(...cr.said); notes.push(...cr.notes);
+  const pr = kakaoCrewPresenceOf(voy, msgs, nowMs);
+  Object.assign(patch, pr.patch); said.push(...pr.said);
   return { patch, said, notes };
 }
 
@@ -307,6 +309,30 @@ export function kakaoCrewRegOf(voy, signals, nowMs) {
 }
 
 /**
+ * 5.35-06 그 조에 연태 검수사방에서 말한 사람 = 그 조 작업자(호기를 몰라도). info.crewPresent/{조}/{이름} = { at:처음 말한 시각, src:'kakao' } — 처음 한 번만 적는다.
+ * 검수사 2026-12-02 14:38 «지금 카톡을 보니 연태 작업자가 3명입니다. 박진우가 포함되어 있습니다» · 14:42 «박진우도 앱에선 AI입니다. 카톡만 사용하는 작업자죠».
+ */
+export function kakaoCrewPresenceOf(voy, msgs, nowMs) {
+  const key = voy && voy.key;
+  const patch = {}, said = [];
+  if (!key || !/^OBWH_/.test(String(key))) return { patch, said };
+  const cp = (voy.info && voy.info.crewPresent) || {};
+  const NOT_NAME = /^(?:수석|부수석|관리자|검수원|검수사|검수|사무실|현장|반장|선사|본선|대리점|담당|기사|팀장|카톡|미르|클로드)$/;
+  for (const m of [...(msgs || [])].sort((a, b) => a.ts - b.ts)) {
+    if (!m || !(m.ts > 0) || m.ts < nowMs - 14 * 3600000 || m.ts > nowMs + 10 * 60000) continue;
+    if (/(?:수석|부장|과장|차장|실장|이사)\s*$/.test(String(m.who || '').trim())) continue;   // 직함이 붙은 관리자 글은 작업자로 안 셈(감사 중-1)
+    const w0 = cleanWho(m.who);
+    const nm = matchStaffName(w0) || (/^[가-힣]{2,4}$/.test(w0) && !NOT_NAME.test(w0) ? w0 : '');
+    if (!nm || isOwnerName(nm) || isHiddenStaff(nm)) continue;   // 검수사 본인·클로드는 작업자 아님(관리자 — 호기는 카톡 시작 보고·미르로만)
+    const sk = crewShiftAt(m.ts).key;
+    if ((cp[sk] && cp[sk][nm]) || patch[`voyages/${key}/info/crewPresent/${sk}/${nm}`]) continue;
+    patch[`voyages/${key}/info/crewPresent/${sk}/${nm}`] = { at: m.ts, src: 'kakao' };
+    said.push(`${key} ${sk} ${nm} 작업자(카톡)`);
+  }
+  return { patch, said };
+}
+
+/**
  * 5.35-03 쓸기 — 새 카톡 글이 없어도 이미 읽어 둔 검수사방 글(voyages/{키}/kakao · kind crew)로 호기 작업자 기록을 채운다.
  * 검수사 2026-12-02 12:38 «직접하는것은 의미가 없습니다. 저랑 클로드는 항상 언제나 있는것은 아니니까요» — 사람이 없어도 앱(수집기)이 스스로.
  * 보고는 다시 쓰지 않는다(작업자 기록만).
@@ -320,7 +346,8 @@ export function kakaoCrewSweepOf(voy, nowMs) {
   const notes = [];
   const sig = crewSignalsOf(voy, kakaoRowsOf(msgs), msgs, notes);
   const r = kakaoCrewRegOf(voy, sig, nowMs);
-  return { patch: r.patch, said: r.said, notes: [...notes, ...r.notes] };
+  const pr = kakaoCrewPresenceOf(voy, msgs, nowMs);
+  return { patch: { ...r.patch, ...pr.patch }, said: [...r.said, ...pr.said], notes: [...notes, ...r.notes] };
 }
 
 /**
