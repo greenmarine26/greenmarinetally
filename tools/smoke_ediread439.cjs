@@ -32,7 +32,7 @@ const B = process.argv[3];
   ok(!/l: '🏁 마감적용'/.test(FI) && !/마감적용/.test(FI), '기능 색인에 «🏁 마감적용» 항목·글자가 없다(미르가 없는 메뉴로 안내하지 않는다)');
   const HC = read('src/data/helpDataChief.js');
   const hcHits = HC.split('\n').filter((l) => /마감적용/.test(l));
-  ok(hcHits.length === 1 && /4\.39 에 메뉴째 없앴습니다/.test(hcHits[0]) && /안에 네 가지가 있고/.test(HC), '수석 매뉴얼 — 마감적용은 «없앴습니다» 한 줄뿐 · 소유자 메뉴 네 가지');
+  ok(hcHits.length === 0 /* 5.35-08: 관리앱(소유자 전용) 블록째 수석 매뉴얼에서 뺐다 — 마감적용 글자도 없다 */, '수석 매뉴얼에 마감적용 글자 없음(5.35-08 — 소유자 관리앱 블록째 뺌)');
   ok(!/마감적용/.test(read('src/components/ShiftSnapPanel.jsx')), '교대 시각 패널 안내 글자에 마감적용이 없다');
   ok(!/fbApplyClosingEdi/.test(read('tools/fb_stub_search.js')) && !/fbApplyClosingEdi/.test(read('tools/gen_fb_stub.py')), 'firebase 스텁·스텁 생성기에 fbApplyClosingEdi 가 없다');
   ok(!/smoke_closingedi41/.test(read('build.sh')), 'build.sh 가 없앤 마감적용 연막을 부르지 않는다');

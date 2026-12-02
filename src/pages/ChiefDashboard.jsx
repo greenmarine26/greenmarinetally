@@ -1244,7 +1244,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             작업 중 {boardRows.length}척{voyageStats.length > boardRows.length ? ` · 등록 ${voyageStats.length}척` : ''}{boardRows.length ? ' · 누르면 그 배만 전체화면' : ''}
           </div>
           {boardRows.length === 0 ? boardEmpty : boardRows.map((v) => (
-            <PhoneShipCard key={v.key} v={v} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
+            <PhoneShipCard key={v.key} v={v} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now(), [], { includeCranes: true })} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
               lastAt={lastCompletedAt(voyages?.[v.key])} onOpen={() => setPhoneSheet(v.key)} />
           ))}
         </div>
