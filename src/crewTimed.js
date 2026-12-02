@@ -71,7 +71,7 @@ function resolveMs(hh, mm, nowMs) {
 }
 
 //  그 시각의 조 — 조 사이 빈 시간(17:30~19:00 · 06:30~08:00)은 앞 조다(카페리는 주간 사람이 19시 전후까지 이어 한다 · 재감사 상2).
-function keyFor(ms) {
+export function keyFor(ms) {
   const sk = crewShiftKey(undefined, ms, 0);
   return ms < sk.startMs ? crewShiftKey(undefined, sk.startMs - 6 * 3600000, 0) : sk;
 }

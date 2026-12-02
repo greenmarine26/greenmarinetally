@@ -81,7 +81,7 @@ ok(!/message: r\.raw/.test(km) && /buildWorkStatusMessage\(/.test(km), '카톡 �
   const osTxt = []; for (let r = 12; r <= 24; r++) osTxt.push([4, 5, 7, 8, 13].map((c) => os.getCell(r, c).value ?? '').join('|'));
   ok(osTxt.some((x) => /^BULK CARGO\|.*PKG\|1\|BUS/.test(x)) && osTxt.some((x) => /20'\(LUG\)\| EMPTY/.test(x)) && !osTxt.some((x) => /20'\(LUG\)\| FULL/.test(x)), 'OS-IN — 20\'(LUG) EMPTY · BULK CARGO BUS · OBWH 옛 줄 이름 없음 — ' + osTxt.filter(Boolean).join(' / '));
 }
-ok(/r\.via !== 'kakao' \|\| canSeeKakaoRoom\(inspector\)/.test(vp), '카톡에서 온 보고의 보낸 사람 이름도 검수사·클로드만');
+ok(!/r\.via !== 'kakao' \|\| canSeeKakaoRoom\(inspector\)/.test(vp) && /\{r\.by && <div/.test(vp), '5.35-03 작업자 이름은 공개 — 카톡 보고도 보낸 사람 이름을 모두에게');
 // ⑨ 5.35-02 — 벌크는 평택 양하 유닛(컨테이너)에 안 든다 — 홈 카드·미르·브리핑·실번호 점검이 같은 수(RZOR R133E 187 → 186 · 검수사 08:36)
 {
   const R4 = JSON.parse(JSON.stringify(R)); for (const k of Object.keys(R4.discharge.records)) if (R4.discharge.records[k]) delete R4.discharge.records[k]._customs;   // 세관 없는 배(리스트 기준 — R133E 꼴)

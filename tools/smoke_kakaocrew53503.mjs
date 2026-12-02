@@ -1,0 +1,51 @@
+// 5.35-03 카톡 보고 → 호기 검수원 기록(조 등록·교대) 연막검사 — 실자료 OBWH 2807E info(2026-12-02 11:35 GET) · 보고 2건(10:42 2호기 이종부 · 10:45 1호기 이형출)
+import fs from 'fs';
+import { kakaoCrewRegOf, kakaoWorkPlanOf } from '../src/kakaoLive.js';
+import { crewNameAt } from '../src/utils.js';
+let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
+const info = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503.json', import.meta.url), 'utf8'));
+const T = (h) => Date.parse(`2026-12-02T${h}:00+09:00`);
+const reports = { [T('10:42')]: { type: 'work_status', action: 'discharge_start', equip: '2호기', by: '이종부', via: 'kakao', ts: T('10:42') }, [T('10:45')]: { type: 'work_status', action: 'discharge_start', equip: '1호기', by: '이형출', via: 'kakao', ts: T('10:45') } };
+const voy = { key: 'OBWH_2807E', info, reports, activeWork: {} };
+// ① 이미 앱에 있는 카톡 시작 보고 → 조 등록 둘(새 글이 없어도 같은 계획이 채운다)
+const p1 = kakaoWorkPlanOf(voy, [], T('11:35'));
+const r1 = p1.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기'], r2 = p1.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기'];
+ok(r1 && r1.name === '이형출' && r1.at === T('08:00') && r1.src === 'kakao', '1호기 이형출 조 등록(조 시작 08:00 으로 — 미르 등록과 같은 규칙 · src kakao)');
+ok(r2 && r2.name === '이종부' && r2.src === 'kakao', '2호기 이종부 조 등록');
+ok(Object.keys(p1.patch).every((p) => /\/info\/craneCrew\//.test(p)), '보고는 다시 안 씀 — 등록만');
+// ② 교대 — 보고마다 그 시각 그 호기 사람
+const inf = (patch, base) => { const o = { ...base, craneCrew: JSON.parse(JSON.stringify(base.craneCrew || {})), crewPoolLog: { ...(base.crewPoolLog || {}) } }; for (const [p, v] of Object.entries(patch)) { const s = p.split('/'); if (s[3] === 'craneCrew') (o.craneCrew[s[4]] ||= {})[s[5]] = v; else if (s[3] === 'crewPoolLog') o.crewPoolLog[s[4]] = v; } return o; };
+const sig = [{ equip: '2호기', by: '이종부', ts: T('10:42') }, { equip: '1호기', by: '이형출', ts: T('10:45') }, { equip: '1호기', by: '박진우', ts: T('12:30') }, { equip: '2호기', by: '이형출', ts: T('13:30') }, { equip: '1호기', by: '그린마린 이종부 과장', ts: T('15:00') }];
+const p2 = kakaoCrewRegOf({ key: 'OBWH_2807E', info }, sig, T('15:35'));
+const i2 = inf(p2.patch, info);
+ok(crewNameAt(i2, T('11:00'), '1호기') === '이형출' && crewNameAt(i2, T('11:00'), '2호기') === '이종부', '11:00 1호기 이형출 · 2호기 이종부');
+ok(crewNameAt(i2, T('12:40'), '1호기') === '박진우', '12:40 1호기 박진우(교대)');
+ok(crewNameAt(i2, T('13:40'), '2호기') === '이형출', '13:40 2호기 이형출(1호기에서 옮김)');
+ok(crewNameAt(i2, T('15:10'), '1호기') === '이종부', '15:10 1호기 이종부(그린마린·과장 떼고)');
+ok(Object.keys(kakaoCrewRegOf({ key: 'OBWH_2807E', info: i2 }, sig, T('15:35')).patch).length === 0, '다시 돌려도 더 쓰지 않음');
+// ③ 앱에서 등록한 칸은 덮지 않는다 · 이름 아닌 것은 안 적음 · 14시간 밖은 안 봄
+const i3 = { ...info, craneCrew: { '12-02 주간': { '1호기': { name: '이형출', at: T('08:00') } } } };
+const p3 = kakaoCrewRegOf({ key: 'OBWH_2807E', info: i3 }, [{ equip: '1호기', by: '이형출', ts: T('10:45') }, { equip: '2호기', by: '1234', ts: T('10:50') }, { equip: '2호기', by: '이종부', ts: T('10:42') - 15 * 3600000 }], T('11:35'));
+ok(Object.keys(p3.patch).length === 0 && p3.notes.some((n) => /사람 이름으로 읽히지 않아/.test(n)), '같은 사람·숫자 이름·지난 보고는 안 씀');
+// ④ 감사 상-1 — 늦은 카톡 첫 등록이 다른 호기의 교대 기록을 되돌리지 않는다
+const i4 = { ...info, craneCrew: { '12-02 주간': { '2호기': { name: '이종부', at: T('08:00') } } }, crewPoolLog: { [`${T('12:00')}_2`]: { at: T('12:00'), equip: '2호기', name: '박진우', from: '이종부' } } };
+const p4 = kakaoCrewRegOf({ key: 'OBWH_2807E', info: i4 }, [{ equip: '1호기', by: '이형출', ts: T('13:00') }], T('14:30'));
+ok(crewNameAt(inf(p4.patch, i4), T('14:00'), '2호기') === '박진우' && crewNameAt(inf(p4.patch, i4), T('14:00'), '1호기') === '이형출', '상-1 늦은 등록이 2호기 박진우 교대를 안 되돌림');
+// ⑤ 감사 상-2 — 대신 알림(20분 안 다른 호기 · 그 시각 다른 호기 사람)은 교대로 안 봄
+const i5 = { ...info, craneCrew: { '12-02 주간': { '1호기': { name: '이형출', at: T('08:00') }, '2호기': { name: '이종부', at: T('08:00') } } } };
+const p5 = kakaoCrewRegOf({ key: 'OBWH_2807E', info: i5 }, [{ equip: '1호기', by: '이형출', ts: T('08:05') }, { equip: '2호기', by: '이형출', ts: T('08:10') }, { equip: '1호기', by: '이형출', ts: T('09:00') }, { equip: '2호기', by: '이형출', ts: T('10:00') }], T('10:30'));
+ok(Object.keys(p5.patch).length === 0, '상-2 대신 알림으로 1호기가 비지 않음');
+// ⑥ 감사 중-1 — 관리자로 떠난 칸은 덮지 않음
+const i6 = { ...info, craneCrew: { '12-02 주간': { '1호기': { name: '김성일', at: T('08:00'), leftAt: T('12:00'), leftAs: 'admin' } } } };
+ok(Object.keys(kakaoCrewRegOf({ key: 'OBWH_2807E', info: i6 }, [{ equip: '1호기', by: '김성일', ts: T('10:00') }], T('13:00')).patch).length === 0, '중-1 관리자로 떠난 칸 그대로');
+// ⑦ 감사 중-2 — 조 사이 07:30 글은 전날 야간에 소급 등록 안 함 · 하-2 호칭 낱말 · 연태만
+ok(Object.keys(kakaoCrewRegOf({ key: 'OBWH_2807E', info }, [{ equip: '1호기', by: '이형출', ts: T('07:30') }, { equip: '2호기', by: '수석', ts: T('10:00') }], T('10:30')).patch).length === 0, '중-2 조 사이 글 · 하-2 «수석» 은 안 적음');
+ok(Object.keys(kakaoCrewRegOf({ key: 'RZOR_R133E', info }, sig, T('15:35')).patch).length === 0, '연태(OBWH)만 — 일조 등 다른 배는 안 적음');
+// ⑧ 한 글에 호기 둘 · 컨번호 글(데미지·실오류)은 그 컨의 완료 호기로
+const msg = (id, hm, who, body) => ({ id, ts: T(hm), ymd: '2026-12-02', hm, who, body, dated: true });
+const v8 = { key: 'OBWH_2807E', info, reports: {}, activeWork: {}, cnEquip: { CAAU4287710: { equip: '1호기' } } };
+const p8 = kakaoWorkPlanOf(v8, [msg('a', '10:50', '그린마린 박진우', '1,2호기 양하시작'), msg('b', '11:00', '그린마린 이형출', 'CAAU 428771 0 데미지 사진 보냅니다')], T('11:30'));
+const c8 = p8.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기'];
+ok(c8 && c8.name === '이형출' && !p8.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기'], '«1,2호기» 는 안 쓰고 데미지 컨 CAAU4287710(1호기)로 이형출 등록');
+ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
+console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);

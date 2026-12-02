@@ -14,7 +14,8 @@
 //   연태 …(그 밖)      OBWH  검수사만    — 작업 시작·종료 · 배 화면 줄   («연태 11/4» 처럼 날짜가 붙어 바뀌어도 «연태»로 시작하면 이 방)
 //   일조 · 일조선사    RZOR  선사(+검수사) — 물량 예보 · 배 화면 줄
 import { kakaoMessagesOf, parseKakaoWorkLog, diffAgainstReports } from './kakaoWorkLog.js';
-import { parseCargoForecast, forecastMatchOf } from './utils.js';
+import { parseCargoForecast, forecastMatchOf, matchStaffName, crewNameAt } from './utils.js';
+import { keyFor as crewShiftAt } from './crewTimed.js';
 import { planMirWorkReport } from './workReportPlan.js';
 import { isOwnerName } from './adminGuard.js';
 import { isHiddenStaff } from './staffList.js';
@@ -139,6 +140,12 @@ const cleanWho = (w) => String(w || '').replace(/^그린마린\s*/, '').replace(
 const NOT_CLAIM = /\?|나요|까요|ㄹ까|할까|했니|됐나|했나|언제|예정|이따|나중|곧\s|곧$|하면|나면|되면|끝나면|전에|후에|하겠|할게|할께|할\s*거|하려|해야|해도|아직|안\s*(됐|했|끝)|못\s*(했|함)/;
 export function isKakaoClaim(body) { return !NOT_CLAIM.test(String(body || '')); }
 
+//  한 글에 호기가 둘 이상(«1,2호기» · «1·2호기» · «1호기 2호기») — 누가 어느 호기인지 모른다
+function multiCraneOf(body) {
+  const t = String(body || '');
+  if (/\d\s*[,·.\/&]\s*\d\s*호기/.test(t)) return true;
+  return new Set((t.match(/(\d)\s*호기/g) || []).map((x) => x[0])).size > 1;
+}
 /** 검수사 방 글 → 작업 시작·종료 쓰기 계획. 이미 앱에 있으면(같은 호기·같은 동작) 건드리지 않는다. 중단·재개·해치는 줄로만 보인다. */
 export function kakaoWorkPlanOf(voy, msgs, nowMs) {
   const key = voy.key;
@@ -147,7 +154,7 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
   for (const m of msgs) {
     //  호기만 달랑 온 글(«2호기»)은 바로 앞 2분 안의 호기 없는 보고에 물려준다(파서와 같은 규칙 — 글마다 따로 읽어도 · 재감사 하-A).
     const eq = /^\s*(\d)\s*호기\s*[.]?\s*$/.exec(m.body);
-    if (eq) { const pv = rows.length ? rows[rows.length - 1] : null; if (pv && !pv.it.equip && Math.abs(m.ts - pv.m.ts) <= 120000) pv.it.equip = `${eq[1]}호기`; continue; }
+    if (eq) { const pv = rows.length ? rows[rows.length - 1] : null; if (pv && !pv.it.equip && Math.abs(m.ts - pv.m.ts) <= 120000) { pv.it.equip = `${eq[1]}호기`; if (cleanWho(m.who) !== cleanWho(pv.m.who)) pv.eqOther = true; } continue; }
     const { items } = parseKakaoWorkLog(`${yymd(m.ymd)}\n[${m.who}] [${m.hm}] ${m.body}`, {});
     for (const it of items) rows.push({ it, m });
   }
@@ -194,6 +201,97 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
     done.add(k2);
     said.push(`${key} ${r.equip} ${r.action} ${new Date(r.ts).toTimeString().slice(0, 5)}`);
   });
+  //  5.35-03 — 카톡 보고의 보낸 사람 = 그 시각 그 호기에 있던 사람. 호기 단추·미르 등록과 같은 한 건(info.craneCrew · info.crewPoolLog)으로 적는다.
+  //    신호는 «그 자리에서 하는 말» 만 — 작업 시작·재개(완료·중단은 남이 대신 알리는 일이 잦다 · 감사 상-2), 그리고 컨번호가 든 글(데미지·실오류 — 그 컨을 내린·실은 호기).
+  //    한 글에 호기가 둘 이상이면(«1,2호기 양하시작») 누가 어디인지 모르므로 쓰지 않는다. 호기만 따로 온 글을 다른 사람이 보냈으면 쓰지 않는다(감사 하-3).
+  const sig = [];
+  for (const [k, x] of Object.entries(voy.reports || {})) if (x && x.via === 'kakao' && x.type === 'work_status' && x.equip && /_start$/.test(String(x.action || ''))) sig.push({ equip: x.equip, by: x.by, ts: Number(x.saidAt) || Number(x.ts) || Number(k) || 0, why: '보고' });
+  rows.forEach(({ it, m, eqOther }) => {
+    if (it.kind !== 'work_status' || !it.equip || eqOther || !isKakaoClaim(m.body) || it.ts > m.ts + 60000) return;
+    if (!/_start$|^resume$/.test(String(it.action || ''))) return;
+    if (multiCraneOf(m.body)) return;
+    sig.push({ equip: it.equip, by: m.who, ts: it.ts, why: '보고' });
+  });
+  //  검수사 2026-12-02 11:39 «데미지 실오류 … 컨번을 조회하면 어느 위치에서 나온지 알수 있고 그위치로 갱을 추정할수 있습니다» — 그 컨의 완료 기록 호기(voy.cnEquip — 수집기가 넘김)
+  const cnEq = voy.cnEquip || {};
+  for (const m of msgs) {
+    if (!isKakaoClaim(m.body) || multiCraneOf(m.body)) continue;
+    const cns = [...new Set((String(m.body).toUpperCase().replace(/\s+/g, '').match(/[A-Z]{4}\d{7}/g) || []))];
+    const eqs = [...new Set(cns.map((c) => cnEq[c] && cnEq[c].equip).filter(Boolean))];
+    if (eqs.length === 1) sig.push({ equip: eqs[0], by: m.who, ts: m.ts, why: `컨 ${cns.find((c) => cnEq[c])}` });
+    else if (cns.length && !eqs.length) notes.push(`${key} «${String(m.body).split('\n')[0].slice(0, 30)}» — 컨 완료 기록이 없어 호기를 모름(작업자 기록 안 함)`);
+  }
+  const cr = kakaoCrewRegOf(voy, sig, nowMs);
+  Object.assign(patch, cr.patch); said.push(...cr.said); notes.push(...cr.notes);
+  return { patch, said, notes };
+}
+
+/**
+ * 카톡 보고 → 호기 검수원 기록. 검수사 2026-12-02 11:32 «작업자는 공개가 원칙입니다» · 11:34 «작업자가 갱호기를 선택하거나 미르에게 작업자를 알려주거나
+ * 수집기가 카톡에서 작업자를 알고 있거나 모두 한건 입니다» · 11:35 «카톡내용을 보면 보고 당시 누가 몇호기에 있었는지도 볼수 있을것입니다. 연태의 교대문제가 카톡내용으로 일부 해소 될것입니다».
+ *  ① 그 조에 그 호기 등록이 없으면 조 등록(info.craneCrew/{조}/{N호기} = { name, at: 보고 시각, by:'카톡', src:'kakao' }) — 호기 단추·미르 등록과 같은 칸.
+ *  ② 등록이 있는데 그 시각 그 호기 사람(crewNameAt 한 벌)이 보낸 사람과 다르면 교대 — info.crewPoolLog/{시각}_{N} = { at, equip, name, from, by:'카톡', src:'kakao' }
+ *     (미르 «12:30 박진우 1호기 이형출과 교대» · 공동 담당 넘겨받기와 같은 자리·같은 판정 mergeCrewPoolLog). 등록 칸은 덮지 않는다.
+ *  사람 이름으로 읽히지 않으면 적지 않는다 · 14시간 안의 보고만 · 같은 시각·같은 호기 교대 기록이 있으면 다시 안 씀.
+ * signals = [{ equip:'1호기', by:'이형출', ts }]
+ */
+export function kakaoCrewRegOf(voy, signals, nowMs) {
+  const key = voy && voy.key;
+  const patch = {}, said = [], notes = [];
+  //  연태(OBWH)만 — 검수사 2026-12-02 11:41 «이건은 오로지 연태선박에서만 적용됩니다»
+  if (!key || !/^OBWH_/.test(String(key))) return { patch, said, notes };
+  const info0 = (voy.info && typeof voy.info === 'object') ? voy.info : {};
+  const infoW = { ...info0, craneCrew: JSON.parse(JSON.stringify(info0.craneCrew || {})), crewPoolLog: { ...(info0.crewPoolLog || {}) } };
+  const regName = (e) => (!e ? '' : typeof e === 'string' ? e.trim() : (e.leftAs === 'admin' && Number(e.leftAt) > 0) || e.pool ? '' : String(e.name || '').trim());
+  const seen = new Set();
+  const NOT_NAME = /^(?:수석|부수석|관리자|검수원|검수사|검수|사무실|현장|반장|선사|본선|대리점|담당|기사|팀장|카톡|미르|클로드)$/;
+  const lastOn = {};   // 이름 → { eq, ts } 이 회차 앞 신호(대신 보고 가리기)
+  const list = (signals || []).filter((x) => x && /^\d\s*호기$/.test(String(x.equip || '').trim()) && x.ts > 0 && x.ts >= nowMs - 14 * 3600000 && x.ts <= nowMs + 10 * 60000).sort((a, b) => a.ts - b.ts);
+  for (const x of list) {
+    const eq = String(x.equip).replace(/\s+/g, '');
+    const no = +eq[0];
+    const w0 = cleanWho(x.by);
+    //  명단(앱 안 STAFF_LIST + 서버 명단)에 있으면 그 이름 — 수집기 헬퍼에는 서버 명단이 없어 검수사 방(검수사만 있는 방)의 한글 두~네 자 이름도 받는다(이형출 실측).
+    const nm = matchStaffName(w0) || (/^[가-힣]{2,4}$/.test(w0) && !NOT_NAME.test(w0) ? w0 : '');
+    const sk = crewShiftAt(x.ts).key;
+    const hm = new Date(x.ts).toTimeString().slice(0, 5);
+    const tag = `${key} ${sk} ${eq} ${hm} «${x.by || ''}»`;
+    const dk = `${sk}|${eq}|${nm}|${x.ts}`; if (seen.has(dk)) continue; seen.add(dk);
+    if (!nm) { notes.push(`${tag} — 사람 이름으로 읽히지 않아 호기 기록 안 함`); continue; }
+    //  조 사이 빈 시간(06:30~08:00 · 17:30~19:00)의 글은 앞 조로 소급하지 않는다(감사 중-2) — 카페리 17:30~19:00 은 주간 사람이 이어 하므로 교대만 본다
+    const sh = crewShiftAt(x.ts);
+    const inGap = x.ts - sh.startMs > (/야간$/.test(sh.key) ? 11.5 : 9.5) * 3600000;
+    const prevOn = lastOn[nm]; lastOn[nm] = { eq, ts: x.ts };
+    const cc = infoW.craneCrew[sk] || {};
+    const left = cc[eq] && typeof cc[eq] === 'object' && cc[eq].leftAs === 'admin' && Number(cc[eq].leftAt) > 0;
+    if (left) { notes.push(`${tag} — 관리자로 떠난 칸이라 덮지 않음`); continue; }   // 감사 중-1(5.26 중1 되살림 막기)
+    const reg = regName(cc[eq]);
+    if (!reg && !(cc[eq] && typeof cc[eq] === 'object' && cc[eq].pool)) {
+      //  그 시각 다른 호기에 있는 사람(조 등록 · 교대 기록 모두 — crewNameAt 한 벌 · 재감사 하-1)
+      const other = [1, 2, 3, 4, 5].map((n) => [`${n}호기`]).find(([k]) => k !== eq && (regName(cc[k]) === nm || crewNameAt(infoW, x.ts, k) === nm));
+      if (other) { notes.push(`${tag} — 그 시각 ${other[0]} 에 있는 사람 — 대신 알린 것일 수 있어 빈 호기에 적지 않음`); continue; }
+      if (inGap) { notes.push(`${tag} — 조 사이 시각이라 조 등록 안 함`); continue; }
+      //  처음 등록은 그 조 시작 시각으로(미르 fbSetCrewTimed 와 같은 규칙 — 늦게 적힌 등록 시각이 다른 호기의 교대 기록을 덮지 않게 · 감사 상-1)
+      const v = { name: nm, at: sh.startMs, by: '카톡', src: 'kakao' };
+      infoW.craneCrew[sk] = { ...cc, [eq]: v };
+      patch[`voyages/${key}/info/craneCrew/${sk}/${eq}`] = v;
+      said.push(`${key} ${sk} ${eq} ${nm} 호기 등록(카톡 ${hm})`);
+      continue;
+    }
+    const cur = crewNameAt(infoW, x.ts, eq);
+    if (cur === nm) continue;
+    //  대신 알림 가리기 — 이 사람이 20분 안에 다른 호기로 알렸거나, 같은 조에 다른 호기로 등록돼 있고 그 호기를 떠난 기록이 없으면 옮긴 것으로 보지 않는다(감사 상-2)
+    if (prevOn && prevOn.eq !== eq && x.ts - prevOn.ts <= 20 * 60000) { notes.push(`${tag} — 20분 안에 ${prevOn.eq} 로 알린 사람이라 대신 알림으로 봄`); continue; }
+    const onOther = Object.keys(cc).map((k) => k.replace(/\s+/g, '')).find((k) => k !== eq && crewNameAt(infoW, x.ts, k) === nm);
+    if (onOther) { notes.push(`${tag} — 그 시각 ${onOther} 사람이라 대신 알림으로 봄`); continue; }
+    let at = x.ts; while (infoW.crewPoolLog[`${at}_${no}`] && infoW.crewPoolLog[`${at}_${no}`].name !== nm) at += 1;   // 같은 분 같은 호기 둘째 사람도 버리지 않는다(감사 하-1)
+    const lk = `${at}_${no}`;
+    if (infoW.crewPoolLog[lk]) continue;
+    const v = { at, equip: eq, name: nm, from: cur || '', by: '카톡', src: 'kakao', why: x.why || '보고' };
+    infoW.crewPoolLog[lk] = v;
+    patch[`voyages/${key}/info/crewPoolLog/${lk}`] = v;
+    said.push(`${key} ${eq} ${hm} ${cur || '?'} → ${nm} 교대(카톡)`);
+  }
   return { patch, said, notes };
 }
 

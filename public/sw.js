@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.35-02';
-const NOTE = '5.35-02 RZOR 마감텔리가 수석과 같은 바우처 양식으로 나옵니다. 차량 같은 벌크 화물은 컨테이너 대수에서 빼고 Bulk 줄에 따로 셉니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.35-03';
+const NOTE = '5.35-03 카톡 작업 보고를 보낸 사람이 그 호기 검수원으로 등록되고, 보고 시각마다 누가 그 호기에 있었는지로 교대가 기록됩니다. 카톡 보고의 작업자 이름은 다시 모두에게 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
