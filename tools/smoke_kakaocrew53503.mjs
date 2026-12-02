@@ -88,5 +88,7 @@ ok(Object.keys(pq.patch).map((p) => p.split('/').pop()).join() === '박진우', 
 ok(aiCrewOf(infoP, Date.parse('2026-12-03T10:00:00+09:00')).length === 0, '다음 날은 안 보임');
 ok(Object.keys(kakaoCrewPresenceOf({ key: 'RZOR_R133E', info }, [{ ts: Date.parse('2026-12-02T14:31:00+09:00'), who: '박진우', body: 'x' }], Date.parse('2026-12-02T14:40:00+09:00')).patch).length === 0, '연태만');
 { const cd = fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8'); ok(/data-ai-crew/.test(cd) && (cd.match(/showAi=\{canSeeKakaoRoom\(inspector\)\}/g) || []).length === 3 && (cd.match(/\{showAi && aiCrew\.filter\(/g) || []).length === 2, 'AI 표기는 검수사·클로드 화면에만(검수사 14:45 «AI건은 클로드와 저만 알아야») · AI 대기 줄도 검수사·클로드만(14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다»)'); }
+{ const r = kakaoPlan({ nowMs: Date.parse('2026-12-02T15:50:00+09:00'), rooms: [{ title: '연태 11/4', text: '2026년 12월 2일 수요일\n[그린마린 이종부] [오후 3:49] 2호기 양하재개\n' }], seen: { '연태 11/4': [] }, voyages: [{ key: 'OBWH_2807E', info, kakao: kk2, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
+  ok(['이형출', '이종부', '박진우'].every((n) => r.patch[`voyages/OBWH_2807E/info/crewPresent/12-02 주간/${n}`]), '새 글이 있는 회차에도 앞서 말한 박진우까지 그 조 작업자로(5.35-07 — 실측 15:52 crewPresent 비어 있던 것)'); }
 ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
 console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);

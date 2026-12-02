@@ -337,12 +337,15 @@ export function kakaoCrewPresenceOf(voy, msgs, nowMs) {
  * 검수사 2026-12-02 12:38 «직접하는것은 의미가 없습니다. 저랑 클로드는 항상 언제나 있는것은 아니니까요» — 사람이 없어도 앱(수집기)이 스스로.
  * 보고는 다시 쓰지 않는다(작업자 기록만).
  */
-export function kakaoCrewSweepOf(voy, nowMs) {
+function crewMsgsOf(voy, nowMs) {
   const p2 = (n) => String(n).padStart(2, '0');
-  const msgs = Object.entries((voy && voy.kakao) || {})
+  return Object.entries((voy && voy.kakao) || {})
     .filter(([, x]) => x && x.kind === 'crew' && Number(x.at) >= nowMs - 14 * 3600000 && Number(x.at) <= nowMs + 10 * 60000)
     .map(([id, x]) => { const d = new Date(Number(x.at)); return { id, ts: Number(x.at), ymd: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, hm: `${p2(d.getHours())}:${p2(d.getMinutes())}`, who: x.who || '', body: String(x.body || '') }; })
     .sort((a, b) => a.ts - b.ts);
+}
+export function kakaoCrewSweepOf(voy, nowMs) {
+  const msgs = crewMsgsOf(voy, nowMs);
   const notes = [];
   const sig = crewSignalsOf(voy, kakaoRowsOf(msgs), msgs, notes);
   const r = kakaoCrewRegOf(voy, sig, nowMs);
@@ -410,9 +413,16 @@ export function kakaoPlan(input) {
   }
   //  5.35-03 쓸기 — 이번 회차에 검수사방 글로 보지 않은 연태 항차도 이미 읽어 둔 글로 작업자 기록을 채운다(새 글이 없어도)
   for (const v of list) {
-    if (!v || !/^OBWH_/.test(String(v.key || '')) || crewDone.has(v.key)) continue;
-    const sw = kakaoCrewSweepOf(v, nowMs);
-    Object.assign(patch, sw.patch); said.push(...sw.said); notes.push(...sw.notes);
+    if (!v || !/^OBWH_/.test(String(v.key || ''))) continue;
+    if (!crewDone.has(v.key)) {
+      const sw = kakaoCrewSweepOf(v, nowMs);
+      Object.assign(patch, sw.patch); said.push(...sw.said); notes.push(...sw.notes);
+    } else {
+      //  5.35-07 — 새 글로 본 항차도 그 조 작업자(crewPresent)는 이미 읽어 둔 줄 전체로 채운다(새 글만 보면 앞서 말한 사람이 빠진다 — 박진우 14:31)
+      const pr = kakaoCrewPresenceOf(v, crewMsgsOf(v, nowMs), nowMs);
+      for (const [k2, x] of Object.entries(pr.patch)) if (!(k2 in patch) || Number(x.at) < Number(patch[k2] && patch[k2].at)) { patch[k2] = x; }   // 처음 말한 시각으로(감사 하-5)
+      said.push(...pr.said.filter((t) => !said.includes(t)));
+    }
   }
   fcCands.sort((a, b) => a.m.ts - b.m.ts);
   const fcNow = new Map();   // 항차 키 → 이 회차에 계획한 예보(kakaoAt·kakaoId)
