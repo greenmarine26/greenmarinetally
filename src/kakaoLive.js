@@ -146,9 +146,8 @@ function multiCraneOf(body) {
   if (/\d\s*[,·.\/&]\s*\d\s*호기/.test(t)) return true;
   return new Set((t.match(/(\d)\s*호기/g) || []).map((x) => x[0])).size > 1;
 }
-/** 검수사 방 글 → 작업 시작·종료 쓰기 계획. 이미 앱에 있으면(같은 호기·같은 동작) 건드리지 않는다. 중단·재개·해치는 줄로만 보인다. */
-export function kakaoWorkPlanOf(voy, msgs, nowMs) {
-  const key = voy.key;
+/** 검수사 방 글 → 작업 기록 줄 [{ it, m, eqOther? }] (시각 순) */
+function kakaoRowsOf(msgs) {
   const rows = [];
   //  글마다 따로 읽는다 — 같은 분에 두 사람이 보내도 보낸 사람·아이디가 섞이지 않는다(5.29 감사 중-3).
   for (const m of msgs) {
@@ -159,6 +158,12 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
     for (const it of items) rows.push({ it, m });
   }
   rows.sort((a, b) => a.it.ts - b.it.ts);
+  return rows;
+}
+/** 검수사 방 글 → 작업 시작·종료 쓰기 계획. 이미 앱에 있으면(같은 호기·같은 동작) 건드리지 않는다. 중단·재개·해치는 줄로만 보인다. */
+export function kakaoWorkPlanOf(voy, msgs, nowMs) {
+  const key = voy.key;
+  const rows = kakaoRowsOf(msgs);
   const diff = diffAgainstReports(rows.map((x) => x.it), voy.reports || {}, (b) => parseInt(b, 10), voy.reports_deleted || null);
   let aw = JSON.parse(JSON.stringify(voy.activeWork || {}));
   const patch = {}, said = [], notes = [];
@@ -201,6 +206,14 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
     done.add(k2);
     said.push(`${key} ${r.equip} ${r.action} ${new Date(r.ts).toTimeString().slice(0, 5)}`);
   });
+  const sig = crewSignalsOf(voy, rows, msgs, notes);
+  const cr = kakaoCrewRegOf(voy, sig, nowMs);
+  Object.assign(patch, cr.patch); said.push(...cr.said); notes.push(...cr.notes);
+  return { patch, said, notes };
+}
+
+function crewSignalsOf(voy, rows, msgs, notes) {
+  const key = voy.key;
   //  5.35-03 — 카톡 보고의 보낸 사람 = 그 시각 그 호기에 있던 사람. 호기 단추·미르 등록과 같은 한 건(info.craneCrew · info.crewPoolLog)으로 적는다.
   //    신호는 «그 자리에서 하는 말» 만 — 작업 시작·재개(완료·중단은 남이 대신 알리는 일이 잦다 · 감사 상-2), 그리고 컨번호가 든 글(데미지·실오류 — 그 컨을 내린·실은 호기).
   //    한 글에 호기가 둘 이상이면(«1,2호기 양하시작») 누가 어디인지 모르므로 쓰지 않는다. 호기만 따로 온 글을 다른 사람이 보냈으면 쓰지 않는다(감사 하-3).
@@ -221,9 +234,7 @@ export function kakaoWorkPlanOf(voy, msgs, nowMs) {
     if (eqs.length === 1) sig.push({ equip: eqs[0], by: m.who, ts: m.ts, why: `컨 ${cns.find((c) => cnEq[c])}` });
     else if (cns.length && !eqs.length) notes.push(`${key} «${String(m.body).split('\n')[0].slice(0, 30)}» — 컨 완료 기록이 없어 호기를 모름(작업자 기록 안 함)`);
   }
-  const cr = kakaoCrewRegOf(voy, sig, nowMs);
-  Object.assign(patch, cr.patch); said.push(...cr.said); notes.push(...cr.notes);
-  return { patch, said, notes };
+  return sig;
 }
 
 /**
@@ -296,6 +307,23 @@ export function kakaoCrewRegOf(voy, signals, nowMs) {
 }
 
 /**
+ * 5.35-03 쓸기 — 새 카톡 글이 없어도 이미 읽어 둔 검수사방 글(voyages/{키}/kakao · kind crew)로 호기 작업자 기록을 채운다.
+ * 검수사 2026-12-02 12:38 «직접하는것은 의미가 없습니다. 저랑 클로드는 항상 언제나 있는것은 아니니까요» — 사람이 없어도 앱(수집기)이 스스로.
+ * 보고는 다시 쓰지 않는다(작업자 기록만).
+ */
+export function kakaoCrewSweepOf(voy, nowMs) {
+  const p2 = (n) => String(n).padStart(2, '0');
+  const msgs = Object.entries((voy && voy.kakao) || {})
+    .filter(([, x]) => x && x.kind === 'crew' && Number(x.at) >= nowMs - 14 * 3600000 && Number(x.at) <= nowMs + 10 * 60000)
+    .map(([id, x]) => { const d = new Date(Number(x.at)); return { id, ts: Number(x.at), ymd: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, hm: `${p2(d.getHours())}:${p2(d.getMinutes())}`, who: x.who || '', body: String(x.body || '') }; })
+    .sort((a, b) => a.ts - b.ts);
+  const notes = [];
+  const sig = crewSignalsOf(voy, kakaoRowsOf(msgs), msgs, notes);
+  const r = kakaoCrewRegOf(voy, sig, nowMs);
+  return { patch: r.patch, said: r.said, notes: [...notes, ...r.notes] };
+}
+
+/**
  * 한 회차 계획 — 수집기 kakao_helper 가 부른다.
  * input = { nowMs, rooms:[{ title, text }], seen:{ [방 제목]: [msgId…] }, voyages:[{ key, info, has:{loading,discharge}, reports, reports_deleted, activeWork }], firstRunHours }
  * 돌려줌 = { patch:{경로:값}, said:[…], notes:[…], seen:{ [방 제목]: [msgId…] }, rooms:[{ title, id, ship, kind, total, fresh }] }
@@ -312,6 +340,7 @@ export function kakaoPlan(input) {
   const waitIds = new Map();   // 방 제목 → Set(다시 볼 글)
   const wait = (sk, m) => { if (m.ts >= nowMs - WAIT_H * 3600000) { if (!waitIds.has(sk)) waitIds.set(sk, new Set()); waitIds.get(sk).add(m.id); } };
   const allIds = new Map();
+  const crewDone = new Set();   // 이번 회차에 검수사방 글로 본 항차(작업자 기록까지 함께 됨)
   for (const rw of (input && input.rooms) || []) {
     const room = kakaoRoomOf(rw.title);
     if (!room) { notes.push(`모르는 방 «${rw.title}» — 읽지 않음`); continue; }
@@ -347,9 +376,16 @@ export function kakaoPlan(input) {
       }
       for (const { v, msgs: ms } of byVoy.values()) {
         const wp = kakaoWorkPlanOf(v, ms, nowMs);
+        crewDone.add(v.key);
         Object.assign(patch, wp.patch); said.push(...wp.said); notes.push(...wp.notes);
       }
     }
+  }
+  //  5.35-03 쓸기 — 이번 회차에 검수사방 글로 보지 않은 연태 항차도 이미 읽어 둔 글로 작업자 기록을 채운다(새 글이 없어도)
+  for (const v of list) {
+    if (!v || !/^OBWH_/.test(String(v.key || '')) || crewDone.has(v.key)) continue;
+    const sw = kakaoCrewSweepOf(v, nowMs);
+    Object.assign(patch, sw.patch); said.push(...sw.said); notes.push(...sw.notes);
   }
   fcCands.sort((a, b) => a.m.ts - b.m.ts);
   const fcNow = new Map();   // 항차 키 → 이 회차에 계획한 예보(kakaoAt·kakaoId)
@@ -365,7 +401,8 @@ export function kakaoPlan(input) {
     const w = waitIds.get(sk) || new Set();
     seenOut[sk] = Array.from(new Set([...(seenIn[sk] || []), ...ids.filter((id) => !w.has(id))])).slice(-3000);
   }
-  return { patch, said, notes, seen: seenOut, rooms: roomsOut };
+  //  방 없이 부른 쓸기 회차는 본 글 기억을 그대로 돌려준다(재감사 하-1 — 빈 기억으로 덮지 않게)
+  return { patch, said, notes, seen: (input && Array.isArray(input.rooms) && input.rooms.length) ? seenOut : { ...seenIn }, rooms: roomsOut };
 }
 
 /** 배 화면 카톡 줄 — voyage.kakao 를 최신순으로(사진·삭제 줄은 애초에 안 들어온다) */

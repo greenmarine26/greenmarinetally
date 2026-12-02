@@ -1,6 +1,6 @@
 // 5.35-03 카톡 보고 → 호기 검수원 기록(조 등록·교대) 연막검사 — 실자료 OBWH 2807E info(2026-12-02 11:35 GET) · 보고 2건(10:42 2호기 이종부 · 10:45 1호기 이형출)
 import fs from 'fs';
-import { kakaoCrewRegOf, kakaoWorkPlanOf } from '../src/kakaoLive.js';
+import { kakaoCrewRegOf, kakaoWorkPlanOf, kakaoCrewSweepOf, kakaoPlan } from '../src/kakaoLive.js';
 import { crewNameAt } from '../src/utils.js';
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const info = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503.json', import.meta.url), 'utf8'));
@@ -47,5 +47,10 @@ const v8 = { key: 'OBWH_2807E', info, reports: {}, activeWork: {}, cnEquip: { CA
 const p8 = kakaoWorkPlanOf(v8, [msg('a', '10:50', '그린마린 박진우', '1,2호기 양하시작'), msg('b', '11:00', '그린마린 이형출', 'CAAU 428771 0 데미지 사진 보냅니다')], T('11:30'));
 const c8 = p8.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기'];
 ok(c8 && c8.name === '이형출' && !p8.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기'], '«1,2호기» 는 안 쓰고 데미지 컨 CAAU4287710(1호기)로 이형출 등록');
+// ⑨ 쓸기 — 새 글이 없어도 이미 읽어 둔 검수사방 줄(실 OBWH 2807E kakao 노드 12:3x)로 등록(검수사 12:38 «저랑 클로드는 항상 언제나 있는것은 아니니까요»)
+const kakao = JSON.parse(fs.readFileSync(new URL('./fixtures_kakaocrew53503_kakao.json', import.meta.url), 'utf8'));
+const sw = kakaoPlan({ nowMs: T('12:40'), rooms: [], seen: {}, voyages: [{ key: 'OBWH_2807E', info, kakao, has: { discharge: true }, reports: {}, reports_deleted: {}, activeWork: {} }] });
+ok(sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/1호기']?.name === '이형출' && sw.patch['voyages/OBWH_2807E/info/craneCrew/12-02 주간/2호기']?.name === '이종부' && Object.keys(sw.patch).length === 2, '새 글 없는 회차에도 쓸기로 1호기 이형출 · 2호기 이종부(보고·줄은 다시 안 씀)');
+ok(Object.keys(kakaoCrewSweepOf({ key: 'RZOR_R133E', info, kakao }, T('12:40')).patch).length === 0, '쓸기도 연태만');
 ok(!fs.readFileSync(new URL('../src/kakaoLive.js', import.meta.url), 'utf8').includes('canSeeKakaoRoom(inspector)'), '판정 모듈에 화면 판정 섞지 않음');
 console.log(fail ? `✗ ${fail}건 실패` : '✓ smoke_kakaocrew53503 통과'); process.exit(fail ? 1 : 0);
