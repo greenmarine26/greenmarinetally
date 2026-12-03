@@ -247,7 +247,7 @@ export default function AiCostPanel({ by }) {
       {res !== null && !err && (
         <div className="rounded-btn border border-line bg-ink-900 px-3 py-2 text-xs2 text-dim-300 space-y-1">
           <div className="font-bold text-dim-100">지금 설정 (읽기만)</div>
-          <div>대화 모델 {chatModel} · 정밀 사진 {cfg.claudeOpusModel || 'claude-opus-5-5'} · 사진 경로 {cfg.visionProvider === 'gemini' ? '제미나이(클로드 끔)' : '클로드 먼저'} · 미르 하루 상한 {num(Number(cfg.dailyCap) > 0 ? cfg.dailyCap : 300)}줄 · 웹 검색 하루 한도 {usd(webLimit, 2)} (콘앱 {usd(coneLimit, 2)}) · 사진 읽기 상한 없음{cfg.enabled === false ? ' · ⚠ 미르 모델 꺼짐' : ''}</div>
+          <div>대화 모델 {chatModel} · 번역 claude-haiku-5-5(막히면 대화 모델) · 정밀 사진 {cfg.claudeOpusModel || 'claude-opus-5-5'} · 사진 경로 {cfg.visionProvider === 'gemini' ? '제미나이(클로드 끔)' : '클로드 먼저'} · 미르 하루 상한 {num(Number(cfg.dailyCap) > 0 ? cfg.dailyCap : 300)}줄 · 웹 검색 하루 한도 {usd(webLimit, 2)} (콘앱 {usd(coneLimit, 2)}) · 사진 읽기 상한 없음{cfg.enabled === false ? ' · ⚠ 미르 모델 꺼짐' : ''}</div>
         </div>
       )}
 

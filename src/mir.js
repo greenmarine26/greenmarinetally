@@ -3625,24 +3625,28 @@ export async function claudeOverDailyCap(cfg) {
   const lim = (await claudeDayLimitNow(cfg)).limit;
   return sp >= lim;
 }
-async function _claude(cfg, prompt, maxOut, json) {
+async function _claude(cfg, prompt, maxOut, json, modelOverride = '') {
   const t0 = Date.now();
+  const model = modelOverride || cfg.claudeModel || DEFAULT_CLAUDE_MODEL;   // 5.36: 번역(창구 고르기)은 하이쿠 — 아래 TRANSLATE_MODEL
   const r = await _fetchJson('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: cfg.claudeModel || DEFAULT_CLAUDE_MODEL, max_tokens: Math.max(maxOut, 400), ...(/opus/i.test(String(cfg.claudeModel || DEFAULT_CLAUDE_MODEL)) ? {} : { thinking: { type: 'between_tools' } }), messages: [{ role: 'user', content: prompt }] }),   // 4.65: 오퍼스는 between_tools 를 400 으로 거부한다(4.36 실측)
+    body: JSON.stringify({ model, max_tokens: Math.max(maxOut, 400), ...(/sonnet/i.test(String(model)) ? { thinking: { type: 'between_tools' } } : {}), messages: [{ role: 'user', content: prompt }] }),   // 4.65: 오퍼스는 between_tools 를 400 으로 거부한다(4.36 실측)
   }, CLAUDE_TIMEOUT_MS);
   if (!r.ok) { const e = new Error((r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
   const text = ((r.j && Array.isArray(r.j.content) ? r.j.content : []).filter((c) => c && c.type === 'text').map((c) => c.text || '').join(' ')).trim();
   if (!text) { const e = new Error('클로드 빈 답(' + ((r.j && r.j.stop_reason) || '?') + ')'); e.status = 0; throw e; }
   const u = (r.j && r.j.usage) || {};
-  return { text, tokIn: u.input_tokens || 0, tokOut: u.output_tokens || 0, ms: Date.now() - t0, prov: 'claude' };
+  return { text, tokIn: u.input_tokens || 0, tokOut: u.output_tokens || 0, ms: Date.now() - t0, prov: 'claude', model };
 }
 /* ★ 4.36-02 — 미르 웹 검색(클로드 웹 검색 도구). 검수사 2026-10-19 «1불로 제한 합니다» — 하루 합계 비용이 한도(mir_config.webSearchUsd, 처음 1달러)에 닿으면 그날은 검색을 멈춘다.
    비용 = 입력 토큰×2달러/100만 + 출력 토큰×10달러/100만 + 검색 1회 0.01달러(소네트 5.5 단가, 2026-10-19 가격표). 실제 응답의 usage 로 계산해 mir_websearch/{날짜} 에 한 줄씩 남기고, 읽을 때 합산한다.
    4.37: 종전 3·15달러(옛 소네트 단가)로 셈해 실제보다 39% 크게 적혔다 — 실측 261019 «가요차트 1위» 입력 16,505·출력 351·검색 1 → 장부 0.0648, 실제 0.0465. 그래서 1달러 한도가 실제 약 0.70달러에서 멈췄다. */
 const WEB_USD_DEFAULT = 3;
 const CLAUDE_DAILY_USD_DEFAULT = AI_DAILY_USD_DEFAULT;   // 5.03: 기본값은 aiCost.js 한 곳 · 4.68: 클로드 하루 합계(대화·번역·자료 답·사진·웹 검색) 한도 — 넘으면 그날은 제미나이. 검수사 2026-11-06 17:00 «크레딧 소모가 끝날때까지 제미나이를 사용하지 않는다. 하루 3불을 초과하면 사용하고»   // 4.65: 하루 3달러(검수사 2026-11-06 «하루 3불로 해주세요»). mir_config.webSearchUsd 를 쓰면 배포 없이 바꾼다.
+//  5.36 (검수사 2026-12-03 15:19 «1-4를 긍정적으로 검토해서 수정하기 바랍니다» — 쉬운 일은 하이쿠로) — 번역(못 알아들은 말을 창구로 바꾸기, JSON 한 줄)은 양이 많고 쉬운 일이라
+//    하이쿠 5.5 로 먼저 부르고, 모양이 틀리거나 창구를 못 고르면 기본 대화 모델(오퍼스)로 올린다. 대화·자료 답·사진은 그대로.
+const TRANSLATE_MODEL = 'claude-haiku-5-5';
 const WEB_MODEL = 'claude-sonnet-5-5';   // 4.65: 대화가 오퍼스여도 웹 검색은 소네트(단가 반값 · 검색 도구가 검증된 모델)
 const WEB_EST_USD = 0.05;   // 한 번 부르기 전에 서버에 먼저 잡아 두는 예상 비용(실측 1회 0.0465달러, 4.37 이전 0.07) — 다른 폰도 이만큼 쓴 것으로 본다
 const MIR_REALTIME_RE = /(차트|순위|1위|뉴스|속보|주가|환율|시세|코스피|코스닥|나스닥|비트코인|경기\s*결과|스코어|박스오피스|실시간\s*(검색어|차트|순위|뉴스)|최근\s*(소식|뉴스)|요즘\s*(뜨는|인기))/;
@@ -3696,16 +3700,23 @@ async function _claudeSearch(cfg, prompt, maxOut) {
   const searches = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
   return { text, tokIn: u.input_tokens || 0, tokOut: u.output_tokens || 0, searches, stop: (r.j && r.j.stop_reason) || '', ms: Date.now() - t0, prov: 'claude-web' };
 }
-async function _gem(cfg, prompt, maxOut, json) {
+async function _gem(cfg, prompt, maxOut, json, modelOverride = '') {
   //  4.68: 클로드가 되는 동안(크레딧이 있고 오늘 하루 한도 안)은 제미나이를 쓰지 않는다. 시간 초과·과부하는 클로드를 세 번까지 부른다.
   //  제미나이는 ① 키·크레딧 문제(400·401·403·404) ② 오늘 한도 초과 ③ 클로드 키 없음 ④ mir_config.geminiFallback=true 일 때만.
   if (cfg.claudeKey && Date.now() >= _claudeOffUntil && !(await claudeOverDailyCap(cfg))) {
     let lastErr = null;
     for (let tryNo = 0; tryNo < 3; tryNo++) {
-      try { return await _claude(cfg, prompt, maxOut, json); }
+      try { return await _claude(cfg, prompt, maxOut, json, modelOverride); }
       catch (e) {
         lastErr = e;
         const st0 = e && e.status;
+        //  5.36: 지정 모델(번역 하이쿠)이 400·404 면 그 모델만의 문제일 수 있다 — 클로드 전체를 끄기 전에 기본 대화 모델로 한 번 더 부른다
+        //    감사 5.36 — 빈 답·시간 초과도 같은 모델을 세 번 부르지 않고 기본 모델로 올린다
+        if (modelOverride) {
+          console.warn('[미르 모델] ' + modelOverride + ' 가 안 돼요 — 기본 모델로 다시:', e && e.message);
+          modelOverride = '';
+          continue;
+        }
         if (st0 === 400 || st0 === 401 || st0 === 403 || st0 === 404) break;
         if (tryNo < 2) await new Promise((res) => setTimeout(res, 600 * (tryNo + 1)));   // 4.86-02: 일시 오류는 0.6초·1.2초 쉬고 다시 부른다(바로 연달아 부르면 같은 과부하에 또 걸린다)
       }
@@ -3765,18 +3776,23 @@ export async function translateQuestion(q, ctx, cfg) {
 3. 잡담·인사·감정 표현은 canonical 빈 문자열, window "잡담".
 JSON 한 줄로만 답한다: {"canonical":"...","window":"창구 이름","confidence":0.0}
 질문: "${q}"`;
-  let r = await _gem(cfg, prompt, 120, true);
+  let r = await _gem(cfg, prompt, 120, true, TRANSLATE_MODEL);
   let j = null;
   const _parse = (t) => { const c = String(t || '').replace(/^```json|```$/g, '').trim(); try { return JSON.parse(c); } catch (e) { const a = c.indexOf('{'), b = c.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(c.slice(a, b + 1)); } catch (e2) { return undefined; } } return undefined; } };
   j = _parse(r.text);
-  if (j === undefined && r.prov === 'claude') {   // 4.67: 오퍼스가 JSON 형식을 어기면(실측 5건 중 1건) 제미나이로 가기 전에 클로드를 한 번 더 부른다 — 제미나이 번역이 엉뚱한 매뉴얼 답을 냈다
+  //  5.36: 하이쿠가 JSON 을 어기거나 «잡담»도 아닌데 창구를 못 골랐으면 기본 대화 모델(오퍼스)로 한 번 더 — 싼 모델로 시작해 막히면 올린다
+  if (r.prov === 'claude' && r.model === TRANSLATE_MODEL && (j === undefined || (!String((j && j.canonical) || '').trim() && String((j && j.window) || '') !== '잡담'))) {
+    //  감사 5.36 — 올려 부른 답은 JSON 이 깨져도 청구됐으니 기록에 남기고, 그 뒤 4.67 재시도는 하지 않는다(질문 하나에 오퍼스 두 번 막음)
+    try { const r2 = await _claude(cfg, prompt, 120, true); const j2 = _parse(r2.text); r = { ...r2, lower: { model: r.model, tokIn: r.tokIn, tokOut: r.tokOut } }; if (j2 !== undefined) j = j2; } catch (e) { console.warn('[미르 모델] 번역 올려 부르기 실패:', e && e.message); }
+  }
+  if (j === undefined && r.prov === 'claude' && !r.lower) {   // 4.67: 오퍼스가 JSON 형식을 어기면(실측 5건 중 1건) 제미나이로 가기 전에 클로드를 한 번 더 부른다 — 제미나이 번역이 엉뚱한 매뉴얼 답을 냈다
     try { const r1 = await _claude(cfg, prompt, 120, true); const j1 = _parse(r1.text); if (j1 !== undefined) { r = r1; j = j1; } } catch (e) { console.warn('[미르 모델] 클로드 번역 재시도 실패:', e && e.message); }
   }
   if (j === undefined && r.prov === 'claude' && cfg.aiKey && cfg.geminiFallback) {   // 4.68: 제미나이 재시도는 geminiFallback 일 때만 · 4.35: 클로드가 JSON 형식을 어기면 제미나이로 한 번 더(감사 지적 — 종전엔 «번역 없음»으로 굳었다)
     try { r = await _gemRaw(cfg, prompt, 120, true); j = _parse(r.text); } catch (e) { console.warn('[미르 모델] 제미나이 재시도 실패:', e && e.message); }
   }
   if (j === undefined) { return { canonical: '', window: '', confidence: 0, tokIn: r.tokIn, tokOut: r.tokOut, ms: r.ms, prov: r.prov, bad: r.text.slice(0, 80) }; }
-  return { canonical: String((j && j.canonical) || '').trim(), window: String((j && j.window) || ''), confidence: Number((j && j.confidence) || 0), tokIn: r.tokIn, tokOut: r.tokOut, ms: r.ms, prov: r.prov };
+  return { canonical: String((j && j.canonical) || '').trim(), window: String((j && j.window) || ''), confidence: Number((j && j.confidence) || 0), tokIn: r.tokIn, tokOut: r.tokOut, ms: r.ms, prov: r.prov, model: r.model || '', lower: r.lower || null };
 }
 
 // ── ② 자료 답 — 요약 + 계산해 둔 사실 + 질문에 맞는 컨 ───────────────────────
@@ -3975,7 +3991,8 @@ export async function askMirModel(q, ctx, rules, opts = {}) {
     let tr = null;
     try {
       tr = await translateQuestion(q, ctx, cfg);
-      _logCall({ kind: 'translate', q: String(q).slice(0, 80), canonical: tr.canonical, window: tr.window, conf: tr.confidence, ok: true, tokIn: tr.tokIn, tokOut: tr.tokOut, ms: tr.ms, prov: tr.prov || '', who, app: ctx.app || '' });
+      _logCall({ kind: 'translate', q: String(q).slice(0, 80), canonical: tr.canonical, window: tr.window, conf: tr.confidence, ok: true, tokIn: tr.tokIn, tokOut: tr.tokOut, ms: tr.ms, prov: tr.prov || '', ...(tr.model ? { model: tr.model } : {}), who, app: ctx.app || '' });
+      if (tr.lower) _logCall({ kind: 'translate', q: String(q).slice(0, 80), ok: true, tokIn: tr.lower.tokIn, tokOut: tr.lower.tokOut, prov: 'claude', model: tr.lower.model, raised: true, who, app: ctx.app || '' });   // 5.36: 올려 부르기 전 하이쿠 호출도 청구됐다 — 따로 한 줄
     } catch (e) {
       console.warn('[미르 모델] 번역 실패:', e && e.message);
       _logCall({ kind: 'translate', q: String(q).slice(0, 80), ok: false, err: String(e && e.message || e).slice(0, 120), who, app: ctx.app || '' });

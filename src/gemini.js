@@ -102,7 +102,7 @@ export function claudeVisionRequest(body, model, maxTokens) {
   const jsonRule = wantJson ? '\n답은 JSON 만 낸다. 설명·머리말·코드 울타리(```)를 쓰지 않는다.' : '';
   return {
     model, max_tokens: Math.min(Math.max(Number(maxTokens) || 8192, 1024), 32000),
-    ...(/opus/i.test(String(model)) ? {} : { thinking: { type: 'between_tools' } }),   // 실측 2026-10-19 — 오퍼스는 between_tools 를 400 으로 거부, 소네트만 받는다
+    ...(/sonnet/i.test(String(model)) ? { thinking: { type: 'between_tools' } } : {}),   // 실측 2026-10-19 — 오퍼스는 between_tools 를 400 으로 거부, 소네트만 받는다 · 5.36: 미르 _claude 와 같은 판정(소네트에만)
     ...((sys || jsonRule) ? { system: String(sys || '') + jsonRule } : {}),
     messages: [{ role: 'user', content }],
   };

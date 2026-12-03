@@ -69,7 +69,8 @@ function pickMirRow(v, chatModel) {
   const claude = prov.startsWith('claude') || (kind === 'web' && !prov && (tokIn > 0 || searches > 0));
   const base = { kind, who: String(v.who || ''), app: String(v.app || ''), at: Number(v.at) || 0 };
   //  4.65: 대화는 오퍼스로 바뀌었다(2026-11-06 09:00 KST 배포). 그 전 줄은 소네트 단가로, 웹 검색 줄은 늘 소네트(WEB_MODEL)로 센다 — 줄에는 모델 이름이 없어 시각으로 가른다.
-  if (claude) return { ...base, provider: 'claude', model: (kind === 'web' || (base.at && base.at < CHAT_MODEL_OPUS_FROM)) ? 'claude-sonnet-5-5' : chatModel, tokIn, tokOut, searches, status: 200 };
+  //  5.36: 줄에 모델 이름이 있으면(번역 하이쿠 등) 그 모델 단가로 센다
+  if (claude) return { ...base, provider: 'claude', model: (v.model && AI_PRICE[v.model]) ? String(v.model) : (kind === 'web' || (base.at && base.at < CHAT_MODEL_OPUS_FROM)) ? 'claude-sonnet-5-5' : chatModel, tokIn, tokOut, searches, status: 200 };
   //  4.30 전 옛 기록은 prov 칸이 없다 — 그때는 제미나이뿐이었다(감사 4.37: 옛 줄을 «실패»로 세면 이번 달 화면에 헛경고가 뜬다)
   if (prov === 'gemini' || (!prov && v.ok !== false)) return { ...base, provider: 'gemini', model: '' };
   if (prov === 'web-cap') return { ...base, provider: 'cap' };            // 하루 한도에 닿아 검색 없이 «한도 다 썼어요» 로 답한 줄 — 호출·청구 없음
