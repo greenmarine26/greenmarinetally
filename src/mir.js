@@ -1423,7 +1423,9 @@ function attrLine(c, attr, ctx) {
         const _k = sealCheckOf(c);
         const _big = _k.edited ? c.sl : (_k.big || c.sl || c.slEdi);
         //  재감사(중-3) — 괄호 출처는 큰 실의 출처(sl 의 출처가 아니다 — 세관 값에 선사 파일 이름이 붙던 것). 고쳤으면 «검수원 실물».
-        const src = _k.edited ? '검수원 실물' : ((_k.bigK && _k.bigK.srcs && _k.bigK.srcs[0]) || (_k.bigK && _k.bigK.kind === 'edi' ? 'EDI' : ''));
+        //  5.36-01 — 괄호 출처는 파일 이름이 아니라 자료 종류(검수사 2026-12-03 16:24 «미르가 근거를 댔는데 파일원본을 보여줬습니다» → «파일 이름 빼고 종류·시각만»). 종류 말은 아래 «다른 자료 실»과 한 벌.
+        const _bk = _k.bigK, _bs = (_bk && _bk.srcs) || [];
+        const src = _k.edited ? '검수원 실물' : !_bk ? '' : _bk.customs ? '세관' : (_bk.kind === 'edi' || _bs.includes('EDI')) ? 'EDI' : _bk.kind === 'alt' ? '보조실' : _bk.kind === 'orig' ? '처음 리스트' : _bs.length && _bs.every((sv) => isRfListSrc(sv)) ? 'RF 리스트' : _bs.length ? '선사 리스트' : '';
         const _others = _k.known.filter((x) => x.n !== String(_big || '').toUpperCase().replace(/[\s\-]/g, ''));
         parts.push(`실번호 ${_big}${src ? '(' + src + ')' : ''}${_k.error ? ` · 실오류(신고 ${_k.from} → 실물 ${_k.actual || c.sl})` : (_k.edited && S(c.sl_orig) && normSeal(c.sl_orig) !== normSeal(c.sl) ? ' · 리스트 원래값 ' + c.sl_orig : '')}`);
         if (_others.length) parts.push(`다른 자료 실 ${_others.map((x) => x.v + '(' + (x.customs ? '세관' : x.kind === 'edi' || (x.srcs || []).includes('EDI') ? 'EDI' : x.kind === 'alt' ? '보조실' : x.kind === 'orig' ? '처음 리스트' : (x.srcs || []).length && x.srcs.every((sv) => isRfListSrc(sv)) ? 'RF 리스트' : '선사 리스트') + ')').join(' · ')}${(_k.trunc || _k.zero) && _k.error ? '' : ' — 실물이 하나면 맞음'}`);
@@ -5625,7 +5627,7 @@ export function unknownShipAnswer(q0, ctx) {
     + (cur ? `\n지금 열린 배는 ${cur} 예요 — 이 배를 물으신 거면 배 이름 없이 다시 물어 주세요.` : '\n오늘 배는 배 이름(코드)으로 다시 물어 주세요.');
 }
 const _kst = (ms) => { const n = Number(ms); if (!isFinite(n) || n <= 0) return ''; const d = new Date(n + 9 * 3600e3); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
-/** 대수 답 근거 한 줄 — 모드마다 EDI 받은(올린) 시각과 리스트 파일 이름(5.28 건의 19·18) */
+/** 대수 답 근거 한 줄 — 모드마다 EDI 받은(올린) 시각과 리스트 있음(5.28 건의 19·18 · 5.36-01 파일 이름 뺌) */
 export function basisLineOf(v, modes = null) {
   if (!v || typeof v !== 'object') return '';
   const P = [];
@@ -5635,7 +5637,10 @@ export function basisLineOf(v, modes = null) {
     const at = e ? (e.recvAt ? `${_kst(e.recvAt)} 받음` : (e.uploadedAt ? `${_kst(e.uploadedAt)} 올림` : '')) : '';
     const src = [...new Set(_vals(d.records).map((r) => S(r._source)).filter(Boolean))];
     if (!at && !src.length) continue;
-    P.push(`${md === 'loading' ? '선적' : '양하'}${at ? ` EDI ${at}` : ''}${src.length ? ` · 리스트 ${src[0]}${src.length > 1 ? ` 외 ${src.length - 1}` : ''}` : ''}`);
+    //  5.36-01 (검수사 2026-12-03 16:24 «미르가 근거를 댔는데 파일원본을 보여줬습니다» → 고른 답 «파일 이름 빼고 종류·시각만») —
+    //    메일 파일 이름(Excel_20261202141421.xls 등)은 내보이지 않는다.
+    //    리스트만의 반영 시각은 저장되지 않는다(dataAt 은 EDI·리스트 어느 쪽이든 그 모드에 마지막으로 쓴 시각 — 감사 중-1 · 콘앱은 받지도 않는다 — 감사 상-1) → «리스트 있음»만.
+    P.push(`${md === 'loading' ? '선적' : '양하'}${at ? ` EDI ${at}` : ''}${src.length ? ' · 리스트 있음' : ''}`);
   }
   return P.length ? `🗂 근거 — ${P.join(' / ')}` : '';
 }
