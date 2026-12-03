@@ -4,6 +4,7 @@
 // - 결과 카드: 실번호 거대 + 완료 버튼
 // - Gemini API: 자연어 자유 질의
 import { fbSaveTimedCrew } from '../firebase.js';   // 5.22 시각이 붙은 교대
+import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37: RZOR 수석 선적 입력
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { sizeLenKnown, sizeLenOf } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
@@ -314,7 +315,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
     //   판정(`!c.bay || !c.row || !c.tier`)에는 그대로 걸려 **같은 컨이 두 화면에서 다르게 세어졌다.**
     //   임시창고(`__STG__`)는 승격하지 않는다 — 그것은 '자리 없음'을 뜻하는 정상 상태다.
     //  4.04-02: 덱플랜 좌표(C_8_21) — 항차 화면·미르와 같은 한 벌(rzorPlan.withDeckPos). 모드마다 그 모드 덱플랜으로.
-    const _dpm = { discharge: deckCoordMap(voyage?.discharge?.stowagePlan), loading: deckCoordMap(voyage?.loading?.stowagePlan) };
+    const _dpm = { discharge: deckCoordMap(voyage?.discharge?.stowagePlan), loading: deckCoordMap((() => { try { return rzorSeqPlanOfVoyage(voyage); } catch (e) { console.warn('[5.37] 수석 선적 입력 좌표 실패', e); return null; } })() || voyage?.loading?.stowagePlan) };   // 5.37: 수석 입력이 정본
     return arr.map(c0 => {
       const _dk = c0.cn && _dpm[c0._mode] ? _dpm[c0._mode].get(c0.cn) : '';
       const c = _dk && c0.deckPos !== _dk ? { ...c0, deckPos: _dk } : c0;

@@ -257,6 +257,8 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
                   const slotKey = s.key || `${d.deck}-${s.ri}-${s.ci}`;
                   const asg = plan.assign && plan.assign[slotKey];
                   if (!voyageKey) return;
+                  //  5.37: 수석 선적 입력이 정본인 플랜(plan._seq)은 그림 칸으로 지정하지 않는다 — 넣기는 위 «선적 입력(수석)» 상자 한 길(두 길이면 자리가 갈린다).
+                  if (plan._seq) { alert(`${s.pos || ''} — 이 배 선적 자리는 수석이 «선적 입력(수석)»으로 넣습니다. 그림 칸을 눌러 지정하지 않습니다.`); return; }
                   if (asg) {
                     if (window.confirm(`${asg.cn} 지정을 해제할까요?`)) await fbAssignDeckSlot(voyageKey, mode, slotKey, null);
                     return;

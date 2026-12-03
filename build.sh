@@ -1124,6 +1124,7 @@ node tools/smoke_fix36016.cjs "$PWD" || { echo "✗ 3.60-16 연막검사 실패 
 node tools/smoke_fix36017.cjs "$PWD" || { echo "✗ 3.60-17 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36018.cjs "$PWD" || { echo "✗ 3.60-18 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_mirhaiku536.cjs "$PWD" || { echo "✗ 5.36 미르 번역 하이쿠 연막검사 실패 — 배포 금지"; exit 1; }
+node tools/smoke_rzorload537.cjs "$PWD" || { echo "✗ 5.37 RZOR 선적 입력 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36019.cjs "$PWD" || { echo "✗ 3.60-19 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36020.cjs "$PWD" || { echo "✗ 3.60-20 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36022.cjs "$PWD" || { echo "✗ 3.60-22 연막검사 실패 — 배포 금지"; exit 1; }

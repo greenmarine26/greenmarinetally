@@ -3382,6 +3382,35 @@ export async function fbAssignDeckSlot(voyageKey, mode, slotKey, val) {
   await set(ref(db, `voyages/${voyageKey}/${mode}/stowagePlan/assign/${slotKey}`), val);
 }
 
+// ★ 5.37 — RZOR 선적 입력(수석 엑셀 LOAD.xlsm 흡수 · src/rzorLoad.js). 입력 한 줄 = 엑셀 Lseq 한 줄.
+//   voyages/{키}/loading/rzorSeq/{id} = {n, pos, cn, mark, sztp, fe, code, gr, by, at} · voyages/{키}/loading/rzorList = 선사 LOADING LIST(PLAN W/T).
+//   자료 등록이라 조회만만 막는다(관리자 수석도 넣는다 — assertCanWork). 20+20 짝은 두 줄을 한 번에(update 한 번) 넣는다.
+export async function fbRzorSeqAdd(voyageKey, entries, by) {
+  assertCanWork('선적 입력');
+  if (!voyageKey || !Array.isArray(entries) || !entries.length) throw new Error('넣을 줄이 없습니다');
+  const at = Date.now();
+  const upd = {};
+  entries.forEach((e, i) => {
+    const id = `s${String(at)}_${i}`;
+    upd[id] = { n: Number(e.n) || 0, pos: String(e.pos || ''), cn: String(e.cn || ''), mark: String(e.mark || ''), sztp: String(e.sztp || ''),
+                fe: String(e.fe || ''), code: Number(e.code) || 0, gr: e.gr ? 1 : 0, by: String(by || ''), at: at + i };
+  });
+  await update(ref(db, `voyages/${voyageKey}/loading/rzorSeq`), upd);
+  return Object.keys(upd);
+}
+export async function fbRzorSeqRemove(voyageKey, ids) {
+  assertCanWork('선적 입력 지우기');
+  const upd = {};
+  for (const id of (ids || [])) if (id) upd[id] = null;
+  if (!Object.keys(upd).length) return;
+  await update(ref(db, `voyages/${voyageKey}/loading/rzorSeq`), upd);
+}
+export async function fbRzorListSet(voyageKey, map, meta) {
+  assertCanWork('LOADING LIST 올리기');
+  if (!voyageKey || !map || !Object.keys(map).length) throw new Error('LOADING LIST 에 컨이 없습니다');
+  await set(ref(db, `voyages/${voyageKey}/loading/rzorList`), { _at: Date.now(), _file: String((meta && meta.file) || ''), _by: String((meta && meta.by) || ''), rows: map });
+}
+
 // V9.22: RZOR 덱 스토우지 플랜 저장 (선사 rzdf 플랜 파싱분)
 export async function fbSetStowagePlan(voyageKey, mode, plan) {
   assertCanWork('덱플랜 업로드');   // 3.60-19 (진단 M18 · 다수결 V4): 3.51 «조회만은 보기만» — 업로드도 정본 쓰기다. 호출부는 항차 업로드 화면·홈 예보 카드뿐(자동 경로 없음, 감사 확인).

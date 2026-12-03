@@ -182,7 +182,7 @@ const deckN = (plan, d) => { const dk = plan.decks.find((x) => x.deck === d); re
 
   console.log('■ ④ 배선 — 화면·콘앱·매뉴얼·버전');
   const vp = src('src/pages/VoyagePage.jsx'), dv = src('src/components/DeckPlanView.jsx'), cone = src('public/cone.html'), help = src('src/data/helpData.js'), ut = src('src/utils.js');
-  ok('VoyagePage — 생성 덱플랜(_rzorGen)을 만들고 LOLO 탭 DeckPlanView 에 _deckPlanEff 로 내린다', /buildRzorLoadingDeckPlan\(\{/.test(vp) && /plan=\{_deckPlanEff\}/.test(vp) && /const _deckPlanEff = _rzorGen \|\| voyage\?\.\[mode\]\?\.stowagePlan/.test(vp));
+  ok('VoyagePage — 생성 덱플랜(_rzorGen)을 만들고 LOLO 탭 DeckPlanView 에 _deckPlanEff 로 내린다', /buildRzorLoadingDeckPlan\(\{/.test(vp) && /plan=\{_deckPlanEff\}/.test(vp) && /const _deckPlanEff = (?:_rzorSeqPlan \|\| )?_rzorGen \|\| voyage\?\.\[mode\]\?\.stowagePlan/.test(vp));   // 5.37: 수석 선적 입력(_rzorSeqPlan)이 앞에 선다
   ok('VoyagePage — 올린 덱플랜이 있으면 생성하지 않는다 · 선적만', /if \(mode !== 'loading'\) return null;/.test(vp) && /sec\.stowagePlan\.decks\.length\) return null;/.test(vp));
   ok('VoyagePage — 조회 병합은 확정 자리만 pos·lolo, 예측은 그대로(콘앱·현황 카드와 같은 답)', /if \(_gen\) return s\.sure \? \{ \.\.\.c, lolo: c\.lolo \|\| !!s\.lolo, pos: c\.pos \|\| s\.pos \|\| '' \} : c;/.test(vp));
   ok('VoyagePage — 업로드 관문: 검수사 STOWAGE PLAN 은 어느 탭이든 loading 노드 · 덱플랜인데 0대면 리스트로 안 흘림 · RZOR 판정에 RIZHAO 포함', /const _tgtMode = plan0\._fmt === 'checker' \? 'loading' : mode;/.test(vp) && /if \(_deckPlanStop\) continue;/.test(vp) && /\/RZOR\|RIZHAO\/i\.test\(`\$\{voyage\?\.info\?\.vsl \|\| ''\} \$\{voyageKey \|\| ''\}`\)/.test(vp));

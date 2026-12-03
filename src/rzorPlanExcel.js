@@ -91,9 +91,11 @@ export function buildCheckerPlanWorkbook(XLSX, { plan, vsl = 'RIZHAO ORIENT', vo
 
   const byDeck = {};
   const capByDeck = {};
+  const marksByDeck = {};   // 5.37: 앱 선적 입력(수석)의 빈 샤시(C/S)·벌크(BULK) 칸 — 컨이 아니라 대수에는 안 들고 칸 글자·무게만(엑셀 L_SP «C/S» 칸과 같다)
   for (const d of (plan?.decks || [])) {
     const key = /^U|^B/.test(String(d.deck || '')) ? 'U' : String(d.deck || '').toUpperCase();
     byDeck[key] = (byDeck[key] || []).concat((d.slots || []).filter((s) => s && s.cn && !s.empty));
+    if (Array.isArray(d.marks) && d.marks.length) marksByDeck[key] = (marksByDeck[key] || []).concat(d.marks);
     if (Array.isArray(d.capacity) && d.capacity.length === 2 && d.capacity.every((x) => typeof x === 'number' && Number.isInteger(x) && x >= 0)) capByDeck[key] = [d.capacity[0], d.capacity[1]];   // 4.04-05: 시트 샤시표
   }
   const sum = { C: null, D: null, U: null };
@@ -132,6 +134,8 @@ export function buildCheckerPlanWorkbook(XLSX, { plan, vsl = 'RIZHAO ORIENT', vo
       if (t.k === 'L') { if (t.sz === '20') ft.L20 += 1; else ft.L40 += 1; }   // 실물 — 수화물은 크기 칸에 안 세고 Lug 칸·TTL 에만
       else ft[t.sz][t.rf ? 'R' : 'D'] += 1;
     }
+    const mgrid = {};   // 5.37: line → pos → C/S·BULK 칸
+    for (const m of (marksByDeck[deck] || [])) { if (!mgrid[m.line]) mgrid[m.line] = {}; mgrid[m.line][m.pos] = m; wt += Number(m.wt) || 0; }
     if (capByDeck[deck]) { ch20 = capByDeck[deck][0]; ch40 = capByDeck[deck][1]; }   // 4.04-05: 시트 자신의 샤시표가 있으면 그대로(출력과 같게)
     sum[deck] = { ch20, ch40, wt: wt / 1000, n, ttl: n[20] + n[40] + n[45] };
     set(off + 2, 51, 'CHASSIS', S_HEAD); merge(off + 2, 51, off + 2, 54);
@@ -162,6 +166,8 @@ export function buildCheckerPlanWorkbook(XLSX, { plan, vsl = 'RIZHAO ORIENT', vo
       for (let p = 1; p <= N_POS; p++) {
         const c = colOfPos(p);
         const s = row[p];
+        const mk = !s && mgrid[k] ? mgrid[k][p] : null;
+        if (mk) { set(r, c, mk.label, S_CN(false)); set(r + 1, c, mk.wt != null ? mk.wt : '', S_SUB(false)); set(r + 2, c, mk.sztp || '', S_SUB(false)); set(r + 3, c, mk.code || '', S_SUB(false)); continue; }   // 5.37
         if (!s) { set(r, c, '', S_EMPTY); set(r + 1, c, '', S_EMPTY); set(r + 2, c, '', S_EMPTY); set(r + 3, c, '', S_EMPTY); continue; }
         const t = checkerTypeOf(s);
         const pred = !!s.pred && !s.sure;
@@ -175,7 +181,7 @@ export function buildCheckerPlanWorkbook(XLSX, { plan, vsl = 'RIZHAO ORIENT', vo
       for (let p = 1; p < N_POS; p++) {
         const s = row[p]; if (!s) continue;
         const t = checkerTypeOf(s);
-        if (t.sz === '20' || row[p + 1]) continue;
+        if (t.sz === '20' || row[p + 1] || (mgrid[k] && mgrid[k][p + 1])) continue;   // 5.37: 옆 칸이 C/S·BULK 면 X 를 안 적는다
         set(r, colOfPos(p + 1), t.sz === '45' ? '<45>' : 'X', S_MARK);
       }
     }

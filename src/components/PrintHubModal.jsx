@@ -3,6 +3,7 @@
 //   - 평택분만 (양하 mode = 평택 양하 대상, 선적 mode = 평택 선적 대상)
 //   - 컨테이너는 이미 mode별로 분리되어 voyage.discharge / voyage.loading에 있음
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37: RZOR 수석 선적 입력
 import { X, ArrowDown, ArrowUp, Printer } from 'lucide-react';
 import { openInspectionListPrint, openVgmListPrint } from '../inspectionList.js';
 import { inspectionMarksOf } from '../utils.js';   // 4.75: 검수 리스트 제출용 — 작업 표기 한 벌
@@ -364,7 +365,8 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
     //   검수사 2026-10-04 «RZOR도 카고플랜 출력 누르면 덱플랜이 위 PDF랑 똑같이 나오게 … 특수화물은 칼라 바탕색을 넣되 칼라 흑백 방식 카고플랜과 동일 … XRAY도 동일하게».
     //   덱플랜이 없으면(양하 선사 플랜 미도착) 종전 카고플랜이 열린다. 선적은 올린 마감텔리 플랜이 정본이고, 없으면 LOLO 탭과 같은 자동 덱플랜(buildRzorLoadingDeckPlan)이다.
     const _rzLike = isLolo || /RZOR|RIZHAO/i.test(`${voyage?.info?.vsl || ''} ${voyageKey || ''}`);
-    const _upPlan = Array.isArray(sec.stowagePlan?.decks) && sec.stowagePlan.decks.length ? sec.stowagePlan : null;
+    const _seqPlan = mode === 'loading' ? (() => { try { return rzorSeqPlanOfVoyage(voyage, allContainers); } catch (e) { console.warn('[5.37] 수석 선적 입력 덱플랜 실패', e); return null; } })() : null;   // 5.37: 수석 입력이 정본
+    const _upPlan = _seqPlan || (Array.isArray(sec.stowagePlan?.decks) && sec.stowagePlan.decks.length ? sec.stowagePlan : null);
     let rzDeckPlan = null;
     if (_rzLike) {
       if (_upPlan) rzDeckPlan = _upPlan;

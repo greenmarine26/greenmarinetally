@@ -159,9 +159,9 @@ execSync(`npx esbuild tools/smoke_deckposall402.jsx --bundle --loader:.jsx=jsx -
   {
     const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     const vp = rd('src/pages/VoyagePage.jsx'), sp = rd('src/components/SearchPanel.jsx'), cone = rd('public/cone.html'), mir = rd('src/mir.js'), gs = rd('src/pages/GlobalSearchPage.jsx');
-    ok('항차 화면 목록: 양하는 올린 덱플랜 · 선적은 생성 덱플랜 중 «확정(sure) 자리만»(예측은 자리가 아니다)', /deckCoordMap\(_gen \? _rzorGen : sec\.stowagePlan\)/.test(vp) && /!_gen \|\| \(mark\[out\[i\]\.cn\] && mark\[out\[i\]\.cn\]\.sure\)/.test(vp));
+    ok('항차 화면 목록: 양하는 올린 덱플랜 · 선적은 생성 덱플랜 중 «확정(sure) 자리만»(예측은 자리가 아니다)', (/deckCoordMap\(_gen \? _rzorGen : sec\.stowagePlan\)/.test(vp) || (/deckCoordMap\(_pl\)/.test(vp) && /const _pl = _rzorSeqPlan \|\| \(_gen \? _rzorGen : sec\.stowagePlan\)/.test(vp))) && /!_gen \|\| \(mark\[out\[i\]\.cn\] && mark\[out\[i\]\.cn\]\.sure\)/.test(vp));
     ok('항차 화면 덱 전용 컨(리스트에 없는 행)도 좌표', /_deckOnly: !_cf, _luggConfirmed: _cf, \.\.\.\(_dcm\.get\(cn\) \? \{ deckPos: _dcm\.get\(cn\) \} : \{\}\)/.test(vp));
-    ok('검색 패널 목록: 모드마다 자기 덱플랜(discharge·loading)으로 좌표', /deckCoordMap\(voyage\?\.discharge\?\.stowagePlan\)/.test(sp) && /deckCoordMap\(voyage\?\.loading\?\.stowagePlan\)/.test(sp) && /_dpm\[c0\._mode\]/.test(sp));
+    ok('검색 패널 목록: 모드마다 자기 덱플랜(discharge·loading)으로 좌표', /deckCoordMap\(voyage\?\.discharge\?\.stowagePlan\)/.test(sp) && (/deckCoordMap\(voyage\?\.loading\?\.stowagePlan\)/.test(sp) || /rzorSeqPlanOfVoyage\(voyage\)[^\n]*\|\| voyage\?\.loading\?\.stowagePlan\)/.test(sp)) && /_dpm\[c0\._mode\]/.test(sp));
     ok('검색 패널 두 칩(자리 고르기)은 좌표가 먼저', (sp.match(/c\.deckPos \|\| \(c\.bay \?/g) || []).length === 2);
     ok('홈 검색·떠 있는 미르가 같이 쓰는 flattenVoyages 가 좌표를 붙인다(한 곳)', /deckCoordMap\(sec\.stowagePlan\)/.test(mir) && /\.\.\.\(_dcm\.get\(c\.cn\) \? \{ deckPos: _dcm\.get\(c\.cn\) \} : \{\}\)/.test(mir));
     ok('미르 자리 말 세 곳(posOf · eyePosOf · _pos)이 deckPos 를 먼저 읽는다', /function posOf\(c\) \{\s*\n\s*if \(c && c\.deckPos\) return String\(c\.deckPos\)/.test(mir) && /const eyePosOf = \(c\) => c\?\.deckPos \?/.test(mir) && /const _pos = \(c\) => c\.deckPos \?/.test(mir));

@@ -59,7 +59,8 @@ execSync(`npx esbuild tools/smoke_rzorslotpick.jsx --bundle --loader:.jsx=jsx --
   click(modal()); await wait(30);
   ok('바깥을 누르면 창이 닫힌다(쓰기 없음)', !input() && !LD().stowagePlan);
   const vpSrc = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8');
-  const genBody = vpSrc.slice(vpSrc.indexOf('const _rzorGen = useMemo'), vpSrc.indexOf('const _deckPlanEff'));
+  const _genEnd = vpSrc.indexOf('const _rzorSeqPlan') > vpSrc.indexOf('const _rzorGen = useMemo') ? vpSrc.indexOf('const _rzorSeqPlan') : vpSrc.indexOf('const _deckPlanEff');   // 5.37: 수석 입력 덱플랜이 그 사이에 선다
+  const genBody = vpSrc.slice(vpSrc.indexOf('const _rzorGen = useMemo'), _genEnd);
   //  null 을 돌리는 자리는 넷뿐이어야 한다 — 양하 · 올린 덱플랜 있음 · RZOR 아님 · 생성 예외(목록이 비었다고 null 을 돌리는 줄이 다시 생기면 잡는다, 한 줄·두 줄 꼴 모두)
   const nullLines = genBody.split('\n').map((l, i, a) => (/return null/.test(l) ? `${a[i - 1] || ''}\n${l}` : null)).filter(Boolean);
   const nullOk = (t) => /mode !== 'loading'|stowagePlan\.decks\.length|!_rz\)|catch \(e\)/.test(t.split('\n').pop()) && !/list/.test(t.split('\n').pop());

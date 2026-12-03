@@ -3,6 +3,7 @@
 //   표시: 모드별 진행률 / 리퍼·X-RAY·ISO403·자리뺏긴 등 주의 항목
 //   각 항목은 클릭 시 해당 탭/필터로 점프 (옵션 — 일단 V1은 표시만)
 import React, { useMemo } from 'react';
+import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37: RZOR 수석 선적 입력
 import { CheckCircle2, AlertTriangle, Snowflake } from 'lucide-react';   // 1.24: Camera 제거 — 풀 리퍼 사진 칩 삭제로 미사용
 import { bundleKeyOf, bundleDocFor, emptyFrBundlesOf } from '../tallyReport.js';   // 4.54: 빈 FR 묶음 판정 한 벌 — «한 칸에 두 대» 에서 묶음을 빼고 «빈 FR 묶음» 칩으로 밝힌다
 import { isPtk as _isPtkOne, isFullReefer, reeferTempSummary, isISO403, isISO403PhotoTaken, isPyeongtaekPort, shiftSplitOf, isShiftOffPtk, progressOf, dropFilledBookingSlots, isSlotEntry , applySpecialMarks, ptkDischargeUnitsOf, ediByUnitCn, loadedSlotClaims } from '../utils.js';   // 4.23-01: 한 칸에 두 대 판정 한 벌
@@ -17,7 +18,9 @@ export default function VoyageSummaryCard({ voyage, mode, voyageKey = '', reefer
     const ediMap = sec.ediContainers || {};
     // 1.24: 이 항차의 덱플랜(비셀형 선박)에 실제 자리가 잡힌 컨 — 위치 판정에 쓴다.
     const deckPosCns = new Set();
-    for (const d of (sec.stowagePlan?.decks || [])) {
+    let _pl = sec.stowagePlan;
+    if (mode === 'loading') { try { _pl = rzorSeqPlanOfVoyage(voyage) || _pl; } catch (e) { console.warn('[5.37] 수석 선적 입력 덱플랜 실패', e); } }   // 5.37: 수석 입력이 정본
+    for (const d of (_pl?.decks || [])) {
       for (const sl of (d?.slots || [])) if (sl?.cn) deckPosCns.add(sl.cn);
     }
     const recMap = sec.records || {};

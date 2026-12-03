@@ -96,6 +96,8 @@ import { isDeckPlanWorkbook, parseDeckPlanWorkbook, deckCoordMap } from '../rzor
 import { buildRzorLoadingDeckPlan } from '../rzorDeckPredict.js';   // 3.67: RZOR 선적 자동 덱플랜
 import { exportCheckerPlanXlsx } from '../rzorPlanExcel.js';        // 3.67: 검수사 STOWAGE PLAN 엑셀 내보내기
 import DeckPlanView from '../components/DeckPlanView.jsx';
+import RzorSeqInput from '../components/RzorSeqInput.jsx';   // 5.37: RZOR 선적 입력(수석)
+import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37
 import { deckPlanDate as _deckPlanDate } from '../components/PrintableDeckPlan.jsx';   // 4.04: 엑셀 제목·날짜는 출력 허브와 같은 한 벌
 import MailboxFilePicker from '../components/MailboxFilePicker.jsx';   // V9.46: 메일함 폴더 직결
 import { db } from '../firebase.js';
@@ -1172,7 +1174,19 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                                        assign: sec.stowagePlan?.assign || null, voy: voyage?.info?.voy_l || voyage?.info?.voy || '' });   // 선적 항차(R106W) — info.voy 는 양하 항차(R106E)
     } catch (e) { console.warn('[3.67] RZOR 덱플랜 생성 실패', e); return null; }
   }, [mode, containersBase, sec.stowagePlan, sec.termWork, sec.bayWork, voyage?.info?.vsl, voyage?.info?.voy, voyage?.info?.forecast?.mode, voyage?.info?.forecast?.lolo?.n, voyage?.info?.forecast?.lolo?.full, voyageKey, extraPolicies]);
-  const _deckPlanEff = _rzorGen || voyage?.[mode]?.stowagePlan;   // LOLO 탭이 그리는 것 — 올린 것 우선, 없으면 생성
+  //  ★ 5.37 — RZOR 선적 입력(수석 엑셀 LOAD.xlsm 흡수 · rzorLoad). 수석이 앱에 한 줄이라도 넣었으면 그 입력이 STOWAGE PLAN 의 정본이다 —
+  //    메일로 온 PLAN(수집기가 올린 stowagePlan)·자동 생성보다 앞선다(검수사 2026-12-03 «새로운 앱을 만드는게 아닙니다» → 덱플랜 화면·출력은 있던 것 그대로).
+  const _rzorSeqPlan = useMemo(() => {
+    if (mode !== 'loading') return null;
+    const node = voyage?.loading?.rzorSeq;
+    if (!node || !Object.keys(node).length) return null;
+    try { return rzorSeqPlanOfVoyage(voyage, containersBase); }   // 출력 허브·검색 패널·요약 카드와 같은 한 벌
+    catch (e) { console.warn('[5.37] RZOR 선적 입력 → 덱플랜 실패', e); return null; }
+  }, [mode, voyage?.loading?.rzorSeq, voyage?.loading?.rzorList, containersBase, voyage?.info?.voy_l, voyage?.info?.voy]);
+  //  5.37: 선적 입력 상자는 RZOR 선적에서 수석(수석검수·부수석·테스터)·소유자·관리자에게만 — 일반 검수원 화면은 그대로.
+  const _isRzorVoy = /RZOR|RIZHAO/i.test(`${voyage?.info?.vsl || ''} ${voyageKey || ''}`);
+  const _canRzorInput = (() => { try { return canOpenChief(inspector, isOwnerName(inspector)) || isAdminUser(inspector); } catch (e) { console.warn('[5.37] 수석 판정 실패', e); return false; } })();
+  const _deckPlanEff = _rzorSeqPlan || _rzorGen || voyage?.[mode]?.stowagePlan;   // LOLO 탭이 그리는 것 — 수석 입력 → 올린 것 → 생성
 
   // V9.03: 검수 리스트/검색/출력허브용 목록에 긴급/수화물 마커 주입
   const containers = useMemo(
@@ -1183,14 +1197,15 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       //   와 있는데(갠트리 49) ediContainers 엔 주입 전이라 «LOLO 리스트» 조회가 0건이었다.
       //   화면(DeckPlanView)은 plan 을 직접 그려 보였고, 조회(nlSearch)만 못 보던 불일치를 여기서 없앤다.
       //   3.67: 생성 덱플랜(_rzorGen)이면 **확정 자리만** pos·lolo 로 넣는다(예측은 자리가 아니다 — 그림에만 있다).
-      const _gen = !!_rzorGen;
-      const decks = (_gen ? _rzorGen : sec.stowagePlan)?.decks;
+      const _gen = !_rzorSeqPlan && !!_rzorGen;   // 5.37: 수석 입력이 있으면 그것이 정본(확정 자리)
+      const _pl = _rzorSeqPlan || (_gen ? _rzorGen : sec.stowagePlan);
+      const decks = _pl?.decks;
       if (!Array.isArray(decks) || !decks.length) return base;
       const mark = {};
       for (const dk of decks) for (const s of (dk?.slots || [])) if (s && s.cn && !s.empty) mark[s.cn] = s;
       if (!Object.keys(mark).length) return base;
       //  4.04-02: 덱플랜 좌표(C_8_21) — X-RAY 탭과 같은 값을 모든 목록(통계·CSV·검색·리스트)이 쓴다. 생성 플랜은 확정 자리(sure)만.
-      const _dcm = deckCoordMap(_gen ? _rzorGen : sec.stowagePlan);
+      const _dcm = deckCoordMap(_pl);
       const out = base.map(c => {
         const s = mark[c.cn];
         if (!s) return c;
@@ -1226,7 +1241,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       }
       return out;
     },
-    [containersBase, urgentSet, luggSet, _fc, _fcApply, sec.stowagePlan, sec.luggConfirm, _rzorGen]);   // 3.67: 생성 덱플랜도 의존
+    [containersBase, urgentSet, luggSet, _fc, _fcApply, sec.stowagePlan, sec.luggConfirm, _rzorGen, _rzorSeqPlan]);   // 3.67: 생성 덱플랜도 의존
 
   //  3.21: «선미 김판석 선수 이종부» 를 호기로 가릴 재료 — 항차 한 번만 재고 탭에 내린다(§4-4 한 벌).
   //    ListTab·LoloTab 은 항차를 통째로 안 받으므로(빌드 스코프 검사가 잡았다) 여기서 구해 prop 으로 준다.
@@ -2145,6 +2160,13 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       )}
       {!_sideCanc && tab === 'lolo' && (
         <>
+        {mode === 'loading' && _isRzorVoy && _canRzorInput && (
+          <RzorSeqInput voyageKey={voyageKey} seqNode={voyage?.loading?.rzorSeq || null} listNode={voyage?.loading?.rzorList || null}
+            containers={containersBase} inspector={inspector}
+            vsl={String(voyage?.info?.vslFull || 'RIZHAO ORIENT').toUpperCase()}
+            voy={voyage?.info?.voy_l || voyage?.info?.voy || (voyageKey || '').split('_').pop() || ''}
+            date={_deckPlanDate(voyage?.info || {})} />   /* 5.37: 수석 선적 입력(엑셀 LOAD.xlsm 흡수) */
+        )}
         <DeckPlanView
           plan={_deckPlanEff}   /* 3.67: 올린 덱플랜이 없는 RZOR 선적은 생성 덱플랜(예측·확정) */
           containers={containers} compMap={compMap} xrayMap={xrayMap}
