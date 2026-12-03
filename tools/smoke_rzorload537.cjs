@@ -55,7 +55,9 @@ const ok = (c, m, d) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : 
   ok(wtSame === 193, `무게 = 엑셀 Sp_wgt 193/193 (${wtSame})`);
   const u = slots.find((s) => s.cn === 'UETU7254462');
   ok(u && u.wt === 8099 && u.ground, `UETU7254462 그라운드 12,099 − 4,000 = 8,099 (${u && u.wt})`);
-  ok(plan.noPlan === 0 && plan.lolo === 37, `PLAN W/T 없는 컨 0 · 크레인 구역 37 (${plan.noPlan} · ${plan.lolo})`);
+  ok(plan.noPlan === 0 && plan.lolo === 47, `PLAN W/T 없는 컨 0 · LOLO 47 = 수석 마감텔리 갠트리 40' 풀 26 + 엠티 21 (${plan.noPlan} · ${plan.lolo})`);
+  const lf = slots.filter((s) => s.lolo);
+  ok(lf.filter((s) => s.fe === 'F').length === 26 && lf.filter((s) => s.fe === 'E').length === 21, `LOLO 풀 26 · 엠티 21 (5.37-01 · ${lf.filter((s) => s.fe === 'F').length}/${lf.filter((s) => s.fe === 'E').length})`);
   const w2 = L.rzorSlotWeight(null, { wt: 5000 }, true, '20');
   ok(w2.wt === null && w2.noPlan === true, 'PLAN W/T 를 모르면 무게를 비우고 noPlan(Gross·VGM 으로 대신하지 않는다 — 감사 중-2)');
   const lug = slots.find((s) => s.cn === 'SPSU2009664');

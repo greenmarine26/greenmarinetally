@@ -226,7 +226,7 @@ export function rzorSeqToPlan({ list, listMap = {}, containers = [], voy = '' })
     if (w.noPlan) noPlan += 1;
     dk.slots.push({ cn, wt: w.wt == null ? null : Math.round(w.wt), wtExact: w.wt, iso: t.sz ? `${t.sz} ${TYP_ISO[t.k] || 'GP'}` : '', fe: e.fe === 'E' ? 'E' : 'F',
                     flags: t.k === 'L' ? ['LUG'] : [], /* «20'L» = 수화물(rzorPlan 파서와 같은 표식 — 감사 중-1 SPSU2009664) */ empty: false, dbl: false, line: p.line, col: p.pos, chassis: Number(e.code) || null, ground: !!e.gr, seq: Number(e.n) || 0,
-                    lolo: p.deck === 'D' && p.pos >= 10 && p.pos <= 15,   // rzorPlan 과 같은 크레인 구역 규칙(D덱 10~15칸)
+                    lolo: !!e.gr,   // 5.37-01: LOLO = 그라운드(Wgt_id 1) — 3호기(갠트리)가 실은 컨. 수석 마감텔리 R133W «LOAD GANTRY CRANE WORK 40' FULL 26 + EMPTY 21» = 그라운드 47 과 같다(자리 규칙 D덱 10~15칸은 37 이라 틀림)
                     tier: DECK_TIER[p.deck] || '', row: String(p.line).padStart(2, '0'), bay: String(p.pos).padStart(2, '0'),
                     pos: `${p.deck}덱 ${p.line}줄 ${p.pos}칸`, key: `${p.deck}-${p.line}-${p.pos}`, _sz: t.sz });
   }
