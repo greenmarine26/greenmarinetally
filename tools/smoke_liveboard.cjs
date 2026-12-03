@@ -22,6 +22,9 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const uniq = [...new Set(errs)];
   if (uniq.length) { console.log('✗ 렌더 중 오류 ' + uniq.length + '건'); uniq.slice(0, 3).forEach(e => console.log('   ' + e)); process.exit(1); }
   const txt = () => doc.body.textContent || '';
+  //  5.37-02: 작업 중(126/525)인데 앱 접속자 0 — «작업 중 검수원 없음» 대신 로그인 현황판과 같은 «검수원 N명»(crewHeadOf 한 벌)
+  if (/작업 중 검수원 없음/.test(txt())) fail('작업 중인 배에 «작업 중 검수원 없음» — 5.37-02 검수사 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»');
+  { const ch = doc.querySelector('[data-crew-head]'); if (!ch || !/^검수원 [1-4]명$/.test(ch.textContent.trim())) fail('상황판 카드에 «검수원 N명» 칩이 없다 — ' + (ch ? ch.textContent : '없음')); console.log('  ✓ 상황판 «' + ch.textContent.trim() + '»(앱 접속 0 · 로그인 현황판과 같은 crewHeadOf)'); }
   let t = txt();
   if (!/DJCT/.test(t)) fail('카드가 안 떴다: ' + t.slice(0, 120));
   if (!/호기별 작업 베이/.test(t)) fail('오른쪽 «호기별 작업 베이» 칸이 없다');
@@ -29,7 +32,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   if (!/2호기/.test(t)) fail('2호기가 없다');
   if (!/(양하|선적) \d+대/.test(t)) fail('호기별 대수가 없다');
   if (/CATOS|카토스/.test(t)) fail('카드에 터미널(CATOS) 글자가 있다');
-  if (!/미등록/.test(t) || doc.querySelector('[data-crane-ai]')) fail('조 등록 전 이름 칸이 «미등록»이 아니다(AI 표기는 검수사·클로드 화면에만 — 5.35-06)');
+  //  5.37-02: 이름 모르는 호기 칸은 «검수원»(«미등록»·«검수원 없음» 아님 — 검수사 2026-12-04 04:30) · AI 표기는 검수사·클로드 화면에만(5.35-06)
+  if (/미등록|검수원 없음(?!.*작업 중)/.test(t.replace(/작업 중 검수원 없음/g, '')) || !/검수원/.test(t) || doc.querySelector('[data-crane-ai]')) fail('이름 모르는 호기 칸이 «검수원»이 아니다(«미등록»·«검수원 없음»이 남았거나 AI 표기가 떴다)');
   //  호기 칸이 옆으로(2칸 격자)
   const grid = [...doc.querySelectorAll('div')].find((d) => (d.className || '').split(/\s+/).includes('sm:grid-cols-2'));   // 4.24: 컴(sm 이상) 2칸 — 폰 시트만 세로 한 칸
   if (!grid) fail('호기 2개가 옆으로(grid-cols-2) 안 선다');

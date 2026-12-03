@@ -682,7 +682,8 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                 board.byPier.PNCT > 0 ? ['동방아이포트', board.byPier.PNCT] : null,
                 board.byPier.unknown > 0 ? ['미상', board.byPier.unknown] : null,
               ].filter(Boolean) },
-            { n: working.length, cap: '작업 중 검수원', tag: 'LIVE', tone: 'text-st-disHi bg-st-dis/15' },
+            //  5.37-02: 작업 중 검수원 = 작업 중인 배들의 검수원 수 합(앱 접속 수가 아니다 — 카드 «검수원 N명»과 같은 crewHeadOf). 검수사 2026-12-04 05:55 «모든 화면을 확인 바랍니다».
+            { n: Math.max(Object.values(headByKey).reduce((a, h) => a + ((h && h.n) || 0), 0), working.length), cap: '작업 중 검수원', tag: 'LIVE', tone: 'text-st-disHi bg-st-dis/15' },
           ].map(st => (
             <div key={st.cap} className="relative bg-ink-950/60 border border-line rounded-btn p-2">
               <div className="absolute top-1.5 right-2">
@@ -770,7 +771,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         {/* 현재 작업중/로그인 인원 요약 */}
         {(working.length > 0 || online.length > 0) && (
           <div className="text-xxs mb-2 px-1">
-            {working.length > 0 && <span className="text-emerald-300">● {working.length}명 작업중: {working.map(a => a.name).join(', ')}</span>}
+            {working.length > 0 && <span className="text-emerald-300">● 앱으로 작업 {working.length}명: {working.map(a => a.name).join(', ')}</span>}{/* 5.37-02: «N명 작업중»은 앱 접속자만이라 위 «작업 중 검수원»(배 검수원 합)과 갈렸다 */}
             {working.length > 0 && online.length > 0 && <span className="text-dim-400"> · </span>}
             {online.length > 0 && <span className="text-sky-300">○ {online.length}명 로그인: {online.map(a => a.name).join(', ')}</span>}
           </div>

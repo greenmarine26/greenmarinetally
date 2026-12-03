@@ -15,6 +15,7 @@ import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionS
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
+import { crewHeadOf } from '../utils.js';   // 5.37-02: 상황판 «검수원 N명» — 로그인 현황판과 같은 한 벌(검수사 2026-12-04 04:30 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»)
 import { craneMoveStateOf, CRANE_MOVE_KO } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
 import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
@@ -1244,7 +1245,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             작업 중 {boardRows.length}척{voyageStats.length > boardRows.length ? ` · 등록 ${voyageStats.length}척` : ''}{boardRows.length ? ' · 누르면 그 배만 전체화면' : ''}
           </div>
           {boardRows.length === 0 ? boardEmpty : boardRows.map((v) => (
-            <PhoneShipCard key={v.key} v={v} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now(), [], { includeCranes: true })} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
+            <PhoneShipCard key={v.key} v={v} voyage={voyages?.[v.key]} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now(), [], { includeCranes: true })} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
               lastAt={lastCompletedAt(voyages?.[v.key])} onOpen={() => setPhoneSheet(v.key)} />
           ))}
         </div>
@@ -2364,6 +2365,24 @@ function BoardBayCell({ px = 24, fit = {}, plan = {} }) {
 //    그 옛 베이 그림이 «지금 작업 중인 베이» 로 계속 남아 터미널 표는 영영 안 나왔다. 앱 입력이 이 시간 넘게 없고 접속 검수원도 없으면 그림 대신 터미널 표를 낸다.
 //    시간이 한 곳이라 바꿀 때는 이 줄만 고친다(30분 — 갱 하나가 베이 하나를 도는 시간보다 길고, 점심·교대 사이 쉼보다 짧다).
 export const BOARD_APP_STALE_MS = 30 * 60 * 1000;
+//  ★ 5.37-02 — 작업 중인 배의 검수원 수 칩(utils.crewHeadOf 한 벌 — 로그인 현황판 5.36-02 와 같은 수). 앱을 안 써도 검수원은 있다.
+//    검수사 2026-12-04 04:30 «앞과 뒤가 맞지 않는 이유 검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?» — 로그인 현황판은 «검수원 2명», 상황판은 «작업 중 검수원 없음».
+//    작업 중(출항 아님 · 남은 대수 있음)일 때만 그린다. 다 끝난 배·출항한 배는 종전대로.
+//    «작업 중» = 로그인 현황판 rank 0(utils.isWorkingNow — 터미널이 작업 중이라 적음) 이거나 남은 대수가 있는 배(출항 아님). 세 자리(칩·컴 카드·폰 카드) 한 벌.
+export function boardWorkingOf(v, voyage, departed = false) {
+  if (departed) return false;
+  try { if (isWorkingNow(voyage)) return true; } catch (e) { console.warn('[5.37-02] isWorkingNow 실패 — 남은 대수로', e); }
+  return (Number(v && v.totalAll) || 0) > (Number(v && v.totalDone) || 0);
+}
+export function CrewHeadChip({ v, voyage, appCount = 0, departed = false, className = '' }) {
+  const working = boardWorkingOf(v, voyage, departed);
+  if (!working) return null;
+  let h = null;
+  try { h = crewHeadOf({ key: v.key, ...(voyage || {}) }, Date.now(), appCount); }
+  catch (e) { console.warn('[5.37-02] 상황판 검수원 수 계산 실패 — 앱 접속 수 또는 1명', e); h = { n: Math.max(1, appCount), gangs: 0, app: appCount, src: 'min' }; }
+  const title = h.src === 'ferry' || h.src === 'roro' ? (h.src === 'roro' ? '일조 — RORO 2명(3호기 LOLO 쉼)' : (String(v.info?.vsl || '').toUpperCase() === 'RZOR' ? '일조 — RORO 2명 · LOLO(3호기) 1명' : '연태 — 검수원 3명')) : `갱 ${h.gangs || h.n} · 갱당 1명${h.app ? ` · 앱 접속 ${h.app}명` : ''}`;
+  return <span data-crew-head={h.n} title={title} className={`inline-flex items-center bg-ink-800 border border-line text-dim-200 font-bold px-1.5 py-0.5 rounded-full ${className}`}>검수원 {h.n}명</span>;
+}
 export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
   // V9.57(I4): 100% 클램프
   const pct = pctOf(v.totalDone, v.totalAll);   // 4.24: 막대 % 한 벌(pctOf — MiniBar·폰 카드와 같은 식)
@@ -2572,7 +2591,7 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], 
               <div key={c.no} className="flex flex-col gap-0 bg-ink-900/60 border border-line rounded-btn px-0.5 py-0.5 min-w-0 sm:min-h-0" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-baseline gap-1.5 mono text-2xs flex-wrap">
                   <span className="text-sm font-black text-cyan-200">{c.no}호기</span>
-                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name || (showAi ? '검수원' : (c.nameGone ? '검수원 없음' : '미등록'))}</span>
+                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name ? `검수원 ${c.name}` : '검수원'}{/* 5.37-02: 이름 모르는 호기도 검수원은 있다 — 접속하면 «검수원 홍길동», 접속 안 하면 «검수원»(검수사 2026-12-04 04:30 · 04:53 «검수원 홍길동 접속한경우 검수원 접속안한 경우») */}</span>
                   {showAi && (!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
                   <span className={c.mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{c.mode === 'loading' ? '선적' : '양하'} {c.done}대</span>
                   {/* 4.58: 호기 교체 — 옛 호기는 줄에서 빠지고 여기에 «옛 호기 작업대수 N대 포함»으로 남는다 */}
@@ -2733,14 +2752,13 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], 
       })()}
       {/* 작업 중 검수원 */}
       <div className="flex items-center gap-1 flex-wrap min-h-[18px]">
+        <CrewHeadChip v={v} voyage={voyage} appCount={(workers || []).length + (standby || []).length} departed={departed} className="text-2xs" />
         {workers.length > 0 ? workers.map(w => (
           <span key={w.name} className="inline-flex items-center gap-1 bg-emerald-900/50 border border-emerald-700/50 text-emerald-200 text-2xs font-bold px-1.5 py-0.5 rounded-full">
             <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full"/>
             {w.name}{w.mode === 'discharge' ? ' (양하)' : w.mode === 'loading' ? ' (선적)' : ''}
           </span>
-        )) : standby.length === 0 ? (
-          <span className="text-2xs text-dim-500">작업 중 검수원 없음</span>
-        ) : null}
+        )) : null}{/* 5.37-02: «작업 중 검수원 없음» 삭제 — 검수사 2026-12-04 06:00 «검수원 없음 자체가 없어야 합니다. 작업중인 선박은 모두 검수원이 있습니다. 아까도 이야기 했듯이 앱 사용 유무만 틀린것입니다» */}
         {standby.map((n) => (
           <span key={n} data-standby={n} title="로그인해 있고 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중" className="inline-flex items-center gap-1 bg-ink-800 border border-line text-dim-300 text-2xs font-bold px-1.5 py-0.5 rounded-full">
             <span className="w-1.5 h-1.5 bg-dim-500 rounded-full"/>{n} (대기)
@@ -3319,7 +3337,7 @@ function PhoneBar({ kind, stats }) {
   );
 }
 //  폰 상황판 카드 — 배 한 척. 누르면 그 배만 전체화면 시트(onOpen). 같은 재료(voyageStats 행 · activeByVoyage · lastCompletedAt).
-function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = false, departed = false, lastAt = 0, onOpen }) {
+function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = false, departed = false, lastAt = 0, onOpen, voyage = null }) {
   const ago = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 ${m % 60}분 전`; };
   const berth = String(v.info?.berth || '').trim();
   return (
@@ -3337,11 +3355,12 @@ function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = fa
       {v.dis.total === 0 && v.loa.total === 0 && <div className="text-xs text-dim-400 mt-1.5">평택분 자료 대기</div>}
       {v.shift && v.shift.n > 0 && <div className="text-xs text-sky-300 font-bold mt-1">◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>}
       <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-xs">
+        <CrewHeadChip v={v} voyage={voyage} appCount={(workers || []).length + (standby || []).length} departed={departed} />
         {workers.length > 0 ? workers.map((w) => (
           <span key={w.name} className="inline-flex items-center gap-1 bg-emerald-900/50 border border-emerald-700/50 text-emerald-200 font-bold px-1.5 rounded-full">
             <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" aria-hidden="true" />{w.name}
           </span>
-        )) : standby.length === 0 ? <span className="text-dim-400">작업 중 검수원 없음</span> : null}
+        )) : null}{/* 5.37-02: «작업 중 검수원 없음» 삭제(검수사 2026-12-04 06:00) */}
         {standby.map((n) => (
           <span key={n} data-standby={n} title="로그인해 있고 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중" className="inline-flex items-center gap-1 bg-ink-800 border border-line text-dim-300 font-bold px-1.5 rounded-full">
             <span className="w-1.5 h-1.5 bg-dim-500 rounded-full" aria-hidden="true" />{n} (대기)

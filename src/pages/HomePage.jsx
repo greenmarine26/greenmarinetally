@@ -5,6 +5,7 @@ import ShipPolicyModal from '../components/ShipPolicyModal.jsx';   // 1.83: 실 
 import { fbSubscribeShipPolicies, policyComboLabel, DEFAULT_SHIP_POLICIES, matchShipPolicy, shipPolicyListOf } from '../shipPolicies.js';   // 1.83: 선박 실 정책 판 · 4.25: 상세에 그 배 정책 한 줄(matchShipPolicy)
 import { db as _fbdb } from '../firebase.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
+import { crewHeadOf } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
 import { mfnNote, mfnInPtkOf, berthAltOf } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
 import { forecastLegendOf } from '../utils.js';   // 5.12: 자료 오기 전 «예상 N대»(예보 카드 별첨과 같은 수)
@@ -1544,6 +1545,9 @@ export function shipViewOf(voyage, pilotForecast = {}) {
   //    ② 터미널 호기 합계(termBoardOf)의 완료·잔여를 참고 숫자로 곁들인다. 완료 기록·남음 계산은 그대로.
   //    4.25: 같은 숫자를 한 번만 — 상세 칸 아래 «본선 n/전체» 한 자리(종전 청록 막대·글줄·오른쪽 패널 «본선 잔여» 는 그 한 자리로 모았다 · 설계 ⑥).
   const _termWorking = isWorkingNow(voyage);
+  //  ★ 5.37-02 — 본선 작업 중이면 그 배 검수원 수(앱 접속과 무관 · utils.crewHeadOf 한 벌). 검수사 2026-12-04 05:58 «본선 작업중 · 접속 검수원 없음 >> 본선 작업중 검수원 2명».
+  let _crewN = 0;
+  if (_termWorking) { try { _crewN = crewHeadOf(voyage, Date.now(), 0).n; } catch (e) { console.warn('[5.37-02] 항차 목록 검수원 수 계산 실패 — 1명으로', e); _crewN = 1; } }
   const _tp = termAggOf(voyage.info);
   const _tpOf = (side) => (_tp && _tp[side] && (_tp[side].done + _tp[side].rest) > 0 ? _tp[side] : null);
   const _tpDis = _tpOf('dis'), _tpLod = _tpOf('lod');
@@ -1559,7 +1563,7 @@ export function shipViewOf(voyage, pilotForecast = {}) {
     if (t != null && t < Date.now()) return false;
     return e != null ? (dayLabel(e) === '오늘' || e <= Date.now()) : (t != null && dayLabel(t) === '오늘');
   })();
-  return { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _tp, _tpDis, _tpLod, departBadge, _isToday };
+  return { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge, _isToday };
 }
 
 const _hm2 = (ms) => { const x = new Date(ms); return `${_two(x.getHours())}:${_two(x.getMinutes())}`; };
@@ -1650,7 +1654,7 @@ export function autoCompleteTargets(voyage, { remD = null, remL = null, canWrite
 // ── ★ 4.25 배 줄(설계 «한 줄 = 부두 띠·선박명·항차·선석·막대 둘·상태») — 누르면 컴은 오른쪽 상세, 폰은 전체화면 시트(onSelect). ──
 //   V9.57(H6) 출항 배지 «한 번 뜨면 유지»(departBadgeAt) 기록은 이 줄이 한다. 줄은 접힌 묶음 안에서도 언마운트하지 않는다(hidden) — 콘앱(cone.html)이 이 값으로 출항을 표시한다.
 export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], standbyNames = [], selected = false, onSelect, onOpen = null, canComplete = false, inspectorDone = false, modeDone = null, autoDone = false }) {
-  const { dis, loa, disStats, loaStats, pier, berth, departBadge, _termWorking, _isToday, remD: _aRemD, remL: _aRemL } = shipViewOf(voyage, pilotForecast);
+  const { dis, loa, disStats, loaStats, pier, berth, departBadge, _termWorking, _crewN, _isToday, remD: _aRemD, remL: _aRemL } = shipViewOf(voyage, pilotForecast);
   // V9.57(H6): 한 번 뜨면 유지(sticky) 기록 — departBadgeAt이 이미 있으면 발화하지 않고, 실패는 console.warn으로 드러낸다.
   const _isDepart = !!(departBadge && departBadge.kind === 'depart');
   useEffect(() => {
@@ -1694,10 +1698,12 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
   const eTxt = (_s0 == null && _e0 == null) ? '' : `~ ${_isDep ? '출항 ' : ''}${_e0 != null ? ((_s0 != null && _dayShort(_e0) === _dayShort(_s0)) ? _hm2(_e0) : _hmDay(_e0)) : '종료 미정'}`;
   const schedTxt = eTxt ? `${sTxt} ${eTxt}` : sTxt;
   let stLead = '', stCls = 'text-dim-300', stTitle = '';
-  if (activeInspectors.length) { stLead = `● ${activeInspectors.map(a => a.name).join(', ')} 작업중`; stCls = 'text-emerald-300'; }
-  else if (standbyNames.length) { stLead = `${_termWorking ? '본선 작업중 · ' : ''}◌ ${standbyNames.join(', ')} 대기`; stCls = 'text-dim-200'; stTitle = '로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중'; }   // 4.74
+  //  5.37-02: 본선 작업 중이면 «검수원 N명»(앱 접속 수보다 작게 안 말함)
+  const _crewTxt = _termWorking ? `검수원 ${Math.max(_crewN || 1, activeInspectors.length + standbyNames.length)}명` : '';
+  if (activeInspectors.length) { stLead = `● ${activeInspectors.map(a => a.name).join(', ')} 작업중${_crewTxt ? ` · ${_crewTxt}` : ''}`; stCls = 'text-emerald-300'; }
+  else if (standbyNames.length) { stLead = `${_termWorking ? `본선 작업중 ${_crewTxt} · ` : ''}◌ ${standbyNames.join(', ')} 대기`; stCls = 'text-dim-200'; stTitle = '로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중'; }   // 4.74
   else if (doneTxt) { stLead = doneTxt; stCls = 'text-amber-300'; }
-  else if (_termWorking) { stLead = '본선 작업중'; stCls = 'text-cyan-200'; stTitle = '터미널(동방·PCTC)이 이 배를 작업 중으로 알리고 있습니다. 앱에 접속한 검수원은 없습니다.'; }
+  else if (_termWorking) { stLead = `본선 작업중 ${_crewTxt}`; stCls = 'text-cyan-200'; stTitle = '터미널(동방·PCTC)이 이 배를 작업 중으로 알리고 있습니다. 검수원 수는 지금 일하는 호기 수(갱당 1명 · 연태 3명 · 일조 RORO 2명 + LOLO 1명)입니다 — 앱 접속과 무관.'; }
   else if (_isDep) stCls = 'text-amber-200';
   else if (_s0 == null && _e0 == null) stCls = 'text-dim-500';
   const st = stLead ? `${stLead} · ${schedTxt}` : schedTxt;
@@ -1786,7 +1792,7 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
   // V9.37-01: ⚡ 지금 처리 상태 ''|run|ok|fail|timeout — 4.25: 배마다 HomePage 가 들고 있다(상세를 다른 배로 바꿔도 남는다)
   const { zap, setZap, zapMsg, setZapMsg } = zapSt || { zap: '', zapMsg: '', setZap: () => {}, setZapMsg: () => {} };
   const sv = shipViewOf(voyage, pilotForecast);
-  const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _tp, _tpDis, _tpLod, departBadge } = sv;
+  const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge } = sv;
   const TAG = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border-2 text-xs font-bold whitespace-nowrap';
   //  베이별 진행 — 지금 하는 쪽이 먼저(양하가 다 끝났고 선적이 있으면 선적). 둘 다 있으면 [양하][선적] 으로 바꿔 본다.
   const bayModes = ['discharge', 'loading'].filter((m) => (m === 'discharge' ? dis : loa) && !sideCancelled(voyage.info, m) && (m === 'discharge' ? disStats : loaStats).total > 0);
@@ -2057,15 +2063,16 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
           <>
             <Users className="ico-s text-emerald-400"/>
             <b className="text-emerald-300">● {activeInspectors.map(a => a.name).join(', ')} 작업중</b>
+            {_termWorking && <span className="text-dim-200" data-crew-head="1"> · 검수원 {Math.max(_crewN || 1, activeInspectors.length + standbyNames.length)}명</span>}
           </>
         ) : standbyNames.length > 0 ? (
           <span title="로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중">
-            {_termWorking && <><b className="text-cyan-200">본선 작업중</b> · </>}
+            {_termWorking && <><b className="text-cyan-200">본선 작업중</b> <span data-crew-head="1">검수원 {Math.max(_crewN || 1, standbyNames.length)}명</span> · </>}
             <b className="text-dim-200" data-ship-standby="1">◌ {standbyNames.join(', ')} 대기 중 (입력 없음)</b>
           </span>
         ) : _termWorking ? (
-          <span title="터미널(동방·PCTC)이 이 배를 작업 중으로 알리고 있습니다. 앱에 접속한 검수원은 없습니다.">
-            <b className="text-cyan-200">본선 작업중</b> · 접속 검수원 없음
+          <span title="터미널(동방·PCTC)이 이 배를 작업 중으로 알리고 있습니다. 검수원 수는 지금 일하는 호기 수입니다(갱당 1명 · 연태 3명 · 일조 RORO 2명 + LOLO 1명) — 앱 접속과 무관.">
+            <b className="text-cyan-200">본선 작업중</b> <span data-crew-head="1">검수원 {Math.max(_crewN || 1, 0)}명</span>
           </span>
         ) : <span>대기 중</span>}
         {/* 1.83 선박 실 정책 — 이 배 방침 한 줄(설계 ⑤ «상세에 그 배 정책 한 줄»). 누르면 홈 실 정책 판과 같은 수정 창. */}

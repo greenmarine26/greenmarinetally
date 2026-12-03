@@ -77,7 +77,7 @@ const OLD_DOORS = [
   ['«⛔ 전량 캔슬» 줄', '배 줄 · 상세 칸(숫자 없음)', 'cancel'],
   ['한쪽 없음 근거 «배정에도 0 (정상)» 등', '상세', 'missingSide'],
   ['카톡 물량 예보 칸 · ▲ 긴급 · 🧳 수화물', '상세', 'forecastBox'],
-  ['● 검수원 작업중 / 본선 작업중 · 접속 검수원 없음 / 대기 중', '줄 오른쪽 상태 · 상세 상태 줄', 'status'],
+  ['● 검수원 작업중 / 본선 작업중 검수원 N명(5.37-02) / 대기 중', '줄 오른쪽 상태 · 상세 상태 줄', 'status'],
   ['접힌 카드 «검수 완료 · 수석 대기 / 양하 완료 ✓»(작업자만)', '줄 오른쪽 상태(작업자만)', 'doneStatus'],
   ['[▾ 자세히 / ▴ 접기]', '없앰 — 컴 오른쪽 상세 · 폰 전체화면 시트가 그 내용(설계 ④)', 'more'],
   ['[⚡ 지금 처리]', '상세 동작 줄 — 같은 처리기(collector_commands 요청)', 'zap'],
@@ -415,7 +415,7 @@ module.exports = async function r35({ ROOT, TMP, ok, head, fx, stub, css = '', s
       const tO = await detOf('OBWH_2763E');
       st.forecastBox = /▲ 긴급 13대/.test(tO) && /🧳 수화물 컨 1대/.test(tO);
       const tA = await detOf('ATPR_2645E');
-      st.status = /● 최관식 작업중/.test(tA) && /● 최관식/.test(await textOf('[data-ship-row="ATPR_2645E"] [data-row-status]')) && /본선 작업중 · 접속 검수원 없음/.test(tD) && /본선 작업중/.test(await textOf(`[data-ship-row="${kD}"] [data-row-status]`)) && /대기 중/.test(await detOf('XTPG_544E'));
+      st.status = /● 최관식 작업중/.test(tA) && /● 최관식/.test(await textOf('[data-ship-row="ATPR_2645E"] [data-row-status]')) && /본선 작업중 검수원 [1-4]명/.test(tD) && !/접속 검수원 없음/.test(tD) && /본선 작업중/.test(await textOf(`[data-ship-row="${kD}"] [data-row-status]`)) && /대기 중/.test(await detOf('XTPG_544E'));
       st.missingSide = /선적 없음 — 배정에도 0 \(정상\)/.test(tA);
       st.more = !(await pg.evaluate(() => [...document.querySelectorAll('button')].some((b) => /▾ 자세히|▴ 접기/.test(b.innerText))));
       //  막대 — 줄 작은 막대와 상세 큰 숫자가 같고 원자료와 같다(아래 ④ 에서 전부)

@@ -50,6 +50,6 @@ let n = 0, bad = 0; const ok = (c, m, d = '') => { n++; console.log((c ? '  ✓ 
   r3 = U.craneBoardOf(V3, [], null, NOW);
   ok(r3.find((c) => c.no === 1).name === '이형출', 'roster 를 안 주면 조 등록 이름도 종전 그대로');
   const src = fs.readFileSync(path.join(root, 'src/pages/ChiefDashboard.jsx'), 'utf8');
-  ok(/if \(i\.loggedIn === false\) return;\s*\/\/ 4\.87-07/.test(src) && (src.match(/roster: rosterOfVoyage\(/g) || []).length >= 2 && /c\.nameGone \? '검수원 없음' : '미등록'/.test(src), '상황판 — 접속 명단은 로그아웃 즉시 빠지고, 호기 이름은 로그인 명단으로 가르고, 빈 이름은 «검수원 없음»(검수사·클로드 화면만 «검수원 AI»)');
+  ok(/if \(i\.loggedIn === false\) return;\s*\/\/ 4\.87-07/.test(src) && (src.match(/roster: rosterOfVoyage\(/g) || []).length >= 2 && /\{c\.name \? `검수원 \$\{c\.name\}` : '검수원'\}/.test(src) && !/'검수원 없음'/.test(src), '상황판 — 접속 명단은 로그아웃 즉시 빠지고, 호기 이름은 로그인 명단으로 가르고, 빈 이름은 «검수원»(5.37-01 — 검수원 없음·미등록 아님 · 검수사·클로드 화면은 AI 표지)');
   console.log(`\n${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('연막 중 예외', e); process.exit(1); });
