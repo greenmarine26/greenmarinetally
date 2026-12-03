@@ -46,7 +46,8 @@ setTimeout(()=>{
   if (!/MTY/.test(tTest)) { console.log('✗ MTY 수량 배지가 안 보인다'); process.exit(1); }
   if (!/리퍼/.test(tTest)) { console.log('✗ 리퍼 수량 배지가 안 보인다'); process.exit(1); }
   if (!/XRAY/.test(tTest)) { console.log('✗ XRAY 수량 배지가 안 보인다'); process.exit(1); }
-  if (!/검수원\s*0명/.test(tTest)) { console.log('✗ 활동 검수원 0명인데 경고가 안 뜬다'); process.exit(1); }
+  if (/검수원\s*0명/.test(tTest)) { console.log('✗✗ 작업 중인 배에 «검수원 0명» — 5.36-02 검수사 «검수원 없이는 작업을 하지 못합니다»'); process.exit(1); }
+  if (!/검수원\s*2명/.test(tTest)) { console.log('✗ 최근 60분 1·2호기가 찍었는데 «검수원 2명»이 아니다 — ' + (tTest.match(/검수원\s*\d+명/) || ['없음'])[0]); process.exit(1); }
 
   if (!tNsfr) { console.log('✗ NSFR 카드가 안 보인다'); process.exit(1); }
   if (/작업중/.test(tNsfr)) { console.log('✗✗ 시작 전(30분 후 시작) 배가 «작업중»으로 뜬다 — 2026-08-25 NSFR 사고 재발'); process.exit(1); }
@@ -55,6 +56,8 @@ setTimeout(()=>{
   if (!tThird) { console.log('✗ THIRDSHIP 카드가 안 보인다'); process.exit(1); }
   if (!/작업중/.test(tThird)) { console.log('✗ THIRDSHIP(작업중이어야 함)이 작업중으로 안 뜬다'); process.exit(1); }
   if (/검수원\s*0명/.test(tThird)) { console.log('✗ 활동 검수원이 있는데도 «검수원 0명» 경고가 뜬다(담당자 배정이 무시됐다)'); process.exit(1); }
+  if (!/검수원\s*1명/.test(tThird)) { console.log('✗ 실적이 없는 작업 중 배는 최소 «검수원 1명»이어야 한다(앱 접속 1)'); process.exit(1); }
+  if (/검수원\s*\d+명/.test(tNsfr)) { console.log('✗✗ 시작 전 배에 검수원 수가 뜬다'); process.exit(1); }
 
   // ── 2.4x: KPI 「검수 대상 컨테이너」 터미널별 분해 (PCTC/PNCT/미상 라벨은 검수사 확정 문구 그대로) ──
   if (!t.includes('평택컨테이너터미널')) { console.log('✗ PCTC 분해 라벨(평택컨테이너터미널)이 안 보인다'); process.exit(1); }
@@ -109,7 +112,7 @@ setTimeout(()=>{
   }
 
   console.log(`✓ 로그인 목록 연막검사 통과 (${shown.join('·')} — 지금 로그인 + 오늘의 본인만 · 「나」 표시 O · 오류 0)`);
-  console.log('✓ PC 좌측 선박 카드 통과 — TESTSHIP(작업중·15번·수량배지 4종·인원0경고 O) · NSFR(시작전 → 작업중 X·경고 X) · THIRDSHIP(대조군 → 경고 X)');
+  console.log('✓ PC 좌측 선박 카드 통과 — TESTSHIP(작업중·15번·수량배지 4종·검수원 2명) · NSFR(시작전 → 작업중 X·검수원 수 X) · THIRDSHIP(검수원 1명)');
   console.log('✓ KPI 터미널별 분해 통과 (평택컨테이너터미널·동방아이포트·미상 모두 렌더)');
   console.log('✓ 토큰 밖 색(bg-[#·slate-·zinc-) 0건');
   console.log('✓ 2.82 차순 채움 통과 — 오늘 3척 + 차순 3척 = 6대 · FUTURE4·5 는 안 보임 · 제목에 «다음 예정»');

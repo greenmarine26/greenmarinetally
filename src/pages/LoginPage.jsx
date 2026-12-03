@@ -16,7 +16,7 @@ import { shiftLabel, shiftWindowText, nowShift } from '../workShift.js';   // 4.
 import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
 import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   // 2.4x: 인원 0 경고 - 판정은 이 상수 한 벌(새로 안 만든다)
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
-import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
+import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
 import { isFreeRoamer, readWorkChoice, isAdminUser, reshiftChoice } from '../workChoice.js';   // 3.50: 로그인 뒤 «작업자 / 조회만» 선택   // 2.67: 끝 시각 — 타임라인 작업 구간   // 2.10: PC 좌측 현황판 · 2.4x: 수량 배지(20FT·리퍼)
 import {
   MAX_TRUSTED_DEVICES,
@@ -417,6 +417,16 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
   //    ★★ 검수사가 무게를 짚어 줬다 — *«그 이유로 검수사들의 휴가요청을 다 받아준다면
   //      그후의 일들은 **남은 검수사들이 고된 작업**을 하게 됩니다»*.
   //      이 화면은 **사람을 몇 명 부를지 정하는 자리**다. «몇 척·몇 개·언제까지»가 다 보여야 한다.
+  //  ★ 5.36-02: 작업 중인 배의 검수원 수(utils.crewHeadOf 한 벌) — 그리는 칸(boardShown)의 작업 중 배만 센다. 실패하면 0 이 아니라 앱 접속 수 또는 1.
+  const headByKey = React.useMemo(() => {
+    const out = {}; const now = Date.now();
+    for (const sp of boardShown) {
+      if (sp.rank !== 0) continue;
+      try { out[sp.key] = crewHeadOf({ key: sp.key, ...((voyages || {})[sp.key] || {}) }, now, activeByShip[sp.key] || 0); }
+      catch (e) { console.warn('[5.36-02] 검수원 수 계산 실패 — 앱 접속 수 또는 1명으로', e); }
+    }
+    return out;
+  }, [boardShown, voyages, list]);   // eslint-disable-line react-hooks/exhaustive-deps
   const boardRest = React.useMemo(() => {
     //  ★ 4.52-01 (4.51 독립 감사 중-2) — 화면은 MAX_CELLS 칸만 그리므로 «그려진 배» 는 앞 MAX_CELLS 척이다. 종전엔 boardShown 전부를 «그려진 배» 로 쳐서
     //    13번째 이후 배가 화면에도 «그 밖 대기» 에도 없이 사라졌다(밀린 배가 «오늘» 줄에 합류하면서 줄 서는 배가 늘어 걸릴 수 있었다). 조용한 실패 금지.
@@ -616,16 +626,17 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
             <div className="text-xs2 text-dim-500">{voyagesLoaded ? '등록된 항차가 없습니다' : '항차 목록을 불러오는 중…'}</div>
           ) : (
             // 2.4x (검수사 확정 -- 시안 구조): 선박 2열 카드 그리드. 좌측 코드 박스(작업중=act 초록 /
-            //   예정=회색) · 우측 상태 2줄(1줄 작업중·번선석 또는 예정 시각 / 2줄 수량 배지 + 인원 0 경고).
+            //   예정=회색) · 우측 상태 2줄(1줄 작업중·번선석 또는 예정 시각 / 2줄 수량 배지 + 검수원 수 — 5.36-02).
             <div className="grid grid-cols-3 gap-1.5">
               {boardShown.slice(0, MAX_CELLS).map(sp => {
                 const isWorking = sp.rank === 0;
-                // ② 2.4x (검수사 확정): 시작 시각이 지난(=작업중) 배인데 활동 검수원이 0일 때만 경고.
-                //   시작 전 배는 0명이 정상이라 절대 경고하지 않는다 (2026-08-25 NSFR 사고 재발 방지).
-                const zeroWarn = isWorking && !activeByShip[sp.key];
+                // ② 5.36-02: 작업 중인 배는 «검수원 0명» 빨간 경고 대신 지금 있는 검수원 수(앱을 안 써도 있다 — utils.crewHeadOf 한 벌).
+                //   검수사 2026-12-03 21:30 «검수원 없이는 작업을 하지 못합니다. 검수원이 없는것이 아니고 검수원이 앱을 사용하지 않을뿐입니다».
+                //   시작 전 배는 종전대로 아무것도 안 그린다(2026-08-25 NSFR).
+                let head = null;
+                if (isWorking) head = headByKey[sp.key] || { n: Math.max(1, activeByShip[sp.key] || 0), gangs: 0, app: activeByShip[sp.key] || 0, src: 'min' };
                 return (
-                  <div key={sp.key} className={`flex items-stretch gap-2 rounded-btn border px-2 py-1 ${
-                    zeroWarn ? 'border-st-bad/50 bg-st-bad/10' : 'border-line bg-ink-950/60'}`}>
+                  <div key={sp.key} className="flex items-stretch gap-2 rounded-btn border px-2 py-1 border-line bg-ink-950/60">
                     <div className={`shrink-0 w-14 rounded-[10px] flex items-center justify-center text-center px-1 py-1 font-black text-xs2 leading-tight break-words border ${
                       isWorking ? 'bg-act/20 text-act-hi border-act/40' : 'bg-ink-800 text-dim-400 border-line-faint'}`}>
                       {sp.vsl}
@@ -640,7 +651,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                         {sp.mty > 0 && <span className="text-3xs font-bold px-1.5 py-0.5 rounded bg-ink-800 text-dim-300 border border-line-faint">{emptySplitLabel(sp.mty, sp.mtyRf, 'MTY')}</span>}
                         {sp.rf > 0 && <span className="text-3xs font-bold px-1.5 py-0.5 rounded bg-st-chief/15 text-st-chief border border-st-chief/30">리퍼 {sp.rf}</span>}
                         {sp.xray > 0 && <span className="text-3xs font-bold px-1.5 py-0.5 rounded bg-st-lod/15 text-st-lodHi border border-st-lod/30">XRAY {sp.xray}</span>}
-                        {zeroWarn && <span className="text-3xs font-black px-1.5 py-0.5 rounded bg-st-bad/20 text-st-badHi border border-st-bad/40">검수원 0명</span>}
+                        {head && <span data-crew-head={head.n} title={head.src === 'ferry' || head.src === 'roro' ? (sp.vsl === 'RZOR' ? (head.src === 'roro' ? '일조 — RORO 2명(3호기 LOLO 쉼)' : '일조 — RORO 2명 · LOLO(3호기) 1명') : '연태 — 검수원 3명') : `갱 ${head.gangs || head.n} · 갱당 1명${head.app ? ` · 앱 접속 ${head.app}명` : ''}`} className="text-3xs font-bold px-1.5 py-0.5 rounded bg-ink-800 text-dim-200 border border-line-faint">검수원 {head.n}명</span>}
                       </div>
                     </div>
                   </div>

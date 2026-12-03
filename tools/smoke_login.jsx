@@ -35,7 +35,7 @@ function mkContainers(list) {
 
 const voyages = {
   // 지금 실제로 작업중인 배 -- berthNo "15번" 렌더 + 수량 배지(20FT·MTY·리퍼·XRAY) 확인용.
-  //   활동 중인 검수원을 아무도 안 붙였다 -- "검수원 0명" 경고가 떠야 하는 케이스.
+  //   활동 중인 검수원을 아무도 안 붙였다 -- 5.36-02 부터 «검수원 0명» 경고 대신 호기 수로 «검수원 2명».
   TESTSHIP_2601E: {
     info: {
       vsl: 'TESTSHIP', voy: '2601E', berth: '동부두 15번선석', pier: 'PCTC',
@@ -49,6 +49,8 @@ const voyages = {
         mkC('4500', 'F'),                                        // 40HC
       ]),
       xrayList: { TESTCN0001111: {}, TESTCN0002222: {} },        // XRAY 2대
+      //  5.36-02: 터미널 실적 — 최근 60분 안에 1·2호기가 찍었다 → «검수원 2명»(앱 접속 0이어도). 3호기는 5시간 전(안 센다).
+      completed: { TEST9000001: { at: now - 10 * 60e3, equip: '1호기', src: 'term', by: '' }, TEST9000002: { at: now - 20 * 60e3, equip: '2호기', src: 'term', by: '' }, TEST9000003: { at: now - 5 * 3600e3, equip: '3호기', src: 'term', by: '' } },
     },
     loading: { ediContainers: mkContainers([mkC('4500', 'F')]) },
   },

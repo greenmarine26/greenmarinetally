@@ -40,7 +40,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.36-01'   // 5.36-01 미르 «🗂 근거» 줄에서 메일 파일 이름(Excel_20261202141421.xls 등)을 뺌 — EDI 는 올린·받은 시각, 리스트는 «리스트 있음»(mir.basisLineOf · 리스트만의 반영 시각은 저장되지 않아 시각을 붙이지 않음). 실번호 답 괄호 출처도 파일 이름 대신 자료 종류(세관·EDI·선사 리스트·RF 리스트 — «다른 자료 실»과 한 벌). 검수사 2026-12-03 16:24 «방금 미르가 근거를 댔는데 파일원본을 보여줬습니다» → 고른 답 «파일 이름 빼고 종류·시각만».
+export const APP_VERSION = 'TallyOne 5.36-02'   // 5.36-02 로그인 현황판 작업 중 배 «검수원 0명» 빨간 경고 대신 그 배 검수원 수(utils.crewHeadOf — 최근 60분 호기 수 · 갱당 1명 · 연태·일조 3명 · 앱 접속 수 이상). 검수사 2026-12-03 21:30 «검수원 없이는 작업을 하지 못합니다. 검수원이 없는것이 아니고 검수원이 앱을 사용하지 않을뿐입니다». · 앞 판 5.36-01
+// (앞 판) APP_VERSION = 'TallyOne 5.36-01'   // 5.36-01 미르 «🗂 근거» 줄에서 메일 파일 이름(Excel_20261202141421.xls 등)을 뺌 — EDI 는 올린·받은 시각, 리스트는 «리스트 있음»(mir.basisLineOf · 리스트만의 반영 시각은 저장되지 않아 시각을 붙이지 않음). 실번호 답 괄호 출처도 파일 이름 대신 자료 종류(세관·EDI·선사 리스트·RF 리스트 — «다른 자료 실»과 한 벌). 검수사 2026-12-03 16:24 «방금 미르가 근거를 댔는데 파일원본을 보여줬습니다» → 고른 답 «파일 이름 빼고 종류·시각만».
 // (앞 판) APP_VERSION = 'TallyOne 5.36'   // 5.36 미르 번역(못 알아들은 말을 창구로 바꾸기 · JSON 한 줄)을 하이쿠 5.5 로 먼저 부르고, JSON 을 어기거나 «잡담»도 아닌데 창구를 못 고르면 기본 대화 모델(오퍼스 5.5)로 올린다 · 하이쿠가 400·404 면 클로드를 끄기 전에 기본 모델로 다시 · 호출 기록 줄에 모델 이름(mir_model_log model)을 남겨 비용을 모델 단가로 센다(aiCost.pickMirRow). 대화·자료 답·사진·웹 검색은 그대로. 검수사 2026-12-03 15:19 «1-4를 긍정적으로 검토해서 수정하기 바랍니다»(혼잡스 «모든 클로드 사용법 종결편» 8:40 «할 일이 분명하고 양이 많은 일은 하이쿠로 내리면 같은 일을 더 싸게»).
 // (앞 판) APP_VERSION = 'TallyOne 5.35-10'   // 5.35-10 엠티실 «📥 같은 양식 엑셀»(downloadEsealSheetXlsx)을 인쇄본(PDF)처럼 — 한 시트에 100대씩 한 쪽, 100대마다 쪽 나눔, 세로 A4 표 가운데, 모든 칸 가운데 정렬(xlsxPrintSetup 한 벌). 순서는 인쇄본과 같은 esealSheetPages(규격 → 컨번호). 라이브 실측 ATPR 2654W 선적 엠티 318대 — 종전 엑셀은 A4 8쪽(장마다 끝 세 줄이 다음 쪽)·표가 왼쪽. + 수석 상황판 «엠티실 보고서» 엑셀 — 길이 → 규격 라벨 → 컨번호로 줄 세워 규격마다 소계 한 줄(ATPR 2654W 121대 소계 11줄 → 2줄), 머리 다섯 줄을 제목 밑 한 줄로(검수 모드 뺌), 세로 A4 가운데·칸 이름 줄 반복·세로 가운데 정렬, 둘째 시트 «공컨테이너 실체결 리스트»(씰체결 양식 한 벌 buildEsealSheetWs). 검수사 2026-12-03 «엠티실 리스트 엑셀 파일을 규격(사이즈) 컨테이너 넘버 순으로 중앙정렬으로 pdf처럼 양식 출력되게 … 지금 엑셀 양식은 수석에 의해 지적 당했습니다» · «여기 보면 소계가 너무 많습니다» · «위부분도 제목밑 항목들을 한줄로 정리해서 보기 좋게 만들어 주세요. 검수모드 제외하고» · «한쪽은 실체결자 시각 위치가 나오는 양식이고 한쪽은 체결 리스트가 같이 들어가게».
 // (앞 판) APP_VERSION = 'TallyOne 5.35-09'   // 5.35-09 연태 카톡 작업자 이름은 검수원 명단(앱 STAFF_LIST + 서버 staffList — 수집기 MailPilot 2.56-13 이 input.staff 로 넘김)에 있는 이름만(kakaoLive.kakaoStaffName 한 벌 — 조 등록·교대·그 조 작업자). 라이브 19:04 실측 — 검수사 카톡 별명 «연지사랑»(한글 네 자)이 crewPresent 에 작업자로 적힘. 명단을 못 받은 옛 수집기만 한글 2~4자 규칙.
@@ -71,7 +72,8 @@ export const APP_VERSION = 'TallyOne 5.36-01'   // 5.36-01 미르 «🗂 근거�
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '[수석] 5.36-01 미르 근거 줄에서 파일 이름을 빼고 자료 종류와 시각만 보입니다.'
+export const APP_NOTE = '5.36-02 로그인 화면 작업 중인 배에 앱 접속 수 대신 그 배 검수원 수를 보입니다.'
+// (앞 판) APP_NOTE = '[수석] 5.36-01 미르 근거 줄에서 파일 이름을 빼고 자료 종류와 시각만 보입니다.'
 // (앞 판) APP_NOTE = '[수석] 5.36 미르가 못 알아들은 말은 하이쿠로 먼저 풀고 막히면 오퍼스로 올립니다.'
 // (앞 판) APP_NOTE = '5.35-10 엠티실 엑셀이 규격별 소계 한 번에 머리 한 줄로 정리되고 실체결 리스트 시트가 함께 들어갑니다.'
 // (앞 판) APP_NOTE = '5.35-09 연태 카톡 작업자는 검수원 명단에 있는 이름만 잡습니다.'
@@ -8349,6 +8351,53 @@ export function aiCrewOf(info, nowMs = Date.now(), exclude = [], opt = null) {
   if (!(opt && opt.includeCranes)) for (let n = 1; n <= 5; n++) { const nm = crewNameAt(info || {}, nowMs, `${n}호기`); if (nm) ex.add(nm); }   // 폰 카드는 호기 칸이 없어 호기에 있는 사람도 함께(includeCranes)   // 지금 호기에 있는 사람은 대기 아님(폰 카드·램프 줄 중복 막기 · 감사 하-1·하-2)
   return Object.entries(cp[sk.key] || {}).filter(([nm, e]) => nm && !ex.has(nm) && e && Number(e.at) >= nowMs - 14 * 3600000)
     .sort((a, b) => Number(a[1].at) - Number(b[1].at)).map(([nm]) => nm);
+}
+//  ★ 5.36-02 — 그 배에 지금 있는 검수원 수(앱을 안 써도 있다 — 로그인 현황판 «검수원 0명» 빨간 경고를 대신한다).
+//    검수사 2026-12-03 21:30 «검수원 없이는 작업을 하지 못합니다. 검수원이 없는것이 아니고 검수원이 앱을 사용하지 않을뿐입니다. 검수원은 일반적으로 갱당 1명입니다.
+//    연태는 3명이고 일조는 그라운딩(LOLO 포함1명) 포함 3명이며 동방은 1인이 갱이나 선박을 옮겨 다니면서 작업을 할수도 있습니다 … 동방은 왠만해선 4갱을 운영하지 않습니다».
+//    갱 = 수석 상황판과 같은 «일하는 호기»(craneBoardOf·craneBoardSplit · 60분) 수 — 동방에서 호기가 다른 배로 갔다 돌아오면(실측 40일 73번) 그동안은 이 배에서 빠진다.
+//    없으면(쉬는 시간) 4시간 안 마지막 30분에 찍힌 호기 수 → 갱 수 한 벌(gangsOfShift) → 1(작업 중인 배는 검수원 없이 못 한다).
+//    연태(OBWH)는 3명 · 일조(RZOR)는 RORO 2명 + LOLO(3호기) 1명. 앱에 붙은 사람 수(appCount)보다 적게 말하지 않는다. 판정은 이 함수 한 벌.
+export const CREW_HEAD_FIXED = { OBWH: 3, RZOR: 3 };
+export function crewHeadOf(voyage, nowMs = Date.now(), appCount = 0) {
+  const v = voyage || {}, info = v.info || {};
+  const app = Math.max(0, Number(appCount) || 0);
+  const code = String(info.vsl || v.key || '').split('_')[0].trim().toUpperCase();
+  const fixed = CREW_HEAD_FIXED[code] || 0;
+  const now = Number(nowMs) || Date.now();
+  if (fixed && code !== 'RZOR') return { n: Math.max(fixed, app), gangs: 0, app, src: 'ferry' };
+  //  일조(RZOR) — RORO 2명 + LOLO 1명(3호기가 LOLO 전용 갱). LOLO 1명은 다른 갱에서 일할 수도 있다(검수사 2026-12-03 21:44·21:46 «일조는 3호기가 LOLO전용 갱입니다» · «RORO 2명 LOLO 1명 입니다. LOLO 1명은 다른 갱에서 작업 할수도 있습니다»).
+  //    일조 실적에는 호기가 없다(동방 qcWork 는 RORO 몫을 QC103 에도 나눠 적는다 — qcWorkLoloSplit). 그래서 컨으로 가른다 — 양하 EDI lolo 표식이 LOLO(3호기) 컨.
+  //    최근 60분 실적이 양하뿐이고 그중 LOLO 컨이 없으면 RORO 2명. 선적 실적이 있으면(선적 EDI 에는 lolo 표식이 없다) 가를 수 없어 3명. 실적이 없어도 3명.
+  if (code === 'RZOR') {
+    const ed = (v.discharge && v.discharge.ediContainers) || {};
+    const inWin = (r) => { const at = Number(r && r.at) || 0; return at && at <= now + 5 * 60000 && now - at < CRANE_STOP_MIN * 60000; };
+    const dis = Object.entries((v.discharge && v.discharge.completed) || {}).filter(([, r]) => inWin(r));
+    const lod = Object.values((v.loading && v.loading.completed) || {}).filter(inWin);
+    const lolo = dis.some(([cn]) => !!(ed[cn] && ed[cn].lolo));
+    const roroOnly = dis.length > 0 && !lolo && lod.length === 0;
+    return { n: Math.max(roroOnly ? 2 : fixed, app), gangs: 0, app, src: roroOnly ? 'roro' : 'ferry', lolo };
+  }
+  const cap = (k) => Math.min(4, Math.max(1, k));
+  //  일하는 호기 = 수석 상황판·홈 작업 베이와 같은 한 벌(craneBoardOf → craneBoardSplit — 호기 보정·철수·이동 보고·PCTC 다 마친 호기·램프 제외).
+  let rows = [], act = [];
+  try {
+    rows = (craneBoardOf(v, [], null, now, {}) || []).filter((c) => Number(c.no) !== RAMP_NO);
+    const sp = craneBoardSplit(rows, now, CRANE_STOP_MIN, termFinishedCranesOf(info, now), craneMoveStateOf(v));
+    act = (sp.active || []).filter((c) => c.lastAt && c.lastAt <= now + 5 * 60000 && now - c.lastAt < CRANE_STOP_MIN * 60000);
+  } catch (e) { console.warn('[5.36-02] 호기 줄 계산 실패 — 갱 수로', e); rows = []; act = []; }
+  if (act.length) return { n: Math.max(cap(act.length), app), gangs: act.length, app, src: 'recent' };
+  //  쉬는 시간 — 4시간 안에 마지막으로 찍힌 30분의 호기 수
+  const near = rows.filter((c) => c.lastAt && c.lastAt <= now + 5 * 60000 && now - c.lastAt < 4 * 3600000);
+  if (near.length) {
+    const last = Math.max(...near.map((c) => c.lastAt));
+    const k = near.filter((c) => c.lastAt >= last - 30 * 60000).length;
+    return { n: Math.max(cap(k), app), gangs: k, app, src: 'last' };
+  }
+  let g = 0;
+  try { g = Number(gangsOfShift(info, now).n) || 0; } catch (e) { console.warn('[5.36-02] 갱 수 읽기 실패 — 1명으로', e); g = 0; }
+  if (g > 0) return { n: Math.max(cap(g), app), gangs: g, app, src: 'shift' };
+  return { n: Math.max(1, app), gangs: 0, app, src: 'min' };
 }
 //  ★ 5.35-05 — 그 시각 그 호기 이름을 준 기록 { src, at } (교대 기록 · 조 등록 — 조 키와 무관하게 그 시각 앞의 가장 늦은 것 · 감사 중-4)
 //    src: 'kakao'·'mir'·'follow'(앱 밖에서 알려 준 것) · '' (호기 단추 · 옛 문자열 등록)
