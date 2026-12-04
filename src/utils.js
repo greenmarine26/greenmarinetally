@@ -40,7 +40,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.38'   // 5.38 콘앱 허가 기기 — 콘앱(3.07)은 cone_allow/{기기} 칸이 있는 기기만 연다(소유자·클로드 기기는 늘). 막힌 폰은 정중한 이용 안내·QR·기기 번호, 소유자 폰으로 QR 을 찍으면 관리앱 맨 위 «이 기기를 허용할까요?»(ConeAllowAsk) · 관리앱 🚪 접속 기록 «🔑 콘앱 허가 기기»에서 기기 번호로 허용·[막기]. 처음 허용 = 11-06~12-04 콘앱을 4일 이상 쓴 21대(20등 4일 동점 포함). 검수사 2026-12-04 «하루만 사용한 기기는 막고 가장많이 사용한 20명에게만» · «제폰 큐알로만» · «정중한 거부 문구로» · 앞 판 5.37-02
+export const APP_VERSION = 'TallyOne 5.38-01'   // 5.38-01 선사 컨번호 변경 — 앞 판 리스트·EDI 의 옛 번호와 같은 실번호(서로 하나뿐)·같은 선사·같은 규격으로 새 판 리스트에 새 번호가 오면 «EDI 밖»으로 버리지 않고 새 번호를 남겨 EDI 칸을 새 번호로 잇는다(합본 merge_entry · 자동 등록 autoRegApi · EDI 원문 다시 읽기 ediMapFromRaw 가 utils.cnChangePairs·applyCnChange 한 벌) — OBWH 2810W 선적 CLL 1차·EDI DYSU0061696 → 2차 DSYU0061696 · 검수사 2026-12-04 22:04 «맞는 컨번호를 버렸다는게 문제죠» · 앞 판 5.38
+// (앞 판) APP_VERSION = 'TallyOne 5.38'   // 5.38 콘앱 허가 기기 — 콘앱(3.07)은 cone_allow/{기기} 칸이 있는 기기만 연다(소유자·클로드 기기는 늘). 막힌 폰은 정중한 이용 안내·QR·기기 번호, 소유자 폰으로 QR 을 찍으면 관리앱 맨 위 «이 기기를 허용할까요?»(ConeAllowAsk) · 관리앱 🚪 접속 기록 «🔑 콘앱 허가 기기»에서 기기 번호로 허용·[막기]. 처음 허용 = 11-06~12-04 콘앱을 4일 이상 쓴 21대(20등 4일 동점 포함). 검수사 2026-12-04 «하루만 사용한 기기는 막고 가장많이 사용한 20명에게만» · «제폰 큐알로만» · «정중한 거부 문구로» · 앞 판 5.37-02
 // (앞 판) APP_VERSION = 'TallyOne 5.37-02'   // 5.37-02 수석 상황판(컴 카드·폰 카드)도 작업 중인 배에 «작업 중 검수원 없음» 대신 «검수원 N명»(로그인 현황판 5.36-02 와 같은 crewHeadOf 한 벌 · ChiefDashboard CrewHeadChip · boardWorkingOf) · 호기 칸은 접속하면 «검수원 홍길동», 접속 안 하면 «검수원»(«검수원 없음»·«미등록» 삭제). 검수사 2026-12-04 04:30 «앞과 뒤가 맞지 않는 이유 검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?» · 04:53 «검수원 홍길동 접속한경우 검수원 접속안한 경우» · 앞 판 5.37-01
 // (앞 판) APP_VERSION = 'TallyOne 5.37-01'   // 5.37-01 RZOR 수석 선적 입력의 LOLO = 그라운드(Wgt_id 1 · 3호기 갠트리) — 자리 규칙(D덱 10~15칸)은 R133W 37대로 수석 마감텔리 «LOAD GANTRY CRANE WORK 40' FULL 26 + EMPTY 21 = 47»과 어긋남(R132W 앱 37·수석 45 · R131W 43·53 도 같은 어긋남). 입력 줄의 그라운드 47 = 풀 26 + 엠티 21 정확히 같음(rzorLoad.rzorSeqToPlan · smoke_rzorload537). 검수사 2026-12-04 04:21 «3호기가 작업한게 LOLO입니다» · 04:33 «마감텔리에 보면 검수사가 기록한 자료가 항상 같이 첨부 됩니다».
 // (앞 판) APP_VERSION = 'TallyOne 5.37'   // 5.37 RZOR 선적 입력(수석) — 수석 엑셀 LOAD.xlsm·L_SP.xlsx 를 LOLO 탭 «선적 입력(수석)» 상자로 흡수(src/rzorLoad.js 판정 한 벌 · components/RzorSeqInput.jsx). 선사 LOADING LIST 의 PLAN W/T(voyages/{키}/loading/rzorList) · 입력 줄 = 엑셀 Lseq(loading/rzorSeq — 순번·자리 C0103·규격·F/E·샤시 코드 1~5·Wgt_id) · 막기는 엑셀 매크로 문구 그대로 · 무게 PLAN W/T, 그라운드 20' −2000·40' −4000 · 입력이 있으면 STOWAGE PLAN 그림·엑셀의 정본(메일 PLAN·예측보다 앞섬) · SEQUENCE SHEET(LOADING) 엑셀 · C/S·BULK 칸(rzorPlanExcel). 실측 R133W 193줄 순번·자리·규격·F/E·샤시 코드·무게 엑셀과 193/193 같음 · 샤시표 D [4,55] C [6,64] U [15,0]. 검수사 2026-12-03 20:47 «이걸 앱으로 만들수 있나요?» · 20:51 «지금 수석들이 사용하는것입니다» · «그걸 이용하여 우리 검수앱에 흡수하는 방안을 검토바랍니다» · «새로운 앱을 만드는게 아닙니다» · 무게 규칙 표인수이사 13:22 «gross w/t 무시 plan w/t만 사용 샤시 비사용시 20' 2000kg, 40' 4000kg 빼서 stowage plan에 기재».
@@ -76,7 +77,8 @@ export const APP_VERSION = 'TallyOne 5.38'   // 5.38 콘앱 허가 기기 — �
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '[수석] 5.38 콘앱은 허가된 기기만 열리고, 허가는 관리앱 접속 기록에서 합니다.'
+export const APP_NOTE = '5.38-01 선사가 컨번호를 바꾸면 새 리스트의 번호로 EDI 칸을 잇습니다.'
+// (앞 판) APP_NOTE = '[수석] 5.38 콘앱은 허가된 기기만 열리고, 허가는 관리앱 접속 기록에서 합니다.'
 // (앞 판) APP_NOTE = '[수석] 5.37-02 수석 상황판도 작업 중인 배에 로그인 화면과 같은 검수원 수를 보입니다.'
 // (앞 판) APP_NOTE = '[수석] 5.37-01 RZOR 선적 LOLO 대수는 수석 입력의 그라운드(3호기)로 셉니다.'
 // (앞 판) APP_NOTE = '[수석] 5.37 RZOR 선적은 LOLO 탭 «선적 입력(수석)»에서 엑셀 없이 넣습니다.'
@@ -4472,6 +4474,205 @@ export function listTypoTwins(map, keep = null) {
     if (wt && wr && wt !== wr) continue;
     if (keep && (keep.has(typo.k) || keep.has(typo.cn))) continue;
     out.push({ typo: typo.k, real: real.k, seal: s });
+  }
+  return out;
+}
+
+// ─── 5.38-01: 선사 컨번호 변경 — 새 판 리스트의 번호가 이긴다(한 벌) ─────────────────────────────
+//   검수사 2026-12-04 22:04 «오타이던 틀린번호던 총갯수가 281개가 되었던 것이죠 틀린번호 한개 맞는번호 한개 그런데 앱은 맞는 리스트를 받고도
+//     280개라고 이야기를 했다는 것입니다. 틀린번호도 갖고 있었고 그리고 맞는 컨번호를 버렸다는게 문제죠».
+//   실측 OBWH 2810W 선적 — CLL 1차·1차1·1차2 와 EDI(17:11)는 DYSU0061696, 17:41 CLL 2차·2차1 은 DSYU0061696(같은 실 · 같은 선사 YTF · 같은 DC43).
+//     합본은 EDI 를 진실로 보고 새 번호를 «EDI 밖»으로 잘랐고 앱에는 옛 번호가 남았다.
+//   짝으로 보는 조건(전부 맞아야 한다 — 틀리게 잇는 것보다 안 잇는 것이 낫다).
+//     ① 새 번호는 새 합본에 있고 EDI 에 없다(EDI 밖) ② 옛 번호는 EDI 에 있고 새 합본에 없다(부족)
+//     ③ 근거는 리스트 판 순서 — 새 번호가 실린 판과 같은 계열(listBaseKey)의 판들을 옛 판→새 판(개정 서열 newerListRev)으로 늘어놓고
+//        그 실번호를 가진 컨을 차례로 읽으면 «옛 번호 … → 새 번호» 로 한 방향으로만 이어져야 한다(A→B→C 두 번 바뀜도 된다 — 마지막 번호가 남는다).
+//        · 한 판 안에서 그 실을 둘 이상이 가지면 짝 없음 · 뒤로 돌아가면(A→B→A) 짝 없음 · 다른 계열 리스트에 그 실이 다른 컨으로 있으면 짝 없음
+//        · 사슬 가운데 번호(B)가 EDI 나 새 합본에 따로 있으면 짝 없음 · 사슬에서 EDI 에 있는 번호는 하나뿐이어야 한다
+//     ④ 실번호는 숫자가 든 여섯 자 이상(CHG_SEAL_MIN) — 실자료 11-30 사본 24,551행 조사: 3~5자 실 84개는 거의 RF CONTAINER LIST 의
+//        엑셀 숫자 칸(앞 0 이 빠진 값 — 4.49-02 와 같은 까닭)이고, 6자 이상은 한 파일 안에서 두 컨이 나눈 실이 8자 이상 6건(TNJP LYG…)뿐이다(③이 거른다).
+//        «W»·0000·두 글자 표기는 실번호가 아니다.
+//     ⑤ 선사가 같거나 한쪽이 비었다 ⑥ 규격은 리스트 Tp/Sz 를 읽은 값(iso) 전체가 같다(DC43↔RF43 은 다른 컨) · EDI 옛 칸과는 크기(첫 글자)가 같다
+//     ⑦ EDI 옛 칸에 실번호가 있으면 같은 실이다 ⑧ 짝이 서로 하나뿐이다.
+//   ⛔ 메일 본문 «기존 X 변경 후 Y» 는 이번 판에서 근거로 쓰지 않는다(검수사 결정 대기 — 02b 6항).
+//   합본(merge_entry.js)이 이 함수로 짝을 찾아 새 번호를 남기고 행에 PrevCn(사슬의 옛 번호들)을 단다. 자동 등록(autoRegApi)은 PrevCn 으로 EDI 칸을 잇고(applyCnChange),
+//   앱이 EDI 원문을 다시 읽을 때(ediMapFromRaw)·항차를 받을 때(foldCnChange — 완료 기록·옛 리스트 행)도 같은 짝을 쓴다 — 판정은 이 한 곳뿐이다.
+//   ⚠ 터미널 완료 번호 짝(수집기 2.57-01 cntypo.py — 완료 기록 termCn)은 foldCnChange 가 같은 칸으로 본다.
+export const CHG_SEAL_MIN = 6;
+function _chgSeal(r) {
+  const s = normSeal(r && r.sl) || normSeal(r && r.eseal);
+  return (s && s.length >= CHG_SEAL_MIN && /\d/.test(s) && !/^0+$/.test(s)) ? s : '';
+}
+function _chgIso(r) { return String((r && (r.iso_edi || r.iso)) || '').replace(/\s/g, '').toUpperCase(); }
+function _chgSize(r) { const i = _chgIso(r); return i ? i[0] : ''; }
+function _chgCn(x) { return String(x == null ? '' : x).replace(/[\s-]/g, '').toUpperCase(); }
+/** 선사 컨번호 변경 짝. [{ from: EDI 의 옛 번호, to: 새 번호, chain: [옛…새], seal, file }]
+ *  extra   {새 번호: 새 합본 행} — EDI 에 없는 새 합본 컨
+ *  missing [옛 번호] — EDI 에 있고 새 합본에 없는 컨
+ *  rows    [{ cn, sl, eseal, op, iso, _file }] — 이 항차 리스트 행 전부(앞 판·구판 포함)
+ *  edi     {번호: EDI 행}
+ *  order   {파일 이름: [계열 키, 계열 안 순서(옛 판 0 → 새 판)]} — 합본이 개정 서열로 만든다
+ *  inList  새 합본 번호 Set(없으면 extra 열쇠만) */
+export function cnChangePairs({ extra = {}, missing = [], rows = [], edi = {}, order = {}, inList = null } = {}) {
+  const ex = {}; for (const [k, r] of Object.entries(extra || {})) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c)) ex[c] = r || {}; }
+  const ms = new Set((missing || []).map(_chgCn).filter((c) => /^[A-Z]{4}\d{7}$/.test(c)));
+  if (!Object.keys(ex).length || !ms.size) return [];
+  const ediOf = {}; for (const [k, r] of Object.entries(edi || {})) ediOf[_chgCn((r && r.cn) || k)] = r || {};
+  const listNow = inList || new Set(Object.keys(ex));
+  const bySeal = new Map();   // 실 → [{ cn, r, file }]
+  for (const r of rows || []) {
+    const c = _chgCn(r && r.cn); if (!/^[A-Z]{4}\d{7}$/.test(c)) continue;
+    const s = _chgSeal(r); if (!s) continue;
+    if (!bySeal.has(s)) bySeal.set(s, []);
+    bySeal.get(s).push({ cn: c, r, file: r._file || r._source || '' });
+  }
+  const sameOp = (a, b) => { const x = normalizeCarrierCode(a), y = normalizeCarrierCode(b); return !x || !y || x === y; };
+  const edges = [];
+  for (const [to, xr] of Object.entries(ex)) {
+    const s = _chgSeal(xr); if (!s || !bySeal.has(s)) continue;
+    const hits = bySeal.get(s);
+    const xFile = xr._source || xr._file || '';
+    const og = order[xFile]; if (!og) continue;
+    const perFile = new Map();
+    let bad = false;
+    for (const h of hits) {
+      if (!perFile.has(h.file)) perFile.set(h.file, new Map());
+      perFile.get(h.file).set(h.cn, h.r);
+    }
+    for (const m of perFile.values()) if (m.size > 1) bad = true;   // 한 판 안에 같은 실 둘 — 짝 없음(종전대로)
+    if (bad) continue;
+    //  같은 계열 판을 옛 판 → 새 판으로
+    const seqFiles = [...perFile.keys()].filter((f) => order[f] && order[f][0] === og[0]).sort((a, b) => order[a][1] - order[b][1]);
+    const chain = [];
+    for (const f of seqFiles) { const c = [...perFile.get(f).keys()][0]; if (chain[chain.length - 1] !== c) chain.push(c); }
+    if (chain.length < 2 || chain[chain.length - 1] !== to || new Set(chain).size !== chain.length) continue;   // 한 방향 · 끝이 새 번호
+    const inChain = new Set(chain);
+    let other = false;
+    for (const [f, m] of perFile) if (!(order[f] && order[f][0] === og[0])) for (const c of m.keys()) if (!inChain.has(c)) other = true;
+    if (other) continue;   // 다른 계열 리스트에 그 실이 다른 컨으로 — 짝 없음
+    const fromAll = chain.filter((c) => c !== to && ms.has(c));
+    if (fromAll.length !== 1) continue;
+    const from = fromAll[0];
+    if (chain.some((c) => c !== to && c !== from && (ediOf[c] || listNow.has(c)))) continue;   // 가운데 번호가 따로 있는 컨이면 짝 없음
+    const e = ediOf[from] || {};
+    const se = _chgSeal(e); if (se && se !== s) continue;
+    let ok = true;
+    const xi = _chgIso(xr);
+    for (const f of seqFiles) for (const [c, r] of perFile.get(f)) {
+      if (c === to && f === xFile) continue;
+      if (!sameOp(xr.op, r.op)) ok = false;
+      const ri = _chgIso(r); if (xi && ri && xi !== ri) ok = false;   // 규격 전체가 같아야 같은 컨
+    }
+    if (!ok) continue;
+    if (!sameOp(xr.op, e.op) && e.op) continue;
+    const es = _chgSize(e), xs = _chgSize(xr); if (es && xs && es !== xs) continue;
+    edges.push({ from, to, chain, seal: s, file: xFile });
+  }
+  const nFrom = {}, nTo = {};
+  for (const e of edges) { nFrom[e.from] = (nFrom[e.from] || 0) + 1; nTo[e.to] = (nTo[e.to] || 0) + 1; }
+  return edges.filter((e) => nFrom[e.from] === 1 && nTo[e.to] === 1).sort((a, b) => a.from.localeCompare(b.from));   // ⑧
+}
+/** 행의 prevCn(옛 번호 — 쉼표로 여럿)으로 {옛: 새}. 여러 지도(EDI 칸·리스트)를 받는다 — 열쇠가 새 번호다. */
+export function cnChangeOf(...maps) {
+  const out = {};
+  for (const m of maps) for (const [k, r] of Object.entries(m || {})) {
+    if (!r || typeof r !== 'object' || !r.prevCn) continue;
+    const n = _chgCn(r.cn || k);
+    if (!/^[A-Z]{4}\d{7}$/.test(n)) continue;
+    for (const o0 of String(r.prevCn).split(/[,\s>]+/)) { const o = _chgCn(o0); if (/^[A-Z]{4}\d{7}$/.test(o) && o !== n) out[o] = n; }
+  }
+  return out;
+}
+/** 지도(컨번호 → 행)의 옛 번호 칸을 새 번호로 잇는다 — 옛 칸이 있고 새 칸이 없을 때만. 새 지도를 돌려준다(짝이 없으면 그대로). */
+export function applyCnChange(map, chg) {
+  if (!map || !chg) return map;
+  const ks = Object.keys(chg).filter((o) => map[o] && !map[chg[o]]);
+  if (!ks.length) return map;
+  const m = { ...map };
+  for (const o of ks) {
+    const n = chg[o], r = m[o];
+    const v = { ...r, cn: n, prevCn: o };
+    if (r && r._slotKey === o) v._slotKey = n;
+    if (r && r.l4 != null) v.l4 = n.slice(-4);
+    delete m[o]; m[n] = v;
+  }
+  return m;
+}
+
+/** ★ 5.38-01 — 번호 변경·번호 오타 짝을 «같은 칸»으로 본다(항차를 받는 자리의 문지기 한 벌 — firebase._postVoyage · fbGetArchiveVoyage).
+ *  짝 = 저장본 EDI 칸·리스트의 prevCn(cnChangeOf) + 완료 기록의 termCn(수집기 2.57-01 — 터미널 번호를 EDI 칸에 붙인 것: 그 칸이 터미널 번호로 바뀌어 있으면).
+ *  ① 옛 번호 완료 기록은 새 번호 칸의 완료로 옮긴다(새 칸이 이미 완료면 옛 것은 가린다) ② 새 번호 리스트 행이 있으면 옛 번호 리스트 행은 가린다.
+ *  진행 숫자(progressOf)·남은 컨·마감텔리가 모두 이 손질본을 받는다 — 옛 번호 완료가 먼저 찍히고 새 판이 나중에 와도 280/280 · 남음 0.
+ *  가린 것은 `_cnFoldDone`·`_cnFoldRows` 에 들고 있다가 보관(restoreStaleRawEdi) 때 되돌린다(DB 자료를 바꾸지 않는다). */
+export function cnAliasOf(sec) {
+  if (!sec || typeof sec !== 'object') return {};
+  const edi = sec.ediContainers || {}, recs = sec.records || {}, done = sec.completed || {};
+  const al = cnChangeOf(edi, recs);
+  for (const [k, r] of Object.entries(done)) {
+    const t0 = r && typeof r === 'object' ? r.termCn : null; if (!t0) continue;
+    const K = _chgCn(k), T = _chgCn(t0);
+    if (K !== T && /^[A-Z]{4}\d{7}$/.test(T) && !edi[K] && (edi[T] || recs[T]) && !al[K]) al[K] = T;
+  }
+  const res = (c) => { let x = c; const seen = new Set(); while (al[x] && !seen.has(x)) { seen.add(x); x = al[x]; } return x; };
+  const out = {}; for (const k of Object.keys(al)) { const n = res(k); if (n !== k) out[k] = n; }
+  return out;
+}
+/** ★ 5.38-01 (02c) — 한 컨(새 번호 cn)의 완료 칸이 DB 어느 열쇠에 있는가. 완료·완료 취소·다시 완료·실렸나 보기가 이것 한 벌을 쓴다(firebase.js).
+ *  열쇠 = cn 자신 + cnAliasOf 가 cn 으로 잇는 옛 번호(prevCn 사슬 · termCn) 가운데 완료 기록이 있는 것.
+ *  target = 쓸 자리 — cn 에 기록이 있으면 cn, 없고 옛 번호 기록만 있으면 그 옛 번호(새 열쇠로 옮기는 쓰기를 하지 않는다), 둘 다 없으면 cn.
+ *  prev = 사람 기록이 있으면 그것(이미 완료 판정), 없으면 자동 기록(터미널 반영 등) 하나, 없으면 null.
+ *  carry = 옛 번호 열쇠에 다시 쓸 때 남겨야 할 짝 표시(termCn — 이것이 지워지면 다음 읽기에서 같은 칸으로 못 본다). */
+/** ★ 5.38-01 (02d) — 한 칸(새 번호 n + 그리로 이어지는 옛 번호들)의 완료 기록 가운데 «대표» 열쇠 하나. 화면(foldCnChange)과 쓰기(cnSlotOf)가 이것 한 벌을 쓴다.
+ *  순서 — 사람 기록 먼저(isAutoDone 아님) → 새 열쇠 → 옛 열쇠(사슬 순서). 사람 기록(누가·어느 호기·시각)이 터미널 반영 기록에 가리지 않는다.
+ *  검수사 클로드 3차 판정 — 옛 열쇠에 사람 기록, 새 열쇠에 터미널 기록이 같이 있으면 화면은 터미널 기록을, 쓰기는 사람 기록을 골랐다(두 벌). */
+export function cnSlotPickKey(done, n, olds) {
+  const order = [n, ...(olds || []).filter((o) => o !== n)].filter((k) => done && done[k]);
+  return order.find((k) => !isAutoDone(done[k])) || order[0] || null;
+}
+export function cnSlotOf(sec, cn) {
+  const done = (sec && sec.completed) || {};
+  const al = cnAliasOf(sec);
+  const keys = [];
+  if (done[cn]) keys.push(cn);
+  for (const [o, n] of Object.entries(al)) if (n === cn && done[o] && o !== cn) keys.push(o);
+  const pk = cnSlotPickKey(done, cn, keys.filter((k) => k !== cn));   // 02d: 화면과 같은 대표
+  const target = done[cn] ? cn : (keys[0] || cn);
+  const tr = done[target];
+  const carry = target !== cn && tr && typeof tr === 'object' && tr.termCn ? { termCn: tr.termCn } : null;
+  return { keys, target, prev: pk ? done[pk] : null, prevKey: pk, carry };
+}
+/** ★ 5.38-01 (02d) — 완료 취소가 안 됐을 때 화면 문구 한 벌(카드·상세·목록 세 곳). 기록이 없어서면 사실대로, 그 밖은 종전 문구. */
+export function cancelFailNotice(cn, r) {
+  if (r && r.notCompleted) return { title: '취소할 완료 기록이 없습니다', body: `${cn}\n이미 취소되었거나 완료 기록이 없습니다.\n화면이 새로 고쳐지면 다시 확인해 주세요.` };
+  return { title: '취소하지 못했습니다', body: `${cn}\n신호를 확인하고 다시 눌러 주세요.\n${(r && r.error) || ''}` };
+}
+export function foldCnChange(voyage) {
+  if (!voyage || typeof voyage !== 'object') return voyage;
+  let out = voyage;
+  for (const mode of ['discharge', 'loading']) {
+    const sec = out[mode]; if (!sec || typeof sec !== 'object') continue;
+    const al = cnAliasOf(sec); const olds = Object.keys(al); if (!olds.length) continue;
+    const done = { ...(sec.completed || {}) }, recs = { ...(sec.records || {}) };
+    const hidDone = {}, hidRows = {}, hidNew = {};
+    const groups = {};
+    for (const o of olds) {
+      const n = al[o];
+      (groups[n] = groups[n] || []).push(o);
+      if (recs[o] && recs[n]) { hidRows[o] = recs[o]; delete recs[o]; }
+    }
+    //  02d: 칸마다 대표 하나(cnSlotPickKey — 사람 먼저 → 새 열쇠 → 옛 열쇠)를 새 번호 칸에 보이고 나머지는 가린다. 진행 숫자는 칸 하나 = 한 대 그대로.
+    for (const [n, os] of Object.entries(groups)) {
+      const pk = cnSlotPickKey(done, n, os);
+      if (!pk) continue;
+      const rep = done[pk];
+      for (const o of os) if (done[o]) { hidDone[o] = done[o]; delete done[o]; }
+      if (pk !== n) {
+        if (done[n]) hidNew[n] = done[n];
+        done[n] = { ...(typeof rep === 'object' ? rep : { at: rep }), _cnFrom: pk };
+      }
+    }
+    if (!Object.keys(hidDone).length && !Object.keys(hidRows).length) continue;
+    out = { ...out, [mode]: { ...sec, completed: done, records: recs, _cnFoldDone: hidDone, _cnFoldRows: hidRows, ...(Object.keys(hidNew).length ? { _cnFoldNew: hidNew } : {}) } };
   }
   return out;
 }
@@ -9945,7 +10146,9 @@ export function ediMapFromRaw(sec) {
     for (const c of conts) if (c.cn && c.cn.length === 11) m[c.cn] = c;
     if (!best || Object.keys(m).length > Object.keys(best).length) best = m;
   }
-  return (best && Object.keys(best).length) ? best : null;
+  if (!best || !Object.keys(best).length) return null;
+  //  5.38-01: 원문 EDI 는 선사 변경 전 번호를 들고 있다 — 저장본 EDI 칸·리스트의 prevCn 짝으로 새 번호로 잇는다(cnChangePairs 한 벌의 결과).
+  return applyCnChange(best, cnChangeOf(sec?.ediContainers, sec?.records));
 }
 
 // V9.07-03: 선박 전체 적부도용 컨 맵 — ediContainers엔 통과화물이 없다(수집기 등록 항차).
@@ -10002,6 +10205,17 @@ export function restoreStaleRawEdi(voyage) {
     const { _otherPortRows, _otherPortHidden, ...rest } = sec;
     out = { ...out, [mode]: { ...rest, records: { ...(rest.records || {}), ...hr } } };
   }
+  for (const mode of ['discharge', 'loading']) {   // 5.38-01: 번호 변경으로 옮긴 완료 기록·가린 옛 리스트 행을 되돌린다(보관본은 RTDB 그대로)
+    const sec = out[mode]; if (!sec || (!sec._cnFoldDone && !sec._cnFoldRows)) continue;
+    const { _cnFoldDone, _cnFoldRows, _cnFoldNew, ...rest } = sec;
+    const done = { ...(rest.completed || {}) };
+    for (const [o, r] of Object.entries(_cnFoldDone || {})) {
+      for (const [n, d] of Object.entries(done)) if (d && typeof d === 'object' && d._cnFrom === o) delete done[n];
+      done[o] = r;
+    }
+    for (const [n, r] of Object.entries(_cnFoldNew || {})) done[n] = r;   // 02d: 대표에 가려졌던 새 열쇠 기록도 그대로
+    out = { ...out, [mode]: { ...rest, completed: done, records: { ...(rest.records || {}), ...(_cnFoldRows || {}) } } };
+  }
   for (const mode of ['discharge', 'loading']) {   // 4.84-01: 항차가 달라 가려 둔 덱플랜도 되돌린다
     const sec = out[mode]; const op = sec && sec._otherVoyPlan;
     if (!op) continue;
@@ -10044,7 +10258,9 @@ export function fullEdiMapOf(sec) {
   //   구판·가상 잔재를 거르려던 조건이 진짜 화물까지 지우고 있었다.
   const onList = sec?.records || {};
   const done = sec?.completed || {};
+  const _chg = cnChangeOf(ediMap, onList);   // 5.38-01: 옛 번호 칸이 저장본에 남아 있어도 새 번호와 두 번 세지 않는다(281 방지)
   for (const [k, v] of Object.entries(ediMap)) {
+    if (_chg[k] && m[_chg[k]]) continue;
     if (rawMap[k]) { m[k] = { ...rawMap[k], ...v }; continue; }
     if (!isValidCn(String(k)) || onList[k] || done[k]) m[k] = v;   // V9.57: 단일 소스
   }

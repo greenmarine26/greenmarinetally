@@ -4,6 +4,7 @@ import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react
 import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 호기 없음 안내 + «조회만은 보기만» 게이트
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { Check, RotateCcw, Snowflake, AlertTriangle, AlertOctagon, MapPin } from 'lucide-react';
+import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, fmtPos, isReeferContainer, reeferTempExempt, buildMovePath, describeMovePath, effectivePos, getEquipNumber, canCompleteContainer, loadingNoPosAsk, loadingSlotOf, degText } from '../utils.js';
 import { inspectionSealOf, formatWt, isoShown, sealCheckOf } from '../utils.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 한 줄   // 4.49: sealCheckOf — 실오류 판정 한 벌   // ★ 4.27 한 화면 카드(look='work') — 자동 가이드 카드와 같은 실번호 값·무게·규격 글자   // 3.2-01: 통과분 문지기   // 1.50: 지나온 자리 · 1.55: 지금 작업 중인 칸
@@ -150,7 +151,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
       if (!canWorkNow()) { alert(workGateText('완료 취소')); return; }   // 3.51: 조회만은 보기만 — 조용히 사라지지 않게 먼저 말한다
       const r = await fbCancelComplete(voyageKey, c._mode, c.cn, { reason: pick });
       if (!r || r.ok === false) {
-        notify('취소하지 못했습니다', `${c.cn}\n신호를 확인하고 다시 눌러 주세요.\n${r?.error || ''}`);
+        { const _m = cancelFailNotice(c.cn, r); notify(_m.title, _m.body); }   // 5.38-01 (02d): 기록이 없어 못 한 취소는 사실대로(신호 탓 아님) — utils 한 벌
       } else if (r.keptCompleted) {
         notify('자리만 비웠습니다', `${c.cn}\n${verb}은 그대로 둡니다(실물은 배에 있음).\n실제 자리를 지정해 주세요.`);
       } else if (r.origOccupied) {

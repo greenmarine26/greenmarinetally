@@ -4,9 +4,10 @@
 // 이 엔트리는 그 수집기 로직을 그대로 두고 **파서만 앱 최신**(utils.js parseListExcel 등)을 물린다.
 //   → 연운항(LYG) SZ·REMARK 온도가 자동 수집 합본에 반영된다. 로직 변경점은 합본 열 Temp·EmptySeal 추가뿐.
 // 재생성: 앱 저장소에서  npx vite build --config vite.merge.config.js  → dist_merge/gm_merge.js → HTML 래핑.
-import { parseBAPLIE, parseAscFile, loadSheetJS, parseListExcel, parseXrayList, normalizeCarrierCode, APP_VERSION, isPyeongtaekPort } from './src/utils.js';   // 4.88: isPyeongtaekPort — 평택 판정 한 벌
+import { parseBAPLIE, parseAscFile, loadSheetJS, parseListExcel, parseXrayList, normalizeCarrierCode, APP_VERSION, isPyeongtaekPort } from './src/utils.js';
+import { cnChangePairs } from './src/utils.js';   // 5.38-01: 선사 컨번호 변경 짝 — 판정 한 벌(자동 등록·앱 EDI 다시 읽기와 같은 함수)   // 4.88: isPyeongtaekPort — 평택 판정 한 벌
 import { opFromListFileName } from './src/data/tallyFormats.js';   // 3.60-21: 선사별 리스트는 파일 이름이 선사(합본이 op 를 비워 마감텔리가 CSC/DSL 을 못 갈랐다)
-import { listRevRank, listRevisionDrops, listPartialRevisionDrops } from './src/listRevision.js';   // 3.61-02: 개정판 판정 한 벌(양하 자동 등록과 같이 쓴다)
+import { listRevRank, listRevisionDrops, listPartialRevisionDrops, listBaseKey, newerListRev } from './src/listRevision.js';   // 3.61-02: 개정판 판정 한 벌(양하 자동 등록과 같이 쓴다)
 
   // ../gmt2/src/mergeApi.js
   function classify(name) {
@@ -205,6 +206,7 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops } from './src/
       });
     }
     let emptyConfirmed = 0;
+    let cnChanges = [];   // 5.38-01
     if (ediHasCn) {
       const eset = new Set(ediRealCns.map((c) => String(c.cn).toUpperCase()));
       for (const cn of Object.keys(list)) {
@@ -218,6 +220,23 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops } from './src/
         partialEdi = true;
         extraCns.length = 0;
       } else {
+        //  ★ 5.38-01 — 선사 컨번호 변경은 새 판 번호가 이긴다. EDI 밖 새 번호와 EDI 에만 있는 옛 번호가 같은 실번호(서로 하나뿐)·같은 선사·같은 규격이면
+        //    새 번호를 «EDI 밖»으로 자르지 않고 합본에 남겨 PrevCn(옛 번호)을 단다. 옛 번호는 부족에서 뺀다(같은 한 대다).
+        //    실측 OBWH 2810W — 1차 판·EDI DYSU0061696 → 2차 판 DSYU0061696, 종전 합본 279·부족 1·EDI 밖 1. 판정은 utils.cnChangePairs 한 벌.
+        const _rows = [];
+        for (const [_fn, _rs] of Object.entries(listRecCache)) (_rs || []).forEach((r) => { if (r && r.cn && !isBook(r.cn)) _rows.push({ ...r, _file: _fn }); });
+        const _ediM = {}; ediRealCns.forEach((c) => { _ediM[String(c.cn).toUpperCase()] = c; });
+        const _ex = {}; extraCns.forEach((cn) => { _ex[cn] = list[cn]; });
+        //  판 순서 — 같은 계열(listBaseKey) 리스트를 개정 서열(newerListRev — 차수 먼저)로 옛 판 → 새 판. 구판으로 뺀 판도 순서에 든다(사슬의 근거).
+        const _ord = {}, _grp = {};
+        _listFiles.forEach((f) => { const g = listBaseKey(f.name); (_grp[g] = _grp[g] || []).push(f); });
+        for (const [g, fs] of Object.entries(_grp)) fs.slice().sort((a, b) => (newerListRev(a, b) ? 1 : -1)).forEach((f, i) => { _ord[f.name] = [g, i]; });
+        cnChanges = cnChangePairs({ extra: _ex, missing: ediRealCns.map((c) => String(c.cn).toUpperCase()).filter((cn) => !list[cn]), rows: _rows, edi: _ediM, order: _ord, inList: new Set(Object.keys(list)) });
+        if (cnChanges.length) {
+          const _to = new Set(cnChanges.map((p) => p.to));
+          cnChanges.forEach((p) => { list[p.to].prevCn = p.chain.filter((c) => c !== p.to).join(","); });   // 사슬의 옛 번호 전부(EDI 의 옛 번호 포함)
+          for (let i = extraCns.length - 1; i >= 0; i--) if (_to.has(extraCns[i])) extraCns.splice(i, 1);
+        }
         extraCns.sort();
         extraRows = extraCns.map((cn) => { const c = list[cn]; return { "Cntr No": cn, "Line": c.op || "", "F/E": c.fe || "", "POD": c.pod || "", "출처파일": c._source || "" }; });
         extraCns.forEach((cn) => { delete list[cn]; });
@@ -231,16 +250,18 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops } from './src/
     const missingCns = [];
     if (ediHasCn) {
       const lset = new Set(listKeys);
+      const _chFrom = new Set(cnChanges.map((p) => p.from));   // 5.38-01: 새 번호로 이어진 옛 번호는 부족이 아니다
       ediRealCns.forEach((c) => {   // v2.17.11-15: DUME 더미는 부족 대상 아님
         const cn = String(c.cn).toUpperCase();
-        if (!lset.has(cn)) {
+        if (!lset.has(cn) && !_chFrom.has(cn)) {
           const k = carrierOf(c);
           missingByCarrier[k] = (missingByCarrier[k] || 0) + 1;
           missingCns.push(cn);
         }
       });
     }
-    const rows = Object.values(list).map((c) => ({ "Cntr No": c.cn || "", "ISO": c.iso || "", "Line": c.op || "", "F/E": c.fe || "", "POL": c.pol || "", "POD": c.pod || "", "Seal": c.sl || "", "EmptySeal": c.eseal || "", "Weight": c.wt || "", "Temp": c.tmp || "", "XRAY": xray[(c.cn || "").toUpperCase()] ? "Y" : "" }));
+    const rows = Object.values(list).map((c) => Object.assign({ "Cntr No": c.cn || "", "ISO": c.iso || "", "Line": c.op || "", "F/E": c.fe || "", "POL": c.pol || "", "POD": c.pod || "", "Seal": c.sl || "", "EmptySeal": c.eseal || "", "Weight": c.wt || "", "Temp": c.tmp || "", "XRAY": xray[(c.cn || "").toUpperCase()] ? "Y" : "" },
+      c.prevCn ? { "PrevCn": c.prevCn } : {}));   // 5.38-01: 번호 변경 행만 옛 번호 칸(자동 등록이 EDI 칸을 잇는다) — 변경 없는 항차의 합본 엑셀은 종전과 같다
     const carrierRows = Object.keys(ediByCarrier).sort().map((k) => ({ "\uC120\uC0AC": k, "EDI\uAE30\uB300": ediByCarrier[k], "\uBD80\uC871(\uC2E4\uBC88\uD638\uAE30\uC900)": ediHasCn ? missingByCarrier[k] || 0 : "" }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "LOADING_LIST");
@@ -265,6 +286,8 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops } from './src/
       // v2.17.4: EDI 밖 잔존(커트·구판) — LOADING_LIST에서 분리됨
       extraCns: extraCns.slice(0, 300),
       revCancelCns,
+      cnChanges,
+      // 5.38-01: 선사 컨번호 변경 [{from, to, chain, seal, file}] — 수집기 대조 리포트 «[컨번호 변경]»
       // 4.07-02: 공컨 개정판이 취소한 컨(전부 — 자르지 않는다. 수집기가 보관소 records 에서 이 컨들을 뺀다)
       partialEdi,
       // v2.17.11-13: EDI 부분본 판정(제외 대상 > EDI 총수) — 리스트 전체 보존됨

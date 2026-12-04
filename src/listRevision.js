@@ -26,7 +26,14 @@ export const listRevRank = (nm) => {
   if (/최종|final/.test(n)) return 99;
   if (/revised?|\bre\)|\(re\)|수정본|수정|개정/.test(n)) return 50;
   let r = 0, m;
-  if ((m = n.match(/([0-9]{1,2})\s*차/))) r = Math.max(r, parseInt(m[1], 10));
+  //  ★ 5.38-01 — **차수가 먼저, 같은 차수 안에서 끝 숫자.** 종전엔 n차와 끝 숫자 중 큰 값을 썼다 — «1차2»(2) 와 «2차1»(2) 이 같아
+  //    파일 수정 시각이 갈랐고(시각은 못 믿는다 — v2.17.5b), «1차3»(3) 이 «2차1»(2) 을 이겼다. 실측 OBWH 2810W CLL 1차·1차1·1차2·2차·2차1.
+  //    n차가 있으면 n + 끝 숫자/100 (1차 1 < 1차1 1.01 < 1차2 1.02 < 2차 2 < 2차1 2.01). n차가 없는 이름은 종전 그대로.
+  if ((m = n.match(/([0-9]{1,2})\s*차/))) {
+    const after = n.slice(m.index + m[0].length);
+    const t2 = after.match(/\(?(\d{1,2})\)?\s*$/);
+    return parseInt(m[1], 10) + (t2 ? parseInt(t2[1], 10) / 100 : 0);
+  }
   if ((m = n.match(/\((\d{1,2})\)\s*$/))) r = Math.max(r, parseInt(m[1], 10));
   if ((m = n.match(/[\s_-]*(\d{1,2})\s*$/))) r = Math.max(r, parseInt(m[1], 10));
   return r;

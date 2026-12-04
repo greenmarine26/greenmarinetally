@@ -3,6 +3,7 @@ import CnText from './CnText.jsx';
 import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 호기 없음 안내 + «조회만은 보기만» 게이트
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { X, Check, Edit3, Snowflake, AlertTriangle, AlertOctagon, MapPin, Volume2, RotateCcw, History, Lock, Camera } from 'lucide-react';
+import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, formatWt, getEquipNumber, isUnknownIso, isReeferContainer, reeferTempExempt, applySpecialMarks, isISO403, isISO403PhotoTaken, isBookingSlot, bayParityError, slotAdjacencyError, podZoneMismatch, buildMovePath, describeMovePath, loadingNoPosAsk, degText } from '../utils.js';   // TallyOne 1.53: 지나온 자리 — 배가 떠난 뒤에도 봐야 한다.
 import { speakContainer, speakDone, speakDoneMany } from '../voice.js';
 import { xraySealerOf, xraySealCheckOf } from '../utils.js';   // 2.39: 봉인자 판정 공용 한 벌 · 4.88: X-RAY 실 점검 한 벌
@@ -252,7 +253,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
       if (!canWorkNow()) { alert(workGateText('완료 취소')); return; }   // 3.51: 조회만은 보기만 — 조용히 사라지지 않게 먼저 말한다
       const r = await fbCancelComplete(voyageKey, mode, c.cn, { reason: pick });
       if (!r || r.ok === false) {
-        notify('취소하지 못했습니다', `${c.cn}\n신호를 확인하고 다시 눌러 주세요.\n${r?.error || ''}`);
+        { const _m = cancelFailNotice(c.cn, r); notify(_m.title, _m.body); }   // 5.38-01 (02d): 기록이 없어 못 한 취소는 사실대로(신호 탓 아님) — utils 한 벌
       } else if (r.keptCompleted) {
         notify('자리만 비웠습니다', `${c.cn}\n${verb}은 그대로 둡니다(실물은 배에 있음).\n실제 자리를 지정해 주세요.`);
       } else if (r.origOccupied) {

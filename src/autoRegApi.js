@@ -5,6 +5,7 @@
 //   - Firebase 쓰기는 여기서 하지 않는다 — 순수 함수라 시뮬·헬퍼 재사용이 쉽다.
 import { parseBAPLIE, parseAscFile, parseListExcel, isPyeongtaekPort, isOppositeDirRecord, loadSheetJS, cancelListKind, listTypoTwins } from './utils.js';   // 3.50-02: cancelListKind — 캔슬(·추가 혼합) 리스트는 등록 재료가 아니다
 import { APP_VERSION, CONTAINER_WT_MAX_KG } from './utils.js';   // 4.08-02: 컨 하나 40톤 상한
+import { cnChangeOf, applyCnChange } from './utils.js';   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
 import { isRfListSrc } from './utils.js';   // 4.49-02: RF CONTAINER LIST 판별 한 벌(실번호 판정과 같은 함수)
 import { opFromListFileName } from './data/tallyFormats.js';   // 3.60-21: 파일 이름이 선사
 import { shipCodesWith } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 코드 목록 한 곳
@@ -240,6 +241,8 @@ export async function buildAutoPayload(files, opts) {
             if (row['Line'] != null && row['Line'] !== '') rec.op = String(row['Line']).trim().toUpperCase();
             if (row['POL'] != null && row['POL'] !== '') rec.pol = String(row['POL']).trim().toUpperCase();
             if (row['POD'] != null && row['POD'] !== '') rec.pod = String(row['POD']).trim().toUpperCase();
+            const _pv = String(row['PrevCn'] || '').toUpperCase().split(/[,\s>]+/).filter((c) => /^[A-Z]{4}\d{7}$/.test(c) && c !== cn);   // 5.38-01: 합본이 찾은 선사 컨번호 변경(사슬의 옛 번호들)
+            if (_pv.length) rec.prevCn = _pv.join(',');
             // 엠티인데 Seal만 있는 합본(엠티실을 Seal 열에 실는 수집기 포맷) → eseal로도 복사
             if (rec.fe === 'E' && rec.sl && !rec.eseal) rec.eseal = rec.sl;
             if (!records[cn]) { records[cn] = rec; return; }
@@ -340,7 +343,7 @@ export async function buildAutoPayload(files, opts) {
   }
 
   // [2] ediContainers — VoyagePage 재처리와 동일 분류.
-  const ediContainers = {};
+  let ediContainers = {};   // 5.38-01: 아래 컨번호 변경이 새 지도로 바꾼다
   if (best) {
     best.containers.forEach(c => {
       // V9.57(G6): 선적 평택 판정에 _inList(리스트 등록=평택) 반영 — 화면(BayPlan·카고플랜) 규칙과 통일.
@@ -356,6 +359,21 @@ export async function buildAutoPayload(files, opts) {
       //    ⛔ 없으면 «없음»이다 — 지어내지 않는다(3.46 이하 EDI 는 이 칸이 없어 EDI 자리가 빈다).
       ediContainers[key] = { ...c, iso_edi: String(c.iso || '').toUpperCase().trim(), _slotKey: key, _mode: containerMode };
     });
+  }
+
+  //  ★ 5.38-01 — 선사 컨번호 변경. 합본(LOADLIST)이 새 번호 행에 PrevCn(옛 번호)을 달았으면 EDI 의 옛 번호 칸을 새 번호로 잇는다(prevCn 을 남김).
+  //    옛 번호 리스트 행은 등록 재료에서 뺀다(새 번호가 그 컨이다). 보관소에 이미 있는 옛 행은 수집기 잔재 정리가 다룬다(완료 기록 있는 컨은 안 지운다).
+  //    실측 OBWH 2810W — EDI DYSU0061696 · 2차 리스트 DSYU0061696. 조용히 바꾸지 않는다(perFile·콘솔).
+  const _cnChg = cnChangeOf(records);
+  if (Object.keys(_cnChg).length) {
+    const _before = new Set(Object.keys(ediContainers));
+    ediContainers = applyCnChange(ediContainers, _cnChg);
+    const _done = Object.entries(_cnChg).filter(([o, n]) => _before.has(o) && ediContainers[n]);
+    for (const [o] of Object.entries(_cnChg)) if (records[o]) delete records[o];
+    if (_done.length) {
+      perFile.push({ name: `컨번호 변경(${_done.map(([o, n]) => `${o}→${n}`).join(', ')})`, kind: 'cnChange', count: _done.length });
+      console.warn(`[autoRegApi] ${mode} 선사 컨번호 변경 ${_done.length}대 — EDI 옛 번호 칸을 새 번호로 이음:`, _done.map(([o, n]) => `${o}→${n}`));
+    }
   }
 
   // V8.33-01: 가상 EDI(IFCSUM)는 실번호·무게를 담고 있으므로 리스트(records)도 함께 생성 — 앱 매칭용.

@@ -13,7 +13,7 @@ import {
 } from 'firebase/storage';
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
-import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, dropStaleRawEdi, restoreStaleRawEdi, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
+import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
@@ -1236,7 +1236,7 @@ async function _autoSwapPosOf(voyageKey, mode, cn, cns) {
     const [e, r, c, tw] = await Promise.all(['ediContainers', 'records', 'completed', 'termWork']
       .map((k) => get(ref(db, `${base}/${k}`)).then((s) => s.val())));
     if (!e || !e[cn]) return null;                                   // 계획이 없는 컨은 맞교환 대상이 아니다(applyAutoSwap 과 같은 조건)
-    const comp = { ...(c || {}) };
+    const comp = { ...(((foldCnChange({ [mode]: { ediContainers: e, records: r || {}, completed: c || {} } })[mode] || {}).completed) || {}) };   // 5.38-01 (02c): 화면과 같은 칸
     for (const x of (Array.isArray(cns) && cns.length ? cns : [cn])) delete comp[x];
     const sec = { ediContainers: e, records: r || {}, completed: comp, ...(tw ? { termWork: tw } : {}) };
     const v = applyAutoSwap(applyCatosPos({ [mode]: sec }));
@@ -1335,12 +1335,16 @@ export async function fbCompleteContainer(voyageKey, mode, cn, by, flag = 'norma
   //    터미널 반영(src:'term')은 사람이 아니므로 사람 완료가 덮는다(종전과 같음). 캐시가 없거나 1.5초 안에 못 읽으면 종전대로 쓴다(완료를 막지 않는다).
   //    ⚠ 서로의 기록이 닿기 전에 두 기기가 누르는 경합은 이것으로 못 막는다 — 약한 신호면 «끊겨 있던 동안 전체»가 그 틈이다(재접속 때 나중 set 이 덮음, 3.60-09 감사).
   //      막으려면 transaction 인데 위 까닭으로 안 쓴다.
-  const r = ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`);
-  const prev = await _peekVal(r);
+  //  5.38-01 (02c): 번호 변경·오타 짝으로 옛 번호 열쇠에 완료가 있으면 그 칸이다 — 이미 완료 판정도 옛 번호를 함께 보고,
+  //    옛 번호 자동 기록(터미널 반영)을 사람 완료로 덮을 때는 그 옛 열쇠에 쓴다(옛·새 두 기록 금지 · 새 열쇠로 옮기는 쓰기 없음 · termCn 표시는 남김).
+  const sl = await _slotOf(voyageKey, mode, cn);
+  const r = ref(db, `voyages/${voyageKey}/${mode}/completed/${sl.target || cn}`);
+  const prev = sl.known ? sl.prev : await _peekVal(r);
   if (prev && !isAutoDone(prev)) {   // 4.12: 마감 EDI 적용(src:'edi')도 사람이 아니므로 사람 완료가 덮는다
     _writeNotice(`${String(cn || '')} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
     return { ok: false, already: true, prev };
   }
+  if (sl.carry) Object.assign(rec, sl.carry);
   await _ackOrQueue(set(r, rec), '완료');
   _markLoadedPos(voyageKey, mode, cn, by);   // 1.50: 실린 자리 확정 + 경로 마지막 점
   _tallyInspector(voyageKey, mode, by);   // V9.16: 개인 누적 실적 (비차단 — 실패해도 완료 처리는 무관)
@@ -1356,7 +1360,8 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   if (!voyageKey || !cn || !bay || !row || !tier) throw new Error('자리 또는 컨 번호가 비었습니다');
   equip = await askCraneBeforeComplete(voyageKey, 'loading', String(equip || '').trim(), cn);
   const base = `voyages/${voyageKey}/loading`;
-  const prev = await _peekVal(ref(db, `${base}/completed/${cn}`));
+  const sl = await _slotOf(voyageKey, 'loading', cn);   // 5.38-01 (02c): 옛 번호 완료도 같은 칸
+  const prev = sl.known ? sl.prev : await _peekVal(ref(db, `${base}/completed/${cn}`));
   if (prev && !isAutoDone(prev)) {
     _writeNotice(`${String(cn || '')} 는 이미 완료돼 있어요${prev.by ? ` — ${prev.by}${prev.at ? ' ' + _hhmm(prev.at) : ''}` : ''} (덮지 않았어요)`);
     return { ok: false, already: true, prev };
@@ -1379,7 +1384,8 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   const rec = { by, at: now };
   const eq = String(equip || '').trim();
   if (eq) rec.equip = eq;
-  patch[`completed/${cn}`] = rec;
+  if (sl.carry) Object.assign(rec, sl.carry);
+  patch[`completed/${sl.target || cn}`] = rec;   // 5.38-01 (02c): 옛 번호 열쇠에 자동 기록만 있으면 그 칸에(두 기록 금지)
   await _ackOrQueue(update(ref(db, base), patch), '빈 칸 넣기(자리 + 선적 완료)');
   _tallyInspector(voyageKey, 'loading', by);
   return { ok: true };
@@ -1424,8 +1430,35 @@ async function _peekVal(r, ms = 1500) {
     return got ? got.v : null;
   } catch (e) { return null; } finally { if (t) clearTimeout(t); }
 }
+//  5.38-01 (02c): 읽기 결과를 «없음(null)»과 «못 읽음(undefined)»으로 가른다 — 못 읽은 것을 없는 것으로 믿고 «완료 아님·취소됨» 을 답하지 않으려고.
+async function _peekRead(r, ms = 1500) {
+  let t = null;
+  try {
+    const got = await Promise.race([
+      get(r).then((s) => ({ v: s.val() })),
+      new Promise((res) => { t = setTimeout(() => res(null), ms); }),
+    ]);
+    return got ? got.v : undefined;
+  } catch (e) { return undefined; } finally { if (t) clearTimeout(t); }
+}
+//  ★ 5.38-01 (02c) — 한 컨의 완료 칸이 DB 어느 열쇠에 있는가(번호 변경 prevCn · 번호 오타 짝 termCn). 판정은 utils.cnSlotOf 한 벌.
+//    화면은 foldCnChange 로 옛 번호 완료를 새 번호 칸에 보여 준다 — 쓰는 쪽도 같은 칸을 따라가야 취소·다시 완료가 조용히 헛돌지 않는다.
+//    읽기는 구독 캐시에서 온다(_peekVal 과 같다). completed 를 못 읽으면 known:false — 부르는 쪽이 종전 동작(그 번호 열쇠 하나)으로 간다.
+async function _slotOf(voyageKey, mode, cn) {
+  const base = `voyages/${voyageKey}/${mode}`;
+  const [comp, edi, rec] = await Promise.all([
+    _peekRead(ref(db, `${base}/completed`)),
+    _peekRead(ref(db, `${base}/ediContainers`)),
+    _peekRead(ref(db, `${base}/records/${cn}`)),
+  ]);
+  if (comp === undefined) return { known: false, keys: [], target: cn, prev: undefined, carry: null };
+  const sec = { completed: comp || {}, ediContainers: edi || {}, records: rec ? { [cn]: rec } : {} };
+  return { known: true, ...cnSlotOf(sec, cn) };
+}
 //  4.42-04: 그 컨이 «지금 DB 에서» 이미 완료됐는가 — 양하 자리 기록 직전(칸 주인이 다른 기기에서 먼저 완료됐으면 한 칸 두 대가 되지 않게). 못 읽으면(1.5초·통신) false — 종전대로 진행한다.
 export async function fbPeekCompleted(voyageKey, mode, cn) {
+  const sl = await _slotOf(voyageKey, mode, cn);   // 5.38-01: 옛 번호(번호 변경·오타 짝) 완료도 같은 칸
+  if (sl.known) return !!(sl.prev && sl.prev.at);
   const v = await _peekVal(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`));
   return !!(v && v.at);
 }
@@ -1476,13 +1509,16 @@ export async function fbCompleteContainersAtomic(voyageKey, mode, cns, by, equip
   //  ★ 4.86-02 (정밀 검토 2026-11-10): 묶음 완료도 한 대 완료(fbCompleteContainer · 3.60-09)와 같은 보호를 한다 — **사람이 이미 완료한 컨은 덮지 않는다.**
   //    종전엔 이 검사가 없어 다른 기기가 먼저 완료한 트윈을 다시 누르면 by·equip(인건비 근거)이 바뀌고 개인 실적이 두 번 셌다.
   //    읽기는 _peekVal 한 벌(구독 캐시면 즉시 · 1.5초 안에 못 읽으면 종전대로 쓴다 — 완료를 막지 않는다).
-  const prevs = await Promise.all(all.map((cn) => _peekVal(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))));
+  //  5.38-01 (02c): 한 대 완료와 같은 칸 판정(_slotOf · utils.cnSlotOf) — 옛 번호 완료도 «이미 완료», 옛 번호 자동 기록은 그 열쇠에 덮는다.
+  const slots = await Promise.all(all.map((cn) => _slotOf(voyageKey, mode, cn)));
+  const prevs = await Promise.all(all.map((cn, i) => (slots[i].known ? slots[i].prev : _peekVal(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`)))));
   const already = all.filter((cn, i) => prevs[i] && !isAutoDone(prevs[i]));
   const list = all.filter((cn) => !already.includes(cn));
   if (already.length) _writeNotice(`${already.map((cn) => String(cn || '')).join('·')} 는 이미 완료돼 있어요 (덮지 않았어요)`);
   if (!list.length) return { ok: false, already: true, done: [], skipped: already };
   for (const cn of list) {
-    patch[`voyages/${voyageKey}/${mode}/completed/${cn}`] = eq ? { by, at, equip: eq } : { by, at };
+    const s = slots[all.indexOf(cn)] || {};
+    patch[`voyages/${voyageKey}/${mode}/completed/${s.target || cn}`] = { ...(eq ? { by, at, equip: eq } : { by, at }), ...(s.carry || {}) };
   }
   await _ackOrQueue(update(ref(db), patch), '완료');
   for (const cn of list) _markLoadedPos(voyageKey, mode, cn, by, list);   // 1.50: 트윈 둘 다 경로 남김 · 4.23-01: 같이 실은 컨은 맞교환 계산에서 둘 다 «누르기 직전» 상태로
@@ -1686,7 +1722,21 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
       return { ok: true, reason, keptCompleted: true, unassigned: true, restored: false };
     }
 
-    await remove(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`));
+    //  ★ 5.38-01 (02c): 화면이 옛 번호 완료를 새 번호 칸에 보여 줬으면(번호 변경 prevCn · 오타 짝 termCn) 그 옛 열쇠까지 지운다 — utils.cnSlotOf 한 벌.
+    //    종전 remove(completed/새번호) 는 그 열쇠가 없어도 성공으로 끝나 «취소됨» 을 답했고, 다음 스냅샷에 옛 번호 완료가 다시 완료로 보였다.
+    //    지울 기록이 없으면 성공이라 답하지 않는다 · 지운 뒤 되읽어 남아 있으면 실패로 답한다(조용한 실패 금지).
+    const _base = `voyages/${voyageKey}/${mode}`;
+    const sl = await _slotOf(voyageKey, mode, cn);
+    if (sl.known && !sl.keys.length) return { ok: false, reason, notCompleted: true, error: '이미 취소되었거나 완료 기록이 없습니다' };
+    const _keys = sl.known ? sl.keys : [cn];
+    await update(ref(db), Object.fromEntries(_keys.map((k) => [`${_base}/completed/${k}`, null])));
+    const _left = await Promise.all(_keys.map((k) => _peekRead(ref(db, `${_base}/completed/${k}`))));
+    if (_left.some((x) => x)) return { ok: false, reason, error: `완료 취소가 서버에 닿지 않았어요(${_keys.filter((k, i) => _left[i]).join('·')}) — 다시 해 주세요` };
+    //  02d: 완료 기록을 못 읽어 그 번호 열쇠만 지운 길(known:false)도 — 끝에 칸을 다시 읽어 아직 완료(옛 번호 열쇠 등)로 보이면 ok 를 돌려주지 않는다.
+    if (!sl.known) {
+      const _after = await _slotOf(voyageKey, mode, cn);
+      if (_after.known && _after.keys.length) return { ok: false, reason, error: `완료 취소가 다 되지 않았어요 — 아직 완료로 남은 기록(${_after.keys.join('·')})이 있습니다. 다시 해 주세요` };
+    }
     _removed = true;
     // V8.80: 취소 = 위치도 원계획(bay_orig)으로 원복 (사용자 확정 2026-07-08 — 원복돼야 수정 여부를 알 수 있다).
     //   원자리에 다른 컨이 있으면 미배정으로 두고 알림용 정보 반환.
@@ -2032,7 +2082,8 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
     ]);
     const ediMap = ediSnap.val() || {};
     const recMap = recSnap.val() || {};
-    const compMap = compSnap.val() || {};
+    //  5.38-01 (02c): 옛 번호(번호 변경·오타 짝)로 적힌 완료도 그 컨의 «입실» 이다 — 화면과 같은 손질(foldCnChange) 한 벌.
+    const compMap = ((foldCnChange({ [mode]: { ediContainers: ediMap, records: recMap, completed: compSnap.val() || {} } })[mode] || {}).completed) || {};
     ediMap0 = ediMap; recMap0 = recMap;   // 1.36: 아래 2)에서 계획 자리 점유 검사에 쓴다
     // 4.26-03: 값이 없으면(미정) **전체 시퀀스('fullSeq')** 로 본다 — 검수사 2026-10-14 «이화면을 없애주세요 기본은 전체 시퀀스로 갑니다 …
     //   일일이 지정하기 힘듭니다». 질문 카드가 없어졌으므로 답이 없는 항차가 기본이다. 이미 답이 저장된 항차는 그 답대로 간다.
@@ -2373,7 +2424,11 @@ async function _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTie
     //   실체(`*_actual`)는 `_markLoadedPos` 가 선적확인 순간에만 찍는다 — 창고→배 한 번(§5-Y-B).
     //   화면은 `effectivePos` 가 실체→지정→계획 순으로 읽으므로 보이는 것은 종전과 같다.
     const _isLoaded = await (async () => {
-      try { return (await get(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))).exists(); }
+      try {
+        const sl = await _slotOf(voyageKey, mode, cn);   // 5.38-01 (02c): 옛 번호로 적힌 완료도 실린 것
+        if (sl.known) return sl.keys.length > 0;
+        return (await get(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))).exists();
+      }
       catch { return false; }
     })();
     if (!meta.planOnly && _isLoaded) {
@@ -2460,6 +2515,7 @@ function _postVoyage(k, v) {
   try { v = dropStaleRawEdi(v); } catch (e) { console.warn('[다른 항차 EDI] 걸러내기 실패 —', k, e); }   // 4.37-02: 지난 항차 EDI 원문이 이번 항차에 합쳐지지 않게(문지기는 들어오는 자리)
   try { v = dropOtherVoyagePlan(v); } catch (e) { console.warn('[다른 항차 덱플랜] 걸러내기 실패 —', k, e); }
   try { v = dropOtherPortRecords(v); } catch (e) { console.warn('[타항 리스트] 걸러내기 실패 —', k, e); }   // 5.31-02: 배 전체 리스트의 타항분(인천·광양·부산…)은 읽을 때 가린다 — KKLC 2611N «앱스스로 평택것만 추출해서 읽어와야»   // 4.84-01: 양하 덱플랜이 선적에 잘못 올라와 있어도 선적 화면에는 그리지 않는다
+  try { v = foldCnChange(v); } catch (e) { console.warn('[컨번호 변경] 같은 칸 맞추기 실패 —', k, e); }   // 5.38-01: 번호 변경(prevCn)·번호 오타 짝(termCn)의 옛 번호 완료·리스트 행을 새 번호 칸으로(진행 숫자 280/280) — 보관 때 restoreStaleRawEdi 가 되돌린다
   try { v = applyCatosPos(v); } catch (e) { console.warn('[터미널 자리] 반영 실패 —', k, e); }
   try { v = inferDischargePos(v); } catch (e) { console.warn('[양하 내린 칸 추정] 반영 실패 —', k, e); }   // 4.55-03: 양하 완료 순서로 먼저 나온 컨의 실제 칸 추정(메모리만) — 다음 줄 맞교환이 밀려난 컨을 보낸다
   try { v = applyAutoSwap(v); } catch (e) { console.warn('[자동 맞교환] 반영 실패 —', k, e); }   // 3.13: 밀려난 계획 컨 → 비운 자리
@@ -3212,7 +3268,7 @@ export async function fbGetArchiveVoyage(voyageKey) {
     if (k.startsWith('_')) continue;
     out[k] = v;
   }
-  return dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(out))));   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
+  return foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(out)))));   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
 }
 
 // ── TallyOne 1.6: 마감 텔리 생성 시각 기록 ──

@@ -135,7 +135,8 @@ function PartialCancel({ voyage, voyageKey, busy, setBusy, setLog }) {
     let ok = 0, fail = 0;
     try {
       for (const cn of sel) {
-        try { await fbCancelComplete(voyageKey, mode, cn); ok++; }
+        //  5.38-01 (02d): 돌려받은 결과가 ok 일 때만 센다 — ok:false(기록 없음·서버에 안 닿음)를 성공으로 세지 않는다.
+        try { const r = await fbCancelComplete(voyageKey, mode, cn); if (r && r.ok) ok++; else fail++; }
         catch { fail++; }
       }
       setLog(l => [`✅ 부분 취소: ${ok}건 완료${fail ? ` · 실패 ${fail}` : ''} (${mode === 'loading' ? '선적' : '양하'})`, ...l]);

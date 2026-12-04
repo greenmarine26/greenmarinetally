@@ -509,6 +509,16 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   else
     echo "✗ 리스트 번호 오타 짝 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; rm -f "$SMOKE_LTM" "$SMOKE_LTO"; exit 1
   fi
+  # 5.38-01: 선사 컨번호 변경 — OBWH 2810W 선적 실리스트 두 판(CLL 1차2 DYSU0061696·2차1 DSYU0061696)+EDI 로 합본(merge_entry)·자동등록(buildAutoPayload)·앱 EDI 다시 읽기(ediMapFromRaw)가 같은 판정(cnChangePairs)으로 새 번호를 남기는지 잰다.
+  SMOKE_CHM=$(mktemp /dev/shm/hometmp/_chm_XXXXXX.mjs)
+  SMOKE_CHO=$(mktemp /dev/shm/hometmp/_cho_XXXXXX.cjs)
+  printf 'export { cnChangePairs, cnChangeOf, applyCnChange, cnAliasOf, cnSlotOf, cnSlotPickKey, cancelFailNotice, foldCnChange, restoreStaleRawEdi, progressOf, CHG_SEAL_MIN, ediMapFromRaw, fullEdiMapOf, loadSheetJS } from "%s/src/utils.js";\nexport { listRevRank, listRevisionDrops } from "%s/src/listRevision.js";\nexport { buildAutoPayload } from "%s/src/autoRegApi.js";\nimport "%s/merge_entry.js";\n' "$PWD" "$PWD" "$PWD" "$PWD" > "$SMOKE_CHM"
+  if npx esbuild "$SMOKE_CHM" --bundle --platform=node --format=cjs --external:firebase --external:firebase/* --outfile="$SMOKE_CHO" --log-level=error; then
+    node tools/smoke_cnchange.cjs "$SMOKE_CHO" || { echo "✗ 선사 컨번호 변경 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CHM" "$SMOKE_CHO"; exit 1; }
+    rm -f "$SMOKE_CHM" "$SMOKE_CHO"
+  else
+    echo "✗ 선사 컨번호 변경 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; rm -f "$SMOKE_CHM" "$SMOKE_CHO"; exit 1
+  fi
   # 3.39: 선적 칸에서 «칠한 칸=풀 · 테두리만=엠티» 가 실제로 그려지는가 — 같은 번들(ATPR 366대·엠티 361)로 실렌더한다.
   node tools/smoke_feborder.cjs "$SMOKE_HL" || { echo "✗ 풀·엠티 구분 연막검사 실패 — 배포 금지"; exit 1; }
   # 3.36: 카고플랜 해치커버가 세로 한가운데인가 — 세 척(ATPR·MCSC·MAMP)을 실렌더한다. MAMP 만 «데크 전용 베이» 를 갖는다.
@@ -1110,6 +1120,7 @@ node tools/smoke_fix36007.cjs "$PWD" || { echo "✗ 3.60-07 연막검사 실패 
 node tools/smoke_fix36008.cjs "$PWD" || { echo "✗ 3.60-08 연막검사 실패 — 배포 금지"; exit 1; }
 #  3.60-09: 완료는 «비었을 때만»(transaction — 이미 완료된 컨·초과 컨 덮기 금지 · 진단 T10) · 항차 삭제 확인에 완료 기록 수(T11) — 실소스 + 메모리 스텁.
 node tools/smoke_fix36009.cjs "$PWD" || { echo "✗ 3.60-09 연막검사 실패 — 배포 금지"; exit 1; }
+node tools/smoke_cnslot.cjs "$PWD" || { echo "✗ 5.38-01 번호 변경 완료 칸(취소·다시 완료·자리) 연막검사 실패 — 배포 금지"; exit 1; }
 #  3.60-10: 리퍼 판정 한 벌(진단 M6) — 자체 정규식 lint · 45피트·숫자 리퍼 · 플랫랙 아님 · 마감텔리 RF condition·미르 걸러내기 실소스 실행.
 node tools/smoke_fix36010.cjs "$PWD" || { echo "✗ 3.60-10 연막검사 실패 — 배포 금지"; exit 1; }
 #  3.60-11: 베이플랜 칸 규격 글자(진단 M10) · 3자 항구 코드 정규화(M9) · 검수 리스트 리퍼 한 줄 — 실소스 실행.
