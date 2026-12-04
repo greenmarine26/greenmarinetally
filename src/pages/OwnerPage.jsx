@@ -8,6 +8,7 @@ import ConfirmModal, { useConfirm } from '../components/ConfirmModal.jsx';
 import ShiftSnapPanel from '../components/ShiftSnapPanel.jsx';   // 교대 시각(06:30·17:30) 터미널 기준
 import AccessLogPanel from '../components/AccessLogPanel.jsx';   // 접속 기록 — 막힌 뒤 접속시도·콘앱 사용빈도(4.69)
 import AiCostPanel from '../components/AiCostPanel.jsx';   // AI 비용 — 미르·사진 읽기 클로드 비용과 Console 숫자
+import ConeAllowAsk from '../components/ConeAllowAsk.jsx';   // 5.38: 콘앱 막힌 화면 QR 을 소유자 폰으로 찍으면 [허용] 창
 import { Fold, InlineNotice } from './ChiefDashboard.jsx';
 
 const DANGER_MSG = '전 항차의 작업 보고와 사진을 지우는 테스트 정리용 단추입니다.\n현장 보고가 통째로 사라지고 되돌릴 수 없습니다.\n\n그래도 진행할까요? 다음 창에서 한 번 더 묻습니다.';
@@ -71,6 +72,7 @@ export default function OwnerPage({ inspector, voyages, onGoHome, onGoChief = nu
           {onGoChief && <button onClick={onGoChief} data-owner-go="chief" className="px-3 rounded-btn border bg-ink-900 border-line hover:border-line-strong text-sm2 font-bold text-dim-100" style={{ minHeight: 44 }}>📊 수석앱</button>}
         </div>
       </div>
+      <ConeAllowAsk by={inspector} />
       <div className="space-y-2" data-owner-menu="1">
         <Fold id="shiftsnap" title="🕰 교대 시각 터미널 기준 (06:30 · 17:30)" open={!!openSecs.shiftsnap} onToggle={() => toggleSec('shiftsnap')}>
           <ShiftSnapPanel voyages={voyages} by={inspector} />

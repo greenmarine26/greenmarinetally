@@ -69,6 +69,7 @@ export const fbGetAdminGuard = async () => (typeof window !== 'undefined' && win
 export const fbGetAiCost = async (keys, by) => { window.__calls.push({ fn: 'getAiCost', keys, by }); if (window.__aiErr) throw new Error(window.__aiErr); const W = window.__aiDays || {}; return { days: keys.filter((k) => W[k]).map((k) => ({ day: k, ...W[k] })), cfg: window.__aiCfg || {}, console: window.__aiConsole || null }; };   // 4.37: AI 비용 — 시험이 window.__aiDays 에 날짜별 기록을 넣는다
 export const fbGetArchiveVoyage = async () => true;
 export const fbGetClaudeMemos = async () => true;
+export const fbGetConeAllow = async () => true;
 export const fbGetDamagePhoto = async () => true;
 export const fbGetEdiRaw = async () => true;
 export const fbGetKeepOnboard = async () => null;   // 4.48
@@ -112,6 +113,9 @@ export const fbRequestTermSnapshot = async (by) => { window.__calls.push({ fn: '
 export const fbResolveFeedback = async () => true;
 export const fbRestorePlanFromEdi = async () => true;
 export const fbRestoreVoyageFromArchive = async () => true;
+export const fbRzorListSet = async () => true;
+export const fbRzorSeqAdd = async () => true;
+export const fbRzorSeqRemove = async () => true;
 export const fbSaveAiConsole = async (patch, by) => { window.__calls.push({ fn: 'saveAiConsole', patch, by }); window.__aiConsole = { ...(window.__aiConsole || {}), ...patch, at: Date.now(), by }; return window.__aiConsole; };   // 4.37
 export const fbSaveEdiContainers = async () => true;
 export const fbSaveEdiRaw = async () => true;
@@ -130,8 +134,10 @@ export const fbSaveShipStructure = async () => true;
 export const fbSaveTimedCrew = async () => true;
 export const fbSaveXrayList = async () => true;
 export const fbSeedFoodSpotsOnce = async () => true;
+export const fbSetAckOrQueue = async (path, val) => { window.__calls.push({ fn: 'setPath', path, val }); return undefined; };   // 5.31-01: 작업 보고 창 진행 표시
 export const fbSetActualPosition = async () => true;
 export const fbSetBroadcast = async () => true;
+export const fbSetConeAllow = async () => true;
 export const fbSetCrewPool = async () => true;
 export const fbSetDevAccess = async () => true;
 export const fbSetEmptySeal = async () => true;
@@ -197,7 +203,6 @@ export const fbUpdateRecordField = async () => true;
 export const fbUpdateRecordSeal = async () => true;
 export const fbUpdateVoyageInfo = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };
 export const fbUpdateVoyageInfoAck = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };   // 5.31-01: 해치 표시 8초 규칙 판(같은 기록)
-export const fbSetAckOrQueue = async (path, val) => { window.__calls.push({ fn: 'setPath', path, val }); return undefined; };   // 5.31-01: 작업 보고 창 진행 표시
 export const fbWatchServerOffset = async () => true;
 export const fbWriteMirLexicon = async () => true;
 function resolveSeqMode(info) {

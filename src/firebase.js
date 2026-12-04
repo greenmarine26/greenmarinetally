@@ -16,6 +16,7 @@ import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 
 import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, dropStaleRawEdi, restoreStaleRawEdi, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
+import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
@@ -5138,4 +5139,26 @@ export async function fbCleanupAccessLog(keepDays = 60) {
     console.warn('[fbCleanupAccessLog] 정리 실패(무해)', e);
     return 0;
   }
+}
+
+// ─── 5.38: 콘앱 허가 기기 — cone_allow/{기기} = { at, by, how:'seed'|'qr'|'code' } (소유자만 읽고 바꾼다) ───
+//   검수사 2026-12-04 «새로 추가는 제가 승인한 사람만 쓸수있게 제폰 큐알로만». 콘앱(cone.html)의 문지기는 자기 칸이 있는지만 GET 으로 본다.
+//   ⚠ 막기는 칸을 지운다 — 그 기기는 다음에 인터넷이 될 때 콘앱을 열면 막힌 화면을 본다. 쓰고 되읽어 맞는지 본다(조용히 넘기지 않는다).
+export async function fbGetConeAllow(by) {
+  assertOwner('콘앱 허가 기기 보기', by);
+  const snap = await _withTimeout(get(ref(db, 'cone_allow')), '콘앱 허가 기기 읽기');
+  const v = snap.exists() ? snap.val() : null;
+  return v && typeof v === 'object' ? v : {};
+}
+export async function fbSetConeAllow(by, dev, on, how = 'qr') {
+  assertOwner(on ? '콘앱 기기 허용' : '콘앱 기기 막기', by);
+  const d = normConeDevInput(dev);
+  if (!isConeDevId(d)) return { ok: false, reason: '기기 번호가 올바르지 않습니다(영문·숫자 8~24자).' };
+  const r = ref(db, `cone_allow/${d}`);
+  if (on) await _withTimeout(set(r, { at: Date.now(), by: String(by || '').trim(), how: ['seed', 'qr', 'code'].includes(how) ? how : 'qr' }), '콘앱 기기 허용 저장');
+  else await _withTimeout(remove(r), '콘앱 기기 막기 저장');
+  const back = await _withTimeout(get(r), '콘앱 허가 되읽기');
+  const has = back.exists() && back.val() && typeof back.val() === 'object';
+  if (has !== !!on) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 시도하십시오.' };
+  return { ok: true, dev: d };
 }

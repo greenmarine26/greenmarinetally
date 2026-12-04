@@ -1763,6 +1763,7 @@ fi
     SMOKE_AX=$(mktemp /dev/shm/hometmp/_smokeax_XXXXXX.cjs)
     npx esbuild tools/smoke_access469_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_AX" --loader:.js=jsx --jsx=automatic --log-level=error \
       && node tools/smoke_access469.cjs "$SMOKE_AX" "$(pwd)" || { rm -f "$SMOKE_AX"; echo "✗ 접속 기록 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기
     rm -f "$SMOKE_AX"
     #  5.09: **앱이 스스로 완료 저장** — 수석 없으면 끝난 즉시·접속 수석은 마지막 조작 30분·RZOR 가드·소유자는 수석 아님·[수석] 알림 대상·보관소 이동(실소스 번들+메모리 스텁)
     SMOKE_AC=$(mktemp /dev/shm/hometmp/_smokeac_XXXXXX.cjs)
