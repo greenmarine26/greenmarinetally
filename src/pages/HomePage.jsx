@@ -12,7 +12,7 @@ import { forecastLegendOf } from '../utils.js';   // 5.12: 자료 오기 전 «�
 import { voyCore, forecastMatchOf } from '../utils.js';   // 4.87-10: 항차 핵심번호 비교 한 벌(지역 _voyCore 대체)
 import { setPodFocus } from '../podFocus.js';   // 3.53: 홈 카드 알림 → 그 컨 상세로
 import DictMissingChip from '../components/DictMissingChip.jsx';   // 4.19: 베이사전에 없는 배 «사전에 없음»(§7.8-⑬)
-import { liveHoldOf, shiftWordOf, detectPierByGps, getPierFromBerth, formatBerth, isValidBerth, isPyeongtaekPort, ownDirCns, computeShiftingMapCached, shiftEvidenceOf, parsePortMisDateTime, parseCargoForecast, isVirtualCn, isLuggageCn, shipLuggageCount, pilotToWorkMin, laneRouteOf, dayDiff, dayLabel, nextPortAfterPtk, normPortCode, isWorkingNow, sideCancelled, shiftCnSetOf, keepInShiftOf, progressOf, bookingFillOfSec, isShiftOffPtk, isListOriginRecord, planIsPast, planIsLive, planEndCompare, planDelayedLive, inspectorAllDone, hasLoadingSide} from '../utils.js';   // 1.77-02: 도선→작업시작 환산 · 2.24: 평택 다음 항
+import { liveHoldOf, ckBadOf, termFixOf, madeOnlyLeftOf, cancelSuspOf, shiftWordOf, detectPierByGps, getPierFromBerth, formatBerth, isValidBerth, isPyeongtaekPort, ownDirCns, computeShiftingMapCached, shiftEvidenceOf, parsePortMisDateTime, parseCargoForecast, isVirtualCn, isLuggageCn, shipLuggageCount, pilotToWorkMin, laneRouteOf, dayDiff, dayLabel, nextPortAfterPtk, normPortCode, isWorkingNow, sideCancelled, shiftCnSetOf, keepInShiftOf, progressOf, bookingFillOfSec, isShiftOffPtk, isListOriginRecord, planIsPast, planIsLive, planEndCompare, planDelayedLive, inspectorAllDone, hasLoadingSide} from '../utils.js';   // 1.77-02: 도선→작업시작 환산 · 2.24: 평택 다음 항
 import { frBundlesOf, bundleExplainOf, bundleDocExpect, bundleDocOffText, bundleDocSrc } from '../tallyReport.js';   // 4.54: 터미널은 빈 FR 묶음을 1대로 센다 — «배정 276(+6)» 설명(마감텔리와 같은 묶음 판정 한 벌)
 import { CountUp } from '../components/MotionBits.jsx';   // 5.02: 숫자가 올라가는 큰 숫자
 import { workBaysOf, bayGroupsOf, twinSingleOf, twinSingleText, twinSingleParts } from '../workBays.js';   // 5.02: 지금 작업중인 베이(호기별 — craneBoardOf 한 벌)
@@ -1501,6 +1501,10 @@ export function shipViewOf(voyage, pilotForecast = {}) {
   //  ★ 5.23-05: 선적 플랜이 선사·일항사(C/O) 확인 전(수집기 loading/prePlan pending·pending_pdf)이면 카드 이름을 «선적 예정» 으로(검수사 2026-11-25 07:54 «선적플랜엔 선사나 일항사의 확인 메시지가 올떄까지는 선적예정 이라고 표기»).
   { const _pps = voyage.loading?.prePlan?.state; loaStats.prePlanPending = _pps === 'pending' || _pps === 'pending_pdf'; }
   disStats.liveHold = liveHoldOf(voyage, 'discharge'); loaStats.liveHold = liveHoldOf(voyage, 'loading');   // 5.23-06: 터미널 반영 보류(수집기 2.55-02)
+  disStats.ckBad = ckBadOf(voyage, 'discharge'); loaStats.ckBad = ckBadOf(voyage, 'loading');   // 5.39: 검산 틀림(§5.3-B)
+  disStats.cancelSusp = cancelSuspOf(voyage, 'discharge'); loaStats.cancelSusp = cancelSuspOf(voyage, 'loading');   // 5.39-01: 캔슬 의심
+  disStats.madeLeft = madeOnlyLeftOf(voyage, 'discharge'); loaStats.madeLeft = madeOnlyLeftOf(voyage, 'loading');   // 5.39: 제작컨만 남음(수기 확인)
+  disStats.termFix = termFixOf(voyage, 'discharge'); loaStats.termFix = termFixOf(voyage, 'loading');   // 5.39: 터미널 자료로 EDI 고침
   // V8.98-03: 쉬프팅(재적부) 개수 — 양하·선적 공통(같은 기항의 재적부 컨). 캐시라 스냅샷 틱에도 가벼움.
   const _shiftMap = computeShiftingMapCached(voyage.key, voyage) || {};
   const shiftCount = Object.keys(_shiftMap).length;
@@ -2494,6 +2498,27 @@ function SideBox({ label, mode, stats, rem = null, term = null, termOver = false
           <span className="text-amber-300 font-bold basis-full" data-live-hold={stats.liveHold.n}
             title={`${stats.liveHold.why}${stats.liveHold.cns.length ? ' — ' + stats.liveHold.cns.slice(0, 10).join(' ') : ''}`}>
             ⚠ 터미널 {stats.liveHold.n}대 반영 보류{stats.liveHold.whole ? ' (터미널 자료 전체)' : ''}
+          </span>
+        )}
+        {/*  ★ 5.39: 검산 틀림 — 세는 컨에서 뺀 번호(§5.3-B) · 터미널 자료로 고친 EDI 칸. */}
+        {stats.ckBad && (
+          <span className="text-rose-300 font-bold basis-full" data-ck-bad={stats.ckBad.n} title={stats.ckBad.cns.slice(0, 10).join(' ')}>
+            ⛔ 검산 틀림 {stats.ckBad.n}대 — {stats.ckBad.cns.slice(0, 3).join(' ')}{stats.ckBad.n > 3 ? ' …' : ''}
+          </span>
+        )}
+        {stats.cancelSusp && (
+          <span className="text-amber-300 font-bold basis-full" data-cancel-susp={stats.cancelSusp.n} title={stats.cancelSusp.cns.join(' ')}>
+            ⚠ 계획·리스트에 없음(캔슬 의심) {stats.cancelSusp.n}대 — {stats.cancelSusp.cns.slice(0, 3).join(' ')}{stats.cancelSusp.n > 3 ? ' …' : ''}
+          </span>
+        )}
+        {stats.madeLeft && (
+          <span className="text-amber-300 font-bold basis-full" data-made-left={stats.madeLeft.n} title={stats.madeLeft.cns.join(' ')}>
+            ⚠ 제작컨 {stats.madeLeft.n}대 — 터미널 기록 없음, 수기 확인
+          </span>
+        )}
+        {stats.termFix && (
+          <span className="text-cyan-300 font-bold basis-full" data-term-fix={stats.termFix.n}>
+            🛠 터미널 자료로 EDI 고침 {stats.termFix.n}대{stats.termFix.moved ? ` · 터미널 자리로 ${stats.termFix.moved}칸` : ''}
           </span>
         )}
         {/* 1.82: 터미널 배정 수량 ↔ 앱 수집량 대조. 같으면 ✓, 어긋나면 호박색으로 차이를 적는다.

@@ -3,7 +3,8 @@ import { getTallyFormat, opParent } from './data/tallyFormats.js';   // 3.52: �
 import { allStaffNames } from './staffList.js';
 import { inspectorStatus } from './inspectorStatus.js';   // 5.09: 수석 접속 판정(presentChiefsOf)은 홈·상황판과 같은 한 벌
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌 — tallyReport 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다(모듈을 읽는 시점에 상대 값을 쓰는 곳 없음 — smoke_onebook487 이 두 순서로 읽어 본다)
-import { trackCranes } from './craneTrack.js';   // 5.21: 같은 시각 다른 호기 위치로 컨마다 호기를 따라가는 한 벌(순수 모듈 — utils 를 부르지 않는다)
+import { trackCranes } from './craneTrack.js';
+import { listBaseKey as _lrBaseKey, newerListRev as _lrNewer } from './listRevision.js';   // 5.39: 앱 리스트 올리기 판 순서 — 합본과 같은 개정 서열(listRevision 은 import 가 없어 순환 없음)   // 5.21: 같은 시각 다른 호기 위치로 컨마다 호기를 따라가는 한 벌(순수 모듈 — utils 를 부르지 않는다)
 import { SHIP_FLAGS, shipCodesWith } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 코드 목록 한 곳(shipPolicyCore 는 import 가 없어 순환 없음)
 import { hatchEvenOf, buildEmptyBayRenderData, buildBayPagesFromSummary, buildBayGrid, drawableKeysOf, isKeepShift as _isKeepShift, isPredShift as _isPredShift } from './cargoPlanCore.js';   // ★ 3.15: 보드가 세는 해치 = 그림이 그리는 장(판정 한 벌)   // ★ 3.8: 호기–검수원 등록 — 이름은 명단(코드+서버)에 있는 것만 받는다
 // ─── ★ 2.55-01 — «치는 중에 답을 낼 것인가» 를 정하는 판정. **저장소에 한 벌뿐이다.** ───
@@ -40,7 +41,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.38-01'   // 5.38-01 선사 컨번호 변경 — 앞 판 리스트·EDI 의 옛 번호와 같은 실번호(서로 하나뿐)·같은 선사·같은 규격으로 새 판 리스트에 새 번호가 오면 «EDI 밖»으로 버리지 않고 새 번호를 남겨 EDI 칸을 새 번호로 잇는다(합본 merge_entry · 자동 등록 autoRegApi · EDI 원문 다시 읽기 ediMapFromRaw 가 utils.cnChangePairs·applyCnChange 한 벌) — OBWH 2810W 선적 CLL 1차·EDI DYSU0061696 → 2차 DSYU0061696 · 검수사 2026-12-04 22:04 «맞는 컨번호를 버렸다는게 문제죠» · 앞 판 5.38
+export const APP_VERSION = 'TallyOne 5.39'   // 5.39(검수사 18:09 «여기 배포하세요» — 버전은 5.39) 클로드3 결함 셋 수리(③ 캔슬 의심 — 17:53 결정) — ① 검산 틀린 EDI 번호 ↔ 바른 리스트 번호(두 글자 이내 · 서로 하나뿐 · _ckTypoPairs 한 벌 = termEdiFix ③)면 리스트 번호가 그 EDI 칸을 잇는다(OBWH 2차1+EDI 만 279→280) ② 검산 틀린 리스트 전용 번호는 합본이 «EDI 밖»으로 자르지 않고 남겨 등록 문지기가 «검산 틀림»으로 적는다(앱 리스트 올리기와 한 벌). 13:28 결정 — 어긋남이 있으면 터미널 계획 자리로 다시 앉힘(겹침 없게) · 폰 알림 없음. ← 5.39 검산 틀린 컨번호 문지기(§5.3-B — 리스트·EDI 가 들어올 때 검산 틀린 번호는 세는 컨에서 빼고 voyages/{키}/{모드}/ckBad 에 남겨 홈 카드·항차 화면 «검산 틀림 N대» · 완료 기록 번호는 남김 · 번호 변경 잇기 뒤에 돈다 · utils.ckGate 한 벌) · 선사 리스트 개정 묶음 잇기(§5.3-C — 엠티는 같은 선사·크기·POD 묶음 빈자리에 임의로 · cnChangePairs 한 벌 · SWSR 2613S 17대) · 터미널 자료(카토스 catosPlan.load · 동방 termPlan.load)로 어긋난 EDI 칸만 다시 만듦(termEdiFix · planCn · «터미널 자료로 EDI 고침 N대») — 검수사 2026-12-05 06:11 · 09:38 · 09:49.
+// (앞 판) APP_VERSION = 'TallyOne 5.38-01'   // 5.38-01 선사 컨번호 변경 — 앞 판 리스트·EDI 의 옛 번호와 같은 실번호(서로 하나뿐)·같은 선사·같은 규격으로 새 판 리스트에 새 번호가 오면 «EDI 밖»으로 버리지 않고 새 번호를 남겨 EDI 칸을 새 번호로 잇는다(합본 merge_entry · 자동 등록 autoRegApi · EDI 원문 다시 읽기 ediMapFromRaw 가 utils.cnChangePairs·applyCnChange 한 벌) — OBWH 2810W 선적 CLL 1차·EDI DYSU0061696 → 2차 DSYU0061696 · 검수사 2026-12-04 22:04 «맞는 컨번호를 버렸다는게 문제죠» · 앞 판 5.38
 // (앞 판) APP_VERSION = 'TallyOne 5.38'   // 5.38 콘앱 허가 기기 — 콘앱(3.07)은 cone_allow/{기기} 칸이 있는 기기만 연다(소유자·클로드 기기는 늘). 막힌 폰은 정중한 이용 안내·QR·기기 번호, 소유자 폰으로 QR 을 찍으면 관리앱 맨 위 «이 기기를 허용할까요?»(ConeAllowAsk) · 관리앱 🚪 접속 기록 «🔑 콘앱 허가 기기»에서 기기 번호로 허용·[막기]. 처음 허용 = 11-06~12-04 콘앱을 4일 이상 쓴 21대(20등 4일 동점 포함). 검수사 2026-12-04 «하루만 사용한 기기는 막고 가장많이 사용한 20명에게만» · «제폰 큐알로만» · «정중한 거부 문구로» · 앞 판 5.37-02
 // (앞 판) APP_VERSION = 'TallyOne 5.37-02'   // 5.37-02 수석 상황판(컴 카드·폰 카드)도 작업 중인 배에 «작업 중 검수원 없음» 대신 «검수원 N명»(로그인 현황판 5.36-02 와 같은 crewHeadOf 한 벌 · ChiefDashboard CrewHeadChip · boardWorkingOf) · 호기 칸은 접속하면 «검수원 홍길동», 접속 안 하면 «검수원»(«검수원 없음»·«미등록» 삭제). 검수사 2026-12-04 04:30 «앞과 뒤가 맞지 않는 이유 검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?» · 04:53 «검수원 홍길동 접속한경우 검수원 접속안한 경우» · 앞 판 5.37-01
 // (앞 판) APP_VERSION = 'TallyOne 5.37-01'   // 5.37-01 RZOR 수석 선적 입력의 LOLO = 그라운드(Wgt_id 1 · 3호기 갠트리) — 자리 규칙(D덱 10~15칸)은 R133W 37대로 수석 마감텔리 «LOAD GANTRY CRANE WORK 40' FULL 26 + EMPTY 21 = 47»과 어긋남(R132W 앱 37·수석 45 · R131W 43·53 도 같은 어긋남). 입력 줄의 그라운드 47 = 풀 26 + 엠티 21 정확히 같음(rzorLoad.rzorSeqToPlan · smoke_rzorload537). 검수사 2026-12-04 04:21 «3호기가 작업한게 LOLO입니다» · 04:33 «마감텔리에 보면 검수사가 기록한 자료가 항상 같이 첨부 됩니다».
@@ -77,7 +79,8 @@ export const APP_VERSION = 'TallyOne 5.38-01'   // 5.38-01 선사 컨번호 변�
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.38-01 선사가 컨번호를 바꾸면 새 리스트의 번호로 EDI 칸을 잇습니다.'
+export const APP_NOTE = '5.39 치명적 결점 보완 — 검산이 틀린 컨번호는 세지 않고 «검산 틀림»으로 알립니다. 선사가 컨번호를 바꾸면 터미널 자료대로 플랜을 다시 맞춰 대수가 어긋나지 않습니다.'
+// (앞 판) APP_NOTE = '5.38-01 선사가 컨번호를 바꾸면 새 리스트의 번호로 EDI 칸을 잇습니다.'
 // (앞 판) APP_NOTE = '[수석] 5.38 콘앱은 허가된 기기만 열리고, 허가는 관리앱 접속 기록에서 합니다.'
 // (앞 판) APP_NOTE = '[수석] 5.37-02 수석 상황판도 작업 중인 배에 로그인 화면과 같은 검수원 수를 보입니다.'
 // (앞 판) APP_NOTE = '[수석] 5.37-01 RZOR 선적 LOLO 대수는 수석 입력의 그라운드(3호기)로 셉니다.'
@@ -4513,10 +4516,36 @@ function _chgCn(x) { return String(x == null ? '' : x).replace(/[\s-]/g, '').toU
  *  edi     {번호: EDI 행}
  *  order   {파일 이름: [계열 키, 계열 안 순서(옛 판 0 → 새 판)]} — 합본이 개정 서열로 만든다
  *  inList  새 합본 번호 Set(없으면 extra 열쇠만) */
-export function cnChangePairs({ extra = {}, missing = [], rows = [], edi = {}, order = {}, inList = null } = {}) {
+export function cnChangePairs({ extra = {}, missing = [], rows = [], edi = {}, order = {}, inList = null, plan = null } = {}) {
   const ex = {}; for (const [k, r] of Object.entries(extra || {})) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c)) ex[c] = r || {}; }
   const ms = new Set((missing || []).map(_chgCn).filter((c) => /^[A-Z]{4}\d{7}$/.test(c)));
   if (!Object.keys(ex).length || !ms.size) return [];
+  const _seal = _cnChangeSealPairs(ex, ms, rows, edi, order, inList);
+  //  5.39-01 — 검산 틀린 EDI 번호 ↔ 바른 리스트 번호(두 글자 이내 · 서로 하나뿐) 짝은 판 순서 근거가 없어도 잇는다(_ckTypoPairs 한 벌 — termEdiFix ③ 과 같은 판정).
+  //    클로드3 결함 1 — OBWH «2차1.xls»(DSYU0061696)+«OBWH 2810W.EDI»(DYSU0061696)만 오면 문지기가 DYSU 칸을 빼고 DSYU 는 «EDI 밖»으로 빠져 279/279 가 됐다.
+  //    검수사 06:11 «LIST에 있는 컨이 확실하다면 … 그위치에 실린 컨을 맞는 컨이라 보아야» · 06:36 «한개의 부족분을 실 리스트에서 보충».
+  const ediOfT = {}; for (const [k, r] of Object.entries(edi || {})) ediOfT[_chgCn((r && r.cn) || k)] = r || {};
+  const usedF = new Set(_seal.map((e) => e.from)), usedT = new Set(_seal.map((e) => e.to));
+  const _typo = _ckTypoPairs([...ms].filter((c) => !usedF.has(c) && ediOfT[c]).map((c) => [c, ediOfT[c]]), Object.entries(ex).filter(([c]) => !usedT.has(c)))
+    .map(([from, to]) => ({ from, to, chain: [from, to], seal: '', file: (ex[to] && (ex[to]._source || ex[to]._file)) || '', kind: 'typo', why: '검산 틀림' }));
+  const _base = [..._seal, ..._typo];
+  return [..._base, ..._cnChangeGroupPairs(ex, ms, rows, edi, order, plan, _base)].sort((a, b) => a.from.localeCompare(b.from));
+}
+/** ★ 5.39-01 — 검산 틀린 번호(from 후보 [번호, 행]) ↔ 검산 맞는 번호(to 후보 [번호, 행]) 짝 한 벌. 두 글자 이내 · 크기(규격 첫 글자)·풀/엠티가 알려져 있으면 같음 ·
+ *  서로 하나뿐일 때만 [[from, to]]. 앱 등록(cnChangePairs — 리스트 번호) · 터미널 자료로 EDI 고침(termEdiFix ③ — 계획 번호)이 같이 쓴다. */
+function _ckTypoPairs(froms, tos) {
+  const F = (froms || []).filter(([c]) => isoCheckDigit(c) === false);
+  const T = (tos || []).filter(([c]) => isoCheckDigit(c) === true);
+  if (!F.length || !T.length) return [];
+  const ok = (fr, tr) => { const a = _chgSize(fr), b = _chgSize(tr), x = _grpFe(fr), y = _grpFe(tr); return (!a || !b || a === b) && (!x || !y || x === y); };
+  const cand = new Map();
+  for (const [f, fr] of F) cand.set(f, T.filter(([t, tr]) => _osaDist(f, t) <= 2 && ok(fr, tr)).map(([t]) => t));
+  const nTo = {}; for (const ts of cand.values()) for (const t of ts) nTo[t] = (nTo[t] || 0) + 1;
+  const out = [];
+  for (const [f, ts] of cand) if (ts.length === 1 && nTo[ts[0]] === 1) out.push([f, ts[0]]);
+  return out;
+}
+function _cnChangeSealPairs(ex, ms, rows, edi, order, inList) {
   const ediOf = {}; for (const [k, r] of Object.entries(edi || {})) ediOf[_chgCn((r && r.cn) || k)] = r || {};
   const listNow = inList || new Set(Object.keys(ex));
   const bySeal = new Map();   // 실 → [{ cn, r, file }]
@@ -4570,7 +4599,329 @@ export function cnChangePairs({ extra = {}, missing = [], rows = [], edi = {}, o
   }
   const nFrom = {}, nTo = {};
   for (const e of edges) { nFrom[e.from] = (nFrom[e.from] || 0) + 1; nTo[e.to] = (nTo[e.to] || 0) + 1; }
-  return edges.filter((e) => nFrom[e.from] === 1 && nTo[e.to] === 1).sort((a, b) => a.from.localeCompare(b.from));   // ⑧
+  return edges.filter((e) => nFrom[e.from] === 1 && nTo[e.to] === 1);   // ⑧
+}
+// ─── 5.39: 선사 리스트 개정 · 터미널 계획 — 묶음 잇기(§5.3-C · 보여야 할 모습 8·12) ─────────────────────
+//   검수사 2026-12-05 09:38 «그럼 앱이 할일은 변경된 컨은 버립니다. 그리고 빈자리에 임의로 새로운컨을 넣습니다.(단 기존리스트로 EDI를 제출했을때 이번 문제처럼)
+//     그러면 리스트와 EDI가 맞을것입니다. 엠티일경우죠» · 09:39 «그러면 연태껏도 이수정으로 해결 될것입니다».
+//   실측 SWSR 2613S 선적 — 장금상선 12-03 17:08 «컨테이너번호 일부 변경되어 CLL파일 재송부»(SWSR 2613S (Excel)2.xls) 가 (Excel)1.xls 의 엠티 17대(45피트급 SKR·CNSHA)를
+//     다른 번호로 바꿨는데 뒤에 온 플랜 EDI 는 옛 번호였다. 터미널 계획(카토스 선적 계획 815대)은 새 번호 17대 · 옛 번호 0대, 실제 선적도 새 번호였다.
+//   실번호 짝(_cnChangeSealPairs)이 못 잇는 것만 본다. 짝으로 보는 조건(전부).
+//     ① 옛 번호(from)는 EDI 에 있고 새 합본에 없다(missing) · 새 번호(to)는 새 합본에 있고 EDI 에 없다(extra)
+//     ② 근거 둘 중 하나 — (가) 리스트 개정: 새 번호가 실린 판의 같은 계열 옛 판에 옛 번호가 있고 새 번호는 없다(엠티만 — «엠티일경우죠»)
+//        (나) 터미널 계획(plan — 수집기 catosPlan.load): 계획에 새 번호가 있고 옛 번호는 없다(풀·엠티 — 터미널이 실을 컨으로 잡은 번호가 이긴다)
+//     ③ 같은 묶음 — 풀/엠티 · 크기(규격 첫 글자) · POD 가 같고 선사는 같거나 한쪽이 비었다. 묶음 안에서는 빈자리에 임의로(옛 번호는 EDI 자리 순 · 새 번호는 번호 순) 짝짓는다.
+//        수가 다르면 적은 쪽만큼만 잇고 나머지는 종전대로(새 번호는 «EDI 밖», 옛 번호는 «부족») — 짝 없는 통과화물·캔슬 잔존을 «EDI 밖»으로 빼는 2.25 규칙은 그대로다.
+//   반환 모양은 실번호 짝과 같다({ from, to, chain:[from,to], seal:'', file }) + kind 'group' · why '리스트 개정'|'터미널 계획'.
+function _grpFe(r) { const f = String((r && r.fe) || '').trim().toUpperCase(); return f === 'E' || f === 'M' ? 'E' : (f === 'F' ? 'F' : ''); }
+function _grpPod(r) { return normPortCode((r && (r.pod || r.printpod)) || ''); }
+function _cnChangeGroupPairs(ex, ms, rows, edi, order, plan, used) {
+  const usedF = new Set((used || []).map((e) => e.from)), usedT = new Set((used || []).map((e) => e.to));
+  const ediOf = {}; for (const [k, r] of Object.entries(edi || {})) ediOf[_chgCn((r && r.cn) || k)] = r || {};
+  const P = {}; if (plan && typeof plan === 'object') for (const [k, r] of Object.entries(plan)) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c)) P[c] = r || {}; }
+  const hasPlan = Object.keys(P).length > 0;
+  //  리스트 판 순서 — 번호 → [계열, 그 번호가 나온 판 순서들]
+  //  같은 계열이라도 옛 판이 새 판과 반 넘게 겹칠 때만 «개정»으로 본다(listRevision 과 같은 잣대) — 이름만 같은 다른 선사 리스트((Excel).xls HAS ↔ (Excel)2.xls SKR)를 개정으로 읽지 않게.
+  const seen = new Map(), fset = new Map();
+  for (const r of rows || []) {
+    const c = _chgCn(r && r.cn); if (!/^[A-Z]{4}\d{7}$/.test(c)) continue;
+    const fn = (r && (r._file || r._source)) || '';
+    const og = order[fn]; if (!og) continue;
+    if (!seen.has(c)) seen.set(c, []);
+    seen.get(c).push([og[0], og[1], fn]);
+    if (!fset.has(fn)) fset.set(fn, new Set());
+    fset.get(fn).add(c);
+  }
+  const _ovOk = new Map();
+  const revOf = (fOld, fNew) => {
+    const k = fOld + '\u0001' + fNew; if (_ovOk.has(k)) return _ovOk.get(k);
+    const a = fset.get(fOld) || new Set(), b = fset.get(fNew) || new Set();
+    let n = 0; for (const c of a) if (b.has(c)) n++;
+    const v = n * 2 > Math.min(a.size, b.size); _ovOk.set(k, v); return v;
+  };
+  const tos = [], froms = [];
+  for (const [to, xr] of Object.entries(ex)) {
+    if (usedT.has(to)) continue;
+    const og = order[xr._source || xr._file || ''];
+    const inPlan = hasPlan && !!P[to];
+    //  (가) 리스트 개정 — 새 번호는 같은 계열 옛 판에 없어야 한다
+    const toFile = xr._source || xr._file || '';
+    const revNew = !!og && _grpFe(xr) === 'E' && !(seen.get(to) || []).some((g) => g[0] === og[0] && g[1] < og[1] && revOf(g[2], toFile));
+    if (!inPlan && !revNew) continue;
+    tos.push({ cn: to, r: xr, og, inPlan, revNew, toFile });
+  }
+  for (const from of ms) {
+    if (usedF.has(from) || !ediOf[from]) continue;
+    if (hasPlan && P[from]) continue;   // 터미널 계획에 옛 번호가 있으면 버린 컨이 아니다
+    froms.push({ cn: from, e: ediOf[from] });
+  }
+  if (!tos.length || !froms.length) return [];
+  const sameOp = (a, b) => { const x = normalizeCarrierCode(a), y = normalizeCarrierCode(b); return !x || !y || x === y; };
+  const keyOf = (fe, iso, pod) => `${fe}|${iso ? String(iso).replace(/\s/g, '')[0] : ''}|${pod}`;
+  const slotOrd = (e) => [String(e.bay || '').padStart(3, '0'), String(e.row || '').padStart(2, '0'), String(e.tier || '').padStart(2, '0')].join('');
+  froms.sort((a, b) => slotOrd(a.e).localeCompare(slotOrd(b.e)) || a.cn.localeCompare(b.cn));
+  tos.sort((a, b) => a.cn.localeCompare(b.cn));
+  const out = [], takenT = new Set();
+  for (const f of froms) {
+    const fe = _grpFe(f.e), fk = keyOf(fe, _chgIso(f.e), _grpPod(f.e));
+    if (!fe || fk.split('|')[1] === '' || !fk.split('|')[2]) continue;   // 풀/엠티·크기·POD 를 모르면 잇지 않는다
+    for (const t of tos) {
+      if (takenT.has(t.cn)) continue;
+      const pr = t.inPlan ? P[t.cn] : null;
+      const tfe = _grpFe(t.r) || _grpFe(pr), tiso = _chgIso(t.r) || _chgIso(pr), tpod = _grpPod(t.r) || _grpPod(pr);
+      if (keyOf(tfe, tiso, tpod) !== fk) continue;
+      if (!sameOp(t.r.op || (pr && pr.op), f.e.op)) continue;
+      //  (가) 만으로 잇는 짝은 옛 번호가 같은 계열 옛 판에 있어야 한다(«기존리스트로 EDI를 제출했을때»)
+      const revOk = t.revNew && (seen.get(f.cn) || []).some((g) => g[0] === t.og[0] && g[1] < t.og[1] && revOf(g[2], t.toFile));
+      if (!t.inPlan && !revOk) continue;
+      takenT.add(t.cn);
+      out.push({ from: f.cn, to: t.cn, chain: [f.cn, t.cn], seal: '', file: t.r._source || t.r._file || '', kind: 'group', why: t.inPlan ? '터미널 계획' : '리스트 개정' });
+      break;
+    }
+  }
+  return out;
+}
+
+/** ★ 5.39 — 터미널 선적 계획(실을 컨 번호) 한 벌 — PCTC 카토스 계획(수집기 2.55 catosPlan.load) 또는 동방 적하목록(수집기 2.58 termPlan.load).
+ *  둘 다 없으면 null. 묶음 잇기(cnChangePairs plan)가 쓴다 — 터미널·리스트가 같은 번호이고 EDI 만 다르면 터미널·리스트 번호가 실을 컨이다(보여야 할 모습 12). */
+export function termPlanLoadOf(voyage) {
+  const a = voyage && voyage.catosPlan && voyage.catosPlan.load;
+  if (a && typeof a === 'object' && Object.keys(a).length) return a;
+  const b = voyage && voyage.termPlan && voyage.termPlan.load;
+  if (b && typeof b === 'object' && Object.keys(b).length) return b;
+  return null;
+}
+
+// ─── 5.39: 터미널 자료로 EDI 고침(§5.3-C 마지막 줄 · 보여야 할 모습 12) ─────────────────────────
+//   검수사 2026-12-05 09:49 «다음부터 이런일이 발생되면 두터미널 자료로 EDI를 다시 생성합니다.»
+//   리스트·EDI 가 어긋나고(번호 변경·검산 틀림) 터미널 선적 계획(termPlanLoadOf — PCTC 카토스 · PNCT 동방 적하목록)이 있으면 어긋난 칸만 터미널 번호·자리로 다시 만든다.
+//   EDI 전체를 덮지 않는다 · 완료 기록·실제 자리(completed·actualPos)는 이 함수가 만지지 않는다(EDI 칸만 돌려준다).
+//   고치는 칸 셋(전부 이 모드 평택분 · 계획에 옛 번호가 없을 때만).
+//     ① 번호 변경으로 이어진 칸(prevCn — 합본 PrevCn·cnChangePairs) — 새 번호가 계획에 자리를 갖고 있으면 그 자리로 옮긴다
+//     ② 리스트·터미널이 같은 번호이고 EDI 만 다르다 — cnChangePairs(plan) 묶음 짝(풀/엠티·크기·POD·선사 같은 묶음, 서로 하나씩)
+//     ③ EDI 번호의 검산이 틀렸고 계획에 그 번호가 없으며, 계획에만 있는 번호 가운데 같은 크기·풀/엠티로 두 글자 이내인 것이 딱 하나(OBWH 2810W DYSU0061696 ↔ 동방 DSYU0061696)
+//   자리 — 번호를 고친 일이 있으면(어긋남이 났으면) 계획 자리(to · BBRRTT)가 있는 이 모드 컨 전부를 터미널 자리로 다시 앉힌다(13:28 정본대로 — 빈 칸 제한 폐지).
+//   고친 칸에는 planCn(원래 EDI 번호) · prevCn · termFix(근거)를 남긴다. 반환 { map, fixes:[{ from, to, why, moved }] } — 고칠 것이 없으면 map 그대로.
+function _planPos(to) {
+  const t = String(to || '').replace(/\D/g, '');
+  if (t.length !== 6 && t.length !== 7) return null;
+  const b = t.slice(0, t.length - 4), r = t.slice(-4, -2), tr = t.slice(-2);
+  return { bay: String(Number(b)), row: r, tier: tr };
+}
+export function termEdiFix(edi, { plan = null, records = null, mode = 'loading', completed = null } = {}) {
+  const P = {}; if (plan && typeof plan === 'object') for (const [k, r] of Object.entries(plan)) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c)) P[c] = r || {}; }
+  if (!edi || !Object.keys(P).length) return { map: edi, fixes: [] };
+  const ptkKeys = Object.keys(edi).filter((k) => !k.startsWith('__') && edi[k] && (edi[k]._mode ? edi[k]._mode === mode : true));
+  const fixes = [];   // { from, to, why }
+  //  ① 이미 이어진 칸
+  for (const k of ptkKeys) { const r = edi[k]; if (r && r.prevCn && P[k] && !P[_chgCn(String(r.prevCn).split(/[,\s>]+/)[0])]) fixes.push({ from: _chgCn(String(r.prevCn).split(/[,\s>]+/).pop()), to: k, why: '번호 변경', linked: true }); }
+  //  ② 리스트·터미널 같은 번호 · EDI 만 다름
+  const recs = records || {};
+  const ediSet = new Set(Object.keys(edi).map(_chgCn));
+  const extra = {}; for (const [k, r] of Object.entries(recs)) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c) && !ediSet.has(c) && P[c]) extra[c] = { ...(r || {}), _source: (r && r._source) || '__list' }; }
+  const missing = ptkKeys.filter((k) => !recs[k] && !P[k]);
+  if (Object.keys(extra).length && missing.length) {
+    const ediM = {}; for (const k of missing) ediM[k] = edi[k];
+    for (const e of cnChangePairs({ extra, missing, rows: [], edi: ediM, order: {}, plan: P })) fixes.push({ from: e.from, to: e.to, why: '리스트·터미널' });
+  }
+  //  ③ 검산 틀린 EDI 번호 ↔ 계획에만 있는 번호(두 글자 이내 · 서로 하나뿐 — _ckTypoPairs 한 벌)
+  const takenTo = new Set(fixes.map((f) => f.to)), takenFrom = new Set(fixes.map((f) => f.from));
+  for (const [f, t] of _ckTypoPairs(ptkKeys.filter((k) => !takenFrom.has(k) && !P[k]).map((k) => [k, edi[k]]),
+    Object.keys(P).filter((c) => !ediSet.has(c) && !takenTo.has(c)).map((c) => [c, P[c]]))) fixes.push({ from: f, to: t, why: '검산 틀림' });
+  //  ★ 5.39-01 — 캔슬 의심(검수사 2026-12-05 17:53 «제안대로 하세요. 대신 다른곳에 영향을 주는지는 확인하세요»): 터미널 계획에도 최신 리스트에도 없는 옛 EDI 번호(이 모드 평택분)는
+  //    대수에서 빼고 따로 돌려준다(cancelSusp — 앱 «계획·리스트에 없음(캔슬 의심) N대»). 완료 기록이 있는 번호는 빼지 않는다.
+  //    계획을 믿을 때만 — 리스트가 있고, 이 모드 EDI 평택 번호의 80% 이상이 계획에 있을 때(계획이 아직 덜 들어온 회차에 무더기로 빼지 않게).
+  const done = completed || {};
+  const fixedFrom = new Set(fixes.map((f) => f.from));
+  const recN = Object.keys(recs).length;
+  const inPlanN = ptkKeys.filter((k) => P[k]).length;
+  const cancelSusp = (recN && ptkKeys.length && inPlanN >= 0.8 * ptkKeys.length)
+    ? ptkKeys.filter((k) => !P[k] && !recs[k] && !done[k] && !fixedFrom.has(k)).sort() : [];
+  if (!fixes.length && !cancelSusp.length) return { map: edi, fixes: [], moved: 0, clash: [], cancelSusp: [] };
+  //  번호 — 고친 칸은 터미널 번호로(원래 EDI 번호는 planCn)
+  const m = { ...edi };
+  const cancelRows = {};
+  for (const k of cancelSusp) { cancelRows[k] = m[k]; delete m[k]; }
+  const out = [];
+  for (const f of fixes) {
+    const fromKey = f.linked ? f.to : f.from;
+    const r = m[fromKey]; if (!r) continue;
+    const v = { ...r, cn: f.to, planCn: f.from, termFix: f.why, _slotKey: f.to };
+    if (!f.linked) v.prevCn = f.from;
+    if (r.l4 != null) v.l4 = f.to.slice(-4);
+    delete m[fromKey]; m[f.to] = v;
+    out.push({ from: f.from, to: f.to, why: f.why, moved: false });
+  }
+  //  ★ 자리 — 검수사 2026-12-05 13:28 «정본대로 고치시고» (§5.3-C «두 터미널 자료로 EDI를 다시 생성»). 터미널 계획에 자리(to)가 있으면
+  //    계획에 든 이 모드 평택분 컨을 전부 터미널 자리로 다시 앉힌다(그 자리에 있던 옛 EDI 컨도 계획대로 옮겨 겹침이 없게). 동방 계획은 자리가 없어 번호만.
+  //    계획에 없는 칸(통과화물 등)은 그대로 두고, 터미널 자리와 겹치면 planPosClash 로 표시한다(지어내지 않는다). 완료 기록·실제 자리(actual)는 만지지 않는다.
+  let moved = 0;
+  if (fixes.length || cancelSusp.length) for (const [k, r] of Object.entries(m)) {
+    if (!r || k.startsWith('__') || (r._mode && r._mode !== mode)) continue;
+    const pp = _planPos(P[k] && P[k].to);
+    if (!pp) continue;
+    const same = Number(r.bay) === Number(pp.bay) && String(r.row) === pp.row && String(r.tier) === pp.tier;
+    if (same) continue;
+    m[k] = { ...r, bay: pp.bay, row: pp.row, tier: pp.tier, planPosFrom: [r.bay, r.row, r.tier].join('-') };
+    moved++;
+    const o = out.find((x) => x.to === k); if (o) o.moved = true;
+  }
+  const cell = new Map();
+  for (const [k, r] of Object.entries(m)) { if (!r || !r.bay || k.startsWith('__')) continue; const ck = `${Number(r.bay)}|${r.row}|${r.tier}`; (cell.get(ck) || cell.set(ck, []).get(ck)).push(k); }
+  const clash = [];
+  for (const [ck, ks] of cell) if (ks.length > 1) {
+    clash.push({ cell: ck, cns: ks.slice().sort() });
+    for (const k of ks) if (!(P[k] && _planPos(P[k].to))) m[k] = { ...m[k], planPosClash: true };
+  }
+  return { map: m, fixes: out, moved, clash, cancelSusp: cancelSusp.map((k) => ({ cn: k, pos: [cancelRows[k].bay, cancelRows[k].row, cancelRows[k].tier].join('-') })) };
+}
+/** 화면용 — 항차의 EDI 칸 가운데 터미널 자료로 고친 칸 { n, rows:[{cn, from, why}] } 또는 null. */
+export function termFixOf(voyage, mode) {
+  const e = voyage && voyage[mode] && voyage[mode].ediContainers;
+  if (!e || typeof e !== 'object') return null;
+  const rows = Object.entries(e).filter(([, r]) => r && r.termFix).map(([k, r]) => ({ cn: k, from: String(r.planCn || ''), why: String(r.termFix) })).sort((a, b) => a.cn.localeCompare(b.cn));
+  const moved = Object.values(e).filter((r) => r && r.planPosFrom).length;   // 13:28 — 터미널 자리로 다시 앉힌 칸
+  return rows.length ? { n: rows.length, rows, moved } : null;
+}
+
+// ─── 5.39: 검산 틀린 컨번호 문지기(§5.3-B · 보여야 할 모습 1~5) ─────────────────────────────
+//   검수사 2026-12-05 06:11 «리스트나 EDI가 들어올 때 검산이 틀린 번호는 세는 컨으로 받지 않고, 바로 «검산 틀림» 표시와 함께 수석과 검수사에게 알리는 문입니다».
+//     06:28 «틀린컨이 선적이나 양하가 되었다면 MGN MFN 건으로 기록을 다 했고 세관 신고도 마쳤습니다 … 지금 처럼 가상번호 문제가 아닙니다».
+//     06:36 «앱은 EDI 279개의 리스트를 갖게 될것이고 한개의 부족분을 실 리스트에서 보충될것입니다 리스트 병합이 이뤄지니까요».
+//   실측 OBWH 2810W 선적 — CLL 1차·EDI 의 DYSU0061696(검산 3 · 끝자리 6, 이 배에 DYSU 컨 없음)을 앱이 실을 1대로 세어 280대가 실렸는데도 279.
+//   판정 — 형식(영문 4 · 숫자 7)은 맞는데 ISO 6346 검산이 틀린 번호(isoCheckDigit === false). 형식 밖(가상 자리 __SLOT_ 등)·검산 맞음은 아무것도 안 바꾼다.
+//   빼지 않는 것 — keep(완료 기록이 있는 번호 — 현장이 그 번호로 끝냈다). 번호 변경 잇기(applyCnChange)는 이 문보다 먼저 돈다(부르는 쪽 순서).
+//   끝자리를 고친 번호(isoFixLastDigit)는 정답처럼 보이지 않는다 — 뺀 번호만 남긴다.
+//   두 입구 — 수집기 자동등록(autoRegApi.buildAutoPayload) · 앱 올리기(VoyagePage 리스트·EDI). 화면은 ckBadOf 한 벌.
+export function ckBadCns(map, keep = null) {
+  const out = [];
+  for (const [k, r] of Object.entries(map || {})) {
+    if (String(k).startsWith('__')) continue;
+    const cn = _chgCn((r && typeof r === 'object' && r.cn) || k);
+    if (isoCheckDigit(cn) !== false) continue;
+    if (keep && (keep.has(k) || keep.has(cn))) continue;
+    out.push(k);
+  }
+  return out.sort();
+}
+/** 지도에서 검산 틀린 번호를 뺀 새 지도와 뺀 번호를 돌려준다. { map, dropped:[열쇠] } — 뺄 것이 없으면 map 은 그대로. */
+export function ckGate(map, keep = null) {
+  const dropped = ckBadCns(map, keep);
+  if (!dropped.length) return { map, dropped };
+  const m = { ...map }; for (const k of dropped) delete m[k];
+  return { map: m, dropped };
+}
+/** 두 지도(EDI·리스트)의 뺀 번호를 항차 기록 한 벌로 — { 번호: { src: 'EDI'|'리스트'|'EDI·리스트', file, at } }. */
+export function ckBadRecord(ediDropped, recDropped, { ediFile = '', listFile = {}, at = 0 } = {}) {
+  const out = {};
+  const put = (cn, src, file) => {
+    const c = _chgCn(cn); if (!c) return;
+    const p = out[c];
+    if (!p) { out[c] = { src, file: String(file || ''), at: at || Date.now() }; return; }
+    if (p.src !== src) p.src = 'EDI·리스트';
+    if (file && !String(p.file).includes(file)) p.file = p.file ? `${p.file} · ${file}` : String(file);
+  };
+  for (const c of ediDropped || []) put(c, 'EDI', ediFile);
+  for (const c of recDropped || []) put(c, '리스트', (listFile && listFile[c]) || '');
+  return out;
+}
+/** ★ 5.39 — 앱 EDI 올리기·자료 재처리 입구 한 벌(수집기 buildAutoPayload 와 같은 순서) — ① 번호 변경 잇기(리스트 prevCn · applyCnChange)
+ *  ② 터미널 자료로 EDI 고침(termEdiFix) ③ 검산 틀린 번호 문지기(ckGate — 완료 기록·이 모드 평택분 밖 칸은 빼지 않음).
+ *  반환 { map, ckBad:{번호:{src,file,at}}, termFixes, linked:[[옛,새]] } */
+export function ediGateForSave(allCns, { records = null, completed = null, plan = null, mode = 'loading', file = '' } = {}) {
+  let m = allCns || {};
+  const chg = cnChangeOf(records || {});
+  const before = new Set(Object.keys(m));
+  m = applyCnChange(m, chg);
+  const linked = Object.entries(chg).filter(([o, n]) => before.has(o) && m[n]);
+  //  5.39-01 — 리스트에 prevCn 이 없어도 검산 틀린 EDI 번호 ↔ 바른 리스트 번호 짝이면 리스트 번호가 그 칸을 잇는다(cnChangePairs 한 벌 — 수집기 합본과 같은 답)
+  {
+    const R = records || {};
+    const extra = {}; for (const [k, r] of Object.entries(R)) { const c = _chgCn((r && r.cn) || k); if (/^[A-Z]{4}\d{7}$/.test(c) && !m[c]) extra[c] = { ...(r || {}), _source: (r && r._source) || '__saved' }; }
+    const missing = Object.keys(m).filter((k) => !k.startsWith('__') && m[k] && (!m[k]._mode || m[k]._mode === mode) && !R[k]);
+    if (Object.keys(extra).length && missing.length) {
+      const tp = cnChangePairs({ extra, missing, rows: [], edi: Object.fromEntries(missing.map((k) => [k, m[k]])), order: {}, plan }).filter((p) => p.kind === 'typo');
+      if (tp.length) { m = applyCnChange(m, Object.fromEntries(tp.map((p) => [p.from, p.to]))); for (const p of tp) linked.push([p.from, p.to]); }
+    }
+  }
+  let termFixes = [], cancelSusp = [];
+  if (plan) { const tf = termEdiFix(m, { plan, records, mode, completed }); m = tf.map; termFixes = tf.fixes; cancelSusp = tf.cancelSusp || []; }
+  const keep = new Set(Object.keys(completed || {}));
+  for (const [k, c] of Object.entries(m)) if (c && c._mode && c._mode !== mode) keep.add(k);
+  const g = ckGate(m, keep);
+  return { map: g.map, ckBad: ckBadRecord(g.dropped, [], { ediFile: file, at: Date.now() }), termFixes, linked, cancelSusp: cancelSuspRecord(cancelSusp) };
+}
+/** ★ 5.39 — 앱 리스트 올리기 입구 한 벌 — ① 선사 리스트 개정·터미널 계획 묶음 잇기(cnChangePairs — 저장된 리스트 = 옛 판 · 올린 리스트 = 새 판)
+ *  ② 이어진 EDI 칸을 새 번호로(applyCnChange) + 터미널 자료로 EDI 고침(termEdiFix) ③ 검산 틀린 번호 문지기(완료 기록은 빼지 않음).
+ *  반환 { map, ediAfter(EDI 를 고쳐야 하면 새 지도 · 아니면 null), pairs, ckBad, termFixes } */
+export function listGateForSave(cnMap, { savedRecords = null, edi = null, completed = null, plan = null, mode = 'loading', uploaded = null } = {}) {
+  let map = { ...(cnMap || {}) };
+  const saved = savedRecords || {}, E = edi || {}, done = completed || {};
+  const up = uploaded instanceof Set ? uploaded : new Set(Object.keys(map));   // 이번에 올린 파일에 든 번호
+  const ediReal = Object.keys(E).filter((k) => !k.startsWith('__') && /^[A-Z]{4}\d{7}$/.test(k) && E[k] && (!E[k]._mode || E[k]._mode === mode) && !E[k]._virtualFromList);
+  let pairs = [], ediAfter = null, termFixes = [], cancelSusp = [];
+  if (ediReal.length) {
+    //  리스트 판 순서 — 수집기 합본(merge_entry)과 같은 한 벌: 파일 이름 계열(listBaseKey) · 개정 서열(newerListRev). 저장된 행은 그 행의 출처 파일(_source), 올린 행은 올린 파일.
+    //  같은 이름 계열이고 올린 판이 더 새 판일 때만 «리스트 개정» 근거가 된다(다른 선사 리스트를 따로 올린 것은 계열이 달라 잇지 않는다).
+    const fileOfS = (k) => String((saved[k] && saved[k]._source) || '__saved');
+    const fileOfU = (k) => String((map[k] && map[k]._source) || '__upload');
+    const extra = {}; for (const k of up) if (map[k] && !E[k] && /^[A-Z]{4}\d{7}$/.test(k)) extra[k] = { ...map[k], _source: fileOfU(k) };
+    const missing = ediReal.filter((k) => !up.has(k));   // 올린 판에 없는 EDI 번호
+    const rows = [
+      ...Object.keys(saved).filter((k) => !up.has(k) || fileOfS(k) !== fileOfU(k)).map((k) => ({ ...(saved[k] || {}), cn: (saved[k] && saved[k].cn) || k, _file: fileOfS(k) })),
+      ...[...up].filter((k) => map[k]).map((k) => ({ ...map[k], cn: map[k].cn || k, _file: fileOfU(k) })),
+    ];
+    const upFiles = new Set([...up].filter((k) => map[k]).map(fileOfU));
+    const fl = [...new Set(rows.map((r) => r._file))].map((n) => ({ name: n, mtime: upFiles.has(n) ? 2 : 1 }));
+    const order = {}, grp = {};
+    fl.forEach((f) => { const g = f.name.startsWith('__') ? f.name : _lrBaseKey(f.name); (grp[g] = grp[g] || []).push(f); });
+    for (const [g, fs] of Object.entries(grp)) fs.slice().sort((a, b) => (_lrNewer(a, b) ? 1 : -1)).forEach((f, i2) => { order[f.name] = [g, i2]; });
+    //  수집기 합본(«{항차}LOADLIST.xlsx»)이나 출처 없는 저장 행은 개별 판 이름이 없다 — 올린 리스트가 저장된 리스트와 반 넘게 겹치면(listRevision 과 같은 잣대)
+    //  그 저장 행을 올린 판 계열의 «가장 옛 판» 으로 본다. 다른 선사 리스트를 따로 올린 것(겹침 반 이하)은 잇지 않는다.
+    const upKeys = [...up].filter((k) => map[k]);
+    const ovN = upKeys.filter((k) => saved[k]).length;
+    if (upKeys.length && ovN * 2 > upKeys.length) {
+      const cnt = {}; upKeys.forEach((k) => { const f = fileOfU(k); cnt[f] = (cnt[f] || 0) + 1; });
+      const mainUp = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      for (const f of fl) if (!upFiles.has(f.name) && (f.name === '__saved' || /LOADLIST\.xlsx$/i.test(f.name))) order[f.name] = [order[mainUp][0], -1];
+    }
+    pairs = cnChangePairs({ extra, missing, rows, edi: Object.fromEntries(ediReal.map((k) => [k, E[k]])), order, inList: new Set(Object.keys(map)), plan });
+    for (const p of pairs) {
+      map[p.to] = { ...map[p.to], prevCn: p.chain.filter((c) => c !== p.to).join(','), ...(p.why ? { prevCnWhy: p.why } : {}) };
+      if (map[p.from] && !done[p.from]) delete map[p.from];   // 변경된 컨은 버린다(완료 기록이 있으면 남긴다)
+    }
+    let e2 = pairs.length ? applyCnChange(E, Object.fromEntries(pairs.map((p) => [p.from, p.to]))) : E;
+    if (plan) { const tf = termEdiFix(e2, { plan, records: map, mode, completed: done }); e2 = tf.map; termFixes = tf.fixes; cancelSusp = tf.cancelSusp || []; }
+    if (e2 !== E) ediAfter = e2;
+  }
+  const files = {}; for (const k of ckBadCns(map, new Set(Object.keys(done)))) files[k] = (map[k] && (map[k]._source || map[k].sl_src)) || '';
+  const g = ckGate(map, new Set(Object.keys(done)));
+  return { map: g.map, ediAfter, pairs, termFixes, ckBad: ckBadRecord([], g.dropped, { listFile: files, at: Date.now() }), cancelSusp: cancelSuspRecord(cancelSusp) };
+}
+/** ★ 5.39-01 — 캔슬 의심(termEdiFix cancelSusp [{cn,pos}]) → 항차 기록 { 번호: { pos, at } }. */
+export function cancelSuspRecord(list, at = 0) {
+  const o = {}; for (const x of list || []) if (x && x.cn) o[x.cn] = { pos: String(x.pos || ''), at: at || Date.now() };
+  return o;
+}
+/** 화면용 — voyages/{키}/{모드}/cancelSusp 를 읽어 { n, cns, rows } 또는 null. 그 뒤 완료 기록이 생긴 번호는 뺀다. */
+export function cancelSuspOf(voyage, mode) {
+  const sec = voyage && voyage[mode];
+  const c = sec && sec.cancelSusp;
+  if (!c || typeof c !== 'object') return null;
+  const done = sec.completed || {};
+  const rows = Object.entries(c).filter(([cn]) => /^[A-Z]{4}\d{7}$/.test(cn) && !done[cn]).map(([cn, v]) => ({ cn, pos: String((v && v.pos) || '') })).sort((a, b) => a.cn.localeCompare(b.cn));
+  return rows.length ? { n: rows.length, cns: rows.map((r) => r.cn), rows } : null;
+}
+/** 화면용 — voyages/{키}/{모드}/ckBad 를 읽어 { n, cns:[…], rows:[{cn,src,file,at}] } 또는 null. 지금 완료 기록이 있는 번호는 뺀다(그 번호로 끝냈다). */
+export function ckBadOf(voyage, mode) {
+  const sec = voyage && voyage[mode];
+  const b = sec && sec.ckBad;
+  if (!b || typeof b !== 'object') return null;
+  const done = (sec && sec.completed) || {};
+  const rows = Object.entries(b).filter(([cn]) => /^[A-Z]{4}\d{7}$/.test(cn) && !done[cn])
+    .map(([cn, v]) => ({ cn, src: String((v && v.src) || ''), file: String((v && v.file) || ''), at: Number(v && v.at) || 0 }))
+    .sort((a, b2) => a.cn.localeCompare(b2.cn));
+  return rows.length ? { n: rows.length, cns: rows.map((r) => r.cn), rows } : null;
 }
 /** 행의 prevCn(옛 번호 — 쉼표로 여럿)으로 {옛: 새}. 여러 지도(EDI 칸·리스트)를 받는다 — 열쇠가 새 번호다. */
 export function cnChangeOf(...maps) {
@@ -12227,6 +12578,25 @@ const _CNTR_DESC_RE = /CONTAINER|CONT'R|CNTR|空箱|空柜|集装箱|\bSOC\b/i; 
 export function isMadeContainerUnit(cn, rec) {
   if (!isMadeUnitCn(cn)) return false;
   return _CNTR_DESC_RE.test(String((rec && (rec.desc || rec.cargoDesc)) || ''));
+}
+//  ★ 5.39 — 제작컨만 남았을 때(보여야 할 모습 13). 검수사 2026-12-05 10:52 «문제는 동방자료에 없다는것이고 어느 기록에도 남지 않는것이고 수기 기록에만 남는것이네요» · 10:55 «네».
+//    제작컨(SAWTBP… «空箱 / 1GT OF CONTAINER» — isMadeContainerUnit)은 동방·카토스 어느 터미널 자료에도 완료가 오지 않는다(실측 RZOR R134E 양하 SAWTBP004 140/141 · R131E SAWTBP008).
+//    그 모드의 남은 컨(progressOf)이 전부 제작컨일 때만 { n, cns, lastAt(그 모드 마지막 완료 시각) } — 아니면 null. 앱이 스스로 완료로 적지 않는다(부수석 이상이 한 번 눌러 적는다 — firebase.fbMarkMadeDone).
+export function madeOnlyLeftOf(voyage, mode) {
+  const sec = voyage && voyage[mode];
+  if (!sec || typeof sec !== 'object') return null;
+  const recs = sec.records || {}, done = sec.completed || {};
+  const descOf = {};
+  for (const [k, r] of Object.entries(recs)) if (r && typeof r === 'object') descOf[String(r.cn || k).toUpperCase()] = r;
+  for (const r of Object.values(sec.ediContainers || {})) if (r && r.cn && (!r._mode || r._mode === mode)) { const c = String(r.cn).toUpperCase(); if (!descOf[c]) descOf[c] = r; }
+  const made = Object.keys(descOf).filter((c) => !done[c] && isMadeContainerUnit(c, descOf[c])).sort();
+  if (!made.length) return null;
+  let rest = null;
+  try { const p = progressOf(sec, mode); rest = p && p.ptk ? (Number(p.ptk.total) || 0) - (Number(p.ptk.done) || 0) : null; } catch (e) { console.warn('[5.39] 제작컨 남음 판정 — 진행 숫자를 못 셈', e); return null; }
+  if (rest == null || rest !== made.length) return null;
+  let lastAt = 0; for (const v of Object.values(done)) { const t = Number(v && typeof v === 'object' ? v.at : v) || 0; if (t > lastAt) lastAt = t; }
+  if (!lastAt) return null;
+  return { n: made.length, cns: made, lastAt };
 }
 export function isBulkCargoUnit(cn, rec) {
   if (!isMadeUnitCn(cn)) return false;

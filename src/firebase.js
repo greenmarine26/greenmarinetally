@@ -661,6 +661,37 @@ export async function fbSaveEdiContainers(voyageKey, mode, containersObj) {
   await _touchDataAt(voyageKey, mode);
 }
 
+// ★ 5.39: 검산 틀린 번호 기록(§5.3-B) — 앱 올리기(리스트·EDI·자료 재처리)가 세는 컨에서 뺀 번호를 voyages/{키}/{모드}/ckBad/{번호} 에 더한다(있던 줄은 그대로).
+//   수집기 자동등록은 등록마다 노드 전체를 다시 쓴다(MailPilot 2.58 autoreg). 화면은 utils.ckBadOf 한 벌(홈 카드·항차 화면 띠).
+//   조용히 넘기지 않는다 — 실패는 던져 호출부가 상태 글로 말한다.
+async function _mergeVoyageMark(voyageKey, mode, node, add, what) {
+  if (!add || !Object.keys(add).length) return 0;
+  assertCanWork(what);
+  const patch = {}; for (const [cn, v] of Object.entries(add)) if (/^[A-Z]{4}\d{7}$/.test(cn)) patch[cn] = v;
+  if (!Object.keys(patch).length) return 0;
+  await update(ref(db, `voyages/${voyageKey}/${mode}/${node}`), patch);
+  return Object.keys(patch).length;
+}
+export async function fbMergeCkBad(voyageKey, mode, add) { return _mergeVoyageMark(voyageKey, mode, 'ckBad', add, '검산 틀림 기록'); }
+//  ★ 5.39-01: 캔슬 의심(터미널 계획·최신 리스트에 없는 옛 EDI 번호 — 대수에서 뺌) — voyages/{키}/{모드}/cancelSusp. 화면은 utils.cancelSuspOf.
+export async function fbMergeCancelSusp(voyageKey, mode, add) { return _mergeVoyageMark(voyageKey, mode, 'cancelSusp', add, '캔슬 의심 기록'); }
+
+// ★ 5.39: 제작컨 수기 확인 — 그 모드에서 제작컨만 남았을 때(utils.madeOnlyLeftOf) 부수석 이상이 한 번 눌러 완료로 적는다(앱이 스스로 적지 않는다).
+//   기록 { at: 그 모드 마지막 완료 시각, by: 누른 사람, src: 'tally', note: '수기 확인' } · 이미 완료가 있는 번호는 건드리지 않는다. 쓰고 되읽어 닿았는지 본다.
+export async function fbMarkMadeDone(voyageKey, mode, cns, at, by) {
+  assertCanWork('제작컨 수기 확인');
+  const path = `voyages/${voyageKey}/${mode}/completed`;
+  const cur = (await get(ref(db, path))).val() || {};
+  const patch = {};
+  for (const c of cns || []) if (c && !cur[c]) patch[c] = { at: Number(at) || Date.now(), by: String(by || ''), src: 'tally', note: '수기 확인' };
+  if (!Object.keys(patch).length) return 0;
+  await update(ref(db, path), patch);
+  const back = (await get(ref(db, path))).val() || {};
+  const miss = Object.keys(patch).filter((c) => !back[c]);
+  if (miss.length) throw new Error(`제작컨 완료가 저장되지 않았어요 — ${miss.join(', ')}`);
+  return Object.keys(patch).length;
+}
+
 // M5.11: EDI 원본 텍스트 보관 — 앱 업데이트 후 자료 재업로드 없이 [🔄 자료 재처리] 가능하게
 //   raw: 원본 EDI 텍스트 (압축 안함, 가독성 우선)
 //   meta: { uploadedAt, fileName, parserVersion } 등 메타데이터

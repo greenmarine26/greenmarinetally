@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.38-01';
-const NOTE = '5.38-01 선사가 컨번호를 바꾸면 새 리스트의 번호로 EDI 칸을 잇습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.39';
+const NOTE = '5.39 치명적 결점 보완 — 검산이 틀린 컨번호는 세지 않고 «검산 틀림»으로 알립니다. 선사가 컨번호를 바꾸면 터미널 자료대로 플랜을 다시 맞춰 대수가 어긋나지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

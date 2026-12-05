@@ -32,11 +32,11 @@ global.window = globalThis;
     const sets = { [OLD]: new Set(FX.old), [NEW]: new Set(FX.new) };
     const d1 = M.listRevisionDrops([{ name: OLD, mtime: 1 }, { name: NEW, mtime: 2 }], (x) => sets[x]);
     ok('구판 판정 — 옛 CDL 만 뺀다(겹침 47/47)', d1.size === 1 && d1.has(OLD), JSON.stringify([...d1]));
-    const d2 = M.listRevisionDrops([{ name: 'LIST.xlsx', mtime: 1 }, { name: 'LIST1.xlsx', mtime: 2 }], (x) => (x === 'LIST.xlsx' ? new Set(['AAAU1111111', 'AAAU2222222']) : new Set(['BBBU1111111', 'BBBU2222222'])));
+    const d2 = M.listRevisionDrops([{ name: 'LIST.xlsx', mtime: 1 }, { name: 'LIST1.xlsx', mtime: 2 }], (x) => (x === 'LIST.xlsx' ? new Set(['AAAU1111031', 'AAAU2222092']) : new Set(['BBBU1111081', 'BBBU2222222'])));
     ok('같은 이름이라도 컨이 안 겹치면(다른 선사) 둘 다 쓴다 — SWSP 2606S 규칙', d2.size === 0);
     ok('이름이 다른 리스트는 묶지 않는다', M.listRevisionDrops([{ name: 'TMPZ V-2030E SHA NOLIST.xlsx' }, { name: 'TMPZ V-2030E NGB NOLIST.xlsx' }], () => new Set(['X'])).size === 0);
     // ② 양하 자동 등록(실소스 buildAutoPayload)
-    const SHA = mkList('TMPZ V-2030E SHA NOLIST.xlsx', ['TGHU0000001', 'TGHU0000002', 'TGHU0000003'], 3);
+    const SHA = mkList('TMPZ V-2030E SHA NOLIST.xlsx', ['TGHU0000081', 'TGHU0000142', 'TGHU0000013'], 3);
     const run = async (files) => M.buildAutoPayload(files, { vslCode: 'TMPZ', voy: '2030E', mode: 'discharge' });
     const rOld = await run([mkList(OLD, FX.old, 1), SHA]);
     ok('종전 증상 재현 — 옛 판만이면 53(옛 50 + 3)', Object.keys(rOld.records).length === 53, String(Object.keys(rOld.records).length));
@@ -46,11 +46,11 @@ global.window = globalThis;
     ok('남은 CDL 컨은 전부 새 판 출처', FX.new.every((c) => rBoth.records[c] && rBoth.records[c]._source === NEW));
     const pf = (rBoth.perFile || []).find((p) => p.name === OLD);
     ok('옛 판은 파일별 인식에 «list(구판 제외)» 로 남는다', !!pf && pf.kind === 'list(구판 제외)', JSON.stringify(pf));
-    const rDisj = await run([mkList('CLL X 2030E.xlsx', ['AAAU1111111', 'AAAU2222222'], 1), mkList('CLL X 2030E1.xlsx', ['BBBU1111111', 'BBBU2222222'], 2)]);
+    const rDisj = await run([mkList('CLL X 2030E.xlsx', ['AAAU1111031', 'AAAU2222092'], 1), mkList('CLL X 2030E1.xlsx', ['BBBU1111081', 'BBBU2222222'], 2)]);
     ok('자동 등록도 안 겹치는 같은 이름 리스트는 둘 다(4대)', Object.keys(rDisj.records).length === 4);
     //  3.61-03: 선적 자동 등록에는 새 판 판정을 쓰지 않는다 — RZOR R105W 실측(옛 FIIS 에만 있던 CICU9635360 이 실제로 선적 완료)
-    const rzOld = mkList('RD-Loading List(R105W)_FIIS.xls', ['CICU9635360', 'CICU0000001', 'CICU0000002'], 1, 'KRPTK', 'CNRZH');
-    const rzNew = mkList('RD-Loading List(R105W)_FIIS1.xls', ['SPSU2023195', 'CICU0000001', 'CICU0000002'], 2, 'KRPTK', 'CNRZH');
+    const rzOld = mkList('RD-Loading List(R105W)_FIIS.xls', ['CICU9635360', 'CICU0000141', 'CICU0000012'], 1, 'KRPTK', 'CNRZH');
+    const rzNew = mkList('RD-Loading List(R105W)_FIIS1.xls', ['SPSU2023195', 'CICU0000141', 'CICU0000012'], 2, 'KRPTK', 'CNRZH');
     const rL = await M.buildAutoPayload([rzOld, rzNew], { vslCode: 'RZOR', voy: 'R105W', mode: 'loading' });
     ok('선적 자동 등록은 두 판을 합친다 — CICU9635360 남음(4대)', Object.keys(rL.records).length === 4 && !!rL.records.CICU9635360, String(Object.keys(rL.records)));
     ok('선적 자동 등록 perFile 에 구판 제외 없음', !(rL.perFile || []).some((p) => /구판/.test(String(p.kind))));

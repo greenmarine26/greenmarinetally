@@ -519,6 +519,18 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   else
     echo "✗ 선사 컨번호 변경 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; rm -f "$SMOKE_CHM" "$SMOKE_CHO"; exit 1
   fi
+  # 5.39: 검산 틀린 컨번호 문지기(§5.3-B) — OBWH 2810W 선적 실자료 두 경우(2차 판 오기 전 · 전 자료)와 동방 적하목록으로 수집기 자동등록(buildAutoPayload)·앱 올리기(ediGateForSave·listGateForSave)가 같은 판정(ckGate)을 쓰는지 잰다.
+  #       + 선사 리스트 개정·터미널 계획 묶음 잇기(§5.3-C) — SWSR 2613S 선적 실자료(리스트 세 판·플랜 EDI·카토스 선적 계획 815·마감텔리 EDI).
+  SMOKE_CKM=$(mktemp /dev/shm/hometmp/_ckm_XXXXXX.mjs)
+  SMOKE_CKO=$(mktemp /dev/shm/hometmp/_cko_XXXXXX.cjs)
+  printf 'export * from "%s/src/utils.js";\nexport { buildAutoPayload } from "%s/src/autoRegApi.js";\nimport "%s/merge_entry.js";\n' "$PWD" "$PWD" "$PWD" > "$SMOKE_CKM"
+  if npx esbuild "$SMOKE_CKM" --bundle --platform=node --format=cjs --external:firebase --external:firebase/* --outfile="$SMOKE_CKO" --log-level=error; then
+    node tools/smoke_ckgate.cjs "$SMOKE_CKO" || { echo "✗ 검산 틀린 컨번호 문지기 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1; }
+    node tools/smoke_listrev_swsr.cjs "$SMOKE_CKO" || { echo "✗ 리스트 개정·터미널 계획 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1; }
+    rm -f "$SMOKE_CKM" "$SMOKE_CKO"
+  else
+    echo "✗ 검산 문지기 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1
+  fi
   # 3.39: 선적 칸에서 «칠한 칸=풀 · 테두리만=엠티» 가 실제로 그려지는가 — 같은 번들(ATPR 366대·엠티 361)로 실렌더한다.
   node tools/smoke_feborder.cjs "$SMOKE_HL" || { echo "✗ 풀·엠티 구분 연막검사 실패 — 배포 금지"; exit 1; }
   # 3.36: 카고플랜 해치커버가 세로 한가운데인가 — 세 척(ATPR·MCSC·MAMP)을 실렌더한다. MAMP 만 «데크 전용 베이» 를 갖는다.

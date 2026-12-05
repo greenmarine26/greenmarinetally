@@ -15,6 +15,9 @@ const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'cnchange
 let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fail++; };
 const J = (x) => JSON.stringify(x);
+//  5.39-01 — 검산 틀림 짝(kind 'typo')은 실번호 짝 규칙과 따로 잇는다(OLD 는 검산이 틀린 번호다). 아래 «짝 없음» 시험은 실번호 짝(SEAL)만 본다.
+const SEALP = (x) => (x || []).filter((p) => p.kind !== 'typo');
+const TYPO_NEW = (r) => (r.cnChanges || []).some((p) => p.kind === 'typo' && p.to === 'DSYU0061696');
 const OLD = 'DYSU0061696', NEW = 'DSYU0061696', SEAL = 'BHGJ2025005259', MIDX = 'TEMU1234565';
 
 (async () => {
@@ -79,17 +82,17 @@ const OLD = 'DYSU0061696', NEW = 'DSYU0061696', SEAL = 'BHGJ2025005259', MIDX = 
   const set = (cn, col, v) => (aoa) => { const i = rowOf(aoa, cn), c = aoa[0].indexOf(col); aoa[i][c] = v; };
   let r;
   r = (await merge(set(NEW, 'Seal No.', 'BHGJ2025009999'))).report;
-  ok(!(r.cnChanges || []).length && J(r.extraCns) === J([NEW]), `실번호가 다르면 짝 없음 — 종전대로 EDI 밖 (${J(r.cnChanges)})`);
+  ok(!SEALP(r.cnChanges).length && (J(r.extraCns) === J([NEW]) || TYPO_NEW(r)), `실번호가 다르면 짝 없음 — 종전대로 EDI 밖 (${J(r.cnChanges)})`);
   r = (await merge(set(NEW, 'Operator', 'SNK'))).report;
-  ok(!(r.cnChanges || []).length, '선사가 다르면 짝 없음');
+  ok(!SEALP(r.cnChanges).length, '선사가 다르면 짝 없음');
   r = (await merge(set(NEW, 'Tp/Sz', 'DC20'))).report;
-  ok(!(r.cnChanges || []).length, '규격(20·40)이 다르면 짝 없음');
+  ok(!SEALP(r.cnChanges).length, '규격(20·40)이 다르면 짝 없음');
   r = (await merge((aoa) => { const i = rowOf(aoa, 'SPSU2040525'); aoa[i][aoa[0].indexOf('Seal No.')] = SEAL; })).report;
-  ok(!(r.cnChanges || []).length, '같은 실번호를 셋이 나누면 짝 없음(여러 컨에 같이 쓰는 표시는 근거가 아니다)');
+  ok(!SEALP(r.cnChanges).length, '같은 실번호를 셋이 나누면 짝 없음(여러 컨에 같이 쓰는 표시는 근거가 아니다)');
   r = (await merge((aoa) => { const i = rowOf(aoa, NEW); const add = aoa[i].slice(); add[0] = 'TEMU1234565'; aoa.push(add); })).report;
-  ok(!(r.cnChanges || []).length, '같은 실번호의 새 번호가 둘이면 짝 없음(서로 하나뿐일 때만)');
+  ok(!SEALP(r.cnChanges).length, '같은 실번호의 새 번호가 둘이면 짝 없음(서로 하나뿐일 때만)');
   r = (await merge((aoa) => { set(NEW, 'Seal No.', 'W')(aoa); })).report;
-  ok(!(r.cnChanges || []).length, '실번호 칸이 «W» 같은 표기면 짝 없음');
+  ok(!SEALP(r.cnChanges).length, '실번호 칸이 «W» 같은 표기면 짝 없음');
 
   console.log('⑥ 02b-1 개정 서열 — 차수가 먼저, 같은 차수 안에서 끝 숫자 · 파일 시각이 뒤집혀도 같다');
   const names = ['2810W CLL Data_vgm 1차.xls', '2810W CLL Data_vgm 1차1.xls', '2810W CLL Data_vgm 1차2.xls', '2810W CLL Data_vgm 2차.xls', '2810W CLL Data_vgm 2차1.xls'];
@@ -170,27 +173,27 @@ const OLD = 'DYSU0061696', NEW = 'DSYU0061696', SEAL = 'BHGJ2025005259', MIDX = 
     const ordU = { a1: ['g', 0], a2: ['g', 1], a3: ['g', 2] };
     const one = U.cnChangePairs({ extra: { [NEW]: { cn: NEW, sl: SEAL, _source: 'a3' } }, missing: [OLD], rows: rowsU, edi: { [OLD]: { cn: OLD } }, order: ordU });
     const none = U.cnChangePairs({ extra: { [NEW]: { cn: NEW, sl: SEAL, _source: 'a3' } }, missing: [OLD], rows: rowsU, edi: { [OLD]: { cn: OLD }, [MID]: { cn: MID } }, order: ordU });
-    ok(one.length === 1 && none.length === 0, '가운데 번호가 EDI 에 따로 있는 컨이면 짝 없음');
+    ok(one.length === 1 && SEALP(none).length === 0, '가운데 번호가 EDI 에 따로 있는 컨이면 짝 없음(실번호 짝)');
     const P = (o) => U.cnChangePairs({ extra: { [NEW]: { cn: NEW, sl: SEAL, op: 'YTF', iso: '45G1', _source: 'a3', ...(o.x || {}) } }, missing: [OLD],
       rows: (o.rows || rowsU).map((r) => ({ op: 'YTF', iso: '45G1', ...r })), edi: { [OLD]: { cn: OLD, iso: '4500', ...(o.e || {}) } }, order: o.order || ordU });
     ok(P({}).length === 1, '단위 — 기준 짝 하나');
-    ok(P({ rows: [{ cn: OLD, sl: SEAL, _file: 'a1', op: 'SNK' }, { cn: MID, sl: SEAL, _file: 'a2' }, { cn: NEW, sl: SEAL, _file: 'a3' }] }).length === 0, '단위 — 앞 판 선사가 다르면 짝 없음(EDI 에 선사가 없어도)');
+    ok(SEALP(P({ rows: [{ cn: OLD, sl: SEAL, _file: 'a1', op: 'SNK' }, { cn: MID, sl: SEAL, _file: 'a2' }, { cn: NEW, sl: SEAL, _file: 'a3' }] })).length === 0, '단위 — 앞 판 선사가 다르면 짝 없음(EDI 에 선사가 없어도)');
     ok(P({ e: { iso: '2200' } }).length === 0, '단위 — EDI 옛 칸 크기(20)가 리스트(40)와 다르면 짝 없음');
-    ok(P({ rows: [...rowsU, { cn: 'ABCU1234560', sl: SEAL, _file: 'b1' }], order: { ...ordU, b1: ['h', 0] } }).length === 0, '단위 — 다른 계열 리스트에 같은 실이 다른 컨으로 있으면 짝 없음');
+    ok(SEALP(P({ rows: [...rowsU, { cn: 'ABCU1234560', sl: SEAL, _file: 'b1' }], order: { ...ordU, b1: ['h', 0] } })).length === 0, '단위 — 다른 계열 리스트에 같은 실이 다른 컨으로 있으면 짝 없음');
     ok(P({ rows: [...rowsU, { cn: OLD, sl: SEAL, _file: 'b1' }], order: { ...ordU, b1: ['h', 0] } }).length === 1, '단위 — 다른 계열 리스트가 사슬 안의 번호면 짝 그대로'); }
   const r8c = (await merge(undefined, undefined, setCn(OLD, NEW), [xls(f2, setCn(NEW, OLD))])).report;
-  ok(!(r8c.cnChanges || []).length, `되돌아가는 사슬(1차2 ${NEW} → 2차 ${OLD} → 2차1 ${NEW})은 짝 없음`);
+  ok(!SEALP(r8c.cnChanges).length, `되돌아가는 사슬(1차2 ${NEW} → 2차 ${OLD} → 2차1 ${NEW})은 짝 없음`);
   const r8d = (await merge(undefined, undefined, undefined, [xls(f2, (aoa) => { const i = rowOf(aoa, NEW); const add = aoa[i].slice(); add[0] = MID; aoa.push(add); })])).report;
-  ok(!(r8d.cnChanges || []).length, '같은 판 안에 같은 실 번호가 둘이면 짝 없음(종전대로)');
+  ok(!SEALP(r8d.cnChanges).length, '같은 판 안에 같은 실 번호가 둘이면 짝 없음(종전대로)');
 
   console.log('⑨ 02b-4 규격은 Tp/Sz 전체 — DC43 ↔ RF43 은 다른 컨');
   r = (await merge(set(NEW, 'Tp/Sz', 'RF43'))).report;
-  ok(!(r.cnChanges || []).length && J(r.extraCns) === J([NEW]), `DC43 → RF43 은 짝 없음 (${J(r.cnChanges)})`);
+  ok(!SEALP(r.cnChanges).length && (J(r.extraCns) === J([NEW]) || TYPO_NEW(r)), `DC43 → RF43 은 짝 없음 (${J(r.cnChanges)})`);
 
   console.log('⑩ 02b-5 실번호 길이 — 여섯 자 이상(CHG_SEAL_MIN)');
   ok(U.CHG_SEAL_MIN === 6, `CHG_SEAL_MIN ${U.CHG_SEAL_MIN}`);
   r = (await merge(set(NEW, 'Seal No.', '12345'), undefined, set(OLD, 'Seal No.', '12345'))).report;
-  ok(!(r.cnChanges || []).length, '다섯 자 실(12345)은 근거가 아니다');
+  ok(!SEALP(r.cnChanges).length, '다섯 자 실(12345)은 근거가 아니다');
   r = (await merge(set(NEW, 'Seal No.', '123456'), undefined, set(OLD, 'Seal No.', '123456'))).report;
   ok((r.cnChanges || []).length === 1, '여섯 자 실(123456)은 근거 — 이 사례 BHGJ2025005259(14자)도 통과');
 
@@ -198,7 +201,7 @@ const OLD = 'DYSU0061696', NEW = 'DSYU0061696', SEAL = 'BHGJ2025005259', MIDX = 
   const m0 = await window.GMmerge([xls(FX.files[1]), ediF], { loadPort: 'KRPTK' });
   const wb0 = XLSX.read(Buffer.from(m0.xlsxBase64, 'base64'), { type: 'buffer' });
   const hdr0 = XLSX.utils.sheet_to_json(wb0.Sheets.LOADING_LIST, { header: 1 })[0];
-  ok(!hdr0.includes('PrevCn') && J(m0.report.extraCns) === J([NEW]) && !(m0.report.cnChanges || []).length, '앞 판이 없으면(근거 없음) 짝 없음 · 합본 엑셀에 PrevCn 칸 없음');
+  ok(!SEALP(m0.report.cnChanges).length && TYPO_NEW(m0.report) && J(m0.report.extraCns) === '[]', '앞 판이 없으면 실번호 짝은 없다 — 5.39-01 검산 틀린 EDI 번호면 «검산 틀림» 짝으로 잇는다(클로드3 결함 1)');
   ok(J(U.applyCnChange({ A: 1 }, {})) === J({ A: 1 }) && U.applyCnChange({ [OLD]: { cn: OLD }, [NEW]: { cn: NEW } }, { [OLD]: NEW })[OLD], '새 칸이 이미 있으면 옛 칸을 덮지 않는다');
 
   if (fail) { console.error(`✗ 컨번호 변경 연막 실패 ${fail}건`); process.exit(1); }

@@ -5,7 +5,7 @@
 //   - Firebase 쓰기는 여기서 하지 않는다 — 순수 함수라 시뮬·헬퍼 재사용이 쉽다.
 import { parseBAPLIE, parseAscFile, parseListExcel, isPyeongtaekPort, isOppositeDirRecord, loadSheetJS, cancelListKind, listTypoTwins } from './utils.js';   // 3.50-02: cancelListKind — 캔슬(·추가 혼합) 리스트는 등록 재료가 아니다
 import { APP_VERSION, CONTAINER_WT_MAX_KG } from './utils.js';   // 4.08-02: 컨 하나 40톤 상한
-import { cnChangeOf, applyCnChange } from './utils.js';   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
+import { cnChangeOf, applyCnChange, ckGate, ckBadCns, ckBadRecord, termEdiFix, cancelSuspRecord } from './utils.js';   // 5.39: 검산 틀린 번호 문지기(§5.3-B) 한 벌   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
 import { isRfListSrc } from './utils.js';   // 4.49-02: RF CONTAINER LIST 판별 한 벌(실번호 판정과 같은 함수)
 import { opFromListFileName } from './data/tallyFormats.js';   // 3.60-21: 파일 이름이 선사
 import { shipCodesWith } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 코드 목록 한 곳
@@ -419,6 +419,49 @@ export async function buildAutoPayload(files, opts) {
     console.warn(`[autoRegApi] ${mode} 리스트 번호 오타 ${_typo.length}대 제외(같은 실번호·검산 틀린 쪽):`, _typo.map((t) => `${t.typo}→${t.real}`));
   }
 
+  //  ★ 5.39 — 터미널 자료로 EDI 고침(§5.3-C · utils.termEdiFix 한 벌). 수집기가 터미널 선적 계획(카토스 catosPlan.load · 동방 termPlan.load)을 opts.planLoad 로 넘기면
+  //    리스트·EDI 가 어긋난 칸(번호 변경·검산 틀림)만 터미널 번호·자리로 다시 만든다. EDI 전체는 덮지 않는다. 고친 칸은 planCn(원래 EDI 번호)·termFix.
+  //    검수사 2026-12-05 09:49 «다음부터 이런일이 발생되면 두터미널 자료로 EDI를 다시 생성합니다.» — 실 EDI 일 때만(가상 EDI 는 리스트가 곧 EDI).
+  let termFixes = [], termMoved = 0, termClash = [], cancelSusp = {};
+  if (best && !best.virtual && opts && opts.planLoad && typeof opts.planLoad === 'object') {
+    const _keepTF = {}; for (const c of ((opts && opts.keepCns) || [])) _keepTF[String(c).replace(/[\s-]/g, '').toUpperCase()] = 1;
+    //  완료 기록을 못 읽었으면(ckKeepUnknown) 캔슬 의심으로 빼지 않는다 — 모든 칸을 «완료 있음»으로 넘긴다.
+    const _tf = termEdiFix(ediContainers, { plan: opts.planLoad, records, mode, completed: opts.ckKeepUnknown ? Object.fromEntries(Object.keys(ediContainers).map((k) => [k, 1])) : _keepTF });
+    ediContainers = _tf.map; termFixes = _tf.fixes; termMoved = _tf.moved || 0; termClash = _tf.clash || [];
+    //  5.39-01 — 캔슬 의심(계획·리스트에 없는 옛 EDI 번호)은 대수에서 빼고 payload.cancelSusp 로(수집기가 voyages/{키}/{모드}/cancelSusp 에 적는다). 완료 기록을 못 읽었으면 빼지 않는다.
+    cancelSusp = opts.ckKeepUnknown ? {} : cancelSuspRecord(_tf.cancelSusp || []);
+    if (Object.keys(cancelSusp).length) {
+      perFile.push({ name: `계획·리스트에 없음(캔슬 의심 — ${Object.keys(cancelSusp).join(', ')})`, kind: 'cancelSusp', count: Object.keys(cancelSusp).length });
+      console.warn(`[autoRegApi] ${mode} 계획·리스트에 없는 EDI 번호 ${Object.keys(cancelSusp).length}대 — 대수에서 뺌(캔슬 의심):`, Object.keys(cancelSusp));
+    }
+    if (termFixes.length) {
+      perFile.push({ name: `터미널 자료로 EDI 고침(${termFixes.map((f) => `${f.from}→${f.to}${f.moved ? '·자리' : ''}`).join(', ')}) · 터미널 자리로 ${termMoved}칸${termClash.length ? ` · 겹침 ${termClash.length}칸` : ''}`, kind: 'termFix', count: termFixes.length });
+      console.warn(`[autoRegApi] ${mode} 터미널 자료로 EDI 고침 ${termFixes.length}대:`, termFixes.map((f) => `${f.from}→${f.to}(${f.why}${f.moved ? '·자리' : ''})`));
+    }
+  }
+
+  //  ★ 5.39 — 검산 틀린 번호는 세는 컨으로 받지 않는다(§5.3-B · utils.ckGate 한 벌). 번호 변경 잇기(위 applyCnChange)·오타 짝 뒤에 돈다 —
+  //    새 판 리스트가 바른 번호를 보내 EDI 옛 칸을 이어받았으면 틀린 번호는 이미 없다(OBWH 2810W 2차 판 뒤 0대).
+  //    빼지 않는 것 — 완료 기록이 있는 번호(opts.keepCns — 수집기가 completed 를 읽어 넘긴다). 완료 기록을 못 읽었으면(opts.ckKeepUnknown) 빼지 않고 알리기만 한다.
+  //    뺀 번호는 payload.ckBad { 번호: { src, file, at } } — 수집기가 voyages/{키}/{모드}/ckBad 에 적고 폰으로 알린다(조용히 빼지 않는다 — perFile·콘솔).
+  const _ckKeep = new Set(((opts && opts.keepCns) || []).map((c) => String(c).replace(/[\s-]/g, '').toUpperCase()));
+  //    EDI 는 이 모드 평택분(_mode === mode)만 본다 — 통과화물 칸은 대수에 안 들고 그림(빈 칸 찾기)에 필요하다.
+  const _ckKeepE = new Set(_ckKeep); for (const [k, c] of Object.entries(ediContainers)) if (!c || c._mode !== mode) _ckKeepE.add(k);
+  let _ckE = [], _ckR = [];
+  const _ckFile = {}; for (const k of ckBadCns(records, _ckKeep)) _ckFile[k] = (records[k] && records[k]._source) || '';
+  if (opts && opts.ckKeepUnknown) {
+    _ckE = ckBadCns(ediContainers, _ckKeepE); _ckR = ckBadCns(records, _ckKeep);
+  } else {
+    const _ge = ckGate(ediContainers, _ckKeepE); ediContainers = _ge.map; _ckE = _ge.dropped;
+    const _gr = ckGate(records, _ckKeep); _ckR = _gr.dropped;
+    for (const k of _ckR) delete records[k];
+  }
+  const ckBad = ckBadRecord(_ckE, _ckR, { ediFile: best ? best.name : '', listFile: _ckFile, at: Date.now() });
+  if (Object.keys(ckBad).length) {
+    perFile.push({ name: `검산 틀림(${Object.keys(ckBad).join(', ')})${opts && opts.ckKeepUnknown ? ' — 완료 기록을 못 읽어 빼지 않음' : ''}`, kind: 'ckBad', count: Object.keys(ckBad).length });
+    console.warn(`[autoRegApi] ${mode} 검산 틀린 번호 ${Object.keys(ckBad).length}대 — 세는 컨에서 ${opts && opts.ckKeepUnknown ? '빼지 못함(완료 기록 모름)' : '뺌'}:`, Object.keys(ckBad));
+  }
+
   // 가상 선적 EDI(RZOR·OBWH) — 선적인데 진짜 EDI가 없으면(best 없음) 리스트를 선적 ediContainers로 승격한다.
   //   POL 평택으로 채워 대시보드 선적 카운트(_ptkCountOfSection·POL평택)에 잡히게. _virtualFromList로 '가상/리스트' 배지.
   //   RZOR는 선적 EDI가 안 와 이 가상이 최종. OBWH는 나중에 실 EDI가 오면 best로 잡혀 ediContainers를 덮어씀(자동 마무리).
@@ -467,6 +510,9 @@ export async function buildAutoPayload(files, opts) {
     //    홈 카드는 raw/edi.uploadedAt 으로 폴백하므로 최소한 EDI 시각은 보인다.)
     dataAt: Date.now(),
     key: `${vslCode}_${voy}`, mode, info, ediContainers, records, counts, perFile,
+    termFixes, termMoved, termClash, cancelSusp,   // 5.39 · 5.39-01 캔슬 의심 (13:28 터미널 자리로 다시 앉힌 칸 수 · 겹친 칸)
+    // 5.39: 터미널 자료로 고친 EDI 칸 [{ from, to, why, moved }]
+    ckBad,   // 5.39: 검산 틀린 번호 — 항상 싣는다(빈 {} 이면 수집기가 옛 표시를 지운다)
     ediRaw: best ? { text: best.text, fileName: best.name, parserVersion: APP_VERSION } : null,
   };
 }

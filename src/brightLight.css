@@ -342,6 +342,7 @@
 :root[data-bright="4"] .border-cyan-400{border-color:rgb(8 145 178)}
 :root[data-bright="4"] .border-cyan-500{border-color:rgb(6 182 212)}
 :root[data-bright="4"] .border-cyan-500\/30{border-color:rgb(6 182 212 / 0.30)}
+:root[data-bright="4"] .border-cyan-500\/60{border-color:rgb(6 182 212 / 0.60)}
 :root[data-bright="4"] .border-cyan-500\/70{border-color:rgb(6 182 212 / 0.70)}
 :root[data-bright="4"] .border-cyan-600{border-color:rgb(34 211 238)}
 :root[data-bright="4"] .border-cyan-700{border-color:rgb(103 232 249)}
@@ -439,6 +440,7 @@
 :root[data-bright="4"] .border-rose-400{border-color:rgb(225 29 72)}
 :root[data-bright="4"] .border-rose-500{border-color:rgb(244 63 94)}
 :root[data-bright="4"] .border-rose-500\/25{border-color:rgb(244 63 94 / 0.25)}
+:root[data-bright="4"] .border-rose-500\/70{border-color:rgb(244 63 94 / 0.70)}
 :root[data-bright="4"] .border-rose-600{border-color:rgb(251 113 133)}
 :root[data-bright="4"] .border-rose-700{border-color:rgb(253 164 175)}
 :root[data-bright="4"] .border-rose-700\/30{border-color:rgb(253 164 175 / 0.30)}
@@ -637,6 +639,7 @@
 :root[data-bright="4"] .text-red-700{color:rgb(252 165 165)}
 :root[data-bright="4"] .text-red-800{color:rgb(254 202 202)}
 :root[data-bright="4"] .text-rose-100{color:rgb(136 19 55)}
+:root[data-bright="4"] .text-rose-100\/80{color:rgb(136 19 55 / 0.80)}
 :root[data-bright="4"] .text-rose-200{color:rgb(159 18 57)}
 :root[data-bright="4"] .text-rose-200\/90{color:rgb(159 18 57 / 0.90)}
 :root[data-bright="4"] .text-rose-300{color:rgb(190 18 60)}

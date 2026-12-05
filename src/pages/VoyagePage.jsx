@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { fbSaveTimedCrew } from '../firebase.js';   // 5.22 시각이 붙은 교대
+import { fbSaveTimedCrew, fbMergeCkBad, fbMarkMadeDone, fbMergeCancelSusp } from '../firebase.js';   // 5.39 fbMergeCkBad 검산 틀림 기록   // 5.22 시각이 붙은 교대
 import CnText from '../components/CnText';   // 5.00-01: 컨 번호 한 벌 표기
 import { sizeLenKnown } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
@@ -74,7 +74,7 @@ import { fbPlaceAndCompleteLoading } from '../firebase.js';   // 5.29-01: 빈 �
 import { canRecordWorkNow, equipGateText } from '../workChoice.js';   // 5.29-01: 완료 문지기(컨 상세 선적확인과 같은 순서)
 import { askRecordSwitch } from '../modeSwitch.js';
 import ListPlaceModal from '../components/ListPlaceModal.jsx';
-import { shiftWordOf, liveHoldOf } from '../utils.js';   // 5.23-05: 시프팅 상태 말 한 벌(확정이면 대수만)   // 5.12: 예보 카드를 플랜 별첨3·별첨2 모양으로
+import { shiftWordOf, liveHoldOf, ckBadOf, termFixOf, termPlanLoadOf, ediGateForSave, listGateForSave, madeOnlyLeftOf, cancelSuspOf } from '../utils.js';   // 5.39: 검산 틀림·터미널 자료로 EDI 고침·리스트 개정 잇기(들어오는 문 한 벌)   // 5.23-05: 시프팅 상태 말 한 벌(확정이면 대수만)   // 5.12: 예보 카드를 플랜 별첨3·별첨2 모양으로
 import { voyCore } from '../utils.js';   // 4.87-10: 항차 핵심번호 비교 한 벌
 import DiagnosticsPanel from '../components/DiagnosticsPanel.jsx';
 import { openMfnList } from '../mfnList.js';   // 4.58: MFN 목록 출력
@@ -1790,6 +1790,64 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 : `이 배 리스트·시프팅 목록·선박 EDI 어디에도 없는 컨이라 완료에 쓰지 않았습니다. 시프팅 대신 내려온 컨이면 시프팅 목록에서 맞바꿈으로 정리합니다(양하 리스트에는 넣지 않음).`}
             </div>
             {lh.cns.length > 0 && <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{lh.cns.slice(0, 30).join(' ')}{lh.cns.length > 30 ? ` … 외 ${lh.cns.length - 30}대` : ''}</div>}
+          </div>
+        );
+      })()}
+
+      {/* ★ 5.39: 검산 틀림 — 리스트·EDI 가 들어올 때 검산(ISO 6346)이 틀린 번호는 세는 컨으로 받지 않았다(§5.3-B). 번호만 보이고 끝자리를 고친 번호는 보이지 않는다. */}
+      {(() => {
+        const cb = ckBadOf(voyage, mode);
+        if (!cb) return null;
+        return (
+          <div className="w-full mb-2 px-3 py-2 rounded-pill border border-rose-500/70 bg-rose-950/40 text-left" data-ck-bad={cb.n}>
+            <div className="text-sm font-black text-rose-200">⛔ 검산 틀림 {cb.n}대 — {cb.cns.slice(0, 6).join(' ')}{cb.n > 6 ? ` … 외 ${cb.n - 6}대` : ''}</div>
+            <div className="text-xxs text-rose-100/80 mt-0.5">리스트·EDI 에 검산이 틀린 컨번호가 와서 세는 컨에서 뺐습니다. 그 자리에 실린 컨이 리스트에 있으면 그 컨이 맞는 컨입니다. 실물이 오갔으면 MGN·MFN 으로 처리합니다.</div>
+            <div className="text-xxs text-rose-100 mt-0.5 font-mono break-all">{cb.rows.slice(0, 20).map((r) => `${r.cn}(${r.src || '자료'})`).join(' ')}</div>
+          </div>
+        );
+      })()}
+      {/* ★ 5.39: 제작컨만 남음 — 터미널 자료에 완료가 오지 않는 제작컨(SAWTBP…). 부수석 이상이 한 번 눌러 완료로 적는다(앱이 스스로 적지 않는다). */}
+      {(() => {
+        const mo = madeOnlyLeftOf(voyage, mode);
+        if (!mo) return null;
+        const canMark = isChief(inspector) || isOwnerName(inspector);
+        const t = new Date(mo.lastAt), hm = `${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+        return (
+          <div className="w-full mb-2 px-3 py-2 rounded-pill border border-amber-500/70 bg-amber-950/40 text-left" data-made-left={mo.n}>
+            <div className="text-sm font-black text-amber-200">⚠ 제작컨 {mo.n}대 — 터미널 기록 없음, 수기 확인</div>
+            <div className="text-xxs text-amber-100/80 mt-0.5">제작컨은 터미널 자료에 완료가 오지 않습니다. 남은 컨이 제작컨뿐입니다 — 수기 기록(기록지·마감텔리)으로 확인해 주세요.</div>
+            <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{mo.cns.join(' ')}</div>
+            {canMark && (
+              <button type="button" className="mt-1 px-3 py-1 rounded bg-amber-600 text-white text-xs font-black" data-made-mark={mo.n}
+                onClick={async () => {
+                  if (!window.confirm(`제작컨 ${mo.n}대(${mo.cns.join(', ')})를 수기 확인으로 완료 처리할까요?\n시각은 이 ${mode === 'discharge' ? '양하' : '선적'}의 마지막 완료 ${hm} 로 적습니다.`)) return;
+                  try { const n = await fbMarkMadeDone(voyageKey, mode, mo.cns, mo.lastAt, inspector); alert(`✅ 제작컨 ${n}대 수기 확인 완료(${hm})`); }
+                  catch (e) { alert(`❌ 제작컨 수기 확인 실패 — ${e?.message || e}`); }
+                }}>수기 확인 — {mo.n}대 완료로 적기</button>
+            )}
+          </div>
+        );
+      })()}
+      {/* ★ 5.39-01: 캔슬 의심 — 터미널 계획에도 최신 리스트에도 없는 옛 EDI 번호(대수에서 뺌 · 완료 기록 있는 번호는 남김). 검수사 2026-12-05 17:53. */}
+      {(() => {
+        const cs = cancelSuspOf(voyage, mode);
+        if (!cs) return null;
+        return (
+          <div className="w-full mb-2 px-3 py-2 rounded-pill border border-amber-500/70 bg-amber-950/40 text-left" data-cancel-susp={cs.n}>
+            <div className="text-sm font-black text-amber-200">⚠ 계획·리스트에 없음(캔슬 의심) {cs.n}대 — {cs.cns.slice(0, 6).join(' ')}{cs.n > 6 ? ` … 외 ${cs.n - 6}대` : ''}</div>
+            <div className="text-xxs text-amber-100/80 mt-0.5">터미널 선적 계획과 최신 리스트 어디에도 없는 EDI 번호라 대수에서 뺐습니다. 실제로 실리면 MFN 으로 처리합니다.</div>
+            <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{cs.rows.slice(0, 20).map((r) => `${r.cn}${r.pos ? `(${r.pos})` : ''}`).join(' ')}</div>
+          </div>
+        );
+      })()}
+      {/* ★ 5.39: 터미널 자료로 EDI 고침 — 검수사 2026-12-05 09:49 «두터미널 자료로 EDI를 다시 생성합니다». 원래 EDI 번호를 같이 보인다. */}
+      {(() => {
+        const tf = termFixOf(voyage, mode);
+        if (!tf) return null;
+        return (
+          <div className="w-full mb-2 px-3 py-2 rounded-pill border border-cyan-500/60 bg-cyan-950/30 text-left" data-term-fix={tf.n}>
+            <div className="text-sm font-black text-cyan-200">🛠 터미널 자료로 EDI 고침 {tf.n}대{tf.moved ? ` · 터미널 자리로 ${tf.moved}칸` : ''}</div>
+            <div className="text-xxs text-cyan-100 mt-0.5 font-mono break-all">{tf.rows.slice(0, 20).map((r) => `${r.from || '?'}→${r.cn}`).join(' ')}{tf.n > 20 ? ` … 외 ${tf.n - 20}대` : ''}</div>
           </div>
         );
       })()}
@@ -4039,8 +4097,14 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
         setStatus(`❌ 재처리 중단 — 파싱 결과 0대 (${messages.join(', ')}). 기존 EDI 데이터는 보존했습니다.\nEDI 파일을 다시 업로드해 주세요.`);
         return;
       }
-      await fbSaveEdiContainers(voyageKey, mode, allCns);
-      setStatus(`✅ 재처리 완료 — ${messages.join(', ')}\n검수 입력 데이터(실번호 등)는 보존됨`);
+      //  ★ 5.39 — 다시 읽기도 들어오는 문이다(utils.ediGateForSave 한 벌 — 번호 변경 잇기 → 터미널 자료로 EDI 고침 → 검산 틀린 번호 뺌).
+      const _eg = ediGateForSave(allCns, { records: sec.records || {}, completed: sec.completed || {}, plan: mode === 'loading' ? termPlanLoadOf(voyage) : null, mode, file: rawMeta.fileName || '' });
+      await fbSaveEdiContainers(voyageKey, mode, _eg.map);
+      if (Object.keys(_eg.ckBad).length) await fbMergeCkBad(voyageKey, mode, _eg.ckBad);
+      if (Object.keys(_eg.cancelSusp || {}).length) await fbMergeCancelSusp(voyageKey, mode, _eg.cancelSusp);
+      setStatus(`✅ 재처리 완료 — ${messages.join(', ')}\n검수 입력 데이터(실번호 등)는 보존됨`
+        + (_eg.termFixes.length ? `\n🛠 터미널 자료로 EDI 고침 ${_eg.termFixes.length}대` : '')
+        + (Object.keys(_eg.ckBad).length ? `\n⛔ 검산 틀림 ${Object.keys(_eg.ckBad).length}대 — 세는 컨에서 뺌: ${Object.keys(_eg.ckBad).join(', ')}` : ''));
     } catch (e) {
       setStatus(`❌ 재처리 실패: ${e?.message || e}`);
     }
@@ -4402,6 +4466,16 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       }
     }
 
+    //  ★ 5.39 — EDI 들어오는 문(utils.ediGateForSave 한 벌 — 수집기 자동등록과 같은 순서): 번호 변경 잇기(리스트 prevCn) → 터미널 자료로 EDI 고침 → 검산 틀린 번호 뺌.
+    let _ediCkBad = {}, _ediCancel = {};
+    if (Object.keys(allCns).length > 0) {
+      const _eg = ediGateForSave(allCns, { records: sec.records || {}, completed: sec.completed || {}, plan: mode === 'loading' ? termPlanLoadOf(voyage) : null, mode, file: rawEdiFileNames.join(', ') });
+      allCns = _eg.map; _ediCkBad = _eg.ckBad; _ediCancel = _eg.cancelSusp || {};
+      if (Object.keys(_ediCancel).length) results.push(`⚠ 계획·리스트에 없음(캔슬 의심) ${Object.keys(_ediCancel).length}대 — 대수에서 뺌: ${Object.keys(_ediCancel).slice(0, 8).join(', ')}`);
+      if (_eg.linked.length) results.push(`🔁 선사 번호 변경 ${_eg.linked.length}대 — EDI 옛 번호 칸을 리스트 새 번호로 이음`);
+      if (_eg.termFixes.length) results.push(`🛠 터미널 자료로 EDI 고침 ${_eg.termFixes.length}대 — ${_eg.termFixes.slice(0, 8).map((f) => `${f.from}→${f.to}`).join(', ')}`);
+      if (Object.keys(_ediCkBad).length) results.push(`⛔ 검산 틀림 ${Object.keys(_ediCkBad).length}대 — 세는 컨에서 뺌: ${Object.keys(_ediCkBad).join(', ')}`);
+    }
     if (Object.keys(allCns).length > 0) {
       const existing = sec.ediContainers || {};
       const existingCount = Object.keys(existing).length;
@@ -4464,6 +4538,14 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       }
     }
 
+    if (Object.keys(_ediCkBad).length) {
+      try { await fbMergeCkBad(voyageKey, mode, _ediCkBad); }
+      catch (e) { results.push(`⚠ 검산 틀림 기록을 못 적었어요 — ${e?.message || e}`); }
+    }
+    if (Object.keys(_ediCancel).length) {
+      try { await fbMergeCancelSusp(voyageKey, mode, _ediCancel); }
+      catch (e) { results.push(`⚠ 캔슬 의심 기록을 못 적었어요 — ${e?.message || e}`); }
+    }
     // M5.11: EDI 원본 텍스트 보관 (미래 [🔄 자료 재처리]에 사용)
     //   여러 파일 합쳐서 단일 텍스트로 저장 (구분자: \n----- FILE: ... -----\n)
     if (rawEdiTexts.length > 0) {
@@ -4608,6 +4690,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
     const results = [];
     let cnMap = startMap;
     let added = 0;
+    const _upCns = new Set();   // 5.39: 이번에 올린 파일에 든 번호 — 리스트 개정 잇기(listGateForSave)가 «새 판»으로 본다
 
     // M3.5.3: PDF/사진 자동 분기 (mixerUpload 모듈 활용)
     // V9.32: 동적 import 실패를 삼키지 않는다 — 새 버전 배포 후 캐시가 옛 청크를 가리키면
@@ -4752,10 +4835,10 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
             const prevTmp = String(prev.tmp || '').trim();
             if (prevTmp && !prev.tmp_missing) { merged.tmp = prev.tmp; merged.tmp_missing = false; }
             merged._source = file.name;   // 2.06-10: 마지막으로 이 컨을 덮은 파일 — _source 의 정의 그대로
-            cnMap[r.cn] = merged;
+            cnMap[r.cn] = merged; _upCns.add(r.cn);
           } else {
             added++;
-            cnMap[r.cn] = r;
+            cnMap[r.cn] = r; _upCns.add(r.cn);
           }
         }
         const typeLabel = ftype === 'pdf' ? '📄 PDF' : ftype === 'image' ? '📷 사진' : '📊 엑셀';
@@ -4831,8 +4914,28 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
     if (_typoTw.length) {
       results.push(`✂ 번호 오타 ${_typoTw.length}대 제외 — ${_typoTw.map((t) => `${t.typo}→${t.real}`).join(', ')} (같은 실번호 · 체크디지트가 틀린 쪽 · 세관 코드 CND 후보)`);
     }
+    //  ★ 5.39 — 리스트 들어오는 문(utils.listGateForSave 한 벌 — 수집기 합본·자동등록과 같은 판정).
+    //    ① 같은 선사 리스트가 개정되어 번호가 바뀌었는데 EDI 가 옛 번호면 옛 번호 컨은 버리고 그 EDI 자리를 새 번호 컨이 이어받는다(풀 = 실·선사·규격 1대1 · 엠티 = 같은 묶음 빈자리에 임의로 · 터미널 계획이 있으면 그 번호가 이긴다)
+    //    ② 터미널 선적 계획(카토스·동방)이 있으면 어긋난 EDI 칸만 터미널 번호·자리로 고친다 ③ 검산 틀린 번호는 세는 컨으로 받지 않는다(완료 기록은 남긴다).
+    //    검수사 2026-12-05 09:38 «변경된 컨은 버립니다. 그리고 빈자리에 임의로 새로운컨을 넣습니다» · 09:49 «두터미널 자료로 EDI를 다시 생성합니다» · 06:11 «검산이 틀린 번호는 세는 컨으로 받지 않고».
+    const _lg = listGateForSave(cnMap, { savedRecords: sec.records || {}, edi: sec.ediContainers || {}, completed: sec.completed || {}, plan: mode === 'loading' ? termPlanLoadOf(voyage) : null, mode, uploaded: _upCns });
+    cnMap = _lg.map;
+    const _ediAfter = _lg.ediAfter;
+    const _ckBadL = _lg.ckBad;
+    if (_lg.pairs.length) results.push(`🔁 선사 번호 변경 ${_lg.pairs.length}대 — 옛 번호를 버리고 EDI 자리를 새 번호로 이음: ${_lg.pairs.slice(0, 8).map((p) => `${p.from}→${p.to}`).join(', ')}${_lg.pairs.length > 8 ? ' …' : ''}`);
+    if (_lg.termFixes.length) results.push(`🛠 터미널 자료로 EDI 고침 ${_lg.termFixes.length}대`);
+    if (Object.keys(_lg.cancelSusp || {}).length) results.push(`⚠ 계획·리스트에 없음(캔슬 의심) ${Object.keys(_lg.cancelSusp).length}대 — 대수에서 뺌`);
+    if (Object.keys(_ckBadL).length) results.push(`⛔ 검산 틀림 ${Object.keys(_ckBadL).length}대 — 세는 컨에서 뺌: ${Object.keys(_ckBadL).join(', ')}`);
+    //  저장 뒤 EDI·검산 기록을 함께 적는다(검토 창을 거쳐 저장하는 길도 같은 것을 부른다).
+    const _afterListSave = async () => {
+      const out = [];
+      if (_ediAfter) { await fbSaveEdiContainers(voyageKey, mode, _ediAfter); out.push(`EDI 칸 ${_lg.pairs.length + _lg.termFixes.length}대 고쳐 저장`); }
+      if (Object.keys(_ckBadL).length) { await fbMergeCkBad(voyageKey, mode, _ckBadL); out.push(`검산 틀림 ${Object.keys(_ckBadL).length}대 기록`); }
+      if (Object.keys(_lg.cancelSusp || {}).length) { await fbMergeCancelSusp(voyageKey, mode, _lg.cancelSusp); out.push(`캔슬 의심 ${Object.keys(_lg.cancelSusp).length}대 기록`); }
+      return out.length ? `\n${out.join(' · ')}` : '';
+    };
     // M3.5.4-fix2: 충돌 검출 — EDI vs 리스트 비교
-    const ediMap = sec.ediContainers || {};
+    const ediMap = _ediAfter || sec.ediContainers || {};
     const newRecords = {};
     Object.values(cnMap).forEach(r => {
       // 신규 업로드된 것만 비교 (기존 records에 없던 것)
@@ -4874,6 +4977,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       // 충돌 있음 → 모달로 검수원에게 확인
       setStatus(results.join('\n') + `\n\n⚠️ 검토 필요 ${totalConflicts}건 — 확인 후 저장`);
       setConflictData({
+        afterSave: _afterListSave,   // 5.39: EDI 고침·검산 기록
         cnMap,             // 임시 저장 (적용 시 사용)
         results,
         added,
@@ -4888,7 +4992,9 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
     //   함수가 조용히 죽어 "처리 중"이 영영 남았다(OBWH 2702W 재현 확정).
     try {
       await fbSaveListRecords(voyageKey, mode, cnMap);
-      setStatus(results.join('\n') + `\n\n전체 ${Object.keys(cnMap).length}대 (신규 ${added})`);
+      let _ax = '';
+      try { _ax = await _afterListSave(); } catch (e) { _ax = `\n⚠ 리스트는 저장했지만 EDI 고침·검산 기록을 못 적었어요 — ${e?.message || e}`; }
+      setStatus(results.join('\n') + `\n\n전체 ${Object.keys(cnMap).length}대 (신규 ${added})` + _ax);
     } catch (e) {
       setStatus(`❌ 리스트 저장 실패 — ${e?.message || e}\n다시 시도하거나 이 메시지를 개발자에게 알려 주세요.`);
     }
@@ -4942,7 +5048,10 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       return;
     }
     const ignoredCount = resolution.unmatchedActions.filter(a => a.action === 'ignore').length;
-    setStatus(results.join('\n') + `\n\n✅ 저장 완료 — 전체 ${Object.keys(finalMap).length}대${ignoredCount > 0 ? ` (무시 ${ignoredCount}대)` : ''}`);
+    let _ax = '';
+    try { _ax = conflictData.afterSave ? await conflictData.afterSave() : ''; }
+    catch (e) { _ax = `\n⚠ EDI 고침·검산 기록을 못 적었어요 — ${e?.message || e}`; }
+    setStatus(results.join('\n') + `\n\n✅ 저장 완료 — 전체 ${Object.keys(finalMap).length}대${ignoredCount > 0 ? ` (무시 ${ignoredCount}대)` : ''}` + _ax);
     setConflictData(null);
   };
 
