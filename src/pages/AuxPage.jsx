@@ -414,7 +414,7 @@ export default function AuxPage({ inspector, isChief = false, isOwner = false, v
             sub="외국 선원 응대 표현 · 음성 재생"
             onClick={() => setPhraseOpen(true)} />
           <AuxCard icon={Dices} accent="violet" title="평택항 맛집 수첩"
-            sub="주변 식당 · 별점 · 🎰 뭐 먹지 돌림판"
+            sub="지역별·종류별 식당 · 지금 여는 곳 · 🎰 돌림판"
             onClick={() => go('#/food')} />
           <AuxCard icon={Activity} accent="teal" title="항차 건강 점검"
             sub={issueCount ? `⚠ 검증 필요 항차 ${issueCount}건` : '수집기·항차 자료 이상 점검'}
