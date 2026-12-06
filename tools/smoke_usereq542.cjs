@@ -1,6 +1,7 @@
 // 5.42 연막검사 — 사용 요청(승인·거부). 실자료 고정본(2026-12-06 18:02 staffOff·staffList·cone_allow·dev_access·matrix_editors·access_log)을 메모리 DB 에 올리고
 //   ① 판정 한 벌(useReq.js) ② 검수앱 막힌 화면 → 관리앱 «출입» → 승인·거부·다시 막기·급할 때 직접 열기(실소스 firebase.js + 진짜 화면 jsdom 렌더)
 //   ③ 콘앱 문지기(cone.html 을 jsdom 에서 — REST 를 같은 메모리 DB 에 잇는다)가 같은 글·같은 판정으로 도는지 ④ 탭 넷에 있던 기능이 다 있는지 ⑤ 헤더 👑 숫자 ⑥ 연결 구조·판 번호를 본다.
+//   5.43 — «출입»이 [검수앱 사람 | 콘앱 기기] 두 쪽이 되고(콘앱 [목록] → 사용 기기 칩·판·급할 때 막힌 기기) 활동·비용·기타가 새 모습이 되어, 옛 모습을 세던 단언을 새 자리로 옮겼다(요청 흐름·판정·저장 단언은 그대로).
 //   실행 — node tools/smoke_usereq542.cjs <repoRoot>. 번들이 안 묶여도 실패다(건너뜀 없음). 실 Firebase 로 나가는 요청은 0건이어야 한다.
 'use strict';
 const path = require('path');
@@ -94,13 +95,14 @@ const OWNER = '김성일';
   const click = (el) => { if (!el) throw new Error('누를 것이 없다'); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const setText = (el, v) => { Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', { bubbles: true })); };
   const gateText = () => ($('[data-gate-body]') || { textContent: '' }).textContent;
-  const reqN = () => Number(($('[data-gate-reqn]') || { getAttribute: () => '-1' }).getAttribute('data-gate-reqn'));
+  const reqN = () => Number(($('[data-gate-reqn]') || { getAttribute: () => '-1' }).getAttribute('data-gate-reqall'));   // 5.43: 두 쪽 합(헤더 👑 와 같은 수) — 쪽마다의 수는 data-gate-reqn
+  const side = async (k) => { click($(`[data-owner-segbtn="${k}"]`)); await until(() => $('[data-gate-body]') && $('[data-gate-body]').getAttribute('data-gate-side') === k); await wait(60); };
   const openNames = () => $$('[data-gate-open] [data-gate-chip]').map((b) => b.textContent);
 
   // ── 관리앱 «출입» 첫 화면 — 실자료
   console.log('[3] 관리앱 «출입» — 실자료 고정본 첫 화면');
   A.mountOwner({ inspector: OWNER, inspectors: {}, extraStaff: FIX.staffList, deletedStaff: {} });
-  await until(() => $('[data-gate-conen]') && $('[data-gate-conen]').getAttribute('data-gate-conen') !== '' && openNames().length > 0 && /막힌 사람 23명/.test(gateText()));
+  await until(() => openNames().length > 0 && /막힌 사람 23명/.test(gateText()) && reads().filter((x) => x === 'cone_allow').length === 1);
   const offNames = Object.keys(FIX.staffOff);
   const hidden = A.staff.HIDDEN_STAFF;
   const allNames = A.staff.allStaffNames().filter((x) => !hidden.includes(x));
@@ -112,12 +114,16 @@ const OWNER = '김성일';
   ok(/repeat\(4,/.test($('[data-gate-open]').getAttribute('style') || ''), '이름 칩은 한 줄 네 명');
   const ownChip = $(`[data-gate-chip="${OWNER}"]`);
   ok(ownChip && ownChip.getAttribute('data-gate-state') === 'owner' && /#f0c040|240, 192, 64/.test(ownChip.getAttribute('style')), '소유자 칩은 금색');
-  ok($('[data-gate-conen]').getAttribute('data-gate-conen') === '21' && /콘앱 사용 기기\s*21대/.test(gateText()) && $('[data-gate-conelist]').textContent === '목록', '«콘앱 사용 기기 21대» 한 줄과 [목록]');
   ok($('[data-gate-urgent]').textContent === '급할 때 — 요청 없이 직접 열기 (막힌 사람 23명)', '맨 아래 «급할 때 — 요청 없이 직접 열기 (막힌 사람 23명)»', $('[data-gate-urgent]').textContent);
   ok($$('[data-owner-tabbtn]').map((b) => b.textContent).join(' · ') === '출입 · 활동 · 비용 · 기타', '아래 탭 넷 «출입 · 활동 · 비용 · 기타»');
   ok(!BAN.test(gateText()), '«출입» 화면 글에 차단·허용·온·오프·ON·부여·회수가 없다', (gateText().match(BAN) || [''])[0]);
   const reads = () => w.__ur542Reads || [];
-  ok(reads().length > 0 && !reads().some((x) => /access_log|activity_log|reports/.test(x)) && reads().filter((x) => x === 'sub:use_req').length === 1 && reads().filter((x) => x === 'cone_allow').length === 1, '첫 화면은 접속 기록·활동 로그·작업 보고를 읽지 않는다 — 요청 목록 구독 하나와 기기 목록 한 번 읽기뿐(읽는 양을 늘리지 않는다)', reads());
+  ok(reads().length > 0 && !reads().some((x) => /access_log|activity_log|reports/.test(x)) && reads().filter((x) => x === 'sub:use_req').length === 1 && reads().filter((x) => x === 'cone_allow').length === 1, '첫 화면(검수앱 사람 쪽)은 접속 기록·활동 로그·작업 보고를 읽지 않는다 — 요청 목록 구독 하나와 기기 목록 한 번 읽기뿐(읽는 양을 늘리지 않는다)', reads());
+  await side('cone');
+  await until(() => $('[data-gate-conen]') && $('[data-gate-conen]').getAttribute('data-gate-conen') === '21' && $$('[data-gate-cone] [data-cone-chip]').length === 21);
+  ok($('[data-gate-conen]').getAttribute('data-gate-conen') === '21' && /사용 기기\s*21대/.test(gateText()) && $$('[data-gate-cone] [data-cone-chip]').length === 21 && !!$('[data-gate-coneurgent]'), '5.43 [콘앱 기기] 쪽 — «사용 기기 21대» 칩 21개 · «급할 때 — 요청 없이 직접 열기 (막힌 기기 N대)»');
+  ok(reads().filter((x) => /^access_log/.test(x)).length > 0, '5.43 콘앱 기기 쪽을 열 때 비로소 접속 기록(30일)을 한 번 읽는다');
+  await side('tally');
   const w0 = writes().length;
 
   // ── 막힌 사람 — 검수앱 막힌 화면
@@ -311,6 +317,7 @@ const OWNER = '김성일';
   const cr = getAt('use_req/cone/' + DEV);
   ok(c.q('[data-usereq-sent]') && c.q('[data-usereq-sent]').textContent.includes(T.sent) && cr && cr.st === 'wait' && cr.promise === true && cr.kind === 'cone' && cr.id === DEV && cr.memo === '2호기 콘 작업자입니다' && cr.ver === 'ConeOne 3.08', '보내면 같은 «사용 요청을 보냈습니다 …» · use_req/cone/{기기} 에 대기로 저장', cr);
   await until(() => reqN() === 1);
+  await side('cone');   // 5.43: 콘앱 요청 줄은 [콘앱 기기] 쪽에 뜬다
   const crow = () => $(`[data-gate-req="cone/${DEV}"]`);
   ok(reqN() === 1 && crow() && crow().textContent.includes('콘앱 기기 k7q2 m9xa 55tw') && crow().textContent.includes(`꾸준히 사용 약속함 · ${U.fmtUseReqAt(cr.at)}`) && crow().textContent.includes('💬 2호기 콘 작업자입니다'), '관리 화면 — «콘앱 기기 k7q2 m9xa 55tw» · 꾸준히 사용 약속함 · 시각 · 남긴 말', crow() && crow().textContent);
   //  콘앱을 다시 열어도 보냄 상태
@@ -343,35 +350,37 @@ const OWNER = '김성일';
   // ───────────────────────── ④ 탭 넷 — 있던 기능이 다 있다
   console.log('[9] 탭 넷 — 활동 · 비용 · 기타 · 콘앱 기기 [목록]');
   const tabTo = async (k) => { click($(`[data-owner-tabbtn="${k}"]`)); await until(() => $('[data-owner-root]').getAttribute('data-owner-tab') === k); await wait(250); };
-  click($('[data-gate-conelist]')); await until(() => $('[data-conedev-list]') && $$('[data-coneallow-row]').length > 0);
-  const sumAll = A.log.summarizeAccess(Object.entries(FIX.access_log).filter(([day]) => day >= '261107').flatMap(([day, v]) => Object.values(v).map((r) => ({ ...r, day }))));   // 화면과 같은 최근 30일(11-07 ~ 12-06)
-  ok($$('[data-coneallow-row]').length === 22 && $('[data-coneallow-input]') && $('[data-coneallow-add]').textContent === '열기' && $$('[data-coneallow-row] button').every((b) => b.textContent === '막기') && /콘앱 사용 기기 22대/.test($('[data-conedev-list]').textContent), '[목록] — 열린 기기 22대마다 [막기] · 기기 번호로 [열기]');
-  ok(!BAN.test($('[data-conedev-list]').textContent), '기기 목록 글도 열기·막기로만 말한다', ($('[data-conedev-list]').textContent.match(BAN) || [''])[0]);
+  await until(() => $$('[data-gate-cone] [data-cone-chip]').length === 22);
+  ok($$('[data-gate-cone] [data-cone-chip]').length === 22 && /사용 기기 22대/.test(gateText()), '5.43 콘앱 기기 쪽 — 승인한 기기까지 칩 22개');
+  ok(!BAN.test(gateText()), '콘앱 기기 쪽 글도 열기·막기로만 말한다', (gateText().match(BAN) || [''])[0]);
   confirms.length = 0;
-  click($(`[data-coneallow-row="${DEV}"] button`)); await until(() => getAt('cone_allow/' + DEV) === null && $$('[data-coneallow-row]').length === 21);
+  click($(`[data-gate-cone] [data-cone-chip="${DEV}"]`)); await until(() => $(`[data-owner-sheet="cone:${DEV}"]`));
+  ok($('[data-cone-toggle]').textContent === '막기' && $(`[data-owner-sheet="cone:${DEV}"]`).textContent.includes('k7q2 m9xa 55tw'), '5.43 칩을 누르면 판 — 고유 코드 전체 · 큰 [막기]');
+  click($('[data-cone-toggle]')); await until(() => getAt('cone_allow/' + DEV) === null && $$('[data-gate-cone] [data-cone-chip]').length === 21);
   ok(getAt('cone_allow/' + DEV) === null && confirms.length === 1 && !BAN.test(confirms[0]), '기기 [막기] — 한 번 묻고 cone_allow 칸을 지운다');
+  ok($('[data-gate-conen]').getAttribute('data-gate-conen') === '21', '막은 뒤 «사용 기기 21대»');
+  click($('[data-gate-coneurgent]')); await until(() => $('[data-conedev-list]'));
+  ok($('[data-coneallow-input]') && $('[data-coneallow-add]').textContent === '열기' && !BAN.test($('[data-conedev-list]').textContent), '5.43 «급할 때» 막힌 기기 목록 — 기기 번호로 [열기] 칸이 있다(옛 [목록] 안의 것)');
   click($('[data-conedev-close]')); await until(() => !$('[data-conedev-list]'));
-  ok($('[data-gate-conen]').getAttribute('data-gate-conen') === '21', '닫고 돌아오면 «콘앱 사용 기기 21대»');
+  await side('tally');
   await tabTo('act');
-  await until(() => $('[data-accesslog-denied]'));
+  await until(() => $('[data-owner-act]') && $('[data-act-grid="tally"], [data-act-empty]'));
   const actText = $('[data-owner-pane="act"]').textContent;
-  ok(/활동 로그/.test(actText) && /오늘/.test(actText) && /어제/.test(actText) && /7일/.test(actText), '활동 — 활동 로그(기간 고르기)');
-  ok($('[data-accesslog-denied]') && $('[data-accesslog-cone]') && $('[data-accesslog-voy]') && !$('[data-accesslog-usage]') && !$('[data-accesslog-coneallow]'), '활동 — 접속 기록 통계 셋(막힌 뒤 시도 · 콘앱 사용 빈도 · 선박별 사용)');
-  ok($('[data-accesslog-denied]').textContent.includes(`모두 ${sumAll.deniedTotal}회`) && sumAll.deniedTotal === 24 && $$('[data-accesslog-row]').length === sumAll.denied.length && $('[data-accesslog-row="최관식"]').textContent.includes('14회') && $('[data-accesslog-cone]').textContent.includes(`기기 ${sumAll.coneDevices}대`), `활동 — 실자료 숫자(최근 30일 막힌 뒤 시도 모두 24회 · 최관식 14회 · 콘앱 기기 ${sumAll.coneDevices}대)`, $('[data-accesslog-denied]').textContent.slice(0, 80));
-  ok($('[data-accesslog-row="최관식"] button') && $('[data-accesslog-row="최관식"] button').textContent === '열기' && /열림/.test($('[data-accesslog-row="송제욱"]').textContent), '활동 — 막힌 사람 옆 [열기] · 열린 사람은 «열림»');
+  ok(/누가 썼나/.test(actText) && /몇 시에 쓰나/.test(actText) && /선박별 인원/.test(actText) && !/막힌 뒤|접속시도|시도/.test(actText), '5.43 활동 — 누가 썼나 · 몇 시에 쓰나 · 선박별 인원(막힌 뒤 시도 칸 없음)');
+  click($('[data-owner-segbtn="cone"]')); await until(() => $('[data-owner-act="cone"]'));
+  ok(/7일 쓴 기기 \d+대 중/.test($('[data-owner-pane="act"]').textContent) && !$('[data-accesslog-voy]') && !$('[data-accesslog-cone]'), '5.43 활동 콘앱 — 누가 썼나(기기 칸표) · 콘앱 많이 연 배 막대 없음');
   const alReads = reads().filter((x) => /^access_log/.test(x)).length;
   await tabTo('cost');
   await until(() => $('[data-accesslog-usage]'));
   const costText = $('[data-owner-pane="cost"]').textContent;
-  ok(/AI 비용/.test(costText) && $('[data-accesslog-usage]') && /다운로드 사용량/.test(costText) && !$('[data-accesslog-denied]') && $$('[data-accesslog-usageday]').length > 0, '비용 — AI 비용 + 다운로드 사용량(실자료 날짜별)');
+  ok(/클로드 AI/.test(costText) && /이번 달 쓴 돈/.test(costText) && $('[data-accesslog-usage]') && /Firebase 받은 양/.test(costText) && $$('[data-accesslog-usageday]').length > 0, '비용 — 클로드 AI 카드 + Firebase 받은 양(실자료 날짜별)');
   ok(alReads > 0 && reads().filter((x) => /^access_log/.test(x)).length === alReads, '활동 → 비용으로 넘어갈 때 접속 기록을 다시 읽지 않는다(한 번 읽은 것을 같이 쓴다)');
   await tabTo('etc');
   const etc = $('[data-owner-menu]');
-  ok(etc && /교대 시각 터미널 기준/.test(etc.textContent) && /인원 관리/.test(etc.textContent) && /인원 추가 · 비밀번호 · 복구 코드 · 신뢰 기기 · 백업/.test(etc.textContent) && $('[data-danger-zone]'), '기타 — 교대 시각 · 인원 관리 창(인원 추가·비밀번호·복구 코드·신뢰 기기·백업) · 위험 구역');
-  click($$('button', etc).find((b) => /인원 관리/.test(b.textContent))); await wait(30);
-  ok(w.__staffOpen === 1, '기타 — [인원 관리]가 지금의 인원 관리 창을 연다');
-  click($$('button', etc).find((b) => /교대 시각 터미널 기준/.test(b.textContent))); await wait(200);
-  ok(!!$('[data-fold="shiftsnap"]') && $('[data-fold="shiftsnap"] button').getAttribute('aria-expanded') === 'true', '기타 — 교대 시각 접이가 펴진다');
+  ok(etc && $$('[data-etc-tile]', etc).map((b) => b.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak' && !$('[data-danger-zone]') && !/인원 관리|모든 작업 보고 삭제|위험 구역/.test(etc.textContent), '5.43 기타 — 타일 여섯(교대 시각·인원 추가·비밀번호·신뢰 기기·퇴사자·백업) · 위험 구역·인원 관리 창 입구 없음');
+  click($('[data-etc-tile="shift"]')); await until(() => $('[data-etc-shift]'));
+  ok(!!$('[data-etc-shift] [data-shiftsnap]'), '기타 — [교대 시각] 타일이 교대 시각 판을 연다');
+  click($('[data-etc-shift] [data-owner-sheet-close]')); await until(() => !$('[data-etc-shift]'));
   await tabTo('gate');
   ok(!!$('[data-gate-body]') && reqN() === 0 && /사용자 15명/.test(gateText()), '«출입»으로 돌아오면 지금 상태 그대로(사용자 15명 — 14 + 승인 1 − 다시 막기 1 + 직접 열기 1)', gateText().slice(0, 60));
   //  QR 로 들어온 카드 — 그대로 맨 위에
@@ -380,7 +389,7 @@ const OWNER = '김성일';
   A.mountOwner({ inspector: OWNER, inspectors: {}, extraStaff: getAt('staffList'), deletedStaff: {} });
   await until(() => $('[data-coneallow-ask]'));
   const gateEl = $('[data-owner-gate]');
-  ok($('[data-coneallow-ask]') && gateEl.firstElementChild === $('[data-coneallow-ask]') && /이 기기를 콘앱에 허용할까요/.test($('[data-coneallow-ask]').textContent), 'QR 로 들어온 «이 기기를 허용할까요?» 카드는 그대로 «출입» 맨 위에 뜬다');
+  ok($('[data-coneallow-ask]') && gateEl.firstElementChild === $('[data-coneallow-ask]') && /이 폰을 열까요/.test($('[data-coneallow-ask]').textContent) && !/허용/.test($('[data-coneallow-ask]').textContent), 'QR 로 들어온 «이 폰을 열까요?» 카드는 그대로 «출입» 맨 위에 뜬다(5.43 — «허용» 낱말 없음)');
   //  비소유자
   A.unmountOwner(); await wait(30); w.location.hash = '#/owner';
   const logLen = DB.state.log.length, readLen = reads().length;
@@ -412,16 +421,16 @@ const OWNER = '김성일';
   console.log('[11] 연결 구조 · 판 번호');
   const app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), op = rd('src/pages/OwnerPage.jsx'), lk = rd('src/components/AccessLockScreen.jsx'), fb = noCmt(rd('src/firebase.js')), ur = rd('src/useReq.js'), sa = rd('src/useStaffActions.js'), md = rd('src/components/StaffManagerModal.jsx'), bs = rd('build.sh');
   ok(/^\/\/ 사용 요청/.test(ur) && !/from '(react|\.\/firebase\.js|\.\/utils\.js)'/.test(ur), '판정 한 벌 파일(useReq.js) — 첫 줄 역할 주석 · React·firebase·utils 를 부르지 않는 순수 함수');
-  ok(/if \(!isOwnerName\(inspector\)\) \{ setUseReqTree\(\{\}\); return undefined; \}\s*try \{ return fbSubscribeUseReqs\(inspector, setUseReqTree\)/.test(app) && /pendingUseReqCount\(useReqTree, \{ staffOff: staffOffMap, skip: \[inspector, \.\.\.HIDDEN_STAFF\] \}\)/.test(app) && /ownerReqCount=\{ownerReqCount\}/.test(app), 'App — 요청 목록은 소유자일 때만 구독하고, 헤더 숫자는 같은 판정(pendingUseReqCount)으로 센다');
+  ok(/if \(!isOwnerName\(inspector\)\) \{ setUseReqTree\(\{\}\); setUseReqErr\(''\); return undefined; \}\s*try \{ return fbSubscribeUseReqs\(inspector, \(t\) =>/.test(app) && /pendingUseReqCount\(useReqTree, \{ staffOff: staffOffMap, skip: \[inspector, \.\.\.HIDDEN_STAFF\], deleted: deletedStaff, coneAllow: reqConeAllow \|\| undefined \}\)/.test(app) && /ownerReqCount=\{ownerReqCount\}/.test(app) && /ownerReqErr=/.test(app), 'App — 요청 목록은 소유자일 때만 구독하고, 헤더 숫자는 같은 판정(pendingUseReqCount · 5.43 퇴사자·열린 기기 뺌)으로 센다 · 구독 실패는 헤더에 알린다');
   ok(/return <AccessLockScreen name=\{lockedName\} \/>/.test(app) && app.indexOf('<AccessLockScreen name={lockedName} />') < app.indexOf("if (!inspector || route.name === 'login' || needChoice)"), 'App — 막힌 사람(로그인 시도·로그인해 있다 덮인 사람)은 같은 막힌 화면 하나로 간다');
   ok(/pendingUseReqs\(reqTree, \{ staffOff: act\.staffOff, skip: \[inspector, \.\.\.HIDDEN_STAFF\]/.test(op) && /gatePeople\(names, act\.staffOff, \{ owner: inspector, hidden: HIDDEN_STAFF, deleted: deletedStaff \}\)/.test(op), '관리앱 — 헤더와 같은 판정·같은 제외(소유자·숨김 계정)로 목록을 만든다');
   ok(/fbSubscribeMyUseReq\('tally', who,/.test(lk) && !/fbSubscribeUseReqs/.test(lk) && /fbSubscribeMyUseReq[\s\S]{0,300}useReqPath\(kind, id\)/.test(fb), '막힌 사람은 자기 칸 하나(use_req/tally/{이름})만 구독한다');
-  ok(/export function fbSubscribeUseReqs\(by, cb, onErr\) \{\s*assertOwner\(/.test(fb) && /export async function fbApproveUseReq\(by, kind, id\) \{\s*assertOwner\(/.test(fb) && /export async function fbRejectUseReq\(by, kind, id\) \{\s*assertOwner\(/.test(fb), '목록 구독·승인·거부 — 소유자만(assertOwner)');
+  ok(/export function fbSubscribeUseReqs\(by, cb, onErr\) \{\s*assertOwner\(/.test(fb) && /export async function fbApproveUseReq\(by, kind, id, rawKey\) \{\s*assertOwner\(/.test(fb) && /export async function fbRejectUseReq\(by, kind, id, rawKey\) \{\s*assertOwner\(/.test(fb), '목록 구독·승인·거부 — 소유자만(assertOwner)');
   const sendFn = fb.slice(fb.indexOf('export async function fbSendUseReq'), fb.indexOf('export function fbSubscribeUseReqs'));
   const apFn = fb.slice(fb.indexOf('export async function fbApproveUseReq'), fb.indexOf('export async function fbRejectUseReq'));
   ok((sendFn.match(/_withTimeout\(/g) || []).length === 3 && !/await (get|set|remove)\(/.test(sendFn) && !/await (get|set|remove)\(/.test(apFn) && !/await (get|set|remove)\(/.test(fb.slice(fb.indexOf('export async function fbRejectUseReq'))), '요청 저장·승인·거부의 읽기·쓰기는 전부 시간 제한(_withTimeout)을 건다');
   ok(/fbSetStaffOff\(by, id, false\)/.test(apFn) && /fbSetConeAllow\(by, id, true, 'req'\)/.test(apFn), '승인 = 지금의 접근 열기·기기 열기 저장을 그대로 부른다(저장 한 벌)');
-  ok(/import useStaffActions from '\.\.\/useStaffActions\.js'/.test(md) && /import useStaffActions from '\.\.\/useStaffActions\.js'/.test(op) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(md)) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(op)) && /fbSetStaffOff\(current, name, turnOff\)/.test(sa), '막기·권한 저장은 useStaffActions 한 벌 — 인원 관리 창과 «출입»이 같은 처리기를 쓴다(두 벌 없음)');
+  ok(/import useStaffActions(?:, \{[^}]*\})? from '\.\.\/useStaffActions\.js'/.test(md) && /import useStaffActions from '\.\.\/useStaffActions\.js'/.test(op) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(md)) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(op)) && /fbSetStaffOff\(current, name, turnOff\)/.test(sa), '막기·권한 저장은 useStaffActions 한 벌 — 인원 관리 창과 «출입»이 같은 처리기를 쓴다(두 벌 없음)');
   ok(/words: 'gate'/.test(op) && /SAY\[words\] \|\| SAY\.modal/.test(sa), '«출입»은 글만 다른 벌(gate)을 쓰고 인원 관리 창은 종전 글 그대로');
   ok(Object.values(T).filter((s) => s.length >= 8).every((s) => !noCmt(lk).includes(s) && !noCmt(op).includes(s)), '막힌 화면·관리 화면 소스에 요청서 글을 다시 적지 않았다(useReq.js 한 곳)');
   ok(/esbuild src\/useReq\.js --bundle --outfile=public\/cone-usereq\.js[\s\S]{0,200}--global-name=TallyUseReq/.test(bs) && /node tools\/smoke_usereq542\.cjs/.test(bs), 'build.sh — 콘앱용 한 벌 번들을 만들고 이 연막검사를 돌린다');

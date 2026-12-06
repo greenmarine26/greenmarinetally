@@ -1,4 +1,5 @@
-// 수석(소유자) 전용 — 06:30·17:30 에 읽어 둔 터미널 실적(카토스·동방)을 앱 완료와 맞대 보고, 승인 단추로 완료에 반영하는 화면
+// 수석(소유자) 전용 — 06:30·17:30 에 읽어 둔 터미널 실적(카토스·동방)을 앱 완료와 맞대 보고, 승인 단추로 완료에 반영하는 화면(관리앱 «기타 › 교대 시각» 판)
+//   5.43 — 검수사에게 알린 대로 긴 설명을 [설명 보기] 뒤로 걷고 배 한 척 한 줄 «앱 완료 · 터미널 · 차이» + 큰 [승인]. 대조·반영(fbApplyTermSnapshot)·다시 읽기·실시간 수집 켜기·끄기는 그대로.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { fbGetTermSnapshot, fbApplyTermSnapshot, fbRequestTermSnapshot, fbSetTermLive } from '../firebase.js';
 import { snapApplyEntries, snapBasisOf } from '../utils.js';
@@ -44,6 +45,7 @@ export default function ShiftSnapPanel({ voyages, by }) {
   const [notice, setNotice] = useState(null);
   const [reqBusy, setReqBusy] = useState(false);
   const [liveBusy, setLiveBusy] = useState('');   // 4.28 — 스위치를 쓰는 중인 부두
+  const [more, setMore] = useState(false);         // 5.43 — [설명 보기]
   const now = Date.now();
 
   const load = useCallback(async () => {
@@ -144,45 +146,30 @@ export default function ShiftSnapPanel({ voyages, by }) {
   const noticeCls = (k) => (k === 'err' ? 'bg-red-950/40 border-red-800/60 text-red-200'
     : k === 'warn' ? 'bg-amber-950/30 border-amber-800/50 text-amber-200' : 'bg-emerald-950/30 border-emerald-800/50 text-emerald-200');
 
+  const pill = 'text-xxs px-3 rounded-pill bg-ink-800 hover:bg-ink-750 text-dim-100 border border-line-strong font-bold disabled:opacity-50';
   return (
-    <div className="space-y-2">
-      <div className="rounded-btn border border-line bg-ink-900 px-3 py-2 text-xs2 text-dim-200 space-y-1">
-        <div>매일 <b className="text-dim-100">06:30 · 17:30</b> 에 수집기가 작업 중인 배의 터미널 실적(PCTC PDA 입력 · 동방 PNCT)을 읽어 둡니다. 외부 현황 사이트 집계는 읽지 않습니다.</div>
-        <div>아래 [반영]을 눌러야만 완료로 들어갑니다 — 자동으로는 아무것도 들어가지 않고, 검수원이 앱에서 찍은 컨은 건드리지 않습니다.</div>
-      </div>
-
+    <div className="space-y-2" data-shiftsnap="1">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={load} disabled={data === null}
-          className="text-xxs px-3 rounded-pill bg-ink-800 hover:bg-ink-750 text-dim-100 border border-line-strong font-bold disabled:opacity-50" style={{ minHeight: 36 }}>
+        <button onClick={load} disabled={data === null} className={pill} style={{ minHeight: 40 }}>
           {data === null ? '읽는 중…' : '🔄 새로 고침'}
         </button>
         <button onClick={doRequest} disabled={reqBusy}
-          className="text-xxs px-3 rounded-pill bg-sky-900/40 hover:bg-sky-800/60 text-sky-200 border border-sky-700/50 font-bold disabled:opacity-50" style={{ minHeight: 36 }}
+          className="text-xxs px-3 rounded-pill bg-sky-900/40 hover:bg-sky-800/60 text-sky-200 border border-sky-700/50 font-bold disabled:opacity-50" style={{ minHeight: 40 }}
           title="자동으로 읽는 것을 기다리지 않고 수집기에게 지금 한 번 읽으라고 요청합니다">
           {reqBusy ? '요청 중…' : '📡 지금 다시 읽기'}
         </button>
+        <button onClick={() => setMore((m) => !m)} aria-expanded={more} className={pill} style={{ minHeight: 40 }} data-shiftsnap-more="1">{more ? '설명 접기' : '설명 보기'}</button>
       </div>
 
-      {data !== null && !err && (
-        <div className="rounded-btn border border-line bg-ink-900 px-3 py-2 text-xs2 text-dim-200 space-y-2">
-          <div className="font-bold text-dim-100">⚡ 실시간 수집 스위치 (소유자 전용)</div>
-          <div className="flex flex-wrap gap-2">
-            {[['PCTC', 'PCTC'], ['PNCT', '동방 (PNCT)']].map(([pier, label]) => {
-              const on = !!(data._live && data._live[pier] === true);
-              return (
-                <button key={pier} onClick={() => doLive(pier, !on)} disabled={!!liveBusy}
-                  className={`text-xxs px-3 rounded-pill font-bold border disabled:opacity-50 ${on ? 'bg-emerald-900/50 text-emerald-200 border-emerald-600/60' : 'bg-ink-800 text-dim-200 border-line-strong'}`}
-                  style={{ minHeight: 36 }} title="켜면 이 부두의 작업 중인 배를 1분마다, 끄면 30분마다 읽어 검수사가 입력 중이 아닌 호기의 컨만 완료에 추가합니다">
-                  {liveBusy === pier ? '변경 중…' : `${on ? '🟢 켜짐' : '⚪ 꺼짐'} · ${label}`}
-                </button>
-              );
-            })}
-          </div>
+      {more && (
+        <div className="rounded-btn border border-line bg-ink-900 px-3 py-2 text-xs2 text-dim-200 space-y-1" data-shiftsnap-detail="1">
+          <div>매일 <b className="text-dim-100">06:30 · 17:30</b> 에 수집기가 작업 중인 배의 터미널 실적(PCTC PDA 입력 · 동방 PNCT)을 읽어 둡니다. 외부 현황 사이트 집계는 읽지 않습니다.</div>
+          <div>[승인]을 눌러야만 완료로 들어갑니다 — 자동으로는 아무것도 들어가지 않고, 검수원이 앱에서 찍은 컨은 건드리지 않습니다. «차이»는 터미널은 끝났는데 앱에는 완료가 없는 컨 수(승인하면 들어갈 수)입니다.</div>
           <div className="text-dim-300">
-            <b className="text-dim-100">켜면 1분마다, 끄면 30분마다</b> 해당 부두의 <b className="text-dim-100">작업 중인 배</b>만 읽습니다. <b className="text-dim-100">검수사가 입력 중인 호기는 건드리지 않고</b>, 입력이 없는 호기의 컨만 완료에 추가합니다(있는 컨은 안 덮음).
+            실시간 수집은 <b className="text-dim-100">켜면 1분마다, 끄면 30분마다</b> 해당 부두의 <b className="text-dim-100">작업 중인 배</b>만 읽습니다. <b className="text-dim-100">검수사가 입력 중인 호기는 건드리지 않고</b>, 입력이 없는 호기의 컨만 완료에 추가합니다(있는 컨은 안 덮음).
             동방은 자료에 호기가 없어 컨 위치와 베이별 계획 수량으로 호기를 가르고, 검수사가 최근 10분 안에 입력한 호기는 건드리지 않습니다. 동방 선적은 계획 기준이라 완료로 넣지 않습니다.
           </div>
-          {data._live_status && typeof data._live_status === 'object' && (
+          {data && data._live_status && typeof data._live_status === 'object' && (
             <div className="text-dim-300">
               마지막 실시간 읽기 {hm(data._live_status.at)} ({ago(data._live_status.at, now)}) · {(data._live_status.piers || []).join('·')}
               {Array.isArray(data._live_status.vessels) && data._live_status.vessels.length > 0 && (
@@ -194,6 +181,22 @@ export default function ShiftSnapPanel({ voyages, by }) {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {data !== null && !err && (
+        <div className="flex flex-wrap items-center gap-2 text-xs2 text-dim-200" data-shiftsnap-live="1">
+          <span className="font-bold text-dim-100">⚡ 실시간 수집</span>
+          {[['PCTC', 'PCTC'], ['PNCT', '동방']].map(([pier, label]) => {
+            const on = !!(data._live && data._live[pier] === true);
+            return (
+              <button key={pier} onClick={() => doLive(pier, !on)} disabled={!!liveBusy}
+                className={`text-xxs px-3 rounded-pill font-bold border disabled:opacity-50 ${on ? 'bg-emerald-900/50 text-emerald-200 border-emerald-600/60' : 'bg-ink-800 text-dim-200 border-line-strong'}`}
+                style={{ minHeight: 40 }} title="켜면 이 부두의 작업 중인 배를 1분마다, 끄면 30분마다 읽어 검수사가 입력 중이 아닌 호기의 컨만 완료에 추가합니다">
+                {liveBusy === pier ? '바꾸는 중…' : `${label} ${on ? '켜짐' : '꺼짐'}`}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -238,44 +241,37 @@ export default function ShiftSnapPanel({ voyages, by }) {
       {rows.map((r) => {
         const old = Number(r.snap.readAt) && now - Number(r.snap.readAt) > 14 * 3600 * 1000;
         return (
-          <div key={r.key} className="rounded-btn border border-line bg-ink-900 px-3 py-2 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm2 font-bold text-dim-100">{r.vsl} {r.voy}</span>
-              <span className="text-xs2 font-bold text-dim-100">{MODE_LABEL[r.mode]}</span>
-              <span className={`text-2xs px-2 py-0.5 rounded-pill border ${r.basis.tone === 'warn' ? 'bg-amber-950/40 border-amber-700/50 text-amber-200' : 'bg-emerald-950/30 border-emerald-800/50 text-emerald-200'}`}>{r.basis.label}</span>
-            </div>
-            <div className="text-xs2 text-dim-200">
-              터미널 완료 <b className="text-dim-100">{r.snap.done || 0}</b>/{r.snap.n || 0}
-              {' '}· 앱 완료 <b className="text-dim-100">{r.appDone}</b>
-              {' '}· 반영 가능 <b className="text-amber-200">{r.applyN}</b>대
-            </div>
-            <div className={`text-2xs ${old ? 'text-amber-300' : 'text-dim-400'}`}>
-              읽은 시각 {hm(r.snap.readAt)} ({ago(r.snap.readAt, now)}){r.snap.last ? ` · 터미널 마지막 작업 ${hm(r.snap.last)}` : ''}{old ? ' · 낡았을 수 있습니다 — [지금 다시 읽기]' : ''}
-            </div>
-            {r.snap.basis === 'plan' && (
-              <div className="text-2xs text-amber-300">
-                ⚠ 동방 선적은 동방 계획에 따라 실립니다 — 완료로 확정된 것이 아닙니다. 이어서 작업하려고 반영하면 «계획 기준» 표식이 남습니다.
+          <div key={r.key} className="rounded-btn border border-line bg-ink-900 px-3 py-2" data-shiftsnap-row={r.key}>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm2 font-bold text-dim-100">{r.vsl} {r.voy} {MODE_LABEL[r.mode]}</span>
+                  <span className={`text-2xs px-2 py-0.5 rounded-pill border ${r.basis.tone === 'warn' ? 'bg-amber-950/40 border-amber-700/50 text-amber-200' : 'bg-emerald-950/30 border-emerald-800/50 text-emerald-200'}`}>{r.basis.label}</span>
+                </div>
+                <div className="text-sm2 text-dim-200 tabular-nums" data-shiftsnap-line="1">
+                  앱 완료 <b className="text-dim-100">{r.appDone}</b> · 터미널 <b className="text-dim-100">{r.snap.done || 0}</b>/{r.snap.n || 0} · 차이 <b className={r.applyN > 0 ? 'text-amber-200' : 'text-dim-100'}>{r.applyN}</b>
+                </div>
+                <div className={`text-2xs ${old ? 'text-amber-300' : 'text-dim-400'}`}>
+                  읽은 시각 {hm(r.snap.readAt)} ({ago(r.snap.readAt, now)}){old ? ' · 낡았을 수 있습니다 — [지금 다시 읽기]' : ''}{r.snap.basis === 'plan' ? ' · 동방 선적은 계획 기준(완료 확정 아님 — 승인하면 «계획 기준» 표식이 남습니다)' : ''}
+                </div>
               </div>
-            )}
-            {r.applyN > 0 && (
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                {confirmKey === r.key ? (
-                  <>
-                    <span className="text-2xs text-amber-300">터미널 {MODE_LABEL[r.mode]} {r.applyN}대를 완료로 반영?{r.snap.basis === 'plan' ? ' (동방 계획 기준)' : ''}</span>
-                    <button onClick={() => doApply(r)} disabled={busyKey === r.key} style={{ minHeight: 36 }}
-                      className="text-xxs px-3 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold disabled:opacity-50">
-                      {busyKey === r.key ? '반영 중…' : '예'}
-                    </button>
-                    <button onClick={() => setConfirmKey(null)} style={{ minHeight: 36 }}
-                      className="text-xxs px-3 rounded bg-ink-750 hover:bg-ink-700 text-dim-100">취소</button>
-                  </>
-                ) : (
-                  <button onClick={() => setConfirmKey(r.key)} style={{ minHeight: 36 }}
-                    className="text-xxs px-3 rounded-pill bg-amber-900/40 hover:bg-amber-800/60 text-amber-200 border border-amber-700/50 font-bold"
-                    title="이 시각에 읽어 둔 터미널 완료 중 앱에 완료가 안 찍힌 컨을 완료로 — 검수원 기록은 덮지 않음">
-                    🏗 {MODE_LABEL[r.mode]} 반영 {r.applyN}대
-                  </button>
-                )}
+              {r.applyN > 0 && confirmKey !== r.key && (
+                <button onClick={() => setConfirmKey(r.key)} data-shiftsnap-ok={r.key}
+                  className="shrink-0 px-4 rounded-btn bg-amber-600 hover:bg-amber-500 text-white font-black" style={{ minHeight: 52, fontSize: 17 }}
+                  title="이 시각에 읽어 둔 터미널 완료 중 앱에 완료가 안 찍힌 컨을 완료로 — 검수원 기록은 덮지 않음">
+                  승인
+                </button>
+              )}
+            </div>
+            {r.applyN > 0 && confirmKey === r.key && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs2 text-amber-300">터미널 {MODE_LABEL[r.mode]} {r.applyN}대를 완료로 넣을까요?{r.snap.basis === 'plan' ? ' (동방 계획 기준)' : ''}</span>
+                <button onClick={() => doApply(r)} disabled={busyKey === r.key} style={{ minHeight: 44 }}
+                  className="text-sm2 px-4 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold disabled:opacity-50">
+                  {busyKey === r.key ? '넣는 중…' : '예'}
+                </button>
+                <button onClick={() => setConfirmKey(null)} style={{ minHeight: 44 }}
+                  className="text-sm2 px-4 rounded bg-ink-750 hover:bg-ink-700 text-dim-100">취소</button>
               </div>
             )}
           </div>

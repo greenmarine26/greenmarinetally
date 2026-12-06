@@ -26,8 +26,10 @@ const B = process.argv[3];
   ok(uiLeft.length === 0, '화면 글자(주석·매뉴얼 제외)에 «마감적용» 이 없다' + (uiLeft.length ? ' | ' + uiLeft.join(', ') : ''));
   //  4.63: 소유자 메뉴는 관리앱 화면(OwnerPage.jsx)으로 옮겼다 — 몸통은 그 파일의 data-owner-menu 블록
   const block = read('src/pages/OwnerPage.jsx');
-  ok(block.length > 0 && !/closingedi/.test(block) && /data-danger-zone="1"/.test(block) && /onClick=\{askClearAllDanger\}/.test(block) && /<ShiftSnapPanel/.test(block) && /<ActivityLogSection/.test(block) && /<AiCostPanel/.test(block) && /onOpenStaffManager/.test(block),
-    '소유자 메뉴(관리앱) — 마감적용 접이 없음 · 교대 시각·활동 로그·AI 비용·인원 관리·위험 구역(모든 작업 보고 삭제)은 그대로');
+  //  5.43: 위험 구역(모든 작업 보고 삭제)은 검수사 2026-12-07 00:10 «기타는 위험구역은 없애 주세요» 로 관리앱에서 없앴다. 교대 시각·활동·AI 비용·인원(타일)은 그대로.
+  const etc5 = read('src/components/OwnerEtc.jsx');
+  ok(block.length > 0 && !/closingedi/.test(block + etc5) && !/data-danger-zone|askClearAllDanger/.test(block + etc5) && /<ShiftSnapPanel/.test(etc5) && /<OwnerActivity /.test(block) && /<AiCostPanel/.test(block) && /<OwnerEtc /.test(block),
+    '소유자 메뉴(관리앱) — 마감적용 접이 없음 · 위험 구역 없음(5.43) · 교대 시각·활동·AI 비용·기타 타일은 그대로');
   const FI = read('src/data/featureIndex.js');
   ok(!/l: '🏁 마감적용'/.test(FI) && !/마감적용/.test(FI), '기능 색인에 «🏁 마감적용» 항목·글자가 없다(미르가 없는 메뉴로 안내하지 않는다)');
   const HC = read('src/data/helpDataChief.js');

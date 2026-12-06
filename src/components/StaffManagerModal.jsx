@@ -1,73 +1,20 @@
 // M5.73: 인원 관리 전용 모달 (김성일만 진입)
 //   InspectorModal과 분리 — 선택과 관리를 명확히 구분
 import React, { useState } from 'react';
-import { ymdKST, kstIsoOf } from '../meToday.js';   // 4.88: 화면·파일 이름 날짜·시각은 KST 한 벌
+import { ymdKST } from '../meToday.js';   // 4.88: 화면 날짜는 KST 한 벌(백업 파일 이름 시각은 useStaffActions 로 옮김 — 5.43)
 import { inspectorStatus } from '../inspectorStatus.js';
 import { X, UserPlus, Trash2, Shield, RefreshCw, Download } from 'lucide-react';
 import { STAFF_LIST, STAFF_NAMES, displayRole, compareStaff, isVisibleStaff, isChief, isTester } from '../staffList.js';   // 1.71: 직책 표시·정렬 단일 소스
-import { fbAddStaff, fbBackupAll, fbGetAdminGuard, fbUpdateAdminGuard } from '../firebase.js';   // 1.41: 개발용 접근  // 1.80: 매트릭스 권한
-import { getAdminDeviceId, hashPassword, makeSalt, MAX_TRUSTED_DEVICES,
-         getAdminNames, isAdminName, adminEntry,
-         OWNER_NAME, isOwnerName,
-         makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode,
-         recoveryFileText, recoveryFileName } from '../adminGuard.js';   // V9.05 · V9.09 다중 관리자 · V9.10 소유자 고정 · 2.53 복구 코드
-import useStaffActions from '../useStaffActions.js';   // 5.42: 권한·접근·퇴사 저장 처리기 한 벌
+import { getAdminDeviceId, MAX_TRUSTED_DEVICES, getAdminNames, isAdminName, adminEntry, OWNER_NAME, isOwnerName, hasRecoveryCode } from '../adminGuard.js';   // V9.05 · V9.09 다중 관리자 · V9.10 소유자 고정 · 2.53 복구 코드
+import useStaffActions, { composeStaffRole, shownStaffRole, STAFF_RANKS, STAFF_DUTIES } from '../useStaffActions.js';   // 5.42: 권한·접근·퇴사 저장 처리기 한 벌 · 5.43 직급·직책 꼴 한 벌
 
 export default function StaffManagerModal({ current, inspectors, extraStaff = {}, deletedStaff = {}, onClose }) {
   // ── 5.42: 권한·접근·퇴사 저장 처리기는 useStaffActions 한 벌 — 관리앱 «출입» 화면과 같이 쓴다(여기는 종전 글 그대로 · words 기본값 'modal').
   //   옮긴 것 — 관리자 보호 정보(guardInfo) · 개발용 접근(1.41) · 매트릭스 편집 권한(1.80) · 테스터(1.81) · 접근 온오프(3.76) · 관리자 권한(V9.09) · 퇴사·복구·접속 기록 제거(V9.10·M5.74).
-  const { guardInfo, setGuardInfo, adminNames, devAccess, devBusy, handleToggleDev, matrixEditors, mxBusy, handleToggleMatrix, testerBusy, handleToggleTester,
-    staffOff, offBusy, handleToggleOff, handleGrantAdmin, handleRevokeAdmin, handleDeleteStaff, handleRestore, handleKickInspector } = useStaffActions({ current, extraStaff, inspectors });
-
-  const handleRemoveDevice = async (devId, label) => {
-    if (!window.confirm(`신뢰 기기 해제: ${label || devId}\n이 기기에서는 앞으로 관리자 선택 시 비밀번호가 필요합니다.`)) return;
-    const ok = await fbUpdateAdminGuard({ [`admins/${current}/devices/${devId}`]: null });
-    if (ok) { const g = await fbGetAdminGuard(); setGuardInfo(g); }
-    else alert('해제 실패 — 네트워크를 확인하세요.');
-  };
-  // V9.09: 내 비밀번호만 바꾼다(admins/{나}). 다른 관리자 비밀번호는 건드리지 않는다.
-  const handleChangePw = async () => {
-    const pw = window.prompt(`${current} 새 비밀번호 (4자 이상):`);
-    if (!pw) return;
-    if (pw.length < 4) { alert('4자 이상으로 하세요.'); return; }
-    const salt = makeSalt();
-    const pwHash = await hashPassword(pw, salt);
-    const ok = await fbUpdateAdminGuard({
-      [`admins/${current}/pwHash`]: pwHash,
-      [`admins/${current}/salt`]: salt,
-    });
-    if (ok) { alert('✅ 비밀번호 변경 완료'); const g = await fbGetAdminGuard(); setGuardInfo(g); }
-    else alert('변경 실패 — 네트워크를 확인하세요.');
-  };
-  // ── ★ 2.53 복구 코드 만들기 ───────────────────────────────────────────────
-  //  검수사 2026-08-26 — *«수석 임원 그리고 저 비밀번호 분실시 접속할 방법이 없어요»* · *«그종이를 파일로 주세요»*
-  //  ⚠ 코드는 **여기(브라우저)에서** 만든다. 서버에도 클로드에게도 평문이 가지 않는다.
-  //  ⚠ 화면에 한 번 보여주고 파일로 내린 뒤 **다시는 못 본다** — 그래서 저장을 확인한 뒤에 알린다.
-  const handleMakeRecovery = async () => {
-    const already = hasRecoveryCode(guardInfo, current);
-    if (already && !window.confirm(
-      `${current} 님의 복구 코드가 이미 있습니다.\n\n새로 만들면 **옛 코드는 그 순간 쓸 수 없게 됩니다.**\n`
-      + '전에 받아 둔 파일이 있으면 버리셔야 합니다.\n\n새로 만들까요?')) return;
-    const code = makeRecoveryCode();
-    const rec = await buildRecoveryRecord(code);
-    //  ⛔ 저장이 안 됐는데 코드를 보여주면 «있는 줄 알았는데 없는» 최악이 된다 — 저장 먼저.
-    const ok = await fbUpdateAdminGuard({ [`recovery/${current}`]: rec });
-    if (!ok) { alert('⛔ 저장 실패 — 코드를 만들지 않았습니다. 네트워크를 확인하고 다시 해 주세요.'); return; }
-    try {
-      const blob = new Blob(['\ufeff' + recoveryFileText(current, code)], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = recoveryFileName(current);
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (e) {
-      //  파일이 안 내려가도 코드는 이미 유효하다 — 화면 값이라도 반드시 보여준다(조용히 실패 금지).
-      console.error('[복구 코드] 파일 저장 실패', e);
-    }
-    setRecoveryShown(code);
-    const g = await fbGetAdminGuard(); setGuardInfo(g);
-  };
-  const [recoveryShown, setRecoveryShown] = useState('');
+  //   5.43 — 신뢰 기기 해제·비밀번호 변경·복구 코드·백업·신규 직원 추가 처리기도 같은 한 벌로 옮겼다(관리앱 «기타» 타일과 같이 쓴다 · 이 창의 글·확인은 종전 그대로).
+  const { guardInfo, adminNames, devAccess, devBusy, handleToggleDev, matrixEditors, mxBusy, handleToggleMatrix, testerBusy, handleToggleTester,
+    staffOff, offBusy, handleToggleOff, handleGrantAdmin, handleRevokeAdmin, handleDeleteStaff, handleRestore, handleKickInspector,
+    handleAddStaff, handleRemoveDevice, handleChangePw, handleMakeRecovery, recoveryShown, setRecoveryShown, downloadBackup, backupBusy } = useStaffActions({ current, extraStaff, inspectors });
 
   const [newName, setNewName] = useState('');
   // TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15)
@@ -75,38 +22,8 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
   //   저장 형식은 명단 규약 그대로 「직급(직책)」 한 덩어리. 직책이 '검수'면 괄호 없이 직급만/검수만 쓴다.
   const [newRank, setNewRank] = useState('');     // 직급 — 없으면 빈칸
   const [newDuty, setNewDuty] = useState('검수'); // 직책 — 기본 검수
-  const composedRole = (() => {
-    const r = newRank.trim(), d = newDuty.trim();
-    if (r && d && d !== '검수') return `${r}(${d})`;
-    if (r) return r;                 // 직급만 — 화면엔 「검수」로 보인다(직책 없음)
-    return d || '검수';
-  })();
+  const composedRole = composeStaffRole(newRank, newDuty);   // 5.43: 저장 꼴은 useStaffActions 한 벌
   const [filter, setFilter] = useState('all'); // all | inspectors | staff
-  const [backupBusy, setBackupBusy] = useState(false);
-
-  // M6.10: 전체 데이터 백업 → JSON 다운로드
-  const downloadBackup = async () => {
-    if (backupBusy) return;
-    if (!confirm('Firebase 전체 데이터를 JSON 파일로 다운로드합니다.\n(데이터 크기에 따라 수초 ~ 수십초 소요)\n계속하시겠습니까?')) return;
-    setBackupBusy(true);
-    try {
-      const data = await fbBackupAll();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const ts = kstIsoOf().slice(0, 19).replace(/[:T]/g, '-');   // 4.88: 백업 파일 이름 시각도 KST
-      a.href = url;
-      a.download = `tallyman_backup_${ts}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      const sizeMb = (blob.size / 1024 / 1024).toFixed(2);
-      alert(`✅ 백업 완료\n파일 크기: ${sizeMb} MB`);
-    } catch (e) {
-      alert(`❌ 백업 실패: ${e.message || e}`);
-    } finally {
-      setBackupBusy(false);
-    }
-  };
 
   // 관리자 아니면 차단
   if (!isAdminName(guardInfo, current)) {
@@ -142,25 +59,8 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
   // TallyOne 1.73: 개발·시험 계정은 소유자에게만 보인다.
   filtered = [...filtered].filter(s => isVisibleStaff(s.name, isOwnerName(current))).sort(compareStaff);
 
-  const handleAdd = async () => {
-    const raw = newName.trim();
-    if (!raw) return;
-    if (!/^[가-힣a-zA-Z0-9]{2,10}$/.test(raw)) {
-      alert('이름은 한글/영문 2~10자만 가능합니다.');
-      return;
-    }
-    if (STAFF_NAMES.includes(raw) || extraList.some(s => s.name === raw)) {
-      alert(`"${raw}" — 이미 명단에 있습니다.`);
-      return;
-    }
-    if (!confirm(`"${raw}" (${composedRole}) — 신규 직원 추가하시겠습니까?\n(Firebase 영구 저장 — 전 직원 접속 가능)`)) return;
-    try {
-      await fbAddStaff(raw, composedRole);
-      setNewName('');
-      setNewRank(''); setNewDuty('검수');
-    } catch (e) {
-      alert('추가 실패: ' + e.message);
-    }
+  const handleAdd = async () => {   // 5.43: 검사·확인·저장은 useStaffActions.handleAddStaff 한 벌(관리앱 «기타 › 인원 추가»와 같음)
+    if (await handleAddStaff(newName, newRank, newDuty)) { setNewName(''); setNewRank(''); setNewDuty('검수'); }
   };
 
   return (
@@ -269,35 +169,17 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
             <select value={newRank} onChange={e => setNewRank(e.target.value)}
               className="flex-1 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
               <option value="">없음</option>
-              <option>대리</option>
-              <option>과장</option>
-              <option>차장</option>
-              <option>부장</option>
-              <option>실장</option>
-              <option>이사</option>
-              <option>상무이사</option>
-              <option>대표이사</option>
-              <option>회장</option>
+              {STAFF_RANKS.map((r) => <option key={r}>{r}</option>)}
             </select>
             <label className="text-2xs text-dim-400 w-7 shrink-0 text-right">직책</label>
             <select value={newDuty} onChange={e => setNewDuty(e.target.value)}
               className="flex-1 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
-              <option>검수</option>
-              <option>수석검수</option>
-              <option>부수석</option>
-              <option>실장</option>
-              <option>테스터</option>{/* 1.79: 수석과 동일 권한 + 비번 잠금, 소유자 고유만 제외 */}
+              {STAFF_DUTIES.map((d) => <option key={d}>{d}</option>)}{/* 1.79: 테스터 — 수석과 동일 권한 + 비번 잠금, 소유자 고유만 제외 */}
             </select>
           </div>
           <div className="mt-1 text-2xs text-dim-400">
             저장되는 값 <span className="text-dim-200 font-bold">{composedRole}</span>
-            <span className="ml-1">· 화면 표기 <span className="text-amber-300 font-bold">{
-              (() => { const r = newRank.trim(), d = newDuty.trim();
-                if (['회장','대표이사','상무이사','이사'].includes(r)) return r;
-                if (d && d !== '검수') return d;
-                if (r === '실장') return '실장';
-                return '검수'; })()
-            }</span></span>
+            <span className="ml-1">· 화면 표기 <span className="text-amber-300 font-bold">{shownStaffRole(newRank, newDuty)}</span></span>
           </div>
         </div>
 

@@ -8,7 +8,7 @@ import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
   fbSubscribeConnection, fbSetInspectorActivity, fbLogoutInspector, fbSubscribePortMis, fbSubscribePilotForecast,
   fbSubscribeStaffList, fbSubscribeDeletedStaff, fbSubscribeDevAccess, fbSubscribeStaffOff, fbSubscribeUseReqs, fbSubscribeShipBayDict, fbSubscribeHeartbeat, fbSubscribeYardStatus,
-  fbSubscribeMatrixEditors, fbGetAdminGuard, fbReconnect
+  fbSubscribeMatrixEditors, fbGetAdminGuard, fbReconnect, fbGetConeAllow
 , fbSubscribeLaneRoutes, fbSubscribeMirLexicon, fbWriteMirLexicon, fbLogMirMiss } from './firebase.js';   // 3.0: 미르 자체 학습 사전·결산 기록
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
@@ -74,6 +74,8 @@ export default function App() {
   const [extraStaff, setExtraStaff] = useState({});
   const [staffOffMap, setStaffOffMap] = useState({});   // 3.76: 접근 오프 명단(소유자는 걸러서 담는다)
   const [useReqTree, setUseReqTree] = useState({});      // 5.42: 사용 요청 목록 — 소유자일 때만 구독한다(헤더 👑 숫자)
+  const [useReqErr, setUseReqErr] = useState('');        // 5.43: 그 구독이 실패하면 헤더 👑 에 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦)
+  const [reqConeAllow, setReqConeAllow] = useState(null); // 5.43: 콘앱 요청이 대기 중일 때만 허가 목록을 한 번 읽어 이미 열린 기기의 요청을 숫자에서 뺀다(결함 ①)
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다
   const [deletedStaff, setDeletedStaff] = useState({});  // M5.74: 퇴사자 마커  // M5.62: 김성일이 추가한 동적 명단
   // V9.11: 관리자 가드 — 종전에는 `inspector === '김성일'` 하드코딩이라 V9.09에서 권한을 넘겨받은
@@ -520,13 +522,21 @@ export default function App() {
   //  ★ 5.42: 사용 요청 목록은 소유자만 구독한다(요금 — 다른 사람은 이 자리를 읽지 않는다). 헤더 👑 의 빨간 숫자가 이 목록을 센다.
   //    검수사 2026-12-06 17:57 «검수앱 관리자 마크에 알림수를 보여줄수 있나요?» · «요청이 있을때만 보여지게 처리하면 사라지고».
   useEffect(() => {
-    if (!isOwnerName(inspector)) { setUseReqTree({}); return undefined; }
-    try { return fbSubscribeUseReqs(inspector, setUseReqTree); }
-    catch (e) { console.warn('[5.42] 사용 요청 목록 구독 실패', e); return undefined; }
+    if (!isOwnerName(inspector)) { setUseReqTree({}); setUseReqErr(''); return undefined; }
+    try { return fbSubscribeUseReqs(inspector, (t) => { setUseReqTree(t); setUseReqErr(''); }, (e) => setUseReqErr(String((e && e.message) || e) || '구독 실패')); }
+    catch (e) { console.warn('[5.42] 사용 요청 목록 구독 실패', e); setUseReqErr(String((e && e.message) || e) || '구독 실패'); return undefined; }
   }, [inspector]);
+  //  5.43: 대기 중인 콘앱 요청 기기 목록이 바뀔 때만 허가 목록(cone_allow — 작다)을 한 번 읽는다. 못 읽으면 숫자는 요청을 다 센다(빼지 않는 쪽이 안전).
+  const coneWaitKeys = isOwnerName(inspector) ? Object.keys((useReqTree && useReqTree.cone) || {}).filter((k) => useReqTree.cone[k] && useReqTree.cone[k].st === 'wait').sort().join(',') : '';
+  useEffect(() => {
+    if (!coneWaitKeys) { setReqConeAllow(null); return undefined; }
+    let alive = true;
+    fbGetConeAllow(inspector).then((m) => { if (alive) setReqConeAllow(m); }, (e) => { console.warn('[5.43] 콘앱 허가 목록 읽기 실패 — 헤더 숫자는 콘앱 요청을 다 센다', e); if (alive) setReqConeAllow(null); });
+    return () => { alive = false; };
+  }, [coneWaitKeys, inspector]);
   const ownerReqCount = useMemo(
-    () => (isOwnerName(inspector) ? pendingUseReqCount(useReqTree, { staffOff: staffOffMap, skip: [inspector, ...HIDDEN_STAFF] }) : 0),
-    [inspector, useReqTree, staffOffMap]);
+    () => (isOwnerName(inspector) ? pendingUseReqCount(useReqTree, { staffOff: staffOffMap, skip: [inspector, ...HIDDEN_STAFF], deleted: deletedStaff, coneAllow: reqConeAllow || undefined }) : 0),
+    [inspector, useReqTree, staffOffMap, deletedStaff, reqConeAllow]);
 
   // M6.42: STOWAGE PDF는 영구 보관 — 시간 기반 자동 폐기 제거
   //   비용 분석: 300척 × 3MB = 900MB → 월 ₩25 (매우 적음)
@@ -807,6 +817,7 @@ export default function App() {
         onOpenAux={() => navigate('aux')}
         onOpenOwner={isOwnerName(inspector) ? () => navigate('owner') : null}
         ownerReqCount={ownerReqCount}   /* 5.42: 대기 중인 사용 요청 수 — 👑 오른쪽 위 빨간 숫자(0이면 없음) */
+        ownerReqErr={isOwnerName(inspector) ? useReqErr : ''}   /* 5.43: 요청 목록 구독 실패 — 👑 오른쪽 위 «!» */
         onLogout={handleLogout}
       />
 
@@ -903,9 +914,8 @@ export default function App() {
         {/* 4.63: 관리앱 (#/owner) — 소유자 전용. 수석·검수 화면과 분리(소유자 메뉴를 수석 대시보드에서 뺐다) */}
         {route.name === 'owner' && (
           <OwnerPage inspector={inspector} voyages={voyages} onGoHome={() => navigate('home')}
-            inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(명단은 인원 관리 창과 같은 inspectorsView) */
-            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}
-            onOpenStaffManager={isAdmin ? () => setShowStaffManager(true) : null}/>
+            inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(명단은 인원 관리 창과 같은 inspectorsView) · 5.43 퇴사자 판 */
+            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}/>   /* 5.43: 관리앱에서 인원 관리 창을 여는 길은 없앴다(기능은 «기타» 타일로 · 헤더 ⋮ 메뉴의 [인원 관리]는 그대로) */
         )}
         {/* TallyOne 1.0: 보조기능 화면 (#/aux — 구현은 팀M AuxPage) */}
         {route.name === 'aux' && (

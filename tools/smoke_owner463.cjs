@@ -6,8 +6,10 @@ let bad = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) bad++; console.log(`  ${c ? 'PASS' : 'FAIL'} ${m}`); };
 const CD = read('src/pages/ChiefDashboard.jsx'), OP = read('src/pages/OwnerPage.jsx'), APP = read('src/App.jsx'), HD = read('src/components/Header.jsx'), BH = read('src/backHandler.js');
 ok(!/data-owner-menu|data-danger-zone|askClearAllDanger|ShiftSnapPanel|AiCostPanel|ActivityLogSection|id: 'owner'/.test(CD), '수석 대시보드에는 소유자 메뉴(교대 시각·활동 로그·AI 비용·위험 구역·묶음)가 없다');
-ok(/data-owner-menu="1"/.test(OP) && /data-danger-zone="1"/.test(OP) && /<ShiftSnapPanel/.test(OP) && /<ActivityLogSection/.test(OP) && /<AiCostPanel/.test(OP) && /onOpenStaffManager/.test(OP), '관리앱 화면에 소유자 메뉴 전부(교대 시각·활동 로그·AI 비용·인원 관리·위험 구역)가 있다');
-ok(/isOwnerName\(inspector\)/.test(OP) && /data-owner-denied/.test(OP) && OP.indexOf('if (!owner)') < OP.indexOf('fbClearAllReportsAllVoyages()'), '소유자가 아니면 «소유자 전용» 안내만 그리고 삭제 처리기까지 가지 않는다');
+const ET = read('src/components/OwnerEtc.jsx'), AC = read('src/components/OwnerActivity.jsx');   // 5.43: «활동»·«기타»는 제 파일로 나눴다
+ok(/data-owner-menu="1"/.test(ET) && /<OwnerEtc /.test(OP) && /<ShiftSnapPanel/.test(ET) && /<OwnerActivity /.test(OP) && /formatActivityLine/.test(AC) && /<AiCostPanel/.test(OP) && /handleAddStaff/.test(ET) && /downloadBackup/.test(ET) && /handleRemoveDevice/.test(ET) && /handleMakeRecovery/.test(ET), '관리앱 화면에 소유자 메뉴 전부(교대 시각·활동·AI 비용·인원 추가·비밀번호·복구 코드·신뢰 기기·백업)가 있다');
+ok(!/data-danger-zone|askClearAllDanger|fbClearAllReportsAllVoyages|onOpenStaffManager/.test(OP + ET) && !/onOpenStaffManager=/.test(read('src/App.jsx').slice(read('src/App.jsx').indexOf('<OwnerPage'), read('src/App.jsx').indexOf('<OwnerPage') + 600)), '5.43 위험 구역(모든 작업 보고 삭제)과 관리앱의 인원 관리 창 입구는 없앴다(검수사 2026-12-07 00:10 «기타는 위험구역은 없애 주세요»)');
+ok(/isOwnerName\(inspector\)/.test(OP) && /data-owner-denied/.test(OP) && OP.indexOf('if (!owner)') < OP.indexOf('return <OwnerBody'), '소유자가 아니면 «소유자 전용» 안내만 그리고 본문(읽기·저장)까지 가지 않는다');
 ok(/\{ name: 'owner' \}/.test(BH) && /route\.name === 'owner'/.test(APP) && /isOwnerName\(inspector\) \? \(\) => navigate\('owner'\) : null/.test(APP), '주소 #/owner · 라우트 · 헤더 입구가 App 에 연결되어 있고 입구는 소유자일 때만 넘어간다');
 ok(/onOpenOwner = null/.test(HD) && /\{onOpenOwner && \(/.test(HD) && /data-hdr-owner="1"/.test(HD), '헤더 👑 단추는 onOpenOwner 가 있을 때만 그려진다(검수원·수석은 안 보임)');
 ok(/OwnerPage inspector=\{inspector\}/.test(APP) && /OwnerPage/.test(APP), '관리앱은 소유자 판정 뒤 화면을 그린다');

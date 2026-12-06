@@ -96,13 +96,13 @@ ok(/setActivityUser\(name\);\s*markSkipDevice\(name\);/.test(app), '로그인 �
 const fb = noCmt(rd('src/firebase.js'));
 ok(/export async function fbGetAccessLog\(dayKeys, by\) \{\s*assertOwner\('접속 기록 보기', by\);/.test(fb), '접속 기록 읽기는 소유자만(assertOwner)');
 ok(/export async function fbPushAccess\(dayKey, payload\)/.test(fb) && /access_log\/\$\{dayKey\}/.test(fb), '쓰기는 access_log/{YYMMDD} 한 곳');
-const panel = noCmt(rd('src/components/AccessLogPanel.jsx'));
-ok(!/onValue|fbSubscribeAccess/.test(panel) && /fbGetAccessLog\(dayKeys\(\), by\)/.test(panel), '패널은 접속 기록을 구독하지 않고 펼칠 때 한 번 읽는다');
-ok(/fbSetStaffOff\(by, name, false\)/.test(panel) && />열기<\/button>/.test(panel) && !/ON 으로|이미 켜짐/.test(panel), '5.42 막힌 사람 옆 [열기]는 기존 접근 열기 함수를 그대로 쓴다(글만 열기·열림으로)');
+//  5.43 — 접속 기록 패널(AccessLogPanel)은 걷었다. 관리앱이 «콘앱 기기»·«활동»·«비용» 중 처음 여는 곳에서 30일을 한 번 읽어 같이 쓴다.
+//         막힌 뒤 시도 칸은 없앴다(검수사 2026-12-07 00:10 «활동에서 막힌뒤 들오려고 한사람은 없어도 됩니다» · 00:11 «요청서로 대신합니다») — 기록(logDeniedAttempt)은 그대로 쌓인다.
 const own = noCmt(rd('src/pages/OwnerPage.jsx'));
-ok(/<AccessLogPanel by=\{inspector\} show=\{tab === 'act' \? 'stats' : 'usage'\} \/>/.test(own) && (own.match(/<AccessLogPanel/g) || []).length === 1 && /show !== 'usage'/.test(panel) && /show !== 'stats'/.test(panel), '5.42 관리앱 «활동» 탭에 접속 기록 통계, «비용» 탭에 다운로드 사용량 — 패널 한 벌이 한 번 읽은 것을 나눠 보인다');
+ok(!fs.existsSync(path.join(root, 'src/components/AccessLogPanel.jsx')) && !/onValue|fbSubscribeAccess/.test(own) && (own.match(/fbGetAccessLog\(/g) || []).length === 1 && /fbGetAccessLog\(ownerDayKeys\(OWNER_LOG_DAYS\), inspector\)/.test(own) && /if \(accAsked\.current && !force\) return;/.test(own), '5.43 접속 기록은 구독하지 않고 관리앱이 처음 필요할 때 한 번(30일) 읽는다');
+ok(!/denied|접속시도|막힌 뒤/.test(noCmt(rd('src/components/OwnerActivity.jsx'))) && !/summarizeAccess/.test(own), '5.43 활동에 막힌 뒤 시도 칸이 없다(화면 어디에도 시도 횟수를 내지 않는다)');
 const chief = rd('src/pages/ChiefDashboard.jsx') + rd('src/App.jsx');
-ok(!/AccessLogPanel/.test(chief), '수석 화면·검수 화면에는 이 패널이 없다');
+ok(!/AccessLogPanel|OwnerActivity/.test(chief), '수석 화면·검수 화면에는 이 화면이 없다');
 const cone = rd('public/cone.html');
 ok(/function coneLogVoyage\(v\)\{[\s\S]*?signal:ac\.signal[\s\S]*?'coneVoy'[\s\S]*?pier:String\(v\.pier\|\|''\)/.test(cone) && /coneLogVoyage\(v\);/.test(cone), '콘앱은 배를 열 때 coneVoy 한 줄(부두 포함·제한 시간)을 남긴다');
 ok(/localStorage\.getItem\('tallyAccessSkip'\)==='1'\) return;/.test(cone) && /localStorage\.getItem\('coneAccessDay'\)===day\) return;/.test(cone), '콘앱은 내 기기·같은 날 두 번째 실행은 기록하지 않는다');

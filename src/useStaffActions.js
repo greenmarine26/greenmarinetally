@@ -1,11 +1,34 @@
-// 인원 권한·접근·퇴사 저장 처리기 한 벌 — 인원 관리 창(StaffManagerModal)과 관리앱 «출입» 화면(OwnerPage)이 같이 쓴다. 저장·확인 순서·금지 규칙은 한 벌이고, 확인창 글만 화면에 따라 두 벌(words)이다
+// 인원 권한·접근·퇴사 저장 처리기 한 벌 — 인원 관리 창(StaffManagerModal)과 관리앱 «출입»·«기타» 화면(OwnerPage)이 같이 쓴다. 저장·확인 순서·금지 규칙은 한 벌이고, 확인창 글만 화면에 따라 두 벌(words)이다
 //   5.42 — 인원 관리 창 안에 있던 처리기(개발용·매트릭스·테스터·접근·관리자 권한·퇴사·복구·접속 기록 제거)를 뜻을 바꾸지 않고 여기로 옮겼다.
 //   words 'modal' = 인원 관리 창의 종전 글 그대로 · 'gate' = «출입» 화면 글(열림/막힘·[열기]/[막기] 로만 말한다 — 검수사 2026-12-06 17:07 «차단.허용.막기.열기 한눈에 들어 오지 않습니다»).
 //   notify 를 주면 alert 대신 그 함수로 알린다(화면 안 알림 줄).
+//   5.43 — 관리앱 «기타» 타일(인원 추가·비밀번호·복구 코드·신뢰 기기·백업)이 인원 관리 창과 같은 처리기를 쓰도록 창 안에 있던 처리기 다섯도 뜻을 바꾸지 않고 여기로 옮겼다
+//          (handleAddStaff·handleChangePw·handleMakeRecovery·handleRemoveDevice·downloadBackup). 검수사 2026-12-07 «인원 관리 창은 관리앱에서 걷어 내고 기능을 타일로 나눈다».
 import React, { useState } from 'react';
-import { getStaffRole, isTester, splitRole } from './staffList.js';
-import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff } from './firebase.js';
-import { getAdminNames, isAdminName, ADMIN_NAME, OWNER_NAME, isOwnerName, canRevokeAdmin } from './adminGuard.js';
+import { getStaffRole, isTester, splitRole, STAFF_NAMES } from './staffList.js';
+import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
+import { getAdminNames, isAdminName, ADMIN_NAME, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
+import { kstIsoOf } from './meToday.js';   // 4.88: 파일 이름 시각은 KST 한 벌
+
+//  TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15) — 인원 관리 창과 «기타 › 인원 추가»가 같은 목록·같은 저장 꼴을 쓴다
+//   *"직급 직책 칸을 보여주시고 직책에 검수를 기본으로 넣어 주면 전 이름만 넣고 저장 누르면 되게끔"*
+export const STAFF_RANKS = ['대리', '과장', '차장', '부장', '실장', '이사', '상무이사', '대표이사', '회장'];
+export const STAFF_DUTIES = ['검수', '수석검수', '부수석', '실장', '테스터'];   // 1.79: 테스터 = 수석과 동일 권한 + 비번 잠금, 소유자 고유만 제외
+/** 저장 형식은 명단 규약 그대로 «직급(직책)» 한 덩어리. 직책이 «검수»면 괄호 없이 직급만/검수만 */
+export function composeStaffRole(rank, duty) {
+  const r = String(rank || '').trim(), d = String(duty || '').trim();
+  if (r && d && d !== '검수') return `${r}(${d})`;
+  if (r) return r;                 // 직급만 — 화면엔 «검수»로 보인다(직책 없음)
+  return d || '검수';
+}
+/** 화면 표기 미리보기 — 이사급 이상은 직급, 그 아래는 직책, 없으면 «검수» */
+export function shownStaffRole(rank, duty) {
+  const r = String(rank || '').trim(), d = String(duty || '').trim();
+  if (['회장', '대표이사', '상무이사', '이사'].includes(r)) return r;
+  if (d && d !== '검수') return d;
+  if (r === '실장') return '실장';
+  return '검수';
+}
 
 const SAVE_FAIL = '저장 실패 — 네트워크를 확인하세요.';
 const SAY = {
@@ -31,6 +54,9 @@ const SAY = {
     revokeDone: (name) => `"${name}" 관리자 권한을 회수했습니다.`,
     delAdmin: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n\n⚠ 관리자 권한도 함께 삭제됩니다.\n(접속 차단 + 명단 숨김. 복구해도 권한은 다시 부여해야 합니다)`,
     delPlain: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n(접속 차단 + 명단 숨김. 복구 가능)`,
+    devRemove: (label) => `신뢰 기기 해제: ${label}\n이 기기에서는 앞으로 관리자 선택 시 비밀번호가 필요합니다.`,
+    devRemoveFail: '해제 실패 — 네트워크를 확인하세요.',
+    devRemoved: '',
   },
   gate: {
     devOn: (name) => `개발용 권한을 줍니다: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
@@ -54,6 +80,9 @@ const SAY = {
     revokeDone: (name) => `"${name}" 님의 관리자 권한을 거두었습니다.`,
     delAdmin: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n\n⚠ 관리자 권한도 함께 삭제됩니다.\n(로그인 못 함 + 명단 숨김. 복구해도 권한은 다시 주어야 합니다)`,
     delPlain: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n(로그인 못 함 + 명단 숨김. 복구 가능)`,
+    devRemove: (label) => `신뢰 기기에서 뺍니다: ${label}\n이 기기에서는 앞으로 관리자로 들어올 때 비밀번호를 묻습니다.`,
+    devRemoveFail: '빼지 못했습니다 — 네트워크를 확인하세요.',
+    devRemoved: '✅ 신뢰 기기에서 뺐습니다.',
   },
 };
 
@@ -151,6 +180,9 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
         : r.reason === 'owner' ? T.offOwner
         : r.reason === 'self' ? T.offSelf
         : SAVE_FAIL);
+    } else if (r.reqLeft) {
+      //  5.43: 열기·막기는 저장했는데 그 사람의 사용 요청 칸을 못 비웠다 — «성공»으로만 넘기지 않는다(5.42 검수 결함 ②)
+      tell(`${name} 님 ${turnOff ? '막기' : '열기'}는 저장했지만 사용 요청 줄을 지우지 못했습니다. 네트워크를 확인하고 «출입»의 그 줄에서 [승인] 또는 [거부]를 다시 눌러 주십시오.`);
     }
     return r;
   };
@@ -226,11 +258,113 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
 
   // M5.74: 퇴사 처리 복구
   const handleRestore = async (name) => {
-    if (!window.confirm(`"${name}" — 복구하시겠습니까?\n(다시 접속 가능)`)) return;
+    if (!window.confirm(`"${name}" — 복구하시겠습니까?\n(다시 접속 가능)`)) return false;
     try {
       await fbUnmarkDeletedStaff(name);
+      if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
+      return true;
     } catch (e) {
       tell('복구 실패: ' + e.message);
+      return false;
+    }
+  };
+
+  // ── M5.62 · 1.74: 인원 추가(인원 관리 창 «신규 직원 추가»와 같은 검사·같은 확인·같은 저장) — 저장했으면 true ──
+  const handleAddStaff = async (rawName, rank, duty) => {
+    const raw = String(rawName || '').trim();
+    if (!raw) return false;
+    if (!/^[가-힣a-zA-Z0-9]{2,10}$/.test(raw)) { tell('이름은 한글/영문 2~10자만 가능합니다.'); return false; }
+    const extraList = Object.values(extraStaff || {}).filter(x => x && x.name);
+    if (STAFF_NAMES.includes(raw) || extraList.some(x => x.name === raw)) { tell(`"${raw}" — 이미 명단에 있습니다.`); return false; }
+    const role = composeStaffRole(rank, duty);
+    if (!window.confirm(`"${raw}" (${role}) — 신규 직원 추가하시겠습니까?\n(Firebase 영구 저장 — 전 직원 접속 가능)`)) return false;
+    try {
+      await fbAddStaff(raw, role);
+      if (words === 'gate') tell(`✅ "${raw}" (${role}) 를 명단에 넣었습니다.`);
+      return true;
+    } catch (e) {
+      tell('추가 실패: ' + e.message);
+      return false;
+    }
+  };
+
+  // ── V9.05: 신뢰 기기 빼기 — 내 관리자 칸의 devices/{기기} 를 지운다 ──
+  const handleRemoveDevice = async (devId, label) => {
+    if (!window.confirm(T.devRemove(label || devId))) return false;
+    const ok = await fbUpdateAdminGuard({ [`admins/${current}/devices/${devId}`]: null });
+    if (ok) { const g = await fbGetAdminGuard(); setGuardInfo(g); if (T.devRemoved) tell(T.devRemoved); return true; }
+    tell(T.devRemoveFail);
+    return false;
+  };
+  // ── V9.09: 내 비밀번호만 바꾼다(admins/{나}). 다른 관리자 비밀번호는 건드리지 않는다 ──
+  const handleChangePw = async () => {
+    const pw = window.prompt(`${current} 새 비밀번호 (4자 이상):`);
+    if (!pw) return false;
+    if (pw.length < 4) { tell('4자 이상으로 하세요.'); return false; }
+    const salt = makeSalt();
+    const pwHash = await hashPassword(pw, salt);
+    const ok = await fbUpdateAdminGuard({
+      [`admins/${current}/pwHash`]: pwHash,
+      [`admins/${current}/salt`]: salt,
+    });
+    if (ok) { tell('✅ 비밀번호 변경 완료'); const g = await fbGetAdminGuard(); setGuardInfo(g); return true; }
+    tell('변경 실패 — 네트워크를 확인하세요.');
+    return false;
+  };
+  // ── ★ 2.53 복구 코드 만들기 ───────────────────────────────────────────────
+  //  검수사 2026-08-26 — *«수석 임원 그리고 저 비밀번호 분실시 접속할 방법이 없어요»* · *«그종이를 파일로 주세요»*
+  //  ⚠ 코드는 **여기(브라우저)에서** 만든다. 서버에도 클로드에게도 평문이 가지 않는다.
+  //  ⚠ 화면에 한 번 보여주고 파일로 내린 뒤 **다시는 못 본다** — 그래서 저장을 확인한 뒤에 알린다.
+  const [recoveryShown, setRecoveryShown] = useState('');
+  const handleMakeRecovery = async () => {
+    const already = hasRecoveryCode(guardInfo, current);
+    if (already && !window.confirm(
+      `${current} 님의 복구 코드가 이미 있습니다.\n\n새로 만들면 **옛 코드는 그 순간 쓸 수 없게 됩니다.**\n`
+      + '전에 받아 둔 파일이 있으면 버리셔야 합니다.\n\n새로 만들까요?')) return false;
+    const code = makeRecoveryCode();
+    const rec = await buildRecoveryRecord(code);
+    //  ⛔ 저장이 안 됐는데 코드를 보여주면 «있는 줄 알았는데 없는» 최악이 된다 — 저장 먼저.
+    const ok = await fbUpdateAdminGuard({ [`recovery/${current}`]: rec });
+    if (!ok) { tell('⛔ 저장 실패 — 코드를 만들지 않았습니다. 네트워크를 확인하고 다시 해 주세요.'); return false; }
+    try {
+      const blob = new Blob(['\ufeff' + recoveryFileText(current, code)], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = recoveryFileName(current);
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) {
+      //  파일이 안 내려가도 코드는 이미 유효하다 — 화면 값이라도 반드시 보여준다(조용히 실패 금지).
+      console.error('[복구 코드] 파일 저장 실패', e);
+    }
+    setRecoveryShown(code);
+    const g = await fbGetAdminGuard(); setGuardInfo(g);
+    return true;
+  };
+  // ── M6.10: 전체 데이터 백업 → JSON 다운로드 ──
+  const [backupBusy, setBackupBusy] = useState(false);
+  const downloadBackup = async () => {
+    if (backupBusy) return false;
+    if (!window.confirm('Firebase 전체 데이터를 JSON 파일로 다운로드합니다.\n(데이터 크기에 따라 수초 ~ 수십초 소요)\n계속하시겠습니까?')) return false;
+    setBackupBusy(true);
+    try {
+      const data = await fbBackupAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const ts = kstIsoOf().slice(0, 19).replace(/[:T]/g, '-');   // 4.88: 백업 파일 이름 시각도 KST
+      a.href = url;
+      a.download = `tallyman_backup_${ts}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      const sizeMb = (blob.size / 1024 / 1024).toFixed(2);
+      tell(`✅ 백업 완료\n파일 크기: ${sizeMb} MB`);
+      return true;
+    } catch (e) {
+      tell(`❌ 백업 실패: ${e.message || e}`);
+      return false;
+    } finally {
+      setBackupBusy(false);
     }
   };
 
@@ -252,5 +386,6 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     staffOff, offBusy, handleToggleOff,
     handleGrantAdmin, handleRevokeAdmin,
     handleDeleteStaff, handleRestore, handleKickInspector,
+    handleAddStaff, handleRemoveDevice, handleChangePw, handleMakeRecovery, recoveryShown, setRecoveryShown, downloadBackup, backupBusy,   // 5.43
   };
 }

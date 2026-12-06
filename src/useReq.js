@@ -111,9 +111,29 @@ export function fmtUseReqAt(at) {
 export function useReqLine(rec, roleOf) {
   const r = rec || {};
   const sub = `${USE_REQ_TEXT.promised} · ${fmtUseReqAt(r.at)}`;
-  if (r.kind === 'cone') return { title: `콘앱 기기 ${fmtConeDev(r.id)}`, name: '', tag: '', sub, memo: String(r.memo || '') };
+  if (r.kind === 'cone') return { title: `콘앱 기기 ${fmtConeDev(r.id)}`, name: '', tag: '', sub, memo: String(r.memo || ''), dev: '' };
   const role = (typeof roleOf === 'function' ? roleOf(r.id) : '') || r.role || '';
-  return { title: String(r.id || ''), name: String(r.id || ''), tag: [role, '검수앱'].filter(Boolean).join(' · '), sub, memo: String(r.memo || '') };
+  //  5.43 — 요청을 보낸 폰의 고유 코드 앞 넉 자(대문자 · 콘앱 기기 칩과 같은 꼴). 남의 이름으로 보낸 요청을 가려 보는 데 쓴다(5.42 검수 결함 ⑥).
+  return { title: String(r.id || ''), name: String(r.id || ''), tag: [role, '검수앱'].filter(Boolean).join(' · '), sub, memo: String(r.memo || ''), dev: coneDevShort(r.dev) };
+}
+
+/** 기기 고유 코드 앞 넉 자를 대문자로(«TT98») — 콘앱 기기 칩·검수앱 요청 줄이 같이 쓴다. 꼴이 아니면 '' */
+export function coneDevShort(d) {
+  const v = normConeDevInput(d);
+  return v.length >= 4 ? v.slice(0, 4).toUpperCase() : '';
+}
+
+/** RTDB 열쇠로 쓸 수 있는 글자인가(. # $ [ ] / 와 제어 글자가 없고 비지 않음) */
+export function isRtdbKey(k) {
+  const s = String(k == null ? '' : k);
+  return s.length > 0 && s.length <= 700 && !/[.#$\[\]\/\u0000-\u001f\u007f]/.test(s);
+}
+
+/** 요청 칸이 실제로 놓인 자리 — 손으로 쓴 꼴 다른 열쇠(대문자·띄움 등)도 그 자리 그대로 지우고 고치게 한다(5.42 검수 결함 ④). 뜻을 못 읽는 열쇠면 '' */
+export function useReqRawPath(kind, key) {
+  if (kind !== 'tally' && kind !== 'cone') return '';
+  if (!isRtdbKey(key) || !useReqId(kind, key)) return '';
+  return `${USE_REQ_NODE}/${kind}/${key}`;
 }
 
 /** 접근 막힘 명단(staffOff 원본 또는 App 이 고른 {이름:true})을 이름 집합으로 — 값에 name 이 있으면 그것을 쓴다(staffList.setStaffOff 와 같은 읽기) */
@@ -129,7 +149,8 @@ export function offNameSet(map) {
 /**
  * 대기 중인 요청 목록 — 관리 화면과 헤더 숫자가 같이 쓴다.
  *   tree = use_req 전체({ tally:{이름:칸}, cone:{기기:칸} }) · opt.staffOff = 막힘 명단(주면 «지금 막혀 있는 사람»의 요청만 센다 — 이미 열린 사람의 묵은 칸은 뺀다) ·
- *   opt.skip = 빼는 이름(소유자·숨김 계정) · opt.roleOf = 직책 표기 함수
+ *   opt.skip = 빼는 이름(소유자·숨김 계정) · opt.roleOf = 직책 표기 함수 · opt.deleted = 퇴사 표시(5.43 — 퇴사자 요청은 뺀다) ·
+ *   opt.coneAllow = 콘앱 허가 목록(5.43 — 주면 이미 열린 기기의 요청은 뺀다) · 줄마다 rawKey = 칸이 실제로 놓인 열쇠(꼴 다른 열쇠도 지울 수 있게)
  *   순서 — 검수앱 요청 먼저, 그 안에서 늦게 온 것이 위.
  */
 export function pendingUseReqs(tree, opt) {
@@ -137,17 +158,22 @@ export function pendingUseReqs(tree, opt) {
   const o = opt || {};
   const skip = new Set((o.skip || []).map((s) => String(s).trim()));
   const off = o.staffOff ? offNameSet(o.staffOff) : null;
+  const deleted = o.deleted && typeof o.deleted === 'object' ? o.deleted : null;
+  const allow = o.coneAllow && typeof o.coneAllow === 'object' ? o.coneAllow : null;
   const out = [];
   for (const kind of ['tally', 'cone']) {
     const part = t[kind] && typeof t[kind] === 'object' ? t[kind] : {};
     const rows = [];
+    const seen = new Set();
     for (const [key, rec] of Object.entries(part)) {
       if (useReqState(rec) !== 'wait') continue;
       const id = useReqId(kind, key);
-      if (!id) continue;
-      if (kind === 'tally' && (skip.has(id) || (off && !off.has(id)))) continue;
+      if (!id || seen.has(id)) continue;   // 꼴 다른 열쇠 둘이 같은 사람·기기를 가리키면 한 줄로 센다
+      if (kind === 'tally' && (skip.has(id) || (off && !off.has(id)) || (deleted && deleted[id]))) continue;   // 5.43: 퇴사자의 요청은 대기로 세지 않는다(퇴사자 판에서 [복구])
+      if (kind === 'cone' && allow && allow[id] && typeof allow[id] === 'object') continue;   // 5.43: 이미 열린 기기의 요청은 대기로 세지 않는다(5.42 검수 결함 ①)
+      seen.add(id);
       const r = { ...rec, kind, id };
-      rows.push({ key: `${kind}/${id}`, kind, id, at: Number(rec.at) || 0, rec: r, ...useReqLine(r, o.roleOf) });
+      rows.push({ key: `${kind}/${id}`, kind, id, rawKey: key, at: Number(rec.at) || 0, rec: r, ...useReqLine(r, o.roleOf) });
     }
     rows.sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
     out.push(...rows);
@@ -162,7 +188,7 @@ export function pendingUseReqCount(tree, opt) {
 /**
  * 관리 화면 «출입»의 사람 두 묶음 — open(지금 쓸 수 있는 사람 · 소유자 포함) · blocked(막힌 사람).
  *   names = 명단 이름 전부(정렬된 순서 그대로 쓴다) · staffOff = 막힘 명단 · opt.owner = 소유자 이름(막힘 명단에 있어도 늘 열림) ·
- *   opt.hidden = 숨김 계정(두 묶음 모두에서 뺀다) · opt.deleted = 퇴사 표시({이름:…} — 사용자 묶음에서 뺀다)
+ *   opt.hidden = 숨김 계정(두 묶음 모두에서 뺀다) · opt.deleted = 퇴사 표시({이름:…} — 사용자 묶음과 막힌 묶음 둘 다에서 뺀다 · 5.43)
  *   막힘 명단에만 있고 명단에 없는 이름은 blocked 에 inList:false 로 넣는다(화면이 «명단에 없음»이라 적는다).
  */
 export function gatePeople(names, staffOff, opt) {
@@ -174,8 +200,30 @@ export function gatePeople(names, staffOff, opt) {
   if (owner) off.delete(owner);
   const list = [...new Set((Array.isArray(names) ? names : []).map((n) => String(n || '').trim()).filter(Boolean))].filter((n) => !hidden.has(n));
   const open = list.filter((n) => !off.has(n) && (n === owner || !deleted[n])).map((n) => ({ name: n, owner: n === owner, inList: true }));
-  const blocked = list.filter((n) => off.has(n)).map((n) => ({ name: n, owner: false, inList: true }));
+  //  5.43 — 퇴사자는 막힌 목록에서도 뺀다(명단 밖 이름 포함 · 5.42 검수 결함 ⑤). 퇴사자는 «퇴사자 N명» 판(retiredPeople)에만 나온다.
+  const blocked = list.filter((n) => off.has(n) && !deleted[n]).map((n) => ({ name: n, owner: false, inList: true }));
   const known = new Set(list);
-  for (const n of [...off].sort((a, b) => a.localeCompare(b, 'ko'))) if (!known.has(n) && !hidden.has(n)) blocked.push({ name: n, owner: false, inList: false });
+  for (const n of [...off].sort((a, b) => a.localeCompare(b, 'ko'))) if (!known.has(n) && !hidden.has(n) && !deleted[n]) blocked.push({ name: n, owner: false, inList: false });
   return { open, blocked };
+}
+
+/**
+ * 퇴사자 목록 — 퇴사 표시(deletedStaff) 전부를 퇴사한 날 늦은 순으로. 명단에서 지워진 이름(고현석·안용준처럼 서버 명단에 없는 이름)도 나온다.
+ *   검수사 2026-12-06 23:56 «검수앱에 고현석 안용준은 퇴사자 입니다. 그런데 퇴사자 명단에도 안보입니다.»
+ *   opt.hidden = 숨김 계정(뺀다) · opt.owner = 소유자(퇴사 표시가 있어도 늘 열림이라 뺀다)
+ *   돌려주는 줄 — { name, at(퇴사한 시각 · 없으면 0), inList(명단에 있는 이름인가) }
+ */
+export function retiredPeople(deletedMap, names, opt) {
+  const o = opt || {};
+  const hidden = new Set((o.hidden || []).map((s) => String(s).trim()));
+  const owner = String(o.owner || '').trim();
+  const known = new Set((Array.isArray(names) ? names : []).map((n) => String(n || '').trim()));
+  const out = [];
+  for (const [k, v] of Object.entries(deletedMap && typeof deletedMap === 'object' ? deletedMap : {})) {
+    if (!v) continue;
+    const name = String((v && typeof v === 'object' && v.name) || k).trim();
+    if (!name || hidden.has(name) || name === owner) continue;
+    out.push({ name, key: k, at: Number(v && typeof v === 'object' && v.deletedAt) || 0, inList: known.has(name) });
+  }
+  return out.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name, 'ko'));
 }

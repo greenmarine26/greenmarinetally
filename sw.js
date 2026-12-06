@@ -1,6 +1,6 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.42';
+const VERSION = 'TallyOne 5.43';
 const NOTE = '5.42 접근이 막힌 화면에서 관리자에게 사용 요청을 보낼 수 있습니다. 꾸준히 사용하겠다는 약속에 표시하고 보내면 됩니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
@@ -26,7 +26,7 @@ const precacheShell = () => caches.open(CACHE_NAME).then((cache) =>
 
 //  ★ 4.89: 처음 열 때 받는 화면 조각(수석 상황판·관리앱·맛집·보조·건강·자료센터·통합검색·출력 센터 등)도 설치 때 미리 받는다 —
 //    오프라인에서 수석 화면이 «받지 못했습니다» 로 막히지 않게. 목록은 build.sh 가 빌드 때 dist/assets 의 js·css 전부로 채운다(아래 한 줄 형식 그대로 둔다).
-const PRECACHE_EXTRA = ['./assets/AuxPage-BbWPJ9Ik.js', './assets/ChiefDashboard-BJfHkAXJ.js', './assets/DataCenterPage-BgXbBdpJ.js', './assets/FoodPage-D1auidG2.js', './assets/GlobalSearchPage-pV0RfNb9.js', './assets/HealthPage-CmqL5UUh.js', './assets/OwnerPage-1rmZFT2z.js', './assets/PrintHubModal-D9jDjerQ.js', './assets/StaffManagerModal-DLJjGUq2.js', './assets/_commonjs-dynamic-modules-TDtrdbi3.js', './assets/baydict-DBqSydwE.js', './assets/exceljs.min-DG8opfge.js', './assets/heicDecode-uQ9PZq9D.js', './assets/index-DPYKLQ_w.css', './assets/index-DYypH6FU.js', './assets/pdfBayParser-Ck0QjMwj.js', './assets/push-DZBl9DBi.js', './assets/tallyExcel-BHrW8xoD.js', './assets/useStaffActions-BUKpcLyo.js', './assets/vendor-lGikRizW.js', './assets/wasm-bundle-BWjnv-bu.js', './assets/xlsx-CkFp8p6R.js'];   // build.sh 4.89 가 채운다
+const PRECACHE_EXTRA = ['./assets/AuxPage-CblugK-H.js', './assets/ChiefDashboard-vtLvwAy-.js', './assets/DataCenterPage-D_ekKgnf.js', './assets/FoodPage-G92Sxd3S.js', './assets/GlobalSearchPage-BBtZaAEV.js', './assets/HealthPage-sc7j9r5V.js', './assets/OwnerPage-C9yavN73.js', './assets/PrintHubModal--mCqgj3R.js', './assets/StaffManagerModal-Co91_ty_.js', './assets/_commonjs-dynamic-modules-TDtrdbi3.js', './assets/baydict-DBqSydwE.js', './assets/exceljs.min-DG8opfge.js', './assets/heicDecode-DPvP-Kdo.js', './assets/index-CJGAHtfX.css', './assets/index-DnAhJAyz.js', './assets/pdfBayParser-Ck0QjMwj.js', './assets/push-zNxD7QuI.js', './assets/tallyExcel-dPZAa8Wi.js', './assets/useStaffActions-Cu0a81Ux.js', './assets/vendor-lGikRizW.js', './assets/wasm-bundle-BWjnv-bu.js', './assets/xlsx-CkFp8p6R.js'];   // build.sh 4.89 가 채운다
 //    판마다 이름이 안 바뀌는 조각(vendor·baydict·엑셀·PDF)은 옛 판 저장본에서 옮겨 담는다(다시 안 받는다).
 //    뼈대(index.html·본체)를 먼저 받고 나서 하나씩 받는다 — 하나가 실패해도 나머지는 받는다(addAll 은 하나만 틀려도 통째로 실패). 실패 수는 콘솔에 남긴다.
 const precacheExtra = () => caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE_EXTRA.map((u) =>

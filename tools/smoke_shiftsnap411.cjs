@@ -51,8 +51,10 @@ const bundle = process.argv[3];
   //  4.63: 소유자 메뉴는 관리앱 화면(OwnerPage.jsx) 한 곳 — 수석 대시보드에는 없다
   const OP = read('src/pages/OwnerPage.jsx');
   const block = OP;
-  ok(block.includes('<ShiftSnapPanel') && block.includes('<ActivityLogSection') && block.includes('onOpenStaffManager'), '관리앱 한 화면 안에 «교대 시각 터미널 기준»·«활동 로그»·«인원 관리» 가 있다');
-  ok((OP.match(/<ShiftSnapPanel/g) || []).length === 1 && (OP.match(/<ActivityLogSection/g) || []).length === 1 && !/ShiftSnapPanel|ActivityLogSection|AiCostPanel/.test(CD), '패널·활동 로그는 관리앱에 한 곳뿐이고 수석 대시보드에는 없다(흩어지지 않는다)');
+  //  5.43: «기타» 타일은 OwnerEtc.jsx, «활동»은 OwnerActivity.jsx 로 나눴다 — 둘 다 관리앱(OwnerPage)만 부른다
+  const ET = read('src/components/OwnerEtc.jsx');
+  ok(ET.includes('<ShiftSnapPanel') && block.includes('<OwnerEtc ') && block.includes('<OwnerActivity '), '관리앱 안에 «교대 시각 터미널 기준»(기타 타일)·«활동» 이 있다');
+  ok((ET.match(/<ShiftSnapPanel/g) || []).length === 1 && !/ShiftSnapPanel/.test(OP) && !/ShiftSnapPanel|OwnerActivity|OwnerEtc|AiCostPanel/.test(CD), '교대 시각 판·활동은 관리앱에 한 곳뿐이고 수석 대시보드에는 없다(흩어지지 않는다)');
   ok(!/id: 'owner', ico: '👑'/.test(CD) && !/gid === 'owner'/.test(CD), '수석 대시보드 관리 탭에는 «소유자 메뉴» 묶음이 없다(완전 분리)');
   //  구독 금지 — 노드 이름이 나오는 «코드 줄»(주석 제외)이 정확히 셋(get 둘 · set 하나)이고, 그 줄에 onValue·onChild* 가 없다(감사 2026-10-07: 변수 경유 구독도 막는다)
   const fbCode = FB.split('\n').map((l) => l.replace(/(^|[^:'"`])\/\/.*$/, '$1')).filter((l) => /term_snapshot/.test(l));
@@ -101,16 +103,18 @@ const bundle = process.argv[3];
   ok(/17:30 슬롯은 수집기가 꺼져 있어 읽지 못했습니다/.test(t), '수집기가 놓친 슬롯이 마지막 읽기보다 나중이면 경고가 뜬다');
   ok(errs.length === 0, '렌더 중 오류 없음' + (errs.length ? ' — ' + [...new Set(errs)].slice(0, 2).join(' | ') : ''));
   ok(/ATPR 2645W/.test(t) && /선적/.test(t), '선박·항차·모드가 보인다 (ATPR 2645W 선적)');
-  ok(new RegExp(`터미널 완료\\s*${snap.done}/${snap.n}`).test(t) && /앱 완료\s*0/.test(t) && new RegExp(`반영 가능\\s*${snap.done}대`).test(t), `터미널 완료 ${snap.done}/${snap.n} · 앱 완료 0 · 반영 가능 ${snap.done}대`);
-  ok(/동방 계획 기준 · 완료 확정 아님/.test(t) && /«계획 기준» 표식이 남습니다/.test(t) && !/마감적용|마감텔리 선적 EDI 기준으로 합니다/.test(t), '동방 선적에 «계획 기준 · 완료 확정 아님» · 반영하면 «계획 기준» 표식 안내가 뜬다(4.39 — 없앤 «🏁 마감적용» 마무리 안내는 없다)');
+  ok(new RegExp(`앱 완료\\s*0\\s*· 터미널\\s*${snap.done}/${snap.n}\\s*· 차이\\s*${snap.done}`).test(t), `5.43 한 줄 — 앱 완료 0 · 터미널 ${snap.done}/${snap.n} · 차이 ${snap.done}`);
+  ok(/동방 계획 기준 · 완료 확정 아님/.test(t) && /«계획 기준» 표식이 남습니다/.test(t) && !/마감적용|마감텔리 선적 EDI 기준으로 합니다/.test(t), '동방 선적에 «계획 기준 · 완료 확정 아님» · 승인하면 «계획 기준» 표식 안내가 뜬다(4.39 — 없앤 «🏁 마감적용» 마무리 안내는 없다)');
   ok(/마지막 읽기: 2026-10-07 22:00 슬롯/.test(t) && /성공 1건/.test(t) && /못 읽음 4건/.test(t), '맨 위에 마지막 읽기(슬롯·성공 1건·못 읽음 4건)가 뜬다');
   ok(/PCSZ_2631E 양하 — PCTC 터미널 세션이 없습니다/.test(t) && /DJCT_0225E 선적 — PCTC 터미널 세션이 없습니다/.test(t), '못 읽은 이유가 대상별로 적힌다(조용히 비우지 않는다)');
+  ok(!/외부 현황 사이트 집계는 읽지 않습니다/.test(t) && clickBy(/^설명 보기$/), '5.43 긴 설명은 [설명 보기] 뒤에 있다'); await wait(200);
+  t = txt();
   ok(/06:30 · 17:30/.test(t) && /외부 현황 사이트 집계는 읽지 않습니다/.test(t) && /자동으로는 아무것도 들어가지 않고/.test(t), '안내 문구(06:30·17:30 · 트레드링스 제외 · 자동 반영 없음)');
-  ok(clickBy(new RegExp(`선적 반영 ${snap.done}대`)), '[선적 반영] 단추를 눌렀다'); await wait(300);
-  ok(/완료로 반영\?\s*\(동방 계획 기준\)/.test(txt()) && calls().length === 0, '한 번 더 묻는다(예/취소) — 아직 아무것도 안 썼다');
+  ok(clickBy(/^승인$/), '큰 [승인] 단추를 눌렀다'); await wait(300);
+  ok(new RegExp(`터미널 선적 ${snap.done}대를 완료로 넣을까요\\?\\s*\\(동방 계획 기준\\)`).test(txt()) && calls().length === 0, '한 번 더 묻는다(예/취소) — 아직 아무것도 안 썼다');
   ok(clickBy(/^취소$/), '[취소]'); await wait(200);
-  ok(calls().length === 0 && new RegExp(`선적 반영 ${snap.done}대`).test(txt()), '취소하면 쓰지 않고 단추가 그대로다');
-  ok(clickBy(new RegExp(`선적 반영 ${snap.done}대`)), '다시 눌렀다'); await wait(300);
+  ok(calls().length === 0 && !!doc.querySelector('[data-shiftsnap-ok]'), '취소하면 쓰지 않고 [승인]이 그대로다');
+  ok(clickBy(/^승인$/), '다시 눌렀다'); await wait(300);
   ok(clickBy(/^예$/), '[예]'); await wait(500);
   const ap2 = calls().filter((c) => c.fn === 'applySnap');
   ok(ap2.length === 1 && ap2[0].vk === FX.vk && ap2[0].mode === 'loading' && ap2[0].by === '김성일', '반영 호출이 정확히 한 번, 그 항차·선적·로그인한 이름(by)으로 나갔다');
@@ -118,10 +122,10 @@ const bundle = process.argv[3];
   //  앱 완료가 다 있으면 단추가 사라진다
   dom.window.__renderPanel(voy(Object.fromEntries(cns.map((c) => [c, { by: '박철민', at: 1 }])))); await wait(500);
   t = txt();
-  ok(!/선적 반영/.test(t) && /앱 완료\s*124/.test(t) && /반영 가능\s*0대/.test(t), '앱 완료가 터미널과 같으면 반영 단추가 없다(반영 가능 0대)');
+  ok(!doc.querySelector('[data-shiftsnap-ok]') && /앱 완료\s*124/.test(t) && /차이\s*0/.test(t), '앱 완료가 터미널과 같으면 [승인]이 없다(차이 0)');
   //  일부만 앱에 있으면 그만큼 줄어든다
   dom.window.__renderPanel(voy(Object.fromEntries(cns.slice(0, 24).map((c) => [c, { by: '박철민', at: 1 }])))); await wait(500);
-  ok(new RegExp(`반영 가능\\s*${snap.done - 24}대`).test(txt()) && clickBy(new RegExp(`선적 반영 ${snap.done - 24}대`)), `앱이 24대 찍었으면 반영 가능 ${snap.done - 24}대로 줄어든다`);
+  ok(new RegExp(`차이\\s*${snap.done - 24}`).test(txt()) && clickBy(/^승인$/), `앱이 24대 찍었으면 차이 ${snap.done - 24}로 줄어든다`);
   //  지금 다시 읽기
   ok(clickBy(/지금 다시 읽기/), '[지금 다시 읽기]'); await wait(400);
   ok(calls().some((c) => c.fn === 'reqSnap' && c.by === '김성일') && /다시 읽기를 요청했습니다/.test(txt()), '수집기에 요청이 나가고(로그인한 이름 by) 안내가 뜬다');
@@ -133,7 +137,7 @@ const bundle = process.argv[3];
   ok(/못 읽음 59건/.test(txt()), '못 읽음 건수는 n-성공(59)으로 센다 — 목록이 40건에서 잘려도 건수는 맞다');
   //  앱에 없는 항차·빈 스냅샷
   dom.window.__renderPanel({}); await wait(400);
-  ok(!/선적 반영/.test(txt()) && /읽어 둔 작업 선박이 없습니다/.test(txt()), '앱에 없는 항차는 보이지 않는다(반영할 곳이 없다)');
+  ok(!doc.querySelector('[data-shiftsnap-ok]') && /읽어 둔 작업 선박이 없습니다/.test(txt()), '앱에 없는 항차는 보이지 않는다(반영할 곳이 없다)');
   ok(errs.length === 0, '끝까지 오류 없음' + (errs.length ? ' — ' + [...new Set(errs)].slice(0, 2).join(' | ') : ''));
   finish();
   function finish() { console.log(`\n${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0); }

@@ -77,9 +77,9 @@ const FX = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/ai_cost_26
   const CD = read('src/pages/ChiefDashboard.jsx'), FB = read('src/firebase.js'), P = read('src/components/AiCostPanel.jsx'), M = read('src/mir.js');
   //  4.63: 소유자 메뉴는 관리앱 화면(OwnerPage.jsx)으로 옮겼다 — 패널은 그 화면 한 곳
   const OP = read('src/pages/OwnerPage.jsx'); const block = OP;
-  const dz = block.indexOf('data-danger-zone');
-  ok(block.includes('<AiCostPanel by={inspector} />') && block.indexOf('<AiCostPanel') < dz && (OP.match(/<AiCostPanel/g) || []).length === 1 && !/AiCostPanel/.test(CD), '패널은 «👑 관리앱» 안 한 곳 · 위험 구역 위 · 수석 대시보드에는 없다');
-  ok(/💳 AI 비용/.test(OP), '관리앱에 «AI 비용» 접이가 있다');
+  //  5.43: 위험 구역을 없앴다 — 패널은 «비용» 탭 한 곳(Firebase 받은 양 막대를 middle 로 받는다)
+  ok(/<AiCostPanel by=\{inspector\} middle=\{<UsageBars acc=\{acc\} \/>\} moreNote=\{USAGE_NOTE\} \/>/.test(block) && (OP.match(/<AiCostPanel/g) || []).length === 1 && !/AiCostPanel/.test(CD) && !/data-danger-zone/.test(block), '패널은 «👑 관리앱 › 비용» 한 곳 · 수석 대시보드에는 없다 · 위험 구역 없음(5.43)');
+  ok(/클로드 AI/.test(P) && /이번 달 쓴 돈/.test(P) && /남은 크레딧/.test(P) && /설명 보기/.test(P), '5.43 비용 — 큰 숫자 카드(이번 달 쓴 돈·남은 크레딧)와 [설명 보기]');
   ok(!/onValue|onChild|subscribe/i.test(noCmt(P)), '패널은 구독하지 않는다(펼칠 때 한 번 읽기)');
   ok(!/claudeKey|aiKey|sk-ant/.test(noCmt(P)), '패널 코드는 키 칸을 다루지 않는다');
   const fnBody = (name) => { const a = FB.indexOf('export async function ' + name); return FB.slice(a, FB.indexOf('\n}\n', a)); };
@@ -144,6 +144,14 @@ const FX = JSON.parse(fs.readFileSync(path.join(root, 'tools/fixtures/ai_cost_26
   const clickBy = (re) => { const b = [...doc.querySelectorAll('button')].find((x) => re.test((x.textContent || '').trim()) && !x.disabled); if (!b) return false; b.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); return true; };
   const calls = () => dom.window.__calls || [];
   dom.window.__renderPanel(); await wait(600);
+  //  5.43 — 위 카드(이번 달 쓴 돈·남은 크레딧·한도까지·오늘 미르·사진 읽기·웹 검색)를 먼저 보고, 옛 단언(표·누가 썼나·Console 맞대기)은 [설명 보기]를 눌러 본다
+  {
+    const c = (k) => (doc.querySelector(`[data-aicost-card="${k}"]`) || { textContent: '' }).textContent;
+    ok(/이번 달 쓴 돈\s*\$1\.85\s*한도 \$100/.test(c('spend')) && /남은 크레딧\s*\$198\.15/.test(c('credit')) && doc.querySelector('[data-aicost-pct]').getAttribute('data-aicost-pct') === '1.9' && doc.querySelector('[data-aicost-limit]').getAttribute('data-aicost-limit') === 'ok', '5.43 큰 숫자 카드 — 이번 달 쓴 돈 $1.85 · 한도 $100 · 남은 크레딧 $198.15 · 한도까지 1.9%(빨강 아님)');
+    ok(/오늘 미르\s*92회/.test(c('mir')) && /사진 읽기\s*0회/.test(c('photo')) && /웹 검색\s*\$0\.06\s*하루 \$3/.test(c('web')), '5.43 작은 카드 셋 — 오늘 미르 92회 · 사진 읽기 0회 · 웹 검색 $0.06 / 하루 $3', c('mir') + ' | ' + c('web'));
+    ok(!doc.querySelector('[data-aicost-table]') && !/1회 평균/.test(txt()), '5.43 긴 설명·표는 [설명 보기] 뒤에 있다(처음에는 안 보임)');
+    ok(clickBy(/^설명 보기/), '[설명 보기]'); await wait(200);
+  }
   let t = txt();
   const gc = calls().find((c) => c.fn === 'getAiCost');
   ok(gc && gc.by === '김성일' && gc.keys.includes(todayKey) && gc.keys.length >= 7 && gc.keys.length <= 37, '펼치면 한 번 읽는다 — 로그인한 이름(by) · 이번 달 + 최근 7일 날짜');
