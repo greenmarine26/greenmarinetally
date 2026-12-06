@@ -98,9 +98,9 @@ ok(/export async function fbGetAccessLog\(dayKeys, by\) \{\s*assertOwner\('접�
 ok(/export async function fbPushAccess\(dayKey, payload\)/.test(fb) && /access_log\/\$\{dayKey\}/.test(fb), '쓰기는 access_log/{YYMMDD} 한 곳');
 const panel = noCmt(rd('src/components/AccessLogPanel.jsx'));
 ok(!/onValue|fbSubscribeAccess/.test(panel) && /fbGetAccessLog\(dayKeys\(\), by\)/.test(panel), '패널은 접속 기록을 구독하지 않고 펼칠 때 한 번 읽는다');
-ok(/fbSetStaffOff\(by, name, false\)/.test(panel), '[ON 으로]는 기존 오프 전환 함수를 그대로 쓴다');
+ok(/fbSetStaffOff\(by, name, false\)/.test(panel) && />열기<\/button>/.test(panel) && !/ON 으로|이미 켜짐/.test(panel), '5.42 막힌 사람 옆 [열기]는 기존 접근 열기 함수를 그대로 쓴다(글만 열기·열림으로)');
 const own = noCmt(rd('src/pages/OwnerPage.jsx'));
-ok(/<Fold id="accesslog"[\s\S]*?<AccessLogPanel by=\{inspector\} \/>/.test(own), '관리앱(소유자 메뉴)에 «접속 기록» 접이가 있다');
+ok(/<AccessLogPanel by=\{inspector\} show=\{tab === 'act' \? 'stats' : 'usage'\} \/>/.test(own) && (own.match(/<AccessLogPanel/g) || []).length === 1 && /show !== 'usage'/.test(panel) && /show !== 'stats'/.test(panel), '5.42 관리앱 «활동» 탭에 접속 기록 통계, «비용» 탭에 다운로드 사용량 — 패널 한 벌이 한 번 읽은 것을 나눠 보인다');
 const chief = rd('src/pages/ChiefDashboard.jsx') + rd('src/App.jsx');
 ok(!/AccessLogPanel/.test(chief), '수석 화면·검수 화면에는 이 패널이 없다');
 const cone = rd('public/cone.html');

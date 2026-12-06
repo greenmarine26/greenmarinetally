@@ -17,6 +17,7 @@ import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
+import { USE_REQ_NODE, useReqPath, useReqState, buildUseReq, rejectUseReq } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수)
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
@@ -4912,6 +4913,7 @@ export async function fbSetStaffOff(actor, target, off_) {
     } else {
       await set(ref(db, `${STAFF_OFF_NODE}/${t}`), null);
     }
+    await _dropUseReqQuiet('tally', t);   // 5.42: 열거나 막으면 그 사람의 사용 요청 칸을 비운다(열린 사람이 대기에 남지 않고, 다시 막힌 사람은 새로 쓴다)
     return { ok: true };
   } catch (e) {
     console.error('[fbSetStaffOff] 저장 실패', t, e);
@@ -5255,10 +5257,90 @@ export async function fbSetConeAllow(by, dev, on, how = 'qr') {
   const d = normConeDevInput(dev);
   if (!isConeDevId(d)) return { ok: false, reason: '기기 번호가 올바르지 않습니다(영문·숫자 8~24자).' };
   const r = ref(db, `cone_allow/${d}`);
-  if (on) await _withTimeout(set(r, { at: Date.now(), by: String(by || '').trim(), how: ['seed', 'qr', 'code'].includes(how) ? how : 'qr' }), '콘앱 기기 허용 저장');
+  if (on) await _withTimeout(set(r, { at: Date.now(), by: String(by || '').trim(), how: ['seed', 'qr', 'code', 'req'].includes(how) ? how : 'qr' }), '콘앱 기기 허용 저장');   // 5.42: 'req' = 사용 요청 승인
   else await _withTimeout(remove(r), '콘앱 기기 막기 저장');
   const back = await _withTimeout(get(r), '콘앱 허가 되읽기');
   const has = back.exists() && back.val() && typeof back.val() === 'object';
   if (has !== !!on) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 시도하십시오.' };
+  await _dropUseReqQuiet('cone', d);   // 5.42: 열거나 막으면 그 기기의 사용 요청 칸을 비운다
   return { ok: true, dev: d };
+}
+
+// ─── 5.42: 사용 요청 — use_req/tally/{이름} · use_req/cone/{기기} (글·상태 판정은 useReq.js 한 벌) ───
+//   검수사 2026-12-06 17:46 «꾸준히 사용할것을 약속하겠다는 글을쓴 검수원 명단과 콘앱인력의 고유코드 … 가 있어야 열어 줄수 있습니다» · 17:50 «요청화면에 승인 거부 버튼을 만들어주세요».
+//   쓰기 — 막힌 사람은 자기 칸 하나만 쓴다(로그인 전이라 이름뿐이다). 읽기 — 막힌 사람은 자기 칸 하나만 구독하고, 목록 구독·승인·거부는 소유자만(assertOwner).
+//   승인 = 지금의 접근 열기(fbSetStaffOff) · 콘앱 기기 열기(fbSetConeAllow)를 그대로 부르고 요청 칸을 지운다. 거부 = 칸을 st:'no' 로 남긴다(그 사람은 다시 쓸 수 있다).
+//   ⚠ 쓰고 되읽어 맞는지 본다 · 쓰기·읽기마다 시간 제한(_withTimeout). RTDB 규칙은 안 바꾼다(규범).
+async function _dropUseReqQuiet(kind, id) {
+  const path = useReqPath(kind, id);
+  if (!path) return false;
+  try { await _withTimeout(remove(ref(db, path)), '사용 요청 칸 비우기'); return true; }
+  catch (e) { console.warn('[사용 요청] 요청 칸을 비우지 못했습니다(열기·막기 저장은 끝났습니다)', path, e); return false; }
+}
+/** 막힌 사람·막힌 폰이 자기 요청 칸 하나만 본다. cb(칸 또는 null) · 실패는 onErr(e) 로 알린다. */
+export function fbSubscribeMyUseReq(kind, id, cb, onErr) {
+  const path = useReqPath(kind, id);
+  if (!path) { if (onErr) onErr(new Error('요청 자리를 정하지 못했습니다(이름·기기 번호 꼴).')); return () => {}; }
+  const r = ref(db, path);
+  const handler = onValue(r, (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : null); },
+    (e) => { console.error('[사용 요청] 내 요청 칸 구독 실패', path, e); if (onErr) onErr(e); });
+  return () => off(r, 'value', handler);
+}
+/** 요청서를 보낸다 — 약속 표시가 없으면 저장하지 않는다. 이미 대기 중이면 덮어쓰지 않고 그 칸을 돌려준다(두 건이 되지 않는다). */
+export async function fbSendUseReq(input) {
+  const b = buildUseReq(input, Date.now());
+  if (!b.ok) return { ok: false, reason: b.reason };
+  const r = ref(db, b.path);
+  const cur = await _withTimeout(get(r), '사용 요청 읽기');
+  const had = cur.exists() ? cur.val() : null;
+  if (useReqState(had) === 'wait') return { ok: true, dup: true, rec: had };
+  await _withTimeout(set(r, b.rec), '사용 요청 저장');
+  const back = await _withTimeout(get(r), '사용 요청 되읽기');
+  const v = back.exists() ? back.val() : null;
+  if (useReqState(v) !== 'wait' || Number(v.at) !== b.rec.at) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 보내 주십시오.' };
+  return { ok: true, rec: v };
+}
+/** 소유자만 — 요청 목록 전체를 구독한다(관리앱 «출입»·헤더 👑 숫자). cb({ tally:{}, cone:{} }) */
+export function fbSubscribeUseReqs(by, cb, onErr) {
+  assertOwner('사용 요청 보기', by);
+  const r = ref(db, USE_REQ_NODE);
+  const handler = onValue(r, (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : {}); },
+    (e) => { console.error('[사용 요청] 목록 구독 실패 — 마지막으로 받은 목록을 유지한다', e); if (onErr) onErr(e); });
+  return () => off(r, 'value', handler);
+}
+/** 소유자만 — 승인. 검수원이면 접근을 열고(fbSetStaffOff), 콘앱이면 그 기기를 연다(fbSetConeAllow). 열기 저장이 요청 칸도 비운다. */
+export async function fbApproveUseReq(by, kind, id) {
+  assertOwner('사용 요청 승인', by);
+  const path = useReqPath(kind, id);
+  if (!path) return { ok: false, reason: '요청 자리가 올바르지 않습니다.' };
+  if (kind === 'cone') {
+    const r1 = await fbSetConeAllow(by, id, true, 'req');
+    if (!r1 || !r1.ok) return { ok: false, reason: (r1 && r1.reason) || '기기를 열지 못했습니다.' };
+  } else {
+    const r1 = await _withTimeout(fbSetStaffOff(by, id, false), '접근 열기 저장');   // 접근 열기 저장 자체에는 시간 제한이 없다 — 승인 단추가 말없이 멈추지 않게 여기서 건다
+    if (!r1 || !r1.ok) return { ok: false, reason: r1 && r1.reason === 'not_admin' ? '관리자만 사람을 열 수 있습니다.' : '저장 실패 — 네트워크를 확인하세요.' };
+    const offBack = await _withTimeout(get(ref(db, `${STAFF_OFF_NODE}/${String(id).trim()}`)), '접근 열기 되읽기');
+    if (offBack.exists() && offBack.val()) return { ok: false, reason: '저장 뒤 되읽어 보니 아직 막혀 있습니다 — 다시 시도하십시오.' };
+  }
+  const back = await _withTimeout(get(ref(db, path)), '사용 요청 되읽기');
+  if (back.exists() && useReqState(back.val()) === 'wait') {   // 열기는 됐는데 요청 칸이 남았다 — 한 번 더 지우고, 그래도 남으면 알린다
+    await _withTimeout(remove(ref(db, path)), '사용 요청 칸 비우기');
+    const again = await _withTimeout(get(ref(db, path)), '사용 요청 되읽기');
+    if (again.exists()) return { ok: false, reason: '열기는 되었지만 요청 줄을 지우지 못했습니다 — 다시 [승인]을 눌러 주십시오.' };
+  }
+  return { ok: true };
+}
+/** 소유자만 — 거부. 그 사람·기기는 막힌 채이고 요청 칸은 st:'no' 로 남는다. 이미 대기가 아니면 건드리지 않는다. */
+export async function fbRejectUseReq(by, kind, id) {
+  assertOwner('사용 요청 거부', by);
+  const path = useReqPath(kind, id);
+  if (!path) return { ok: false, reason: '요청 자리가 올바르지 않습니다.' };
+  const r = ref(db, path);
+  const cur = await _withTimeout(get(r), '사용 요청 읽기');
+  const had = cur.exists() ? cur.val() : null;
+  if (useReqState(had) !== 'wait') return { ok: false, reason: '대기 중인 요청이 아닙니다(이미 처리되었거나 지워졌습니다).' };
+  await _withTimeout(set(r, rejectUseReq(had, by, Date.now())), '사용 요청 거부 저장');
+  const back = await _withTimeout(get(r), '사용 요청 되읽기');
+  if (useReqState(back.exists() ? back.val() : null) !== 'no') return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 시도하십시오.' };
+  return { ok: true };
 }

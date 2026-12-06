@@ -7,13 +7,14 @@ import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, i
 import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
   fbSubscribeConnection, fbSetInspectorActivity, fbLogoutInspector, fbSubscribePortMis, fbSubscribePilotForecast,
-  fbSubscribeStaffList, fbSubscribeDeletedStaff, fbSubscribeDevAccess, fbSubscribeStaffOff, fbSubscribeShipBayDict, fbSubscribeHeartbeat, fbSubscribeYardStatus,
+  fbSubscribeStaffList, fbSubscribeDeletedStaff, fbSubscribeDevAccess, fbSubscribeStaffOff, fbSubscribeUseReqs, fbSubscribeShipBayDict, fbSubscribeHeartbeat, fbSubscribeYardStatus,
   fbSubscribeMatrixEditors, fbGetAdminGuard, fbReconnect
 , fbSubscribeLaneRoutes, fbSubscribeMirLexicon, fbWriteMirLexicon, fbLogMirMiss } from './firebase.js';   // 3.0: 미르 자체 학습 사전·결산 기록
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
-import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면
+import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
+import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isAdminName, isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
-import { isChief, setServerRoles, setDevAccess, canOpenChief, setStaffOff, isStaffOff, lockedNameOf } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
+import { isChief, setServerRoles, setDevAccess, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
 import { setActivityUser, logActivity, logView, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
@@ -72,6 +73,7 @@ export default function App() {
   const [inspectors, setInspectors] = useState({});
   const [extraStaff, setExtraStaff] = useState({});
   const [staffOffMap, setStaffOffMap] = useState({});   // 3.76: 접근 오프 명단(소유자는 걸러서 담는다)
+  const [useReqTree, setUseReqTree] = useState({});      // 5.42: 사용 요청 목록 — 소유자일 때만 구독한다(헤더 👑 숫자)
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다
   const [deletedStaff, setDeletedStaff] = useState({});  // M5.74: 퇴사자 마커  // M5.62: 김성일이 추가한 동적 명단
   // V9.11: 관리자 가드 — 종전에는 `inspector === '김성일'` 하드코딩이라 V9.09에서 권한을 넘겨받은
@@ -515,6 +517,17 @@ export default function App() {
     if (deniedName && !staffOffMap[deniedName]) setDeniedName('');
   }, [deniedName, staffOffMap]);
 
+  //  ★ 5.42: 사용 요청 목록은 소유자만 구독한다(요금 — 다른 사람은 이 자리를 읽지 않는다). 헤더 👑 의 빨간 숫자가 이 목록을 센다.
+  //    검수사 2026-12-06 17:57 «검수앱 관리자 마크에 알림수를 보여줄수 있나요?» · «요청이 있을때만 보여지게 처리하면 사라지고».
+  useEffect(() => {
+    if (!isOwnerName(inspector)) { setUseReqTree({}); return undefined; }
+    try { return fbSubscribeUseReqs(inspector, setUseReqTree); }
+    catch (e) { console.warn('[5.42] 사용 요청 목록 구독 실패', e); return undefined; }
+  }, [inspector]);
+  const ownerReqCount = useMemo(
+    () => (isOwnerName(inspector) ? pendingUseReqCount(useReqTree, { staffOff: staffOffMap, skip: [inspector, ...HIDDEN_STAFF] }) : 0),
+    [inspector, useReqTree, staffOffMap]);
+
   // M6.42: STOWAGE PDF는 영구 보관 — 시간 기반 자동 폐기 제거
   //   비용 분석: 300척 × 3MB = 900MB → 월 ₩25 (매우 적음)
   //   사용자 결정: 자동 폐기보다 라이브러리로 영구 보관이 더 가치 있음
@@ -720,7 +733,7 @@ export default function App() {
   };
   //  ★ 3.76: 접근 오프 — 자물쇠 그림 하나만 전체를 덮는다(메뉴 없음). 온이 되면 이 줄이 통과돼 화면이 그대로 돌아온다.
   const lockedName = lockedNameOf(staffOffMap, inspector, deniedName);
-  if (lockedName && !isOwnerName(lockedName)) return <AccessLockScreen />;
+  if (lockedName && !isOwnerName(lockedName)) return <AccessLockScreen name={lockedName} />;   // 5.42: 자물쇠 + «관리자에게 사용 요청하기»(로그인해 있다 덮인 사람도 같은 화면)
   if (!inspector || route.name === 'login' || needChoice) {
     //  2.64-01 (검수사 «페이지 스크롤이 생기면 불편합니다 맞춤처럼 한화면에 보였으면»):
     //    PC 는 화면 높이에 딱 맞춘다 — 겉은 절대 안 구르고(overflow-hidden), 화면이 짧으면
@@ -793,6 +806,7 @@ export default function App() {
         onGoHome={() => navigate('home')}
         onOpenAux={() => navigate('aux')}
         onOpenOwner={isOwnerName(inspector) ? () => navigate('owner') : null}
+        ownerReqCount={ownerReqCount}   /* 5.42: 대기 중인 사용 요청 수 — 👑 오른쪽 위 빨간 숫자(0이면 없음) */
         onLogout={handleLogout}
       />
 
@@ -889,6 +903,7 @@ export default function App() {
         {/* 4.63: 관리앱 (#/owner) — 소유자 전용. 수석·검수 화면과 분리(소유자 메뉴를 수석 대시보드에서 뺐다) */}
         {route.name === 'owner' && (
           <OwnerPage inspector={inspector} voyages={voyages} onGoHome={() => navigate('home')}
+            inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(명단은 인원 관리 창과 같은 inspectorsView) */
             onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}
             onOpenStaffManager={isAdmin ? () => setShowStaffManager(true) : null}/>
         )}

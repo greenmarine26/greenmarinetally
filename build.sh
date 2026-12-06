@@ -191,6 +191,20 @@ cp public/mir-core.js dist/ 2>/dev/null || true
 cp public/mir-core.js ./
 _MIRKB=$(du -k public/mir-core.js | cut -f1)
 echo "✓ mir-core.js 생성·복사 (${_MIRKB} KB)"
+# ★ ConeOne 3.08 (TallyOne 5.42): 사용 요청 글·판정 한 벌 — src/useReq.js(순수 함수)를 그대로 묶어 콘앱 문지기가 쓴다(window.TallyUseReq).
+#   콘앱은 번들이 따로라 글·판정을 cone.html 에 다시 적으면 두 벌이 된다 — 그래서 손으로 적지 않고 여기서 묶는다. 막힌 폰에서만 받는다.
+echo "[+] 사용 요청 한 벌 번들 생성 (cone-usereq.js)..."
+node_modules/.bin/esbuild src/useReq.js --bundle --outfile=public/cone-usereq.js \
+  --format=iife --global-name=TallyUseReq --minify --target=es2017 --log-level=error \
+  --banner:js="// 사용 요청 글·판정 한 벌(src/useReq.js 를 build.sh 가 묶은 것 — 손으로 고치지 않는다). 콘앱 막힌 화면이 쓴다." \
+  || { echo "⛔ cone-usereq.js 번들 실패 — 콘앱 막힌 화면의 사용 요청서가 뜨지 않습니다. 배포 금지"; exit 1; }
+cp public/cone-usereq.js dist/ 2>/dev/null || true
+cp public/cone-usereq.js ./
+_URKB=$(du -k public/cone-usereq.js | cut -f1)
+echo "✓ cone-usereq.js 생성·복사 (${_URKB} KB)"
+if [ "$_URKB" -gt 20 ]; then
+  echo "⛔ cone-usereq.js 가 20KB 를 넘었다 — useReq.js 가 React·firebase·utils 를 끌어들였는지 확인하십시오(순수 함수만). 배포 금지"; exit 1
+fi
 #  3.41: 답 고르기 한 벌(mirAnswer + chiefAnswers·cargoPlanCore)이 실려 747KB → 약 930KB. 베이사전(twin→shipStructure 1.2MB)·
 #    마감텔리(tallyReport)·PORT-MIS 매처는 검수앱이 ctx 로 실어 주고 번들에는 안 싣는다 — 이 선을 넘으면 그것이 딸려 온 것이다.
 if [ "$_MIRKB" -gt 1000 ]; then
@@ -1786,6 +1800,7 @@ fi
     SMOKE_AX=$(mktemp /dev/shm/hometmp/_smokeax_XXXXXX.cjs)
     npx esbuild tools/smoke_access469_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_AX" --loader:.js=jsx --jsx=automatic --log-level=error \
       && node tools/smoke_access469.cjs "$SMOKE_AX" "$(pwd)" || { rm -f "$SMOKE_AX"; echo "✗ 접속 기록 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_usereq542.cjs "$(pwd)" || { echo "✗ 5.42 사용 요청 연막검사 실패 — 배포 금지"; exit 1; }   # 5.42: 실자료 고정본 — 막힌 화면 요청서 → 관리앱 «출입» 승인·거부·다시 막기·급할 때 직접 열기 · 콘앱 문지기 같은 글·판정 · 탭 넷 · 헤더 👑 숫자(실소스 + 메모리 DB · jsdom)
     node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기
     node tools/smoke_food539.cjs "$(pwd)" || { echo "✗ 5.40 맛집 수첩 한눈에 보기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.40: 영업 상태·지역 묶음·대표 메뉴(고정본 50곳) · FoodPage jsdom 렌더(접힌 카드에 확인 기록 없음) — 번들 실패도 실패다(건너뜀 없음)
     node tools/smoke_food541.cjs "$(pwd)" || { echo "✗ 5.41 맛집 수첩 수정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.41: 수정 창(입력 꼴·값 숫자·이름 없는 줄 버림·영업시간 미리보기 = foodOpenState) · fbEditFoodSpot 을 메모리 DB 에 붙여 바뀐 칸만 update · FoodPage jsdom 에서 [✏ 수정] 눌러 저장 · 고치지 않은 49곳 화면 불변

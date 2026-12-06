@@ -559,6 +559,11 @@ select:-webkit-autofill {
 :root[data-home-fill] [data-app-main] { padding-bottom: 0; }
 :root[data-home-fill] [data-app-footer] { display: none; }
 :root[data-home-fill] [data-f1700-chip] { left: auto; right: 5rem; }
+/* ── 5.42 관리앱 «출입» — 폰 세로 한 화면(검수사 2026-12-06 17:35 스크롤 없는 한 화면). 아래 탭 줄이 바닥에 붙으므로 그 탭일 때만 앱 본문 아래 여백(pb-20)·바닥글을 접는다 — 켜고 끄는 곳은 OwnerPage 한 곳(data-owner-fill).
+   카페리 17시 «📋 보고 보관» 떠 있는 단추(왼쪽 아래)는 탭 줄을 가리지 않게 그때만 탭 줄 위로 올린다 — 단추·창은 그대로. */
+:root[data-owner-fill] [data-app-main] { padding-bottom: 0; }
+:root[data-owner-fill] [data-app-footer] { display: none; }
+:root[data-owner-fill] [data-f1700-chip] { bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
 .home-row {
   display: grid; grid-template-columns: 6px calc(var(--fs-lg) * 4.6) minmax(0, 1fr) calc(var(--fs-xs) * 12.5); align-items: center; gap: 8px;
   width: 100%; min-height: calc(var(--tap) + 8px); padding: 4px 10px 4px 6px; text-align: left;

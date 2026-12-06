@@ -5,7 +5,7 @@ const BASE = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedata
 const W = typeof window !== 'undefined' ? window : globalThis;
 const S = (W.__sbx = W.__sbx || { db: {}, top: {}, subs: [], log: [], seq: 0 });
 //  받아 오지 않는 자리 — 시험 항차만 보이게(voyages) · 크거나 남의 기록인 자리는 빈 것으로 둔다.
-const EMPTY_TOPS = new Set(['voyages', 'archive', 'archive_trash', 'access_log', 'cone_allow', 'activity_log', 'feedback', 'claude_inbox', 'push_tokens', 'broadcast', 'activeWork', 'tally_pending', 'pendingDamage', 'ship_bay_dict_trash', 'deletedStaff', 'term_snapshot', 'foodSpots']);
+const EMPTY_TOPS = new Set(['voyages', 'archive', 'archive_trash', 'access_log', 'cone_allow', 'use_req', 'activity_log', 'feedback', 'claude_inbox', 'push_tokens', 'broadcast', 'activeWork', 'tally_pending', 'pendingDamage', 'ship_bay_dict_trash', 'deletedStaff', 'term_snapshot', 'foodSpots']);
 const parts = (p) => String(p || '').split('/').filter(Boolean);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 function getAt(path) {

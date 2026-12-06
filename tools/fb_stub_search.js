@@ -18,6 +18,7 @@ export const fbAddWorkReport = async (vk, report) => { const ts = Date.now(); wi
 export const fbApplyMirWorkWrites = async () => true;
 export const fbApplyTermSnapshot = async (vk, mode, by) => { window.__calls.push({ fn: 'applySnap', vk, mode, by }); return { ok: true, applied: window.__applyN || 0, basis: window.__applyBasis || '' }; };   // 4.11
 export const fbApplyTermWork = async () => true;
+export const fbApproveUseReq = async (by, kind, id) => { (window.__calls = window.__calls || []).push({ fn: 'approveUseReq', by, kind, id }); return { ok: true }; };   // 5.42
 export const fbArchiveVoyageBeforeDelete = async () => true;
 export const fbAssignDeckSlot = async () => true;
 export const fbAutoCloseVoyage = async () => true;
@@ -70,7 +71,7 @@ export const fbGetAdminGuard = async () => (typeof window !== 'undefined' && win
 export const fbGetAiCost = async (keys, by) => { window.__calls.push({ fn: 'getAiCost', keys, by }); if (window.__aiErr) throw new Error(window.__aiErr); const W = window.__aiDays || {}; return { days: keys.filter((k) => W[k]).map((k) => ({ day: k, ...W[k] })), cfg: window.__aiCfg || {}, console: window.__aiConsole || null }; };   // 4.37: AI 비용 — 시험이 window.__aiDays 에 날짜별 기록을 넣는다
 export const fbGetArchiveVoyage = async () => true;
 export const fbGetClaudeMemos = async () => true;
-export const fbGetConeAllow = async () => true;
+export const fbGetConeAllow = async () => ((typeof window !== 'undefined' && window.__coneAllow) || {});   // 5.42: 콘앱 사용 기기 수 — 빈 목록
 export const fbGetDamagePhoto = async () => true;
 export const fbGetEdiRaw = async () => true;
 export const fbGetKeepOnboard = async () => null;   // 4.48
@@ -90,6 +91,9 @@ export const fbLogMirMiss = async () => true;
 export const fbLogoutInspector = async () => true;
 export const fbMarkBroadcastRead = async () => true;
 export const fbMarkDeletedStaff = async () => true;
+export const fbMarkMadeDone = async () => true;
+export const fbMergeCancelSusp = async () => true;
+export const fbMergeCkBad = async () => true;
 export const fbMirCraneShipMove = async () => true;
 export const fbPeekCompleted = async () => false;
 export const fbPeekMirWorkCtx = async () => true;
@@ -101,6 +105,7 @@ export const fbPromotePendingDamage = async () => true;
 export const fbRateFoodSpot = async () => true;
 export const fbReassignContainerPosition = async (vk, mode, cn, b, r, t, by, opts) => { window.__calls.push({ fn: 'reassign', cn, to: `${b}-${r}-${t}`, opts: opts || null }); return { ok: true }; };
 export const fbReconnect = async () => true;
+export const fbRejectUseReq = async (by, kind, id) => { (window.__calls = window.__calls || []).push({ fn: 'rejectUseReq', by, kind, id }); return { ok: true }; };   // 5.42
 export const fbReleaseHold = async () => true;
 export const fbRelieveCrane = async () => true;
 export const fbRemoveAdminDevice = async () => true;
@@ -135,6 +140,7 @@ export const fbSaveShipStructure = async () => true;
 export const fbSaveTimedCrew = async () => true;
 export const fbSaveXrayList = async () => true;
 export const fbSeedFoodSpotsOnce = async () => true;
+export const fbSendUseReq = async (input) => { (window.__calls = window.__calls || []).push({ fn: 'sendUseReq', input }); return { ok: true, rec: { ...input, st: 'wait', at: 1 } }; };   // 5.42
 export const fbSetAckOrQueue = async (path, val) => { window.__calls.push({ fn: 'setPath', path, val }); return undefined; };   // 5.31-01: 작업 보고 창 진행 표시
 export const fbSetActualPosition = async () => true;
 export const fbSetBroadcast = async () => true;
@@ -170,15 +176,16 @@ export const fbSubscribeBroadcast = async () => true;
 export const fbSubscribeBroadcastReads = async () => true;
 export const fbSubscribeConnection = async () => true;
 export const fbSubscribeDeletedStaff = async () => true;
-export const fbSubscribeDevAccess = async () => true;
+export const fbSubscribeDevAccess = (cb) => { if (typeof window !== 'undefined' && window.__devAccess && typeof cb === 'function') cb(window.__devAccess); return () => {}; };   // 5.42: 끊는 함수를 돌려준다
 export const fbSubscribeFeedback = async () => true;
 export const fbSubscribeHeartbeat = async () => true;
 export const fbSubscribeInspectCheck = async () => true;
 export const fbSubscribeInspectors = async () => true;
 export const fbSubscribeLaneInfo = async () => true;
 export const fbSubscribeLaneRoutes = async () => true;
-export const fbSubscribeMatrixEditors = async () => true;
+export const fbSubscribeMatrixEditors = (cb) => { if (typeof window !== 'undefined' && window.__matrixEditors && typeof cb === 'function') cb(window.__matrixEditors); return () => {}; };   // 5.42: 끊는 함수를 돌려준다
 export const fbSubscribeMirLexicon = async () => true;
+export const fbSubscribeMyUseReq = (kind, id, cb) => { if (typeof cb === 'function') cb((typeof window !== 'undefined' && window.__myUseReq) || null); return () => {}; };   // 5.42: 내 요청 칸
 export const fbSubscribePierCoords = async () => true;
 export const fbSubscribePilotForecast = async () => true;
 export const fbSubscribePortMis = async () => true;
@@ -186,7 +193,8 @@ export const fbSubscribeProcessDone = async () => true;
 export const fbSubscribeShipBayDict = async () => true;
 export const fbSubscribeShipLibrary = async () => true;
 export const fbSubscribeStaffList = async () => true;
-export const fbSubscribeStaffOff = async () => true;
+export const fbSubscribeStaffOff = (cb) => { if (typeof window !== 'undefined' && window.__staffOff && typeof cb === 'function') cb(window.__staffOff); return () => {}; };   // 5.42: 끊는 함수를 돌려준다
+export const fbSubscribeUseReqs = (by, cb) => { if (typeof window !== 'undefined' && window.__useReqs && typeof cb === 'function') cb(window.__useReqs); return () => {}; };   // 5.42: 사용 요청 목록(소유자)
 export const fbSubscribeVoyageBody = async () => true;
 export const fbSubscribeVoyageInfos = async () => true;
 export const fbSubscribeVoyagePhotos = async () => true;

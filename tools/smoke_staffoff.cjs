@@ -45,15 +45,15 @@ ok(M.isStaffOff('최원형') && M.isStaffOff('이인철') && M.isStaffOff(' 최�
 ok(!M.isStaffOff('김판석') && !M.isStaffOff('') && !M.isStaffOff(null), '명단에 없는 이름·빈 값은 막지 않는다');
 M.setStaffOff({});
 ok(names.every(n => !M.isStaffOff(n)), `명단이 비면 ${names.length}명 전부 열려 있다`);
-ok(/양하·선적 보고 업무를 하지 않아 접근을 차단/.test(M.ACCESS_DENIED_MSG) && /관리자에게 문의/.test(M.ACCESS_DENIED_MSG), '접근불허 메시지 문구');
+ok(M.useReqHead('tally', '최원형').head === '최원형 님은 지금 검수앱을 쓸 수 없습니다' && M.useReqHead('tally', '최원형').sub === '관리자가 열어 주어야 쓸 수 있습니다' && M.USE_REQ_TEXT.title === '관리자에게 사용 요청하기', '5.42 막힌 화면 문구 — 누가 막혔는지와 «관리자에게 사용 요청하기»(옛 접근불허 안내문은 뺐다)');
 
-// ①-B 자물쇠 화면 — 그림 하나와 문구만, 눌러 쓸 것이 하나도 없다
+// ①-B 자물쇠 화면 — 그림과 막힌 사람 이름, 메뉴는 하나도 없다(5.42: 그 아래 사용 요청서가 붙는다 — 요청서 흐름은 smoke_usereq542 가 실제로 눌러 본다)
 {
-  const h = M.lockMarkup();
+  const h = M.lockMarkup('최원형');
   ok(/<img[^>]+src="data:image\/png;base64,/.test(h), '자물쇠 그림(PNG)이 들어 있다');
-  ok(!/<(button|a|input|select|textarea|nav|header)\b/.test(h), '버튼·링크·입력·메뉴가 하나도 없다');
-  const text = h.replace(/<img[^>]*>/g, '').replace(/<[^>]+>/g, '').trim();
-  ok(text === M.ACCESS_DENIED_MSG, '글자는 접근불허 문구뿐이다');
+  ok(!/<(a|select|nav|header)\b/.test(h), '링크·메뉴가 하나도 없다(앱의 다른 화면으로 가는 길이 없다)');
+  const text = h.replace(/<img[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  ok(text.includes('최원형 님은 지금 검수앱을 쓸 수 없습니다') && text.includes('관리자가 열어 주어야 쓸 수 있습니다') && !/접근을 차단했습니다/.test(text), '글은 «최원형 님은 지금 검수앱을 쓸 수 없습니다 · 관리자가 열어 주어야 쓸 수 있습니다»로 시작한다');
   ok(/position:fixed/.test(h) && /inset:0/.test(h) && /z-index:2147483647/.test(h), '전체 화면을 맨 위로 덮는다');
 }
 // ①-C 잠금 판정 — 오프면 덮고 온이면 걷힌다
@@ -90,7 +90,7 @@ DB['admin_guard'] = { admins: { [OWNER]: { pwHash: 'x' }, '이현규': { pwHash:
   const hs = app.indexOf('const handleSelectInspector = useCallback');
   ok(hs > 0 && /isStaffOff\(name\) && !isOwnerName\(name\)\) \{ (?:logDeniedAttempt\(name\); )?setDeniedName\(name\)/.test(app.slice(hs, hs + 700)), '로그인 확정의 단일 입구(handleSelectInspector)가 오프면 로그인 대신 자물쇠로 보낸다');
   ok((app.match(/staffOffMap\[inspector\]\) return;/g) || []).length >= 2, '덮인 동안 하트비트(작업중 기록)·열람 기록 효과가 쓰지 않는다');
-  ok(/lockedNameOf\(staffOffMap, inspector, deniedName\)[\s\S]{0,200}return <AccessLockScreen \/>/.test(app) && app.indexOf('return <AccessLockScreen />') < app.indexOf("if (!inspector || route.name === 'login' || needChoice)"), '화면 그리기 맨 앞에서 오프면 자물쇠만 그리고(로그인 화면·메뉴보다 앞) 온이면 통과한다');
+  ok(/lockedNameOf\(staffOffMap, inspector, deniedName\)[\s\S]{0,200}return <AccessLockScreen name=\{lockedName\} \/>/.test(app) && app.indexOf('return <AccessLockScreen name={lockedName} />') < app.indexOf("if (!inspector || route.name === 'login' || needChoice)"), '화면 그리기 맨 앞에서 오프면 자물쇠만 그리고(로그인 화면·메뉴보다 앞) 온이면 통과한다');
   ok(/fbSubscribeStaffOff\(\(m\) =>[\s\S]{0,300}!isOwnerName\(nm\)/.test(app), '구독부가 소유자를 명단에서 걸러 담는다');
   const hp = lg.indexOf('const handlePick = (name) =>');
   const seg = lg.slice(hp, hp + 900);

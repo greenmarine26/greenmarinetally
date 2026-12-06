@@ -96,11 +96,11 @@ async function run({ skip = false, cache = false, resp, dev = 'tt98jeqb7ued' }) 
   ok(/<ConeAllowAsk by=\{inspector\} \/>/.test(own) && own.indexOf('<ConeAllowAsk') > own.indexOf('if (!owner)'), '허용 카드는 소유자 문지기 뒤에 그린다');
   const ask = noCmt(rd('src/components/ConeAllowAsk.jsx'));
   ok(/fbSetConeAllow\(by, dev, true, 'qr'\)/.test(ask) && /coneDevFromHash/.test(ask), 'QR 로 연 주소 → [허용]');
-  const pan = noCmt(rd('src/components/AccessLogPanel.jsx'));
-  ok(/fbGetConeAllow\(by\)/.test(pan) && /setConeDev\(o\.dev, false\)/.test(pan) && /data-coneallow-add/.test(pan), '접속 기록 — 허가 목록·막기·기기 번호 허용');
+  const pan = noCmt(rd('src/components/ConeDevList.jsx'));   // 5.42: 허가 기기 목록은 접속 기록 패널에서 «출입»의 [목록](ConeDevList)으로 옮겼다
+  ok(/fbGetConeAllow\(by\)/.test(pan) && /setConeDev\(o\.dev, false\)/.test(pan) && /data-coneallow-add/.test(pan) && /setConeDev\(devInNorm, true, 'code'\)/.test(pan) && !/fbGetConeAllow|data-coneallow-add/.test(noCmt(rd('src/components/AccessLogPanel.jsx'))) && /<ConeDevList by=\{inspector\}/.test(own), '콘앱 사용 기기 [목록] — 열린 기기 목록·막기·기기 번호로 열기(한 곳 · 접속 기록 패널에는 없다)');
   ok(/콘앱 허가/.test(rd('src/data/featureIndex.js')), '기능 찾기 낱말');
   ok(/'cone_allow'/.test(rd('src/sandbox/memfb.js')), '연습장 빈 노드에 cone_allow');
-  ok(/window\.__CONEV='ConeOne 3\.07'/.test(cone), '콘앱 판 3.07');
+  ok(/window\.__CONEV='ConeOne (?:3\.(?:0[7-9]|[1-9]\d)|[4-9]\.\d\d)(?:-\d\d)?'/.test(cone), '콘앱 판 3.07 이후');   // 5.42: 뒤 판(3.08~)도 통과
 
   console.log(`\n${bad ? '⛔' : '✅'} 콘앱 허가 기기 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

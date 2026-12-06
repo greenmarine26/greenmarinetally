@@ -29,7 +29,7 @@ import DictMissingChip from './DictMissingChip.jsx';   // 4.19: 베이사전에 
 //  4.23 2차 — 머리띠 칸 재기(useLayoutEffect · 서버 그리기에서는 useEffect)
 const _useIsoLayout = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-export default function Header({ version, inspector, online, route, voyages, onChangeInspector, onGoHome, onLogout, onOpenStaffManager, onOpenAux, onOpenOwner = null, workChoice = null, onChangeWork = null, onSwitchWorker = null, inspectors = null }) {   // 3.50 workChoice — 로그인 뒤 고른 «작업자(선박·호기) / 조회만» · onChangeWork — 다시 고르기
+export default function Header({ version, inspector, online, route, voyages, onChangeInspector, onGoHome, onLogout, onOpenStaffManager, onOpenAux, onOpenOwner = null, ownerReqCount = 0, workChoice = null, onChangeWork = null, onSwitchWorker = null, inspectors = null }) {   // 3.50 workChoice — 로그인 뒤 고른 «작업자(선박·호기) / 조회만» · onChangeWork — 다시 고르기
   const cur = route.name === 'voyage' ? voyages[route.voyageKey] : null;
   const info = cur?.info;
   // V8.10: 현재 항차 부두 기준 장비 목록. 항차 없으면 1~5 전체.
@@ -323,9 +323,13 @@ export default function Header({ version, inspector, online, route, voyages, onC
           )}
           {/* 5.20: 관리자 칩은 뺐다 — 검수사 2026-11-22 15:06 «아 헤더에서 관리자는 뺴주세요» · «그냥 다른 검수원과 동일하게». 관리자의 작업은 그 배 호기 등록(미르·작업 보고 창)으로 시작한다. */}
           {onOpenOwner && (   /* 4.63: 관리앱 입구 — 소유자에게만(App 이 소유자일 때만 넘긴다) · 어느 화면에서든 한 번 */
-            <button onClick={onOpenOwner} title="관리앱 — 소유자 메뉴" aria-label="관리앱 열기" data-hdr-owner="1"
-              className={`${chipH} shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 border whitespace-nowrap ${route.name === 'owner' ? 'bg-fuchsia-800 text-fuchsia-100 border-fuchsia-500' : 'bg-ink-800 text-fuchsia-200 border-fuchsia-700'}`}>
+            <button onClick={onOpenOwner} title="관리앱 — 소유자 메뉴" aria-label={ownerReqCount > 0 ? `관리앱 열기 — 사용 요청 ${ownerReqCount}건` : '관리앱 열기'} data-hdr-owner="1"
+              className={`${chipH} relative shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 border whitespace-nowrap ${route.name === 'owner' ? 'bg-fuchsia-800 text-fuchsia-100 border-fuchsia-500' : 'bg-ink-800 text-fuchsia-200 border-fuchsia-700'}`}>
               <span aria-hidden="true">👑</span><span className="hidden sm:inline">관리앱</span>
+              {ownerReqCount > 0 && (   /* 5.42: 대기 중인 사용 요청 수(검수앱+콘앱) — 있을 때만, 처리하면 사라진다(검수사 2026-12-06 17:57) */
+                <span data-hdr-owner-n={ownerReqCount} aria-hidden="true"
+                  style={{ position: 'absolute', top: -6, right: -5, minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 5px', borderRadius: 10, background: '#e5342b', color: '#ffffff', fontSize: 12, fontWeight: 900, lineHeight: '20px', textAlign: 'center' }}>{ownerReqCount > 99 ? '99+' : ownerReqCount}</span>
+              )}
             </button>
           )}
           {/*  ★ 5.26 관리자 ⇄ 작업자 그 자리 바꾸기 — 검수사(소유자) 본인 · 배 화면에서만. 검수사 2026-11-27 07:45 «제가 적업을 관리자 모드에서 작업자 모드로 상황에 따라 그자리에서 아무문제없이 바꿀수 있게» · 07:51 «네 이대로 해주세요»(미리보기).

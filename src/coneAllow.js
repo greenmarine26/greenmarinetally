@@ -1,7 +1,7 @@
 // 콘앱 허가 기기 — 소유자가 QR·기기 번호로 콘앱을 열어 준 기기 목록(cone_allow/{기기})을 다루는 순수 함수. 관리앱 «🚪 접속 기록»·연막검사가 같이 쓴다
 //   검수사 2026-12-04 «하루만 사용한 기기는 막고 가장많이 사용한 20명에게만 열수있나요?» · «새로 추가는 제가 승인한 사람만 쓸수있게 제폰 큐알로만» ·
 //   «만들고 사용자 제한 문구는 … 정중한 거부 문구로 해주세요».
-//   저장 구조 — cone_allow/{기기 구분 값} = { at:허가 시각, by:허가한 이름, how:'seed'|'qr'|'code' }. 막기는 그 칸을 지운다.
+//   저장 구조 — cone_allow/{기기 구분 값} = { at:허가 시각, by:허가한 이름, how:'seed'|'qr'|'code'|'req'(5.42 사용 요청 승인) }. 막기는 그 칸을 지운다.
 //   기기 구분 값은 검수앱·콘앱이 같이 쓰는 tallyAccessDev(accessLog.accessDeviceId) — 사람 이름과 무관한 임의 문자열이다.
 //   콘앱(cone.html)의 문지기는 이 칸이 있는지만 본다. 소유자·클로드 기기(tallyAccessSkip=1)는 칸이 없어도 늘 열린다.
 
@@ -34,10 +34,11 @@ export function fmtConeDev(d) {
 }
 
 export function coneAllowHowLabel(how) {
-  if (how === 'seed') return '처음 허용(많이 쓴 기기)';
+  if (how === 'seed') return '처음부터 연 기기(많이 쓴 기기)';   // 5.42: 열림/막힘 말로
   if (how === 'qr') return 'QR';
   if (how === 'code') return '기기 번호';
-  return '허용';
+  if (how === 'req') return '사용 요청 승인';   // 5.42
+  return '열림';
 }
 
 /**

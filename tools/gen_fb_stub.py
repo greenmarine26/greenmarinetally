@@ -41,6 +41,16 @@ special = {
     'fbGetAiCost': "export const fbGetAiCost = async (keys, by) => { window.__calls.push({ fn: 'getAiCost', keys, by }); if (window.__aiErr) throw new Error(window.__aiErr); const W = window.__aiDays || {}; return { days: keys.filter((k) => W[k]).map((k) => ({ day: k, ...W[k] })), cfg: window.__aiCfg || {}, console: window.__aiConsole || null }; };   // 4.37: AI 비용 — 시험이 window.__aiDays 에 날짜별 기록을 넣는다",
     'fbSaveAiConsole': "export const fbSaveAiConsole = async (patch, by) => { window.__calls.push({ fn: 'saveAiConsole', patch, by }); window.__aiConsole = { ...(window.__aiConsole || {}), ...patch, at: Date.now(), by }; return window.__aiConsole; };   // 4.37",
     'fbFetchVoyageBoxCounts': "export const fbFetchVoyageBoxCounts = async () => ({});   // 4.08-01: 선택 화면 «N대» — 빈 결과(항차마다 못 셌음)로 둔다",
+    #  5.42: 구독 함수는 «끊는 함수»를 돌려준다 — 관리앱 «출입»(OwnerPage·useStaffActions)이 효과 정리 때 그것을 부른다(Promise 를 돌려주면 화면을 내릴 때 던진다). 시험이 window.__xxx 에 넣은 값이 있으면 한 번 넘긴다.
+    'fbSubscribeUseReqs': "export const fbSubscribeUseReqs = (by, cb) => { if (typeof window !== 'undefined' && window.__useReqs && typeof cb === 'function') cb(window.__useReqs); return () => {}; };   // 5.42: 사용 요청 목록(소유자)",
+    'fbSubscribeMyUseReq': "export const fbSubscribeMyUseReq = (kind, id, cb) => { if (typeof cb === 'function') cb((typeof window !== 'undefined' && window.__myUseReq) || null); return () => {}; };   // 5.42: 내 요청 칸",
+    'fbSendUseReq': "export const fbSendUseReq = async (input) => { (window.__calls = window.__calls || []).push({ fn: 'sendUseReq', input }); return { ok: true, rec: { ...input, st: 'wait', at: 1 } }; };   // 5.42",
+    'fbApproveUseReq': "export const fbApproveUseReq = async (by, kind, id) => { (window.__calls = window.__calls || []).push({ fn: 'approveUseReq', by, kind, id }); return { ok: true }; };   // 5.42",
+    'fbRejectUseReq': "export const fbRejectUseReq = async (by, kind, id) => { (window.__calls = window.__calls || []).push({ fn: 'rejectUseReq', by, kind, id }); return { ok: true }; };   // 5.42",
+    'fbGetConeAllow': "export const fbGetConeAllow = async () => ((typeof window !== 'undefined' && window.__coneAllow) || {});   // 5.42: 콘앱 사용 기기 수 — 빈 목록",
+    'fbSubscribeStaffOff': "export const fbSubscribeStaffOff = (cb) => { if (typeof window !== 'undefined' && window.__staffOff && typeof cb === 'function') cb(window.__staffOff); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
+    'fbSubscribeDevAccess': "export const fbSubscribeDevAccess = (cb) => { if (typeof window !== 'undefined' && window.__devAccess && typeof cb === 'function') cb(window.__devAccess); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
+    'fbSubscribeMatrixEditors': "export const fbSubscribeMatrixEditors = (cb) => { if (typeof window !== 'undefined' && window.__matrixEditors && typeof cb === 'function') cb(window.__matrixEditors); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
     'resolveSeqMode': body('resolveSeqMode') + "\nexport { resolveSeqMode };",
     'tallyVoyagesByShip': body('tallyVoyagesByShip') + "\nexport { tallyVoyagesByShip };",
 }
