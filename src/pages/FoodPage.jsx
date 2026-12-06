@@ -1,14 +1,15 @@
 // 맛집 수첩 + 돌림판 페이지 — 평택항(포승) 주변 식당 공유·별점·한줄평·랜덤 추천 (V8.60).
 //   5.40 «한눈에 보기» — 카드 겉면은 그림·이름·대표 메뉴·영업 상태·전화만, 지역 묶음·음식 종류 묶음으로 본다. 판정은 foodSpots.js 한 벌.
+//   5.41 «수정» — 펼친 카드의 [✏ 수정](로그인한 검수원 누구나) · 추가 창과 수정 창은 입력 칸 한 벌(FoodSpotFields) · 저장은 바뀐 칸만(fbEditFoodSpot).
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronDown, Phone, Plus, Trash2, Star, Dices } from 'lucide-react';
 import { FOOD_SEEDS, FOOD_SEEDS_W2, FOOD_SEEDS_W3, mealSlotNow, SLOT_LABEL, filterBySlot, avgRating, pickWheelList, wheelTargetOf, nextRotation, mapUrlOf,
-  foodOpenState, foodAreaOf, foodAreaJumpText, foodKindOf, foodKindInfo, foodTopMenu, foodPriceText, foodNoteLen, foodGroupsOf, foodSpotClean } from '../foodSpots.js';
-import { fbFoodListen, fbAddFoodSpot, fbDeleteFoodSpot, fbRateFoodSpot, fbCommentFoodSpot, fbSeedFoodSpotsOnce } from '../firebase.js';
+  foodOpenState, foodAreaOf, foodAreaJumpText, foodKindOf, foodKindInfo, foodTopMenu, foodPriceText, foodNoteLen, foodGroupsOf, foodSpotClean,
+  FOOD_TAGS, FOOD_HOURS_EXAMPLES, foodFormOf, foodSpotFromForm, foodEditPatch, foodHoursPreview, foodEditedText } from '../foodSpots.js';
+import { fbFoodListen, fbAddFoodSpot, fbEditFoodSpot, fbDeleteFoodSpot, fbRateFoodSpot, fbCommentFoodSpot, fbSeedFoodSpotsOnce } from '../firebase.js';
 import { isChief } from '../staffList.js';
 import { speak } from '../voice.js';
 
-const TAG_OPTS = ['아침', '점심', '저녁', '야식', '24시', '배달'];
 const WHEEL_COLORS = ['#7c3aed', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#22c55e', '#ec4899'];
 
 // 돌림판 모달 — 후보 조각 룰렛이 돌고 멈추면 음성으로 발표.
@@ -116,11 +117,102 @@ function StatePill({ st }) {
   );
 }
 
+// 5.41 식당 입력 칸 한 벌 — «맛집 추가» 창과 «수정» 창이 같이 쓴다. 영업시간 미리보기는 foodHoursPreview(카드 겉면과 같은 foodOpenState · 판정은 여기 없다).
+const FIELD = 'bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100';
+function FoodSpotFields({ form, setForm, now, status }) {
+  const put = (k) => (e) => { const v = e.target.value; setForm(f => ({ ...f, [k]: v })); };
+  const toggleTag = (t) => setForm(f => ({ ...f, tags: f.tags.includes(t) ? f.tags.filter(x => x !== t) : [...f.tags, t] }));
+  const setRow = (i, k, v) => setForm(f => ({ ...f, menu: f.menu.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
+  const addRow = () => setForm(f => ({ ...f, menu: [...f.menu, { n: '', p: '' }] }));
+  const delRow = (i) => setForm(f => ({ ...f, menu: f.menu.filter((_, j) => j !== i) }));
+  const pv = foodHoursPreview(form.hours, { status, tags: form.tags }, now);
+  return (
+    <div data-food-fields className="space-y-2.5">
+      <div className="grid grid-cols-2 gap-2">
+        <input data-f="name" value={form.name} onChange={put('name')} placeholder="식당 이름 *" className={`col-span-2 ${FIELD}`}/>
+        <input data-f="cat" value={form.cat} onChange={put('cat')} placeholder="음식 종류 (국밥 등)" className={FIELD}/>
+        <input data-f="tel" value={form.tel} onChange={put('tel')} placeholder="전화 (선택)" inputMode="tel" className={FIELD}/>
+        <input data-f="area" value={form.area} onChange={put('area')} placeholder="주소 (길 이름과 번지)" className={`col-span-2 ${FIELD}`}/>
+      </div>
+      <div className="space-y-1">
+        <div className="text-xxs font-bold text-dim-300">영업시간</div>
+        <input data-f="hours" value={form.hours} onChange={put('hours')} placeholder={FOOD_HOURS_EXAMPLES[0]} className={`w-full ${FIELD}`}/>
+        <div data-food-hours-preview className="flex flex-wrap items-center gap-1.5 text-xxs text-dim-300">
+          <span>지금 이 시간이면 →</span><StatePill st={pv.st}/>
+          {pv.st.unsure && <span className="px-2 py-0.5 rounded-pill border border-amber-800 bg-amber-950 text-amber-300 text-xxs font-bold whitespace-nowrap">확인 전</span>}
+        </div>
+        {pv.warn && <div data-food-hours-warn className="text-xxs font-bold text-amber-300">⚠ {pv.warn}</div>}
+        {pv.note && <div data-food-hours-note className="text-xxs text-dim-400">{pv.note}</div>}
+        <div data-food-hours-example className="text-2xs text-dim-500">쓰는 꼴 예시 — {FOOD_HOURS_EXAMPLES.map(x => `«${x}»`).join(' · ')}</div>
+      </div>
+      <div data-food-menu-edit className="space-y-1.5">
+        <div className="text-xxs font-bold text-dim-300">메뉴 {form.menu.length}줄 <span className="font-normal text-dim-500">— 값은 12,000 처럼 숫자로</span></div>
+        {form.menu.map((r, i) => (
+          <div key={i} data-food-menu-row={i} className="flex gap-1.5">
+            <input data-f="menu-n" value={r.n} onChange={e => setRow(i, 'n', e.target.value)} placeholder="메뉴 이름" className={`flex-1 min-w-0 ${FIELD}`}/>
+            <input data-f="menu-p" value={r.p} onChange={e => setRow(i, 'p', e.target.value)} placeholder="값" className={`w-24 text-right ${FIELD}`}/>
+            <button type="button" data-food-menu-del onClick={() => delRow(i)} aria-label={`${r.n || '이 줄'} 줄 지우기`}
+              className="px-2 rounded border border-line text-dim-400 hover:text-rose-400"><Trash2 className="w-4 h-4"/></button>
+          </div>
+        ))}
+        <button type="button" data-food-menu-add onClick={addRow} className="w-full py-1.5 rounded border border-dashed border-line text-dim-300 text-xs font-bold">+ 메뉴 줄 추가</button>
+      </div>
+      <div className="space-y-1">
+        <div className="text-xxs font-bold text-dim-300">끼니 표시</div>
+        <div className="flex flex-wrap gap-1.5">
+          {FOOD_TAGS.map(t => (
+            <button type="button" key={t} onClick={() => toggleTag(t)} aria-pressed={form.tags.includes(t)}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border ${form.tags.includes(t) ? 'bg-emerald-700 border-emerald-500 text-white' : 'bg-ink-800 border-line text-dim-300'}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+      <textarea data-f="note" value={form.note} onChange={put('note')} rows={3} placeholder="메모 (선택)" className={`w-full ${FIELD}`}/>
+    </div>
+  );
+}
+
+// 5.41 수정 창 — 지금 값을 채워 열고, 저장은 바뀐 칸만(foodEditPatch → fbEditFoodSpot). 별점·한줄평·등록자는 건드리지 않는다.
+//   02b: 견주는 기준은 «창을 연 때의 자료»(opened) 한 벌이다 — 창을 연 사이 다른 검수원이 저장해 s 가 바뀌어도, 내가 손대지 않은 칸은 patch 에 넣지 않는다(남의 수정을 되돌리지 않는다).
+function FoodEditModal({ s, inspector, now, onClose }) {
+  const [opened] = useState(() => s);
+  const [form, setForm] = useState(() => foodFormOf(s));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    const r = foodEditPatch(opened, form, inspector, Date.now());
+    if (r.error) { setMsg(r.error); return; }
+    if (!r.patch) { setMsg('바뀐 칸이 없습니다.'); return; }
+    setBusy(true); setMsg('');
+    try {
+      const done = await fbEditFoodSpot(s.id, r.patch);
+      if (!done) { setMsg('저장하지 못했습니다. 이미 지워진 식당일 수 있습니다.'); setBusy(false); return; }
+      speak('맛집 수정 완료');
+      onClose();
+    } catch (e) { setMsg('저장하지 못했습니다 — ' + String((e && e.message) || e)); setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-3 overflow-y-auto" onClick={onClose}>
+      <div data-food-edit={s.id} className="bg-ink-900 border-2 border-sky-700 rounded-card p-3 w-full max-w-md space-y-3 my-4" onClick={e => e.stopPropagation()}>
+        <div className="text-sm font-bold text-sky-300">✏ {s.name} 수정</div>
+        <FoodSpotFields form={form} setForm={setForm} now={now} status={s.status}/>
+        {msg && <div data-food-edit-msg className="text-xs font-bold text-amber-300">{msg}</div>}
+        <div className="flex gap-2">
+          <button data-food-edit-save onClick={save} disabled={busy} className="flex-1 py-2 rounded-pill bg-sky-700 text-white text-sm font-bold disabled:opacity-50">{busy ? '저장 중...' : '저장'}</button>
+          <button onClick={onClose} className="px-4 rounded-pill bg-ink-800 text-dim-300 text-sm">취소</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // 식당 카드 한 장 — 접힌 겉면은 그림·이름·대표 메뉴·영업 상태·전화·별점만. 주소·영업시간 원문·확인 기록은 펼쳐야 나온다.
 function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCount, onShowArea }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState(false);
   const st = foodOpenState(s, now);
   const kind = foodKindInfo(foodKindOf(s));
   const top = foodTopMenu(s, 2);
@@ -129,6 +221,7 @@ function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCoun
   const noteLen = foodNoteLen(s);
   const jumpText = foodAreaJumpText(foodAreaOf(s), areaCount);
   const dim = st.rank === 2;
+  const editedText = foodEditedText(s);
   const submit = async () => {
     if (!text.trim()) return;
     await fbCommentFoodSpot(s.id, inspector, text.trim());
@@ -169,6 +262,7 @@ function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCoun
             <div><span className="text-dim-400">영업시간 </span>{s.hours || '적힌 영업시간이 없습니다.'}</div>
             <div><span className="text-dim-400">주소 </span>{s.area || '적힌 주소가 없습니다.'}</div>
             {s.cat && <div><span className="text-dim-400">종류 </span>{s.cat}</div>}
+            {editedText && <div data-food-edited className="text-2xs text-dim-500">{editedText}</div>}
           </div>
           {((s.tags || []).length > 0 || (s.addedBy && s.addedBy !== '시드')) && (
             <div className="flex flex-wrap items-center gap-1">
@@ -191,6 +285,7 @@ function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCoun
           <div className="flex gap-2">
             {s.tel && <a href={`tel:${s.tel}`} className="flex-1 py-2 rounded-pill bg-emerald-700 text-white text-sm font-bold text-center">📞 전화</a>}
             <a href={mapUrlOf(s)} target="_blank" rel="noreferrer" className="flex-1 py-2 rounded-pill bg-sky-700 text-white text-sm font-bold text-center">🗺 지도</a>
+            {!!inspector && <button data-food-edit-btn onClick={() => setEditing(true)} className="flex-1 py-2 rounded-pill bg-ink-800 border border-sky-700 text-sky-300 text-sm font-bold">✏ 수정</button>}
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xxs text-dim-400">내 별점</span>
@@ -237,6 +332,7 @@ function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCoun
           {noteOpen && noteLen > 0 && <div data-food-note className="text-xxs text-dim-400 whitespace-pre-wrap break-words border-t border-line pt-2">{s.note}</div>}
         </div>
       )}
+      {editing && !!inspector && <FoodEditModal s={s} inspector={inspector} now={now} onClose={() => setEditing(false)}/>}
     </div>
   );
 }
@@ -246,7 +342,7 @@ export default function FoodPage({ inspector, onGoHome }) {
   const [slot, setSlot] = useState(() => mealSlotNow());
   const [roulette, setRoulette] = useState(null);     // 열려 있으면 slot 문자열
   const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', cat: '', tel: '', area: '', note: '', tags: [] });
+  const [form, setForm] = useState(() => foodFormOf());   // 5.41: 추가 창도 수정 창과 같은 입력 칸(영업시간·메뉴 포함)
   const [view, setView] = useState('area');            // 5.40: 'area' 지역으로 보기(기본) · 'kind' 음식 종류로 보기
   const [pick, setPick] = useState(null);              // 5.40: 고른 묶음 하나(없으면 전부)
   const [openOnly, setOpenOnly] = useState(false);     // 5.40: 지금 여는 곳만
@@ -287,11 +383,11 @@ export default function FoodPage({ inspector, onGoHome }) {
   const changeView = (v) => { setView(v); setPick(null); };
   const showArea = (key) => { setView('area'); setPick(key); setOpenOnly(false); };
 
-  const toggleTag = (t) => setForm(f => ({ ...f, tags: f.tags.includes(t) ? f.tags.filter(x => x !== t) : [...f.tags, t] }));
   const submitAdd = async () => {
-    if (!form.name.trim()) { alert('식당 이름을 입력하세요'); return; }
-    await fbAddFoodSpot({ ...form, name: form.name.trim() }, inspector);
-    setForm({ name: '', cat: '', tel: '', area: '', note: '', tags: [] });
+    const spot = foodSpotFromForm(form);   // 5.41: 값 «12,000»은 숫자로 · 이름 없는 메뉴 줄은 버림(수정 창과 한 벌)
+    if (!spot.name) { alert('식당 이름을 입력하세요'); return; }
+    await fbAddFoodSpot(spot, inspector);
+    setForm(foodFormOf());
     setAddOpen(false);
     speak('맛집 등록 완료');
   };
@@ -389,21 +485,7 @@ export default function FoodPage({ inspector, onGoHome }) {
       {addOpen ? (
         <div className="bg-ink-900 border-2 border-emerald-700 rounded-btn p-3 space-y-2">
           <div className="text-sm font-bold text-emerald-300">새 맛집 추가</div>
-          <div className="grid grid-cols-2 gap-2">
-            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="식당 이름 *" className="col-span-2 bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100"/>
-            <input value={form.cat} onChange={e => setForm(f => ({ ...f, cat: e.target.value }))} placeholder="종류 (국밥 등)" className="bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100"/>
-            <input value={form.tel} onChange={e => setForm(f => ({ ...f, tel: e.target.value }))} placeholder="전화 (선택)" className="bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100"/>
-            <input value={form.area} onChange={e => setForm(f => ({ ...f, area: e.target.value }))} placeholder="위치 (만호리 등)" className="bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100"/>
-            <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="메모 (선택)" className="bg-ink-800 border border-line rounded px-2 py-2 text-sm text-dim-100"/>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {TAG_OPTS.map(t => (
-              <button key={t} onClick={() => toggleTag(t)}
-                className={`px-2.5 py-1 rounded-full text-xs font-bold border ${form.tags.includes(t) ? 'bg-emerald-700 border-emerald-500 text-white' : 'bg-ink-800 border-line text-dim-300'}`}>
-                {t}
-              </button>
-            ))}
-          </div>
+          <FoodSpotFields form={form} setForm={setForm} now={now}/>
           <div className="flex gap-2">
             <button onClick={submitAdd} className="flex-1 py-2 rounded-pill bg-emerald-700 text-white text-sm font-bold">등록</button>
             <button onClick={() => setAddOpen(false)} className="px-4 rounded-pill bg-ink-800 text-dim-300 text-sm">취소</button>
@@ -415,7 +497,7 @@ export default function FoodPage({ inspector, onGoHome }) {
           <Plus className="w-4 h-4"/>맛집 추가
         </button>
       )}
-      <div className="text-2xs text-dim-500 text-center">카드를 누르면 영업시간·주소·메뉴판이 펼쳐집니다. 전화·영업시간은 바뀔 수 있습니다. 삭제는 등록자·수석만 됩니다.</div>
+      <div className="text-2xs text-dim-500 text-center">카드를 누르면 영업시간·주소·메뉴판이 펼쳐집니다. 전화·영업시간은 바뀔 수 있습니다. 바뀐 시간·메뉴·값은 펼친 카드의 [✏ 수정]으로 누구나 고칩니다. 삭제는 등록자·수석만 됩니다.</div>
 
       {roulette && <RouletteModal spots={all} slot={roulette} onClose={() => setRoulette(null)}/>}
     </div>

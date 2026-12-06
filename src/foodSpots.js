@@ -1,5 +1,6 @@
 // 평택항(포승) 주변 맛집 시드·시간대·돌림판 로직 — 맛집 페이지와 음성 추천이 공용으로 쓴다.
 // 시드는 2026-07 웹 조사 기반(실존 확인분만). 전화·영업시간은 현장 확인 후 수정 가능.
+import { FOOD_EDIT_KEYS } from './foodEditKeys.js';   // 5.41: 수정 칸 목록 한 벌
 
 export const FOOD_SEEDS = [
   { id: 'seed01', name: '일품양평해장국 평택포승점', cat: '해장국·국밥', tel: '031-684-4312', area: '만호리(평택항로 7)', tags: ['아침', '점심', '저녁'], note: '06~21시 · 주차 넓음' },
@@ -355,6 +356,84 @@ export function foodSpotClean(raw, id) {
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   return { ...raw, id: id !== undefined ? id : raw.id, name: str(raw.name) || '(이름 없음)', cat: str(raw.cat), tel: str(raw.tel), area: str(raw.area), hours: str(raw.hours), note: str(raw.note),
     addedBy: str(raw.addedBy), tags: list(raw.tags).filter(t => typeof t === 'string'), menu: foodMenuOf(raw), ratings: obj(raw.ratings), comments: obj(raw.comments) };
+}
+
+// ───────────────────────────────────────── 5.41 맛집 수첩 «수정» — 입력 꼴 한 벌(추가 창·수정 창이 같이 쓴다 · 영업 판정은 위 foodOpenState 그대로)
+//   검수사 2026-12-06 «맛집수첩을 보면 수정 기능이 안보입니다. 시간이나 메뉴추가 가격변경등» · 수정 권한 «검수원 누구나»(삭제는 지금대로 등록자·수석).
+export const FOOD_TAGS = ['아침', '점심', '저녁', '야식', '24시', '배달'];
+// 수정 창이 고치는 칸(FOOD_EDIT_KEYS)과 저장 문지기(foodPatchClean)는 foodEditKeys.js 한 벌 — firebase.js 도 같은 것을 쓴다(본체 번들에 시드를 끌어들이지 않게 작은 파일로 뗐다).
+export { FOOD_EDIT_KEYS, foodPatchClean } from './foodEditKeys.js';
+// 영업시간 쓰는 꼴 예시 — 셋 다 parseFoodHours 가 읽는 글이다(연막검사가 확인한다).
+export const FOOD_HOURS_EXAMPLES = ['월~금 10:00~20:00 · 토 10:00~15:00 · 일 휴무', '16:00~익일 02:00', '24시간 연중무휴'];
+
+// 값 칸 글 → 저장 값. «12,000»·«12000»·«12,000원»은 숫자, 그 밖의 글(«12,000원~»·«40,000/45,000원»·«시가»)은 글 그대로, 빈 칸은 ''.
+export function foodPriceIn(t) {
+  if (typeof t === 'number') return isFinite(t) ? t : '';
+  const s = String(t == null ? '' : t).trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,3}(?:,\d{3})+|\d+)\s*원?$/);
+  return m ? Number(m[1].replace(/,/g, '')) : s;
+}
+
+// 식당 자료 → 입력 칸. 추가 창은 인자 없이 부른다(빈 칸). 값은 «12,000»처럼 보이는 글로 채운다.
+export function foodFormOf(spot) {
+  const s = spot ? foodSpotClean(spot, spot.id) : null;
+  if (!s) return { name: '', cat: '', tel: '', area: '', hours: '', note: '', tags: [], menu: [] };
+  return { name: s.name, cat: s.cat, tel: s.tel, area: s.area, hours: s.hours, note: s.note, tags: [...s.tags], menu: s.menu.map(m => ({ n: m.n, p: foodPriceText(m.p) })) };
+}
+
+// 입력 칸 → 저장 꼴. 글 칸은 앞뒤 빈칸을 뗀다 · 이름 없는 메뉴 줄은 버린다 · 값은 foodPriceIn · 끼니 표시는 FOOD_TAGS 순서(모르는 표시는 뒤에 그대로).
+export function foodSpotFromForm(f) {
+  const x = f || {};
+  const t = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').trim();
+  const tags = [...new Set((Array.isArray(x.tags) ? x.tags : []).filter(g => typeof g === 'string' && g.trim()).map(g => g.trim()))];
+  const rank = (g) => { const i = FOOD_TAGS.indexOf(g); return i < 0 ? FOOD_TAGS.length + tags.indexOf(g) : i; };
+  return {
+    name: t(x.name), cat: t(x.cat), tel: t(x.tel), area: t(x.area), hours: t(x.hours), note: t(x.note),
+    tags: [...tags].sort((a, b) => rank(a) - rank(b)),
+    menu: (Array.isArray(x.menu) ? x.menu : []).filter(r => r && typeof r === 'object').map(r => ({ n: t(r.n), p: foodPriceIn(r.p) })).filter(r => r.n),
+  };
+}
+
+// 수정 저장 꼴 — spot(창을 연 때의 자료)과 견주어 바뀐 칸만 + editedBy(검수원 이름)·editedAt(epoch ms).
+//   02b: spot 은 저장 순간의 최신 자료가 아니라 창을 연 때의 자료를 넘긴다 — 그 사이 남이 바꾼 칸을 옛 값으로 되돌리지 않게.
+//   이름이 비면 { error } · 바뀐 칸이 없으면 { patch: null, changed: [] }(쓰지 않는다).
+export function foodEditPatch(spot, form, by, at) {
+  const next = foodSpotFromForm(form);
+  if (!next.name) return { error: '식당 이름을 입력하세요', patch: null, changed: [] };
+  const prev = foodSpotFromForm(foodFormOf(spot));
+  const changed = FOOD_EDIT_KEYS.filter(k => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
+  if (!changed.length) return { patch: null, changed };
+  const patch = {};
+  for (const k of changed) patch[k] = next[k];
+  patch.editedBy = String(by || '');
+  patch.editedAt = typeof at === 'number' && isFinite(at) ? at : Date.now();
+  return { patch, changed };
+}
+
+// 영업시간 입력 미리보기 — 카드 겉면과 같은 foodOpenState 로 «지금 이 시간이면» 상태를 낸다(판정을 따로 두지 않는다).
+//   warn 은 앱이 시각을 못 읽는 글일 때 한 줄(저장은 막지 않는다) · note 는 적히지 않은 요일이 있을 때 한 줄.
+export function foodHoursPreview(hours, spot, now = new Date()) {
+  const h = String(hours == null ? '' : hours).trim();
+  const st = foodOpenState({ ...(spot || {}), hours: h }, now);
+  if (!h) return { st, warn: '', note: st.state === 'unknown' ? '비워 두면 «시간 확인»으로 나옵니다.' : '' };
+  const p = parseFoodHours(h);
+  if (!p.ok) {
+    if (p.closeOnly) return { st, warn: '문 닫는 시각만 읽었습니다. 여는 시각도 적어야 «영업 중»이 나옵니다.', note: '' };
+    return { st, warn: '앱이 이 글에서 영업시간을 읽지 못합니다. 카드에 «시간 확인»으로 나옵니다(저장은 됩니다).', note: '' };
+  }
+  const miss = p.days.map((d, i) => (d === null ? _DOW[i] : '')).filter(Boolean);
+  return { st, warn: '', note: miss.length ? `${miss.join('·')}요일은 적혀 있지 않아 그날은 «시간 확인»으로 나옵니다.` : '' };
+}
+
+// 마지막 수정 표시 — «마지막 수정 홍길동 · 12-06 07:15». 기록이 없으면 빈 글.
+export function foodEditedText(spot) {
+  const s = spot || {};
+  if (typeof s.editedAt !== 'number' || !isFinite(s.editedAt)) return '';
+  const d = new Date(s.editedAt);
+  const p2 = (v) => String(v).padStart(2, '0');
+  const by = typeof s.editedBy === 'string' && s.editedBy.trim() ? s.editedBy.trim() : '이름 없음';
+  return `마지막 수정 ${by} · ${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
 // 메뉴 값의 숫자 — 글자 값(«12,000원~»·«38,000/46,000/54,000원»)은 첫 숫자. 못 읽으면 null.

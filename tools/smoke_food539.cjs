@@ -265,9 +265,9 @@ const NOW = at(2026, 12, 5, 13, 2);   // 고정본을 뜬 시각(토요일 13:02
   ok(/foodOpenState/.test(FP) && /foodGroupsOf/.test(FP) && !/getHours\(|getDay\(|휴무|익일|서동대로|여술/.test(FP), '화면에 영업 상태·지역 판정이 따로 없다(foodSpots.js 한 벌)');
   ok(!/s\.note\b[^}]*join|\[s\.area, s\.hours, s\.note\]/.test(FP) && (FP.match(/\{s\.note\}/g) || []).length === 1, '확인 기록을 그리는 자리는 «확인 기록» 칸 하나뿐');
   ok(/RouletteModal/.test(FP) && /spin=\(\[a-z\]\+\)/.test(FP) && /filterBySlot\(all, slot\)/.test(FP), '돌림판·?spin= 해시·끼니 거름이 그대로 있다');
-  ok(/export const APP_VERSION = 'TallyOne 5\.40'/.test(rd('src/utils.js')), 'APP_VERSION TallyOne 5.40');
+  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4\d|[5-9]\d))(-\d\d)?'/.test(rd('src/utils.js')), 'APP_VERSION TallyOne 5.40 이후');   // 5.41: 뒤 판도 통과(판 문구는 그 판의 연막이 본다)
   const note = (rd('src/utils.js').match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
-  ok(/^5\.40 /.test(note) && /맛집/.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2, 'APP_NOTE 가 맛집 수첩을 두 문장 이내로 알린다', note);
+  ok(!/^5\.40 /.test(note) || (/맛집/.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2), 'APP_NOTE 가 맛집 수첩을 두 문장 이내로 알린다(5.40 판일 때 — 뒤 판은 자기 문구)', note);
   const HD = rd('src/data/helpData.js');
   ok(/title: '맛집 수첩 쓰는 법/.test(HD) && /지역으로 보기/.test(HD) && /음식 종류로 보기/.test(HD) && /확인 기록/.test(HD) && /지금 여는 곳만/.test(HD), '매뉴얼(helpData)에 «맛집 수첩 쓰는 법»');
   ok(/평택항 맛집 수첩[^\n]*지역/.test(rd('src/data/featureIndex.js')), '기능 색인(featureIndex) 맛집 수첩 설명에 지역 보기');

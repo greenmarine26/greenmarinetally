@@ -20,6 +20,7 @@ import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘�
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
+import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
 import { isChief } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
 import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
@@ -4994,6 +4995,18 @@ export async function fbAddFoodSpot(spot, inspector) {
 
 export async function fbDeleteFoodSpot(id) {
   await remove(ref(db, `foodSpots/${id}`));
+}
+
+// 5.41: 식당 고치기(검수원 누구나) — 바뀐 칸만 update(PATCH). 별점·한줄평·등록자·ts·checkedAt·status 는 건드리지 않는다.
+//   patch 는 foodSpots.foodEditPatch 가 만들고, 여기 문지기(foodPatchClean)가 고칠 수 있는 칸만 남긴다. 지워진 식당이면 쓰지 않고 false.
+export async function fbEditFoodSpot(id, patch) {
+  const p = foodPatchClean(patch);
+  if (!id || typeof id !== 'string' || id.startsWith('_') || !Object.keys(p).length) return false;
+  const r = ref(db, `foodSpots/${id}`);
+  const cur = await get(r);
+  if (!cur.exists()) return false;
+  await update(r, p);
+  return true;
 }
 
 export async function fbRateFoodSpot(id, inspector, score) {
