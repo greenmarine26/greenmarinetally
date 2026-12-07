@@ -7,7 +7,7 @@ import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, formatWt, getEquipNumber, isUnknownIso, isReeferContainer, reeferTempExempt, applySpecialMarks, isISO403, isISO403PhotoTaken, isBookingSlot, bayParityError, slotAdjacencyError, podZoneMismatch, buildMovePath, describeMovePath, loadingNoPosAsk, degText } from '../utils.js';   // TallyOne 1.53: 지나온 자리 — 배가 떠난 뒤에도 봐야 한다.
 import { speakContainer, speakDone, speakDoneMany } from '../voice.js';
 import { xraySealerOf, xraySealCheckOf } from '../utils.js';   // 2.39: 봉인자 판정 공용 한 벌 · 4.88: X-RAY 실 점검 한 벌
-import { ptkDischargeUnitsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING, mfnSwapSuspectsOf, mgnSwapText, mfnSwapText, mgnNowPosText } from '../utils.js';   // 4.58: MFN 상자·배지는 앱이 지금 계산한 U.mfn 으로
+import { ptkDischargeUnitsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING, mfnSwapSuspectsOf, mgnSwapText, mfnSwapText, mgnNowPosText, swapPlacesText, swapSuspectRowsOf } from '../utils.js';   // 4.58: MFN 상자·배지는 앱이 지금 계산한 U.mfn 으로
 import { canCompleteContainer } from '../utils.js';   // 3.2-01: 통과분 문지기 한 벌
 import { isoConflictOf, isoOtHeightConflict, pickConfirmLineOf } from '../utils.js';   // ★ 3.47: 규격 3자 대조 한 벌(작업카드·진단과 같은 답)
 import { podConflictOf } from '../utils.js';   // ★ 3.53: POD 가 자료마다 다를 때 — 판정 한 벌
@@ -89,7 +89,10 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
   const _mfnU = useMemo(() => { try { return mode === 'discharge' && mfnVoyage ? ptkDischargeUnitsOf(mfnVoyage) : null; } catch (e) { console.warn('[MFN] 양하 유닛 계산 실패 — 목록 항목 그대로 본다', e); return null; } }, [mfnVoyage, mode]);
   const _mfnItems = _mfnU && _mfnU.basis !== 'edi' ? _mfnU.mfnItems : null;
   const _mfnRaw = mode === 'discharge' && c && c.cn && mfnList && mfnList.items ? (_mfnItems ? (_mfnU.mfn.has(c.cn) ? mfnList.items[c.cn] : null) : (mfnList.items[c.cn] && (MFN_RELOAD_COUNTS || !mfnList.items[c.cn].reload) ? mfnList.items[c.cn] : null)) : null;   // 4.59-01: 재적재는 MFN 이 아니다
-  const _mfnIt = _mfnRaw || (mode === 'discharge' && c && c._mfn && (!_mfnItems || _mfnU.mfn.has(c.cn)) ? { dest: c._mfnDest, reload: c._mfnReload, pol: c.pol, iso: c.iso, fe: c.fe } : null);
+  //  ★ 5.44-01 — 표식(_mfn)이 없는 행으로 열려도(베이 그림·검색이 입항 Baplie 원문의 타항 행을 넘김 — 라이브 확인 09:25 MCSN 647N «MFN 상자가 없습니다 … POD 는 CNTXG») 양하 유닛 한 벌의 MFN 이면 그 항목으로 상자를 연다.
+  const _mfnUnitIt = mode === 'discharge' && c && c.cn && _mfnItems && _mfnU.mfn.has(c.cn) ? (_mfnItems.get(c.cn) || null) : null;
+  const _mfnIt = _mfnRaw || (mode === 'discharge' && c && c._mfn && (!_mfnItems || _mfnU.mfn.has(c.cn)) ? { dest: c._mfnDest, reload: c._mfnReload, pol: c.pol, iso: c.iso, fe: c.fe } : null)
+    || (_mfnUnitIt ? { dest: _mfnUnitIt.dest || c._mfnDest || '', reload: !!_mfnUnitIt.reload, pol: _mfnUnitIt.pol || c.pol, iso: _mfnUnitIt.iso || c.iso, fe: _mfnUnitIt.fe || c.fe } : null);
   const _mfnChina = !!(_mfnIt && mfnIsChinaDest(_mfnIt.dest));
   //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌 · 위 양하 유닛을 그대로 넘긴다) — 이 컨이 MGN 후보면 상자, MFN 이면 짝 한 줄 · 터미널 계획 자리.
   const _swMin = useMinuteNow();   // 02b: 분 시계 한 벌 — 15분 멈춤은 자료가 안 바뀌어도 다시 잰다
@@ -97,6 +100,17 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
   const _mgnPair = _swap && c && c.cn ? _swap.byMgn.get(c.cn) || null : null;
   const _mfnPair = _swap && c && c.cn ? _swap.byMfn.get(c.cn) || null : null;
   const _mfnTermPos = _swap && c && c.cn && _swap.mfnPos.get(c.cn) ? _swap.mfnPos.get(c.cn).pos : '';
+  //  ★ 5.44-01 02f-2 — 목록·검색(입항 원문 행)으로 연 MFN·MGN 컨도 베이 그림 칸으로 연 것과 같은 자리 — 그림이 쓰는 겹치기 한 벌(swapSuspectRowsOf)을 이 컨(+짝 행)에 그대로 돌린다.
+  //    자리 칸·«지나온 자리»는 이 값(cPos)을 쓴다 — MFN 은 «내린 자리», 입항 원래 자리는 따로 적힌 줄(자리 딱지·이력 한 줄)에만. 그림에서 연 컨(_swapMark 있음)은 이미 겹친 행이라 그대로.
+  const cPos = useMemo(() => {
+    if (mode !== 'discharge' || !c || !c.cn || c._swapMark || !_swap) return c;
+    const p = _mfnPair || _mgnPair;
+    if (!p && !(_mfnU && _mfnU.mfn && _mfnU.mfn.has(c.cn))) return c;
+    const other = p ? (p.mfn === c.cn ? p.mgn : p.mfn) : '';
+    const oRow = other ? ((allContainers || []).find((x) => x && x.cn === other) || { cn: other }) : null;
+    try { const out = swapSuspectRowsOf(oRow ? [c, oRow] : [c], _swap); return (out || []).find((x) => x && x.cn === c.cn) || c; }
+    catch (e) { console.warn('[5.44-01 맞바꿈 자리] 상세 자리 겹치기 실패 — 받은 행의 자리로 엽니다', e); return c; }
+  }, [c, mode, _swap, _mfnPair, _mgnPair, _mfnU, allContainers]);
   const [editingEseal, setEditingEseal] = useState(false);
   // M4.9b-fix: 실오류 / 리씰 별도 입력 모드
   const [editingEsealWrong, setEditingEsealWrong] = useState(false);
@@ -742,8 +756,9 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
             <div className="font-bold text-amber-100/90">
               {[_mfnIt.pol ? `출발지 ${_mfnIt.pol}` : '', _mfnIt.dest ? `원래 도착항 ${mfnDestKo(_mfnIt.dest)}(${_mfnIt.dest})` : '', _mfnIt.iso ? `규격 ${isoShown(_mfnIt.iso)}` : '', _mfnIt.fe ? (_mfnIt.fe === 'E' ? '엠티' : '풀') : ''].filter(Boolean).join(' · ')}
             </div>
-            {_mfnTermPos && <div className="font-bold text-amber-100/90" data-mfn-termpos={_mfnTermPos}>선내위치(터미널 양하 계획) {_mfnTermPos}</div>}
-            {_mfnPair && <div className="bg-rose-950/50 border border-rose-600/60 rounded px-2 py-1 text-rose-200" data-mfn-swap={_mfnPair.mgn}>{mfnSwapText(_mfnPair)} · 내린 자리(그 컨 계획) {_mfnPair.mgnPos}{_mfnPair.mfnOrigPos ? ` · 입항 원래 자리 ${_mfnPair.mfnOrigPos}` : ''}</div>}
+            {_mfnTermPos && !_mfnPair && <div className="font-bold text-amber-100/90" data-mfn-termpos={_mfnTermPos}>내린 자리(터미널 양하 계획) {_mfnTermPos}</div>}
+            {_mfnPair && <div className="font-bold text-amber-100/90" data-mfn-termpos={_mfnPair.dropPos} data-mfn-places="1">{swapPlacesText(_mfnPair)}</div>}
+            {_mfnPair && <div className="bg-rose-950/50 border border-rose-600/60 rounded px-2 py-1 text-rose-200" data-mfn-swap={_mfnPair.mgn}>{mfnSwapText(_mfnPair)}</div>}
             <button type="button" onClick={() => openMfnList(mfnList, voyageKey, voyageInfo, inspector, mfnVoyage)} className="px-2 py-1 rounded border border-amber-600/60 text-amber-100 active:bg-ink-700" data-mfn-print="1">MFN 목록 출력 (엑셀 · PDF)</button>
           </div>
         )}
@@ -752,7 +767,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
         {_mgnPair && (
           <div className="mx-4 my-2 bg-sky-950/40 border border-sky-600/60 rounded-pill px-3 py-2 text-xxs font-black text-sky-200 space-y-1" data-mgn-box={_mgnPair.mfn}>
             <div>⚠ {mgnSwapText(_mgnPair)}</div>
-            <div className="font-bold text-sky-100/90">같은 베이 {_mgnPair.label} · 계획 자리 {_mgnPair.mgnPos || '—'} · {_mgnPair.mfn} 은(는) 터미널이 내림</div>
+            <div className="font-bold text-sky-100/90">{_mgnPair.mfn ? <>같은 베이 {_mgnPair.label} · 계획 자리 {_mgnPair.mgnPos || '—'} · {_mgnPair.mfn} 은(는) 터미널이 내림 — {swapPlacesText(_mgnPair)}</> : <>베이 {_mgnPair.label} · {swapPlacesText(_mgnPair)}</>}</div>
             {_mgnPair.mfnOrigPos && <div className="font-bold text-sky-100/90" data-mgn-nowpos={_mgnPair.mfnOrigPos}>{mgnNowPosText(_mgnPair)}</div>}
           </div>
         )}
@@ -789,11 +804,18 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
             <MapPin className="w-5 h-5 text-amber-400"/>
             {/* M4.9e-fix 2단계: 선적 모드에서 c.bay는 effective 위치(actual로 치환됨).
                 계획 위치 표시는 _bay_planned 우선, 없으면 c.bay (양하 모드는 그대로) */}
-            <span className="text-2xl font-black mono text-amber-300">{c._bay_planned || c.bay || '-'}</span>
+            {/* 5.44-01 02f-2: 양하 맞바꿈 컨은 겹친 자리(cPos — 그림 칸으로 연 것과 같은 값) */}
+            <span className="text-2xl font-black mono text-amber-300" data-detail-pos={`${cPos._swapMark ? cPos.bay : (cPos._bay_planned || cPos.bay || '')}-${cPos._swapMark ? cPos.row : (cPos._row_planned || cPos.row || '')}-${cPos._swapMark ? cPos.tier : (cPos._tier_planned || cPos.tier || '')}`}>{(cPos._swapMark ? cPos.bay : cPos._bay_planned || cPos.bay) || '-'}</span>
             <span className="text-dim-400">/</span>
-            <span className="text-xl font-bold mono text-dim-200">{c._row_planned || c.row || '--'}</span>
+            <span className="text-xl font-bold mono text-dim-200">{(cPos._swapMark ? cPos.row : cPos._row_planned || cPos.row) || '--'}</span>
             <span className="text-dim-400">/</span>
-            <span className="text-xl font-bold mono text-dim-200">{c._tier_planned || c.tier || '--'}</span>
+            <span className="text-xl font-bold mono text-dim-200">{(cPos._swapMark ? cPos.tier : cPos._tier_planned || cPos.tier) || '--'}</span>
+            {/* 5.44-01 — 맞바꿈 의심 그림에서 연 컨: 이 자리가 무엇인지 같은 이름으로(utils.swapPlacesText 와 같은 말) */}
+            {mode === 'discharge' && cPos._swapMark && (
+              <span className="ml-2 bg-indigo-900 text-indigo-200 text-2xs px-1.5 py-0.5 rounded font-bold" data-swap-pos-label={cPos._swapMark}>
+                {cPos._swapMark === 'MFN' ? `내린 자리 · 입항 원래 자리 ${cPos._swapPlan || '—'}` : `지금 있을 자리 · 계획 자리 ${cPos._swapPlan || '—'}`}
+              </span>
+            )}
             {/* TallyOne 1.54: **「자리 미지정」과 「창고」는 다른 상태다.** (검수사 확정 2026-08-12)
                 *"모든 컨을 창고에 넣어두고 이름만 베이플랜에 적어놓는다."* — 창고 컨은 계획이 살아 있다.
                 종전엔 둘 다 「선적대상」 한 딱지였다. 계획 자리를 내준 컨이 계획도 없는 컨처럼 보였다. */}
@@ -946,7 +968,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
               DB 에 `07-07-06 → 07-07-04 → 11-02-06 → 11-07-06 → 05-03-82` 다섯 걸음이 다 있는데
               화면 어디서도 못 봤다. 표시 방식은 BigResultCard 그대로, 판정도 같은 벌(buildMovePath)이다. */}
           {(() => {
-            const path = buildMovePath(c);
+            const path = buildMovePath(cPos);   // 5.44-01 02f-2: 맞바꿈 컨은 겹친 자리 이력(그림 칸으로 연 것과 같은 값)
             if (!path.length) return null;
             return (
               <details className="mt-3 bg-ink-950 border border-line rounded">
@@ -954,7 +976,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
                   📍 지나온 자리 {path.length}번 — 눌러서 보기
                 </summary>
                 <div className="px-2 pb-2 text-xxs text-dim-200 whitespace-pre-line leading-relaxed">
-                  {describeMovePath(c, isDone)}
+                  {describeMovePath(cPos, isDone, mode)}
                 </div>
               </details>
             );

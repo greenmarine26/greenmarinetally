@@ -97,7 +97,9 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   const ua43b = esb.buildSync({ stdin: { contents: UA543_SRC, loader: 'js', resolveDir: path.join(root, 'src') }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
   const ua43m = { exports: {} }; new Function('module', 'exports', 'require', ua43b.outputFiles[0].text)(ua43m, ua43m.exports, require);
   const UA43 = ua43m.exports;
-  const NOTE544 = (rd('src/utils.js').match(/^export const APP_NOTE = '([^']*)'/m) || [])[1] || '';
+  //  5.44-01: 뒤 판이 올라가면 5.44 알림 글은 «(앞 판) APP_NOTE» 주석이 된다 — 판정은 그 5.44 글로(owner543 이 5.43-01 에서 쓴 관례)
+  const NOTE544 = (rd('src/utils.js').match(/^export const APP_NOTE = '(\[수석\] 5\.44 [^']*)'/m) || rd('src/utils.js').match(/^\/\/ \(앞 판\) APP_NOTE = '(\[수석\] 5\.44 [^']*)'/m) || [])[1] || '';
+  globalThis.__NOTE544 = NOTE544;
   ok(/^\[수석\] 5\.44 /.test(NOTE544), '02d 5.44 APP_NOTE 는 «[수석]» 표지다(5.43 폰이 알아듣는 표지)', NOTE544);
   ok(UA43.canSeeUpdateNote(NOTE544, { isChief: false, isOwner: false }) === false, '5.43 판정 — 일반 검수원에게 5.44 배너 없음');
   ok(UA43.canSeeUpdateNote(NOTE544, { isChief: true, isOwner: false }) === true && UA43.canSeeUpdateNote(NOTE544, { isChief: false, isOwner: true }) === true, '5.43 판정 — 수석·부수석·테스터와 소유자에게는 있음');
@@ -401,9 +403,9 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   // ── 02d 업데이트 배너 — 5.44 APP_NOTE «[수석]» · 5.43 폰(배포 순간 판정)과 5.44 판 둘 다 · «[관리]» 표지 동작은 함수 단위
   console.log('[5-4] 02d 업데이트 배너 — 5.43 폰·5.44 판 모두 일반 검수원 없음 · 수석·소유자 있음 · 표지 글자 안 보임 · «[관리]» 표지는 소유자만(함수)');
   const UA = A.UA;
-  ok(UA.canSeeUpdateNote(A.APP_NOTE, { isChief: false, isOwner: false }) === false && UA.canSeeUpdateNote(A.APP_NOTE, { isChief: true, isOwner: false }) === true && UA.canSeeUpdateNote(A.APP_NOTE, { isOwner: true }) === true
-    && UA.splitNoteAudience(A.APP_NOTE).chiefOnly && !UA.splitNoteAudience(A.APP_NOTE).ownerOnly && !/\[수석\]/.test(UA.splitNoteAudience(A.APP_NOTE).text), '5.44 판정 — 5.44 글은 일반 아님 · 수석·소유자 · 화면 글에서 표지를 뗀다');
-  ok(A.UA543.canSeeUpdateNote(A.APP_NOTE, {}) === false && A.UA543.canSeeUpdateNote(A.APP_NOTE, { isChief: true }) === true && A.UA543.canSeeUpdateNote(A.APP_NOTE, { isOwner: true }) === true, '번들 안 5.43 판 updateAudience 도 같은 판정');
+  ok(UA.canSeeUpdateNote(globalThis.__NOTE544, { isChief: false, isOwner: false }) === false && UA.canSeeUpdateNote(globalThis.__NOTE544, { isChief: true, isOwner: false }) === true && UA.canSeeUpdateNote(globalThis.__NOTE544, { isOwner: true }) === true
+    && UA.splitNoteAudience(globalThis.__NOTE544).chiefOnly && !UA.splitNoteAudience(globalThis.__NOTE544).ownerOnly && !/\[수석\]/.test(UA.splitNoteAudience(globalThis.__NOTE544).text), '5.44 판정 — 5.44 글은 일반 아님 · 수석·소유자 · 화면 글에서 표지를 뗀다');
+  ok(A.UA543.canSeeUpdateNote(globalThis.__NOTE544, {}) === false && A.UA543.canSeeUpdateNote(globalThis.__NOTE544, { isChief: true }) === true && A.UA543.canSeeUpdateNote(globalThis.__NOTE544, { isOwner: true }) === true, '번들 안 5.43 판 updateAudience 도 같은 판정');
   //  «[관리]» 표지 자체(5.44 가 깔린 다음 판부터 쓴다) — 소유자만 · 화면 글에서 떼어짐
   const NOTE_OWN2 = '[관리] 5.45 관리앱 출입 화면을 고쳤습니다.';
   ok(UA.canSeeUpdateNote(NOTE_OWN2, { isChief: false, isOwner: false }) === false && UA.canSeeUpdateNote(NOTE_OWN2, { isChief: true, isOwner: false }) === false && UA.canSeeUpdateNote(NOTE_OWN2, { isOwner: true }) === true
@@ -412,7 +414,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(UA.canSeeUpdateNote(N509, {}) === false && UA.canSeeUpdateNote(N509, { isChief: true }) === true && UA.canSeeUpdateNote(N509, { isOwner: true }) === true && UA.canSeeUpdateNote('5.41 일반 판', {}) === true && UA.splitNoteAudience(N509).chiefOnly, '«[수석]» 동작·표지 없는 판은 종전 그대로');
   const swSave = Object.getOwnPropertyDescriptor(w.navigator, 'serviceWorker');
   w.MessageChannel = class { constructor() { const p1 = { onmessage: null }; this.port1 = p1; this.port2 = { postMessage: (d) => setTimeout(() => p1.onmessage && p1.onmessage({ data: d }), 0) }; } };
-  const fakeSw = { state: 'installed', addEventListener() {}, postMessage(m, ports) { if (m && m.type === 'GET_VERSION' && ports && ports[0]) ports[0].postMessage({ type: 'VERSION', version: 'TallyOne 5.45', note: A.APP_NOTE }); } };
+  const fakeSw = { state: 'installed', addEventListener() {}, postMessage(m, ports) { if (m && m.type === 'GET_VERSION' && ports && ports[0]) ports[0].postMessage({ type: 'VERSION', version: 'TallyOne 5.45', note: globalThis.__NOTE544 }); } };
   Object.defineProperty(w.navigator, 'serviceWorker', { configurable: true, value: { controller: {}, addEventListener() {}, removeEventListener() {}, getRegistration: async () => ({ active: {} }), register: async () => ({ waiting: fakeSw, installing: null, addEventListener() {}, update: async () => {} }) } });
   const bannerFor = async (who, old) => { if (old) A.mountUpdate543(who); else A.mountUpdate(who); await wait(300); const b = $('[data-update-banner]'); const t = b ? b.textContent : ''; if (old) A.unmountUpdate543(); else A.unmountUpdate(); await wait(30); return { shown: !!b, text: t }; };
   for (const old of [true, false]) {
@@ -562,8 +564,9 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(gp && !/fbSavePushToken|push_tokens/.test(gp.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').replace(/^ \*[^\n]*$/gm, '')), 'getReqPushToken 은 push_tokens(검수사 폰 알림)를 건드리지 않는다');
   ok(/esbuild src\/conePush\.entry\.js/.test(bs) && /node tools\/smoke_usereq544\.cjs/.test(bs) && /cone-push\.js 가 120KB/.test(bs), 'build.sh — cone-push.js 를 묶고(120KB 상한) 이 연막을 돌린다');
   ok(/from '\.\/fbConfig\.js'/.test(rd('src/conePush.entry.js')) && /from '\.\/fbConfig\.js'/.test(fb) && /from '\.\/fbConfig\.js'/.test(push), 'Firebase 설정·공개 키는 fbConfig.js 한 벌(검수앱·콘앱 알림 부품)');
-  ok(/export const APP_VERSION = 'TallyOne 5\.44'/.test(utils) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.43'/.test(utils) && A.APP_VERSION === 'TallyOne 5.44', 'APP_VERSION TallyOne 5.44 · 앞 판 주석');
-  const note = A.APP_NOTE;
+  //  5.44-01: 다음 판에서도 돌게 — 판은 5.44 이후(-NN 포함) · 5.44 가 지금 판이 아니면 앞 판 주석에 있다
+  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4[4-9]|[5-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(utils) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.43'/.test(utils) && (A.APP_VERSION === 'TallyOne 5.44' || /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.44'/.test(utils)), 'APP_VERSION TallyOne 5.44 이후 · 앞 판 주석');
+  const note = globalThis.__NOTE544;
   ok(/^\[수석\] 5\.44 /.test(note) && (note.match(/[.!?]/g) || []).length <= 3 && !/['\/|&]/.test(note) && note.length < 120, '02d APP_NOTE «[수석] 5.44 …» — 5.43 폰이 아는 표지 · 두 문장 · sed 를 깨는 글자 없음', note);
   ok(note === '[수석] 5.44 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 요청서와 처리 결과는 약속 근거로 보관합니다.', '02d APP_NOTE 글 — 작업지시서 그대로', note);
   ok(/APP_NOTE 를 5\.42 그대로 두면 배너가 안 뜬다»고 적었던 것은 틀렸다/.test(utils) && /02d — 5\.44 는 «\[수석\]» 표지로 올린다/.test(utils) && /5\.43 은 «\[수석\]» 만 알아서/.test(utils) && /OWNER_ONLY_MARK/.test(utils), '02d utils.js 주석이 까닭(5.43 폰이 판정 · «[수석]» 만 앎)과 «[관리]» 는 다음 판부터를 적는다');

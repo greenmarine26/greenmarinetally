@@ -6,7 +6,7 @@ import { fbSubscribeShipPolicies, policyComboLabel, DEFAULT_SHIP_POLICIES, match
 import { db as _fbdb } from '../firebase.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
-import { mfnNote, mfnInPtkOf, berthAltOf, mfnSwapSuspectsOf, bayCardSwapOf, planBayIndexOf, mgnSwapText } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
+import { mfnNote, mfnInPtkOf, berthAltOf, mfnSwapSuspectsOf, bayCardSwapOf, planBayIndexOf, mgnSwapText, swapPlacesText, mgnLeftNote, mgnCountsOf, swapWord } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
 import { forecastLegendOf } from '../utils.js';   // 5.12: 자료 오기 전 «예상 N대»(예보 카드 별첨과 같은 수)
 import { voyCore, forecastMatchOf } from '../utils.js';   // 4.87-10: 항차 핵심번호 비교 한 벌(지역 _voyCore 대체)
@@ -2047,7 +2047,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
         {/*  ★ 2.67-01 (검수사): 캔슬이면 숫자를 지우고 캔슬 한 줄만 — 누르기 **전에** 알아야 한다. */}
         {dis && (sideCancelled(voyage.info, 'discharge')
           ? <div className={`home-big is-dis ${_loaFirst ? 'order-2' : ''}`} data-side-box="discharge" data-cancelled="1"><CancelledSide label="양하"/></div>
-          : <SideBox order2={_loaFirst} mgnN={_swAll ? _swAll.pairs.length : 0} label="양하" mode="discharge" fc={forecastLegendOf(voyage, 'discharge')} stats={disStats} rem={remD} term={_tpDis} termOver={!!(_tp && _tp.overPlan)} lastAt={_lastDoneAt(dis)} onOpen={onOpen}/>)}
+          : <SideBox order2={_loaFirst} mgnN={_swAll ? mgnCountsOf(_swAll.pairs).cand : 0} mgnC={_swAll ? mgnCountsOf(_swAll.pairs) : null} label="양하" mode="discharge" fc={forecastLegendOf(voyage, 'discharge')} stats={disStats} rem={remD} term={_tpDis} termOver={!!(_tp && _tp.overPlan)} lastAt={_lastDoneAt(dis)} onOpen={onOpen}/>)}
         {loa && (sideCancelled(voyage.info, 'loading')
           ? <div className="home-big is-lod" data-side-box="loading" data-cancelled="1"><CancelledSide label="선적"/></div>
 
@@ -2160,10 +2160,10 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
                             <div className="xp-bar xp-sm mt-1.5"><div className={`xp-fill mo-grow ${lod ? 'xp-lod' : 'xp-dis'}`} style={{ width: `${p}%` }}/></div>
                             {g.sw && (g.sw.mfn.length > 0 || g.sw.mgn.length > 0) && (
                               <div className="mt-1 flex flex-wrap gap-1 text-2xs font-bold leading-tight" data-bay-swap={g.sw.pairs.length ? 'pair' : 'mfn'} data-bay-mfn={g.sw.mfn.join(',')} data-bay-mgn={g.sw.mgn.join(',')}
-                                title={g.sw.pairs.map((p) => mgnSwapText(p) + ` (${p.mgn} ${p.mgnPos || ''} · ${p.mfn} ${p.mfnPos || ''})`).join(' / ') || 'MFN — 화물은 있으나 양하 리스트(적하목록)에 없음 · 끝낸 수에 들어 있음'}>
+                                title={g.sw.pairs.map((p) => mgnSwapText(p) + ` (계획 자리 ${p.mgnPos || '—'} · ${swapPlacesText(p)})`).join(' / ') || 'MFN — 화물은 있으나 양하 리스트(적하목록)에 없음 · 끝낸 수에 들어 있음'}>
                                 {g.sw.mfn.length > 0 && <span className="rounded px-1 border border-amber-400/70 text-amber-200">MFN +{g.sw.mfn.length}</span>}
-                                {g.sw.mgn.length > 0 && <span className="rounded px-1 border border-sky-400/70 text-sky-200">MGN 후보 −{g.sw.mgn.length}</span>}
-                                {g.sw.pairs.length > 0 && <span className="text-rose-300">맞바꿈 의심</span>}
+                                {g.sw.mgn.length > 0 && <span className="rounded px-1 border border-sky-400/70 text-sky-200">{g.sw.pairs.every((p) => p.confirmed) ? 'MGN' : 'MGN 후보'} −{g.sw.mgn.length}</span>}{/* 5.44-01 02f-3: 확정 뒤엔 «후보» 안 씀(판정 한 벌 p.confirmed) */}
+                                {g.sw.pairs.some((p) => p.mfn) && <span className="text-rose-300">{swapWord(g.sw.pairs.find((p) => p.mfn))}</span>}
                               </div>
                             )}
                             {g.members.length > 1 && <div className="flex flex-wrap gap-x-2 text-xs mt-1">{g.members.map((m) => <Mem key={m.bay} c={m}/>)}</div>}
@@ -2386,7 +2386,7 @@ function CancelledSide({ label }) {
 //   큰 숫자 + 막대 = 완료/전체(평택분 · computeStats 한 벌 — 목록 줄·수석 상황판 보드와 같은 값)
 //   아래 작은 글 = 남음 · 본선 n/전체(터미널 호기 합계 · 참고) · 배정(터미널 배정목록 · 대조용 참고치) · 마지막 완료. 누르면 그 작업으로 들어간다.
 //  ★ 5.23-05: 시프팅 상태 말 — 확정이면 말 없이 대수만, 예정(미확정·예측 포함)이면 «예정», 어긋나면 «불일치»(검수사 2026-11-25 08:00 «확정이 결정되면 다른것처럼 기본 화면에 시프팅 갯수만» · «예정일때만 예정 표기»).
-function SideBox({ mgnN = 0, label, mode, stats, rem = null, term = null, termOver = false, lastAt = 0, onOpen, order2 = false, fc = null }) {
+function SideBox({ mgnN = 0, mgnC = null, label, mode, stats, rem = null, term = null, termOver = false, lastAt = 0, onOpen, order2 = false, fc = null }) {
   const lod = mode === 'loading';
   const pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
   return (
@@ -2490,12 +2490,12 @@ function SideBox({ mgnN = 0, label, mode, stats, rem = null, term = null, termOv
         <CountUp value={stats.done} className="text-3xl font-black text-dim-100 leading-none"/>
         <span className="text-base font-bold text-dim-400">/ {stats.total}</span>
         <span className={`text-base font-black ${lod ? 'text-amber-300' : 'text-blue-300'}`}>{pct}%</span>
-        {!lod && stats.mfn > 0 && <span className="text-xs font-bold text-amber-300" data-mfn-note={stats.mfn}>{mfnNote(stats.mfn, stats.total, stats.mfnExtra, mgnN)}</span>}{/* 4.58: 278 (리스트 234 + MFN 44) */}
+        {!lod && stats.mfn > 0 && <span className="text-xs font-bold text-amber-300" data-mfn-note={stats.mfn}>{mfnNote(stats.mfn, stats.total, stats.mfnExtra, mgnC || mgnN)}</span>}{/* 4.58: 278 (리스트 234 + MFN 44) */}
       </div>
       )}
       <div className="xp-bar mt-1.5"><div className={`xp-fill mo-grow ${pct >= 100 ? 'xp-done' : lod ? 'xp-lod' : 'xp-dis'}`} style={{ width: `${pct}%` }}/></div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-dim-300 mt-1.5">
-        {rem != null && <span className={`font-bold text-sm ${rem > 0 ? 'text-amber-300' : 'text-emerald-300'}`} data-side-rem={rem}>남음 <b className="text-base"><CountUp value={rem}/></b></span>}
+        {rem != null && <span className={`font-bold text-sm ${rem > 0 ? 'text-amber-300' : 'text-emerald-300'}`} data-side-rem={rem}>남음 <b className="text-base"><CountUp value={rem}/></b>{rem > 0 && !lod && mgnN > 0 ? <span className="text-sky-300" data-side-rem-mgn={mgnN}> · {mgnLeftNote(mgnN)}</span> : null}</span>}{/* 5.44-01: 남은 컨 가운데 MGN 후보(mfnSwapSuspectsOf 한 벌) — 베이 카드 «0대 남음»과 총계 «남음 1»의 차이를 밝힌다 */}
         {/*  ★ 4.05-01 (검수사 «진행상황을 안보임 · 터미널별 본선작업현황에 있는 갯수라도 표기»): 터미널(동방 QC 합계·PCTC 본선작업현황)이 말하는 완료/전체.
             참고 숫자 — 앱 완료·남음·작업중 판정에 섞지 않는다(컨 단위 터미널 완료는 안 받는다 — 검수사 2026-10-03). 4.25: 같은 숫자를 한 자리에만(설계 ⑥). */}
         {term && (() => {

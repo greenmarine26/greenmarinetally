@@ -174,6 +174,14 @@ function _isoBlankFilled(voyage, c) {
 // V9.57(G6): 선적 평택 판정에 _inList(리스트 등록=평택) 반영 — 화면(BayPlan·카고플랜·별첨)과 동일 규칙.
 //   엠티 선적 리스트는 pol이 비거나 목적지로 오염되는데, 종전엔 그 컨들이 마감 텔리에서 통째로 빠졌다.
 //   TODO: utils.isPtk(c, mode)가 export되면(팀F 추가 중) 이 인라인을 임포트로 교체.
+//  5.44-01 덧붙임 10 — MGN 확정 컨의 행(EDI 행 · 없으면 리스트 행) — OS-IN SHORT 줄 재료. 판정은 ptkDischargeUnitsOf 한 벌(mgn).
+export function mgnShortRowsOf(voyage) {
+  let U = null;
+  try { U = ptkDischargeUnitsOf(voyage); } catch (e) { console.warn('[5.44-01 MGN 확정] 마감텔리 SHORT 줄 — 양하 유닛 계산 실패, SHORT 없이 냅니다', e); return []; }
+  if (!U || !U.mgn || !U.mgn.size) return [];
+  const s = sect(voyage, 'discharge'), edi = s.ediContainers || {}, recs = s.records || {};
+  return [...U.mgn].sort().map((cn) => edi[cn] || { ...Object.fromEntries(Object.entries(recs[cn] || {}).filter(([, v]) => v !== '' && v != null)), cn });
+}
 export function ptkContainers(voyage, mode) {
   const recs = sect(voyage, mode).records || {};
   //  ★ 4.20 (Fable 판정 ④ · 검수사 2026-10-10 00:02 «기본은 세관 … 추가분만 더하면 됩니다»): 양하 모집단 = 평택 양하분 한 벌(utils.ptkDischargeUnitsOf — 세관 목록 + 추가분).
@@ -576,9 +584,19 @@ function sumMat(mat, fe) {
 const matTotal = (mat) => SIZE_COLS.reduce((a, s) => a + sumMat(mat, 'F')[s] + sumMat(mat, 'E')[s], 0);
 
 /** OS(과부족) 시트 데이터 — 포트×규격×F/E: manifested vs worked + 누락/초과 */
-export function buildOS(containers, compMap, mode, fmt) {
+export function buildOS(containers, compMap, mode, fmt, shortRows = null) {
   const g = {};
   let extra = 0;
+  //  ★ 5.44-01 덧붙임 10 — MGN 확정(목록엔 있으나 화물 없음 · 양하 끝 — utils.ptkDischargeUnitsOf 의 mgn)은 대수(containers)에 없다. OS-IN 에는 MANIFESTED 와 SHORT 로 든다
+  //    (실물 OS-IN «MANIFESTED 393 · DISCHARGED 394 · OVER 2 · SHORT 1»). 한 컨은 한 번만.
+  for (const c of (shortRows || [])) {
+    if (!c) continue;
+    const sz = tallySizeCol(c); const szLbl = sz === '20' ? "20'" : sz === '45' ? "45'" : sz === '40' ? "40'" : 'HC';
+    const port = port3(mode === 'discharge' ? c.pol : c.pod) || '???', fe = c.fe === 'E' ? 'EMPTY' : 'FULL';
+    const k = `${port}|${szLbl}|${fe}`;
+    g[k] ??= { port, size: szLbl, fe, manifested: 0, worked: 0, short: 0, over: 0, rf: 0, rh: 0, dg: 0 };
+    g[k].manifested++; g[k].short++;
+  }
   for (const c of containers) {
     const port = port3(mode === 'discharge' ? c.pol : c.pod) || '???';
     const sz = tallySizeCol(c);
@@ -1145,7 +1163,7 @@ export function computeTallyData(voyage) {
       shift: { F: sumMat(matShift, 'F'), E: sumMat(matShift, 'E'), n: matTotal(matShift) },
     },
     bundleNotes: { dis: bundleSummary(disCs, 'discharge').lines, load: bundleSummary(loadCs, 'loading').lines },   // 3.60-20: Final Work Remarks
-    osIn: buildOS(disCs, sect(voyage, 'discharge').completed, 'discharge', fmt),
+    osIn: buildOS(disCs, sect(voyage, 'discharge').completed, 'discharge', fmt, mgnShortRowsOf(voyage)),
     osOut: buildOS(loadCs, sect(voyage, 'loading').completed, 'loading', fmt),
     sealIn: buildSealList(voyage, 'discharge'),
     sealOut: buildSealList(voyage, 'loading'),

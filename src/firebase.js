@@ -13,7 +13,7 @@ import {
 } from 'firebase/storage';
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
-import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
+import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
@@ -2546,6 +2546,7 @@ function _postVoyage(k, v) {
   try { v = inferDischargePos(v); } catch (e) { console.warn('[양하 내린 칸 추정] 반영 실패 —', k, e); }   // 4.55-03: 양하 완료 순서로 먼저 나온 컨의 실제 칸 추정(메모리만) — 다음 줄 맞교환이 밀려난 컨을 보낸다
   try { v = applyAutoSwap(v); } catch (e) { console.warn('[자동 맞교환] 반영 실패 —', k, e); }   // 3.13: 밀려난 계획 컨 → 비운 자리
   try { v = qcWorkLoloFix(v); } catch (e) { console.warn('[동방 3호기 LOLO 몫] 반영 실패 —', k, e); }   // 4.77: 동방 호기 표의 3호기(QC103)는 실 LOLO 물량만 — RORO(105) 몫이 섞여 나뉜 숫자를 바로잡는다
+  try { v = attachCatosPlanToSec(v); } catch (e) { console.warn('[5.44-01 터미널 계획] 양하 묶음 잇기 실패 —', k, e); }   // 5.44-01: 진행 숫자(양하 묶음만 받음)도 터미널 계획에만 있는 양하 예정 MFN 을 센다 — 저장되지 않는 칸(utils.attachCatosPlanToSec)
   return v;
 }
 

@@ -1,4 +1,4 @@
-import { fmtPos, isoShown, ISO_CONFLICT_WHY, ISO_OT_CHECK_WHY, MFN_LABEL, mfnNote, mgnSwapText, mgnNowPosText } from '../utils';   // 4.21 · 4.25-01 ISO_CONFLICT_WHY · 4.27-01 ISO_OT_CHECK_WHY
+import { fmtPos, isoShown, ISO_CONFLICT_WHY, ISO_OT_CHECK_WHY, MFN_LABEL, mfnNote, mgnSwapText, mgnNowPosText, swapPlacesText, mgnCountsOf } from '../utils';   // 4.21 · 4.25-01 ISO_CONFLICT_WHY · 4.27-01 ISO_OT_CHECK_WHY
 // 자동 진단 경고 패널 (M3.5.4)
 //   - 자료 업로드 후 자동 호출
 //   - critical: 빨강 점멸 + 자동 음성
@@ -225,7 +225,7 @@ function AlertDetails({ alert, onOpenContainer, reconShown, onOpenMfnList }) {
         {gap != null && (
           <div className={gap === 0 ? 'text-dim-300' : 'text-amber-300'} data-recon-term>
             {gap === 0
-              ? `${tl} ${tnTxt} = 앱 ${d.app}대` + (d.mfn && d.mfn.n ? ` ${mfnNote(d.mfn.n, d.app, d.mfn.extraN, (d.swap || []).length)}` : '') + (_bx ? ` — 빈 FR 묶음 ${d.bundles.length}곳(아래)을 터미널은 1대로 셈` : '') + (_kPre ? ` — 터미널은 아직 선사 메일 수정 전(본선 잔류 예정 ${_kRefN}대 · 앱 예상 ${_kApp}대)` : '')
+              ? `${tl} ${tnTxt} = 앱 ${d.app}대` + (d.mfn && d.mfn.n ? ` ${mfnNote(d.mfn.n, d.app, d.mfn.extraN, mgnCountsOf(d.swap || []))}` : '') + (_bx ? ` — 빈 FR 묶음 ${d.bundles.length}곳(아래)을 터미널은 1대로 셈` : '') + (_kPre ? ` — 터미널은 아직 선사 메일 수정 전(본선 잔류 예정 ${_kRefN}대 · 앱 예상 ${_kApp}대)` : '')
               : `${tl} ${tnTxt} · 앱 ${d.app}대 (${gap > 0 ? '+' : ''}${gap})`
                 + (_kcPre ? ` — 터미널은 아직 본선 잔류 확정 ${_kcN}대를 반영하지 않음(앱 ${d.app}대 + ${_kcN}대 = ${tn}대)` : _kDone ? ` — 터미널은 선사 메일 반영(본선 잔류 예정 ${_kRefN}대) · EDI·리스트 수정본 대기` : d.explained ? ` — 아래 목록 중 ${d.explained}대가 후보` : '')
                 + (unk ? ` — ${unk}` : '')}
@@ -268,14 +268,15 @@ function AlertDetails({ alert, onOpenContainer, reconShown, onOpenMfnList }) {
         {/* ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌 — 자료별 대조 R.swap). 같은 베이에서 터미널이 MFN 을 내렸고 목록 컨이 남았다 — 대수는 바꾸지 않는다(후보). */}
         {(d.swap || []).length > 0 && (
           <div data-recon-group="swap">
-            <div className="text-rose-300 font-bold" title={CUSTOMS_RESULT_CODES.MGN}>맞바꿈 의심 {d.swap.length}건 — 같은 베이에서 목록 컨 대신 다른 컨이 내려옴</div>
+            <div className="text-rose-300 font-bold" title={CUSTOMS_RESULT_CODES.MGN}>{(() => { const _c = mgnCountsOf(d.swap); return _c.conf ? `MGN ${_c.conf}대 — 양하 끝 · 총계에서 뺌 · 맞바꿈 ${_c.swap}건${_c.cand ? ` · MGN 후보 ${_c.cand}` : ''}` : `맞바꿈 의심 ${_c.swap}건${d.swap.length > _c.swap ? ` · MGN 후보 ${d.swap.length}` : ''} — 같은 베이에서 목록 컨 대신 다른 컨이 내려옴`; })()}</div>
             {d.swap.map((p) => (
               <div key={p.mgn} className="mono flex flex-wrap items-center gap-x-2" data-recon-swap={p.mgn}>
                 <span className="text-dim-200 font-bold">베이 {p.label}</span>
                 <button type="button" onClick={(e) => { e.stopPropagation(); onOpenContainer?.(p.mgn); }} className="font-bold underline decoration-dotted"><CnText className="text-sky-200" cn={p.mgn}/></button>
-                <span className="text-sky-300">계획 {p.mgnPos} · {mgnSwapText(p)}{p.mfnOrigPos ? ` · ${mgnNowPosText(p)}` : ''}</span>
+                <span className="text-sky-300">계획 자리 {p.mgnPos} · {mgnSwapText(p)}{p.mfnOrigPos ? ` · ${mgnNowPosText(p)}` : ''}</span>
+                {p.mfn ? <>
                 <button type="button" onClick={(e) => { e.stopPropagation(); onOpenContainer?.(p.mfn); }} className="font-bold underline decoration-dotted"><CnText className="text-amber-200" cn={p.mfn}/></button>
-                <span className="text-amber-300">MFN(터미널이 내림){p.mfnOrigPos ? ` · 입항 ${p.mfnOrigPos}` : ''}{p.mfnPos && p.mfnPos !== p.mfnOrigPos ? ` · 터미널 계획 ${p.mfnPos}` : ''}</span>
+                <span className="text-amber-300">MFN(터미널이 내림) · {swapPlacesText(p)}</span></> : null}
               </div>
             ))}
           </div>

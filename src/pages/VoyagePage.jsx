@@ -66,7 +66,7 @@ import ReportEditRow, { DeletedReports } from '../components/ReportEditRow.jsx';
 import { isReeferTarget } from '../reeferList.js';
 import { EDI_EMPTY_FILL_KEYS, ediCoreEmpty, isoPickOog, getEquipNumber, reeferTempSummary, reeferTempOf, reeferTempExempt, isReeferCheckSkipped, isPyeongtaekPort, isOppositeDirRecord, listOtherPortDrops, ownDirCns, resolveShipKey, plausibleListWtKg, ediWtField, isKmtcShip, crewShiftKey, resolveCrewSides, craneBowSternOf, koJosa, isTransitByEdi, dropFilledBookingSlots, bookingFillOfSec, pickCarrierOp, pickDischargePol, listTypoTwins, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, keepOnboardOf, keepConfirmedOf} from '../utils.js';   // 3.4: isKmtcShip — 고려해운 게이트 한 벌   // 1.23: plausibleListWtKg — 리스트 무게 톤 표기 보정(단일 소스)
 import { _foreLoloOf, isoShown, mergeUploadSeal } from '../utils.js';   // 4.49: mergeUploadSeal — 올리기 병합의 실번호(세관 값이 큰 실 · 다른 자료 실 남김)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
-import { mfnNote, mfnItemsOf, shiftCandidatesOf, mfnSwapSuspectsOf, swapSuspectRowsOf } from '../utils.js';
+import { mfnNote, mfnItemsOf, shiftCandidatesOf, mfnSwapSuspectsOf, swapSuspectRowsOf, mgnCountsOf } from '../utils.js';
 import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: 전체 옆 «(리스트 234 + MFN 44)»
 import { withAssignOf, sealSameLoose } from '../utils.js';   // 4.88: sealSameLoose — 업로드 충돌 창 실번호 비교 한 벌 · 4.23-01 2차: 목록에서 연 컨에 그 기록의 맞교환·지정 자리 칸을 얹는다
 import { forecastLegendOf } from '../utils.js';
@@ -2116,7 +2116,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         <ListTab
           planLoad={mode === 'loading' ? (voyage?.catosPlan?.load || null) : null}   /* 5.23: 터미널 선적 예정(이름은 «예정»만) — 리스트와 대조 */
           mfnCns={mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null}
-          mgnCandN={swapS ? swapS.pairs.length : 0}   /* 5.43-01 02d: 총계 옆 «· MGN 후보 N» */
+          mgnCandN={swapS ? mgnCountsOf(swapS.pairs) : 0}   /* 5.43-01 02d: 총계 옆 «· MGN 후보 N» */
           onOpenPlan={_mirOpenPlan}
           bowStern={_bowStern}   /* 3.21: «선수·선미» → 호기 유도(항차를 통째로 안 받는 탭이라 상위가 한 번 구해 내린다) */
           vsl={voyage?.info?.vsl || ''} pier={voyage?.info?.pier || ''}

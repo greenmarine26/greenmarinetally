@@ -671,7 +671,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
               📍 지나온 자리 {path.length}번 — 눌러서 보기
             </summary>
             <div className="px-2 pb-2 text-xxs text-dim-200 whitespace-pre-line leading-relaxed">
-              {describeMovePath(c, isDone)}
+              {describeMovePath(c, isDone, c && c._mode)}
             </div>
           </details>
         );

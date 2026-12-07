@@ -41,7 +41,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.44'   // 5.44 사용 요청 결과 알림 · 요청 기록 보관 · 약속 위반으로 다시 막기 — 막힌 화면 [사용 요청하기] 누름 안에서 알림 허락을 묻고(이미 정했으면 안 묻는다) 허락한 폰의 FCM 토큰을 요청 칸(use_req tok)에 싣는다(권한·토큰 실패는 요청을 막지 않음 · 타임아웃 · «이 폰은 알림을 받을 수 없습니다 …» 한 줄). 승인 때 토큰이 있으면 칸을 st:ok 로 남기고 수집기(MailPilot 2.59 usereqpush)가 1분 고리에서 승인·거부 알림 1통(검수앱·콘앱 제목 구분 · 누르면 그 앱) 뒤 승인 칸은 지우고 거부 칸은 pushAt 표시 · 죽은 토큰은 지움. 콘앱(3.09)은 cone-sw.js 가 알림을 그리고 cone-push.js(build.sh 묶음)가 콘앱 워커 등록으로 토큰을 받는다. 보낼 때마다 use_req_log/{kind}/{id} 에 한 줄 쌓기(처리 결과 승인·거부·직접 열기 · 처리한 때·사람 · 저절로 지우지 않음) — 대기 줄 «N번째 요청 · 거부 M번» · «처리한 요청 N건» 판(사람·기기별 요약 + 최근 순). 승인받았던 사람·기기를 [막기] 하면 그때의 요청서를 보이고 [약속 위반으로 막기]·[그냥 막기] — 막은 일도 기록 · 약속 위반이면 막힌 화면 위쪽에 정중한 안내와 그 요청서. 5.43 검수 다음 판 후보 다섯(허가 목록 못 읽으면 막힌 기기 잠금 · 명단 밖 퇴사자 복구는 명단에 되살림 · 복구 코드는 판을 닫으면 지움 · 자정 넘겨 새로 고침하면 날 창 다시 · 접속·활동 기록 시간 제한 · 사용 요청 구독 풀기). 판정·글 useReq.js 한 벌. 검수사 2026-12-07 03:42~03:51. 02b(검수 «부» 손질) — 처리 시각 한 번 잡기 · 닿지 않은 기록 줄 void·세지 않기 · 직접 열기 요청서도 약속 근거·알림 1통 · 약속 위반 안내가 새 요청서 대기 중에도 남음·대기 줄 표시 · 토큰 10초 · 날 창 탭 들어올 때·날 바뀔 때 · APP_NOTE «[수석]» 표지 — 5.43 폰이 아는 표지라 수석·부수석·테스터·소유자만 배너(02d · «[관리]» 표지 코드는 다음 판부터). 연막 tools/smoke_usereq544.cjs.
+export const APP_VERSION = 'TallyOne 5.44-01'   // 5.44-01(5.43-01 위에서 만든 수리를 5.44 위에 얹음) 라이브 확인(2026-12-07 09:25 MCSN 647N) 결함 손질 + 덧붙임 09:57 — ① MFN 컨 상세에 MFN 상자가 늘 나온다(베이 그림·검색이 입항 원문의 타항 행으로 열어도 양하 유닛 한 벌 U.mfn 으로 판정 · ContainerDetailModal) ② MFN 자리 한 벌 «내린 자리»(터미널 양하 계획 · 허공 칸이면 짝의 계획 자리)·«입항 원래 자리»(양하 EDI 원문) — swapPlacesText 한 벌을 상세·상황판 알림·자료 점검·홈 마우스 글·그림 이력이 같이 쓴다. 그림이 MFN 을 44-01-80 에 그리고 완료 컨 MSKU… 를 86 으로 올린 뿌리는 구독 손질 inferDischargePos(내린 순서 추정)가 MGN 후보의 빈 계획 칸을 «열린 위 칸»으로 읽은 것 + applyAutoSwap 이 MGN 후보를 80 으로 보낸 것 + swapSuspectRowsOf 가 그림 행의 지금 자리를 계획으로 받은 것 — 터미널이 내린 MFN 의 칸은 찬 칸으로, 그림은 짝 판정의 자리만 쓴다 ③ 양하 이력은 양하 말(describeMovePath 모드) ④ 홈 «남음»·수석 «양하 남은» 옆 «MGN 후보 N»(mgnLeftNote) ⑤ 수석 상황판 별첨·게이지·남은 줄이 MFN 행을 평택 양하 유닛으로(머리줄 computeStats 와 같은 ptkDischargeUnitsOf) ⑥ _mfnItemsCached 의존에 catosPlan.dis·완료 행 내용·termSeen 서명 ⑦ 터미널 양하 계획(catosPlan.dis)에만 있는 목록 밖 컨은 내리기 전에도 양하 예정 MFN(termPlanOnly · 진행 숫자는 구독이 이어 둔 저장 안 되는 칸 discharge._catosPlan 으로 — catosPlanOfVoyage 한 벌) ⑧ 목록 컨이 터미널 양하 계획에서 빠지고 완료가 없으면 짝 없이도 MGN 후보(«터미널 양하 계획에 없음») ⑨ 덧붙임 10:33(검수사 10:31 «앱은 기본은 393이고 실제 내린건 394이며 컨 바뀐건 1건») — 양하가 닫힌 배(dischargeClosedOf — 출항 voyageHasLeft · ATD · 터미널 양하 남음 0)의 안 내린 MGN 후보는 MGN 확정(ptkDischargeUnitsOf.mgn — 총계에서 뺌 · «394 (리스트 393 + MFN 2 − MGN 1)» · 맞바꿈은 짝 있는 것만 mgnCountsOf) ⑩ MFN 목록(종이·엑셀 «− MGN 1» + MGN 줄 · OS 말 SHORT)·마감텔리 OS-IN(MANIFESTED·SHORT)이 같은 총계. 연막 tools/smoke_mfnmgn54301.cjs [15]·[16](주 사례 실자료 1040).
+// (앞 판) APP_VERSION = 'TallyOne 5.44'   // 5.44 사용 요청 결과 알림 · 요청 기록 보관 · 약속 위반으로 다시 막기 — 막힌 화면 [사용 요청하기] 누름 안에서 알림 허락을 묻고(이미 정했으면 안 묻는다) 허락한 폰의 FCM 토큰을 요청 칸(use_req tok)에 싣는다(권한·토큰 실패는 요청을 막지 않음 · 타임아웃 · «이 폰은 알림을 받을 수 없습니다 …» 한 줄). 승인 때 토큰이 있으면 칸을 st:ok 로 남기고 수집기(MailPilot 2.59 usereqpush)가 1분 고리에서 승인·거부 알림 1통(검수앱·콘앱 제목 구분 · 누르면 그 앱) 뒤 승인 칸은 지우고 거부 칸은 pushAt 표시 · 죽은 토큰은 지움. 콘앱(3.09)은 cone-sw.js 가 알림을 그리고 cone-push.js(build.sh 묶음)가 콘앱 워커 등록으로 토큰을 받는다. 보낼 때마다 use_req_log/{kind}/{id} 에 한 줄 쌓기(처리 결과 승인·거부·직접 열기 · 처리한 때·사람 · 저절로 지우지 않음) — 대기 줄 «N번째 요청 · 거부 M번» · «처리한 요청 N건» 판(사람·기기별 요약 + 최근 순). 승인받았던 사람·기기를 [막기] 하면 그때의 요청서를 보이고 [약속 위반으로 막기]·[그냥 막기] — 막은 일도 기록 · 약속 위반이면 막힌 화면 위쪽에 정중한 안내와 그 요청서. 5.43 검수 다음 판 후보 다섯(허가 목록 못 읽으면 막힌 기기 잠금 · 명단 밖 퇴사자 복구는 명단에 되살림 · 복구 코드는 판을 닫으면 지움 · 자정 넘겨 새로 고침하면 날 창 다시 · 접속·활동 기록 시간 제한 · 사용 요청 구독 풀기). 판정·글 useReq.js 한 벌. 검수사 2026-12-07 03:42~03:51. 02b(검수 «부» 손질) — 처리 시각 한 번 잡기 · 닿지 않은 기록 줄 void·세지 않기 · 직접 열기 요청서도 약속 근거·알림 1통 · 약속 위반 안내가 새 요청서 대기 중에도 남음·대기 줄 표시 · 토큰 10초 · 날 창 탭 들어올 때·날 바뀔 때 · APP_NOTE «[수석]» 표지 — 5.43 폰이 아는 표지라 수석·부수석·테스터·소유자만 배너(02d · «[관리]» 표지 코드는 다음 판부터). 연막 tools/smoke_usereq544.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.43-01'   // 5.43-01 터미널이 내린 목록 밖 컨은 MFN — 세관 목록이 있는 배에서 완료 기록·터미널 실적이 있는데 세관·선사 목록 행도 EDI 평택분도 시프팅도 아닌 컨을 «추가분» 대신 MFN 으로(utils.mfnTermItemsOf — mfnItemsOf 한 벌이라 총계 글·상세 카드·MFN 목록 출력·마감텔리·미르·콘앱이 같이 바뀐다 · 선내위치 = 터미널 양하 계획 catosPlan.dis 6자리 catosDisPosOf). 그 MFN 이 놓인 베이 묶음(bayGroupsOf «1 (2) 3» — workBays 에서 utils 로 옮김)의 목록 컨이 MFN 수 이하로만 남으면 «MGN 후보 — 목록엔 있으나 화물 없음 · 맞바꿈 의심 <MFN>»(utils.mfnSwapSuspectsOf 한 벌 — 대수는 그대로) — 상세 카드 상자 · 자료 점검(자료별 대조 R.swap) · 홈 베이 카드(MFN 은 끝낸 수에, MGN 후보는 전체·남은 수에서 뺌 · bayCardSwapOf · 카드 안 MFN·MGN 표식) · 수석 상황판 깜박이는 알림(SwapSuspectAlert · 폰 알림 없음). 검수사 2026-12-07 02:08 «1 34/35 -1 +1 35/35 아닌가요?» · 02:19 «규칙이 아니고 앱은 그렇게 표기를 해야 합니다» · 02:21 «그래서 MFN 1 MGN 1이 맞을것 같습니다» · 02:23 «이안에 표기 되었으면 합니다. 그리고 알림을 수석 상황판 깜박이면서 상황이 보이게 해주세요». 덧붙임(02:27 «1개또는 여러개가 남았는데 작업을 안하고 있을때는 베이별 양하갯수를 파악하고 바뀐것을 확인해야 할듯 합니다» · 02:30 «계획된 자리는 비우고 바뀐자리에 남은 컨에 MGN 별도 표기 … 원래 있던 자리도 비워 있지만 그자리에도 MFN표기») — 판정을 일반으로(베이 묶음마다 내린 수(MFN 포함)와 계획 수를 맞대고 그 묶음 작업이 15분 넘게 멈췄을 때 · 여러 대 · 짝은 MFN 의 입항 원래 자리 = 양하 EDI 원문 LOC+147 을 ediMapFromRaw(parseBAPLIE) 로 — rawEdiByCnOf), 양하 베이 그림(항차 화면 베이 탭·베이뷰 작업·수석 상황판 호기 그림)은 swapSuspectRowsOf 로 남은 목록 컨을 MFN 의 입항 원래 자리에 «MGN», MFN 을 그 계획 자리(양하된 칸)에 «MFN» 으로 겹쳐 그린다(2.89 맞교환과 같은 자리 기록 바꿈 · 저장 안 함). 사건 MCSN 647N 베이 44(MFN 입항 44-09-86 톈진행 · MGN 후보 계획 44-01-86). 02b 수리(검수사 클로드 04:52 «부») — 짝은 MFN 의 터미널 양하 계획 자리 = 목록 컨 계획 자리가 먼저·그다음 같은 베이(트윈 37·39 엇갈림), 내린 컨에 시각(at)이 없으면 멈춤을 모르니 판정 안 함, 자료가 안 바뀌어도 분 시계로 다시 셈(상황판·홈은 hbNow · 항차 화면·컨 상세는 src/minuteClock.js 한 벌), MFN 은 터미널 출처만(완료 기록 src term · termSeen · termWork — 검수원 손 완료·오타 번호는 종전대로 추가분). 연막 tools/smoke_mfnmgn54301.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.43'   // 5.43 관리앱 2차(소유자 화면만) — «출입» 맨 위 [검수앱 사람 | 콘앱 기기] 전환(각 쪽 그 앱의 사용 요청 · 검수앱은 사용자 칩·«퇴사자 N명» 판·급할 때 막힌 사람(퇴사자 뺌) · 콘앱은 사용 기기 칩(앞 넉 자·최근 30일 쓴 날·마지막 날·진하기) → 판 [막기] · 급할 때 막힌 기기 목록·기기 번호로 열기) · «활동» [검수앱 | 콘앱] 누가 썼나(7일 칸표)·몇 시에 쓰나(24칸)·선박별 인원 — 막힌 뒤 시도·콘앱 많이 연 배 막대 없앰 · «비용» 큰 숫자 카드(이번 달 쓴 돈·남은 크레딧·한도 막대·오늘 미르·사진 읽기·웹 검색)·Firebase 받은 양 막대·[설명 보기] · «기타» 타일 여섯(교대 시각 한 줄 대조+[승인] · 인원 추가 · 비밀번호·복구 코드 · 신뢰 기기 [빼기] · 퇴사자 [복구] · 백업) — 위험 구역(모든 작업 보고 삭제)과 관리앱의 인원 관리 창 입구 없앰. 5.42 검수 결함 일곱 손질(이미 열린 콘앱 기기 요청 안 셈·cone_allow 안 덮음 · 요청 칸 비우기 실패 알림 · QR 카드 «이 폰을 열까요?» [열기] · 꼴 다른 열쇠 승인·거부 · 퇴사자 막힌 목록 뺌 · 요청 줄 기기 코드 · 헤더 구독 실패 «!»). 집계 ownerBoard.js · 판정 useReq.js · 저장 useStaffActions 한 벌. APP_NOTE 는 5.42 그대로(소유자 화면만 바뀐 판 — 4.29-02 «검수사들이 모르는 수정 업데이트 공고는 보여주면 안됩니다»). 검수사 2026-12-06 23:56 · 12-07 00:10 · 00:11 · 00:14. 연막 tools/smoke_owner543.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.42'   // 5.42 사용 요청(승인·거부) — 접근이 막힌 사람은 자물쇠 화면에서 «관리자에게 사용 요청하기»(이름 자동 · «열어 주시면 꾸준히 사용할 것을 약속합니다» 표시 · 하고 싶은 말)를 보내고, 콘앱(3.08)의 막힌 폰도 같은 요청서를 기기 고유 코드로 보낸다. 관리앱 첫 화면이 «출입»(사용 요청 N건 [승인]·[거부] · 사용자 이름 칩 → 판에서 [막기]와 권한 스위치 넷·퇴사 처리·접속 기록 지우기 · 콘앱 사용 기기 [목록] · «급할 때 — 요청 없이 직접 열기») 이 되고 아래 탭 넷 «출입·활동·비용·기타»로 있던 기능을 자리만 옮겼다. 승인 = 접근 열기(fbSetStaffOff)·콘앱 기기 열기(fbSetConeAllow) 그대로 + 요청 칸 지움, 거부 = 요청 칸 st:no(다시 쓸 수 있다 · 거부 글은 자료 사용 요금 때문에 인원을 정해 둔다는 설명). 저장 use_req/tally/{이름}·use_req/cone/{기기}(한 사람 한 칸 — 두 건이 안 된다), 판정·글은 useReq.js 한 벌(콘앱은 build.sh 가 묶은 cone-usereq.js), 권한·막기 저장은 useStaffActions 한 벌(인원 관리 창에서 꺼냄). 헤더 👑 오른쪽 위 빨간 숫자 = 대기 중인 요청 수(소유자만 구독 · 0이면 없음 · 폰 알림 없음). 검수사 2026-12-06 17:07 «차단.허용.막기.열기 한눈에 들어 오지 않습니다» · 17:46 «관리자에게 사용요청하기» · 17:50 «요청화면에 승인 거부 버튼을 만들어주세요» · 17:57 «요청이 있을때만 보여지게 처리하면 사라지고». 연막 tools/smoke_usereq542.cjs.
@@ -85,11 +86,13 @@ export const APP_VERSION = 'TallyOne 5.44'   // 5.44 사용 요청 결과 알림
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
+//  5.44-01 — 검수원 모두에게 보이는 양하 MFN·MGN 판이라 표지([수석]·[관리]) 없이 올린다(배너는 모두에게).
+export const APP_NOTE = '5.44-01 터미널이 내린 목록 밖 컨은 상세 카드·베이 그림·상황판이 같은 «내린 자리»와 «입항 원래 자리»로 보입니다. 터미널 양하 계획에만 있는 목록 밖 컨도 양하 예정 MFN 으로 셉니다.'
 //  02d — 5.44 는 «[수석]» 표지로 올린다. 이번 배포에서 배너를 띄울지 정하는 것은 이용자 폰에 깔린 5.43(라이브 5.43-01 도 같은 코드)의 UpdatePrompt·updateAudience.js 이고 5.43 은 «[수석]» 만 알아서, «[관리]» 면 5.43 폰 모두에게 «[관리] 5.44 …» 글자째 배너가 뜬다.
 //    «[수석]» 이면 수석·부수석·테스터·소유자만 배너(표지 글자 안 보임) · 일반 검수원은 알림 없이 다음 접속 때 새 판을 받는다(네트워크 우선). «[관리]» 표지 코드(updateAudience.OWNER_ONLY_MARK)는 5.44 가 깔린 다음 판부터 쓴다.
 //    (02c-2 의 «[관리]» 안은 5.43 폰이 표지를 모른다는 점을 놓쳤다 — 연막 smoke_usereq544 [5-4] 가 5.43 판 updateAudience 로 시험한다.) build.sh 가 표지째 sw.js NOTE 로 옮기고 배너가 떼어 읽는다.
 //    (02b 에 «APP_NOTE 를 5.42 그대로 두면 배너가 안 뜬다»고 적었던 것은 틀렸다 — UpdatePrompt 는 판 번호가 다르면 띄운다.)
-export const APP_NOTE = '[수석] 5.44 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 요청서와 처리 결과는 약속 근거로 보관합니다.'
+// (앞 판) APP_NOTE = '[수석] 5.44 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 요청서와 처리 결과는 약속 근거로 보관합니다.'
 // (앞 판) APP_NOTE = '5.43-01 터미널이 내린 목록 밖 컨은 MFN 으로 셉니다. 같은 베이의 목록 컨이 대신 남으면 MGN 후보 맞바꿈 의심으로 보입니다.'
 // (앞 판) APP_NOTE = '5.42 접근이 막힌 화면에서 관리자에게 사용 요청을 보낼 수 있습니다. 꾸준히 사용하겠다는 약속에 표시하고 보내면 됩니다.'
 // (앞 판) APP_NOTE = '5.41 맛집 수첩에서 누구나 식당을 고칠 수 있습니다. 카드를 펼쳐 수정을 누르면 영업시간과 메뉴와 값을 바꿉니다.'
@@ -11239,7 +11242,8 @@ export function progressOf(section, mode, shiftSet, ptkCns, keepOnboard) {
            total: baseSet.size + ss.size, done: baseDone + moves, usePtk,
            ptk: { total: baseSet.size, done: baseDone }, shift: { total: ss.size, done: moves }, set: baseSet,
            mfnN: (_U && _U.basis !== 'edi' && _U.mfn) ? [..._U.mfn].filter((cn) => baseSet.has(cn)).length : 0,
-           mfnExtraN: (_U && _U.basis !== 'edi' && _U.mfn && _U.mfn.size && _U.extra) ? [..._U.extra].filter((cn) => baseSet.has(cn)).length : 0 };   // 4.59-01: MFN 문구에 섞이지 않게 추가분 대수도 싣는다   // 4.58: 총계 안의 MFN 대수 — 홈 카드 «(리스트 234 + MFN 44)»
+           mfnExtraN: (_U && _U.basis !== 'edi' && _U.mfn && _U.mfn.size && _U.extra) ? [..._U.extra].filter((cn) => baseSet.has(cn)).length : 0,
+           mgnConfN: (_U && _U.mgn) ? _U.mgn.size : 0 };   // 5.44-01 덧붙임 9: 총계에서 뺀 MGN 확정 수   // 4.59-01: MFN 문구에 섞이지 않게 추가분 대수도 싣는다   // 4.58: 총계 안의 MFN 대수 — 홈 카드 «(리스트 234 + MFN 44)»
 }
 
 //  ★ 4.16 — **시프팅 분리 문지기 한 벌.** 그 방향 평택분에서 이 컨을 빼는가.
@@ -11283,6 +11287,14 @@ export const mfnChinaWarn = (d) => `주의 — 원래 목적지 ${mfnDestKo(d)}(
 //  총계 옆에 붙는 한 토막 — extraOfListNote 와 같은 꼴. total 은 MFN 을 합친 총계(278), n 은 MFN 대수(44) → «(리스트 234 + MFN 44)». MFN 이 없으면 빈 글.
 export function mfnNote(n, total, extra = 0, mgn = 0) {
   if (!(n > 0)) return '';
+  //  ★ 5.44-01 덧붙임 9 — mgn 은 수(후보) 또는 mgnCountsOf 결과. 확정 MGN(양하 끝 — 총계에서 뺌)은 «− MGN k» 로 — «394 (리스트 393 + MFN 2 − MGN 1)».
+  if (mgn && typeof mgn === 'object') {
+    const conf = Number(mgn.conf) || 0, cand = Number(mgn.cand) || 0;
+    if (!conf) return mfnNote(n, total, extra, cand);
+    const L = total - n - extra + conf;
+    const base = extra > 0 ? `(리스트 ${L} + 추가분 ${extra} + MFN ${n} − MGN ${conf}` : `(리스트 ${L} + MFN ${n} − MGN ${conf}`;
+    return base + (cand > 0 ? ` · MGN 후보 ${cand})` : ')');
+  }
   //  5.43-01 02d — 맞바꿈 의심 MGN 후보(mfnSwapSuspectsOf 의 짝 수)가 있으면 끝에 «· MGN 후보 N» — 홈 베이 카드 칸 합(MGN 후보를 뺀 수)과 위 총계의 차이를 같은 글에서 밝힌다.
   if (mgn > 0) return mfnNote(n, total, extra).replace(/\)$/, ` · MGN 후보 ${mgn})`);
   //  4.59-01 — EDI 에만 있는 추가분(4.20)이 총계에 같이 들면 «리스트 235» 로 섞어 부르지 않는다: «리스트 234 + 추가분 1 + MFN 44». 추가분이 0 이면 종전 문구 그대로.
@@ -11347,7 +11359,20 @@ export function mfnTermItemsOf(voyage, base) {
   for (const [cn, w] of Object.entries(comp)) if (w && typeof w === 'object' && w.flag !== 'missing' && w.src === 'term') doneCns.push(cn);
   for (const cn of Object.keys(comp)) { const w = comp[cn]; if (w && !(typeof w === 'object' && w.flag === 'missing') && seen[cn]) doneCns.push(cn); }
   for (const cn of Object.keys(tw)) if (tw[cn]) doneCns.push(cn);
-  if (!doneCns.length) return out;
+  //  ★ 5.44-01 덧붙임(02e 7 · 검수사 2026-11-22 5.19 «터미널 양하 계획에 있으면 리스트에 없어도 양하 대상») — 터미널 양하 계획(catosPlan.dis)에만 있는 목록 밖 컨은
+  //    **내리기 전에도** MFN(양하 예정)이다(MCSN 647N SUDU…: 한진 «unmanifested container … loaded at 180790» · 머스크 «Please discharge it at PYO port»). 자리 = 터미널 계획.
+  //    완료 기록이 있는 컨은 위 갈래가 가른다(터미널 완료면 MFN · 검수원 손 완료면 종전 추가분 — 손 완료 제외 규칙 그대로). 누락 표식(flag missing)은 완료가 아니다.
+  const _cpV = catosPlanOfVoyage(voyage);
+  const _dis = _cpV && _cpV.dis && typeof _cpV.dis === 'object' ? _cpV.dis : {};
+  const planCns = [];
+  const _doneSet = new Set(doneCns.map(unitCnNorm));
+  for (const cn of Object.keys(_dis)) {
+    const w = comp[cn];
+    if (w && !(typeof w === 'object' && w.flag === 'missing')) continue;
+    if (tw[cn] || _doneSet.has(unitCnNorm(cn))) continue;
+    planCns.push(cn);
+  }
+  if (!doneCns.length && !planCns.length) return out;
   const ediBy = new Map();
   for (const [k, c] of Object.entries(edi)) {
     if (!c || c.isBooking || c.pendingCn) continue;
@@ -11358,13 +11383,14 @@ export function mfnTermItemsOf(voyage, base) {
   }
   const shift = new Set([
     ...Object.keys((voyage.restowList && typeof voyage.restowList === 'object') ? voyage.restowList : {}),
-    ...Object.keys((voyage.catosPlan && voyage.catosPlan.shift && typeof voyage.catosPlan.shift === 'object') ? voyage.catosPlan.shift : {}),
+    ...Object.keys((_cpV && _cpV.shift && typeof _cpV.shift === 'object') ? _cpV.shift : {}),
     ...Object.keys(shiftManualOf(voyage)),
   ].map((k) => String(k).trim().toUpperCase()));
   if (voyage.key || voyage.info) for (const cn of shiftCnSetOf(voyageKeyOf(voyage), voyage)) shift.add(cn);
   let keep = {};
   try { keep = keepOnboardOf(voyage) || {}; } catch (e) { console.warn('[5.43-01 터미널 MFN] 본선 잔류 지시 읽기 실패 — 지시 없이 판정합니다:', e); }
-  for (const cn0 of doneCns) {
+  const _planSet = new Set(planCns);
+  for (const cn0 of [...doneCns, ...planCns]) {
     const cn = unitCnNorm(cn0);   // 02d: 완료 키에 공백·소문자가 섞여도 한 컨(유닛 한 벌이 같은 다듬기로 추가분과 겹치지 않게 막는다)
     if (!_unitKey(cn) || out[cn] || shift.has(cn) || keep[cn] || keep[cn0]) continue;
     const r = recs[cn] || recs[cn0];
@@ -11380,7 +11406,7 @@ export function mfnTermItemsOf(voyage, base) {
     const orig = o && o.bay ? { bay: String(o.bay), row: String(o.row || ''), tier: String(o.tier || ''), pos: fmtPos({ bay: o.bay, row: o.row, tier: o.tier }) } : null;
     const dest = o && o.pod && !isPyeongtaekPort(o.pod) ? String(o.pod) : '';
     out[cn] = { cn, iso: (o && (o.iso || o.iso_edi)) || '', fe: (o && o.fe) || t.fe || '', wt: (o && o.wt) || null, pol: (o && o.pol) || '', pod: 'KRPTK', dest,
-                op: (o && o.op) || t.op || '', han: '', reload: false, tmp: o && o.tmp !== '' && o.tmp != null ? o.tmp : null, fromTerm: true, ...(orig ? { orig } : {}),
+                op: (o && o.op) || t.op || '', han: '', reload: false, tmp: o && o.tmp !== '' && o.tmp != null ? o.tmp : null, fromTerm: true, ...(orig ? { orig } : {}), ...(_planSet.has(cn0) ? { termPlanOnly: true } : {}),
                 ...(p ? { bay: p.bay, row: p.row, tier: p.tier, pos: p.pos, posSrc: 'term' } : (orig ? { bay: orig.bay, row: orig.row, tier: orig.tier, pos: orig.pos, posSrc: 'edi' } : {})) };
   }
   return out;
@@ -11400,9 +11426,46 @@ export function rawEdiByCnOf(sec) {
   if (_rawEdiCache.size > 8) _rawEdiCache.delete(_rawEdiCache.keys().next().value);
   return v;
 }
+//  ★ 5.44-01 — 터미널 계획(voyages/{키}/catosPlan) 읽기 한 벌. 진행 숫자(progressOf)·홈·상황판 통계는 항차가 아니라 양하 묶음(voyage.discharge)만 받는다 —
+//    구독 손질(firebase._postVoyage → attachCatosPlanToSec)이 양하 묶음에 저장되지 않는 칸(열거 안 됨 · RTDB 로 안 나감)으로 이어 둔 것을 함께 본다.
+//    그래야 «터미널 계획에만 있는 양하 예정 MFN»(02e 7)이 홈·상황판·미르 대수에 같이 든다(같은 유닛 한 벌).
+export function catosPlanOfVoyage(voyage) {
+  if (!voyage || typeof voyage !== 'object') return null;
+  if (voyage.catosPlan && typeof voyage.catosPlan === 'object') return voyage.catosPlan;
+  const sec = voyage.discharge;
+  return sec && sec._catosPlan && typeof sec._catosPlan === 'object' ? sec._catosPlan : null;
+}
+//  5.44-01 덧붙임 9 — 항차 info 읽기 한 벌(양하 묶음만 받은 길도 구독이 이어 둔 info 로).
+export function voyInfoOf(voyage) {
+  if (!voyage || typeof voyage !== 'object') return {};
+  if (voyage.info && typeof voyage.info === 'object') return voyage.info;
+  const sec = voyage.discharge;
+  return (sec && sec._voyInfo && typeof sec._voyInfo === 'object') ? sec._voyInfo : {};
+}
+//  ★ 5.44-01 덧붙임 9(검수사 2026-12-07 10:31 «양하 터미널은 394로 잡았습니다. 앱은 기본은 393이고 실제 내린건 394이며 컨 바뀐건 1건 입니다») — 양하가 닫혔나.
+//    ★ 02f-4(검수 «부» 13:30) — 확정 조건은 **실제 출항(ATD 실적 info.atdActual — 수집기가 배가 떠난 뒤에야 채운다 · nlSearch «이안») 하나**로 좁혔다.
+//    터미널 본선현황 양하 남음 0(0930 작업 중에 섰다가 0955 에 다시 1 — 확정이 후보로 되돌아감)과 계획 작업 끝 시각 workEndAt 지남(작업이 밀리면 미완 상태로 확정)은 뺐다.
+//    출항 전에는 후보로 남고 총계는 리스트 + MFN(후보는 빼지 않음). 시각 꼴은 «2026/12/07 10:24»(동방)·«2026-12-07 10:24:05» 둘 다 읽는다.
+export function atdActualMsOf(voyage) {
+  return _dtMs(String(voyInfoOf(voyage).atdActual || '').replace(/\//g, '-')) || 0;
+}
+export function dischargeClosedOf(voyage, now = Date.now()) {
+  const atd = atdActualMsOf(voyage);
+  return !!(atd && atd <= now);
+}
+export function attachCatosPlanToSec(voyage) {
+  if (!voyage || typeof voyage !== 'object' || !(voyage.catosPlan || voyage.info) || !voyage.discharge || typeof voyage.discharge !== 'object') return voyage;
+  try {
+    Object.defineProperty(voyage.discharge, '_catosPlan', { value: voyage.catosPlan, enumerable: false, configurable: true, writable: true });
+    if (voyage.info) Object.defineProperty(voyage.discharge, '_voyInfo', { value: voyage.info, enumerable: false, configurable: true, writable: true });   // 5.44-01 덧붙임 9: 출항 판정도 양하 묶음만 받는 진행 숫자에서
+  }
+  catch (e) { console.warn('[5.44-01 터미널 계획] 양하 묶음에 잇기 실패 — 진행 숫자는 양하 예정 MFN 없이 셉니다:', e); }
+  return voyage;
+}
 //  5.43-01 — 터미널 양하 계획(voyages/{키}/catosPlan.dis = { 컨번호: '440994' } — 베이 두 자리·줄 두 자리·단 두 자리)의 자리. 없거나 꼴이 아니면 null.
 export function catosDisPosOf(voyage, cn) {
-  const d = voyage && voyage.catosPlan && voyage.catosPlan.dis;
+  const _cp = catosPlanOfVoyage(voyage);
+  const d = _cp && _cp.dis;
   const v = d && typeof d === 'object' ? d[cn] : null;
   const m = /^(\d{2})(\d{2})(\d{2})$/.exec(String(v == null ? '' : v).trim());
   if (!m) return null;
@@ -11479,8 +11542,24 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
     if (!it || !_unitKey(cn) || listSet.has(cn) || extra.has(cn) || keepIn.has(cn) || !onPtk(cn) || (recs[cn] && picked(recs[cn]))) continue;
     mfn.add(cn); mfnItems.set(cn, it);
   }
-  return { basis, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems, bulk: _bulkU };
+  const R = { basis, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems, bulk: _bulkU, mgn: new Set() };
+  //  ★ 5.44-01 덧붙임 9 — 양하가 닫힌 배(출항·ATD·터미널 양하 남음 0)에서 아직 안 내린 MGN 후보(mfnSwapSuspectsOf 한 벌)는 MGN 확정 — 평택 양하 총계에서 뺀다(mgn).
+  //    검수사 10:31 «앱은 기본은 393이고 실제 내린건 394이며 컨 바뀐건 1건» — 394 = 리스트 393 + MFN 2 − MGN 1. 마감텔리·MFN 목록·홈·상황판·미르가 이 집합 하나를 본다.
+  if (basis === 'customs') {
+    try {
+      if (dischargeClosedOf(voyage)) {
+        const key = `${_mfnMemoSig(comp, (w) => (w && typeof w === 'object' ? `${w.flag || ''}${w.at || ''}` : String(w)))}|${R.set.size}|${_mfnMemoSig((catosPlanOfVoyage(voyage) || {}).dis, String)}`;
+        const hit = _mgnConfMemo.get(sec);
+        let mg;
+        if (hit && hit.key === key) mg = hit.mg;
+        else { mg = mfnSwapSuspectsOf(voyage, R, Date.now(), { closed: true }).pairs.map((p) => p.mgn).filter((cn) => R.set.has(cn) && !_doneCn(cn)); _mgnConfMemo.set(sec, { key, mg }); }
+        for (const cn of mg) { R.set.delete(cn); R.mgn.add(cn); }
+      }
+    } catch (e) { console.warn('[5.44-01 MGN 확정] 판정 실패 — 후보로만 둡니다(총계 그대로):', e); }
+  }
+  return R;
 }
+const _mgnConfMemo = new WeakMap();
 //  4.20 후속 (Fable 판정 ④-4 — 규범 §4-4): 미르 «양하 몇 대»·«총 무브수»·교대 브리핑·갱 배분이 같은 양하 수를 말하게 하는 한 벌.
 //    pred(c) — 그 양하 행(EDI 행 등 cn 이 있는 행)이 평택 양하분인가(시프팅이면 아님). 목록 없는 배(basis 'edi')는 pred 가 null — 부르는 쪽 종전 POD 판정.
 //    cns — 평택 양하분 컨번호(시프팅 뺌). 행이 없는 유닛(세관 목록에만 있는 컨)도 든다.
@@ -11520,11 +11599,21 @@ export function markDischargeUnit(c, U) {
 //  5.43-01 02d — mfnItemsOf 결과를 항차 객체마다 한 번만 만든다(dischargeUnitBareRow 가 유닛 수만큼 부른다). 같은 객체라도 양하 자료 묶음이나 대수가 바뀌면 다시 센다.
 const _mfnItemsMemo = new WeakMap();
 export function mfnItemsCachedOf(voyage) { return _mfnItemsCached(voyage); }   // 연막이 «같은 항차는 한 번» 을 재려고 내보낸다
+//  5.44-01 — 객체 내용 서명(키·값 글자의 합 해시). 400칸이면 0.1ms 안팎.
+function _mfnMemoSig(o, valOf) {
+  if (!o || typeof o !== 'object') return '0';
+  let h = 0, n = 0;
+  for (const k in o) { const t = k + '=' + valOf(o[k]); for (let i = 0; i < t.length; i += 1) h = (h * 31 + t.charCodeAt(i)) | 0; n += 1; }
+  return `${n}:${h}`;
+}
 function _mfnItemsCached(voyage) {
   if (!voyage || typeof voyage !== 'object') return mfnItemsOf(voyage);
   const d = voyage.discharge || {};
-  const deps = [d, d.records, d.completed, d.termWork, d.ediContainers, d.mfnList, d.termSeen, voyage.catosPlan, voyage.restowList, voyage.keepOnboard, voyage.shiftManual,
-    Object.keys(d.completed || {}).length, Object.keys(d.termWork || {}).length, Object.keys(d.records || {}).length];
+  //  5.44-01(04c 넘김 가) — 제자리 수정도 잡는다. 터미널 양하 계획(catosPlan.dis — 이번 사건이 바로 dis 변경)·완료 행 내용(src·flag·at)·터미널이 본 기록(termSeen) 서명.
+  const cp = catosPlanOfVoyage(voyage) || {};
+  const deps = [d, d.records, d.completed, d.termWork, d.ediContainers, d.mfnList, d.termSeen, cp, cp.dis, voyage.restowList, voyage.keepOnboard, voyage.shiftManual,
+    Object.keys(d.completed || {}).length, Object.keys(d.termWork || {}).length, Object.keys(d.records || {}).length,
+    _mfnMemoSig(cp.dis, (v) => String(v)), _mfnMemoSig(d.completed, (w) => (w && typeof w === 'object' ? `${w.src || ''}${w.flag || ''}${w.at || ''}` : String(w))), _mfnMemoSig(d.termSeen, () => '1')];
   const hit = _mfnItemsMemo.get(voyage);
   if (hit && hit.deps.length === deps.length && hit.deps.every((x, i) => x === deps[i])) return hit.val;
   const val = mfnItemsOf(voyage);
@@ -11583,10 +11672,25 @@ export function planBayIndexOf(sec, fb) {
 }
 export const MGN_SWAP_LABEL = 'MGN 후보 — 목록엔 있으나 화물 없음';
 //  상세 카드·자료 점검 상자·수석 상황판이 같은 글을 쓴다. p = mfnSwapSuspectsOf 의 pairs 한 줄.
-export const mgnSwapText = (p) => `${MGN_SWAP_LABEL} · 맞바꿈 의심 ${p.mfn}`;
-export const mfnSwapText = (p) => `맞바꿈 의심 — 이 컨이 내려오고 같은 베이의 ${p.mgn} 이(가) 안 내려옴(${MGN_SWAP_LABEL})`;
+export const MGN_NO_TERM_PLAN = '터미널 양하 계획에 없음';   // 5.44-01 덧붙임(02e 8)
+export const MGN_CONF_LABEL = 'MGN — 목록엔 있으나 화물 없음(양하 끝 · 총계에서 뺌)';   // 5.44-01 덧붙임 9
+export const mgnSwapText = (p) => `${p && p.confirmed ? MGN_CONF_LABEL : MGN_SWAP_LABEL} · ${p && p.mfn ? `맞바꿈${p.confirmed ? '' : ' 의심'} ${p.mfn}` : MGN_NO_TERM_PLAN}`;
+//  5.44-01 덧붙임 9 — 짝 목록의 MGN 수 한 벌 { cand: 후보(아직 총계 안), conf: 확정(총계에서 뺌), swap: 맞바꿈(짝 있는 것) }. mfnNote·상황판·자료 점검이 같이 쓴다.
+export function mgnCountsOf(pairs) {
+  const a = Array.isArray(pairs) ? pairs : [];
+  return { cand: a.filter((p) => !p.confirmed).length, conf: a.filter((p) => p.confirmed).length, swap: a.filter((p) => p.mfn).length };
+}
+//  ★ 5.44-01 02f-3 — 확정 여부 낱말 한 벌. 짝 줄 p.confirmed(mfnSwapSuspectsOf 가 출항 실적 뒤 MGN 확정 컨에 단다)로 «MGN»/«MGN 후보» · «맞바꿈»/«맞바꿈 의심» 을 고른다. 확정 뒤에 «후보» 글을 쓰지 않는다.
+export const mgnWord = (p) => (p && p.confirmed ? 'MGN' : 'MGN 후보');
+export const swapWord = (p) => (p && p.confirmed ? '맞바꿈' : '맞바꿈 의심');
+export const mfnSwapText = (p) => `${swapWord(p)} — 이 컨이 내려오고 같은 베이의 ${p.mgn} 이(가) 안 내려옴(${p && p.confirmed ? MGN_CONF_LABEL : MGN_SWAP_LABEL})`;
 //  남은 목록 컨이 지금 있을 자리(MFN 의 입항 원래 자리) 한 토막 — 없으면 빈 글
 export const mgnNowPosText = (p) => (p && p.mfnOrigPos ? `지금 ${p.mfnOrigPos} 에 남아 있을 것(${p.mfn} 의 입항 원래 자리)` : '');
+//  ★ 5.44-01 — MFN 자리 이름 한 벌(라이브 확인 09:25 «MRKU…의 자리가 세 곳에서 다릅니다»). «내린 자리» = 터미널 양하 계획(catosPlan.dis), 없으면 짝의 계획 자리 · «입항 원래 자리» = 양하 EDI 원문(LOC+147).
+//    상세 카드·수석 상황판 알림·자료 점검·홈 카드 마우스 글·베이 그림 이력이 같은 이름·같은 값을 쓴다. p = mfnSwapSuspectsOf 의 pairs 한 줄.
+export const swapPlacesText = (p) => (!p ? '' : p.mfn ? `내린 자리 ${p.dropPos || '—'} · 입항 원래 자리 ${p.mfnOrigPos || '—'}` : `계획 자리 ${p.mgnPos || '—'} · ${MGN_NO_TERM_PLAN}`);
+//  ★ 5.44-01 — 남은 수 옆 한 토막(홈 «남음» · 수석 상황판 «양하 남은»). n = mfnSwapSuspectsOf 의 짝 수(남은 목록 컨 가운데 MGN 후보). 0 이면 빈 글.
+export const mgnLeftNote = (n) => (n > 0 ? `MGN 후보 ${n}` : '');
 export const SWAP_IDLE_MIN = 15;   // 그 베이 묶음의 마지막 완료 뒤 근무표의 일하는 분(쉬는 시간 뺌 — 02d)이 이만큼 지나면 «작업이 멈춰 있다»(workBays.WORK_NOW_MIN 과 같은 값)
 //  ★ 5.43-01 — **맞바꿈 의심(MFN ↔ MGN 후보) 판정 한 벌.** 검수사 2026-12-07 02:08 «1 34/35 -1 +1 35/35 아닌가요? 다른게 한개더 내려오고 내려올게 안내려오고» ·
 //    02:14 «계획된 자리에 있던 컨과 다른 목적항 자리에 있는 컨이 서로 바뀌어 있는것으로 보입니다» · 02:21 «MFN 1 MGN 1이 맞을것 같습니다» ·
@@ -11597,14 +11701,17 @@ export const SWAP_IDLE_MIN = 15;   // 그 베이 묶음의 마지막 완료 뒤 
 //    MFN 의 묶음 = 터미널 양하 계획 자리(catosPlan.dis), 없으면 입항 원래 자리. 세관 목록이 없는 배(basis 'list'·'edi')는 빈 답. 판정은 대수를 바꾸지 않는다(MGN 은 후보).
 //    화면(홈 카드·상세 카드·자료 점검·수석 상황판·베이 그림 swapSuspectRowsOf)은 이 결과만 쓴다. nowMs — 지금 시각(연막검사가 고정한다).
 //    반환 { pairs:[{mfn, mgn, bay, label, members, mfnPos, mfnOrigPos, mfnOrig, mgnPos}], byMgn, byMfn, mfnPos: Map(cn → 자리), U }
-export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
+export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now(), opts = null) {
   const empty = { pairs: [], byMgn: new Map(), byMfn: new Map(), mfnPos: new Map(), U: U0 || null };
   const sec = voyage && voyage.discharge;
   if (!sec) return empty;
   let U = U0;
   if (!U) { try { U = ptkDischargeUnitsOf(voyage); } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 양하 유닛 계산 실패 — 판정 없이 둡니다:', e); return empty; } }
   empty.U = U;
-  if (!U || U.basis !== 'customs' || !U.mfn || !U.mfn.size) return empty;
+  if (!U || U.basis !== 'customs') return empty;
+  //  5.44-01 — MFN 이 없는 배도 «터미널 양하 계획에 없음» MGN 후보(02e 8)는 본다 — 짝 짓기만 건너뛴다.
+  const _noMfn = !U.mfn || !U.mfn.size;
+  if (_noMfn && !(catosPlanOfVoyage(voyage) && catosPlanOfVoyage(voyage).dis && typeof catosPlanOfVoyage(voyage).dis === 'object')) return empty;
   const comp = sec.completed || {}, tw = sec.termWork || {}, edi = sec.ediContainers || {}, recs = sec.records || {};
   //  02d — 완료·실적 키는 다듬은 번호로 찾는다(« mrku…» 꼴 키도 같은 컨)
   const compN = new Map(), twN = new Map();
@@ -11615,19 +11722,22 @@ export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
   const atOf = (cn) => { const w = cGet(cn), t = tGet(cn); return Math.max(Number(w && typeof w === 'object' && w.at) || 0, Number(t && typeof t === 'object' && t.at) || 0); };
   //  02d — 본선 잔류 지시(keepOnboard)·선사 취소 요청(cancelReq) 대상 목록 컨은 안 내리는 것이 맞다 — MGN 후보로 짝짓지 않고 남은 수에서도 뺀다
   let _keep = {}; try { _keep = keepOnboardOf(voyage) || {}; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 본선 잔류 지시 읽기 실패 — 지시 없이 판정합니다:', e); }
-  const _canc = cancelReqSetOf(((voyage.info || {}).amend || {}).cancelReq);
+  const _canc = cancelReqSetOf((voyInfoOf(voyage).amend || {}).cancelReq);
+  //  5.44-01 덧붙임 9 — 양하가 닫힌 배(dischargeClosedOf)는 멈춤 판정이 필요 없다(작업이 끝났다). 짝은 MGN 확정 전 유닛(U.set ∪ U.mgn)으로 찾는다.
+  const _closed = !!(opts && opts.closed) || !!(U.mgn && U.mgn.size);
+  const setAll = U.mgn && U.mgn.size ? new Set([...U.set, ...U.mgn]) : U.set;
   const expectedStay = (cn) => !!(_keep[cn] || _canc.has(unitCnNorm(cn)));
   //  02d — 멈춘 분은 근무표(workShift.WORK_SHIFTS 한 벌)의 일하는 창만 센다 — 중식·야식·티타임에는 늘지 않는다(휴게 없는 배는 벽시계 분)
-  const _info = voyage.info || {};
+  const _info = voyInfoOf(voyage);
   const _pier = voyagePierOf(_info), _noRest = _isNoRestShip(_info);
   const idleMin = (a, b) => _workMinutesBetween(a, b, _pier, { noRest: _noRest });
   const mfnPos = new Map(), item = (cn) => (U.mfnItems && U.mfnItems.get(cn)) || {};
-  for (const cn of U.mfn) { const it = item(cn); if (it.fromTerm && it.bay) mfnPos.set(cn, { bay: it.bay, row: it.row || '', tier: it.tier || '', pos: it.pos || '' }); }
+  for (const cn of (U.mfn || [])) { const it = item(cn); if (it.fromTerm && it.bay) mfnPos.set(cn, { bay: it.bay, row: it.row || '', tier: it.tier || '', pos: it.pos || '' }); }
   empty.mfnPos = mfnPos;
-  if (!mfnPos.size) return empty;
+  if (!mfnPos.size && !(catosPlanOfVoyage(voyage) && catosPlanOfVoyage(voyage).dis && typeof catosPlanOfVoyage(voyage).dis === 'object')) return empty;
   const bayOf = planBayIndexOf(sec, mfnPos);
   const cells = new Map();
-  for (const cn of U.set) { const b = bayOf(cn); if (b < 0) continue; const e = cells.get(b) || { bay: b, n: 0, done: 0, cns: [] }; e.n += 1; e.cns.push(cn); if (done(cn)) e.done += 1; cells.set(b, e); }
+  for (const cn of setAll) { const b = bayOf(cn); if (b < 0) continue; const e = cells.get(b) || { bay: b, n: 0, done: 0, cns: [] }; e.n += 1; e.cns.push(cn); if (done(cn)) e.done += 1; cells.set(b, e); }
   const groups = bayGroupsOf([...cells.values()]);
   const ediBy = {}; for (const [k, c] of Object.entries(edi)) if (c) ediBy[c.cn || k] = c;
   const isoOf = (cn) => String(item(cn).iso || (ediBy[cn] && (ediBy[cn].iso || ediBy[cn].iso_edi)) || (recs[cn] && recs[cn].iso) || '').trim();
@@ -11657,7 +11767,11 @@ export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
     return off && (inG(tp) || inG(o));
   };
   const pairs = [];
-  for (const g of groups) {
+  //  5.44-01 — 입항 원문(양하 EDI 전 POD)에 컨이 있는 칸 — 터미널 계획 칸이 실제 칸인지 본다
+  const _cells = new Set();
+  for (const c of [...Object.values(rawEdiByCnOf(sec)), ...Object.values(edi)]) if (c && c.bay) _cells.add(`${nb(c.bay)}_${c.row}_${c.tier}`);
+  const _realCell = (x) => _cells.has(`${nb(x.bay)}_${x.row}_${x.tier}`);
+  for (const g of (mfnPos.size ? groups : [])) {
     const cns = g.members.flatMap((m) => cells.get(m.bay).cns);
     const mf = cns.filter((cn) => mfnPos.has(cn) && done(cn)).sort();
     if (!mf.length) continue;
@@ -11665,9 +11779,11 @@ export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
     if (!rest.length || rest.length > mf.length || !rest.every((cn) => U.listSet.has(cn))) continue;   // 내린 수(MFN 포함) < 계획 수 — 아직 작업 중
     //  02b — 멈춤은 시각으로만 안다. 그 묶음의 내린 컨 가운데 시각(at)이 없는 것이 하나라도 있으면 멈췄는지 모른다 — 판정하지 않는다(보수적으로).
     const ats = cns.filter(done).map(atOf);
-    if (!ats.length || ats.some((t) => !(t > 0))) continue;
-    const lastAt = Math.max(...ats);
-    if (!(nowMs > lastAt) || idleMin(lastAt, nowMs) < SWAP_IDLE_MIN) continue;   // 그 베이를 아직 일하는 중(쉬는 시간은 세지 않는다)
+    if (!_closed) {
+      if (!ats.length || ats.some((t) => !(t > 0))) continue;
+      const lastAt = Math.max(...ats);
+      if (!(nowMs > lastAt) || idleMin(lastAt, nowMs) < SWAP_IDLE_MIN) continue;
+    }   // 그 베이를 아직 일하는 중(쉬는 시간은 세지 않는다)
     //  짝은 묶음 전체에서 점수 높은 것부터(남은 컨 순서에 따라 앞 컨이 남의 짝을 가져가지 않게)
     const cand = [];
     const _mem = g.members.map((x) => x.bay);
@@ -11678,32 +11794,88 @@ export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
       if (usedG.has(cn) || usedM.has(m)) continue;
       usedG.add(cn); usedM.add(m);
       const o = item(m).orig || null, pl = planOf(cn);
+      const _mp = mfnPos.get(m) || null;
+      //  5.44-01 — 내린 자리(dropPos·drop) = MFN 의 터미널 양하 계획, 없으면 짝(목록 컨)의 계획 자리. 그림·글이 모두 이 값을 쓴다.
+      //    터미널 계획이 입항 원문에 없는 허공 칸이면(검수사 02:12 «44-09-94 이곳은 허공입니다. 가상으로 잡아논듯») 짝의 계획 자리를 쓴다.
+      const _mpReal = _mp && _mp.bay && (!pl || _realCell(_mp) || (nb(_mp.bay) === nb(pl.bay) && _mp.row === pl.row && _mp.tier === pl.tier));
+      const drop = _mpReal ? { bay: String(_mp.bay), row: String(_mp.row || ''), tier: String(_mp.tier || '') } : (pl ? { bay: pl.bay, row: pl.row, tier: pl.tier } : null);
       pairs.push({ mfn: m, mgn: cn, bay: g.key, label: g.label, members: g.members.map((x) => x.bay),
-                   mfnPos: (mfnPos.get(m) || {}).pos || '', mfnOrig: o, mfnOrigPos: o ? o.pos : '', mgnPos: pl ? pl.pos : '', mgnPlan: pl });
+                   mfnPos: (_mp || {}).pos || '', mfnOrig: o, mfnOrigPos: o ? o.pos : '', mgnPos: pl ? pl.pos : '', mgnPlan: pl,
+                   drop, dropPos: drop ? fmtPos(drop) : '' });
     }
   }
-  return { pairs, byMgn: new Map(pairs.map((p) => [p.mgn, p])), byMfn: new Map(pairs.map((p) => [p.mfn, p])), mfnPos, U };
+  //  ★ 5.44-01 덧붙임(02e 8) — 목록 컨인데 터미널 양하 계획(catosPlan.dis)에서 빠졌고 완료가 없으면 짝이 없어도 MGN 후보(«터미널 양하 계획에 없음»).
+  //    계획이 목록을 거의 다 덮는 배(목록 컨의 90% 이상이 계획에 있음)에서만, 양하를 시작한 뒤에만(작업 전엔 말하지 않는다 — 5.28-04). 짝이 있는 컨은 짝 그대로. 대수는 바꾸지 않는다.
+  const _cpP = catosPlanOfVoyage(voyage);
+  const _disP = _cpP && _cpP.dis && typeof _cpP.dis === 'object' ? _cpP.dis : null;
+  if (_disP && U.listSet && U.listSet.size) {
+    const _dk = new Set(Object.keys(_disP).map(unitCnNorm));
+    const _ls = [...U.listSet].filter((cn) => setAll.has(cn));
+    const _cov = _ls.filter((cn) => _dk.has(unitCnNorm(cn))).length;
+    const _started = [...setAll].some((cn) => done(cn));
+    if (_started && _ls.length && _cov >= _ls.length * 0.9) {
+      const _paired = new Set(pairs.map((p) => p.mgn));
+      const _gOf = (b) => groups.find((g) => g.members.some((x) => x.bay === b)) || null;
+      for (const cn of _ls.sort()) {
+        if (_paired.has(cn) || _dk.has(unitCnNorm(cn)) || done(cn) || expectedStay(cn)) continue;
+        const pl = planOf(cn), b = bayOf(cn), g = b >= 0 ? _gOf(b) : null;
+        pairs.push({ mfn: '', mgn: cn, bay: g ? g.key : b, label: g ? g.label : (b >= 0 ? String(b).padStart(2, '0') : '자리 모름'), members: g ? g.members.map((x) => x.bay) : (b >= 0 ? [b] : []),
+                     mfnPos: '', mfnOrig: null, mfnOrigPos: '', mgnPos: pl ? pl.pos : '', mgnPlan: pl, drop: null, dropPos: '', why: 'noTermPlan' });
+      }
+    }
+  }
+  if (U.mgn && U.mgn.size) for (const p of pairs) if (U.mgn.has(p.mgn)) p.confirmed = true;   // 덧붙임 9: 출항 뒤 확정(총계에서 뺀 컨)
+  return { pairs, byMgn: new Map(pairs.map((p) => [p.mgn, p])), byMfn: new Map(pairs.filter((p) => p.mfn).map((p) => [p.mfn, p])), mfnPos, U };
 }
 //  ★ 5.43-01 덧붙임(검수사 2026-12-07 02:30 «현재 남은 베이 그림도 바껴야 합니다. 계획된 자리는 비우고 바뀐자리에 남은 컨에 MGN 별도 표기 … 원래 있던 자리도 비워 있지만 그자리에도 MFN표기»)
 //    양하 베이 그림의 컨 목록(배열 — 행마다 cn·bay·row·tier)에 맞바꿈 의심을 겹친다 — 2.89 맞교환(applySwapFix)과 같은 «자리 기록만 서로 바꿈», 저장은 하지 않는다(후보).
 //    남은 목록 컨(MGN 후보)은 MFN 의 입항 원래 자리로 옮겨 그리고 «MGN» 표식, MFN 컨은 그 목록 컨의 계획 자리에 그린다(완료 기록이 있어 양하된 칸으로 보인다) + «MFN» 표식.
 //    입항 원래 자리를 모르면 옮기지 않고 MGN 표식만 단다. 짝이 없으면 받은 배열을 그대로 돌려준다. S = mfnSwapSuspectsOf 결과.
 export function swapSuspectRowsOf(rows, S) {
-  if (!Array.isArray(rows) || !S || !S.pairs || !S.pairs.length) return rows;
+  if (!Array.isArray(rows) || !S) return rows;
+  const U = S.U || null;
+  const hasMfn = !!(U && U.basis === 'customs' && U.mfn && U.mfn.size);
+  if (!hasMfn && !(S.pairs && S.pairs.length)) return rows;
   const out = rows.slice();
   const idx = new Map(); out.forEach((r, i) => { if (r && r.cn) idx.set(r.cn, i); });
-  for (const p of S.pairs) {
+  //  ★ 5.44-01 — 터미널이 내린 MFN 행은 입항 Baplie 원문(타항 POD) 행으로 그림 목록에 들어와 있다(라이브 확인 09:25 «카드에는 MFN 상자가 없습니다 … POD 는 CNTXG»).
+  //    양하 유닛 한 벌(ptkDischargeUnitsOf)의 MFN 표식을 얹고 POD 는 평택(터미널이 평택 양하로 내림)·원래 도착항은 _mfnDest 로 둔다 — 그림·별첨·남은 줄이 MFN 을 평택분으로 센다(상황판 머리줄과 같은 유닛).
+  if (hasMfn) for (const cn of U.mfn) {
+    const i = idx.get(cn); if (i == null) continue;
+    const r = out[i];
+    out[i] = { ...markDischargeUnit({ ...r, cn }, U), pod: 'KRPTK', ...(r.pod && !isPyeongtaekPort(r.pod) ? { _podOrig: r.pod } : {}) };
+  }
+  //  5.44-01 덧붙임 7 — 입항 원문에도 없는 MFN(터미널 양하 계획에만 있던 컨 — MCSN 647N SUDU…)은 그림 행이 없다. 터미널 계획 자리로 행을 만든다(그림·별첨·남은 줄이 유닛과 같은 수).
+  if (hasMfn) {
+    const _pairMfn = new Set((S.pairs || []).map((p) => p.mfn).filter(Boolean));
+    for (const cn of U.mfn) {
+      if (idx.has(cn) || _pairMfn.has(cn)) continue;
+      const it = (U.mfnItems && U.mfnItems.get(cn)) || {};
+      if (!it.fromTerm || !it.bay) continue;
+      idx.set(cn, out.length);
+      out.push(markDischargeUnit({ cn, l4: String(cn).slice(-4), iso: it.iso || '', fe: it.fe || '', pol: it.pol || '', pod: 'KRPTK', op: it.op || '', bay: it.bay, row: it.row || '', tier: it.tier || '', _src: 'unit' }, U));
+    }
+  }
+  for (const p of (S.pairs || [])) {
     const ib = idx.get(p.mgn);
     if (ib == null) continue;
     const B = out[ib];
-    const plan = { bay: B.bay, row: B.row, tier: B.tier };
+    //  5.44-01 — 자리는 짝 판정이 정한 값만 쓴다. 종전엔 그림 행의 지금 자리(B.bay…)를 «계획»으로 받아, 구독 손질(내린 순서 추정·자동 맞교환)이 MGN 후보를 44-01-80 으로 옮겨 둔 것을 MFN 자리로 그렸다.
+    const plan = p.mgnPlan || { bay: B.bay, row: B.row, tier: B.tier };
+    const drop = p.drop || plan;
     const o = p.mfnOrig;
-    if (!o) { out[ib] = { ...B, _swapMark: 'MGN', _swapWith: p.mfn }; continue; }
-    out[ib] = { ...B, bay: o.bay, row: o.row, tier: o.tier, _swapMark: 'MGN', _swapWith: p.mfn, _swapPlan: fmtPos(plan) };
+    const _mvB = Array.isArray(B.moves) ? B.moves.filter((m) => m && m.to) : [];
+    //  5.44-01 덧붙임 9 — 확정 MGN(양하 끝 · 총계에서 뺌)은 평택 양하분이 아니다 — 그림·별첨·남은 줄이 세지 않게 POD 를 그 칸에 원래 있던 컨의 도착항으로(MFN 원래 도착항 · 모르면 빈 칸) · 원 POD 는 _podOrig.
+    const _cf = p.confirmed ? { _mgnConf: true, _podOrig: B.pod, pod: (p.mfn && ((U && U.mfnItems && U.mfnItems.get(p.mfn)) || {}).dest) || '' } : {};
+    if (!o) { out[ib] = { ...B, ..._cf, _swapMark: 'MGN', _swapWith: p.mfn, ...(p.confirmed ? { _swapConf: true } : {}) }; continue; }
+    out[ib] = { ...B, ..._cf, ...(p.confirmed ? { _swapConf: true } : {}), bay: o.bay, row: o.row, tier: o.tier, _swapMark: 'MGN', _swapWith: p.mfn, _swapPlan: fmtPos(plan), _assigned: false, _assign_warn: '',
+                moves: [..._mvB, { from: fmtPos(plan), to: o.pos, why: 'mgnSwap', by: '', at: 0, byCn: p.mfn, conf: !!p.confirmed }] };
     const ia = idx.get(p.mfn);
-    const it = (S.U && S.U.mfnItems && S.U.mfnItems.get(p.mfn)) || {};
-    const A = ia != null ? out[ia] : { cn: p.mfn, l4: String(p.mfn).slice(-4), iso: it.iso || '', fe: it.fe || '', pol: it.pol || '', pod: 'KRPTK', op: it.op || '', _mfn: true, _src: 'swap' };
-    const A2 = { ...A, bay: plan.bay, row: plan.row, tier: plan.tier, _swapMark: 'MFN', _swapWith: p.mgn, _swapPlan: o.pos };
+    const it = (U && U.mfnItems && U.mfnItems.get(p.mfn)) || {};
+    const A = ia != null ? out[ia] : markDischargeUnit({ cn: p.mfn, l4: String(p.mfn).slice(-4), iso: it.iso || '', fe: it.fe || '', pol: it.pol || '', pod: 'KRPTK', op: it.op || '', _src: 'swap' }, U || { basis: 'edi' });
+    const _mvA = Array.isArray(A.moves) ? A.moves.filter((m) => m && m.to) : [];
+    const A2 = { ...A, _mfn: true, bay: drop.bay, row: drop.row, tier: drop.tier, _swapMark: 'MFN', _swapWith: p.mgn, _swapPlan: o.pos, ...(p.confirmed ? { _swapConf: true } : {}),
+                 moves: [..._mvA, { from: o.pos, to: fmtPos(drop), why: 'mfnSwap', by: '', at: 0, byCn: p.mgn, conf: !!p.confirmed }] };
     if (ia != null) out[ia] = A2; else { idx.set(p.mfn, out.length); out.push(A2); }
   }
   return out;
@@ -11714,9 +11886,10 @@ export function bayCardSwapOf(g, S, compMap, units) {
   const bays = new Set(((g && g.members) || []).map((m) => m.bay));
   const pairs = ((S && S.pairs) || []).filter((p) => bays.has(p.bay) || (p.members || []).some((b) => bays.has(b)));
   const mgn = pairs.map((p) => p.mgn);
-  const mfn = [...new Set([...pairs.map((p) => p.mfn), ...[...((S && S.mfnPos) || new Map()).entries()].filter(([cn, p]) => bays.has(parseInt(p.bay, 10)) && (!units || units.has(cn))).map(([cn]) => cn)])];
+  const mfn = [...new Set([...pairs.map((p) => p.mfn).filter(Boolean), ...[...((S && S.mfnPos) || new Map()).entries()].filter(([cn, p]) => bays.has(parseInt(p.bay, 10)) && (!units || units.has(cn))).map(([cn]) => cn)])];
   const cm = compMap || {};
-  const n = (g ? g.n : 0) - mgn.length, done = (g ? g.done : 0) - mgn.filter((cn) => cm[cn]).length;
+  const _mIn = mgn.filter((cn) => !units || units.has(cn));   // 5.44-01 덧붙임 9: 확정 MGN 은 유닛에서 이미 빠졌다(두 번 빼지 않는다)
+  const n = (g ? g.n : 0) - _mIn.length, done = (g ? g.done : 0) - _mIn.filter((cn) => cm[cn]).length;
   return { n, done, mfn, mgn, pairs };
 }
 //  4.20 — 미르 재료 행(양하·선적이 섞인 목록)에 평택 양하분 한 벌을 입힌다 — 콘앱 미르(cone.html mirAsk)·미르 _normalize(평택 표식이 없는 행)가 부른다.
@@ -12679,16 +12852,18 @@ export function movePathOrigin(c) {
 //     읽는 사람은 전부 크레인이 옮긴 것으로 읽는다 — *"이력이 없으면 알려주기 힘듭니다"* 라고 해서
 //     넣은 기록이니, 있는 것보다 **맞는 것**이 먼저다.
 //   ⚠ 게이트 먼저 — 이름표 줄('planTaken')이 하나도 없으면 종전 그대로 한 목록으로 낸다(회귀 없음).
-export function describeMovePath(c, isCompleted = false) {
+export function describeMovePath(c, isCompleted = false, mode = '') {
   if (!c) return '';
+  //  ★ 5.44-01 — 양하 컨의 이력은 양하 말로(라이브 확인 2026-12-07 09:25 «양하 컨인데 이력 문구가 «선적확인»입니다»). 모드를 안 주면 컨의 _mode 를 본다.
+  const _dis = (mode || c._mode) === 'discharge';
   const path = buildMovePath(c).filter(m => m.why !== 'loaded' || m.from !== m.to);
   const cur = _mvPos(c.bay, c.row, c.tier);
   const orig = movePathOrigin(c);
   // 1.50: 자리 없이 완료된 건은 그 사실을 드러낸다 — 오늘 TBJU2308214 가 그랬다
   //   (선적확인은 찍혔는데 좌표가 없어 카운터는 42/42인데 그림은 41칸).
   const tail = _isNoPos(cur)
-    ? (isCompleted ? '⚠ 지금 자리가 없는데 선적확인만 되어 있습니다 — 자리를 지정해야 합니다.' : '지금은 실을 자리가 정해지지 않았습니다.')
-    : (isCompleted ? `최종 ${cur}에 선적확인했습니다.` : `지금은 ${cur}에 있습니다.`);
+    ? (isCompleted ? (_dis ? '⚠ 지금 자리가 없는데 양하확인만 되어 있습니다 — 내린 자리를 확인해야 합니다.' : '⚠ 지금 자리가 없는데 선적확인만 되어 있습니다 — 자리를 지정해야 합니다.') : (_dis ? '지금은 자리가 정해지지 않았습니다.' : '지금은 실을 자리가 정해지지 않았습니다.'))
+    : (isCompleted ? (_dis ? `최종 ${cur}에서 양하확인했습니다.` : `최종 ${cur}에 선적확인했습니다.`) : `지금은 ${cur}에 있습니다.`);
   if (!path.length) {
     return `${c.cn} — 계획 자리 ${orig} 그대로입니다. 옮긴 적 없습니다.\n${tail}`;
   }
@@ -12714,10 +12889,13 @@ export function describeMovePath(c, isCompleted = false) {
       }
       case 'displaced': line = _isNoPos(m.to) ? '계획 자리를 내줬습니다 — 실을 자리를 정해야 합니다.' : `${to} 밀려났습니다.`; break;
       case 'unassign':  line = `자리를 비웠습니다.`; break;
-      case 'cancel':    line = `선적확인을 취소해 ${to} 되돌렸습니다.`; break;
+      case 'cancel':    line = `${_dis ? '양하확인' : '선적확인'}을 취소해 ${to} 되돌렸습니다.`; break;
       case 'restore':   line = `원래 계획 자리 ${to} 되돌렸습니다.`; break;
       // 1.54: 창고에서 꺼내 실은 경우도 마지막은 "실었습니다" 한 줄이다. 좌표 조사는 '에'로 통일한다.
-      case 'loaded':    line = `${m.to}에 실었습니다.`; break;
+      case 'loaded':    line = _dis ? `${m.to}에서 내렸습니다.` : `${m.to}에 실었습니다.`; break;
+      //  5.44-01 — 맞바꿈 의심 그림(swapSuspectRowsOf)이 단 줄. 저장된 이력이 아니라 그림이 겹친 자리다(자리 이름은 swapPlacesText 와 같은 말).
+      case 'mfnSwap':   line = `내린 자리 ${m.to} — 터미널 양하 계획(입항 원래 자리 ${m.from} · ${m.conf ? '맞바꿈' : '맞바꿈 의심'} ${m.byCn || ''}).`; return { m, line, nameOnly: false };
+      case 'mgnSwap':   line = `지금 있을 자리 ${m.to} — ${m.byCn || ''} 의 입항 원래 자리(${m.conf ? 'MGN' : 'MGN 후보'} · 계획 자리 ${m.from}).`; return { m, line, nameOnly: false };   // 02f-3: 확정 뒤 «후보» 안 씀
       case 'actual':
       case 'move':
         if (_isNoPos(m.to)) { line = '자리를 비웠습니다.'; break; }
@@ -12732,7 +12910,7 @@ export function describeMovePath(c, isCompleted = false) {
     return { m, line, nameOnly: wasInStg && (m.why === 'move' || m.why === 'actual') };
   });
 
-  const head = `${c.cn} — 원래 ${orig} 계획이었습니다.`;
+  const head = path[0] && path[0].why === 'mfnSwap' ? `${c.cn} — 입항 원래 자리 ${orig}(양하 EDI 원문).` : `${c.cn} — 원래 ${orig} 계획이었습니다.`;   // 5.44-01: MFN 은 계획(세관 목록)이 없다 — 자리 이름 한 벌(swapPlacesText)
   const nameRows = rows.filter(r => r.nameOnly);
   // 게이트 — 이름표 줄이 없으면 종전 모양 그대로.
   if (!nameRows.length) return [head, ...rows.map(r => r.line), tail].join('\n');
@@ -13004,6 +13182,18 @@ export function inferDischargePos(voyage) {
   if (!sec || typeof sec !== 'object' || !sec.ediContainers || !sec.completed) return voyage;
   const edi = sec.ediContainers; const comp = sec.completed; const recs0 = sec.records || {};
   const pad2 = (v) => String(v ?? '').padStart(2, '0');
+  //  ★ 5.44-01 — 터미널이 내린 MFN 의 «내린 자리»(터미널 양하 계획 catosPlan.dis — mfnTermItemsOf 한 벌)는 그 MFN 이 비운 칸이다.
+  //    라이브 확인 2026-12-07 09:25 MCSN 647N 44-01 데크 — MGN 후보(안 내린 목록 컨)의 계획 칸 86 을 «위에서 두 번째로 열린 칸»으로 읽어
+  //    완료 컨 MSKU…(계획 84)를 86 으로, 그 아래를 한 칸씩 올리고(추정), 자동 맞교환이 MGN 후보를 80 으로 보냈다 — 그림 겹치기가 그 80 을 MFN 자리로 그렸다.
+  //    그 칸은 «이미 찬 칸»(사람이 찍은 칸과 같은 취급)으로 둔다. 같은 열의 완료 컨이 계획으로 쓰는 칸이면 건드리지 않는다(완료 컨은 밀어내지 않는다).
+  const mfnClaim = new Set();
+  try {
+    for (const it of Object.values(_mfnItemsCached(voyage) || {})) {
+      if (!it || !it.fromTerm || it.termPlanOnly || it.posSrc !== 'term' || !it.bay) continue;   // 양하 예정 MFN(아직 안 내림)은 칸을 비우지 않았다
+      const b = parseInt(it.bay, 10), t = parseInt(it.tier, 10);
+      if (Number.isFinite(b) && Number.isFinite(t)) mfnClaim.add(`${b}_${pad2(it.row)}_${t}`);
+    }
+  } catch (e) { console.warn('[5.44-01 내린 칸 추정] 터미널 MFN 자리 읽기 실패 — MFN 칸 없이 추정합니다:', e); }
   const known = (cn) => { const r = recs0[cn]; return !!(r && r.bay_actual != null && r.bay_actual !== '' && r._pos_src !== 'infer'); };   // 사람이 찍은 칸 · 터미널이 준 실측 칸(catos·pnct) — 추정은 이것을 덮지 않는다(감사 2차)
   const stacks = {};
   for (const [cn, e] of Object.entries(edi)) {
@@ -13017,6 +13207,7 @@ export function inferDischargePos(voyage) {
   for (const members of Object.values(stacks)) {
     if (members.length < 2) continue;
     const claimed = new Set();                                   // 사람이 찍은 칸이 이 묶음 안이면 그 칸은 이미 찼다
+    for (const m of members) { const k = `${m.bay}_${m.row}_${m.tier}`; if (mfnClaim.has(k) && !m.at) claimed.add(k); }   // 5.44-01: 터미널 MFN 이 비운 칸(그 칸 계획 컨은 안 내림 — MGN 후보)
     for (const m of members) {
       if (!known(m.cn)) continue;
       const r = recs0[m.cn]; claimed.add(`${parseInt(r.bay_actual, 10)}_${pad2(r.row_actual)}_${parseInt(r.tier_actual, 10)}`);

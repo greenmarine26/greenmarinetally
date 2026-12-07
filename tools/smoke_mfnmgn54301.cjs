@@ -9,6 +9,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 let n = 0, bad = 0;
+const _pending = [];   // 02f-1: 엑셀 읽기(비동기) 검사를 끝에서 기다린다
 const ok = (name, cond, d = '') => { n += 1; if (cond) console.log(`  ✔ ${name}`); else { bad += 1; console.log(`  ✘ ${name}${d ? ' — ' + String(typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 400) : ''}`); } };
 global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, __fbShipBayDict: {}, __mirLexicon: {}, __mirLexiconWrite() {}, innerWidth: 1400, innerHeight: 900, location: { search: '', href: '', hostname: 'localhost' }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) };
 global.CustomEvent = class { constructor(t, i) { this.type = t; this.detail = i && i.detail; } };
@@ -127,7 +128,8 @@ console.log('[10] 종전 그대로인 갈래');
 {
   const v = clone(fx); v.discharge.completed[MFN] = { flag: 'missing', at: 1 };
   const Dm = U.ptkDischargeUnitsOf(v);
-  ok('완료 기록의 누락 표식(flag missing)은 내린 컨이 아니다 — MFN·추가분 아님 · 393', !Dm.mfn.has(MFN) && !Dm.extra.has(MFN) && Dm.set.size === 393 && U.mfnSwapSuspectsOf(v).pairs.length === 0);
+  ok('완료 기록의 누락 표식(flag missing)은 내린 컨이 아니다 — 추가분 아님 · 터미널 양하 계획에 있으니 양하 예정 MFN(5.44-01 덧붙임 7) · 남은 컨 · 짝 없음', !Dm.extra.has(MFN) && Dm.mfn.has(MFN) && Dm.mfnItems.get(MFN).termPlanOnly === true && Dm.set.size === 394 && U.mfnSwapSuspectsOf(v).pairs.every((p) => p.mfn !== MFN));
+  { const v2 = clone(v); delete v2.catosPlan.dis[MFN]; const Dm2 = U.ptkDischargeUnitsOf(v2); ok('누락 표식 + 터미널 계획에도 없으면 MFN·추가분 아님 · 393(종전)', !Dm2.mfn.has(MFN) && !Dm2.extra.has(MFN) && Dm2.set.size === 393); }
 }
 {
   const v = clone(fx); v.discharge.ediContainers[MFN] = { cn: MFN, pod: 'CNTXG', pol: 'PHDVO', bay: '18', row: '05', tier: '90', iso: '45G1', fe: 'E' };
@@ -286,7 +288,7 @@ const KST = (hm) => Date.parse(`2026-12-07T${hm}:00+09:00`);
   //  ⑥ 총계 옆 글 — MGN 후보가 있으면 «· MGN 후보 N»
   ok('총계 글 «(리스트 393 + MFN 1 · MGN 후보 1)» · 없으면 종전 글', U.mfnNote(1, 394, 0, 1) === '(리스트 393 + MFN 1 · MGN 후보 1)' && U.mfnNote(1, 394, 0) === '(리스트 393 + MFN 1)' && U.mfnNote(44, 279, 1, 2) === '(리스트 234 + 추가분 1 + MFN 44 · MGN 후보 2)', U.mfnNote(1, 394, 0, 1));
   const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), vp = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8'), dp = fs.readFileSync(path.join(ROOT, 'src/components/DiagnosticsPanel.jsx'), 'utf8');
-  ok('총계 옆 글 세 곳이 mfnNote 한 벌에 MGN 후보 수를 넘긴다(홈 양하 상자 · 목록 탭 «전체» · 자료 점검)', /mfnNote\(stats\.mfn, stats\.total, stats\.mfnExtra, mgnN\)/.test(home) && /mgnN=\{_swAll \? _swAll\.pairs\.length : 0\}/.test(home) && /mgnCandN=\{swapS \? swapS\.pairs\.length : 0\}/.test(vp) && /mfnNote\(d\.mfn\.n, d\.app, d\.mfn\.extraN, \(d\.swap \|\| \[\]\)\.length\)/.test(dp));
+  ok('총계 옆 글 세 곳이 mfnNote 한 벌에 MGN 후보 수를 넘긴다(홈 양하 상자 · 목록 탭 «전체» · 자료 점검)', /mfnNote\(stats\.mfn, stats\.total, stats\.mfnExtra, mgnC \|\| mgnN\)/.test(home) && /mgnN=\{_swAll \? mgnCountsOf\(_swAll\.pairs\)\.cand : 0\} mgnC=\{_swAll \? mgnCountsOf\(_swAll\.pairs\) : null\}/.test(home) && /mgnCandN=\{swapS \? mgnCountsOf\(swapS\.pairs\) : 0\}/.test(vp) && /mfnNote\(d\.mfn\.n, d\.app, d\.mfn\.extraN, mgnCountsOf\(d\.swap \|\| \[\]\)\)/.test(dp));
   ok('자료 점검도 분 시계로 다시 센다 — 진단 메모가 _swDiagMin 을 의존·nowMs 로 넘김', /nowMs: _swDiagMin \?/.test(vp) && /shiftingList, _swDiagMin, voyage, shipPolicy, rfSkipShip\]/.test(vp));
 }
 
@@ -301,7 +303,7 @@ for (const [k, b] of Object.entries(BEFORE)) {
 
 console.log('[13] 수석 상황판 알림');
 const h1 = U.renderToStaticMarkup(U.React.createElement(U.SwapSuspectAlert, { voyage: fx }));
-ok('맞바꿈 의심 배 — 깜박이는 알림(animate-pulse) · 베이 (44) · 두 컨번호 · 입항 44-09-86 · 계획 44-01-86', /animate-pulse/.test(h1) && h1.includes('맞바꿈 의심 1건') && h1.includes('베이 (44)') && h1.includes(MFN) && h1.includes(MGN) && h1.includes('입항 44-09-86') && h1.includes('계획 44-01-86') && /role="alert"/.test(h1), h1.slice(0, 500));
+ok('맞바꿈 의심 배 — 깜박이는 알림(animate-pulse) · 베이 (44) · 두 컨번호 · 내린 자리 44-01-86 · 입항 원래 자리 44-09-86 · 계획 자리 44-01-86(5.44-01 이름 한 벌)', /animate-pulse/.test(h1) && h1.includes('맞바꿈 의심 1건') && h1.includes('베이 (44)') && h1.includes(MFN) && h1.includes(MGN) && h1.includes('입항 원래 자리 44-09-86') && h1.includes('내린 자리 44-01-86') && h1.includes('계획 자리 44-01-86') && /role="alert"/.test(h1), h1.slice(0, 500));
 const h2 = U.renderToStaticMarkup(U.React.createElement(U.SwapSuspectAlert, { voyage: others.TNJP_26381E }));
 const h3 = U.renderToStaticMarkup(U.React.createElement(U.SwapSuspectAlert, { voyage: null }));
 ok('없는 배 · 자료 없음 — 아무것도 안 그린다', h2 === '' && h3 === '', h2 + '|' + h3);
@@ -309,14 +311,14 @@ ok('없는 배 · 자료 없음 — 아무것도 안 그린다', h2 === '' && h3
 console.log('[14] 화면 소스 자리 — 판정은 utils 한 벌, 화면은 결과만');
 const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const home = src('src/pages/HomePage.jsx'), cdm = src('src/components/ContainerDetailModal.jsx'), dp = src('src/components/DiagnosticsPanel.jsx'), chief = src('src/pages/ChiefDashboard.jsx'), wb = src('src/workBays.js');
-ok('홈 베이 카드 — mfnSwapSuspectsOf · bayCardSwapOf · planBayIndexOf · 카드 안 data-bay-swap 표식', /mfnSwapSuspectsOf\(voyage, null, nowMin/.test(home) && /nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/.test(home) && /bayCardSwapOf\(g, _sw/.test(home) && /planBayIndexOf\(section, fb\)/.test(home) && /data-bay-swap=/.test(home) && /MGN 후보 −/.test(home) && /MFN \+/.test(home));
+ok('홈 베이 카드 — mfnSwapSuspectsOf · bayCardSwapOf · planBayIndexOf · 카드 안 data-bay-swap 표식', /mfnSwapSuspectsOf\(voyage, null, nowMin/.test(home) && /nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/.test(home) && /bayCardSwapOf\(g, _sw/.test(home) && /planBayIndexOf\(section, fb\)/.test(home) && /data-bay-swap=/.test(home) && /\{g\.sw\.pairs\.every\(\(p\) => p\.confirmed\) \? 'MGN' : 'MGN 후보'\} −/.test(home) && /MFN \+/.test(home));
 ok('컨 상세 — MGN 후보 상자(data-mgn-box) · MFN 짝 줄(data-mfn-swap) · 터미널 계획 자리', /data-mgn-box=/.test(cdm) && /data-mfn-swap=/.test(cdm) && /data-mfn-termpos=/.test(cdm) && /mfnSwapSuspectsOf\(mfnVoyage, _mfnU, _swMin/.test(cdm) && /useMinuteNow\(\)/.test(cdm));
 ok('자료 점검 상자 — 맞바꿈 의심 묶음(data-recon-group="swap")', /data-recon-group="swap"/.test(dp) && /mgnSwapText\(p\)/.test(dp));
 ok('수석 상황판 — 컴 카드·폰 카드 둘 다 SwapSuspectAlert · 상황판 시계(hbNow)를 분으로 넘김', (chief.match(/<SwapSuspectAlert voyage=\{voyage\} nowMin=\{nowMin\}/g) || []).length === 2 && (chief.match(/nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/g) || []).length === 3);
 const mc = src('src/minuteClock.js');
 ok('새 분 시계는 한 곳(src/minuteClock.js)에 setInterval 하나', (mc.match(/setInterval\(/g) || []).length === 1 && ['src/pages/VoyagePage.jsx', 'src/components/ContainerDetailModal.jsx'].every((f) => /from '\.\.\/minuteClock\.js'/.test(src(f))));
 const vp = src('src/pages/VoyagePage.jsx'), bp = src('src/components/BayPlan.jsx');
-ok('베이 그림 — 항차 화면 베이 탭 둘·베이뷰 작업이 bayDrawContainers(swapSuspectRowsOf) · BayPlan 표식 · 상황판 호기 그림도 같은 한 벌', (vp.match(/containers=\{bayDrawContainers\}/g) || []).length === 2 && /allEdiContainers=\{bayDrawContainers\}/.test(vp) && /mfnSwapSuspectsOf\(voyage, null, _swMin \* 60000/.test(vp) && /swapSuspectRowsOf\(allEdiContainers, swapS\)/.test(vp) && /useMinuteNow\(\)/.test(vp) && /data-swap-mark=\{c\._swapMark\}/.test(bp) && /swapSuspectRowsOf\(out\.discharge, mfnSwapSuspectsOf\(voyage, null, nowMin/.test(chief));
+ok('베이 그림 — 항차 화면 베이 탭 둘·베이뷰 작업이 bayDrawContainers(swapSuspectRowsOf) · BayPlan 표식 · 상황판 호기 그림도 같은 한 벌', (vp.match(/containers=\{bayDrawContainers\}/g) || []).length === 2 && /allEdiContainers=\{bayDrawContainers\}/.test(vp) && /mfnSwapSuspectsOf\(voyage, null, _swMin \* 60000/.test(vp) && /swapSuspectRowsOf\(allEdiContainers, swapS\)/.test(vp) && /useMinuteNow\(\)/.test(vp) && /data-swap-mark=\{c\._swapMark\}/.test(bp) && /swapSuspectRowsOf\(out\.discharge, swapBoard\)/.test(chief) && /const swapBoard = useMemo\(\(\) => \{ try \{ return voyage \? mfnSwapSuspectsOf\(voyage, null, nowMin/.test(chief));
 ok('workBays 에 베이 묶음 본문이 두 벌로 남지 않았다', !/export function bayGroupsOf/.test(wb) && /export \{ bayGroupsOf \} from '\.\/utils\.js'/.test(wb));
 const srcAll = ['src/utils.js', 'src/pages/HomePage.jsx', 'src/components/ContainerDetailModal.jsx', 'src/components/DiagnosticsPanel.jsx', 'src/pages/ChiefDashboard.jsx', 'src/sourceRecon.js', 'src/mfnList.js', 'src/pages/VoyagePage.jsx', 'src/components/BayPlan.jsx'].map(src).join('\n');
 ok('사건 컨번호를 소스에 박지 않았다', !srcAll.includes(MFN) && !srcAll.includes(MGN));
@@ -326,8 +328,225 @@ ok('사건 컨번호를 소스에 박지 않았다', !srcAll.includes(MFN) && !s
   const n4301 = U.APP_VERSION === 'TallyOne 5.43-01' ? U.APP_NOTE : ((utilsSrc.match(/^\/\/ \(앞 판\) APP_NOTE = '(5\.43-01 [^']*)'/m) || [])[1] || '');
   ok('판 표시 5.43-01 이후 · 5.43-01 알림 글 두 문장(지금 판 또는 앞 판 주석)', /^TallyOne (?:5\.43-01|5\.(?:4[4-9]|[5-9]\d)(?:-\d\d)?|[6-9]\.\d\d(?:-\d\d)?)$/.test(U.APP_VERSION) && /^5\.43-01 /.test(n4301) && (n4301.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4301);
 }
+ok('판 표시 5.44-01 · 알림 글 두 문장(검수원 모두에게 — 표지 없음)', /^TallyOne 5\.44-01$/.test(U.APP_VERSION) && /^5\.44-01 /.test(U.APP_NOTE) && (U.APP_NOTE.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + U.APP_NOTE);
 
+console.log('[15] 5.44-01 — 라이브 확인(09:25) 결함 손질 · 덧붙임 09:57 — 실자료 0930(터미널이 MFN 계획 자리를 44-01-86 으로 고침)·0955(SUDU… 터미널 계획에만)');
+{
+  const f30 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/mfnmgn54302_mcsn647n_0930.json'), 'utf8'));
+  const f55 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/mfnmgn54302_mcsn647n_0955.json'), 'utf8'));
+  const sub = (x) => U.attachCatosPlanToSec(U.applyAutoSwap(U.inferDischargePos(U.applyCatosPos(clone(x)))));   // firebase._postVoyage 와 같은 차례
+  const v = sub(f30), s30 = v.discharge;
+  const T930 = Date.parse('2026-12-07T09:30:00+09:00');
+  const S = U.mfnSwapSuspectsOf(v, null, T930);
+  const p = S.pairs[0] || {};
+  const pos = (r) => r ? `${String(r.bay).padStart(2, '0')}-${r.row}-${r.tier}` : '';
+  //  ① 구독 손질이 44-01 데크를 흔들지 않는다(원인 — 내린 순서 추정이 MGN 후보의 빈 계획 칸을 «열린 위 칸»으로 읽었다)
+  const col = Object.values(s30.ediContainers).filter((c) => c && c.bay === '44' && c.row === p.mgnPlan?.row && +c.tier >= 80).map((c) => c.cn);
+  const moved = col.filter((cn) => { const r = s30.records[cn] || {}; return r._pos_src === 'infer' || r._assign_src === 'autoswap'; });
+  ok(`구독 손질 — MGN 후보 열(44-${p.mgnPlan && p.mgnPlan.row} 데크 ${col.length}대)의 추정 칸·자동 맞교환 0(고치기 전 4대가 한 칸씩 올라가고 MGN 후보가 80 단으로)`, col.length === 5 && moved.length === 0, moved);
+  //  ② 자리 한 벌
+  ok('짝 — 내린 자리 44-01-86(터미널 양하 계획) · 입항 원래 자리 44-09-86 · 목록 컨 계획 자리 44-01-86', S.pairs.length === 1 && p.dropPos === '44-01-86' && p.mfnOrigPos === '44-09-86' && p.mgnPos === '44-01-86', S.pairs);
+  ok('자리 글 한 벌 «내린 자리 44-01-86 · 입항 원래 자리 44-09-86»', U.swapPlacesText(p) === '내린 자리 44-01-86 · 입항 원래 자리 44-09-86', U.swapPlacesText(p));
+  const S09 = U.mfnSwapSuspectsOf(sub(fx), null, NOW);
+  ok('0209 자료(터미널 계획 44-09-94 허공 칸) — 내린 자리는 짝의 계획 자리 44-01-86 · 터미널 계획 칸은 mfnPos 로 남김', S09.pairs.length === 1 && S09.pairs[0].dropPos === '44-01-86' && S09.pairs[0].mfnPos === '44-09-94', S09.pairs);
+  const full = Object.values(U.fullEdiMapOf(s30));
+  const rows = U.swapSuspectRowsOf(full, S);
+  const A = rows.find((r) => r.cn === p.mfn), B = rows.find((r) => r.cn === p.mgn);
+  const cells = new Map(); for (const r of rows) if (r && r.bay && r.row && r.tier) { const k = pos(r); cells.set(k, [...(cells.get(k) || []), r.cn]); }
+  const doneMoved = rows.filter((r) => r && s30.completed[r.cn] && r.cn !== p.mfn && s30.ediContainers[r.cn] && pos(r) !== pos(s30.ediContainers[r.cn]));
+  ok('그림 — MFN 은 내린 자리 44-01-86 «MFN»(양하 유닛 표식 · POD 평택 · 원래 도착항 톈진) · MGN 후보는 44-09-86 «MGN»', pos(A) === '44-01-86' && A._swapMark === 'MFN' && A._mfn === true && A.pod === 'KRPTK' && A._mfnDest === 'CNTXG' && pos(B) === '44-09-86' && B._swapMark === 'MGN', [pos(A), A._swapMark, A.pod, pos(B)]);
+  ok('그림 — 완료 컨은 한 대도 자리를 안 바꾸고(계획 칸 그대로) 겹치는 칸이 없다', doneMoved.length === 0 && [...cells.values()].every((x) => x.length === 1), { doneMoved: doneMoved.map((r) => r.cn + '@' + pos(r)), dup: [...cells.entries()].filter(([, x]) => x.length > 1) });
+  //  ③ 이력 문구는 양하 말
+  const hA = U.describeMovePath(A, true, 'discharge'), hB = U.describeMovePath(B, false, 'discharge');
+  ok('MFN 이력 — 입항 원래 자리 → 내린 자리 · «양하확인» · «선적확인» 없음', /입항 원래 자리 44-09-86/.test(hA) && /내린 자리 44-01-86/.test(hA) && /최종 44-01-86에서 양하확인했습니다/.test(hA) && !/선적/.test(hA), hA);
+  ok('MGN 후보 이력 — 계획 자리 44-01-86 → 지금 있을 자리 44-09-86', /계획 자리 44-01-86/.test(hB) && /지금 있을 자리 44-09-86/.test(hB) && !/선적/.test(hB), hB);
+  ok('선적 이력은 종전 그대로 «선적확인»', /최종 01-02-82에 선적확인했습니다/.test(U.describeMovePath({ cn: 'ABCU1234567', bay: '1', row: '02', tier: '82' }, true, 'loading')));
+  //  ① 상세 카드 실렌더 — 그림 칸으로 열든(표식 있음) 검색이 입항 원문의 타항 행으로 열든(표식 없음 · POD 톈진) 같은 MFN 상자
+  const det = (c) => { try { return U.renderToStaticMarkup(U.React.createElement(U.ContainerDetailModal, { c, comp: s30.completed[c.cn], mode: 'discharge', voyageKey: 'MCSN_647N', voyageInfo: v.info, onClose() {}, mfnList: null, mfnVoyage: v, allContainers: rows, records: s30.records })); } catch (e) { return 'ERR ' + e.message; } };
+  const raw = full.find((r) => r.cn === p.mfn);
+  for (const [nm, c] of [['그림 칸', A], ['검색(입항 원문 타항 행)', raw]]) {
+    const h = det(c);
+    ok(`상세 카드(${nm}) — MFN 상자 · 내린 자리 44-01-86 · 입항 원래 자리 44-09-86 · 맞바꿈 짝 줄`, /data-mfn-box="1"/.test(h) && /data-mfn-termpos="44-01-86"/.test(h) && h.includes('내린 자리 44-01-86 · 입항 원래 자리 44-09-86') && /data-mfn-swap="/.test(h) && !/선적확인했습니다/.test(h), h.slice(0, 200));
+  }
+  const hm = det(B);
+  ok('상세 카드(MGN 후보) — MGN 상자에 같은 자리 글', /data-mgn-box="/.test(hm) && hm.includes('내린 자리 44-01-86 · 입항 원래 자리 44-09-86'), hm.slice(0, 200));
+  //  ④ 남은 수 설명 · ⑤ 상황판 숫자 한 벌
+  const cs = U.chiefComputeStats(s30, 'discharge', U.shiftCnSetOf('MCSN_647N', v), v.keepOnboard);
+  const Lb = U.legendLiveOf(U.swapSuspectRowsOf(full, S), 'discharge', s30.completed), L0 = U.legendLiveOf(full, 'discharge', s30.completed);
+  //  02f-4 — 0930 은 터미널 본선현황 양하 남음 0 이지만 작업 중(출항 실적 ATD 없음) — 확정하지 않는다. 총계 394 = 리스트 393 + MFN 1(후보는 빼지 않음). 라이브 확인 때(고치기 전)는 머리줄 393/394 · 별첨 392/393 으로 갈렸다.
+  ok(`0930 작업 중 — 양하 닫힘 아님(ATD 없음 · 터미널 양하 남음 ${v.info.termStat.dis.rest}) · MGN 후보 1 · 수석 상황판 머리줄 ${cs.done}/${cs.total} = 게이지·별첨1 ${Lb.done}/${Lb.n}(그림 행에 MFN 표식 없이 세면 ${L0.done}/${L0.n})`, !U.dischargeClosedOf(v) && v.info.termStat.dis.rest === 0 && U.ptkDischargeUnitsOf(v).mgn.size === 0 && U.mgnCountsOf(S.pairs).cand === 1 && cs.total === 394 && cs.done === 393 && Lb.n === cs.total && Lb.done === cs.done && L0.n === 393 && L0.done === 392, { cs, Lb: [Lb.done, Lb.n], L0: [L0.done, L0.n] });
+  const n30 = U.mfnNote(1, cs.total, 0, U.mgnCountsOf(S.pairs));
+  ok(`0930 총계 글 «${cs.total} ${n30}» — 리스트 393 + MFN 1 · MGN 후보 1(후보는 빼지 않음)`, n30 === '(리스트 393 + MFN 1 · MGN 후보 1)', n30);
+  ok('남은 수 옆 글 «MGN 후보 1» 한 벌 · 0 이면 빈 글', U.mgnLeftNote(S.pairs.length) === 'MGN 후보 1' && U.mgnLeftNote(0) === '');
+  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), chief = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8');
+  ok('홈 «남음» 옆 · 수석 «양하 남은» 줄 옆이 mgnLeftNote 한 벌(판정 mfnSwapSuspectsOf)', /data-side-rem-mgn=\{mgnN\}/.test(home) && /mgnLeftNote\(mgnN\)/.test(home) && /mgnLeftNote\(mgnCountsOf\(swapBoard\.pairs\)\.cand\)/.test(chief) && /bayDoneTextOf\(S\) \+ \(_mg/.test(chief));
+  //  ⑥ 메모 의존 — 제자리 수정(dis 값만 바뀜)도 다시 센다
+  const vm = clone(f30); vm.key = 'MCSN_647N';
+  const m1 = U.mfnItemsCachedOf(vm)[p.mfn]; vm.catosPlan.dis[p.mfn] = '440994'; const m2 = U.mfnItemsCachedOf(vm)[p.mfn];
+  vm.discharge.completed[p.mfn].src = ''; delete vm.discharge.termSeen[p.mfn]; const m3 = U.mfnItemsCachedOf(vm)[p.mfn];
+  ok('메모 — catosPlan.dis 제자리 수정 · 완료 행 제자리 수정(src)·termSeen 지움을 잡는다', m1 && m1.pos === '44-01-86' && m2 && m2.pos === '44-09-94' && !m3, [m1 && m1.pos, m2 && m2.pos, !!m3]);
+  //  ⑦ 덧붙임 7 — 터미널 양하 계획에만 있는 목록 밖 컨(내리기 전) = 양하 예정 MFN
+  const w = sub(f55), D55 = U.ptkDischargeUnitsOf(w);
+  const plan = Object.keys(w.catosPlan.dis).filter((cn) => !(w.discharge.records[cn] && w.discharge.records[cn]._customs) && !w.discharge.completed[cn]);
+  const PL = plan[0], it = D55.mfnItems.get(PL) || {};
+  ok(`0955 — 터미널 계획에만 있는 목록 밖 컨 ${plan.length}대(${plan.join()}) · 양하 예정 MFN · 자리 18-07-90 · 395 = 393 + MFN 2`, plan.length === 1 && D55.mfn.has(PL) && it.termPlanOnly === true && it.pos === '18-07-90' && D55.set.size === 395 && D55.mfn.size === 2 && D55.extra.size === 0, { plan, it, set: D55.set.size });
+  const P55 = U.progressOf(w.discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', w), null, w.keepOnboard);
+  const P55raw = U.progressOf(clone(f55).discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', f55), null, f55.keepOnboard);
+  ok(`진행 숫자(양하 묶음만 받음)도 구독이 이은 터미널 계획으로 — ${P55.ptk.done}/${P55.ptk.total} (잇지 않은 묶음은 ${P55raw.ptk.total})`, P55.ptk.total === 395 && P55.ptk.done === 393 && P55raw.ptk.total === 394 && !Object.keys(w.discharge).includes('_catosPlan') && !JSON.stringify(w.discharge).includes('"_catosPlan"'), [P55.ptk, P55raw.ptk.total]);
+  ok('양하 예정 MFN 은 칸을 비우지 않았다 — 그 열 추정 없음 · 손 완료 제외 규칙 그대로', Object.values(w.discharge.records).every((r) => !(r && r._pos_src === 'infer' && r.bay_actual === '18' && r.row_actual === '07')) && (() => { const x = clone(f55); x.discharge.completed[PL] = { at: 1, by: '검수', src: '' }; const Dx = U.ptkDischargeUnitsOf(x); return Dx.extra.has(PL) && !Dx.mfn.has(PL); })());
+  const pk = U.mfnPackOf(null, 'MCSN_647N', w.info, w);
+  ok('MFN 목록 출력 — 양하 예정 MFN 도 선내위치 18-07-90 으로', pk.rows.some((r) => r.cn === PL && r.pos === '18-07-90') && pk.rows.length === 2, pk.rows.map((r) => r.cn + '@' + r.pos));
+  //  ⑧ 덧붙임 8 — 목록 컨이 터미널 양하 계획에서 빠지고 완료 없음 → 짝 없이도 MGN 후보
+  const S55 = U.mfnSwapSuspectsOf(w, null, T930);
+  ok('0955 — 짝은 그대로 하나(MRKU…↔MRKU… · 계획에서 빠진 목록 컨이 짝으로 이미 섬 — 두 번 안 셈)', S55.pairs.length === 1 && S55.pairs[0].mfn === p.mfn && S55.pairs[0].mgn === p.mgn, S55.pairs.map((q) => q.mgn + '>' + q.mfn));
+  const n1 = clone(f55); delete n1.discharge.completed[p.mfn]; delete n1.discharge.termSeen[p.mfn]; delete n1.catosPlan.dis[p.mfn];
+  const Sn = U.mfnSwapSuspectsOf(sub(n1), null, T930);
+  ok(`짝이 없어도 — 목록 컨 ${p.mgn} 은 «${U.MGN_NO_TERM_PLAN}» MGN 후보 · 글 한 벌`, Sn.pairs.length === 1 && Sn.pairs[0].mgn === p.mgn && Sn.pairs[0].mfn === '' && U.mgnSwapText(Sn.pairs[0]) === `MGN 후보 — 목록엔 있으나 화물 없음 · ${U.MGN_NO_TERM_PLAN}` && U.swapPlacesText(Sn.pairs[0]) === `계획 자리 44-01-86 · ${U.MGN_NO_TERM_PLAN}` && !Sn.byMfn.has(''), Sn.pairs);
+  const hAl = U.renderToStaticMarkup(U.React.createElement(U.SwapSuspectAlert, { voyage: sub(n1), nowMin: Math.floor(T930 / 60000) }));
+  ok('수석 알림 — 짝 없는 MGN 후보도 깜박이는 알림(MFN 칸 없이)', /animate-pulse/.test(hAl) && hAl.includes(p.mgn) && hAl.includes(U.MGN_NO_TERM_PLAN) && !/맞바꿈 의심 1건/.test(hAl), hAl.slice(0, 300));
+  const n2 = clone(n1); n2.discharge.completed = {}; n2.discharge.termSeen = {};
+  ok('양하 시작 전에는 말하지 않는다(5.28-04)', U.mfnSwapSuspectsOf(sub(n2), null, T930).pairs.length === 0);
+  const n3 = clone(n1); const ks = Object.keys(n3.catosPlan.dis); ks.slice(0, Math.ceil(ks.length / 2)).forEach((k) => delete n3.catosPlan.dis[k]);
+  ok('터미널 계획이 목록의 90% 미만을 덮으면(계획이 덜 온 배) 말하지 않는다', U.mfnSwapSuspectsOf(sub(n3), null, T930).pairs.every((q) => q.mfn));
+  const okeep = Object.entries(others).every(([k, o]) => U.mfnSwapSuspectsOf(o, null, T930).pairs.length === 0 && U.ptkDischargeUnitsOf(o).set.size === BEFORE[k][0]);
+  ok('다른 배 셋 — 덧붙임 7·8 뒤에도 총계 그대로 · MGN 후보 없음', okeep);
+}
+
+console.log('[16] 5.44-01 덧붙임 10:33 — 출항 실적(ATD) 뒤(02f-4 — 터미널 양하 남음 0·작업 끝 시각은 확정 조건 아님) 안 내린 MGN 후보는 MGN 확정 · 총계에서 뺌 · 마감텔리·MFN 목록 같은 총계');
+{
+  const f55 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/mfnmgn54302_mcsn647n_0955.json'), 'utf8'));
+  const sub = (x) => U.attachCatosPlanToSec(U.applyAutoSwap(U.inferDischargePos(U.applyCatosPos(clone(x)))));
+  //  검수사 10:31 — SUDU… 10:14 양하 · 10:24 출항(실자료는 곧 온다 — 지금은 0955 자료에 그 두 사실만 얹는다)
+  //  ★ 주 사례 — 실자료 1040(수집기 2.59-01 재가동 뒤 · SUDU… 터미널 완료 10:14 · 터미널 양하 남음 0 · 출항 10:24). 정답 검수사 10:31 «MFN 2 MGN 1» — 394 = 393 + 2 − 1 · 맞바꿈 1건.
+  {
+    const f40 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/mfnmgn54302_mcsn647n_1040.json'), 'utf8'));
+    //  02f-4 — 1040 GET 에는 출항 실적(info.atdActual)이 아직 없다(수집기가 배가 떠난 뒤에 채운다 · 터미널 조회 화면 ATD 10:24:05). 받은 그대로는 출항 전 — 후보로 남고 395.
+    {
+      const v0 = sub(f40), D0 = U.ptkDischargeUnitsOf(v0), c0 = U.mgnCountsOf(U.mfnSwapSuspectsOf(v0, null, Date.parse('2026-12-07T10:40:00+09:00')).pairs);
+      ok(`1040 받은 그대로(ATD 없음 · 터미널 양하 남음 0) — 출항 전: ${D0.set.size} = 리스트 393 + MFN 2 · MGN 후보 ${c0.cand}(빼지 않음)`, !f40.info.atdActual && !U.dischargeClosedOf(v0) && D0.set.size === 395 && D0.mgn.size === 0 && c0.cand === 1 && c0.conf === 0, { set: D0.set.size, c0 });
+    }
+    f40.info.atdActual = '2026-12-07 10:24:05';   // 터미널 조회 화면 ATD(02e 덧붙임 10:33) — 수집기가 채울 칸에 그대로 얹는다
+    const v = sub(f40), D = U.ptkDischargeUnitsOf(v), S = U.mfnSwapSuspectsOf(v, null, Date.now()), c = U.mgnCountsOf(S.pairs);
+    const P = U.progressOf(v.discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', v), null, v.keepOnboard);
+    const cs = U.chiefComputeStats(v.discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', v), v.keepOnboard);
+    const note = U.mfnNote(P.mfnN, P.ptk.total, P.mfnExtraN, c);
+    ok(`1040 실자료 + ATD 10:24:05 — 양하 닫힘(출항 실적) · ${D.set.size} = 리스트 ${D.listSet.size} + MFN ${D.mfn.size}(${[...D.mfn].sort().join('·')}) − MGN ${D.mgn.size}(${[...D.mgn].join()}) · 맞바꿈 ${c.swap}건 · 글 «${P.ptk.total} ${note}»`,
+      U.dischargeClosedOf(v) && D.set.size === 394 && D.listSet.size === 393 && D.mfn.size === 2 && D.mgn.size === 1 && c.conf === 1 && c.swap === 1 && c.cand === 0 && note === '(리스트 393 + MFN 2 − MGN 1)' && P.ptk.total === 394 && P.ptk.done === 394 && cs.total === 394 && cs.done === 394,
+      { set: D.set.size, mfn: [...D.mfn], mgn: [...D.mgn], c, P: P.ptk, cs: [cs.done, cs.total] });
+    const pk = U.mfnPackOf(null, 'MCSN_647N', v.info, v), tc = U.ptkContainers(v, 'discharge');
+    const OS = U.buildOS(tc, v.discharge.completed, 'discharge', { ports: [], ops: [] }, U.mgnShortRowsOf(v)), sm = (k) => OS.rows.reduce((a, r) => a + (r[k] || 0), 0);
+    ok(`1040 — MFN 목록 «${U.mfnSumLine(pk.head, pk.rows.length)}» · MGN 줄 · 마감텔리 ${tc.length}대 · OS-IN MANIFESTED ${sm('manifested')} OVER ${sm('over')} SHORT ${sm('short')}`,
+      pk.rows.length === 2 && U.mfnSumLine(pk.head, 2) === '터미널 394 = 리스트 393 + MFN 2 − MGN 1' && U.mfnMgnLine(pk.head).includes([...D.mgn][0]) && tc.length === 394 && sm('manifested') === 393 && sm('over') === 2 && sm('short') === 1, pk.head);
+    const full = Object.values(U.fullEdiMapOf(v.discharge)), rows = U.swapSuspectRowsOf(full, S), L = U.legendLiveOf(rows, 'discharge', v.discharge.completed);
+    ok(`1040 — 수석 상황판 별첨·게이지 ${L.done}/${L.n} = 머리줄 ${cs.done}/${cs.total}(확정 MGN 은 그림 행에서 평택분 아님)`, L.n === 394 && L.done === 394, [L.done, L.n]);
+  }
+  const PL = Object.keys(f55.catosPlan.dis).find((cn) => !(f55.discharge.records[cn] && f55.discharge.records[cn]._customs) && !f55.discharge.completed[cn]);
+  const T = Date.parse('2026-12-07T10:14:00+09:00');
+  const base = clone(f55); base.discharge.completed[PL] = { at: T, by: '', equip: '4호기', src: 'term' }; base.discharge.termSeen[PL] = { at: T, equip: '4호기' };
+  const open0 = sub(base), D0 = U.ptkDischargeUnitsOf(open0);
+  ok(`출항 전 — 395 = 리스트 393 + MFN 2 · MGN 확정 없음(후보만) · 양하 닫힘 아님`, D0.set.size === 395 && D0.mgn.size === 0 && !U.dischargeClosedOf(open0), [D0.set.size, D0.mgn.size]);
+  //  02f-4 — 확정은 출항 실적(ATD) 하나. 터미널 양하 남음 0 · 계획 작업 끝 시각 지남 · 터미널 상태는 확정 조건이 아니다(후보로 남고 395).
+  const notClose = [
+    ['터미널 양하 남음 0(작업 중)', (x) => { x.info.termStat = { ...x.info.termStat, dis: { done: 409, rest: 0, tot: 409 } }; }],
+    ['계획 작업 끝 시각 지남(작업 지연)', (x) => { x.info.workEndAt = '2026-12-07 10:00'; }],
+    ['터미널 상태 떠남·완료', (x) => { x.info.terminalStatus = 'departed'; }],
+    ['ATD 가 아직 미래', (x) => { x.info.atdActual = '2099-12-07 10:24'; }],
+  ];
+  for (const [nm, f] of notClose) {
+    const x = clone(base); f(x); const v = sub(x), D = U.ptkDischargeUnitsOf(v), c = U.mgnCountsOf(U.mfnSwapSuspectsOf(v, null, Date.parse('2026-12-07T10:40:00+09:00')).pairs);
+    ok(`${nm} — 확정 안 함 · 395 = 리스트 393 + MFN 2 · MGN 후보 ${c.cand}`, !U.dischargeClosedOf(v) && D.set.size === 395 && D.mgn.size === 0 && c.conf === 0, { set: D.set.size, c });
+  }
+  const cases = [
+    ['실출항 ATD 10:24(동방 꼴 «2026/12/07 10:24»)', (x) => { x.info.atdActual = '2026/12/07 10:24'; }],
+    ['실출항 ATD 10:24:05(초까지)', (x) => { x.info.atdActual = '2026-12-07 10:24:05'; }],
+  ];
+  for (const [nm, f] of cases) {
+    const x = clone(base); f(x); const v = sub(x), D = U.ptkDischargeUnitsOf(v), S = U.mfnSwapSuspectsOf(v, null, Date.parse('2026-12-07T10:40:00+09:00'));
+    const c = U.mgnCountsOf(S.pairs), P = U.progressOf(v.discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', v), null, v.keepOnboard);
+    ok(`${nm} — 394 = 리스트 393 + MFN 2 − MGN 1 · MGN 확정 1(맞바꿈 짝 1건) · 진행 ${P.ptk.done}/${P.ptk.total} · 글 «${U.mfnNote(D.mfn.size, D.set.size, D.extra.size, c)}»`,
+      D.set.size === 394 && D.mgn.size === 1 && D.mfn.size === 2 && [...D.mgn][0] === S.pairs[0].mgn && c.conf === 1 && c.swap === 1 && c.cand === 0 && P.ptk.total === 394 && P.ptk.done === 394 && P.mgnConfN === 1
+      && U.mfnNote(D.mfn.size, D.set.size, D.extra.size, c) === '(리스트 393 + MFN 2 − MGN 1)', { set: D.set.size, mgn: [...D.mgn], c, P: P.ptk });
+  }
+  const x = clone(base); x.info.atdActual = '2026-12-07 10:24:05'; const v = sub(x);
+  const S = U.mfnSwapSuspectsOf(v, null, Date.now()), p0 = S.pairs[0];
+  ok('확정 글 — «MGN — 목록엔 있으나 화물 없음(양하 끝 · 총계에서 뺌) · 맞바꿈 <MFN>» · 짝 없는 MFN(터미널 계획에만 있던 컨)은 맞바꿈 건수에 안 든다', p0.confirmed === true && U.mgnSwapText(p0) === `MGN — 목록엔 있으나 화물 없음(양하 끝 · 총계에서 뺌) · 맞바꿈 ${p0.mfn}` && S.pairs.filter((q) => q.mfn).length === 1 && !S.pairs.some((q) => q.mfn === PL), S.pairs);
+  const pk = U.mfnPackOf(null, 'MCSN_647N', v.info, v);
+  ok(`MFN 목록 출력 — 머리 «${U.mfnSumLine(pk.head, pk.rows.length)}» · MGN 한 줄 · OS 말 SHORT 1`, pk.rows.length === 2 && U.mfnSumLine(pk.head, 2) === '터미널 394 = 리스트 393 + MFN 2 − MGN 1' && /^MGN 1대/.test(U.mfnMgnLine(pk.head)) && U.mfnMgnLine(pk.head).includes(p0.mgn) && U.mfnOsLine(pk.head, 2) === 'MANIFESTED 393 · DISCHARGED 394 · OVER 2 · SHORT 1', { head: pk.head, l: U.mfnMgnLine(pk.head) });
+  const html = U.generateMfnListHTML(pk.rows, pk.head);
+  ok('MFN 목록 종이(수석 양식)에 MGN 줄', /data-mgn-line="1"/.test(html) && html.includes(p0.mgn));
+  const tc = U.ptkContainers(v, 'discharge'), os = U.buildTallyReport ? null : null;
+  const OS = U.buildOS(tc, v.discharge.completed, 'discharge', { ports: [], ops: [] }, U.mgnShortRowsOf(v));
+  const sum = (k) => OS.rows ? OS.rows.reduce((a, r) => a + (r[k] || 0), 0) : -1;
+  ok(`마감텔리 — 평택 양하 ${tc.length}대(MGN 빠짐) · OS-IN MANIFESTED ${sum('manifested')} · OVER ${sum('over')} · SHORT ${sum('short')}`, tc.length === 394 && !tc.some((c) => c.cn === p0.mgn) && sum('manifested') === 393 && sum('over') === 2 && sum('short') === 1, { n: tc.length });
+  //  홈 베이 카드 — 확정 MGN 을 두 번 빼지 않는다
+  const P = U.progressOf(v.discharge, 'discharge', U.shiftCnSetOf('MCSN_647N', v), null, v.keepOnboard);
+  const bayOf = U.planBayIndexOf(v.discharge, S.mfnPos); const cm = new Map();
+  for (const cn of P.set) { const b = bayOf(cn); const e = cm.get(b) || { bay: b, n: 0, done: 0 }; e.n += 1; if (v.discharge.completed[cn]) e.done += 1; cm.set(b, e); }
+  const g44 = U.bayGroupsOf([...cm.values()]).find((g) => g.key === 44), w44 = U.bayCardSwapOf(g44, S, v.discharge.completed, P.set);
+  ok(`홈 베이 카드 (44) ${w44.done}/${w44.n} · 남음 0(확정 MGN 은 유닛에서 이미 빠짐 — 두 번 안 뺌)`, w44.n === 35 && w44.done === 35, [g44.n, g44.done, w44.n, w44.done]);
+  const hAl = U.renderToStaticMarkup(U.React.createElement(U.SwapSuspectAlert, { voyage: v }));
+  ok('수석 알림 — «MGN 1대 확정(양하 끝 · 총계에서 뺌) · 맞바꿈 1건»', hAl.includes('MGN 1대 확정(양하 끝 · 총계에서 뺌) · 맞바꿈 1건'), hAl.slice(0, 300));
+  const ok8 = Object.entries(others).every(([k, o]) => { const y = clone(o); y.info = { ...(y.info || {}), atdActual: '2026-12-07 10:24' }; const Dy = U.ptkDischargeUnitsOf(y); return Dy.set.size === BEFORE[k][0] && Dy.mgn.size === 0; });
+  ok('다른 배 셋 — 출항 실적을 얹어도 총계 그대로 · MGN 확정 0', ok8);
+  //  ★ 02f-3 — 확정 뒤에는 «후보» 글을 쓰지 않는다(판정 한 벌 p.confirmed 에서 낱말을 고른다)
+  {
+    const t1 = U.mfnSwapText(p0), tA = hAl;
+    const rows = U.swapSuspectRowsOf(Object.values(U.fullEdiMapOf(v.discharge)), S);
+    const A = rows.find((r) => r.cn === p0.mfn), B = rows.find((r) => r.cn === p0.mgn);
+    const hA = U.describeMovePath(A, true, 'discharge'), hB = U.describeMovePath(B, false, 'discharge');
+    ok(`확정 글 — MFN 짝 줄 «${t1}» · 수석 알림 짝 줄 · 그림 이력 · 그림 칸 표지에 «후보»·«의심» 없음`, U.mgnWord(p0) === 'MGN' && U.swapWord(p0) === '맞바꿈' && !/후보|의심/.test(t1) && t1.includes('MGN — 목록엔 있으나 화물 없음(양하 끝') && !/MGN 후보|맞바꿈 의심/.test(tA) && /↔ MGN <span/.test(tA) && !/후보|의심/.test(hA) && !/후보|의심/.test(hB) && A._swapConf === true && B._swapConf === true, { t1, hA, hB, tA: tA.slice(0, 400) });
+    const vc = sub(clone(base)), Sc = U.mfnSwapSuspectsOf(vc, null, Date.parse('2026-12-07T10:40:00+09:00')), pc = Sc.pairs.find((q) => q.mfn);
+    ok('출항 전(후보)은 종전 글 «맞바꿈 의심 … MGN 후보»', pc && !pc.confirmed && U.mgnWord(pc) === 'MGN 후보' && /^맞바꿈 의심 — /.test(U.mfnSwapText(pc)) && U.mfnSwapText(pc).includes('MGN 후보'), pc);
+    const det = (c, vv, rws) => U.renderToStaticMarkup(U.React.createElement(U.ContainerDetailModal, { c, comp: vv.discharge.completed[c.cn], mode: 'discharge', voyageKey: 'MCSN_647N', voyageInfo: vv.info, onClose() {}, mfnList: null, mfnVoyage: vv, allContainers: rws, records: vv.discharge.records }));
+    const hd = det(A, v, rows);
+    ok('상세 카드(확정 · 그림 칸) — MFN 짝 줄에 «후보»·«의심» 없음', /data-mfn-swap="/.test(hd) && !/MGN 후보|맞바꿈 의심/.test(hd), hd.slice(0, 200));
+    const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+    ok('화면 소스 — 수석 알림 짝 줄·자료 점검 글·그림 칸 표지·홈 카드가 확정 여부(p.confirmed · _swapConf)로 낱말을 고른다', /\{mgnWord\(p\)\} <span className="text-sky-200">\{p\.mgn\}/.test(src('src/pages/ChiefDashboard.jsx')) && /mgnWord\(p\)\} \$\{p\.mgn\}/.test(src('src/diagnostics.js')) && /c\._swapConf \? 'MGN' : 'MGN 후보'/.test(src('src/components/BayPlan.jsx')) && /swapWord\(g\.sw\.pairs\.find/.test(src('src/pages/HomePage.jsx')));
+  }
+  //  ★ 02f-2 — 목록·검색(입항 원문 행 · 표식 없음 · POD 톈진)으로 연 MFN·MGN 컨도 그림 칸으로 연 것과 같은 자리(내린 자리) · 입항 원래 자리는 따로 적힌 줄에만
+  {
+    const full = Object.values(U.fullEdiMapOf(v.discharge)), rows = U.swapSuspectRowsOf(full, S);
+    const det = (c, rws) => U.renderToStaticMarkup(U.React.createElement(U.ContainerDetailModal, { c, comp: v.discharge.completed[c.cn], mode: 'discharge', voyageKey: 'MCSN_647N', voyageInfo: v.info, onClose() {}, mfnList: null, mfnVoyage: v, allContainers: rws, records: v.discharge.records }));
+    const posOf = (h) => ((h.match(/data-detail-pos="([^"]*)"/) || [])[1] || '');
+    const pathOf = (h) => ((h.match(/지나온 자리[\s\S]*?<div class="px-2 pb-2[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '');
+    for (const cn of [p0.mfn, p0.mgn]) {
+      const raw = full.find((r) => r.cn === cn), grid = rows.find((r) => r.cn === cn);
+      const hs = det(raw, full), hg = det(grid, rows);
+      const ps = posOf(hs), pg = posOf(hg), ts = pathOf(hs), tg = pathOf(hg);
+      ok(`상세 카드 ${cn === p0.mfn ? 'MFN' : 'MGN'} — 검색 길(입항 원문 ${raw.bay}-${raw.row}-${raw.tier}) 자리 ${ps} = 그림 칸 ${pg} · 지나온 자리 같음`, ps && ps === pg && ts === tg && (cn === p0.mfn ? ps === '44-01-86' && /입항 원래 자리 44-09-86/.test(ts) && /내린 자리 44-01-86/.test(ts) : ps === '44-09-86'), { ps, pg, ts, tg });
+    }
+    //  0930(후보) 검색 길도 같은 자리
+    const f30 = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/mfnmgn54302_mcsn647n_0930.json'), 'utf8'));
+    const w = sub(f30), Sw = U.mfnSwapSuspectsOf(w, null, Date.parse('2026-12-07T09:30:00+09:00')), q = Sw.pairs[0];
+    const fw = Object.values(U.fullEdiMapOf(w.discharge)), rw = U.swapSuspectRowsOf(fw, Sw);
+    const dw = (c, rws) => U.renderToStaticMarkup(U.React.createElement(U.ContainerDetailModal, { c, comp: w.discharge.completed[c.cn], mode: 'discharge', voyageKey: 'MCSN_647N', voyageInfo: w.info, onClose() {}, mfnList: null, mfnVoyage: w, allContainers: rws, records: w.discharge.records }));
+    const rawA = fw.find((r) => r.cn === q.mfn), hs = dw(rawA, fw), hg = dw(rw.find((r) => r.cn === q.mfn), rw);
+    ok(`0930 검색 길 MFN — 자리 ${posOf(hs)} = 그림 칸 ${posOf(hg)} · «내린 자리 · 입항 원래 자리 44-09-86» 딱지`, posOf(hs) === '44-01-86' && posOf(hg) === '44-01-86' && /data-swap-pos-label="MFN"/.test(hs) && hs.includes('내린 자리 · 입항 원래 자리 44-09-86') && pathOf(hs) === pathOf(hg), { s: posOf(hs), g: posOf(hg) });
+  }
+  //  ★ 02f-1 — MFN 목록 엑셀(수석 양식): MGN 줄과 «40FT 는 HC·45 포함» 안내 글이 다른 칸에 나란히(덮어쓰지 않음)
+  {
+    const pkx = U.mfnPackOf(null, 'MCSN_647N', v.info, v);
+    const ExcelJS = require(path.join(ROOT, 'node_modules', 'exceljs'));
+    const done = (async () => {
+      const r = await U.generateMfnExcel(pkx.rows, pkx.head, { download: false });
+      const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.buf);
+      const ws = wb.getWorksheet('MFN LIST');
+      const txt = []; ws.eachRow((row, ri) => row.eachCell((c, ci) => { const t = c.value && c.value.richText ? c.value.richText.map((x) => x.text).join('') : String(c.value == null ? '' : c.value); if (t) txt.push([ri, ci, t]); }));
+      const mg = txt.find((x) => /^MGN 1대/.test(x[2]) && x[2].includes(p0.mgn)), hc = txt.find((x) => /^40FT 는 HC·45 포함/.test(x[2])), sm = txt.find((x) => x[2].includes('터미널 394 = 리스트 393 + MFN 2 − MGN 1'));
+      ok(`MFN 목록 엑셀 — MGN 줄 ${mg ? `(${mg[0]}행 ${mg[1]}열)` : '없음'} · 안내 글 ${hc ? `(${hc[0]}행 ${hc[1]}열)` : '없음'} · 합계 말 394 — 서로 다른 칸`, !!mg && !!hc && !!sm && !(mg[0] === hc[0] && mg[1] === hc[1]) && !(sm[0] === mg[0] && sm[1] === mg[1]), txt.filter((x) => x[0] > 9));
+      const vc = sub(clone(base));
+      const r0 = await U.generateMfnExcel(U.mfnPackOf(null, 'MCSN_647N', vc.info, vc).rows, U.mfnPackOf(null, 'MCSN_647N', vc.info, vc).head, { download: false });
+      const wb0 = new ExcelJS.Workbook(); await wb0.xlsx.load(r0.buf); const t0 = []; wb0.getWorksheet('MFN LIST').eachRow((row) => row.eachCell((c) => t0.push(String(c.value == null ? '' : c.value))));
+      ok('MFN 목록 엑셀(출항 전) — MGN 줄 없음 · 안내 글은 종전 자리', !t0.some((t) => /^MGN \d+대/.test(t)) && t0.some((t) => /^40FT 는 HC·45 포함/.test(t)));
+    })();
+    _pending.push(done);
+  }
+}
+
+(async () => {
+for (const d of _pending) { try { await d; } catch (e) { ok('비동기 검사(엑셀) 오류 없이 끝남', false, e && e.stack); } }
 console.warn = _warn;
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { console.log('  (임시 폴더 지우기 실패 — 무시하지 않고 적어 둔다)', e.message); }
-console.log(`\n5.43-01 MFN·MGN 연막검사 ${n - bad}/${n} 통과${bad ? ` — ✘ ${bad}건` : ''}`);
+console.log(`\n5.44-01 MFN·MGN 연막검사 ${n - bad}/${n} 통과${bad ? ` — ✘ ${bad}건` : ''}`);
 process.exit(bad ? 1 : 0);
+})();

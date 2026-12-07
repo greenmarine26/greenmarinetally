@@ -9,3 +9,11 @@ export { SwapSuspectAlert } from '../src/pages/ChiefDashboard.jsx';
 export { default as BayPlan } from '../src/components/BayPlan.jsx';
 export { default as React } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';
+//  5.44-01 — 라이브 확인 결함 손질 · 덧붙임 09:57(구독 손질 한 벌 · 자리 이름 한 벌 · 상세 카드 실렌더)
+export { applyCatosPos, inferDischargePos, applyAutoSwap, attachCatosPlanToSec, catosPlanOfVoyage, describeMovePath, swapPlacesText, mgnLeftNote, legendLiveOf, MGN_NO_TERM_PLAN } from '../src/utils.js';
+export { default as ContainerDetailModal } from '../src/components/ContainerDetailModal.jsx';
+export { computeStats as chiefComputeStats } from '../src/pages/ChiefDashboard.jsx';
+export { dischargeClosedOf, mgnCountsOf, voyInfoOf, mgnWord, swapWord, atdActualMsOf } from '../src/utils.js';
+export { generateMfnExcel } from '../src/tallyExcel.js';   // 02f-1: MFN 목록 엑셀의 MGN 줄
+export { generateMfnListHTML, mfnOsLine, mfnMgnLine } from '../src/mfnList.js';
+export { buildOS, mgnShortRowsOf } from '../src/tallyReport.js';

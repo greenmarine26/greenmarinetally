@@ -12,7 +12,7 @@
 //     ...
 //   ]
 
-import { isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
+import { isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
 import { isoToLabel, isUnknownIso, isoConflictOf, isReeferContainer, isVirtualCn, isLuggageCn, isHoldTier, isPtkResolved, podConflictOf, isListOriginRecord } from './utils.js';   // 3.4: isHoldTier — 클래스 8 홀드 판정 한 벌
 import { reconcileSources, reconBundleText, reconTermNum, reconUnknownText, reconTermLabel } from './sourceRecon.js';   // 4.22: 자료별 대조 한 벌
 import { frBundlesOf, bundleDocOffText } from './tallyReport.js';   // 4.55: 터미널 묶음 목록(서류)과 앱 목록이 어긋나는 곳을 따로 알린다(양하·선적 모두)
@@ -343,7 +343,7 @@ export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRec
       const _bOnly = (_bOn || _mfnN > 0) && !gapOn && R.total === 0 && !_hasKeep && !_kcN && !(R.mfn && R.mfn.china) && !_swN;   // 4.58: MFN 만 있고 중국행이 없으면 정보
       //  ★ 4.58 — MFN 토막: «MFN 44대(중국행 34 · 평택행 10 · 재적재 1) — 앱 278 = 리스트 234 + MFN 44». 중국행이 있으면 경고(주의 대상 — 확정되면 정상 양하로), 없으면 정보.
       const _mfnTxt = _mfnN ? `MFN ${_mfnN}대(화물은 있으나 양하 리스트에 없음${R.mfn.china ? ` · 중국행 ${R.mfn.china}대 주의` : ''}${R.mfn.reloadOut ? ` · 재적재 ${R.mfn.reloadOut}대는 양하에서 뺌` : ''}${R.mfn.reload ? ` · 재적재 예정 ${R.mfn.reload}대 포함(양하 확인 전)` : ''}) — 앱 ${R.app} = 리스트 ${R.mfn.listN}${R.mfn.extraN > 0 ? ` + 추가분 ${R.mfn.extraN}` : ''} + MFN ${_mfnN}` : '';
-      const _swTxt = _swN ? `맞바꿈 의심 ${_swN}건(${R.swap.map((p) => `MGN 후보 ${p.mgn} ↔ MFN ${p.mfn} · 베이 ${p.label}`).join(' / ')})` : '';   // 5.43-01
+      const _swTxt = _swN ? `${R.swap.every((p) => p.confirmed) ? '맞바꿈' : '맞바꿈 의심'} ${_swN}건(${R.swap.map((p) => (p.mfn ? `${mgnWord(p)} ${p.mgn} ↔ MFN ${p.mfn} · 베이 ${p.label}` : `${mgnWord(p)} ${p.mgn}(터미널 양하 계획에 없음) · 베이 ${p.label}`)).join(' / ')})` : '';   // 02f-3: 확정 뒤 «후보» 안 씀   // 5.43-01
       const _bTail = (_bOn ? ` · ${_bTxt}` : '') + (_mfnTxt ? ` · ${_mfnTxt}` : '') + (_swTxt ? ` · ${_swTxt}` : '');
       const _plainTxt = (_bOn || (_mfnN > 0 && !gapOn))
         ? (R.term.basis ? `${reconTermLabel(R.term.basis)} ${reconTermNum(R)}${gapOn ? ` · ${gapTxt}` : ` = 앱 ${R.app}`}` : `앱 ${R.app}`)
@@ -355,7 +355,7 @@ export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRec
           ? `자료별 대조 — ${[part('터미널 배정', S.plan), part('본선현황', S.qc), part('EDI', S.edi), part('세관', S.customs), carPart, `실적 ${S.term.n}`].join(' · ')} — 어긋남 ${R.total}대${_kTot}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`
           : _kTxt ? `자료별 대조 — ${_kTxt}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`
           : `${_plainTxt}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`,
-        voice: _bOnly ? '' : [vTotal, _recon.vGap, (R.mfn && R.mfn.china) ? `MFN 중국행 ${R.mfn.china}대 주의` : '', _swN ? `맞바꿈 의심 ${_swN}건` : ''].filter(Boolean).join(', '),
+        voice: _bOnly ? '' : [vTotal, _recon.vGap, (R.mfn && R.mfn.china) ? `MFN 중국행 ${R.mfn.china}대 주의` : '', _swN ? `${R.swap.every((p) => p.confirmed) ? '맞바꿈' : '맞바꿈 의심'} ${_swN}건` : ''].filter(Boolean).join(', '),   // 02f-3
         count: (R.total - g5n) + R.unknown + _swN,   // 5.43-01: 맞바꿈 의심 건수
         details: R,
       });

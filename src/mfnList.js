@@ -93,25 +93,34 @@ export function mfnSumLine(head, n) {
   const ptk = Number(head && head.ptk) || 0;
   const list = Number(head && head.list) || 0;
   const ex = Number(head && head.extra) || 0;
+  const mg = Number(head && head.mgn) || 0;   // 5.44-01 덧붙임 10: 양하 끝 MGN 확정(총계에서 뺌)
+  if (ptk > 0 && list > 0 && mg > 0) return `${ex > 0 ? '앱' : '터미널'} ${ptk} = 리스트 ${list}${ex > 0 ? ` + 추가분 ${ex}` : ''} + MFN ${n} − MGN ${mg}`;
   //  4.59-01 — 앱이 센 값에 EDI 전용 추가분이 같이 들면 «앱 279 = 리스트 234 + 추가분 1 + MFN 44»(터미널 수와 섞어 부르지 않는다). 추가분이 없으면 종전 «터미널 278 = 리스트 234 + MFN 44».
   if (ptk > 0 && list > 0 && ex > 0) return `앱 ${ptk} = 리스트 ${list} + 추가분 ${ex} + MFN ${n}`;
   if (ptk > 0 && list > 0) return `터미널 ${ptk} = 리스트 ${list} + MFN ${n}`;
   return `MFN ${n}대`;
 }
 
+/** 5.44-01 덧붙임 10 — MGN 확정 한 줄(목록엔 있으나 화물 없음 · 양하 끝 · 총계에서 뺌). 없으면 빈 글. */
+export function mfnMgnLine(head) {
+  const a = (head && head.mgnCns) || [];
+  return a.length ? `MGN ${a.length}대(목록엔 있으나 화물 없음 · 총계에서 뺌) — ${a.map((x) => x.cn + (x.pos ? ` ${x.pos}` : '')).join(', ')}` : '';
+}
+
 /** OS-IN(CARGO OVERAGE & SHORTAGE REPORT)과 같은 합계 말 — MANIFESTED 234 · DISCHARGED 278 · OVER 44. 리스트 수를 모르면 빈 글. */
 export function mfnOsLine(head, n) {
   const list = (Number(head && head.list) || 0) + (Number(head && head.extra) || 0);   // 4.59-01: 4.20 추가분은 마감텔리 OS-IN 에서 MANIFESTED 로 센다
-  return list > 0 ? `MANIFESTED ${list} · DISCHARGED ${list + n} · OVER ${n}` : '';
+  const mg = Number(head && head.mgn) || 0;   // 5.44-01 덧붙임 10: MGN(목록엔 있으나 화물 없음) = SHORT
+  return list > 0 ? `MANIFESTED ${list} · DISCHARGED ${list + n - mg} · OVER ${n}${mg > 0 ? ` · SHORT ${mg}` : ''}` : '';
 }
 
 /** 출력 한 벌의 재료 — 호출 세 곳(컨 상세·주의 박스·출력 센터)이 같은 머리를 만든다. voyageInfo 는 항차 info. */
 export function mfnPackOf(mfnList, voyageKey, voyageInfo, voyage) {
   //  머리의 «터미널 278 = 리스트 234 + MFN 44» 는 수집기가 올린 스냅샷(mfnList.ptk·list)이 아니라 앱이 지금 계산한 값(양하 유닛 한 벌)을 쓴다 — 화면(홈 카드·전체 칩)과 어긋나지 않게. voyage 가 없을 때만 스냅샷.
-  let appPtk = 0, appList = 0, appExtra = 0, keepSet = null;
+  let appPtk = 0, appList = 0, appExtra = 0, keepSet = null, appMgn = [];
   const reloadOut = MFN_RELOAD_COUNTS ? 0 : Object.values((mfnList && mfnList.items) || {}).filter((x) => x && x.reload).length;   // 4.59-01: 양하에서 뺀 재적재 대수(한 줄 참고)
   //  재감사 수리 — 출력도 «지금 앱이 계산한 U.mfn 에 든 컨만 MFN». 머스크 개정 리스트로 MFN 컨이 리스트에 들어가면 U.mfn 에서 빠지므로 행 0 · 머리에 MFN 말 없음. basis edi(리스트 없음)는 mfnList.items 그대로.
-  if (voyage) { try { const U = ptkDischargeUnitsOf(voyage); if (U.basis !== 'edi') { keepSet = U.mfn; appPtk = U.set.size; appExtra = U.extra ? U.extra.size : 0; appList = U.set.size - U.mfn.size - appExtra; } } catch (e) { console.warn('[MFN] 앱 양하 유닛 계산 실패 — 수집기 스냅샷 수로 대신한다', e); } }
+  if (voyage) { try { const U = ptkDischargeUnitsOf(voyage); if (U.basis !== 'edi') { keepSet = U.mfn; appPtk = U.set.size; appExtra = U.extra ? U.extra.size : 0; appList = U.set.size - U.mfn.size - appExtra + (U.mgn ? U.mgn.size : 0); appMgn = U.mgn ? [...U.mgn].sort() : []; } } catch (e) { console.warn('[MFN] 앱 양하 유닛 계산 실패 — 수집기 스냅샷 수로 대신한다', e); } }
   const rows = mfnListRows(voyage ? { ...(mfnList || {}), items: mfnItemsOf(voyage) } : mfnList).filter((r) => !keepSet || keepSet.has(r.cn));   // 4.59-05: 출력 행도 mfnItemsOf 한 벌(터미널 EDI 에서 찾은 MFN 포함)
   //  ★ 5.19 — 선내 위치(양하 EDI 의 자리 · 화면과 같은 표기 fmtPos). 검수사 2026-11-22 07:28 «MFN 리스트에 선내위치도 표기 해주셔야 합니다. 그래야 또 다른것이 내려오는지 확인할수 있씁니다».
   //    EDI 에 그 컨 행이 없거나 자리가 비면 빈 칸(지어내지 않는다).
@@ -130,7 +139,8 @@ export function mfnPackOf(mfnList, voyageKey, voyageInfo, voyage) {
     date: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10),
     arr: String(info.ata || info.eta || info.planDate || '').slice(0, 10),   // 입항(양하)일 — 접안 계획 시작일. 세관 신고용 열
     vv: [info.vslFull || info.vslName || info.vsl || vk.split('_')[0] || '', info.voy_d || info.voy || vk.split('_').slice(1).join('_')].filter(Boolean).join(' '),
-    extra: keepSet ? appExtra : 0, reloadOut, reloadIn: rows.filter((x) => x.reload).length,
+    extra: keepSet ? appExtra : 0, reloadOut,
+    mgn: keepSet ? appMgn.length : 0, mgnCns: keepSet ? appMgn.map((cn) => ({ cn, pos: _posOf[cn] || '' })) : [], reloadIn: rows.filter((x) => x.reload).length,   // 5.44-01 덧붙임 10: mgn·mgnCns — MGN 확정 줄(MFN 목록 아래 한 줄)
     ptk: keepSet ? appPtk : (Number(mfnList && mfnList.ptk) || 0), list: keepSet ? appList : (Number(mfnList && mfnList.list) || 0), src: (mfnList && mfnList.src) || '',
   };
   return { rows, head };
@@ -191,7 +201,7 @@ td.rm { white-space: normal; }
     <tr><th>20FT</th><td>${t.f20 || ''}</td><td>${t.e20 || ''}</td></tr>
     <tr><th>40FT</th><td>${t.f40 || ''}</td><td>${t.e40 || ''}</td></tr>
     <tr><th>TOTAL</th><td colspan="2">${t.total}</td></tr></tbody></table>
-  <div class="sumline">${mfnOsLine(head, t.total) ? _esc(mfnOsLine(head, t.total)) + ' — ' : ''}${_esc(mfnSumLine(head, t.total))}${sub ? ' (' + _esc(sub) + ')' : ''}${head.reloadOut ? ' · 재적재 ' + head.reloadOut + '대는 양하에서 뺌' : ''}${head.reloadIn ? ' · 재적재 예정 ' + head.reloadIn + '대 포함(양하 확인 전)' : ''}</div>
+  <div class="sumline">${mfnOsLine(head, t.total) ? _esc(mfnOsLine(head, t.total)) + ' — ' : ''}${_esc(mfnSumLine(head, t.total))}${sub ? ' (' + _esc(sub) + ')' : ''}${head.reloadOut ? ' · 재적재 ' + head.reloadOut + '대는 양하에서 뺌' : ''}${head.reloadIn ? ' · 재적재 예정 ' + head.reloadIn + '대 포함(양하 확인 전)' : ''}</div>${mfnMgnLine(head) ? `<div class="sumline" data-mgn-line="1">${_esc(mfnMgnLine(head))}</div>` : ''}
   <div class="note">${_esc(MFN_LABEL)}. 40FT 는 HC·45 를 포함합니다.${t.unknown ? ' 규격·F/E 를 모르는 ' + t.unknown + '대는 집계에서 빠집니다.' : ''} 중국행은 원래 목적지가 다롄·톈진(통과화물)이었던 컨으로, 확정되면 정상 양하로 돌립니다.</div>
   <div class="sign"><div class="ln l">CHIEF CHECKER</div><div class="ln r">CHIEF OFFICER</div></div>
 </div></body></html>`;
@@ -209,7 +219,7 @@ export function generateMfnFieldHTML(rows, head = {}, opts = {}) {
   const body = (L.china.length ? grp(`중국행 주의 ${L.china.length}대 — 원래 목적지 다롄·톈진 (확정되면 정상 양하로 돌립니다)`, 'g-cn') + L.china.map(line).join('') : '')
     + (L.ptk.length ? grp(`평택행 ${L.ptk.length}대`, 'g-pt') + L.ptk.map(line).join('') : '');
   const strip = ordered.map((r) => `<tr><td class="s1">${_esc(r.cn)}</td><td class="s2">${_esc(r.type)}</td><td class="s3">${_esc(r.fe)}</td></tr>`).join('');
-  const sumTxt = `MFN ${c.n}대 (${mfnSumLine(head, c.n)})` + (head.reloadOut ? ` · 재적재 ${head.reloadOut}대는 양하에서 뺌` : '') + (head.reloadIn ? ` · 재적재 예정 ${head.reloadIn}대 포함(양하 확인 전)` : '');
+  const sumTxt = `MFN ${c.n}대 (${mfnSumLine(head, c.n)})` + (head.reloadOut ? ` · 재적재 ${head.reloadOut}대는 양하에서 뺌` : '') + (head.reloadIn ? ` · 재적재 예정 ${head.reloadIn}대 포함(양하 확인 전)` : '') + (mfnMgnLine(head) ? ` · ${mfnMgnLine(head)}` : '');
   const warn = L.stripFits ? '' : `<div class="warn no-print">경고 — MFN ${c.n}대는 띠를 최소 글자(${MFN_STRIP_MIN_PT}pt)로 줄여도 한 장에 다 들어가지 않습니다. 띠는 2열로 나누지 않으니 출력 전에 확인하세요.</div>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>MFN 목록</title>
 <style>

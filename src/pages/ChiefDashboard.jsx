@@ -10,7 +10,7 @@ import { fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolve
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
-import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, mgnNowPosText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
+import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, swapPlacesText, mgnLeftNote, mgnCountsOf, mgnWord } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
@@ -2419,6 +2419,8 @@ export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], a
     } catch (e) { console.warn('[보드] 베이사전 장 목록 실패 — 해치 묶기는 폴백으로 갑니다', e); return null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voyage?.info?.imo, voyage?.info?.vsl, v.key]);
+  //  ★ 5.44-01 — 맞바꿈 의심 판정 한 번(그림 겹치기 · «양하 남은» 줄의 MGN 후보 수가 같은 답).
+  const swapBoard = useMemo(() => { try { return voyage ? mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()) : null; } catch (e) { console.warn('[5.44-01 맞바꿈 의심] 상황판 판정 실패 — 계획 자리 그대로 그립니다', e); return null; } }, [voyage, nowMin]);
   const boardContainers = useMemo(() => {
     const out = {};
     //  3.31: 보드 별첨1(선사별)·베이 그림 색도 마감텔리와 같은 선사 코드로(감사 지적).
@@ -2443,11 +2445,12 @@ export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], a
       });
     }
     //  ★ 5.43-01 덧붙임 — 양하 그림에 맞바꿈 의심을 겹친다(항차 화면 베이 그림과 같은 swapSuspectRowsOf 한 벌 — 남은 목록 컨은 MFN 의 입항 원래 자리에 «MGN», 계획 자리는 양하된 칸 «MFN»).
-    try { if (out.discharge && out.discharge.length) out.discharge = swapSuspectRowsOf(out.discharge, mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now())); }
+    //  5.44-01 — MFN 행(입항 원문의 타항 행)에 양하 유닛 표식·평택 POD 를 얹어 별첨·게이지·«남은» 줄이 머리줄(computeStats — ptkDischargeUnitsOf)과 같은 유닛으로 센다.
+    try { if (out.discharge && out.discharge.length && swapBoard) out.discharge = swapSuspectRowsOf(out.discharge, swapBoard); }
     catch (e) { console.warn('[5.43-01 맞바꿈 의심] 상황판 베이 그림 겹치기 실패 — 계획 자리 그대로 그립니다', e); }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ediMaps, recSig, voyage?.info?.vsl, voyage?.discharge?.completed, voyage?.discharge?.termWork, nowMin]);   // 3.31: 배가 바뀌면 선사 별칭도 다시 · 5.43-01: 완료·실적이 바뀌면 맞바꿈 의심도 다시
+  }, [ediMaps, recSig, voyage?.info?.vsl, voyage?.discharge?.completed, voyage?.discharge?.termWork, swapBoard]);   // 3.31: 배가 바뀌면 선사 별칭도 다시 · 5.43-01: 완료·실적이 바뀌면 맞바꿈 의심도 다시
   //  그림에 줄 수 있는 높이 — 보드 높이(100vh − 9rem)를 줄 수(최대 4)로 나누고 카드·호기 머리(≈ 60px)를 뺀다. 포커스(그 배만)면 한 줄 전부.
   const wide = typeof window !== 'undefined' && window.innerWidth >= 640;   // sm 이상 = 가로 배치(줄 높이가 정해짐) → 칸 높이를 재서 채운다
   const fitMaxH = React.useCallback(() => {
@@ -2485,7 +2488,8 @@ export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], a
   //    판정은 utils.bayDoneSplitOf 한 벌(분모 = 별첨 · 장 = 그림과 같은 boardPages · 사전 없으면 줄 없음).
   const bayLines = !voyage ? [] : ['discharge', 'loading'].filter((m) => (boardContainers[m] || []).length).map((m) => {
     const S = bayDoneSplitOf(boardContainers[m], m, voyage[m]?.completed, boardPages);
-    const txt = bayDoneTextOf(S);
+    const _mg = m === 'discharge' && swapBoard && (S.n - S.done) > 0 ? mgnLeftNote(mgnCountsOf(swapBoard.pairs).cand) : '';   // 5.44-01: 남은 컨 가운데 MGN 후보(mfnSwapSuspectsOf 한 벌)
+    const txt = bayDoneTextOf(S) + (_mg && bayDoneTextOf(S) ? ` · ${_mg}` : '');
     return txt ? { m, S, txt } : null;
   }).filter(Boolean);
   const bayHead = bayLines.length ? (
@@ -3350,10 +3354,12 @@ export function SwapSuspectAlert({ voyage, className = '', nowMin = 0 }) {
   return (
     <div role="alert" data-chief-swap={S.pairs.map((p) => `${p.mfn}>${p.mgn}`).join(',')}
       className={`animate-pulse rounded border-2 border-rose-500 bg-rose-950/70 text-rose-100 font-bold px-1.5 py-1 leading-snug ${className}`}>
-      <div>⚠ 맞바꿈 의심 {S.pairs.length}건 — MFN {S.pairs.length} · MGN 후보 {S.pairs.length}</div>
+      <div>⚠ {(() => { const c = mgnCountsOf(S.pairs); return c.conf ? `MGN ${c.conf}대 확정(양하 끝 · 총계에서 뺌)${c.swap ? ` · 맞바꿈 ${c.swap}건` : ''}${c.cand ? ` · MGN 후보 ${c.cand}` : ''}` : `${c.swap ? `맞바꿈 의심 ${c.swap}건 — MFN ${c.swap} · ` : ''}MGN 후보 ${c.cand}`; })()}</div>
       {S.pairs.map((p) => (
         <div key={p.mgn} className="mono font-medium" data-chief-swap-pair={p.mgn}>
-          베이 {p.label} · MFN <span className="text-amber-200">{p.mfn}</span> 내려옴{p.mfnOrigPos ? `(입항 ${p.mfnOrigPos})` : ''} ↔ MGN 후보 <span className="text-sky-200">{p.mgn}</span>(계획 {p.mgnPos || '—'}) 안 내려옴{p.mfnOrigPos ? ` — ${mgnNowPosText(p)}` : ''}
+          {p.mfn
+            ? <>베이 {p.label} · MFN <span className="text-amber-200">{p.mfn}</span> 내려옴 ↔ {mgnWord(p)} <span className="text-sky-200">{p.mgn}</span> 안 내려옴(계획 자리 {p.mgnPos || '—'}) — {swapPlacesText(p)}</>
+            : <>베이 {p.label} · {mgnWord(p)} <span className="text-sky-200">{p.mgn}</span> 안 내려옴 — {swapPlacesText(p)}</>}{/* 5.44-01 02f-3: 확정 여부는 판정 한 벌(p.confirmed) */}
         </div>
       ))}
     </div>
