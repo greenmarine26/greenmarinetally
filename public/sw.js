@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.44-02';
-const NOTE = '[수석] 5.44-02 호기를 고르지 않은 수석은 상황판과 홈에서 대기가 아니라 이름 옆 (수석)으로 작업 중에 보입니다. 호기를 고른 수석은 종전처럼 호기 작업자로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.44-03';
+const NOTE = '[수석] 5.44-03 카톡에 수석이 올린 작업 보고로는 호기 작업자 등록이 되지 않습니다. 수석이 앱에서 직접 호기를 고르면 종전처럼 호기 작업자로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

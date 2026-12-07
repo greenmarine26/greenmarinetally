@@ -80,7 +80,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((cdSrc.match(/chiefs=\{chiefOf\(/g) || []).length === 3, '상황판 카드 셋(보드·폰·시트)이 chiefs 를 받는다');
   ok((hp.match(/chiefNames=\{chiefDeskNamesOf\(/g) || []).length === 2, '홈 줄·상세가 chiefNames 를 받는다');
   ok(/here: [^,]*chiefDeskOf\(i, key\)/.test(cdSrc), '호기 칸 이름 명단(rosterOfVoyage)에 호기 없는 수석은 «여기 없음» — 호기 칸에 안 들어간다');
-  ok(/export const APP_VERSION = 'TallyOne 5\.44-02'/.test(ut), "APP_VERSION 'TallyOne 5.44-02'");
+  ok(/export const APP_VERSION = 'TallyOne 5\.44-02'/.test(ut) || /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.44-02'/.test(ut), "APP_VERSION 'TallyOne 5.44-02'(다음 판이면 앞 판 주석 — 5.44-03)");
   const note = (ut.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
   ok(/^\[수석\] /.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2, 'APP_NOTE «[수석]» 표지 · 두 문장 이내', note);
   ok(/node tools\/smoke_chiefwatch54402\.cjs/.test(bs), 'build.sh 가 이 연막을 돌린다');

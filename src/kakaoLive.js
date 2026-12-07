@@ -19,6 +19,7 @@ import { keyFor as crewShiftAt } from './crewTimed.js';
 import { planMirWorkReport } from './workReportPlan.js';
 import { isOwnerName } from './adminGuard.js';
 import { isHiddenStaff, allStaffNames } from './staffList.js';
+import { isChiefDuty } from './equipHold.js';   // 5.44-03: 수석 판정 한 벌(직책 «수석검수» · staffList.displayRole) — 카톡 보고로 수석을 호기·작업자에 적지 않는다
 
 //  ★ 5.35-01 — 카톡 방 글은 앱 안에서만 쓴다(예보·작업 시작/종료 기록). **글 자체를 화면에 보이는 것은 소유자(검수사)와 클로드(테스터 «클로드»·«클로드2»)뿐이다.**
 //    검수사 2026-12-02 06:17 «카톡 메시지가 앱에 노출이 되고 있습니다. 절대 노출이 되면 안됩니다. 앱 내부에서만 관리하고 외부엔 보이지 않게 처리 바랍니다. 클로드와 저만 보면 됩니다.»
@@ -282,6 +283,10 @@ export function kakaoCrewRegOf(voy, signals, nowMs) {
     const tag = `${key} ${sk} ${eq} ${hm} «${x.by || ''}»`;
     const dk = `${sk}|${eq}|${nm}|${x.ts}`; if (seen.has(dk)) continue; seen.add(dk);
     if (!nm) { notes.push(`${tag} — 사람 이름으로 읽히지 않아 호기 기록 안 함`); continue; }
+    //  5.44-03 — 보낸 사람이 수석검수면 조 등록·교대 기록을 만들지 않는다(앱에서 수석이 직접 호기를 고르는 길·미르 등록은 그대로).
+    //    검수사 2026-12-08 03:40 «카톡에 수석이 있다고해서 호기에 등록이 되면 안됩니다.» · 판정은 equipHold.isChiefDuty 한 벌.
+    //    대신 알림 가리기(lastOn)에도 넣지 않는다 — 수석 글이 일반 검수원의 다음 보고를 «대신 알림» 으로 막지 않게.
+    if (isChiefDuty(nm)) { notes.push(`${tag} — ${nm} 은 수석검수라 카톡 보고로 호기 기록 안 함`); continue; }
     //  조 사이 빈 시간(06:30~08:00 · 17:30~19:00)의 글은 앞 조로 소급하지 않는다(감사 중-2) — 카페리 17:30~19:00 은 주간 사람이 이어 하므로 교대만 본다
     const sh = crewShiftAt(x.ts);
     const inGap = x.ts - sh.startMs > (/야간$/.test(sh.key) ? 11.5 : 9.5) * 3600000;
@@ -334,7 +339,7 @@ export function kakaoCrewPresenceOf(voy, msgs, nowMs) {
     if (/(?:수석|부장|과장|차장|실장|이사)\s*$/.test(String(m.who || '').trim())) continue;   // 직함이 붙은 관리자 글은 작업자로 안 셈(감사 중-1)
     const w0 = cleanWho(m.who);
     const nm = kakaoStaffName(w0);
-    if (!nm || isOwnerName(nm) || isHiddenStaff(nm)) continue;   // 검수사 본인·클로드는 작업자 아님(관리자 — 호기는 카톡 시작 보고·미르로만)
+    if (!nm || isOwnerName(nm) || isHiddenStaff(nm) || isChiefDuty(nm)) continue;   // 검수사 본인·클로드는 작업자 아님(관리자 — 호기는 카톡 시작 보고·미르로만) · 5.44-03 수석검수도 그 조 작업자(AI 칩)로 안 셈(isChiefDuty 한 벌)
     const sk = crewShiftAt(m.ts).key;
     if ((cp[sk] && cp[sk][nm]) || patch[`voyages/${key}/info/crewPresent/${sk}/${nm}`]) continue;
     patch[`voyages/${key}/info/crewPresent/${sk}/${nm}`] = { at: m.ts, src: 'kakao' };
