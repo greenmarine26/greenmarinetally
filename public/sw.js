@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.44-01';
-const NOTE = '5.44-01 터미널이 내린 목록 밖 컨은 상세 카드·베이 그림·상황판이 같은 «내린 자리»와 «입항 원래 자리»로 보입니다. 터미널 양하 계획에만 있는 목록 밖 컨도 양하 예정 MFN 으로 셉니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.44-02';
+const NOTE = '[수석] 5.44-02 호기를 고르지 않은 수석은 상황판과 홈에서 대기가 아니라 이름 옆 (수석)으로 작업 중에 보입니다. 호기를 고른 수석은 종전처럼 호기 작업자로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

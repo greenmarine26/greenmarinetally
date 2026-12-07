@@ -5,6 +5,7 @@
 //   ⚠ 앱을 닫아 로그아웃이 안 된 채 남은 사람이 호기를 영원히 막지 않게, 마지막 활동이 속한 근무조(주간 08:00~17:30 · 야간 19:00~익일 06:30)가 끝나고 30분이 지나면 놓아준다.
 //   (4.75 — 앞 판은 마지막 활동 4시간 고정이라 입력 없이 지켜보는 야간 근무자가 한밤에 풀렸다)
 import { holderShiftOf, sameHoldShift, shiftAt } from './workShift.js';   // 4.79: 호기 보유 키 = 항차+호기+조
+import { displayRole } from './staffList.js';   // 5.44-02: 수석 판정은 직책 한 벌(staffList.displayRole — «부장(수석검수)» → «수석검수»). staffList 는 import 가 없어 순환이 없다
 export function equipHoldUntil(at) {
   const KST = 9 * 3600 * 1000, H = 3600 * 1000;
   const k = new Date(at + KST);
@@ -15,6 +16,12 @@ export function equipHoldUntil(at) {
 }
 const SKIP_HOLDERS = ['클로드'];
 
+//  지금 쥔 호기 — 로그인 때 지정(assignEquip)과 작업 중 바꾼 호기(workEquip) 가운데 더 나중에 정한 쪽(4.74: 작업 중 바꾸는 길도 같은 판정).
+//    5.44-02: equipHoldersOf 안에 있던 식을 그대로 꺼냈다 — 수석 «호기 고름» 판정(chiefDeskOf)이 같은 한 벌을 쓴다.
+export function curEquipOf(i, voyageKey) {
+  if (!i || !voyageKey) return '';
+  return (i.lastVoyage === voyageKey && i.workEquip && (Number(i.workAt) || 0) > (Number(i.assignAt) || 0)) ? i.workEquip : (i.assignVoyage === voyageKey ? (i.assignEquip || '') : '');
+}
 //  4.79 — 호기를 쥔 사람의 키는 항차+호기+조다(검수사 «주야 각1인이 한크레인씩»). myShift = 내가 고른 조('day'|'night'), 비면 지금 시각의 조. 연태 OBWH·일조 RZOR 는 조를 보지 않는다(workShift.holdKeyShiftOf).
 export function equipHoldersOf(inspectors, voyageKey, myName, now = Date.now(), myShift = '') {   // 4.85: 이 항차·내 조에서 호기를 쥔 사람들 [{name, equip}] — 교대 단추와 equipHolderOf 가 한 벌로 쓴다
   const out = [];
@@ -23,8 +30,7 @@ export function equipHoldersOf(inspectors, voyageKey, myName, now = Date.now(), 
   for (const i of Object.values(inspectors || {})) {
     if (!i || !i.name || i.name === myName || SKIP_HOLDERS.includes(i.name)) continue;
     if (i.loggedIn !== true || i.workMode === 'view') continue;
-    //  지금 쥔 호기 — 로그인 때 지정(assignEquip)과 작업 중 바꾼 호기(workEquip) 가운데 더 나중에 정한 쪽(4.74: 작업 중 바꾸는 길도 같은 판정)
-    const curEq = (i.lastVoyage === voyageKey && i.workEquip && (Number(i.workAt) || 0) > (Number(i.assignAt) || 0)) ? i.workEquip : (i.assignVoyage === voyageKey ? i.assignEquip : '');
+    const curEq = curEquipOf(i, voyageKey);
     if (!curEq) continue;
     if (!sameHoldShift(voyageKey, holderShiftOf(i), mine)) continue;   // 4.79: 다른 조가 쥔 같은 호기는 막지 않는다
     if (i.loggedOutAt && i.loginAt && i.loggedOutAt > i.loginAt) continue;
@@ -49,8 +55,41 @@ export function standbyNamesOf(inspectors, voyageKey, activeNames = [], visible 
   for (const i of Object.values(inspectors || {})) {
     if (!i || !i.name || have.has(i.name) || i.loggedIn !== true || i.workMode === 'view') continue;
     if (i.assignVoyage !== voyageKey) continue;
+    if (chiefDeskOf(i, voyageKey)) continue;   // 5.44-02: 호기를 고르지 않은 수석은 «대기»가 아니다 — chiefDeskNamesOf 가 «(수석)» 으로 낸다
     if (i.loggedOutAt && i.loginAt && i.loggedOutAt > i.loginAt) continue;
     const at = Number(i.lastActive) || Number(i.assignAt) || 0;
+    if (!at || now > equipHoldUntil(at)) continue;
+    if (!visible(i.name)) continue;
+    out.push(i.name);
+  }
+  return out;
+}
+
+//  ★ 5.44-02 수석 본연의 업무 — 호기를 고르지 않은 수석은 «대기»도 «호기 작업자»도 아니고 «(수석)» 으로 작업 중이다.
+//    검수사 2026-12-08 00:17 «DJCF 에 수석이 왜 검수대기가 되어있는지?» · 00:19 «수석은 화면 보는 자체가 작업입니다.» ·
+//    00:22 «수석이 장비를 선택해서 양하나 선적작업을 할때는 상황이 틀려집니다. 장비를 고르지 않고 베이를 수정할때는 수석 본연의 업무입니다.»
+//    수석 = 직책 «수석검수»(staffList.displayRole 한 벌 · 부수석·테스터는 넣지 않는다). 호기를 고른 수석은 일반 검수원과 같은 규칙(호기 칸·대기).
+export function isChiefDuty(name) {
+  return !!name && displayRole(name) === '수석검수';
+}
+/** 이 사람이 이 항차에서 «호기 없는 수석» 인가 — 작업 중 목록(90초)·대기 목록이 이 사람을 빼고, chiefDeskNamesOf 가 «(수석)» 으로 낸다(이름 두 번 금지). */
+export function chiefDeskOf(i, voyageKey) {
+  return !!(i && i.name && voyageKey && isChiefDuty(i.name) && !curEquipOf(i, voyageKey));
+}
+/** 이 항차를 지금 보고 있는 «호기 없는 수석» 이름들. 90초 안에 입력이 있으면 그 입력의 항차(lastVoyage — 작업 중 목록과 같은 잣대),
+ *  없으면 지정 항차(assignVoyage — 대기 목록과 같은 잣대 · 조회만 제외). 로그아웃·근무조 끝+30분(equipHoldUntil)은 종전 한 벌 그대로. */
+export function chiefDeskNamesOf(inspectors, voyageKey, visible = () => true, now = Date.now()) {
+  if (!voyageKey) return [];
+  const out = [];
+  for (const i of Object.values(inspectors || {})) {
+    if (!i || !i.name || i.loggedIn === false) continue;
+    if (i.loggedOutAt && i.loginAt && i.loggedOutAt > i.loginAt) continue;
+    const la = Number(i.lastActive) || 0;
+    const live = !!(la && now - la <= 90000 && i.lastVoyage);
+    const where = live ? i.lastVoyage : ((i.loggedIn === true && i.workMode !== 'view') ? i.assignVoyage : '');
+    if (where !== voyageKey) continue;
+    if (!chiefDeskOf(i, voyageKey)) continue;
+    const at = la || Number(i.assignAt) || 0;
     if (!at || now > equipHoldUntil(at)) continue;
     if (!visible(i.name)) continue;
     out.push(i.name);

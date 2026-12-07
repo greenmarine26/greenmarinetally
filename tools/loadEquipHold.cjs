@@ -4,6 +4,8 @@ module.exports = function loadEquipHold(root = '.') {
   //  ★ 일괄수리(2026-11-10): workShift.js 가 선박 성질표(shipPolicyCore.js — import 없는 순수 모듈)를 부른다 — 세 파일을 차례로 잇는다.
   const sp = fs.readFileSync(root + '/src/shipPolicyCore.js', 'utf8').replace(/export /g, '');
   const ws = fs.readFileSync(root + '/src/workShift.js', 'utf8').replace(/^import .*$/gm, '').replace(/export /g, '');
+  //  5.44-02: equipHold.js 가 staffList.js(import 없는 직원 명단)의 displayRole 을 부른다 — 앞에 잇는다.
+  const sl = fs.readFileSync(root + '/src/staffList.js', 'utf8').replace(/export /g, '');
   const eh = fs.readFileSync(root + '/src/equipHold.js', 'utf8').replace(/^import .*$/gm, '').replace(/export /g, '');
-  return sp + '\n' + ws + '\n' + eh;
+  return sp + '\n' + ws + '\n' + sl + '\n' + eh;
 };

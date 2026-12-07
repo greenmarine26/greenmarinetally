@@ -24,7 +24,7 @@ import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 
 //   여는 버튼 없이 마운트만 남은 고아 코드였다(showPortMisCapture를 켜는 곳이 없음).
 import { decideBadge, DEPART_REMAIN_MAX, notStartedYet, departOk } from '../badgeRule.js';   // V9.57: ±12h 창 가드 단일화(inWindow)
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5: 화면 데이터만 새로고침
-import { standbyNamesOf } from '../equipHold.js';   // 4.73
+import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
@@ -593,6 +593,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
       if (i.loggedIn === false) return;              // V7.94-14: 로그아웃 마킹 제외
       if (Date.now() - i.lastActive > 90000) return; // 90초 이내만
       if (!isVisibleStaff(i.name, isOwnerName(inspector))) return;   // 1.73: 개발·시험 계정은 소유자에게만
+      if (chiefDeskOf(i, i.lastVoyage)) return;      // 5.44-02: 호기를 고르지 않은 수석은 chiefNames 가 «(수석)» 으로 한 번만 낸다
       if (!out[i.lastVoyage]) out[i.lastVoyage] = [];
       out[i.lastVoyage].push({ name: i.name, mode: i.lastMode });
     });
@@ -812,6 +813,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
   const rowOf = (v) => (
     <ShipRow key={v.key} voyage={v} pilotForecast={pilotForecast} activeInspectors={activeInspectors[v.key] || []}
       standbyNames={standbyNamesOf(inspectors, v.key, (activeInspectors[v.key] || []).map((a) => a.name), (n) => isVisibleStaff(n, isOwnerName(inspector)))}
+      chiefNames={chiefDeskNamesOf(inspectors, v.key, (n) => isVisibleStaff(n, isOwnerName(inspector)))}
       selected={wide && v.key === curKey} canComplete={!_viewOnly} inspectorDone={isAllDone(v)} modeDone={modeDoneOf(v)}
       autoDone={!!inspector && !_viewOnly && !HIDDEN_STAFF.includes(inspector) && !isTester(inspector)}
       onOpen={(m) => onOpenVoyage(v.key, m)}
@@ -821,6 +823,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     <ShipDetail key={v.key} voyage={v} inspector={inspector} pilotForecast={pilotForecast} showOpen={showOpen} nowMin={Math.floor(hbNow / 60000)}
       activeInspectors={activeInspectors[v.key] || []}
       standbyNames={standbyNamesOf(inspectors, v.key, (activeInspectors[v.key] || []).map((a) => a.name), (n) => isVisibleStaff(n, isOwnerName(inspector)))}
+      chiefNames={chiefDeskNamesOf(inspectors, v.key, (n) => isVisibleStaff(n, isOwnerName(inspector)))}
       onOpen={(m) => onOpenVoyage(v.key, m)}
       onDelete={_viewOnly ? null : () => handleDelete(v.key, v.info.vsl, v.info.voy)}
       onComplete={_viewOnly ? null : (mode) => setCompleteTarget({ key: v.key, vsl: v.info.vsl, voy: v.info.voy, mode })}
@@ -1657,7 +1660,7 @@ export function autoCompleteTargets(voyage, { remD = null, remL = null, canWrite
 
 // ── ★ 4.25 배 줄(설계 «한 줄 = 부두 띠·선박명·항차·선석·막대 둘·상태») — 누르면 컴은 오른쪽 상세, 폰은 전체화면 시트(onSelect). ──
 //   V9.57(H6) 출항 배지 «한 번 뜨면 유지»(departBadgeAt) 기록은 이 줄이 한다. 줄은 접힌 묶음 안에서도 언마운트하지 않는다(hidden) — 콘앱(cone.html)이 이 값으로 출항을 표시한다.
-export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], standbyNames = [], selected = false, onSelect, onOpen = null, canComplete = false, inspectorDone = false, modeDone = null, autoDone = false }) {
+export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], standbyNames = [], chiefNames = [], selected = false, onSelect, onOpen = null, canComplete = false, inspectorDone = false, modeDone = null, autoDone = false }) {
   const { dis, loa, disStats, loaStats, pier, berth, departBadge, _termWorking, _crewN, _isToday, remD: _aRemD, remL: _aRemL } = shipViewOf(voyage, pilotForecast);
   // V9.57(H6): 한 번 뜨면 유지(sticky) 기록 — departBadgeAt이 이미 있으면 발화하지 않고, 실패는 console.warn으로 드러낸다.
   const _isDepart = !!(departBadge && departBadge.kind === 'depart');
@@ -1703,8 +1706,10 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
   const schedTxt = eTxt ? `${sTxt} ${eTxt}` : sTxt;
   let stLead = '', stCls = 'text-dim-300', stTitle = '';
   //  5.37-02: 본선 작업 중이면 «검수원 N명»(앱 접속 수보다 작게 안 말함)
-  const _crewTxt = _termWorking ? `검수원 ${Math.max(_crewN || 1, activeInspectors.length + standbyNames.length)}명` : '';
-  if (activeInspectors.length) { stLead = `● ${activeInspectors.map(a => a.name).join(', ')} 작업중${_crewTxt ? ` · ${_crewTxt}` : ''}`; stCls = 'text-emerald-300'; }
+  const _crewTxt = _termWorking ? `검수원 ${Math.max(_crewN || 1, activeInspectors.length + standbyNames.length + chiefNames.length)}명` : '';
+  //  5.44-02: 호기를 고르지 않은 수석은 «이름(수석)» 으로 작업중 줄에 — 대기로 보이지 않는다(검수사 2026-12-08 00:19 «수석은 화면 보는 자체가 작업입니다.»)
+  const _workTxt = [...activeInspectors.map(a => a.name), ...chiefNames.map((n) => `${n}(수석)`)].join(', ');
+  if (activeInspectors.length || chiefNames.length) { stLead = `● ${_workTxt} 작업중${_crewTxt ? ` · ${_crewTxt}` : ''}${!activeInspectors.length && standbyNames.length ? ` · ◌ ${standbyNames.join(', ')} 대기` : ''}`; stCls = 'text-emerald-300'; }
   else if (standbyNames.length) { stLead = `${_termWorking ? `본선 작업중 ${_crewTxt} · ` : ''}◌ ${standbyNames.join(', ')} 대기`; stCls = 'text-dim-200'; stTitle = '로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중'; }   // 4.74
   else if (doneTxt) { stLead = doneTxt; stCls = 'text-amber-300'; }
   else if (_termWorking) { stLead = `본선 작업중 ${_crewTxt}`; stCls = 'text-cyan-200'; stTitle = '터미널(동방·PCTC)이 이 배를 작업 중으로 알리고 있습니다. 검수원 수는 지금 일하는 호기 수(갱당 1명 · 연태 3명 · 일조 RORO 2명 + LOLO 1명)입니다 — 앱 접속과 무관.'; }
@@ -1785,7 +1790,7 @@ function bayProgressOf(section, units, fb = null) {
 
 // ── ★ 4.25 고른 배 상세 — 종전 카드 한 장의 내용 전부(배지·항로·예보·대수 내역·상태·완료·지금 처리·삭제)를 한 판에 편다 + 베이별 진행 · 자료 대수 · 실 정책 한 줄. ──
 //   컴은 오른쪽 칸, 폰은 전체화면 시트 안. 처리기(onOpen·onDelete·onComplete·onUndoComplete·지금 처리)는 종전 카드에 넘기던 그대로다.
-export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyNames = [], onOpen, onDelete, onComplete, inspectorDone, modeDone, onUndoComplete, pilotForecast = {}, inspector = '', laneRow = null, zapSt = null, policy = null, onEditPolicy = null, showOpen = true }) {
+export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyNames = [], chiefNames = [], onOpen, onDelete, onComplete, inspectorDone, modeDone, onUndoComplete, pilotForecast = {}, inspector = '', laneRow = null, zapSt = null, policy = null, onEditPolicy = null, showOpen = true }) {
   // 2.19: 카드 하단 액션 버튼 **한 규격**. 높이 한 칸 · 한 줄 고정 · 폰 균등.
   //   ⚠ 여기에 색만 이어 붙인다. 높이·패딩·글자 크기를 개별 버튼에서 다시 주지 않는다.
   //   4.25 2차(모의 확인 ①): 폰에서 단추가 줄지 않는다(flex 1 0 auto — 글자 너비 밑으로 안 줄고 남는 폭만 나눠 갖는다). 한 줄에 안 들어가면 다음 줄로 내려간다.
@@ -2064,11 +2069,12 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
 
       {/* 상태 — 접속 검수원 · 본선 작업중(4.05) · 대기 중 */}
       <div className="text-sm text-dim-300 flex items-center gap-1.5 flex-wrap" data-ship-status="1">
-        {activeInspectors.length > 0 ? (
+        {activeInspectors.length > 0 || chiefNames.length > 0 ? (
           <>
             <Users className="ico-s text-emerald-400"/>
-            <b className="text-emerald-300">● {activeInspectors.map(a => a.name).join(', ')} 작업중</b>
-            {_termWorking && <span className="text-dim-200" data-crew-head="1"> · 검수원 {Math.max(_crewN || 1, activeInspectors.length + standbyNames.length)}명</span>}
+            <b className="text-emerald-300" data-ship-working="1">● {[...activeInspectors.map(a => a.name), ...chiefNames.map((n) => `${n}(수석)`)].join(', ')} 작업중</b>{/* 5.44-02: 호기 없는 수석 «이름(수석)» */}
+            {_termWorking && <span className="text-dim-200" data-crew-head="1"> · 검수원 {Math.max(_crewN || 1, activeInspectors.length + standbyNames.length + chiefNames.length)}명</span>}
+            {!activeInspectors.length && standbyNames.length > 0 && <span title="로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중"> · <b className="text-dim-200" data-ship-standby="1">◌ {standbyNames.join(', ')} 대기 중 (입력 없음)</b></span>}
           </>
         ) : standbyNames.length > 0 ? (
           <span title="로그인해 있고 이 배 작업자로 지정됐지만 지금 입력이 없습니다 — 눈으로 보는 중">

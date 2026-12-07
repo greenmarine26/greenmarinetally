@@ -1959,6 +1959,8 @@ fi
     node tools/smoke_submit475.cjs || { echo "✗ 검수 리스트 제출용 연막검사 실패 — 배포 금지"; exit 1; }
     #  4.73: 대기 작업자 표시
     node tools/smoke_standby473.cjs || { echo "✗ 대기 작업자 표시 연막검사 실패 — 배포 금지"; exit 1; }
+    #  5.44-02: 호기를 고르지 않은 수석검수는 «이름 (수석)» 작업 중 — 수석 네 경우·일반·부수석·로그아웃·근무조 끝 · 실자료 DJCF 0154N · 상황판 보드·폰 카드·홈 줄·상세 렌더(jsdom)
+    node tools/smoke_chiefwatch54402.cjs "$(pwd)" || { echo "✗ 5.44-02 수석 «(수석)» 표시 연막검사 실패 — 배포 금지"; exit 1; }
     #  4.72: 로그아웃 없이 쥔 호기는 다른 사람이 못 고른다
     node tools/smoke_equiphold472.cjs || { echo "✗ 호기 점유 연막검사 실패 — 배포 금지"; exit 1; }
     NODE_PATH="$PWD/node_modules" node tools/smoke_crewpool516.cjs || { echo "✗ 호기 공동 담당 연막검사 실패 — 배포 금지"; exit 1; }   # 5.16
