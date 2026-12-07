@@ -205,6 +205,23 @@ echo "✓ cone-usereq.js 생성·복사 (${_URKB} KB)"
 if [ "$_URKB" -gt 20 ]; then
   echo "⛔ cone-usereq.js 가 20KB 를 넘었다 — useReq.js 가 React·firebase·utils 를 끌어들였는지 확인하십시오(순수 함수만). 배포 금지"; exit 1
 fi
+# ★ ConeOne 3.09 (TallyOne 5.44): 사용 요청 결과 알림 부품 — 콘앱 서비스워커(cone-sw.js) 등록으로 FCM 토큰을 받는다(window.ConePush).
+#   firebase/app·messaging 만 싣는다. 막힌 폰이 [사용 요청하기]를 누르고 알림을 허락했을 때만 받는다(콘앱 본체·첫 화면은 부르지 않는다).
+echo "[+] 콘앱 결과 알림 부품 번들 생성 (cone-push.js)..."
+node_modules/.bin/esbuild src/conePush.entry.js --bundle --outfile=public/cone-push.js \
+  --format=iife --minify --target=es2017 --log-level=error \
+  --banner:js="// 콘앱 사용 요청 결과 알림 부품(src/conePush.entry.js 를 build.sh 가 묶은 것 — 손으로 고치지 않는다). 막힌 폰이 알림을 허락했을 때만 받는다." \
+  || { echo "⛔ cone-push.js 번들 실패 — 콘앱 막힌 폰이 결과 알림을 받지 못합니다. 배포 금지"; exit 1; }
+cp public/cone-push.js dist/ 2>/dev/null || true
+cp public/cone-push.js ./
+_CPKB=$(du -k public/cone-push.js | cut -f1)
+echo "✓ cone-push.js 생성·복사 (${_CPKB} KB)"
+if [ "$_CPKB" -gt 120 ]; then
+  echo "⛔ cone-push.js 가 120KB 를 넘었다 — firebase/app·messaging 말고 다른 것(database·React)이 딸려 왔는지 확인하십시오. 배포 금지"; exit 1
+fi
+if ! grep -q "cone-push.js" public/cone.html || ! grep -q "window.ConePush" public/cone.html; then
+  echo "⛔ cone.html 문지기가 cone-push.js·window.ConePush 를 부르지 않는다 — 콘앱 결과 알림이 끊긴다. 배포 금지"; exit 1
+fi
 #  3.41: 답 고르기 한 벌(mirAnswer + chiefAnswers·cargoPlanCore)이 실려 747KB → 약 930KB. 베이사전(twin→shipStructure 1.2MB)·
 #    마감텔리(tallyReport)·PORT-MIS 매처는 검수앱이 ctx 로 실어 주고 번들에는 안 싣는다 — 이 선을 넘으면 그것이 딸려 온 것이다.
 if [ "$_MIRKB" -gt 1000 ]; then
@@ -1802,7 +1819,8 @@ fi
       && node tools/smoke_access469.cjs "$SMOKE_AX" "$(pwd)" || { rm -f "$SMOKE_AX"; echo "✗ 접속 기록 연막검사 실패 — 배포 금지"; exit 1; }
     node tools/smoke_mfnmgn54301.cjs "$(pwd)" || { echo "✗ 5.43-01 터미널 MFN·맞바꿈 의심(MGN 후보) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.43-01: 실자료 고정본 MCSN 647N — 추가분 → MFN · 터미널 계획 자리 · 베이 44 카드 35/35 · 자료 점검 · 수석 상황판 알림 · 시프팅·세관 없는 배·누락 표식 종전 그대로 · 다른 배 셋 전후 같음
     node tools/smoke_usereq542.cjs "$(pwd)" || { echo "✗ 5.42 사용 요청 연막검사 실패 — 배포 금지"; exit 1; }   # 5.42: 실자료 고정본 — 막힌 화면 요청서 → 관리앱 «출입» 승인·거부·다시 막기·급할 때 직접 열기 · 콘앱 문지기 같은 글·판정 · 탭 넷 · 헤더 👑 숫자(실소스 + 메모리 DB · jsdom)
-    node tools/smoke_owner543.cjs "$(pwd)" || { echo "✗ 5.43 관리앱 2차 연막검사 실패 — 배포 금지"; exit 1; }   # 5.43: 실자료 고정본(12-07 00:16) — 출입 두 쪽(검수앱 사람·콘앱 기기 칩·판·급할 때) · 퇴사자 판 · 활동 세 칸 · 비용 카드 · 기타 타일 여섯 · 5.42 결함 일곱 · 정답은 원자료에서 따로 센다(jsdom · 메모리 DB)
+    node tools/smoke_owner543.cjs "$(pwd)" || { echo "✗ 5.43 관리앱 2차 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_usereq544.cjs "$(pwd)" || { echo "✗ 5.44 사용 요청 결과 알림·요청 기록·약속 위반으로 다시 막기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.44: 가짜 Notification·FCM 으로 허락·막음·미지원 세 갈래 · 승인·거부 저장 모양 · 보관 기록 · 처리한 요청 판 · 약속 위반 안내(검수앱·콘앱) · 5.43 다음 판 후보 다섯(jsdom · 메모리 DB)   # 5.43: 실자료 고정본(12-07 00:16) — 출입 두 쪽(검수앱 사람·콘앱 기기 칩·판·급할 때) · 퇴사자 판 · 활동 세 칸 · 비용 카드 · 기타 타일 여섯 · 5.42 결함 일곱 · 정답은 원자료에서 따로 센다(jsdom · 메모리 DB)
     node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기
     node tools/smoke_food539.cjs "$(pwd)" || { echo "✗ 5.40 맛집 수첩 한눈에 보기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.40: 영업 상태·지역 묶음·대표 메뉴(고정본 50곳) · FoodPage jsdom 렌더(접힌 카드에 확인 기록 없음) — 번들 실패도 실패다(건너뜀 없음)
     node tools/smoke_food541.cjs "$(pwd)" || { echo "✗ 5.41 맛집 수첩 수정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.41: 수정 창(입력 꼴·값 숫자·이름 없는 줄 버림·영업시간 미리보기 = foodOpenState) · fbEditFoodSpot 을 메모리 DB 에 붙여 바뀐 칸만 update · FoodPage jsdom 에서 [✏ 수정] 눌러 저장 · 고치지 않은 49곳 화면 불변

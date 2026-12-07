@@ -2,6 +2,8 @@
 //   ① 판정 한 벌(useReq.js) ② 검수앱 막힌 화면 → 관리앱 «출입» → 승인·거부·다시 막기·급할 때 직접 열기(실소스 firebase.js + 진짜 화면 jsdom 렌더)
 //   ③ 콘앱 문지기(cone.html 을 jsdom 에서 — REST 를 같은 메모리 DB 에 잇는다)가 같은 글·같은 판정으로 도는지 ④ 탭 넷에 있던 기능이 다 있는지 ⑤ 헤더 👑 숫자 ⑥ 연결 구조·판 번호를 본다.
 //   5.43 — «출입»이 [검수앱 사람 | 콘앱 기기] 두 쪽이 되고(콘앱 [목록] → 사용 기기 칩·판·급할 때 막힌 기기) 활동·비용·기타가 새 모습이 되어, 옛 모습을 세던 단언을 새 자리로 옮겼다(요청 흐름·판정·저장 단언은 그대로).
+//   5.44 — 승인받았던 사람·기기의 [막기]는 확인창 대신 «그때의 요청서» 판([약속 위반으로 막기]·[그냥 막기])이 뜬다(검수사 2026-12-07 03:51). 그래서 [6]·[9]의 «한 번 묻고 막는다» 단언을
+//          판 → [닫기]면 저장 안 함 · [그냥 막기]면 같은 저장으로 옮겼다. 요청 저장에 보관 기록 한 줄이 붙어 시간 제한 수가 3 → 4, 승인의 접근 열기에 {viaReq:true}가 붙었다(뜻은 같음).
 //   실행 — node tools/smoke_usereq542.cjs <repoRoot>. 번들이 안 묶여도 실패다(건너뜀 없음). 실 Firebase 로 나가는 요청은 0건이어야 한다.
 'use strict';
 const path = require('path');
@@ -191,9 +193,14 @@ const OWNER = '김성일';
   click($('[data-gate-chip="최관식"]')); await until(() => $('[data-gate-sheet="최관식"]'));
   const sheet = () => $('[data-gate-sheet]');
   ok(sheet() && $('[data-gate-toggle]', sheet()).textContent === '막기' && $$('[data-gate-perm]', sheet()).map((x) => x.getAttribute('data-gate-perm')).join() === '관리자,개발용,매트릭스,테스터' && $('[data-gate-retire]', sheet()).textContent === '퇴사 처리' && $('[data-gate-kick]', sheet()).textContent === '접속 기록 지우기', '판 — 큰 [막기] · 권한 스위치 넷(관리자·개발용·매트릭스·테스터) · 퇴사 처리 · 접속 기록 지우기');
-  confirmAns = false; click($('[data-gate-toggle]', sheet())); await wait(150);
-  ok(getAt('staffOff/최관식') === null && confirms.length === 1 && /^최관식 님을 막습니다\./.test(confirms[0]), '[막기]는 한 번 묻고, 아니오면 저장하지 않는다');
-  confirmAns = true; click($('[data-gate-toggle]', sheet())); await until(() => getAt('staffOff/최관식') && !openNames().includes('최관식'));
+  //  5.44: 최관식은 위에서 요청서로 승인받았다 — [막기]를 누르면 확인창 대신 그때의 요청서 판이 뜬다
+  click($('[data-gate-toggle]', sheet())); await until(() => $('[data-owner-sheet="cutask:tally:최관식"]'));
+  const cutSheet = () => $('[data-owner-sheet="cutask:tally:최관식"]');
+  ok(cutSheet() && $('[data-cutask-pick="promise"]', cutSheet()).textContent === '약속 위반으로 막기' && $('[data-cutask-pick="plain"]', cutSheet()).textContent === '그냥 막기' && /새벽 작업에 꼭 필요합니다|남긴 말 없음/.test(cutSheet().textContent) && confirms.length === 0, '5.44 승인받았던 사람의 [막기] — 그때의 요청서 판 · [약속 위반으로 막기] · [그냥 막기](확인창 없음)', cutSheet() && cutSheet().textContent);
+  click($('[data-owner-sheet-close]', cutSheet())); await wait(150);
+  ok(getAt('staffOff/최관식') === null && !cutSheet(), '[막기]는 한 번 묻고, 아니오면 저장하지 않는다(5.44: 요청서 판을 [닫기]하면 저장하지 않는다)');
+  click($('[data-gate-toggle]', sheet())); await until(() => cutSheet());
+  click($('[data-cutask-pick="plain"]', cutSheet())); await until(() => getAt('staffOff/최관식') && !openNames().includes('최관식'));
   const so = getAt('staffOff/최관식');
   ok(so && so.name === '최관식' && so.by === OWNER && !openNames().includes('최관식') && $('[data-gate-toggle]', sheet()).textContent === '열기', '[막기] — staffOff/최관식 {name, by, at}(인원 관리 창의 접근 끄기와 같은 저장) · 사용자 칸에서 빠진다', so);
   ok(getAt('use_req/tally/최관식') === null && U.canWriteUseReq(getAt('use_req/tally/최관식')), '승인했던 사람을 다시 막으면 요청 칸이 비어 있어 다시 요청서를 쓸 수 있다');
@@ -356,8 +363,10 @@ const OWNER = '김성일';
   confirms.length = 0;
   click($(`[data-gate-cone] [data-cone-chip="${DEV}"]`)); await until(() => $(`[data-owner-sheet="cone:${DEV}"]`));
   ok($('[data-cone-toggle]').textContent === '막기' && $(`[data-owner-sheet="cone:${DEV}"]`).textContent.includes('k7q2 m9xa 55tw'), '5.43 칩을 누르면 판 — 고유 코드 전체 · 큰 [막기]');
-  click($('[data-cone-toggle]')); await until(() => getAt('cone_allow/' + DEV) === null && $$('[data-gate-cone] [data-cone-chip]').length === 21);
-  ok(getAt('cone_allow/' + DEV) === null && confirms.length === 1 && !BAN.test(confirms[0]), '기기 [막기] — 한 번 묻고 cone_allow 칸을 지운다');
+  click($('[data-cone-toggle]')); await until(() => $(`[data-owner-sheet="cutask:cone:${DEV}"]`));   // 5.44: 요청서로 승인받은 기기 — 그때의 요청서 판
+  ok(!!$(`[data-owner-sheet="cutask:cone:${DEV}"]`) && confirms.length === 0, '5.44 요청서로 승인받은 기기의 [막기] — 그때의 요청서 판이 먼저 뜬다');
+  click($('[data-cutask-pick="plain"]')); await until(() => getAt('cone_allow/' + DEV) === null && $$('[data-gate-cone] [data-cone-chip]').length === 21);
+  ok(getAt('cone_allow/' + DEV) === null && confirms.length === 0 && !BAN.test($('[data-gate-body]').textContent), '기기 [막기] — 한 번 묻고 cone_allow 칸을 지운다(5.44: 요청서 판의 [그냥 막기]가 그 물음이다)');
   ok($('[data-gate-conen]').getAttribute('data-gate-conen') === '21', '막은 뒤 «사용 기기 21대»');
   click($('[data-gate-coneurgent]')); await until(() => $('[data-conedev-list]'));
   ok($('[data-coneallow-input]') && $('[data-coneallow-add]').textContent === '열기' && !BAN.test($('[data-conedev-list]').textContent), '5.43 «급할 때» 막힌 기기 목록 — 기기 번호로 [열기] 칸이 있다(옛 [목록] 안의 것)');
@@ -428,8 +437,8 @@ const OWNER = '김성일';
   ok(/export function fbSubscribeUseReqs\(by, cb, onErr\) \{\s*assertOwner\(/.test(fb) && /export async function fbApproveUseReq\(by, kind, id, rawKey\) \{\s*assertOwner\(/.test(fb) && /export async function fbRejectUseReq\(by, kind, id, rawKey\) \{\s*assertOwner\(/.test(fb), '목록 구독·승인·거부 — 소유자만(assertOwner)');
   const sendFn = fb.slice(fb.indexOf('export async function fbSendUseReq'), fb.indexOf('export function fbSubscribeUseReqs'));
   const apFn = fb.slice(fb.indexOf('export async function fbApproveUseReq'), fb.indexOf('export async function fbRejectUseReq'));
-  ok((sendFn.match(/_withTimeout\(/g) || []).length === 3 && !/await (get|set|remove)\(/.test(sendFn) && !/await (get|set|remove)\(/.test(apFn) && !/await (get|set|remove)\(/.test(fb.slice(fb.indexOf('export async function fbRejectUseReq'))), '요청 저장·승인·거부의 읽기·쓰기는 전부 시간 제한(_withTimeout)을 건다');
-  ok(/fbSetStaffOff\(by, id, false\)/.test(apFn) && /fbSetConeAllow\(by, id, true, 'req'\)/.test(apFn), '승인 = 지금의 접근 열기·기기 열기 저장을 그대로 부른다(저장 한 벌)');
+  ok((sendFn.match(/_withTimeout\(/g) || []).length >= 4 && !/await (get|set|remove)\(/.test(sendFn) && !/await (get|set|remove)\(/.test(apFn) && !/await (get|set|remove)\(/.test(fb.slice(fb.indexOf('export async function fbRejectUseReq'))), '요청 저장·승인·거부의 읽기·쓰기는 전부 시간 제한(_withTimeout)을 건다');
+  ok(/fbSetStaffOff\(by, id, false(, \{ viaReq: true \})?\)/.test(apFn) && /fbSetConeAllow\(by, id, true, 'req'\)/.test(apFn), '승인 = 지금의 접근 열기·기기 열기 저장을 그대로 부른다(저장 한 벌)');
   ok(/import useStaffActions(?:, \{[^}]*\})? from '\.\.\/useStaffActions\.js'/.test(md) && /import useStaffActions from '\.\.\/useStaffActions\.js'/.test(op) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(md)) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(op)) && /fbSetStaffOff\(current, name, turnOff\)/.test(sa), '막기·권한 저장은 useStaffActions 한 벌 — 인원 관리 창과 «출입»이 같은 처리기를 쓴다(두 벌 없음)');
   ok(/words: 'gate'/.test(op) && /SAY\[words\] \|\| SAY\.modal/.test(sa), '«출입»은 글만 다른 벌(gate)을 쓰고 인원 관리 창은 종전 글 그대로');
   ok(Object.values(T).filter((s) => s.length >= 8).every((s) => !noCmt(lk).includes(s) && !noCmt(op).includes(s)), '막힌 화면·관리 화면 소스에 요청서 글을 다시 적지 않았다(useReq.js 한 곳)');

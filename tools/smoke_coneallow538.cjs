@@ -98,7 +98,7 @@ async function run({ skip = false, cache = false, resp, dev = 'tt98jeqb7ued' }) 
   ok(/fbSetConeAllow\(by, dev, true, 'qr'\)/.test(ask) && /coneDevFromHash/.test(ask) && />\s*\{busy \? '저장 중…' : '열기'\}/.test(ask) && /이 폰을 열까요\?/.test(ask) && !/허용/.test(ask), 'QR 로 연 주소 → «이 폰을 열까요?» [열기](5.43 — «허용» 낱말 없음)');
   const pan = noCmt(rd('src/components/ConeDevList.jsx'));   // 5.42: 허가 기기 목록은 접속 기록 패널에서 «출입»의 [목록](ConeDevList)으로 옮겼다
   //  5.43: [목록] 화면 → 사용 기기 칩(판에서 [막기]) · «급할 때» 막힌 기기 목록(기기 번호로 [열기]) — 저장은 useConeDevSave 한 곳
-  ok(/fbGetConeAllow\(by\)/.test(pan) && /fbSetConeAllow\(by, dev, on, how\)/.test(pan) && (pan.match(/fbSetConeAllow\(/g) || []).length === 1 && /data-coneallow-add/.test(pan) && /save\(devInNorm, true, 'code'\)/.test(pan) && /cone\.save\(dev, false\)/.test(own) && /<ConeDevList board=\{board\}/.test(own), '콘앱 기기 — 칩 판 [막기] · 급할 때 기기 번호로 [열기](저장 한 곳)');
+  ok(/fbGetConeAllow\(by\)/.test(pan) && /fbSetConeAllow\(by, dev, on, how\)/.test(pan) && (pan.match(/fbSetConeAllow\(/g) || []).length === 1 && /data-coneallow-add/.test(pan) && /save\(devInNorm, true, 'code'\)/.test(pan) && /cone\.save\((dev|id), false\)/.test(own) && /<ConeDevList board=\{board\}/.test(own), '콘앱 기기 — 칩 판 [막기] · 급할 때 기기 번호로 [열기](저장 한 곳)');   // 5.44: 판 [막기]는 askBlock(승인받았던 기기면 그때의 요청서 판 먼저)을 거쳐 cone.save(id, false) — 저장 한 곳은 그대로
   ok(/콘앱 허가/.test(rd('src/data/featureIndex.js')), '기능 찾기 낱말');
   ok(/'cone_allow'/.test(rd('src/sandbox/memfb.js')), '연습장 빈 노드에 cone_allow');
   ok(/window\.__CONEV='ConeOne (?:3\.(?:0[7-9]|[1-9]\d)|[4-9]\.\d\d)(?:-\d\d)?'/.test(cone), '콘앱 판 3.07 이후');   // 5.42: 뒤 판(3.08~)도 통과

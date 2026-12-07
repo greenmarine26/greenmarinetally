@@ -47,6 +47,7 @@ export const fbCommitPlan = async () => true;
 export const fbCompleteContainer = async (vk, mode, cn, by, flag, note, equip) => { window.__calls.push({ fn: 'complete', vk, mode, cn, by, equip }); return true; };
 export const fbCompleteContainersAtomic = async (vk, mode, cns, by, equip) => { window.__calls.push({ fn: 'completeAtomic', vk, mode, cns, by, equip }); return true; };
 export const fbCreateVoyage = async () => true;
+export const fbCutUseReq = async () => true;
 export const fbDeleteClaudeMemo = async () => true;
 export const fbDeleteFeedback = async () => true;
 export const fbDeleteFoodSpot = async () => true;
@@ -81,6 +82,7 @@ export const fbGetShipIntro = async () => true;
 export const fbGetShipStructure = async () => true;
 export const fbGetSimple = async () => null;
 export const fbGetTermSnapshot = async (by) => { window.__getBy = by; return (window.__snap || {}); };   // 4.11: 교대 시각 터미널 스냅샷 — 시험이 window.__snap 에 넣는다
+export const fbGetUseReqLog = async () => true;
 export const fbHoldContainers = async () => true;
 export const fbIsOnline = async () => true;
 export const fbIsTrashedShipBayDict = async () => true;
@@ -119,6 +121,7 @@ export const fbRequestTermSnapshot = async (by) => { window.__calls.push({ fn: '
 export const fbResolveFeedback = async () => true;
 export const fbRestorePlanFromEdi = async () => true;
 export const fbRestoreVoyageFromArchive = async () => true;
+export const fbRetryUseReqLogFix = async () => true;
 export const fbRzorListSet = async () => true;
 export const fbRzorSeqAdd = async () => true;
 export const fbRzorSeqRemove = async () => true;

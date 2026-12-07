@@ -7,12 +7,17 @@
 //          00:11 «바뀐뒤 들러올려고 하는사람은 이제 요청서로 대신합니다.» · 00:14 «시험자료삭제는 이제 없어도 됩니다. 클로드의 시험장이 대신 합니다.»
 //          없앤 것 — 위험 구역(모든 작업 보고 삭제 단추·확인창 · firebase 함수는 남김) · 활동의 막힌 뒤 시도 · 콘앱 많이 연 배 막대 · 화면의 시도 횟수 · 관리앱에서 인원 관리 창을 여는 길(헤더 ⋮ 메뉴의 길은 그대로).
 //          «출입»의 말은 열림/막힘 · [열기]/[막기] · [승인]/[거부] 뿐이다. 요청 판정은 useReq.js 한 벌(헤더 👑 숫자와 같은 답), 기기·활동 집계는 ownerBoard.js 한 벌, 권한·막기·인원 저장은 useStaffActions 한 벌.
+//   5.44 — 요청 기록 보관(use_req_log): 대기 줄에 «N번째 요청 · 거부 M번» · 요청 칸 아래 «처리한 요청 N건» 판 · 승인받았던 사람·기기를 [막기] 하면 그때의 요청서를 보이고
+//          [약속 위반으로 막기]·[그냥 막기](검수사 2026-12-07 03:49·03:51). 기록은 «출입»을 열 때 한 번 읽는다(구독 없음 · 처리·막기 뒤 다시 한 번).
+//          5.43 검수 다음 판 후보 — ① 허가 목록을 못 읽었으면 막힌 기기 목록·[열기]를 잠근다 ⑥ 자정을 넘겨 [새로 고침]하면 날 창을 다시 잡는다.
 //   읽기 — 첫 화면(검수앱 사람)은 요청 목록 구독 하나와 콘앱 허가 목록 한 번 읽기뿐. 접속 기록(30일)은 «콘앱 기기»·«활동»·«비용»을 처음 열 때 한 번, 활동 기록(7일)은 «활동»을 처음 열 때 한 번(구독 없음).
 import React, { useMemo, useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
-import { fbGetActivityDays, fbCleanupActivityLog, fbGetAccessLog, fbCleanupAccessLog, fbSubscribeUseReqs, fbApproveUseReq, fbRejectUseReq, fbGetConeAllow } from '../firebase.js';
+import { fbGetActivityDays, fbCleanupActivityLog, fbGetAccessLog, fbCleanupAccessLog, fbSubscribeUseReqs, fbApproveUseReq, fbRejectUseReq, fbGetConeAllow, fbGetUseReqLog, fbCutUseReq, fbRetryUseReqLogFix } from '../firebase.js';
 import { isOwnerName, isAdminName } from '../adminGuard.js';
 import { allStaffNames, compareStaff, displayRole, isChief, isTester, HIDDEN_STAFF } from '../staffList.js';
-import { USE_REQ_TEXT, pendingUseReqs, gatePeople, retiredPeople } from '../useReq.js';   // 5.42: 사용 요청 판정 한 벌 · 5.43 퇴사자 목록
+import { USE_REQ_TEXT, pendingUseReqs, gatePeople, retiredPeople, useReqCountsOf, useReqCountText, useReqHistory, lastOkUseReq, useReqWasCutText } from '../useReq.js';   // 5.42: 사용 요청 판정 한 벌 · 5.43 퇴사자 목록 · 5.44 요청 기록
+import { UseReqHistorySheet, BlockAskSheet } from '../components/UseReqHistory.jsx';   // 5.44: 처리한 요청 판 · 다시 막기 판
+import { fmtConeDev } from '../coneAllow.js';
 import { coneDevBoard, ownerDayKeys, OWNER_LOG_DAYS, OWNER_ACT_DAYS, fmtDayMD } from '../ownerBoard.js';   // 5.43: 콘앱 기기·활동 집계 한 벌
 import { summarizeUsage, usageKindLabel, fmtBytes } from '../accessLog.js';   // 5.08 다운로드 사용량 요약(비용 탭 막대)
 import useStaffActions from '../useStaffActions.js';   // 5.42: 막기·열기·권한·퇴사·인원 저장 한 벌(인원 관리 창과 같이 쓴다)
@@ -68,7 +73,7 @@ function PermRow({ label, on, fixed, note, busy, onFlip }) {
 }
 
 //  이름 칩을 누르면 아래에서 올라오는 판 — 큰 [막기]/[열기] · 권한 스위치 넷 · 퇴사 처리 · 접속 기록 지우기
-function PersonSheet({ p, blocked, act, onClose }) {
+function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock = 열린 사람 [막기] — 승인받았던 사람이면 관리앱이 그때의 요청서를 먼저 보인다
   const n = p.name;
   const isAdm = isAdminName(act.guardInfo, n);
   const isDev = !!act.devAccess[n];
@@ -89,7 +94,7 @@ function PersonSheet({ p, blocked, act, onClose }) {
         {p.owner ? (
           <div style={{ fontSize: 14, color: C.DIM, padding: '8px 0' }} data-gate-owner-fixed="1">소유자는 늘 열려 있습니다. 막을 수 없습니다.</div>
         ) : (
-          <button type="button" disabled={act.offBusy === n} onClick={() => act.handleToggleOff(n)} data-gate-toggle={blocked ? 'open' : 'block'}
+          <button type="button" disabled={act.offBusy === n} onClick={() => (blocked || !onBlock ? act.handleToggleOff(n) : onBlock(n))} data-gate-toggle={blocked ? 'open' : 'block'}
             style={{ minHeight: 56, borderRadius: 12, border: `1px solid ${blocked ? C.G : C.R}`, background: blocked ? C.GB : C.RB, color: blocked ? C.G : C.R, fontSize: 18, fontWeight: 900, opacity: act.offBusy === n ? 0.5 : 1 }}>
             {act.offBusy === n ? '저장 중…' : blocked ? '열기' : '막기'}
           </button>
@@ -227,6 +232,20 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
     catch (e) { console.warn('[콘앱 기기] 목록 읽기 실패', e); setConeErr(String((e && e.message) || e)); }
   }, [inspector]);
   useEffect(() => { loadCone(); }, [loadCone]);
+  //  5.44 — 사용 요청 기록(use_req_log) — «출입»을 열 때 한 번 · 승인·거부·다시 막기 뒤·«처리한 요청» 판을 열 때 다시(구독 없음 · 소유자만)
+  const [reqLog, setReqLog] = useState({ tree: null, err: '', busy: false });
+  const loadLog = useCallback(async () => {
+    setReqLog((x) => ({ ...x, busy: true }));
+    try {
+      //  02c-3 — 지난번에 못 적은 처리 결과를 먼저 다시 적는다(횟수가 맞게) · 실패는 콘솔(목록에 남아 다음에 또)
+      try { const fx = await fbRetryUseReqLogFix(inspector); if (fx.done || fx.left) console.warn(`[사용 요청] 못 적었던 처리 결과 다시 적기 — 적음 ${fx.done} · 남음 ${fx.left}`); }
+      catch (e2) { console.warn('[사용 요청] 못 적었던 처리 결과 다시 적기 실패', e2); }
+      const tree = await fbGetUseReqLog(inspector); setReqLog({ tree, err: '', busy: false }); return tree;
+    }
+    catch (e) { console.warn('[사용 요청] 기록 읽기 실패', e); setReqLog((x) => ({ tree: x.tree, err: String((e && e.message) || e), busy: false })); return null; }
+  }, [inspector]);
+  const logAsked = useRef(false);
+  useEffect(() => { if (tab === 'gate' && !logAsked.current) { logAsked.current = true; loadLog(); } }, [tab, loadLog]);
 
   //  접속 기록 30일 — «콘앱 기기»·«활동»·«비용» 중 처음 여는 곳에서 한 번 읽고 같이 쓴다(구독 없음 · [새로 고침]으로만 다시)
   const [acc, setAcc] = useState({ rows: null, err: '' });
@@ -269,6 +288,9 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
   const [showOff, setShowOff] = useState(false);   // «급할 때» 막힌 사람 목록
   const [showRet, setShowRet] = useState(false);   // 5.43: 퇴사자 판
   const [selDev, setSelDev] = useState('');        // 5.43: 콘앱 기기 판
+  const [showHist, setShowHist] = useState(false);   // 5.44: «처리한 요청» 판
+  const [blockAsk, setBlockAsk] = useState(null);     // 5.44: 다시 막기 판 { kind, id, line }
+  const [blockBusy, setBlockBusy] = useState(false);
   const [showConeOff, setShowConeOff] = useState(false);   // 5.43: «급할 때» 막힌 기기 목록
   const cone = useConeDevSave({ by: inspector, onAllow: setConeAllow, notify: setGateNotice });
 
@@ -283,7 +305,24 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
   const board = useMemo(() => coneDevBoard(coneAllow || {}, acc.rows || []), [coneAllow, acc.rows]);
   const coneN = coneAllow ? board.allowed.length : null;
   const selDevO = selDev ? board.allowed.find((o) => o.dev === selDev) || null : null;
-  const actDays = useMemo(() => ownerDayKeys(OWNER_ACT_DAYS).slice().reverse(), []);
+  const [dayTick, setDayTick] = useState(0);   // 5.44: [새로 고침]마다 날 창을 다시 잡는다 — 화면을 연 채 자정을 넘기면 어제까지의 창에 머물던 것(5.43 검수 ⑥)
+  const actDays = useMemo(() => ownerDayKeys(OWNER_ACT_DAYS).slice().reverse(), [dayTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  //  02b-6 — 탭에 들어올 때와 날이 바뀐 것을 알았을 때도 날 창을 다시 잡는다(오늘 포함 그대로). 날이 바뀌면 이미 읽어 둔 접속·활동 기록도 새 창으로 다시 읽는다.
+  useEffect(() => { setDayTick((x) => x + 1); }, [tab]);
+  const dayKeyRef = useRef(ownerDayKeys(1)[0]);
+  useEffect(() => {
+    const iv = setInterval(() => {
+      const k = ownerDayKeys(1)[0];
+      if (k === dayKeyRef.current) return;
+      dayKeyRef.current = k;
+      setDayTick((x) => x + 1);
+      if (accAsked.current) loadAcc(true);
+      if (actAsked.current) loadActLog(true);
+    }, 60000);
+    return () => clearInterval(iv);
+  }, [loadAcc, loadActLog]);
+  const curLks = useMemo(() => { const out = new Set(); for (const part of Object.values(reqTree || {})) for (const r of Object.values(part || {})) if (r && r.st === 'wait' && r.lk) out.add(r.lk); return out; }, [reqTree]);   // 02b-C: 지금 대기 칸의 기록 줄(그 밖의 결과 없는 줄은 닿지 않은 고아 줄)
+  const hist = useMemo(() => (reqLog.tree ? useReqHistory(reqLog.tree, gateSide, { skip: [inspector, ...HIDDEN_STAFF], curLks }) : null), [reqLog.tree, gateSide, inspector, curLks]);
   const actSkip = useMemo(() => [inspector, ...HIDDEN_STAFF], [inspector]);
 
   const decide = async (q, ok) => {
@@ -293,12 +332,47 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
       const r = ok ? await fbApproveUseReq(inspector, q.kind, q.id, q.rawKey) : await fbRejectUseReq(inspector, q.kind, q.id, q.rawKey);
       if (!r || !r.ok) setGateNotice({ kind: 'err', text: `${q.title} — ${ok ? '승인' : '거부'}하지 못했습니다. ${(r && r.reason) || '저장 실패'}` });
       else setGateNotice({ kind: 'ok', text: ok ? `${q.title} — 승인했습니다. 지금부터 쓸 수 있습니다.` : `${q.title} — 거부했습니다. 요청서는 다시 써서 보낼 수 있습니다.` });
+      if (r && r.ok && (r.logLeft || r.pushLeft)) setGateNotice({ kind: 'err', text: `${q.title} — ${ok ? '승인' : '거부'}했습니다. 다만 ${r.logLeft ? '요청 기록에 결과를 적지 못했습니다' : ''}${r.logLeft && r.pushLeft ? ' · ' : ''}${r.pushLeft ? '결과 알림 표시를 남기지 못해 그 폰에 알림이 가지 않습니다' : ''} — 네트워크를 확인하십시오.` });
       if (ok && q.kind === 'cone') await loadCone();
+      await loadLog();   // 5.44: 처리한 요청 판·횟수를 새로
     } catch (e) {
       console.warn('[사용 요청] 처리 실패', e);
       setGateNotice({ kind: 'err', text: `${q.title} — ${ok ? '승인' : '거부'}하지 못했습니다. ${String((e && e.message) || e)}` });
     }
     setBusyReq('');
+  };
+
+  //  5.44 — 열린 사람·기기를 [막기] — 승인받았던 요청서가 있으면 그것을 보이고 [약속 위반으로 막기]·[그냥 막기], 없으면 종전대로 한 번 묻고 막는다
+  const askBlock = async (kind, id) => {
+    setGateNotice(null);
+    const tree = await loadLog();
+    if (!tree) setGateNotice({ kind: 'err', text: '요청 기록을 읽지 못해 승인받았던 요청서를 확인하지 못했습니다 — 종전대로 [막기]만 묻습니다.' });
+    const line = tree ? lastOkUseReq(tree, kind, id) : null;
+    if (line) { setBlockAsk({ kind, id, line }); return; }
+    if (kind === 'tally') await act.handleToggleOff(id);
+    else if (await cone.save(id, false)) setSelDev('');
+  };
+  const doCut = async (why) => {
+    const b = blockAsk;
+    if (!b || blockBusy) return;
+    setBlockBusy(true);
+    const title = b.kind === 'cone' ? `콘앱 기기 ${fmtConeDev(b.id)}` : b.id;
+    let done = false;
+    try {
+      if (b.kind === 'tally') { const r = await act.handleToggleOff(b.id, { noAsk: true }); done = !!(r && r.ok); }
+      else done = await cone.save(b.id, false, 'code', { noAsk: true });
+      if (done) {
+        const c = await fbCutUseReq(inspector, b.kind, b.id, why, b.line.key, b.line);
+        setGateNotice(c && c.ok
+          ? { kind: 'ok', text: why === 'promise' ? `${title} — 약속 위반으로 다시 막았습니다. 그 화면 위쪽에 그때의 요청서와 까닭이 보입니다. 요청 기록에 남겼습니다.` : `${title} — 막았습니다. 요청 기록에 남겼습니다.` }
+          : { kind: 'err', text: `${title} — 막기는 저장했지만 요청 기록에 남기지 못했습니다. ${(c && c.reason) || ''}` });
+      }
+    } catch (e) {
+      console.warn('[사용 요청] 다시 막은 일 기록 실패', e);
+      setGateNotice({ kind: 'err', text: `${title} — ${done ? '막기는 저장했지만 요청 기록에 남기지 못했습니다' : '막지 못했습니다'} — ${String((e && e.message) || e)}` });
+    }
+    setBlockBusy(false);
+    if (done) { setBlockAsk(null); setSelDev(''); await loadLog(); }   // 사람 판은 그대로 둔다(막힘 · [열기]로 바뀐 모습)
   };
 
   const isT = gateSide === 'tally';
@@ -331,6 +405,8 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
                   <div className="flex-1 min-w-0">
                     <div className="truncate" style={{ fontSize: 16, fontWeight: 700, lineHeight: '20px' }}>{q.title}{q.tag ? <span style={{ fontSize: 12, fontWeight: 500, color: C.DIM }}> {q.tag}</span> : null}{q.dev ? <span style={{ fontSize: 11, fontWeight: 500, color: C.DIM2, letterSpacing: 1 }} data-gate-req-dev={q.dev}> · 기기 {q.dev}</span> : null}</div>
                     <div className="truncate" style={{ fontSize: 12, lineHeight: '16px', color: C.Y }}>{q.sub}</div>
+                    {(() => { const ct = reqLog.tree ? useReqCountText(useReqCountsOf(reqLog.tree, q.kind, q.id, q.rec && q.rec.lk)) : ''; return ct ? <div className="truncate" style={{ fontSize: 12, lineHeight: '16px', color: C.SUB, fontWeight: 700 }} data-gate-req-count={ct}>🔁 {ct}</div> : null; })()}
+                    {(() => { const wc = useReqWasCutText(reqLog.tree || {}, q.kind, q.id, q.rec); return wc ? <div className="truncate" style={{ fontSize: 12, lineHeight: '16px', color: C.R, fontWeight: 700 }} data-gate-req-wascut="1">⚠ {wc}</div> : null; })()}
                     {q.memo ? <div className="truncate" style={{ fontSize: 12, lineHeight: '16px', color: C.SUB }} data-gate-req-memo="1">💬 {q.memo}</div> : null}
                   </div>
                   <div className="flex" style={{ flex: 'none', gap: 6 }}>
@@ -343,6 +419,10 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
               ))}
               {sideReqs.length === 0 && <div style={{ fontSize: 14, color: C.DIM, padding: '2px 4px' }} data-gate-noreq="1">{USE_REQ_TEXT.none}</div>}
             </div>
+            <button type="button" onClick={() => { setShowHist(true); loadLog(); }} data-gate-history={hist ? hist.done : ''}
+              style={{ minHeight: 44, borderRadius: 10, border: `1px solid ${C.LINE}`, background: 'transparent', color: C.SUB, fontSize: 14, textAlign: 'left', padding: '0 14px', flex: 'none' }}>
+              {USE_REQ_TEXT.history} {hist ? `${hist.done}건` : reqLog.err ? '— 기록 못 읽음' : '…'} <span style={{ color: C.DIM, fontSize: 12 }}>— 눌러서 보기 · 사람별 요청·승인·거부</span>
+            </button>
 
             {isT ? (
               <>
@@ -372,8 +452,8 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
                     {board.allowed.map((o) => <ConeChip key={o.dev} o={o} onPick={setSelDev} />)}
                   </div>
                 </RowFit>
-                <button type="button" onClick={() => { setShowConeOff(true); setGateNotice(null); }} data-gate-coneurgent={board.blocked.length} className="w-full"
-                  style={{ minHeight: 44, borderRadius: 10, border: `1px dashed ${C.LINE}`, background: 'transparent', color: C.DIM, fontSize: 14, flex: 'none' }}>급할 때 — 요청 없이 직접 열기 (막힌 기기 {acc.rows === null ? '…' : board.blocked.length}대)</button>
+                <button type="button" onClick={() => { setShowConeOff(true); setGateNotice(null); }} data-gate-coneurgent={coneAllow === null ? '' : board.blocked.length} className="w-full"
+                  style={{ minHeight: 44, borderRadius: 10, border: `1px dashed ${C.LINE}`, background: 'transparent', color: C.DIM, fontSize: 14, flex: 'none' }}>급할 때 — 요청 없이 직접 열기 (막힌 기기 {acc.rows === null || coneAllow === null ? '…' : board.blocked.length}대)</button>
               </>
             )}
           </div>
@@ -383,7 +463,7 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
       {tab === 'act' && (
         <div data-owner-pane="act">
           <OwnerActivity side={actSide} onSide={setActSide} voyages={voyages} days={actDays} tally={actLog} cone={acc} coneAllow={coneAllow} skip={actSkip}
-            busy={actBusy || accBusy} onReload={() => { loadActLog(true); loadAcc(true); }} />
+            busy={actBusy || accBusy} onReload={() => { setDayTick((x) => x + 1); loadActLog(true); loadAcc(true); }} />
         </div>
       )}
       {tab === 'cost' && (
@@ -412,10 +492,12 @@ function OwnerBody({ inspector, voyages, onGoHome, onGoChief = null, inspectors 
           </div>
         </div>
       )}
-      {showConeOff && <ConeDevList board={board} rowsErr={acc.err} notice={gateNotice} onNotice={setGateNotice} onClose={() => setShowConeOff(false)} save={cone.save} busy={cone.busy} />}
+      {showConeOff && <ConeDevList board={board} rowsErr={acc.err} notice={gateNotice} onNotice={setGateNotice} onClose={() => setShowConeOff(false)} save={cone.save} busy={cone.busy} ready={coneAllow !== null} allowErr={coneErr} onReload={loadCone} />}
       {showRet && <RetiredSheet list={retired} act={act} notice={gateNotice} onNotice={setGateNotice} onClose={() => setShowRet(false)} />}
-      {selP && <PersonSheet p={selP} blocked={selBlocked} act={act} onClose={() => setSel('')} />}
-      {selDevO && <ConeDevSheet o={selDevO} blocked={false} busy={cone.busy} onSave={async (dev) => { if (await cone.save(dev, false)) setSelDev(''); }} onClose={() => setSelDev('')} />}
+      {selP && <PersonSheet p={selP} blocked={selBlocked} act={act} onClose={() => setSel('')} onBlock={(n) => askBlock('tally', n)} />}
+      {selDevO && <ConeDevSheet o={selDevO} blocked={false} busy={cone.busy} onSave={(dev) => askBlock('cone', dev)} onClose={() => setSelDev('')} />}
+      {showHist && <UseReqHistorySheet hist={hist} side={gateSide} err={reqLog.err} loading={reqLog.busy} onReload={loadLog} onClose={() => setShowHist(false)} />}
+      {blockAsk && <BlockAskSheet kind={blockAsk.kind} id={blockAsk.id} line={blockAsk.line} busy={blockBusy} notice={gateNotice} onNotice={setGateNotice} onPick={doCut} onClose={() => setBlockAsk(null)} />}
 
       {/* 아래 탭 넷 — 출입 · 활동 · 비용 · 기타 */}
       <div className="fixed inset-x-0 bottom-0 z-30 bg-ink-900 border-t border-line" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} data-owner-tabs="1">

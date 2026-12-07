@@ -23,6 +23,8 @@ const stub = `
   export const push = () => ({}); export const onValue = () => () => {}; export const off = () => {};
   export const goOffline = () => {}; export const goOnline = () => {};
   export const uploadBytes = async () => ({}); export const getDownloadURL = async () => ''; export const deleteObject = async () => {}; export const listAll = async () => ({ items: [] });
+  // 5.44: 막힌 화면이 [사용 요청하기] 때 push.js(firebase/messaging)를 늦게 불러온다 — 번들이 묶이게 이름만 둔다(이 검사는 알림을 보지 않는다 · 알림은 smoke_usereq544)
+  export const getMessaging = () => ({}); export const getToken = async () => ''; export const deleteToken = async () => true; export const isSupported = async () => false;
 `;
 (async () => {
 const out = path.join(require('os').tmpdir(), '_smoke_staffoff_' + process.pid + '.cjs');

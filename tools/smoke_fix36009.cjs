@@ -48,7 +48,7 @@ const src = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
     const body = F.split('export async function fbCompleteContainer(')[1].split('\nexport ')[0];
     const gate = body.indexOf('if (prev && !isAutoDone(prev))');
     ok('개인 실적·실린 자리 확정은 실제로 쓴 뒤에만(이미 완료면 부르지 않는다)', gate > 0 && body.indexOf('_tallyInspector(') > gate && body.indexOf('_markLoadedPos(') > gate && body.indexOf("await _ackOrQueue(set(r, rec), '완료');") > gate   /* 4.86-02: 서버 확인은 8초까지만 기다린다(_ackOrQueue) — 쓰기 자리는 그대로 */);
-    ok('완료 쓰기에 transaction 을 쓰지 않는다(전송 뒤 끊기면 버림 — 감사 실측)', !/runTransaction/.test(F.replace(/export async function fb(Leave|Claim)CraneAsAdmin[\s\S]*?\n}\n/g, '').replace(/^import \* as _fbdbNS[^\n]*\nconst runTransaction[^\n]*\n/m, '')));   /* 5.26: 완료 쓰기는 그대로 금지 — 호기 등록·관리자로 돌아가기만 서버 확인(트랜잭션)을 쓴다(남의 등록을 덮지 않으려고 · 끊기면 버리고 알린다) */
+    ok('완료 쓰기에 transaction 을 쓰지 않는다(전송 뒤 끊기면 버림 — 감사 실측)', !/runTransaction/.test(F.replace(/export async function (?:fb(Leave|Claim)CraneAsAdmin|fbSendUseReq)[\s\S]*?\n}\n/g, '').replace(/^import \* as _fbdbNS[^\n]*\nconst runTransaction[^\n]*\n/m, '')));   /* 5.26: 완료 쓰기는 그대로 금지 — 호기 등록·관리자로 돌아가기만 서버 확인(트랜잭션)을 쓴다(남의 등록을 덮지 않으려고 · 끊기면 버리고 알린다) · 5.44(02c-4): 사용 요청 보내기의 «닿지 않은 기록 줄 닫기»도(완료 쓰기 아님 — 끊겨 버려지면 그 줄은 결과 없는 줄로 남아 세지 않는다) */
 
     console.log('■ T10 — 초과 컨이 정상 완료를 덮지 않는다');
     let msg = '';

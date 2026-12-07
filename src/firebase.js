@@ -17,7 +17,7 @@ import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
-import { USE_REQ_NODE, useReqPath, useReqRawPath, useReqState, buildUseReq, rejectUseReq } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수) · 5.43 useReqRawPath(꼴 다른 열쇠)
+import { USE_REQ_NODE, USE_REQ_LOG_NODE, useReqPath, useReqRawPath, useReqState, buildUseReq, rejectUseReq, approveUseReq, isPushTok, useReqCarryCut, useReqLogPath, useReqLogLine, useReqDone, buildUseReqCut, useReqCutRow } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수) · 5.43 useReqRawPath(꼴 다른 열쇠)
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
@@ -30,16 +30,9 @@ import { sameRtdbVal } from './workReportParse.js';
 import { timedCrewPlanOf } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.13: 미르 보고 취소 — 쓴 값 그대로인가(키 순서·null 칸 무시)   // 4.09: 양하 순서 조건 한 벌(순수 함수 — 순환 없음)
 import { setServerOffset } from './workShift.js';   // 4.79: 주야 근무조 판정은 서버 시각 기준
 import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
+import { FB_CONFIG } from './fbConfig.js';   // 5.44: Firebase 설정 한 벌
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBE4lC78w6jl8uVELrj1Jjsl7AVkvVVQBY",
-  authDomain: "greenmarinetally.firebaseapp.com",
-  databaseURL: "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "greenmarinetally",
-  storageBucket: "greenmarinetally.firebasestorage.app",
-  messagingSenderId: "981192728666",
-  appId: "1:981192728666:web:c74f0e1a26c1f91039b863"
-};
+const firebaseConfig = FB_CONFIG;   // 5.44: 설정은 fbConfig.js 한 벌(콘앱 알림 부품 cone-push.js 와 같이 쓴다)
 
 export const app = initializeApp(firebaseConfig);   // TallyOne 1.20: push.js 가 messaging 초기화에 쓴다
 const db = getDatabase(app);
@@ -4899,7 +4892,7 @@ export function fbSubscribeStaffOff(callback) {
  * 접근 온오프. on=true → 접근 허용(노드 삭제) / on=false → 접근 차단.
  * @returns {Promise<{ok:boolean, reason?:string}>}
  */
-export async function fbSetStaffOff(actor, target, off_) {
+export async function fbSetStaffOff(actor, target, off_, opt) {   // 5.44 opt.viaReq = 사용 요청 [승인]이 부름(그 밖의 열기는 «급할 때 직접 열기»로 요청 기록에 적는다)
   const a = String(actor || '').trim();
   const t = String(target || '').trim();
   if (!a || !t) return { ok: false, reason: 'no_name' };
@@ -4913,7 +4906,10 @@ export async function fbSetStaffOff(actor, target, off_) {
     } else {
       await set(ref(db, `${STAFF_OFF_NODE}/${t}`), null);
     }
+    //  5.44: 대기 중이던 요청이면 그 기록 줄을 닫는다 — 열기는 «직접 열기», 막기는 «막기로 정리»(02b-C: 처리된 요청으로 센다)
+    const waitRec = (opt && opt.viaReq) ? null : await _markReqDone('tally', t, a, off_ ? 'drop' : 'direct');
     const dropped = await _dropUseReqQuiet('tally', t);   // 5.42: 열거나 막으면 그 사람의 사용 요청 칸을 비운다(열린 사람이 대기에 남지 않고, 다시 막힌 사람은 새로 쓴다)
+    if (!off_ && waitRec) await _directOkRow('tally', t, waitRec, a);   // 02b-4: 그 요청서에 토큰이 있으면 승인 알림 1통(수집기 같은 길)
     return dropped ? { ok: true } : { ok: true, reqLeft: true };   // 5.43: 칸 비우기가 두 번 다 실패하면 «성공»으로만 넘기지 않고 화면이 알리게 표시한다(5.42 검수 결함 ②)
   } catch (e) {
     console.error('[fbSetStaffOff] 저장 실패', t, e);
@@ -5185,7 +5181,7 @@ export async function fbGetActivityDays(days = 7) {
   const now = Date.now();
   const dayKeys = [];
   for (let i = 0; i < days; i++) dayKeys.push(activityDayKey(now - i * 86400000));
-  const snaps = await Promise.all(dayKeys.map(k => get(ref(db, `activity_log/${k}`))));
+  const snaps = await _withTimeout(Promise.all(dayKeys.map(k => get(ref(db, `activity_log/${k}`)))), '활동 기록 읽기');   // 5.44: 시간 제한(5.43 검수 ⑦)
   const out = [];
   snaps.forEach((snap, i) => {
     if (!snap.exists()) return;
@@ -5222,7 +5218,7 @@ export async function fbGetAccessLog(dayKeys, by) {
   assertOwner('접속 기록 보기', by);
   const keys = [...new Set((Array.isArray(dayKeys) ? dayKeys : []).filter((k) => /^\d{6}$/.test(String(k))))].slice(0, 70);
   const out = [];
-  const snaps = await Promise.all(keys.map((k) => get(ref(db, `access_log/${k}`))));
+  const snaps = await _withTimeout(Promise.all(keys.map((k) => get(ref(db, `access_log/${k}`)))), '접속 기록 읽기');   // 5.44: 시간 제한(5.43 검수 ⑦)
   snaps.forEach((snap, i) => {
     if (!snap.exists()) return;
     for (const v of Object.values(snap.val() || {})) if (v && typeof v === 'object') out.push({ ...v, day: keys[i] });
@@ -5262,7 +5258,10 @@ export async function fbSetConeAllow(by, dev, on, how = 'qr') {
   const back = await _withTimeout(get(r), '콘앱 허가 되읽기');
   const has = back.exists() && back.val() && typeof back.val() === 'object';
   if (has !== !!on) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 시도하십시오.' };
+  //  5.44: QR·기기 번호로 연 기기가 대기 중이던 요청이면 그 기록 줄에 «직접 열기» · 막으면 «막기로 정리»
+  const waitRec = (on && how === 'req') ? null : await _markReqDone('cone', d, by, on ? 'direct' : 'drop');
   const dropped = await _dropUseReqQuiet('cone', d);   // 5.42: 열거나 막으면 그 기기의 사용 요청 칸을 비운다
+  if (on && waitRec) await _directOkRow('cone', d, waitRec, by);   // 02b-4: 토큰이 있으면 승인 알림 1통
   return dropped ? { ok: true, dev: d } : { ok: true, dev: d, reqLeft: true };   // 5.43: 비우지 못했으면 화면이 알린다(5.42 검수 결함 ②)
 }
 
@@ -5290,10 +5289,9 @@ function _useReqAt(kind, id, rawKey) {
 export function fbSubscribeMyUseReq(kind, id, cb, onErr) {
   const path = useReqPath(kind, id);
   if (!path) { if (onErr) onErr(new Error('요청 자리를 정하지 못했습니다(이름·기기 번호 꼴).')); return () => {}; }
-  const r = ref(db, path);
-  const handler = onValue(r, (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : null); },
+  //  5.44: onValue 가 돌려준 «풀기» 함수를 그대로 돌려준다 — 종전 off(r,'value',handler) 는 handler 가 콜백이 아니라서 실제로 풀리지 않았다(5.43 검수 ⑦)
+  return onValue(ref(db, path), (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : null); },
     (e) => { console.error('[사용 요청] 내 요청 칸 구독 실패', path, e); if (onErr) onErr(e); });
-  return () => off(r, 'value', handler);
 }
 /** 요청서를 보낸다 — 약속 표시가 없으면 저장하지 않는다. 이미 대기 중이면 덮어쓰지 않고 그 칸을 돌려준다(두 건이 되지 않는다). */
 export async function fbSendUseReq(input) {
@@ -5303,19 +5301,50 @@ export async function fbSendUseReq(input) {
   const cur = await _withTimeout(get(r), '사용 요청 읽기');
   const had = cur.exists() ? cur.val() : null;
   if (useReqState(had) === 'wait') return { ok: true, dup: true, rec: had };
-  await _withTimeout(set(r, b.rec), '사용 요청 저장');
-  const back = await _withTimeout(get(r), '사용 요청 되읽기');
-  const v = back.exists() ? back.val() : null;
-  if (useReqState(v) !== 'wait' || Number(v.at) !== b.rec.at) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 보내 주십시오.' };
-  return { ok: true, rec: v };
+  const carried = useReqCarryCut(had);   // 02b-3: 약속 위반으로 막혔던 사람이면 그 근거를 새 요청서에 싣는다(대기 중에도 안내가 남게)
+  if (carried) b.rec.cut = carried;
+  //  5.44 — 보낼 때마다 보관 기록에 한 줄을 새로 쌓는다(덮어쓰지 않음 · 약속 근거). 기록이 실패해도 요청은 보낸다(처리할 때 그 줄을 새로 적는다) — 콘솔에 남긴다.
+  let lk = '';
+  try {
+    const lr = push(ref(db, useReqLogPath(b.rec.kind, b.rec.id)));
+    await _withTimeout(set(lr, useReqLogLine(b.rec)), '사용 요청 기록 저장');
+    lk = lr.key || '';
+  } catch (e) { console.warn('[사용 요청] 보관 기록을 남기지 못했습니다 — 요청은 그대로 보냅니다(처리할 때 기록을 새로 적습니다)', e); }
+  const rec = lk ? { ...b.rec, lk } : b.rec;
+  //  02b-C — 칸 저장이 실패하면(시간 초과 포함) 방금 쌓은 기록 줄을 «void»로 닫는다 — 관리자에게 닿지 않은 요청을 «N번째»로 세지 않게
+  const voidLine = async (why) => {
+    if (!lk) return;
+    //  02c-4: 방금 내가 쌓은 줄이고 아직 처리 결과(res)가 없을 때만 — 그 사이 처리된 줄(승인·거부 등)은 덮지 않는다
+    //    읽고 고치기 사이에 관리자가 처리할 수 있으므로(PATCH 는 조건을 못 건다) 쓰기는 트랜잭션 — 그 줄이 아직 결과 없는 줄일 때만 바꾼다.
+    //    실 SDK 는 캐시가 없으면 처음에 null 로 부른다 — null 이면 null 을 돌려 서버 값으로 다시 불리게 한다(그 자리에서 포기하면 서버를 안 본다).
+    const lr = ref(db, `${useReqLogPath(b.rec.kind, b.rec.id)}/${lk}`);
+    try {
+      const cur0 = await _withTimeout(get(lr), '닿지 않은 기록 줄 읽기');
+      const line = cur0.exists() ? cur0.val() : null;
+      if (!line || typeof line !== 'object' || line.res) return;
+      const doneAt = Date.now(), voidWhy = String(why).slice(0, 80);
+      await _withTimeout(runTransaction(lr, (cur) => {
+        if (cur === null) return null;   // 캐시 없음 — 서버 값으로 다시 불린다(서버에도 없으면 아무것도 안 쓴다)
+        if (typeof cur !== 'object' || cur.res) return undefined;   // 그 사이 처리된 줄 — 덮지 않는다
+        return { ...cur, res: 'void', doneAt, voidWhy };
+      }), '닿지 않은 기록 줄 닫기');
+    }
+    catch (e2) { console.warn('[사용 요청] 닿지 않은 기록 줄을 닫지 못했습니다(세는 쪽은 처리 결과가 없는 줄을 세지 않는다)', e2); }
+  };
+  let v = null;
+  try {
+    await _withTimeout(set(r, rec), '사용 요청 저장');
+    const back = await _withTimeout(get(r), '사용 요청 되읽기');
+    v = back.exists() ? back.val() : null;
+  } catch (e) { await voidLine((e && e.message) || e); throw e; }
+  if (useReqState(v) !== 'wait' || Number(v.at) !== b.rec.at) { await voidLine('되읽은 값이 다름'); return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 보내 주십시오.' }; }
+  return { ok: true, rec: v, logged: !!lk };
 }
 /** 소유자만 — 요청 목록 전체를 구독한다(관리앱 «출입»·헤더 👑 숫자). cb({ tally:{}, cone:{} }) */
 export function fbSubscribeUseReqs(by, cb, onErr) {
   assertOwner('사용 요청 보기', by);
-  const r = ref(db, USE_REQ_NODE);
-  const handler = onValue(r, (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : {}); },
-    (e) => { console.error('[사용 요청] 목록 구독 실패 — 마지막으로 받은 목록을 유지한다', e); if (onErr) onErr(e); });
-  return () => off(r, 'value', handler);
+  return onValue(ref(db, USE_REQ_NODE), (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : {}); },
+    (e) => { console.error('[사용 요청] 목록 구독 실패 — 마지막으로 받은 목록을 유지한다', e); if (onErr) onErr(e); });   // 5.44: 풀기 함수를 그대로(⑦)
 }
 /** 소유자만 — 승인. 검수원이면 접근을 열고(fbSetStaffOff), 콘앱이면 그 기기를 연다(fbSetConeAllow). 열기 저장이 요청 칸도 비운다.
  *   5.43 — rawKey = 칸이 실제로 놓인 열쇠(꼴 다른 열쇠도 지운다 · 결함 ④) · 이미 열린 콘앱 기기는 cone_allow 칸(how·at·by)을 덮지 않고 요청 칸만 지운다(결함 ①). */
@@ -5324,6 +5353,8 @@ export async function fbApproveUseReq(by, kind, id, rawKey) {
   const path = useReqPath(kind, id);
   if (!path) return { ok: false, reason: '요청 자리가 올바르지 않습니다.' };
   const at = _useReqAt(kind, id, rawKey);
+  const reqSnap = await _withTimeout(get(ref(db, at)), '사용 요청 읽기');   // 5.44: 열기 전에 요청 칸(토큰·기록 열쇠)을 읽어 둔다 — 열기 저장이 칸을 비운다
+  const req = reqSnap.exists() ? reqSnap.val() : null;
   if (kind === 'cone') {
     const had = await _withTimeout(get(ref(db, `cone_allow/${useReqPath(kind, id).split('/').pop()}`)), '콘앱 허가 읽기');
     const already = had.exists() && had.val() && typeof had.val() === 'object';
@@ -5332,7 +5363,7 @@ export async function fbApproveUseReq(by, kind, id, rawKey) {
       if (!r1 || !r1.ok) return { ok: false, reason: (r1 && r1.reason) || '기기를 열지 못했습니다.' };
     }
   } else {
-    const r1 = await _withTimeout(fbSetStaffOff(by, id, false), '접근 열기 저장');   // 접근 열기 저장 자체에는 시간 제한이 없다 — 승인 단추가 말없이 멈추지 않게 여기서 건다
+    const r1 = await _withTimeout(fbSetStaffOff(by, id, false, { viaReq: true }), '접근 열기 저장');   // 접근 열기 저장 자체에는 시간 제한이 없다 — 승인 단추가 말없이 멈추지 않게 여기서 건다
     if (!r1 || !r1.ok) return { ok: false, reason: r1 && r1.reason === 'not_admin' ? '관리자만 사람을 열 수 있습니다.' : '저장 실패 — 네트워크를 확인하세요.' };
     const offBack = await _withTimeout(get(ref(db, `${STAFF_OFF_NODE}/${String(id).trim()}`)), '접근 열기 되읽기');
     if (offBack.exists() && offBack.val()) return { ok: false, reason: '저장 뒤 되읽어 보니 아직 막혀 있습니다 — 다시 시도하십시오.' };
@@ -5345,7 +5376,21 @@ export async function fbApproveUseReq(by, kind, id, rawKey) {
       if (again.exists()) return { ok: false, reason: '열기는 되었지만 요청 줄을 지우지 못했습니다 — 다시 [승인]을 눌러 주십시오.' };
     }
   }
-  return { ok: true };
+  //  5.44 — 보관 기록에 «승인» · 결과 알림(토큰이 있으면 칸을 st:'ok' 로 남겨 수집기가 알림 1통 뒤 지운다)
+  const out = { ok: true };
+  if (useReqState(req) === 'wait') {
+    const now = Date.now();   // 02b-A: 칸과 기록 줄의 처리 시각을 한 번 잡아 같이 쓴다
+    if (!(await _closeReqLog(kind, id, req, 'ok', by, now))) out.logLeft = true;
+    if (isPushTok(req.tok)) {
+      try {
+        const okRow = approveUseReq({ ...req, kind, id: path.split('/').pop() }, by, now);
+        await _withTimeout(set(ref(db, path), okRow), '승인 알림 표시 저장');
+        const b2 = await _withTimeout(get(ref(db, path)), '승인 알림 표시 되읽기');
+        if (!(b2.exists() && b2.val() && b2.val().st === 'ok')) out.pushLeft = true;
+      } catch (e) { console.warn('[사용 요청] 승인 알림 표시를 남기지 못했습니다(그 폰에 알림이 가지 않습니다)', e); out.pushLeft = true; }
+    }
+  }
+  return out;
 }
 /** 소유자만 — 거부. 그 사람·기기는 막힌 채이고 요청 칸은 st:'no' 로 남는다. 이미 대기가 아니면 건드리지 않는다.
  *   5.43 — rawKey 가 꼴 다른 열쇠면 거부 표시는 정리한 자리(막힌 화면이 읽는 자리)에 남기고 꼴 다른 칸은 지운다(결함 ④). */
@@ -5358,13 +5403,115 @@ export async function fbRejectUseReq(by, kind, id, rawKey) {
   const had = cur.exists() ? cur.val() : null;
   if (useReqState(had) !== 'wait') return { ok: false, reason: '대기 중인 요청이 아닙니다(이미 처리되었거나 지워졌습니다).' };
   const r = ref(db, path);
-  await _withTimeout(set(r, rejectUseReq({ ...had, kind, id: path.split('/').pop() }, by, Date.now())), '사용 요청 거부 저장');
+  const now = Date.now();   // 02b-A: 칸과 기록 줄의 처리 시각을 한 번 잡아 같이 쓴다
+  await _withTimeout(set(r, rejectUseReq({ ...had, kind, id: path.split('/').pop() }, by, now)), '사용 요청 거부 저장');
   const back = await _withTimeout(get(r), '사용 요청 되읽기');
   if (useReqState(back.exists() ? back.val() : null) !== 'no') return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 다시 시도하십시오.' };
+  const logged = await _closeReqLog(kind, id, had, 'no', by, now);   // 5.44: 보관 기록에 «거부»(거부 칸은 tok 을 그대로 두어 수집기가 알림 1통 · pushAt 표시)
   if (at !== path) {
     await _withTimeout(remove(ref(db, at)), '꼴 다른 요청 칸 지우기');
     const gone = await _withTimeout(get(ref(db, at)), '사용 요청 되읽기');
     if (gone.exists()) return { ok: false, reason: '거부는 적었지만 꼴이 다른 요청 칸을 지우지 못했습니다 — 다시 [거부]를 눌러 주십시오.' };
   }
-  return { ok: true };
+  return logged ? { ok: true } : { ok: true, logLeft: true };
+}
+
+// ─── 5.44: 요청 기록 보관 — use_req_log/{kind}/{id}/{열쇠} (쌓기만 · 저절로 지우지 않는다 · 30일 정리 대상 아님) ───
+//   검수사 2026-12-07 03:49 «그것이 약속근거라 보관이 되어야 합니다» · 03:51 «제가 나중에 막아도 요청서를 보여주고 약속위반이라 막았다는 증거 입니다.»
+//   읽기는 소유자만(관리앱 «출입»을 열 때 한 번 · 막기 판을 열 때 한 번). 막힌 사람은 기록을 읽지 않는다 — 자기 요청 칸(use_req) 하나만 본다.
+/** 요청 칸의 기록 줄에 결과를 적는다 — 기록 열쇠(lk)가 없으면(옛 칸·기록 실패) 그 요청서로 줄을 새로 쌓는다. 실패는 콘솔 + false */
+async function _closeReqLog(kind, id, rec, res, by, now) {   // 02b-A: now = 부른 쪽이 칸에 쓴 처리 시각(없으면 지금)
+  const lp = useReqLogPath(kind, id);
+  if (!lp || !rec) return false;
+  try {
+    const done = useReqDone(res, by, Number(now) || Date.now());
+    if (rec.lk && typeof rec.lk === 'string' && !/[.#$\[\]\/]/.test(rec.lk)) await _withTimeout(update(ref(db, `${lp}/${rec.lk}`), done), '요청 기록 처리 저장');
+    else {
+      //  기록 열쇠가 없는 칸(옛 칸·보낼 때 기록 실패) — 열쇠를 보낸 때(at)로 정해 같은 요청서는 늘 같은 줄이 되게 한다.
+      //    저장이 시간 초과로 끊겼는데 실제로는 들어갔고 «출입»을 열 때 다시 적어도 줄이 둘이 되지 않는다(횟수가 맞게 · 02c-3).
+      const at = Number(rec.at) || 0;
+      const lr = at > 0 ? ref(db, `${lp}/q${Math.floor(at)}`) : push(ref(db, lp));
+      await _withTimeout(set(lr, { ...useReqLogLine({ ...rec, kind, id: lp.split('/').pop() }), ...done }), '요청 기록 처리 저장');
+    }
+    return true;
+  } catch (e) {
+    console.warn('[사용 요청] 보관 기록에 처리 결과를 적지 못했습니다 — 다음에 «출입»을 열 때 다시 적습니다', lp, res, e);
+    _queueLogFix({ kind, id: lp.split('/').pop(), rec, res, by: String(by || ''), now: Number(now) || Date.now() });   // 02c-3
+    return false;
+  }
+}
+//  02c-3 — 처리 결과를 기록에 못 적었으면 이 기기(소유자 폰)에 적어 두었다가 «출입»을 열 때 다시 적는다(횟수가 맞게). 같은 줄은 한 번만 둔다.
+const LOGFIX_KEY = 'gm_usereq_logfix_v1';
+function _readLogFix() {
+  try { const v = JSON.parse(localStorage.getItem(LOGFIX_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch (e) { console.warn('[사용 요청] 다시 적을 기록 목록을 읽지 못했습니다', e); return []; }
+}
+function _writeLogFix(list) {
+  try { if (list.length) localStorage.setItem(LOGFIX_KEY, JSON.stringify(list.slice(-50))); else localStorage.removeItem(LOGFIX_KEY); }
+  catch (e) { console.warn('[사용 요청] 다시 적을 기록 목록을 저장하지 못했습니다 — 이번 결과는 기록에 빠질 수 있습니다', e); }
+}
+const _logFixKey = (j) => `${j.kind}/${j.id}/${(j.rec && (j.rec.lk || j.rec.at)) || ''}`;   // 같은 줄은 한 번만 둔다
+function _queueLogFix(job) {
+  _writeLogFix([..._readLogFix().filter((j) => _logFixKey(j) !== _logFixKey(job)), job]);
+}
+/** 소유자만 — 못 적은 처리 결과를 다시 적는다(관리앱 «출입»을 열 때 · 보관 기록을 읽기 전에). 돌려줌 {done, left} */
+export async function fbRetryUseReqLogFix(by) {
+  assertOwner('요청 기록 다시 적기', by);
+  const list = _readLogFix();
+  if (!list.length) return { done: 0, left: 0 };
+  //  목록을 먼저 비우지 않는다 — 적은 줄만 하나씩 뺀다(다시 적는 도중 화면을 닫아도 남은 것은 다음에 또). 또 실패하면 _closeReqLog 가 그 줄을 목록에 그대로 둔다.
+  let done = 0;
+  for (const j of list) {
+    if (await _closeReqLog(j.kind, j.id, j.rec, j.res, j.by, j.now)) { done++; _writeLogFix(_readLogFix().filter((x) => _logFixKey(x) !== _logFixKey(j))); }
+  }
+  return { done, left: _readLogFix().length };
+}
+/** 대기 중이던 요청 칸을 열기·막기로 닫는다 — res 'direct'(급할 때 직접 열기) · 'drop'(막기로 정리). 대기였으면 그 칸을 돌려준다(실패해도 열기·막기는 막지 않는다 · 콘솔) */
+async function _markReqDone(kind, id, by, res) {
+  const path = useReqPath(kind, id);
+  if (!path) return null;
+  try {
+    const cur = await _withTimeout(get(ref(db, path)), '사용 요청 읽기');
+    const rec = cur.exists() ? cur.val() : null;
+    if (useReqState(rec) !== 'wait') return null;
+    const now = Date.now();
+    await _closeReqLog(kind, id, rec, res, by, now);
+    return { ...rec, _doneAt: now };
+  } catch (e) { console.warn('[사용 요청] 열기·막기를 요청 기록에 적지 못했습니다', path, res, e); return null; }
+}
+/** 02b-4 — 대기 중이던 요청서를 «직접 열기»로 열었을 때 그 요청서에 토큰이 있으면 승인 칸(st:'ok')을 남겨 수집기가 승인 알림 1통(승인과 같은 길) */
+async function _directOkRow(kind, id, rec, by) {
+  if (!rec || !isPushTok(rec.tok)) return;
+  const path = useReqPath(kind, id);
+  try {
+    const { _doneAt, ...base } = rec;
+    await _withTimeout(set(ref(db, path), { ...approveUseReq({ ...base, kind, id: path.split('/').pop() }, by, _doneAt), how: 'direct' }), '직접 열기 알림 표시 저장');
+  } catch (e) { console.warn('[사용 요청] 직접 열기 알림 표시를 남기지 못했습니다(그 폰에 알림이 가지 않습니다)', path, e); }
+}
+/** 소유자만 — 보관 기록 전부({tally:{이름:{열쇠:줄}}, cone:{…}}). 구독하지 않는다(한 번 읽기) */
+export async function fbGetUseReqLog(by) {
+  assertOwner('사용 요청 기록 보기', by);
+  const snap = await _withTimeout(get(ref(db, USE_REQ_LOG_NODE)), '사용 요청 기록 읽기');
+  const v = snap.exists() ? snap.val() : null;
+  return v && typeof v === 'object' ? v : {};
+}
+/**
+ * 소유자만 — 승인받았던 사람·기기를 다시 막은 일을 기록에 한 줄(why 'promise' 약속 위반 · 'plain' 그냥 · refKey 근거 요청 줄).
+ *   약속 위반이면 그 사람·기기의 요청 칸에 까닭(근거 요청서 보낸 때·약속·남긴 말)을 남겨 막힌 화면이 보이게 한다. 막기 저장 뒤에 부른다.
+ */
+export async function fbCutUseReq(by, kind, id, why, refKey, refLine) {
+  assertOwner('다시 막은 일 기록', by);
+  const lp = useReqLogPath(kind, id), path = useReqPath(kind, id);
+  if (!lp || !path) return { ok: false, reason: '자리가 올바르지 않습니다.' };
+  const now = Date.now();
+  const cr = push(ref(db, lp));
+  await _withTimeout(set(cr, buildUseReqCut(by, why, refKey, now)), '막은 일 기록 저장');
+  if (why === 'promise') {
+    await _withTimeout(set(ref(db, path), useReqCutRow(kind, path.split('/').pop(), refLine, by, now)), '다시 막힌 까닭 저장');
+    const back = await _withTimeout(get(ref(db, path)), '다시 막힌 까닭 되읽기');
+    if (!(back.exists() && back.val() && back.val().st === 'cut')) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다 — 막힌 화면에 까닭이 보이지 않을 수 있습니다.' };
+  }
+  const lb = await _withTimeout(get(cr), '막은 일 기록 되읽기');
+  if (!lb.exists()) return { ok: false, reason: '막은 일 기록을 되읽지 못했습니다.' };
+  return { ok: true, key: cr.key };
 }

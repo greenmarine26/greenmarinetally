@@ -14,8 +14,8 @@ import { C, BTN_LINE, TONE, Sheet, GateNotice } from './ownerUi.jsx';
  */
 export function useConeDevSave({ by, onAllow, notify }) {
   const [busy, setBusy] = useState('');
-  const save = useCallback(async (dev, on, how) => {
-    if (!on && !window.confirm(`콘앱 기기 ${fmtConeDev(dev)} 를 막습니다.\n\n· 그 폰은 다음에 콘앱을 열 때 이용 안내와 사용 요청서를 봅니다.\n· 다시 열려면 사용 요청을 승인하거나 QR·기기 번호로 열면 됩니다.`)) return false;
+  const save = useCallback(async (dev, on, how, opt) => {   // 5.44 opt.noAsk = 관리앱 «다시 막기» 판에서 이미 물었다
+    if (!on && !(opt && opt.noAsk) && !window.confirm(`콘앱 기기 ${fmtConeDev(dev)} 를 막습니다.\n\n· 그 폰은 다음에 콘앱을 열 때 이용 안내와 사용 요청서를 봅니다.\n· 다시 열려면 사용 요청을 승인하거나 QR·기기 번호로 열면 됩니다.`)) return false;
     setBusy(dev);
     try {
       const r = await fbSetConeAllow(by, dev, on, how);
@@ -65,7 +65,9 @@ export function ConeDevSheet({ o, blocked, busy, onSave, onClose }) {
 }
 
 //  «급할 때 — 요청 없이 직접 열기» — 최근 30일 콘앱을 연 기기 중 허가 안 된 기기(쓴 날 많은 순) · 기기 번호로 열기 칸
-export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose, save, busy }) {
+//   5.44 — 허가 목록(cone_allow)을 아직 못 읽었으면(ready=false) 막힌 기기 목록과 [열기]를 잠그고 그 사실을 보인다 — 못 읽은 목록을 «아무도 안 열림»으로 읽어
+//          열린 기기까지 막힌 기기로 보이던 것(5.43 검수 ①). [다시 읽기]로 다시 읽는다.
+export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose, save, busy, ready = true, allowErr = '', onReload = null }) {
   const [devIn, setDevIn] = useState('');
   const [sel, setSel] = useState('');
   const devInNorm = normConeDevInput(devIn);
@@ -76,12 +78,18 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
       <div className="max-w-3xl mx-auto flex flex-col" style={{ padding: '16px 12px', gap: 10 }}>
         <div className="flex items-center" style={{ gap: 8 }}>
           <div className="flex-1 min-w-0">
-            <div style={{ fontSize: 18, fontWeight: 900, color: C.R }} data-conedev-blockedn={list.length}>막힌 기기 {list.length}대</div>
+            <div style={{ fontSize: 18, fontWeight: 900, color: C.R }} data-conedev-blockedn={ready ? list.length : ''}>{ready ? `막힌 기기 ${list.length}대` : '막힌 기기 — 허가 목록 못 읽음'}</div>
             <div style={{ fontSize: 12, color: C.DIM }}>급할 때만 씁니다 · 최근 30일 콘앱을 연 기기 중 열리지 않은 기기 · 쓴 날 많은 순</div>
           </div>
           <button type="button" onClick={onClose} data-conedev-close="1" style={BTN_LINE}>닫기</button>
         </div>
         <GateNotice notice={notice} onClose={() => onNotice(null)} />
+        {!ready && (
+          <div data-conedev-locked="1" style={{ borderRadius: 10, border: `1px solid ${C.R}`, background: C.RB, color: '#ff9a9a', padding: '10px 12px', fontSize: 14 }}>
+            허가 목록을 아직 읽지 못해 어느 기기가 막혔는지 가릴 수 없습니다. 목록과 [열기]를 잠가 두었습니다.{allowErr ? ` — ${allowErr}` : ''}
+            {onReload && <button type="button" onClick={onReload} data-conedev-reload="1" style={{ ...BTN_LINE, display: 'block', marginTop: 8, color: '#ffffff' }}>다시 읽기</button>}
+          </div>
+        )}
         {rowsErr && <div style={{ fontSize: 13, color: '#ff9a9a' }}>접속 기록을 읽지 못해 쓴 날을 셀 수 없습니다 — {rowsErr}</div>}
         <div style={{ background: C.BOX, borderRadius: 10, padding: '8px 10px' }} data-accesslog-coneallow="1">
           <div style={{ fontSize: 14, fontWeight: 700 }}>기기 번호로 열기</div>
@@ -89,16 +97,18 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
           <div className="flex items-center" style={{ gap: 8 }}>
             <input value={devIn} onChange={(e) => setDevIn(e.target.value)} placeholder="기기 번호 (예 tt98 jeqb 7ued)" data-coneallow-input="1"
               className="flex-1 min-w-0" style={{ minHeight: 44, borderRadius: 10, border: `1px solid ${C.LINE}`, background: C.BG, color: C.FG, padding: '0 10px', fontSize: 15 }} />
-            <button type="button" disabled={!isConeDevId(devInNorm) || !!busy} onClick={async () => { if (await save(devInNorm, true, 'code')) setDevIn(''); }} data-coneallow-add="1"
-              style={{ ...BTN_LINE, flex: 'none', border: `1px solid ${C.G}`, background: C.GB, color: C.G, fontWeight: 800, opacity: !isConeDevId(devInNorm) ? 0.4 : 1 }}>열기</button>
+            <button type="button" disabled={!ready || !isConeDevId(devInNorm) || !!busy} onClick={async () => { if (await save(devInNorm, true, 'code')) setDevIn(''); }} data-coneallow-add="1"
+              style={{ ...BTN_LINE, flex: 'none', border: `1px solid ${C.G}`, background: C.GB, color: C.G, fontWeight: 800, opacity: !ready || !isConeDevId(devInNorm) ? 0.4 : 1 }}>열기</button>
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-conedev-blocked="1">
-          {list.map((o) => <ConeChip key={o.dev} o={o} blocked onPick={setSel} />)}
-        </div>
-        {list.length === 0 && <div style={{ fontSize: 14, color: C.DIM }}>막힌 채 콘앱을 연 기기가 없습니다.</div>}
+        {ready && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-conedev-blocked="1">
+            {list.map((o) => <ConeChip key={o.dev} o={o} blocked onPick={setSel} />)}
+          </div>
+        )}
+        {ready && list.length === 0 && <div style={{ fontSize: 14, color: C.DIM }}>막힌 채 콘앱을 연 기기가 없습니다.</div>}
       </div>
-      {selO && <ConeDevSheet o={selO} blocked busy={busy} onSave={async (dev) => { if (await save(dev, true, 'code')) setSel(''); }} onClose={() => setSel('')} />}
+      {ready && selO && <ConeDevSheet o={selO} blocked busy={busy} onSave={async (dev) => { if (await save(dev, true, 'code')) setSel(''); }} onClose={() => setSel('')} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 //          23:56 «고현석 안용준은 퇴사자 입니다. 그런데 퇴사자 명단에도 안보입니다.» — 위험 구역(모든 작업 보고 삭제)은 관리앱에서 없앴고,
 //          인원 관리 창은 관리앱에서 걷어 내고 그 기능을 타일로 나눴다(처리기는 useStaffActions 한 벌 — 인원 관리 창과 같은 저장·같은 확인).
 //   화면 말은 열기·막기 / 켜기·끄기 / 빼기. 퇴사자 판은 «출입 › 퇴사자 N명»과 같은 부품(RetiredSheet)이다.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getAdminDeviceId, adminEntry, MAX_TRUSTED_DEVICES, hasRecoveryCode, isOwnerName } from '../adminGuard.js';
 import { ymdKST } from '../meToday.js';
 import { STAFF_RANKS, STAFF_DUTIES, composeStaffRole, shownStaffRole } from '../useStaffActions.js';
@@ -41,7 +41,7 @@ export function RetiredSheet({ list, act, notice, onNotice, onClose }) {
         {list.map((r) => (
           <div key={r.key} className="flex items-center" style={{ gap: 6, background: C.BOX, borderRadius: 10, padding: '0 6px 0 10px', minHeight: 48, minWidth: 0 }} data-retired={r.name}>
             <div className="flex-1 min-w-0" style={{ fontSize: 14, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}><b>{r.name}</b> <span style={{ color: C.DIM, fontSize: 11 }}>{r.at ? fmtYMD(r.at) : '날짜 없음'}</span></div>
-            <button type="button" onClick={() => act.handleRestore(r.name)} data-retired-restore={r.name}
+            <button type="button" onClick={() => act.handleRestore(r.name, { inList: r.inList, key: r.key })} data-retired-restore={r.name}
               style={{ minHeight: 44, padding: '0 10px', borderRadius: 8, border: `1px solid ${C.LINE}`, background: 'transparent', color: C.SUB, fontSize: 13, flex: 'none' }}>복구</button>
           </div>
         ))}
@@ -79,6 +79,8 @@ function AddSheet({ act, notice, onNotice, onClose }) {
 }
 
 function PwSheet({ act, me, notice, onNotice, onClose }) {
+  const clearCode = act.setRecoveryShown;
+  useEffect(() => () => { if (clearCode) clearCode(''); }, [clearCode]);   // 5.44: 판이 내려가면(탭을 옮겨도) 보여 준 복구 코드를 지운다(5.43 검수 ⑤)
   const has = hasRecoveryCode(act.guardInfo, me);
   const hasPw = !!(adminEntry(act.guardInfo, me) || {}).pwHash;
   return (
@@ -147,7 +149,7 @@ function ShiftSheet({ voyages, by, onClose }) {
 
 export default function OwnerEtc({ act, me, voyages, retired, notice, onNotice }) {
   const [open, setOpen] = useState('');
-  const close = () => { setOpen(''); onNotice(null); };
+  const close = () => { setOpen(''); onNotice(null); if (act.setRecoveryShown) act.setRecoveryShown(''); };   // 5.44: 판을 닫으면 보여 준 복구 코드를 지운다(5.43 검수 ⑤)
   const props = { act, me, notice, onNotice, onClose: close };
   return (
     <div className="flex flex-col" style={{ gap: 10, background: C.BG, color: C.FG, borderRadius: 12, padding: '8px 10px 10px' }} data-owner-menu="1">

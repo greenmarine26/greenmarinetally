@@ -203,7 +203,7 @@ const sig = (q) => q.map((c) => c.main.cn + (c.twin ? '+' + c.twin.cn : '')).joi
     {
       const Hd = rd('src/data/helpData.js'), U = rd('src/utils.js');
       ok('매뉴얼 — 보류 되묻지 않음 · 50톤 · 27톤 · 앞/뒤 먼저 · 그 베이 이어 감 · 선적 대상 장 · 오버하이 OT', /보류는 앱이 되묻지 않는다/.test(Hd) && /장비 기준은 50톤이다/.test(Hd) && /27톤 이상이면 그 컨의 무게 칩이 붉게 깜박인다/.test(Hd) && /\[앞 N번 먼저\] \[뒤 N번 먼저\]/.test(Hd) && /탭한 쪽 베이를 한 대씩 이어 간다/.test(Hd) && /선적 대상 장도 열 장에 넣는다/.test(Hd) && /높이가 넘는 OT\(오버하이\)도 FR처럼 먼저/.test(Hd));
-      ok('APP_VERSION 5.11(·-NN) · APP_NOTE 두 문장 이내·120자 미만', /APP_VERSION = 'TallyOne 5\.(1[1-9]|[2-9]\d)(-\d\d)?'/.test(U) && /APP_NOTE = '5\.\d\d(-\d\d)? [^']{10,115}'/.test(U));
+      ok('APP_VERSION 5.11(·-NN) · APP_NOTE 두 문장 이내·120자 미만', /APP_VERSION = 'TallyOne 5\.(1[1-9]|[2-9]\d)(-\d\d)?'/.test(U) && /APP_NOTE = '(?:\[(?:수석|관리)\] )?5\.\d\d(-\d\d)? [^']{10,115}'/.test(U));
       //  ★ 5.11-01 — 화면·미르·매뉴얼 문구에 사람 능력을 따지는 말을 넣지 않는다(검수사 2026-11-18 12:32 «만약에 클로드 능력에 따라 이런게 붙는다면 클로드는 좋게 보일까요?»)
       const _says = ['src/components/GuidedWorkPanel.jsx', 'src/mir.js', 'src/nlSearch.js', 'src/data/helpData.js'].map(rd).join('\n');
       ok('«기사 능력» 이라는 말이 화면·미르·매뉴얼 어디에도 없다', !/기사 능력/.test(_says));

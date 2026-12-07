@@ -320,7 +320,12 @@ ok('베이 그림 — 항차 화면 베이 탭 둘·베이뷰 작업이 bayDrawC
 ok('workBays 에 베이 묶음 본문이 두 벌로 남지 않았다', !/export function bayGroupsOf/.test(wb) && /export \{ bayGroupsOf \} from '\.\/utils\.js'/.test(wb));
 const srcAll = ['src/utils.js', 'src/pages/HomePage.jsx', 'src/components/ContainerDetailModal.jsx', 'src/components/DiagnosticsPanel.jsx', 'src/pages/ChiefDashboard.jsx', 'src/sourceRecon.js', 'src/mfnList.js', 'src/pages/VoyagePage.jsx', 'src/components/BayPlan.jsx'].map(src).join('\n');
 ok('사건 컨번호를 소스에 박지 않았다', !srcAll.includes(MFN) && !srcAll.includes(MGN));
-ok('판 표시 5.43-01 · 알림 글 두 문장', /^TallyOne 5\.43-01$/.test(U.APP_VERSION) && /^5\.43-01 /.test(U.APP_NOTE) && (U.APP_NOTE.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + U.APP_NOTE);
+//  5.44: 다음 판이 올라가면 5.43-01 은 앞 판 주석이 된다 — 판은 5.43-01 이후 · 5.43-01 알림 글(지금 또는 앞 판 주석)이 두 문장
+{
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'utils.js'), 'utf8');
+  const n4301 = U.APP_VERSION === 'TallyOne 5.43-01' ? U.APP_NOTE : ((utilsSrc.match(/^\/\/ \(앞 판\) APP_NOTE = '(5\.43-01 [^']*)'/m) || [])[1] || '');
+  ok('판 표시 5.43-01 이후 · 5.43-01 알림 글 두 문장(지금 판 또는 앞 판 주석)', /^TallyOne (?:5\.43-01|5\.(?:4[4-9]|[5-9]\d)(?:-\d\d)?|[6-9]\.\d\d(?:-\d\d)?)$/.test(U.APP_VERSION) && /^5\.43-01 /.test(n4301) && (n4301.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4301);
+}
 
 console.warn = _warn;
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { console.log('  (임시 폴더 지우기 실패 — 무시하지 않고 적어 둔다)', e.message); }

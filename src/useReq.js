@@ -30,7 +30,37 @@ export const USE_REQ_TEXT = {
   whoCone: '이 폰의 고유 코드 (자동)',
   promised: '꾸준히 사용 약속함',
   none: '들어온 사용 요청이 없습니다.',
+  //  5.44 — 결과 알림(검수사 2026-12-07 03:46 «둘다 요청서를 보낸다는 자체가 허락한다는것이니까요»). [사용 요청하기] 누름이 곧 알림 허락 요청이다.
+  notifyOn: '결과를 이 폰으로 알려 드립니다.',
+  notifyOff: '이 폰은 알림을 받을 수 없습니다. 앱을 다시 열어 결과를 확인하세요.',
+  //  5.44 — 처리한 요청 판(관리앱 «출입») · 다시 막을 때 약속 기록(검수사 03:49 «그것이 약속근거라 보관이 되어야 합니다» · 03:51 «약속위반이라 막았다는 증거»)
+  history: '처리한 요청',
+  historyNone: '처리한 요청이 아직 없습니다.',
+  cutAsk: '이 사람은 꾸준히 사용하기로 약속한 요청서로 열렸습니다.',
+  cutAskCone: '이 기기는 꾸준히 사용하기로 약속한 요청서로 열렸습니다.',
+  cutPromise: '약속 위반으로 막기',
+  cutPlain: '그냥 막기',
+  cutShown: '다시 막힌 까닭',
 };
+
+//  5.44 — 결과 알림을 못 받게 된 까닭 한 줄(보낸 바로 그때만 보인다 — 앱을 다시 열면 notifyOff 한 줄만)
+export const USE_REQ_NOTIFY_WHY = {
+  denied: '알림을 허락하지 않으셨습니다.',
+  unsupported: '이 폰은 알림을 지원하지 않습니다. 아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있습니다.',
+  timeout: '알림 허락에 답이 없어 알림 없이 보냈습니다.',
+  nogrant: '알림 허락을 받지 못했습니다.',
+  fail: '알림 등록을 하지 못했습니다.',
+};
+
+//  5.44 — 수집기(MailPilot 2.59 collector/usereqpush.py)가 보내는 알림 글. 파이썬이 이 파일을 부를 수 없어 같은 글을 그쪽에도 적었고,
+//    tools/smoke_usereqpush.py 가 이 파일과 글자가 같은지 본다(한 벌 검사). 누르면 그 앱이 열린다.
+export const USE_REQ_PUSH = {
+  tally: { title: '검수앱 사용 요청 결과', url: './' },
+  cone: { title: '콘앱 사용 요청 결과', url: './cone.html' },
+  ok: '사용 요청이 승인되었습니다. 앱을 열면 바로 쓸 수 있습니다.',
+  no: '이번에는 열어 드리지 못했습니다. 앱에서 까닭을 보고 요청서를 다시 보낼 수 있습니다.',
+};
+export const USE_REQ_LOG_NODE = 'use_req_log';   // 5.44 — 요청 기록 보관 자리(덮어쓰지 않고 쌓는다 · 저절로 지우지 않는다)
 
 /** 막힌 화면 머리 두 줄 — 검수앱은 이름을 넣고, 콘앱은 «이 폰» */
 export function useReqHead(kind, name) {
@@ -90,12 +120,22 @@ export function buildUseReq(input, now) {
   if (kind === 'tally' && o.role) rec.role = String(o.role).slice(0, 20);
   if (kind === 'tally' && o.dev) rec.dev = String(o.dev).slice(0, 24);
   if (o.ver) rec.ver = String(o.ver).slice(0, 30);
+  if (isPushTok(o.tok)) rec.tok = String(o.tok);   // 5.44: 결과 알림을 받을 이 폰의 FCM 토큰(허락한 폰만)
+  if (o.lk && isRtdbKey(o.lk)) rec.lk = String(o.lk);   // 5.44: 이 요청서의 보관 기록 줄 열쇠(use_req_log/{kind}/{id}/{lk})
+  const cut = cleanCut(o.cut);
+  if (cut) rec.cut = cut;   // 5.44(02b-3): 약속 위반으로 막혔던 사람의 새 요청서 — 막힌 화면 안내·관리 화면 표시가 대기 중에도 남게 그때의 근거를 싣는다
   return { ok: true, path: `${USE_REQ_NODE}/${kind}/${id}`, rec };
 }
 
 /** 거부 — 칸을 지우지 않고 st:'no' 로 남긴다(그 화면이 거부 글을 보이고, 다시 써서 보내면 대기로 덮인다) */
 export function rejectUseReq(rec, by, now) {
-  return { ...(rec || {}), st: 'no', doneAt: Number(now) || Date.now(), doneBy: String(by || '').trim() };
+  return { ...noPushMarks(rec), st: 'no', doneAt: Number(now) || Date.now(), doneBy: String(by || '').trim() };
+}
+//  5.44 — 수집기 알림 표시(pushAt·pushTry·pushGone·pushFail)는 새 결과에 옮기지 않는다(새 결과는 새 알림 1통)
+function noPushMarks(rec) {
+  const o = { ...(rec || {}) };
+  delete o.pushAt; delete o.pushTry; delete o.pushGone; delete o.pushFail;
+  return o;
 }
 
 /** 요청 시각 표기 — 한국 시각 «12-06 05:02» (기기 시간대와 무관) */
@@ -226,4 +266,223 @@ export function retiredPeople(deletedMap, names, opt) {
     out.push({ name, key: k, at: Number(v && typeof v === 'object' && v.deletedAt) || 0, inList: known.has(name) });
   }
   return out.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name, 'ko'));
+}
+
+// ═══════════════════════ 5.44 — 결과 알림 · 요청 기록 보관 · 약속 위반으로 다시 막기 ═══════════════════════
+//   검수사 2026-12-07 03:42 «승인을 하면 그기기에 신호를 앱을 열어야만 알수있는거죠» · 03:46 «권장안을 따르겠습니다» ·
+//   03:47 «받은 요청서를 승인이나 거부후에 어디에 저장되는지요?» · 03:49 «그것이 약속근거라 보관이 되어야 합니다 … 여러번 신청한다는것은 사용의지가 있다고 볼수도» ·
+//   03:51 «제가 나중에 막아도 요청서를 보여주고 약속위반이라 막았다는 증거 입니다.»
+//   저장 모양
+//     use_req/{kind}/{id}       — 지금 칸(종전대로 하나). 5.44 에 tok(FCM 토큰) · lk(기록 줄 열쇠)가 붙는다.
+//                                  승인 때 tok 이 있으면 칸을 지우지 않고 st:'ok' 로 남긴다 → 수집기가 알림 1통 뒤 칸을 지운다.
+//                                  거부 칸(st:'no')은 수집기가 알림 뒤 pushAt 을 적는다(두 번 보내지 않게).
+//                                  약속 위반으로 다시 막으면 st:'cut'·why:'promise'·ref(그 요청서) 칸을 남겨 막힌 화면이 까닭을 보인다.
+//     use_req_log/{kind}/{id}/{열쇠} — 보관 기록(쌓기만). 요청 줄 {t:'req', at, promise, memo, dev, ver, role?, res?, doneAt?, doneBy?}
+//                                  · 막은 줄 {t:'cut', at, by, why:'promise'|'plain', ref:<요청 줄 열쇠>}
+
+/** 결과(수집기가 알림을 보낼 결과) — 'ok'(승인) · 'no'(거부) · ''(아직·요청 아님). useReqState 는 종전 뜻 그대로(ok·cut 은 'none' — 막힌 화면은 새 요청서) */
+export function useReqResult(rec) {
+  if (!rec || typeof rec !== 'object' || rec.promise !== true) return '';
+  return rec.st === 'ok' ? 'ok' : rec.st === 'no' ? 'no' : '';
+}
+
+/** 승인 칸 — 토큰이 있는 요청만 이 꼴로 남긴다(수집기가 알림 뒤 지운다) */
+export function approveUseReq(rec, by, now) {
+  return { ...noPushMarks(rec), st: 'ok', doneAt: Number(now) || Date.now(), doneBy: String(by || '').trim() };
+}
+
+/** FCM 토큰 꼴 — 글자·숫자·:_- 만, 20~4096자 */
+export function isPushTok(t) {
+  return typeof t === 'string' && t.length >= 20 && t.length <= 4096 && /^[A-Za-z0-9:_\-]+$/.test(t);
+}
+
+/** 알림 허락 묻기 — [사용 요청하기] 누름 안에서 **기다리지 않고 먼저** 부른다(폰이 누름 안에서만 허락 창을 띄운다). 이미 정해졌으면 묻지 않는다. N = window.Notification */
+export function askNotifyPerm(N) {
+  if (!N || typeof N.requestPermission !== 'function') return Promise.resolve('unsupported');
+  if (N.permission === 'granted' || N.permission === 'denied') return Promise.resolve(N.permission);
+  return new Promise((res) => {
+    try {
+      const p = N.requestPermission((v) => res(v));   // 옛 사파리는 콜백 꼴
+      if (p && typeof p.then === 'function') p.then(res, () => res('default'));
+    } catch (e) { res('error:' + String((e && e.message) || e)); }
+  });
+}
+
+function withLimit(p, ms, tag) {
+  let t;
+  return Promise.race([Promise.resolve(p), new Promise((_, rej) => { t = setTimeout(() => rej(new Error(tag)), ms); })]).finally(() => clearTimeout(t));
+}
+
+/**
+ * 알림 허락 → 이 폰의 토큰. 실패해도 요청은 막지 않는다(부른 쪽이 tok '' 로 요청을 보낸다).
+ *   permP = askNotifyPerm 의 약속 · getTok = 토큰을 받는 함수(검수앱 push.js · 콘앱 cone-push.js)
+ * @returns {Promise<{tok:string, why:'ok'|'denied'|'unsupported'|'timeout'|'nogrant'|'fail', err?:string}>}
+ */
+export async function useReqPushToken({ permP, getTok, permMs = 30000, tokMs = 10000 } = {}) {
+  let perm = '';
+  try { perm = await withLimit(permP, permMs, 'timeout'); } catch (e) { return { tok: '', why: 'timeout' }; }
+  if (perm === 'unsupported') return { tok: '', why: 'unsupported' };
+  if (perm === 'denied') return { tok: '', why: 'denied' };
+  if (perm !== 'granted') return { tok: '', why: 'nogrant', err: String(perm || '') };
+  if (typeof getTok !== 'function') return { tok: '', why: 'unsupported' };
+  try {
+    const tok = await withLimit(getTok(), tokMs, '토큰 받기 시간 초과');
+    if (tok === 'unsupported') return { tok: '', why: 'unsupported' };
+    return isPushTok(tok) ? { tok, why: 'ok' } : { tok: '', why: 'fail', err: '토큰 꼴이 아닙니다' };
+  } catch (e) { return { tok: '', why: 'fail', err: String((e && e.message) || e) }; }
+}
+
+/** 보낸 뒤 화면의 알림 한 줄 — 칸에 토큰이 있으면 «알려 드립니다», 없으면 «받을 수 없습니다»(+ 방금 보낸 때만 까닭 한 줄) */
+export function useReqNotifyNote(rec, why) {
+  const on = !!(rec && isPushTok(rec.tok));
+  return { on, text: on ? USE_REQ_TEXT.notifyOn : USE_REQ_TEXT.notifyOff, why: on ? '' : (USE_REQ_NOTIFY_WHY[why] || '') };
+}
+
+/** 보관 기록 자리 — use_req_log/{kind}/{id}. 꼴이 아니면 '' */
+export function useReqLogPath(kind, id) {
+  const v = useReqId(kind, id);
+  return v ? `${USE_REQ_LOG_NODE}/${kind}/${v}` : '';
+}
+
+/** 요청서 → 보관 기록 요청 줄(누가는 열쇠 · 보낸 때 · 약속 · 남긴 말 · 기기 코드 · 앱 판) */
+export function useReqLogLine(rec) {
+  const r = rec || {};
+  const line = { t: 'req', at: Number(r.at) || 0, promise: r.promise === true, memo: String(r.memo || '') };
+  const dev = r.kind === 'cone' ? r.id : r.dev;
+  if (dev) line.dev = String(dev).slice(0, 24);
+  if (r.ver) line.ver = String(r.ver).slice(0, 30);
+  if (r.role) line.role = String(r.role).slice(0, 20);
+  return line;
+}
+
+/** 처리 표시 — res 'ok'(승인) · 'no'(거부) · 'direct'(급할 때 직접 열기) */
+export function useReqDone(res, by, now) {
+  return { res, doneAt: Number(now) || Date.now(), doneBy: String(by || '').trim() };
+}
+
+/** 막은 줄 — why 'promise'(약속 위반) · 'plain'(그냥) · ref = 근거 요청 줄 열쇠 */
+export function buildUseReqCut(by, why, ref, now) {
+  const line = { t: 'cut', at: Number(now) || Date.now(), by: String(by || '').trim(), why: why === 'promise' ? 'promise' : 'plain' };
+  if (ref && isRtdbKey(ref)) line.ref = String(ref);
+  return line;
+}
+
+function logLines(logTree, kind, id) {
+  const part = logTree && typeof logTree === 'object' && logTree[kind] && typeof logTree[kind] === 'object' ? logTree[kind] : {};
+  const out = [];
+  for (const [k, sub] of Object.entries(part)) {
+    if (useReqId(kind, k) !== id || !sub || typeof sub !== 'object') continue;
+    for (const [lk, ln] of Object.entries(sub)) if (ln && typeof ln === 'object') out.push({ key: lk, ...ln });
+  }
+  return out;
+}
+
+/** 대기 줄의 «N번째 요청 · 거부 M번» — 그 사람·기기의 보관 기록으로 센다. 지금 요청(curLk)이 기록에 없으면(옛 칸·기록 실패) 하나 더 센다 */
+//   02b-C — 실제로 관리자에게 닿아 처리된 줄(승인·거부·직접 열기·막기로 정리)만 센다. 처리 결과가 없는 줄은 지금 대기 중인 이 요청이거나
+//   칸에 닿지 못한 고아 줄(보낸 뒤 칸 저장 실패·시간 초과 · 'void' 로 닫힌 줄)이라 세지 않고, 지금 요청 하나를 더한다(curLk 는 뜻을 바꾸지 않으려 받기만 한다).
+export const USE_REQ_REACHED = ['ok', 'no', 'direct', 'drop'];
+export function useReqCountsOf(logTree, kind, id, curLk) {   // eslint-disable-line no-unused-vars
+  const v = useReqId(kind, id);
+  const reached = v ? logLines(logTree, kind, v).filter((l) => l.t === 'req' && USE_REQ_REACHED.includes(l.res)) : [];
+  return { nth: reached.length + 1, no: reached.filter((l) => l.res === 'no').length };
+}
+export function useReqCountText(c) {
+  const o = c || {};
+  if (!(o.nth > 1) && !(o.no > 0)) return '';   // 첫 요청이면 생략
+  return [`${o.nth}번째 요청`, o.no > 0 ? `거부 ${o.no}번` : ''].filter(Boolean).join(' · ');
+}
+
+/** 그 사람·기기의 마지막 승인된 요청 줄(처리한 때 늦은 것) — 없으면 null */
+export function lastOkUseReq(logTree, kind, id) {
+  const v = useReqId(kind, id);
+  if (!v) return null;
+  const oks = logLines(logTree, kind, v).filter((l) => l.t === 'req' && (l.res === 'ok' || l.res === 'direct'));   // 02b-2: 대기 중이던 요청서를 «직접 열기»로 연 것도 약속한 요청서다
+  oks.sort((a, b) => (Number(b.doneAt) || 0) - (Number(a.doneAt) || 0) || (Number(b.at) || 0) - (Number(a.at) || 0));
+  return oks[0] || null;
+}
+
+/** 한국 날짜 «12월 6일» */
+export function fmtUseReqMD(at) {
+  const t = Number(at) || 0;
+  if (!t) return '';
+  const d = new Date(t + 9 * 3600000);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+}
+
+/** 약속 위반으로 막을 때 지금 칸에 남기는 꼴 — 막힌 화면이 자기 칸 하나만 읽고 까닭을 보인다(promise 표시가 없어 요청으로 세지 않는다) */
+export function useReqCutRow(kind, id, okLine, by, now) {
+  const l = okLine || {};
+  return { kind, id, st: 'cut', why: 'promise', cutAt: Number(now) || Date.now(), cutBy: String(by || '').trim(),
+    ref: { at: Number(l.at) || 0, promise: l.promise === true, memo: String(l.memo || ''), okAt: Number(l.doneAt) || 0 } };
+}
+
+function cleanCut(c) {
+  if (!c || typeof c !== 'object' || !c.ref || typeof c.ref !== 'object') return null;
+  return { cutAt: Number(c.cutAt) || 0, cutBy: String(c.cutBy || '').slice(0, 20),
+    ref: { at: Number(c.ref.at) || 0, promise: c.ref.promise === true, memo: String(c.ref.memo || '').slice(0, USE_REQ_MEMO_MAX), okAt: Number(c.ref.okAt) || 0 } };
+}
+/** 02b-3 — 지금 칸에서 약속 위반 근거를 꺼낸다(다시 막힌 칸이면 그 근거 · 새 요청서·거부 칸이면 실어 둔 근거). 없으면 null. 새 요청서를 쓸 때 이것을 싣는다 */
+export function useReqCarryCut(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  if (rec.st === 'cut' && rec.why === 'promise') return cleanCut(rec);
+  return cleanCut(rec.cut);
+}
+/** 막힌 화면 위쪽 안내 — 약속 위반으로 다시 막힌 사람일 때(새 요청서를 보내 대기 중이거나 거부된 뒤에도). 그 밖은 null(지금 화면 그대로) */
+export function useReqCutNotice(rec) {
+  const c = useReqCarryCut(rec);
+  if (!c) return null;
+  const at = Number(c.ref.at) || 0;
+  return {
+    text: `${at ? fmtUseReqMD(at) + '에 ' : ''}보내신 사용 요청서에서 꾸준히 사용하기로 약속하셨으나, 사용이 이어지지 않아 다시 막혔습니다.`,
+    at: fmtUseReqAt(at), promise: c.ref.promise === true ? USE_REQ_TEXT.promised : '', memo: String(c.ref.memo || ''), cutAt: c.cutAt,
+  };
+}
+/** 02b-3 — 관리 화면 대기 줄의 «약속 위반으로 막혔던 사람» 한 줄 — 칸에 실린 근거가 먼저, 없으면 보관 기록의 마지막 약속 위반 줄. 없으면 '' */
+export function useReqWasCutText(logTree, kind, id, rec) {
+  const c = useReqCarryCut(rec);
+  let at = c ? c.cutAt : 0;
+  if (!c) {
+    const v = useReqId(kind, id);
+    const cuts = v ? logLines(logTree, kind, v).filter((l) => l.t === 'cut' && l.why === 'promise') : [];
+    if (!cuts.length) return '';
+    at = Math.max(...cuts.map((l) => Number(l.at) || 0));
+  }
+  return `약속 위반으로 막혔던 사람${at ? ` · ${fmtUseReqMD(at)} 다시 막힘` : ''}`;
+}
+
+const RES_WORD = { ok: '승인', no: '거부', direct: '직접 열기', drop: '막기로 정리' };
+const CUT_WORD = { promise: '약속 위반으로 다시 막힘', plain: '그냥 다시 막힘' };
+
+/**
+ * «처리한 요청» 판 — 한쪽(kind)의 보관 기록을 처리된 요청 줄(최근 순)과 사람·기기별 요약으로.
+ *   줄마다 결과 사슬(승인 → 약속 위반으로 다시 막힘). 막은 줄은 근거 요청 줄에 붙는다. opt.skip = 뺄 이름(소유자·숨김 계정)
+ * @returns {{rows:Array, people:Array, done:number}}
+ */
+export function useReqHistory(logTree, kind, opt) {
+  const o = opt || {};
+  const skip = new Set((o.skip || []).map((s) => String(s).trim()));
+  const part = logTree && typeof logTree === 'object' && logTree[kind] && typeof logTree[kind] === 'object' ? logTree[kind] : {};
+  const ids = [...new Set(Object.keys(part).map((k) => useReqId(kind, k)).filter(Boolean))].filter((id) => !(kind === 'tally' && skip.has(id)));
+  const rows = [], people = [];
+  for (const id of ids) {
+    const lines = logLines(logTree, kind, id);
+    //  02b-C — 처리된 줄과 지금 대기 중인 줄만 요청으로 센다(고아 줄·'void' 는 뺀다). opt.curLks = 지금 대기 칸의 기록 열쇠들
+    const curLks = o.curLks instanceof Set ? o.curLks : new Set(o.curLks || []);
+    const reqs = lines.filter((l) => l.t === 'req' && (USE_REQ_REACHED.includes(l.res) || (!l.res && curLks.has(l.key))));
+    const cuts = lines.filter((l) => l.t === 'cut');
+    if (!reqs.length && !cuts.length) continue;
+    const title = kind === 'cone' ? `콘앱 기기 ${fmtConeDev(id)}` : id;
+    people.push({ id, title, req: reqs.length, ok: reqs.filter((l) => l.res === 'ok').length, no: reqs.filter((l) => l.res === 'no').length, cut: cuts.length,
+      last: Math.max(0, ...lines.map((l) => Number(l.doneAt) || Number(l.at) || 0)) });
+    for (const r of reqs) {
+      if (!r.res) continue;   // 아직 대기 — 위 «사용 요청» 줄에 있다
+      const myCuts = cuts.filter((c) => c.ref === r.key).sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+      const chain = [`${RES_WORD[r.res] || r.res} ${fmtUseReqAt(r.doneAt)}`].concat(myCuts.map((c) => `${CUT_WORD[c.why] || CUT_WORD.plain} ${fmtUseReqAt(c.at)}`));
+      rows.push({ key: `${kind}/${id}/${r.key}`, kind, id, title, at: Number(r.at) || 0, sent: fmtUseReqAt(r.at), memo: String(r.memo || ''), promise: r.promise === true,
+        res: r.res, doneBy: String(r.doneBy || ''), chain: chain.join(' → '), cuts: myCuts.length, last: Math.max(Number(r.doneAt) || 0, ...myCuts.map((c) => Number(c.at) || 0)) });
+    }
+  }
+  rows.sort((a, b) => b.last - a.last || b.at - a.at);
+  people.sort((a, b) => b.req - a.req || b.last - a.last);
+  return { rows, people, done: rows.length };
 }

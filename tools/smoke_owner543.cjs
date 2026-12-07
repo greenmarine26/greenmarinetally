@@ -209,8 +209,10 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   const ap1 = await A.fb.fbApproveUseReq(OWNER, 'cone', 'tt98jeqb7ued', 'tt98jeqb7ued');
   ok(ap1.ok && JSON.stringify(getAt('cone_allow/tt98jeqb7ued')) === JSON.stringify(before) && before.how === 'seed' && getAt('use_req/cone/tt98jeqb7ued') === null, '이미 열린 기기의 요청을 승인하면 요청 칸만 지우고 cone_allow 의 how·at·by 는 그대로(결함 ①)', getAt('cone_allow/tt98jeqb7ued'));
   confirms.length = 0;
-  click($('[data-cone-toggle]', sh)); await until(() => getAt('cone_allow/tt98jeqb7ued') === null && chips().length === 20);
-  ok(getAt('cone_allow/tt98jeqb7ued') === null && confirms.length === 1 && !BAN.test(confirms[0]) && /기기 tt98 jeqb 7ued 를 막았습니다/.test(notice()) && /사용 기기 20대/.test(gateText()), '[막기] — 한 번 묻고(금지 낱말 없음) 칸을 지운다 · 칩 20개');
+  //  5.44: 바로 위에서 요청서로 승인받은 기기라 [막기]는 확인창 대신 그때의 요청서 판([약속 위반으로 막기]·[그냥 막기])이 뜬다 — [그냥 막기]가 그 물음이다
+  click($('[data-cone-toggle]', sh)); await until(() => $('[data-owner-sheet="cutask:cone:tt98jeqb7ued"]'));
+  click($('[data-cutask-pick="plain"]')); await until(() => getAt('cone_allow/tt98jeqb7ued') === null && chips().length === 20);
+  ok(getAt('cone_allow/tt98jeqb7ued') === null && confirms.length === 0 && !BAN.test(confirms[0]) && /tt98 jeqb 7ued — 막았습니다/.test(notice()) && /사용 기기 20대/.test(gateText()), '[막기] — 한 번 묻고(금지 낱말 없음) 칸을 지운다 · 칩 20개');
   DB.setAt('cone_allow/tt98jeqb7ued', before);
   //  꼴 다른 열쇠(P65L… 대문자) [승인] · lqjq [거부]
   click($('[data-gate-ok="cone/p65lqvlszx3o"]')); await until(() => getAt('cone_allow/p65lqvlszx3o') && getAt('use_req/cone/P65LQVLSZX3O') === null);

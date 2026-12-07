@@ -605,6 +605,9 @@ body.tw-on{overflow:hidden;}
 // ── ★ ConeOne 3.08 (TallyOne 5.42) — 막힌 화면 맨 위에 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말) (검수사 2026-12-06 17:46
 //    «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다» · 17:51 «승인하면 바로 사용 가능 거부하면 다시 요청서를 작성할수 있게»).
 //  이미 허가된 기기·소유자·클로드 기기는 종전대로 요청서를 보지 않는다. 그 아래 이용 안내·QR·기기 번호·[다시 확인]은 3.07 그대로.
+// ── ★ ConeOne 3.09 (TallyOne 5.44) — [사용 요청하기] 누름 안에서 알림 허락을 묻고, 허락한 폰은 결과(승인·거부)를 알림으로 받는다(검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락»).
+//    토큰은 콘앱 서비스워커(cone-sw.js) 등록으로 받는다(cone-push.js — build.sh 가 묶음 · 막힌 폰이 보낼 때만 받는다). 허락 창이 안 뜨는 폰은 «이 폰은 알림을 받을 수 없습니다 …» 한 줄을 보이고 요청은 그대로 보낸다.
+//    보낼 때마다 보관 기록(use_req_log/cone/{기기})에 한 줄을 쌓는다. 약속 위반으로 다시 막힌 폰은 위쪽에 까닭과 그때의 요청서 한 칸(자기 요청 칸만 읽는다). 글·판정은 cone-usereq.js 한 벌.
 (function(){
   var FB='https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -632,7 +635,7 @@ body.tw-on{overflow:hidden;}
   // ── ★ ConeOne 3.08 (TallyOne 5.42) — 막힌 폰이 «관리자에게 사용 요청하기»를 보낸다. 글·상태 판정·요청서 모양은 cone-usereq.js(검수앱 src/useReq.js 를 build.sh 가 묶은 한 벌)에서만 가져온다.
   //    자기 칸 하나(use_req/cone/{기기})만 읽고 쓴다. 대기 중에는 화면이 보일 때만 1분에 한 번(많아야 30번) 허가와 요청 상태를 다시 본다. 실패는 화면에 알린다(조용히 넘기지 않는다).
   var U=null, pollTm=0, pollN=0;
-  var RQ={rec:undefined,again:false,promise:false,memo:'',busy:false,err:'',readErr:'',lib:'load'};
+  var RQ={rec:undefined,again:false,promise:false,memo:'',busy:false,err:'',readErr:'',lib:'load',why:''};
   var LOCK_SVG='<div style="text-align:center"><svg role="img" aria-label="자물쇠" width="96" height="112" viewBox="0 0 120 140" fill="none"><path d="M30 62V42a30 30 0 0 1 60 0v20" stroke="#9aa7b4" stroke-width="12"/><rect x="12" y="60" width="96" height="72" rx="12" fill="#e0a818"/><circle cx="60" cy="92" r="9" fill="#0d1318"/><rect x="56" y="94" width="8" height="20" rx="3" fill="#0d1318"/></svg></div>';
   function net(path,opt){
     opt=opt||{};
@@ -647,6 +650,18 @@ body.tw-on{overflow:hidden;}
     sc.onload=function(){ U=window.TallyUseReq||null; cb(!!U); };
     sc.onerror=function(){ console.warn('[콘앱 사용 요청] 요청서 부품을 받지 못했습니다'); cb(false); };
     document.head.appendChild(sc);
+  }
+  // 3.09: 알림 부품(cone-push.js)을 받아 이 폰의 토큰을 얻는다 — 10초 안에 못 받으면 실패(요청은 알림 없이 보낸다)
+  function conePushTok(){
+    return new Promise(function(ok,no){
+      var done=function(){ if(!window.ConePush){ no(new Error('알림 부품이 비어 있습니다')); return; } window.ConePush.token().then(ok,no); };
+      if(window.ConePush) return done();
+      var tm=setTimeout(function(){ no(new Error('알림 부품을 10초 안에 받지 못했습니다')); },10000);
+      var sc=document.createElement('script'); sc.src='./cone-push.js?v='+encodeURIComponent(window.__CONEV||'');
+      sc.onload=function(){ clearTimeout(tm); done(); };
+      sc.onerror=function(){ clearTimeout(tm); no(new Error('알림 부품을 받지 못했습니다')); };
+      document.head.appendChild(sc);
+    });
   }
   function stopPoll(){ if(pollTm){ clearInterval(pollTm); pollTm=0; } }
   function pollOnce(){
@@ -676,6 +691,11 @@ body.tw-on{overflow:hidden;}
     if(box) box.setAttribute('data-req-view',view);
     var h=LOCK_SVG+'<div data-lock-head="1" style="font-size:21px;font-weight:900;text-align:center;margin-top:12px;word-break:keep-all">'+esc(H.head)+'</div>'
       +'<div style="font-size:14px;color:#c3ccd6;text-align:center;margin-top:8px">'+esc(H.sub)+'</div>';
+    var cut=U.useReqCutNotice?U.useReqCutNotice(RQ.rec):null;   // 3.09(02b-3): 약속 위반 안내는 새 요청서를 보내 대기 중이거나 거부된 뒤에도 남는다
+    if(view!=='check') h+=(cut?'<div data-usereq-cut="1" style="margin-top:20px;border-radius:12px;background:#161d25;border:1px solid #6b5514;padding:12px 14px;display:flex;flex-direction:column;gap:8px">'
+          +'<div style="font-size:13px;font-weight:900;color:#f0c040">'+esc(T.cutShown)+'</div>'
+          +'<div style="font-size:15px;color:#e8edf2;word-break:keep-all;line-height:1.5">'+esc(cut.text)+'</div>'
+          +'<div data-usereq-cutref="1" style="border-radius:10px;background:#0d1318;padding:8px 12px;font-size:13px;color:#c3ccd6"><div>보낸 때 '+esc(cut.at)+(cut.promise?' · '+esc(cut.promise):'')+'</div>'+(cut.memo?'<div style="word-break:keep-all">💬 '+esc(cut.memo)+'</div>':'')+'</div></div>':'');
     if(view==='check'){
       h+='<div data-lock-check="1" style="font-size:14px;color:#9aa7b4;text-align:center;margin-top:16px">'+esc(T.checking)+'</div>';
     } else if(view==='form'){
@@ -692,7 +712,11 @@ body.tw-on{overflow:hidden;}
     } else if(view==='sent'){
       h+='<div data-usereq-sent="1" style="display:flex;flex-direction:column;gap:10px;margin-top:20px">'
         +'<div style="border-radius:12px;border:1px solid #3ddc84;background:#12301f;padding:14px;font-size:16px;font-weight:700;color:#3ddc84">'+esc(T.sent)+'</div>'
-        +'<div style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;color:#c3ccd6">'+esc(T.sentSub)+'</div></div>';
+        +'<div style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;color:#c3ccd6">'+esc(T.sentSub)+'</div>';
+      var nt=U.useReqNotifyNote?U.useReqNotifyNote(RQ.rec,RQ.why):null;   // 3.09: 결과 알림 한 줄(검수앱과 같은 판정)
+      if(nt) h+='<div data-usereq-notify="'+(nt.on?'on':'off')+'" style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;font-weight:700;color:'+(nt.on?'#3ddc84':'#f0c040')+';word-break:keep-all">'+(nt.on?'🔔 ':'🔕 ')+esc(nt.text)
+        +(nt.why?'<div data-usereq-notifywhy="1" style="font-size:12px;font-weight:400;color:#9aa7b4;margin-top:4px">'+esc(nt.why)+'</div>':'')+'</div>';
+      h+='</div>';
     } else {
       h+='<div data-usereq-no="1" style="display:flex;flex-direction:column;gap:10px;margin-top:20px">'
         +'<div style="border-radius:12px;border:1px solid #ff6b6b;background:#3a1719;padding:16px;font-size:17px;font-weight:900;color:#ff9a9a">'+esc(T.noHead)+'</div>'
@@ -709,15 +733,36 @@ body.tw-on{overflow:hidden;}
   function sendReq(){
     if(RQ.busy || !U) return;
     var T=U.USE_REQ_TEXT;
-    if(!RQ.promise){ RQ.err=T.needPromise; renderReq(); return; }   // 약속 표시 전에는 저장하지 않는다
-    var b=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||''},Date.now());
-    if(!b.ok){ RQ.err=T.sendFail+' — '+b.reason; renderReq(); return; }
-    RQ.busy=true; RQ.err=''; renderReq();
-    net(b.path,{cache:'no-store'}).then(function(cur){
+    if(!RQ.promise){ RQ.err=T.needPromise; renderReq(); return; }   // 약속 표시 전에는 저장하지 않는다(알림 허락도 묻지 않는다)
+    var b0=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||''},Date.now());
+    if(!b0.ok){ RQ.err=T.sendFail+' — '+b0.reason; renderReq(); return; }
+    // 3.09: 알림 허락은 기다림 없이 이 누름 안에서 먼저 묻는다(이미 정해졌으면 묻지 않는다). 권한·토큰이 실패해도 요청은 보낸다.
+    var permP=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
+    RQ.busy=true; RQ.err=''; RQ.why=''; renderReq();
+    var b=null;
+    (U.useReqPushToken?U.useReqPushToken({permP:permP,getTok:conePushTok}):Promise.resolve({tok:'',why:'unsupported'})).then(function(pt){
+      if(pt.why!=='ok') console.warn('[콘앱 사용 요청] 결과 알림 없이 보냅니다 —',pt.why,pt.err||'');
+      RQ.why=pt.why;
+      b=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||'',tok:pt.tok},Date.now());
+      if(!b.ok) throw new Error(b.reason);
+      return net(b.path,{cache:'no-store'});
+    }).then(function(cur){
       if(U.useReqState(cur)==='wait') return cur;   // 이미 대기 중 — 덮어쓰지 않는다(두 건이 되지 않는다)
-      return net(b.path,{method:'PUT',body:JSON.stringify(b.rec)})
+      var carried=U.useReqCarryCut?U.useReqCarryCut(cur):null; if(carried) b.rec.cut=carried;   // 3.09(02b-3): 약속 위반 근거를 새 요청서에 싣는다(대기 중에도 안내가 남게)
+      var lk='';
+      // 3.09(02b-C): 칸 저장이 실패하면 방금 쌓은 기록 줄을 «void»로 닫는다(관리자에게 닿지 않은 요청을 세지 않게)
+      //   3.09(02c-4): 방금 쌓은 줄이고 아직 처리 결과(res)가 없을 때만 닫는다(처리된 줄은 덮지 않는다)
+      var voidLine=function(why){ if(!lk) return Promise.resolve(); var lp=U.useReqLogPath('cone',dev)+'/'+lk;
+        return net(lp,{cache:'no-store'}).then(function(line){ if(!line || typeof line!=='object' || line.res) return null;
+          return net(lp,{method:'PATCH',body:JSON.stringify({res:'void',doneAt:Date.now(),voidWhy:String(why).slice(0,80)})}); })
+          .catch(function(e2){ console.warn('[콘앱 사용 요청] 닿지 않은 기록 줄을 닫지 못했습니다',e2); }); };
+      // 3.09: 보관 기록에 한 줄 쌓기(POST) — 실패해도 요청은 보낸다(처리할 때 그 줄을 새로 적는다)
+      return net(U.useReqLogPath('cone',dev),{method:'POST',body:JSON.stringify(U.useReqLogLine(b.rec))})
+        .then(function(r){ return (r&&typeof r.name==='string')?r.name:''; }, function(e){ console.warn('[콘앱 사용 요청] 보관 기록을 남기지 못했습니다 — 요청은 그대로 보냅니다',e); return ''; })
+        .then(function(k){ lk=k; if(!lk) console.warn('[콘앱 사용 요청] 보관 기록 열쇠를 받지 못했습니다 — 처리할 때 기록을 새로 적습니다'); var rec=lk?Object.assign({},b.rec,{lk:lk}):b.rec; return net(b.path,{method:'PUT',body:JSON.stringify(rec)}); })
         .then(function(){ return net(b.path,{cache:'no-store'}); })
-        .then(function(back){ if(U.useReqState(back)!=='wait' || Number(back.at)!==b.rec.at) throw new Error('저장 뒤 되읽은 값이 다릅니다. 다시 보내 주십시오.'); return back; });
+        .then(function(back){ if(U.useReqState(back)!=='wait' || Number(back.at)!==b.rec.at) throw new Error('저장 뒤 되읽은 값이 다릅니다. 다시 보내 주십시오.'); return back; })
+        .catch(function(e){ return voidLine((e&&e.message)||e).then(function(){ throw e; }); });
     }).then(function(rec){ RQ.busy=false; RQ.rec=rec; RQ.again=false; RQ.promise=false; RQ.memo=''; RQ.readErr=''; renderReq(); startPoll(); })
       .catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); RQ.busy=false; RQ.err=T.sendFail+' — '+String((e&&e.message)||e); renderReq(); });
   }
@@ -790,7 +835,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.08</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.09</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1265,8 +1310,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.43-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.08';   // ★ 3.08 (TallyOne 5.42) 막힌 폰이 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말)를 보낸다 — 관리자가 승인하면 열리고, 거부하면 사유 안내와 [다시 요청서 쓰기]. 글·판정은 cone-usereq.js(검수앱 useReq.js 한 벌). 검수사 2026-12-06 17:46 «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다».
+window.__APPV='TallyOne 5.44';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.09';   // ★ 3.09 (TallyOne 5.44) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(cone-sw.js 가 그리고 누르면 콘앱이 열린다 · 토큰은 cone-push.js) · 요청서를 보낼 때마다 보관 기록에 한 줄 · 약속 위반으로 다시 막힌 폰은 까닭과 그때의 요청서를 본다 — 검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락» · 03:49 «약속근거라 보관» · 03:51 «약속위반이라 막았다는 증거».
+// (앞 판) window.__CONEV='ConeOne 3.08';   // ★ 3.08 (TallyOne 5.42) 막힌 폰이 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말)를 보낸다 — 관리자가 승인하면 열리고, 거부하면 사유 안내와 [다시 요청서 쓰기]. 글·판정은 cone-usereq.js(검수앱 useReq.js 한 벌). 검수사 2026-12-06 17:46 «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다».
 // (앞 판) window.__CONEV='ConeOne 3.07';   // ★ 3.07 (TallyOne 5.38) 허가된 기기만 콘앱을 쓴다 — 막힌 폰은 정중한 이용 안내와 QR·기기 번호, 소유자가 관리앱에서 허용(본문 맨 위 문지기). 검수사 2026-12-04 «제폰 큐알로만».
 // (앞 판) window.__CONEV='ConeOne 3.06-09';   // ★ 3.06-09 (TallyOne 5.36-01) 미르 근거 줄에서 파일 이름을 뺌(같은 mir-core 번들) · 앞 판 3.06-08 (TallyOne 5.36) 미르 번역을 하이쿠로 먼저(같은 mir-core 번들) · 앞 판 3.06-07 (TallyOne 5.35-07) 사용 안내·화면 글에서 내부 이야기(수집기·판 번호)를 뺌 — 검수사 2026-12-02 14:48 «메뉴얼은 앱 사용법만 알려주면 됩니다. 그외 기능은 알려줄 필요가 없습니다. AI 카톡 카토스등등».
 // (앞 판) window.__CONEV='ConeOne 3.06-06';   // ★ 3.06-06 (TallyOne 5.32) 미르 «리퍼 순서» 답을 지금 규칙으로(FR·높이 있는 OT 양하 먼저·선적 나중, 양하 같은 단 40 먼저) — mir-core 한 벌.

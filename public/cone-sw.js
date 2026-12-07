@@ -27,3 +27,33 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => caches.match(e.request))
   );
 });
+
+// ─── ConeOne 3.09 (TallyOne 5.44): 사용 요청 결과 알림 ─────────────────────────────────
+//   막힌 폰이 요청서를 보낼 때 알림을 허락하면(cone-push.js 가 이 워커 등록으로 토큰을 받는다) 수집기(MailPilot 2.59)가 승인·거부 결과를 보낸다.
+//   ⚠ 발신은 data-only — 여기서 직접 그린다(notification 블록이면 두 번 뜬다). 페이로드를 못 읽어도 기본 글로라도 띄운다(조용히 넘기지 않는다).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { const j = e.data ? e.data.json() : {}; d = (j && j.data) || j || {}; }
+  catch (err) { try { d = { body: e.data ? e.data.text() : '' }; } catch (e2) { d = {}; } }
+  e.waitUntil(self.registration.showNotification(d.title || '콘앱', {
+    body: d.body || '새 알림이 있습니다.',
+    icon: './cone-icon-192.png',
+    badge: './cone-icon-192.png',
+    tag: d.tag || 'cone-usereq',
+    renotify: true,
+    data: { url: d.url || './cone.html' },
+  }));
+});
+//  알림을 누르면 콘앱을 연다 — 이미 열린 콘앱 창이 있으면 그 창을 앞으로(새로 확인하도록 다시 연다)
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './cone.html', self.location.href).href;
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (/cone\.html/.test(c.url) && 'focus' in c) { try { await c.navigate(url); } catch (err) { console.warn('[콘앱 알림] 창 다시 열기 실패', err); } return c.focus(); }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(url);
+    return undefined;
+  })());
+});

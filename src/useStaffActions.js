@@ -169,9 +169,9 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
   const [staffOff, setStaffOffState] = useState({});
   React.useEffect(() => fbSubscribeStaffOff(setStaffOffState), []);
   const [offBusy, setOffBusy] = useState('');
-  const handleToggleOff = async (name) => {
+  const handleToggleOff = async (name, opt) => {   // 5.44 opt.noAsk = 관리앱 «다시 막기» 판에서 이미 물었다(약속 위반으로 막기 · 그냥 막기)
     const turnOff = !staffOff[name];
-    if (turnOff && !window.confirm(T.offConfirm(name))) return;
+    if (turnOff && !(opt && opt.noAsk) && !window.confirm(T.offConfirm(name))) return;
     setOffBusy(name);
     const r = await fbSetStaffOff(current, name, turnOff);
     setOffBusy('');
@@ -257,16 +257,30 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
   };
 
   // M5.74: 퇴사 처리 복구
-  const handleRestore = async (name) => {
-    if (!window.confirm(`"${name}" — 복구하시겠습니까?\n(다시 접속 가능)`)) return false;
+  //  5.44 — 명단 밖 퇴사자(고현석·안용준처럼 서버 명단에 없는 이름)는 퇴사 표시만 지우면 어디에도 안 나와 «복구했습니다»만 뜨고 사라졌다(5.43 검수 ③).
+  //          opt.inList === false 면 명단(staffList)에 «검수»로 되살리고, 못 하면 그 사실을 그대로 알린다. opt.key = 퇴사 표시가 놓인 열쇠(이름과 다를 수 있다).
+  const handleRestore = async (name, opt) => {
+    const o = opt || {};
+    if (!window.confirm(`"${name}" — 복구하시겠습니까?\n(다시 접속 가능)${o.inList === false ? '\n명단에 없는 이름이라 직책 «검수»로 명단에 다시 넣습니다.' : ''}`)) return false;
     try {
-      await fbUnmarkDeletedStaff(name);
-      if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
-      return true;
+      await fbUnmarkDeletedStaff(o.key || name);
     } catch (e) {
       tell('복구 실패: ' + e.message);
       return false;
     }
+    if (o.inList === false) {
+      try {
+        await fbAddStaff(name, '검수');
+      } catch (e) {
+        console.warn('[퇴사자 복구] 명단에 다시 넣지 못했습니다', name, e);
+        tell(`"${name}" 님의 퇴사 표시는 지웠지만 명단에 다시 넣지 못했습니다 — ${e.message}. 지금은 사용자·막힌 사람 어디에도 나오지 않습니다. «기타 › 인원 추가»로 넣어 주십시오.`);
+        return false;
+      }
+      if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 명단에 없던 이름이라 직책 «검수»로 명단에 다시 넣었습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);
+      return true;
+    }
+    if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
+    return true;
   };
 
   // ── M5.62 · 1.74: 인원 추가(인원 관리 창 «신규 직원 추가»와 같은 검사·같은 확인·같은 저장) — 저장했으면 true ──

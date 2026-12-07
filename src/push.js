@@ -19,8 +19,10 @@ import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messa
 import { app, fbSavePushToken, fbDeletePushToken } from './firebase.js';
 import { runPushRefresh } from './pushRefresh.js';
 
+import { FB_VAPID } from './fbConfig.js';   // 5.44: 공개 키는 fbConfig.js 한 벌(콘앱 cone-push.js 와 같이 쓴다)
+
 // Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서 (공개 키라 번들에 박혀도 안전)
-export const VAPID_KEY = 'BIzvoa06xL90HYzpTaQ7huRVpxXra-Soxh6ja4xh5qL8BTUFHLycE9G42sXO90v6mM_2xpM8MEid6CmgPG_nKVA';
+export const VAPID_KEY = FB_VAPID;
 
 const LS_KEY = 'gm_push_token_v1';
 
@@ -101,4 +103,18 @@ export async function refreshPushIfOn(inspector) {
     console.warn('[push] 토큰 갱신 오류', e);
     return { action: 'fail', why: String((e && e.message) || e) };
   }
+}
+
+/**
+ * 5.44 — 사용 요청 결과 알림용 토큰. 막힌 화면 [사용 요청하기]가 알림 허락을 받은 뒤 부른다(허락 묻기는 useReq.askNotifyPerm 이 누름 안에서 먼저 한다).
+ *   ⚠ push_tokens(검수사 폰 알림 명단)에는 적지 않는다 — 토큰은 요청 칸(use_req)에만 실린다. 우리 서비스워커(sw.js)를 그대로 쓴다.
+ *   서비스워커가 아직 없으면(로그인 화면을 거치지 않은 경우) 여기서 등록한다. 이 브라우저가 못 하면 'unsupported'.
+ */
+export async function getReqPushToken() {
+  if (!(await pushSupported())) return 'unsupported';
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) reg = await navigator.serviceWorker.register((import.meta.env.BASE_URL || './') + 'sw.js');
+  for (let i = 0; i < 40 && !reg.active; i++) await new Promise((r) => setTimeout(r, 250));   // 활성화를 많아야 10초 기다린다(부른 쪽이 15초 상한)
+  if (!reg.active) throw new Error('서비스워커가 아직 준비되지 않았습니다');
+  return getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
 }
