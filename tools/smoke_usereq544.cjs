@@ -173,7 +173,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   const s1 = getAt('use_req/tally/송제욱');
   const l1 = logOf('tally', '송제욱');
   ok(wasked === 1 && s1 && s1.st === 'wait' && s1.tok === TOK('song') && typeof s1.lk === 'string' && l1.length === 1 && l1[0].key === s1.lk, '(가) 허락한 폰 — 같은 누름에서 한 번 묻고 토큰을 요청 칸(use_req tok)에 · 기록 열쇠(lk)', { wasked, s1, l1 });
-  ok(l1[0].t === 'req' && l1[0].at === s1.at && l1[0].promise === true && l1[0].memo === '야간 작업에 씁니다' && typeof l1[0].dev === 'string' && /^TallyOne 5\.44/.test(l1[0].ver) && !('tok' in l1[0]) && !l1[0].res, '보관 기록 한 줄 — 보낸 때·약속·남긴 말·기기 코드·앱 판(토큰은 기록에 남기지 않음)', l1[0]);
+  ok(l1[0].t === 'req' && l1[0].at === s1.at && l1[0].promise === true && l1[0].memo === '야간 작업에 씁니다' && typeof l1[0].dev === 'string' && /^TallyOne 5\.(4[4-9]|[5-9]\d)/.test(l1[0].ver) && !('tok' in l1[0]) && !l1[0].res, '보관 기록 한 줄 — 보낸 때·약속·남긴 말·기기 코드·앱 판(토큰은 기록에 남기지 않음)', l1[0]);
   ok($('[data-usereq-notify="on"]') && $('[data-usereq-notify]').textContent.includes(T.notifyOn) && !$('[data-usereq-notifywhy]'), '보낸 뒤 «결과를 이 폰으로 알려 드립니다.»');
   ok(!getAt('push_tokens') && (w.__fcmCalls || []).length === 1 && w.__fcmCalls[0].vapid && w.__fcmCalls[0].reg, '토큰은 검수앱 서비스워커 등록·공개 키로 받고 push_tokens(검수사 폰 알림 명단)에는 적지 않는다');
   A.unmountLock();
@@ -414,7 +414,8 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(UA.canSeeUpdateNote(N509, {}) === false && UA.canSeeUpdateNote(N509, { isChief: true }) === true && UA.canSeeUpdateNote(N509, { isOwner: true }) === true && UA.canSeeUpdateNote('5.41 일반 판', {}) === true && UA.splitNoteAudience(N509).chiefOnly, '«[수석]» 동작·표지 없는 판은 종전 그대로');
   const swSave = Object.getOwnPropertyDescriptor(w.navigator, 'serviceWorker');
   w.MessageChannel = class { constructor() { const p1 = { onmessage: null }; this.port1 = p1; this.port2 = { postMessage: (d) => setTimeout(() => p1.onmessage && p1.onmessage({ data: d }), 0) }; } };
-  const fakeSw = { state: 'installed', addEventListener() {}, postMessage(m, ports) { if (m && m.type === 'GET_VERSION' && ports && ports[0]) ports[0].postMessage({ type: 'VERSION', version: 'TallyOne 5.45', note: globalThis.__NOTE544 }); } };
+  //  5.45: 새 판 흉내는 지금 판보다 늘 앞선 이름(9.99) — 종전 «5.45» 는 5.45 가 올라가면 같은 판이라 배너가 안 떴다
+  const fakeSw = { state: 'installed', addEventListener() {}, postMessage(m, ports) { if (m && m.type === 'GET_VERSION' && ports && ports[0]) ports[0].postMessage({ type: 'VERSION', version: 'TallyOne 9.99', note: globalThis.__NOTE544 }); } };
   Object.defineProperty(w.navigator, 'serviceWorker', { configurable: true, value: { controller: {}, addEventListener() {}, removeEventListener() {}, getRegistration: async () => ({ active: {} }), register: async () => ({ waiting: fakeSw, installing: null, addEventListener() {}, update: async () => {} }) } });
   const bannerFor = async (who, old) => { if (old) A.mountUpdate543(who); else A.mountUpdate(who); await wait(300); const b = $('[data-update-banner]'); const t = b ? b.textContent : ''; if (old) A.unmountUpdate543(); else A.unmountUpdate(); await wait(30); return { shown: !!b, text: t }; };
   for (const old of [true, false]) {

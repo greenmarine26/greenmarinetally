@@ -11,6 +11,7 @@ import { gateBayDictWrite } from './bayDictGuard.js';   // V9.05: 베이사전 �
 import {
   getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject, listAll
 } from 'firebase/storage';
+import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
 import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
@@ -742,6 +743,8 @@ const _FIELD_WORK_KEYS = [
   //  ★ 3.53 — POD 확정도 같다. **검수사·수석이 자료를 보고 고른 것**이라 리스트가 못 덮는다.
   //    `pod` 자체는 여기 넣지 않는다 — 고른 적 없는 컨까지 리스트 갱신이 막힌다. 아래에서 조건부로 지킨다.
   'pod_pick', 'pod_pick_label', 'pod_picked_by', 'pod_picked_at', 'pod_orig',
+  //  ★ 5.45 — 수석·검수사의 MGN 확정·맞교환 확정 표식(utils.mgnPickOf). 사람이 정한 것이라 리스트가 못 덮는다.
+  'mgn_pick', 'mgn_picked_by', 'mgn_picked_at', 'mgn_pick_mfn', 'mgn_swap_id',
   'eseal', 'eseal_orig',            // 엠티 실
   'rfSet', 'rfAct', 'rfSrc', 'rfCheckedAt', 'rfCheckedBy',   // 리퍼 온도 확인(1.8)
   'iso403', 'photo', 'photos', 'mkcon', 'memo',
@@ -766,7 +769,7 @@ const _emptyFor = (k, v) => _isEmptyVal(v) || (_ZERO_IS_EMPTY.has(k) && Number(v
 //  3.47: `iso_pick` 도 흔적이다 — **검수사가 실물을 보고 고른 것**이라 자동으로 붙는 값이 아니다.
 //    2차 시뮬 지적 2026-09-14: 이게 빠져 있어 확정한 컨이 빠진 리스트를 올리면 records 에서 사라졌다
 //    (1.69-09 엠티실 사고와 같은 꼴 — 실물을 본 기록이 서류 교체로 없어진다).
-const _FIELD_WORK_SIGNS = ['sl_history', 'rfCheckedAt', 'rfSet', 'rfAct', 'iso403', 'photo', 'photos', 'memo', 'iso_pick', 'pod_pick'];   // 3.53: pod_pick 도 사람이 고른 흔적이다 — 빠진 리스트를 올려도 그 컨을 안 지운다
+const _FIELD_WORK_SIGNS = ['sl_history', 'rfCheckedAt', 'rfSet', 'rfAct', 'iso403', 'photo', 'photos', 'memo', 'iso_pick', 'pod_pick', 'mgn_pick'];   // 5.45: mgn_pick(MGN 확정)도 사람 손   // 3.53: pod_pick 도 사람이 고른 흔적이다 — 빠진 리스트를 올려도 그 컨을 안 지운다
 function _hasFieldWork(o) {
   if (!o) return false;
   if (Array.isArray(o.sl_history) && o.sl_history.length) return true;
@@ -1887,6 +1890,116 @@ export async function fbRemoveSwapFix(voyageKey, id) {
   assertCanWork('맞교환 해제');
   if (!id) return;
   await remove(ref(db, `voyages/${voyageKey}/swapFix/${id}`));
+}
+
+//  ★ 5.45 — 맞바꿈을 수석 상황판에서 닫는 쓰기 넷(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다»).
+//    MGN 확정 = records/{컨} 에 표식(mgn_pick 'chief'). 맞교환 확정 = swapFix/mgn_{컨} 한 줄 + 표식(mgn_pick 'swap') 을 **여러 경로 한 update** 로(반쪽 저장 없음).
+//    판정은 utils.ptkDischargeUnitsOf 한 벌(표식·swapFix 짝 → 확정 MGN). POD 확정(fbPickPod)은 MGN 을 세관 서류에서 지워 이 길과 다르다 — 그 함수는 손대지 않는다.
+//    문지기 — 조회만 막음 · 수석·검수사만 · 배가 작업 중 목록(voyages)에 있어야(보관소로 옮겨진 뒤 쓰면 빈 항차가 생긴다 — 2026-12-07 17:00 사고) ·
+//    세관 양하 목록 행이 있어야(행을 새로 만들지 않는다) · 이미 내린 컨은 안 됨. 쓰고 되읽어 맞는지 본다 · 응답 없으면 시간 초과로 던진다.
+const _MGN_CN_RE = /^[A-Z]{4}\d{7}$/;
+const _MGN_PICK_KEYS = ['mgn_pick', 'mgn_picked_by', 'mgn_picked_at', 'mgn_pick_mfn', 'mgn_swap_id'];
+function _mgnCn(cn, what) {
+  const c = String(cn || '').trim().toUpperCase();
+  if (!_MGN_CN_RE.test(c)) throw new Error(`${what} — 컨번호가 이상합니다(${cn || '빈칸'}). 저장하지 않았습니다.`);
+  return c;
+}
+async function _mgnTarget(voyageKey, cn, what) {
+  if (!voyageKey || /[.#$[\]/]/.test(String(voyageKey))) throw new Error(`${what} — 항차 키가 이상합니다. 저장하지 않았습니다.`);
+  const c = _mgnCn(cn, what);
+  const info = (await _withTimeout(get(ref(db, `voyages/${voyageKey}/info`)), `${what} 전 배 확인`)).val();
+  if (!info) throw new Error(`${what} — 이 배(${voyageKey})가 작업 중 목록에 없습니다(보관소로 옮겨졌을 수 있습니다). 저장하지 않았습니다.`);
+  const base = `voyages/${voyageKey}/discharge`;
+  const rec = (await _withTimeout(get(ref(db, `${base}/records/${c}`)), `${what} 전 목록 행 읽기`)).val();
+  if (!rec || !rec._customs) throw new Error(`${what} — ${c} 는 이 배 세관 양하 목록에 없습니다. 저장하지 않았습니다.`);
+  const comp = (await _withTimeout(get(ref(db, `${base}/completed/${c}`)), `${what} 전 완료 기록 읽기`)).val();
+  const tw = (await _withTimeout(get(ref(db, `${base}/termWork/${c}`)), `${what} 전 터미널 실적 읽기`)).val();
+  if ((comp && !(typeof comp === 'object' && comp.flag === 'missing')) || tw) throw new Error(`${what} — ${c} 는 이미 양하 완료 기록이 있습니다(내린 컨은 MGN 이 아닙니다). 저장하지 않았습니다.`);
+  return { c, rec, recPath: `${base}/records/${c}` };
+}
+const _mgnWho = (by) => String(by || getMeToday() || '').trim();
+const _unverified = (msg) => { const e = new Error(msg); e.unverified = true; return e; };
+export async function fbSetMgnPick(voyageKey, cn, opts = {}, by) {
+  assertCanWork('MGN 확정');
+  assertChief('MGN 확정', by);
+  const { c, rec, recPath } = await _mgnTarget(voyageKey, cn, 'MGN 확정');
+  if (rec.mgn_pick) return { already: true, how: rec.mgn_pick, by: String(rec.mgn_picked_by || ''), at: Number(rec.mgn_picked_at) || 0 };   // 동시 누름 — 먼저 한 사람 것을 둔다
+  const m = String((opts && opts.mfn) || '').trim().toUpperCase();
+  const val = { mgn_pick: 'chief', mgn_picked_by: _mgnWho(by), mgn_picked_at: Date.now(), mgn_pick_mfn: _MGN_CN_RE.test(m) && m !== c ? m : '' };
+  await _withTimeout(update(ref(db, recPath), val), 'MGN 확정 저장');
+  const back = (await _withTimeout(get(ref(db, recPath)), 'MGN 확정 되읽기')).val();
+  if (!back || back.mgn_pick !== 'chief' || Number(back.mgn_picked_at) !== val.mgn_picked_at) throw _unverified('MGN 확정을 저장했는데 되읽은 값이 다릅니다 — 서버에 닿지 않았을 수 있습니다. 다시 눌러 주십시오.');
+  return { ok: true, cn: c, ...val };
+}
+export async function fbClearMgnPick(voyageKey, cn, by) {
+  assertCanWork('MGN 확정 풀기');
+  assertChief('MGN 확정 풀기', by);
+  const c = _mgnCn(cn, 'MGN 확정 풀기');
+  const recPath = `voyages/${voyageKey}/discharge/records/${c}`;
+  const rec = (await _withTimeout(get(ref(db, recPath)), 'MGN 확정 풀기 전 목록 행 읽기')).val();
+  if (!rec) throw new Error(`MGN 확정 풀기 — ${c} 행이 이 배(${voyageKey}) 작업 중 목록에 없습니다(보관소로 옮겨졌을 수 있습니다).`);
+  if (rec.mgn_pick === 'swap') throw new Error(`${c} 는 맞교환으로 확정됐습니다 — [맞교환 풀기]로 푸십시오.`);
+  if (!rec.mgn_pick) return { already: true };
+  const clear = Object.fromEntries(_MGN_PICK_KEYS.map((k) => [k, null]));
+  await _withTimeout(update(ref(db, recPath), clear), 'MGN 확정 풀기');
+  const back = (await _withTimeout(get(ref(db, recPath)), 'MGN 확정 풀기 되읽기')).val();
+  if (!back || back.mgn_pick) throw _unverified('MGN 확정을 풀었는데 되읽은 값에 표식이 남아 있습니다 — 다시 눌러 주십시오.');
+  return { ok: true, cn: c };
+}
+export async function fbConfirmSwapPair(voyageKey, mgnCn, mfnCn, by) {
+  assertCanWork('맞교환 확정');
+  assertChief('맞교환 확정', by);
+  const { c, rec, recPath } = await _mgnTarget(voyageKey, mgnCn, '맞교환 확정');
+  const m = _mgnCn(mfnCn, '맞교환 확정(MFN)');
+  if (m === c) throw new Error('맞교환 확정 — 같은 컨끼리는 맞교환할 수 없습니다.');
+  const base = `voyages/${voyageKey}/discharge`;
+  const mc = (await _withTimeout(get(ref(db, `${base}/completed/${m}`)), '맞교환 확정 전 MFN 완료 읽기')).val();
+  const mt = (await _withTimeout(get(ref(db, `${base}/termWork/${m}`)), '맞교환 확정 전 MFN 실적 읽기')).val();
+  if (!((mc && !(typeof mc === 'object' && mc.flag === 'missing')) || mt)) throw new Error(`맞교환 확정 — ${m} 는 아직 양하 기록이 없습니다. 저장하지 않았습니다.`);
+  const sfAll = (await _withTimeout(get(ref(db, `voyages/${voyageKey}/swapFix`)), '맞교환 확정 전 맞교환 줄 읽기')).val() || {};
+  const same = Object.entries(sfAll).find(([, v]) => v && ((String(v.a).toUpperCase() === c && String(v.b).toUpperCase() === m) || (String(v.a).toUpperCase() === m && String(v.b).toUpperCase() === c)));
+  if (rec.mgn_pick === 'swap' && same) return { already: true, id: same[0], by: String(rec.mgn_picked_by || '') };   // 동시 누름 — 두 줄이면 다시 맞바뀐다
+  if (rec.mgn_pick) throw new Error(`${c} 는 이미 MGN 확정(${rec.mgn_picked_by || '누군가'})입니다 — 맞교환으로 바꾸려면 먼저 [MGN 확정 풀기]를 누르십시오.`);
+  const other = Object.entries(sfAll).find(([, v]) => v && !(same && v === same[1]) && [String(v.a).toUpperCase(), String(v.b).toUpperCase()].some((x) => x === c || x === m));
+  if (other) throw new Error(`맞교환 확정 — ${c} 또는 ${m} 가 이미 다른 맞교환(${other[1].a} ↔ ${other[1].b})에 들어 있습니다. 저장하지 않았습니다.`);
+  //  ★ 02b — 짝 판정 한 벌(utils.mfnSwapSuspectsOf — 화면 단추와 같은 손질 _postVoyage · 같은 분 끝 시각). 그 짝이 판정에 없거나 길이가 다르면(p.lenDiff) 쓰지 않는다.
+  //    항차 한 벌을 한 번 읽는다(누를 때 한 번 — 드문 쓰기).
+  const vRaw = (await _withTimeout(get(ref(db, `voyages/${voyageKey}`)), '맞교환 확정 전 짝 판정 자료 읽기')).val();
+  if (!vRaw) throw new Error(`맞교환 확정 — 이 배(${voyageKey})가 작업 중 목록에 없습니다. 저장하지 않았습니다.`);
+  const vJ = _postVoyage(voyageKey, { ...vRaw, key: voyageKey });
+  const nowJ = Math.floor(Date.now() / 60000) * 60000 + 59999;
+  const pJ = (mfnSwapSuspectsOf(vJ, null, nowJ).pairs || []).find((p) => p.mgn === c && p.mfn === m);
+  if (!pJ) throw new Error(`맞교환 확정 — ${c} ↔ ${m} 는 지금 맞바꿈 짝 판정에 없습니다(자료가 바뀌었을 수 있습니다). 화면을 다시 보고 누르십시오. 저장하지 않았습니다.`);
+  if (pJ.lenDiff) throw new Error(`맞교환 확정 — ${SWAP_LEN_DIFF_TEXT}. 저장하지 않았습니다.`);
+  const id = same ? same[0] : `mgn_${c}`;
+  const at = Date.now(), who = _mgnWho(by);
+  const patch = {
+    [`${recPath}/mgn_pick`]: 'swap', [`${recPath}/mgn_picked_by`]: who, [`${recPath}/mgn_picked_at`]: at, [`${recPath}/mgn_pick_mfn`]: m, [`${recPath}/mgn_swap_id`]: id,
+  };
+  if (!same) patch[`voyages/${voyageKey}/swapFix/${id}`] = { a: c, b: m, at, by: who, why: 'mgnSwap' };
+  await _withTimeout(update(ref(db), patch), '맞교환 확정 저장');
+  const back = (await _withTimeout(get(ref(db, recPath)), '맞교환 확정 되읽기')).val();
+  const sb = (await _withTimeout(get(ref(db, `voyages/${voyageKey}/swapFix/${id}`)), '맞교환 줄 되읽기')).val();
+  if (!back || back.mgn_pick !== 'swap' || Number(back.mgn_picked_at) !== at || !sb || String(sb.a).toUpperCase() !== (same ? String(same[1].a).toUpperCase() : c)) throw _unverified('맞교환 확정을 저장했는데 되읽은 값이 다릅니다 — 서버에 닿지 않았을 수 있습니다. 다시 눌러 주십시오.');
+  return { ok: true, id, cn: c, mfn: m };
+}
+export async function fbUndoSwapPair(voyageKey, mgnCn, id, by) {
+  assertCanWork('맞교환 풀기');
+  assertChief('맞교환 풀기', by);
+  const c = _mgnCn(mgnCn, '맞교환 풀기');
+  if (!id || /[.#$[\]/]/.test(String(id))) throw new Error('맞교환 풀기 — 맞교환 줄 키가 없습니다.');
+  const sfPath = `voyages/${voyageKey}/swapFix/${id}`, recPath = `voyages/${voyageKey}/discharge/records/${c}`;
+  const line = (await _withTimeout(get(ref(db, sfPath)), '맞교환 풀기 전 줄 읽기')).val();
+  if (!line) throw new Error(`맞교환 풀기 — 그 맞교환 줄(${id})이 이 배(${voyageKey})에 없습니다(이미 풀렸거나 보관소로 옮겨졌습니다).`);
+  if (![String(line.a).toUpperCase(), String(line.b).toUpperCase()].includes(c)) throw new Error(`맞교환 풀기 — 그 줄(${line.a} ↔ ${line.b})에 ${c} 가 없습니다. 풀지 않았습니다.`);
+  const rec = (await _withTimeout(get(ref(db, recPath)), '맞교환 풀기 전 목록 행 읽기')).val();
+  const patch = { [sfPath]: null };
+  if (rec && rec.mgn_pick === 'swap') for (const k of _MGN_PICK_KEYS) patch[`${recPath}/${k}`] = null;
+  await _withTimeout(update(ref(db), patch), '맞교환 풀기');
+  const sb = (await _withTimeout(get(ref(db, sfPath)), '맞교환 풀기 되읽기')).val();
+  const rb = rec ? (await _withTimeout(get(ref(db, recPath)), '맞교환 풀기 목록 행 되읽기')).val() : null;
+  if (sb || (rb && rb.mgn_pick === 'swap')) throw _unverified('맞교환을 풀었는데 되읽은 값이 남아 있습니다 — 다시 눌러 주십시오.');
+  return { ok: true, id, cn: c };
 }
 
 export const STORAGE_BAY = '__STG__';

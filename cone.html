@@ -835,7 +835,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.09</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.10</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1310,8 +1310,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.44-03';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.09';   // ★ 3.09 (TallyOne 5.44) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(cone-sw.js 가 그리고 누르면 콘앱이 열린다 · 토큰은 cone-push.js) · 요청서를 보낼 때마다 보관 기록에 한 줄 · 약속 위반으로 다시 막힌 폰은 까닭과 그때의 요청서를 본다 — 검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락» · 03:49 «약속근거라 보관» · 03:51 «약속위반이라 막았다는 증거».
+window.__APPV='TallyOne 5.45';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.10';   // ★ 3.10 (TallyOne 5.45) 평택 양하분 입히기·미르 재료에 맞교환 줄(swapFix)을 같이 넘긴다 — 수석이 검수앱 상황판에서 누른 «MGN 확정»(목록 행 표식)·«맞교환 확정»(swapFix 짝)이 콘앱 미르 «양하 몇 대»에도 같은 수(검수앱 utils.ptkDischargeUnitsOf 한 벌). 검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다».
+// (앞 판) window.__CONEV='ConeOne 3.09';   // ★ 3.09 (TallyOne 5.44) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(cone-sw.js 가 그리고 누르면 콘앱이 열린다 · 토큰은 cone-push.js) · 요청서를 보낼 때마다 보관 기록에 한 줄 · 약속 위반으로 다시 막힌 폰은 까닭과 그때의 요청서를 본다 — 검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락» · 03:49 «약속근거라 보관» · 03:51 «약속위반이라 막았다는 증거».
 // (앞 판) window.__CONEV='ConeOne 3.08';   // ★ 3.08 (TallyOne 5.42) 막힌 폰이 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말)를 보낸다 — 관리자가 승인하면 열리고, 거부하면 사유 안내와 [다시 요청서 쓰기]. 글·판정은 cone-usereq.js(검수앱 useReq.js 한 벌). 검수사 2026-12-06 17:46 «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다».
 // (앞 판) window.__CONEV='ConeOne 3.07';   // ★ 3.07 (TallyOne 5.38) 허가된 기기만 콘앱을 쓴다 — 막힌 폰은 정중한 이용 안내와 QR·기기 번호, 소유자가 관리앱에서 허용(본문 맨 위 문지기). 검수사 2026-12-04 «제폰 큐알로만».
 // (앞 판) window.__CONEV='ConeOne 3.06-09';   // ★ 3.06-09 (TallyOne 5.36-01) 미르 근거 줄에서 파일 이름을 뺌(같은 mir-core 번들) · 앞 판 3.06-08 (TallyOne 5.36) 미르 번역을 하이쿠로 먼저(같은 mir-core 번들) · 앞 판 3.06-07 (TallyOne 5.35-07) 사용 안내·화면 글에서 내부 이야기(수집기·판 번호)를 뺌 — 검수사 2026-12-02 14:48 «메뉴얼은 앱 사용법만 알려주면 됩니다. 그외 기능은 알려줄 필요가 없습니다. AI 카톡 카토스등등».
@@ -4784,11 +4785,11 @@ async function mirAsk(q, opt){   // 2.79: opt.workOnly — 콘 질문바(작업�
           /* ★ 2.71-02 (TallyOne 4.48-04 · 4.48-03 라이브 확인) — 평택 양하분에서 빼는 시프팅 집합은 검수앱 한 벌(ConeMir.shiftSetForUnitsOf — 본선 잔류 예보(노란 ◆)는 뺀다).
                종전엔 위에서 얹은 예보 두 대까지 시프팅으로 넘겨 미르가 «양하 315대»(검수앱 317)라고 답했다 — 검수사 «예정으로만», 대수는 자료대로. */
           const _shS=window.ConeMir.shiftSetForUnitsOf ? window.ConeMir.shiftSetForUnitsOf(shiftMap) : new Set(Object.keys(shiftMap||{}).filter(function(x){ return x && x.charAt(0)!=='_' && !(shiftMap[x] && shiftMap[x]._forecast==='keep'); }));
-          cs=window.ConeMir.applyDischargeUnits(cs, { keepOnboard: state.keepOnboard || null, discharge:{ records:(mc&&mc.recD)||{}, completed:(mc&&mc.compD)||{}, termWork:(mc&&mc.twD)||{}, mfnList: state.mfnList || null } }, _shS).rows;   /* 2.71: 본선 잔류는 평택 양하분에서 뺀다(검수앱 4.48 한 벌) */
+          cs=window.ConeMir.applyDischargeUnits(cs, { keepOnboard: state.keepOnboard || null, swapFix: state.swapFix || null, discharge:{ records:(mc&&mc.recD)||{}, completed:(mc&&mc.compD)||{}, termWork:(mc&&mc.twD)||{}, mfnList: state.mfnList || null } }, _shS).rows;   /* 2.71: 본선 잔류는 평택 양하분에서 뺀다(검수앱 4.48 한 벌) */
         }
       }catch(e){ console.warn('[콘앱 2.70] 평택 양하분 입히기 실패 — 종전 판정으로 셉니다:', e); }
       /* 2.48 — 한 벌 미르(mirAnswer)가 항차 원본 모양으로 읽는다 — 창구 15건(커트씰·보류·수화물확인·해치·현측·작업 시각). */
-      const voyage={ info:info, reports:(mc&&mc.reports)||{}, keepOnboard: state.keepOnboard || null, shiftManual: state.shiftManual || null, restowList:(state.restowList&&typeof state.restowList==='object')?state.restowList:null,   /* 2.55-01 — 선사 시프팅 목록도 미르 분모에(MCSN 637N 481 ↔ 521 실측) */
+      const voyage={ info:info, reports:(mc&&mc.reports)||{}, keepOnboard: state.keepOnboard || null, swapFix: state.swapFix || null, shiftManual: state.shiftManual || null, restowList:(state.restowList&&typeof state.restowList==='object')?state.restowList:null,   /* 2.55-01 — 선사 시프팅 목록도 미르 분모에(MCSN 637N 481 ↔ 521 실측) */
         discharge:{ completed:(mc&&mc.compD)||{}, records:(mc&&mc.recD)||{}, termWork:(mc&&mc.twD)||{}, mfnList: state.mfnList || null, xrayList:xl, xraySeals:xs, held:(mc&&mc.heldD)||{}, luggConfirm:(mc&&mc.luggD)||{}, raw:(mc&&mc.rawD)||undefined },   /* 2.70: termWork — 평택 양하분 분모(검수앱 voyageCountsOf 와 같은 집합) */
         loading:{ completed:(mc&&mc.compL)||{}, records:(mc&&mc.recL)||{}, held:(mc&&mc.heldL)||{}, raw:(mc&&mc.rawL)||undefined } };
       /* ★ 2.49 (판 B) — 규칙이 못 받거나 약하게 받은 말은 ConeMir.askMir 가 공용 키(검수사 부담)로 모델을 부른다(번역 → 규칙 재실행 → 자료 답).

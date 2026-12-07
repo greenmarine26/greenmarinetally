@@ -10,7 +10,7 @@ import { fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolve
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
-import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, swapPlacesText, mgnLeftNote, mgnCountsOf, mgnWord } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
+import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, swapPlacesText, mgnLeftNote, mgnCountsOf, mgnWord, mgnActionsOf, mgnSaveErrText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
@@ -37,7 +37,8 @@ import { computeTallyData, emptySealSpecTally } from '../tallyReport.js';   // V
 import { generateEmptySealReport } from '../components/EmptySealReport.jsx';
 import EmptyFindPanel, { maerskEmptyCards } from '../components/EmptyFindPanel.jsx';   // 3.73: 머스크 엠티 찾기
 import { buildReadiness } from '../dataReadiness.js';   // 1.66: 자료 다 왔나 · 빠진 것은 무엇인가
-import { fbSubscribeShipBayDict } from '../firebase.js';   // 1.66: 선사를 베이사전에서 보강
+import { fbSubscribeShipBayDict } from '../firebase.js';
+import { fbSetMgnPick, fbClearMgnPick, fbConfirmSwapPair, fbUndoSwapPair } from '../firebase.js';   // 5.45: 맞바꿈 알림의 MGN 확정·맞교환 확정·풀기   // 1.66: 선사를 베이사전에서 보강
 import ConfirmModal, { useConfirm } from '../components/ConfirmModal.jsx';
 import ChiefBayEdit from '../components/ChiefBayEdit.jsx';
 import BayPlan from '../components/BayPlan.jsx';   // 3.11: 실시간 작업 보드 — 호기가 지금 작업 중인 베이 한 장(onlyBay)
@@ -1223,7 +1224,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                     4.24: 하한 12rem → 10rem — 보드가 첫 화면(상태 줄 밑)에서 시작하니 1440×900 4척 한 행이 184px 다. 12rem(192px)이면 넷째 행이 27px 밀려 보드가 스크롤됐다(R34 ①-3 실측).
                     통계 칸은 넘치면 숨김(lsc-stat · 한 줄 요약이 줄어든다)이라 낮아져도 겹치지 않는다.
                     4.24 2차: 10rem → 9rem — 1366·1440×768(노트북) 4척이 한 화면(보드 약 587px ÷ 4). 한 줄 요약은 칸 안에서 스크롤된다. */}
-                <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={v}
+                <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={v} actor={inspector} canAct={chief || owner}
                   workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} chiefs={chiefOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
                   lastReport={lastReportByVoyage[v.key]}
                   alerts={todayAlertsByVoyage[v.key]}
@@ -1266,7 +1267,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           </div>
           {/* 640~699px 폰(가로 배치 카드)은 그릇 높이가 있어야 그림이 칸을 채운다 — 컴의 «그 배만 전체» 와 같은 그릇 */}
           <div className="p-1.5 pb-24" style={typeof window !== 'undefined' && window.innerWidth >= 640 ? { height: 'calc(100vh - 64px)' } : undefined}>
-            <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={sheetRow}
+            <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={sheetRow} actor={inspector} canAct={chief || owner}
               workers={activeByVoyage[sheetRow.key] || []} standby={standbyOf(sheetRow.key)} chiefs={chiefOf(sheetRow.key)} aiCrew={aiCrewOf(voyages?.[sheetRow.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
               lastReport={lastReportByVoyage[sheetRow.key]}
               alerts={todayAlertsByVoyage[sheetRow.key]}
@@ -2388,7 +2389,7 @@ export function CrewHeadChip({ v, voyage, appCount = 0, departed = false, classN
   const title = h.src === 'ferry' || h.src === 'roro' ? (h.src === 'roro' ? '일조 — RORO 2명(3호기 LOLO 쉼)' : (String(v.info?.vsl || '').toUpperCase() === 'RZOR' ? '일조 — RORO 2명 · LOLO(3호기) 1명' : '연태 — 검수원 3명')) : `갱 ${h.gangs || h.n} · 갱당 1명${h.app ? ` · 앱 접속 ${h.app}명` : ''}`;
   return <span data-crew-head={h.n} title={title} className={`inline-flex items-center bg-ink-800 border border-line text-dim-200 font-bold px-1.5 py-0.5 rounded-full ${className}`}>검수원 {h.n}명</span>;
 }
-export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], chiefs = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
+export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1, v, workers, standby = [], chiefs = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
   // V9.57(I4): 100% 클램프
   const pct = pctOf(v.totalDone, v.totalAll);   // 4.24: 막대 % 한 벌(pctOf — MiniBar·폰 카드와 같은 식)
   const repIcon = lastReport ? (
@@ -2675,7 +2676,7 @@ export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], c
           <div className="text-sky-300 font-bold" data-shift-line={v.shift.n}>◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>
         )}
       </div>
-      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} className="text-2xs" />{/* 5.43-01 맞바꿈 의심 — 깜박이는 알림(utils.mfnSwapSuspectsOf 한 벌) */}
+      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} voyageKey={v.key} actor={actor} canAct={canAct} className="text-2xs" />{/* 5.43-01 맞바꿈 의심 — 깜박이는 알림(utils.mfnSwapSuspectsOf 한 벌) · 5.45 수석·검수사 단추(MGN 확정·맞교환 확정·풀기) */}
       {/*  3.20 — **터미널 대수는 화면에 안 쓴다.** 검수사 2026-09-06 «카토스(앱) 카운트는 놔두고 터미널 카운트는 이제 없어도 될듯합니다».
           1.0(L2) 의 이 줄은 «앱 숫자를 믿어도 되나»를 외부 합계 실적(disDone/disPlan)과 대조하려던 것이다.
           컨별 터미널 실적(termWork)이 완료로 들어오면 위 진행 막대가 곧 그 숫자라 대조가 두 벌이 된다.
@@ -3358,10 +3359,40 @@ function PhoneBar({ kind, stats }) {
 //  ★ 5.43-01 — 맞바꿈 의심 알림(수석 상황판 컴 카드·폰 카드). 검수사 2026-12-07 02:23 «알림을 수석 상황판 깜박이면서 상황이 보이게 해주세요».
 //    판정은 utils.mfnSwapSuspectsOf 한 벌(상세 카드·자료 점검·홈 베이 카드와 같은 답) — 없는 배는 아무것도 안 그린다. 깜박임은 상황판에 이미 쓰는 animate-pulse. 폰 알림(푸시)은 없다.
 //    02b — nowMin(상황판 30초 시계 hbNow 를 분으로 자른 값)이 바뀌면 다시 센다 — 작업이 멈추면 자료가 안 바뀌기 때문이다.
-export function SwapSuspectAlert({ voyage, className = '', nowMin = 0 }) {
+export function SwapSuspectAlert({ voyage, className = '', nowMin = 0, voyageKey = '', actor = '', canAct = false }) {
   const S = useMemo(() => { try { return voyage ? mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()) : null; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 상황판 판정 실패 — 알림 없이 둡니다', e); return null; } }, [voyage, nowMin]);
+  const [busy, setBusy] = useState('');   // 5.45: 누르는 중인 짝(두 번 누름 막기)
   if (!S || !S.pairs.length) return null;
+  //  ★ 5.45 — 수석·검수사만 단추(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다»). 무엇을 보일지는 utils.mgnActionsOf 한 벌, 쓰기는 firebase 넷(문지기·되읽기·시간 초과 그 안에).
+  //    단추 줄은 깜박이는 상자 밖에 둔다(누르기 쉽게). 카드 누르기(그 배만 크게)로 번지지 않게 막는다. 실패는 알림창으로(조용히 넘기지 않는다).
+  const run = async (e, p, a) => {
+    e.stopPropagation();
+    if (busy || a.off) { if (a.off) alert(a.off); return; }
+    const ask = {
+      mgn: `${p.mgn} 를 MGN(목록엔 있으나 화물 없음)으로 확정합니다.\n\n이 배 평택 양하 총계에서 빠지고 세관 MFN 목록에 MGN 줄(SHORT)로 나옵니다.\n되돌리기는 같은 자리의 [MGN 확정 풀기].`,
+      swap: `${p.mgn} 와 ${p.mfn} 의 번호표가 맞바뀐 것으로 확정합니다(맞교환).\n\n베이 그림은 실물대로 ${p.mfn} 가 ${p.dropPos || p.mgnPos || '계획 자리'}, ${p.mgn} 가 ${p.mfnOrigPos || '입항 원래 자리'} 에 그려지고, ${p.mgn} 는 MGN 으로 총계에서 빠집니다.\n되돌리기는 [맞교환 풀기].`,
+      unmgn: `${p.mgn} 의 MGN 확정을 풉니다. 다시 «남음» 으로 셉니다.`,
+      unswap: `${p.mgn} ↔ ${p.mfn || '짝'} 맞교환 확정을 풉니다. 베이 그림과 대수가 누르기 전으로 돌아갑니다.`,
+    }[a.k];
+    if (!window.confirm(ask)) return;
+    setBusy(p.mgn);
+    try {
+      let r = null;
+      if (a.k === 'mgn') r = await fbSetMgnPick(voyageKey, p.mgn, { mfn: p.mfn }, actor);
+      else if (a.k === 'swap') r = await fbConfirmSwapPair(voyageKey, p.mgn, p.mfn, actor);
+      else if (a.k === 'unmgn') r = await fbClearMgnPick(voyageKey, p.mgn, actor);
+      else if (a.k === 'unswap') r = await fbUndoSwapPair(voyageKey, p.mgn, p.swapId, actor);
+      if (r && r.already && r.by) alert(`이미 ${r.by} 님이 처리했습니다.`);
+    } catch (err) {
+      console.warn('[5.45 MGN 확정] 저장 실패', err);
+      //  02b — 권한(chiefOnly)은 듣는 곳이 없어 여기서 알린다. 조회만(viewOnly)은 App 이 viewOnlyBlocked 를 들어 띠·전환 창으로 알린다(두 번 알리지 않음).
+      const _t = mgnSaveErrText(err); if (_t) alert(_t);
+    } finally { setBusy(''); }
+  };
+  const fmtAt = (t) => { if (!t) return ''; const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const acts = canAct && voyageKey ? S.pairs.map((p) => ({ p, a: mgnActionsOf(p) })) : [];
   return (
+    <>
     <div role="alert" data-chief-swap={S.pairs.map((p) => `${p.mfn}>${p.mgn}`).join(',')}
       className={`animate-pulse rounded border-2 border-rose-500 bg-rose-950/70 text-rose-100 font-bold px-1.5 py-1 leading-snug ${className}`}>
       <div>⚠ {(() => { const c = mgnCountsOf(S.pairs); return c.conf ? `MGN ${c.conf}대 확정(양하 끝 · 총계에서 뺌)${c.swap ? ` · 맞바꿈 ${c.swap}건` : ''}${c.cand ? ` · MGN 후보 ${c.cand}` : ''}` : `${c.swap ? `맞바꿈 의심 ${c.swap}건 — MFN ${c.swap} · ` : ''}MGN 후보 ${c.cand}`; })()}</div>
@@ -3370,9 +3401,27 @@ export function SwapSuspectAlert({ voyage, className = '', nowMin = 0 }) {
           {p.mfn
             ? <>베이 {p.label} · MFN <span className="text-amber-200">{p.mfn}</span> 내려옴 ↔ {mgnWord(p)} <span className="text-sky-200">{p.mgn}</span> 안 내려옴(계획 자리 {p.mgnPos || '—'}) — {swapPlacesText(p)}</>
             : <>베이 {p.label} · {mgnWord(p)} <span className="text-sky-200">{p.mgn}</span> 안 내려옴 — {swapPlacesText(p)}</>}{/* 5.44-01 02f-3: 확정 여부는 판정 한 벌(p.confirmed) */}
+          {p.confirmed && <span className="text-emerald-200" data-mgn-how={p.how || 'atd'}> · {p.how === 'chief' ? `MGN 확정 ${p.by || ''} ${fmtAt(p.at)}` : p.how === 'swap' ? `맞교환 확정 ${p.by || ''} ${fmtAt(p.at)}` : '출항 실적으로 확정'}</span>}{/* 5.45 */}
         </div>
       ))}
     </div>
+    {acts.some((x) => x.a.length) && (
+      <div className={`flex flex-col gap-1 mt-1 ${className}`} data-mgn-actions={voyageKey}>
+        {acts.filter((x) => x.a.length).map(({ p, a }) => (
+          <div key={p.mgn} className="flex items-center gap-1 flex-wrap">
+            <span className="mono text-dim-300">{p.mgn}</span>
+            {a.map((x) => (
+              <button key={x.k} type="button" data-mgn-act={x.k} disabled={!!busy} title={x.off || ''}
+                onClick={(e) => run(e, p, x)} onKeyDown={(e) => e.stopPropagation()}
+                className={`px-2 py-0.5 rounded font-bold border ${x.off ? 'opacity-50 border-line text-dim-400' : x.k.startsWith('un') ? 'border-line bg-ink-800 text-dim-200' : 'border-rose-400 bg-rose-900 text-rose-50'}`}>
+                {busy === p.mgn ? '저장 중…' : x.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    )}
+    </>
   );
 }
 

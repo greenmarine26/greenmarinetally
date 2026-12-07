@@ -84,7 +84,8 @@ console.log('[8] 미르 등록·앱 호기 단추는 건드리지 않음');
   const ct = fs.readFileSync(new URL('../src/crewTimed.js', import.meta.url), 'utf8');
   ok(!/isChiefDuty/.test(ct), 'crewTimed(미르 시각 교대) 에는 수석 막기 없음');
   ok(/APP_VERSION = 'TallyOne 5\.44-03'/.test(ut), "APP_VERSION 'TallyOne 5.44-03'");
-  const note = (ut.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
+  // 5.45: 다음 판에서도 돈다 — 지금 판이 5.44-03 이 아니면 앞 판 주석의 5.44-03 알림 글을 본다
+  const note = (ut.match(/export const APP_NOTE = '(\[수석\] 5\.44-03 [^']*)'/) || ut.match(/^\/\/ \(앞 판\) APP_NOTE = '(\[수석\] 5\.44-03 [^']*)'/m) || [])[1] || '';
   ok(/^\[수석\] 5\.44-03 /.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2 && !/['\/|&]/.test(note), 'APP_NOTE «[수석] 5.44-03 …» 두 문장 이내 · sed 를 깨는 글자 없음', note);
   ok(/node tools\/smoke_kakaochief54403\.mjs/.test(fs.readFileSync(new URL('../build.sh', import.meta.url), 'utf8')), 'build.sh 가 이 연막을 돌린다');
 }

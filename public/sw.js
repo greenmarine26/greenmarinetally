@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.44-03';
-const NOTE = '[수석] 5.44-03 카톡에 수석이 올린 작업 보고로는 호기 작업자 등록이 되지 않습니다. 수석이 앱에서 직접 호기를 고르면 종전처럼 호기 작업자로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.45';
+const NOTE = '[수석] 5.45 수석 상황판 맞바꿈 알림에서 MGN 확정이나 맞교환 확정을 누르면 그 배 양하가 닫히고 세관 MFN 목록에 MGN 줄이 나옵니다. 잘못 눌렀으면 같은 자리의 풀기 단추로 되돌립니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

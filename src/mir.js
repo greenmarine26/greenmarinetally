@@ -802,7 +802,7 @@ export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = nul
         const dSec = (voyage && voyage.discharge) || {};
         const ownE = dSec.ediContainers && Object.keys(dSec.ediContainers).length ? dSec.ediContainers : null;
         const giv = Array.isArray(fallbackContainers) ? fallbackContainers.filter((x) => x && x.cn && (x._mode || 'discharge') === 'discharge') : [];
-        const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: ownE || Object.fromEntries(giv.map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard }, ss);   // 4.20 감사: 이 분모의 시프팅 집합으로 · 4.48 감사(상 2): 본선 잔류를 같이(잔여·무브수가 317 로 셌다)
+        const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: ownE || Object.fromEntries(giv.map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard, swapFix: (voyage && voyage.swapFix) || dSec._swapFix || null }, ss);   // 5.45: 맞교환 확정도 MGN · 4.20 감사: 이 분모의 시프팅 집합으로 · 4.48 감사(상 2): 본선 잔류를 같이(잔여·무브수가 317 로 셌다)
         if (U.basis !== 'edi') listOf[m] = U.set;
       }
     } catch (e) { console.warn('[미르] 리스트 분모 세기 실패 — EDI 평택분으로 셉니다:', e); listOf[m] = null; }

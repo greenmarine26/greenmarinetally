@@ -39,6 +39,7 @@ export const fbClearAllReportsAllVoyages = async () => true;
 export const fbClearBroadcast = async () => true;
 export const fbClearFeedback = async () => true;
 export const fbClearKeepOnboard = async () => true;   // 4.48
+export const fbClearMgnPick = async () => true;
 export const fbClearPickIso = async () => true;
 export const fbClearPickPod = async () => true;
 export const fbClearShiftManual = async () => true;
@@ -46,6 +47,7 @@ export const fbCommentFoodSpot = async () => true;
 export const fbCommitPlan = async () => true;
 export const fbCompleteContainer = async (vk, mode, cn, by, flag, note, equip) => { window.__calls.push({ fn: 'complete', vk, mode, cn, by, equip }); return true; };
 export const fbCompleteContainersAtomic = async (vk, mode, cns, by, equip) => { window.__calls.push({ fn: 'completeAtomic', vk, mode, cns, by, equip }); return true; };
+export const fbConfirmSwapPair = async () => true;
 export const fbCreateVoyage = async () => true;
 export const fbCutUseReq = async () => true;
 export const fbDeleteClaudeMemo = async () => true;
@@ -157,6 +159,7 @@ export const fbSetInspectorChoice = async (name, choice) => { window.__calls.pus
 export const fbSetKeepOnboard = async () => ({});   // 4.48: 선사 지시 본선 잔류
 export const fbSetLuggConfirm = async () => true;
 export const fbSetMatrixEditors = async () => true;
+export const fbSetMgnPick = async () => true;
 export const fbSetReeferTempBulk = async () => true;
 export const fbSetShiftManual = async () => true;
 export const fbSetShipBayDictNote = async (code, note, by) => { window.__calls.push({ fn: 'note', code, note, by }); return true; };
@@ -209,6 +212,7 @@ export const fbToggleXray = async () => true;
 export const fbTrashShipBayDict = async (code, by) => { window.__calls.push({ fn: 'trash', code, by }); return true; };
 export const fbUnassignContainer = async () => true;
 export const fbUndoMirWorkWrites = async () => true;
+export const fbUndoSwapPair = async () => true;
 export const fbUnmarkDeletedStaff = async () => true;
 export const fbUpdateAdminGuard = async () => true;
 export const fbUpdateRecordField = async () => true;
