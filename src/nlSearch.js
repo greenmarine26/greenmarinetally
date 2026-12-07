@@ -9,7 +9,8 @@ import { voyagePierOf, degText } from './utils.js';   // ★ 일괄수리(2026-1
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
 import { crewNameAt, crewPoolLogOf } from './utils.js';
 import { parseTimedCrew, timedCrewText } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.16: 공동 담당 교대표
-import { shipFlag } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 성질표 — 휴게 없는 배(noRest)
+import { shipFlag } from './shipPolicyCore.js';
+import { isNoRestShip, WORK_SHIFTS, workMinutesBetween } from './workShift.js';   // 5.43-01 02d: 근무표 한 벌을 workShift.js 로 옮김   // ★ 일괄수리(2026-11-10): 선박 성질표 — 휴게 없는 배(noRest)
 import { isoShown, sealFormatAnomalies, ediSealMapOf, isCustomsSrc, sealCheckOf, isSealError, sealConflictOf } from './utils.js';   // 4.49: 실번호 판정 한 벌(세관 출처 · 알려진 실 · 실오류)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { ISO_CONFLICT_WHY, ISO_OT_CHECK_WHY, isLen45Iso } from './utils.js';   // 4.27-01: ISO_OT_CHECK_WHY 오픈탑 높이 점검요망   // 4.25-01: 규격 갈림 설명 한 벌(진단 패널과 같은 말)
 import { posWordOf } from './utils.js';   // 4.23-01 3차: 컨 자리 말 한 벌(규격 다른 맞교환은 «자리 미정(앱 짐작 …)») — 미르 머리줄과 같은 말
@@ -3533,41 +3534,8 @@ export function formatAppTallyAnswer(ship, containers, info = null, counts = nul
 //   "오전 근무는 08:00~17:30 중간에 12:00-13:00 중식" · 야간(PCTC) 19~24시·야식·01~03:30·티타임·04~06:30
 //   PNCT 주간 08~11:30·중식~13·13~17:30 / 야간 19~23:30·야식~01·01~05:30.
 //   자정 기준 분(minute) 창 목록 — ETA 계산은 이 창 안의 시간만 센다(중식·야식·티타임·조간 공백 제외).
-//  ★ 일괄수리(2026-11-10): 휴게 없는 배인가 — 선박 성질표(shipPolicyCore.SHIP_FLAGS.noRest) 한 곳에서 읽는다. info 는 항차 info(vsl = 선박 코드).
-export function isNoRestShip(info) {
-  return !!shipFlag(info && info.vsl).noRest;
-}
-export const WORK_SHIFTS = {
-  PCTC: [[60, 210], [240, 390], [480, 720], [780, 1050], [1140, 1440]],
-  PNCT: [[60, 330], [480, 690], [780, 1050], [1140, 1410]],
-};
-// ── ★ 2.54 — **두 시각 사이의 «실제 일한 분».** `addWorkMinutes` 의 역이다.
-//  왜 없었나 — 지금까지는 «지금부터 N분 뒤» 만 필요했다. 그런데 검수사 메모(2026-08-26)가
-//  *«시작시간과 멈춤시간 재시작시간과 현재까지의 시간»* 으로 **지나간 시간**을 재라고 한다.
-//  그것이 없어서 `chiefAnswers.js:243` 이 «addWorkMinutes 역산 대신 … 근사» 로 때우고 있었다.
-//  ⚠ 쉬는 시간은 지어내지 않는다 — 바로 위 `WORK_SHIFTS`(검수사 확정 2026-08-13, 학습서 2-F′)를 그대로 쓴다.
-//    검수사 메모의 «04시부터 06시30 08시부터» 가 바로 PCTC 의 `[240,390]`·`[480,720]` 이다.
-//  ★ 일괄수리(2026-11-10): opts.noRest 가 참이면 쉬는 창을 빼지 않는다(벽시계 분) — 카페리 OBWH·RZOR 는 휴게 없이 작업한다(검수사 확정 2026-09-07, 콘앱 CT_NO_REST 와 같은 두 척 · isNoRestShip). 안 넘기면 종전 그대로.
-export function workMinutesBetween(aMs, bMs, pier, opts) {
-  const a = Number(aMs), b = Number(bMs);
-  if (!(b > a)) return 0;
-  if (opts && opts.noRest) return Math.round((b - a) / 60000);
-  const wins = WORK_SHIFTS[String(pier || '').toUpperCase()] || WORK_SHIFTS.PCTC;
-  let total = 0;
-  const day = new Date(a); day.setHours(0, 0, 0, 0);
-  //  ⚠ 하루씩 전진하며 그날의 근무 창과 [a,b] 의 교집합만 더한다.
-  //    guard 는 무한 루프 방지 — 400일이면 어떤 기항보다 길다(조용히 도는 것보다 멈추는 게 낫다).
-  for (let guard = 0; day.getTime() < b && guard < 400; guard++) {
-    const base = day.getTime();
-    for (let i = 0; i < wins.length; i++) {
-      const lo = Math.max(base + wins[i][0] * 60000, a);
-      const hi = Math.min(base + wins[i][1] * 60000, b);
-      if (hi > lo) total += (hi - lo) / 60000;
-    }
-    day.setDate(day.getDate() + 1);
-  }
-  return Math.round(total);
-}
+//  5.43-01 02d — 근무표(WORK_SHIFTS)·실근무 분(workMinutesBetween)·휴게 없는 배(isNoRestShip)는 workShift.js 로 옮겼다(utils 의 맞바꿈 의심 «멈춘 15분» 이 같은 한 벌을 쓰려고 — utils 는 이 파일을 import 하지 못한다). 여기서는 다시 내보내기만 한다.
+export { isNoRestShip, WORK_SHIFTS, workMinutesBetween } from './workShift.js';
 
 // ── ★ 3.6-01 — **앱 완료 기록으로 페이스를 재는 단 한 벌. 분모는 «배가 일한 시간»이다.**
 //

@@ -12,7 +12,7 @@
 //     ...
 //   ]
 
-import { isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
+import { isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
 import { isoToLabel, isUnknownIso, isoConflictOf, isReeferContainer, isVirtualCn, isLuggageCn, isHoldTier, isPtkResolved, podConflictOf, isListOriginRecord } from './utils.js';   // 3.4: isHoldTier — 클래스 8 홀드 판정 한 벌
 import { reconcileSources, reconBundleText, reconTermNum, reconUnknownText, reconTermLabel } from './sourceRecon.js';   // 4.22: 자료별 대조 한 벌
 import { frBundlesOf, bundleDocOffText } from './tallyReport.js';   // 4.55: 터미널 묶음 목록(서류)과 앱 목록이 어긋나는 곳을 따로 알린다(양하·선적 모두)
@@ -75,7 +75,7 @@ export const isoConflictText = (w) => {
   return (w.ediIso && w.lrIso) ? `EDI ${w.ediIso} / 리스트 ${w.lrIso}` : '';
 };
 
-export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayList, mode, carrier, sealPolicy, lugCount = 0, lugCns = [], thruCns = [], shiftCns = [], dg8HoldRule = false, cancelReq = [], rfSkip = false, voyage = null, voyageKey = '', typoTwins = null }) {   // 4.22: voyage — 자료별 대조(항차 통째) · typoTwins — 리스트 번호 오타 짝(utils.listTypoTwins 결과, 호출부가 넘긴다)
+export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRecords, xrayList, mode, carrier, sealPolicy, lugCount = 0, lugCns = [], thruCns = [], shiftCns = [], dg8HoldRule = false, cancelReq = [], rfSkip = false, voyage = null, voyageKey = '', typoTwins = null }) {   // 4.22: voyage — 자료별 대조(항차 통째) · typoTwins — 리스트 번호 오타 짝(utils.listTypoTwins 결과, 호출부가 넘긴다)
   const alerts = [];
   // 1.56-03: 수화물 판정 한 벌 — 알려진 번호(LUGGAGE_CNS) + 이 항차에서 판정된 번호(lugCns, 양하 리스트-EDI 차이).
   //   수화물은 어느 검사에서도 검증 대상이 아니다(검수사 확정).
@@ -97,7 +97,7 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
   const _isKeep = (cn) => _keepSet.has(String(cn || '').trim().toUpperCase());
   //  ★ 3.50-02: **선사 취소 요청분(수집기 info/amend.cancelReq)은 «EDI에 없는 컨» 이 아니다** — 빼야 할 컨이 아직 리스트에 남은 것이다.
   //    실측 SWSP 2609S — 캔슬 리스트 13대가 앱 리스트에 더해져 경고 13개. 경고 대신 «취소 요청 N대 리스트에 남아 있음» 안내로 가른다.
-  const _cancSet = new Set((Array.isArray(cancelReq) ? cancelReq : Object.entries(cancelReq || {}).map(([k, v]) => (typeof v === 'string' ? v : k))).map(c => String(c || '').replace(/[\s-]/g, '').toUpperCase()).filter(Boolean));
+  const _cancSet = cancelReqSetOf(cancelReq || []);   // 5.43-01 02d: 취소 요청 집합 한 벌(utils)
   const _isCanc = (cn) => _cancSet.has(String(cn || '').replace(/[\s-]/g, '').toUpperCase());
   const ediArr = Object.values(ediContainers || {});
   const ediPtk = filterPyeongtaek(ediContainers || {}, mode, listRecords);   // 3.53: 확정 반영
@@ -283,7 +283,7 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
   const _mgnSet = new Set();   // 5.28-04 — 자료별 대조가 MGN(목록엔 있으나 화물 없음) 신고 대상으로 본 컨 — «EDI에 없는 컨번호» 목록에도 같은 표기
   let _docOffTxt = '';   // 4.55 — 서류 기준 «터미널은 앱 − 서류 묶음 몫 이어야 한다» 와 실제가 다르면 그 문장(차이 0 이라 자료별 대조 줄이 안 서도 아래 bundle_doc 이 쓴다)
   if (voyage && mode === 'discharge') {
-    const R = reconcileSources(voyage, mode, { voyageKey, lug: _isLug, skip: (cn) => _isLug(cn) || _isThru(cn) || _isCanc(cn) || (mode === 'discharge' && _isShift(cn)) });
+    const R = reconcileSources(voyage, mode, { nowMs, voyageKey, lug: _isLug, skip: (cn) => _isLug(cn) || _isThru(cn) || _isCanc(cn) || (mode === 'discharge' && _isShift(cn)) });
     _docOffTxt = (R.doc && R.doc.off) ? bundleDocOffText(R.doc, R.app, R.term.n) : '';
     (R.groups || []).forEach((g) => { if (g && g.code === 'MGN') (g.items || []).forEach((x) => { if (x && x.mgn) _mgnSet.add(String(x.cn || '').toUpperCase()); }); });
     //  ★ 4.54 — 앱 − 터미널 차이에서 «빈 FR 묶음»(터미널은 1대로 센다)이 설명하는 만큼은 어긋남이 아니다. gapOn 은 묶음으로 설명하고 남은 차이(gapRest)가 있을 때만 켠다.
@@ -339,10 +339,12 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
         ? ` · ${_kMail}${_oRefN ? ` · POD 확정 평택 아님 ${_oRefN}대` : ''}${_kcN ? ` · ${_kcMail}` : ''} 적용하면 앱 ${_kApp}${_kTerm}`
         : (_kcN ? ` · ${_kcMail}${_kcTerm || (gapTxt ? ` · ${gapTxt}` : '')}` : (gapTxt ? ` · ${gapTxt}` : ''));
       //  ★ 4.54 — 빈 FR 묶음: «터미널 배정 276(+6) = 앱 282 · 빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈 (…)». 묶음만으로 차이가 설명되고 다른 어긋남·본선 잔류가 없으면 경고가 아니라 정보(경고 표시 없음 · 묶음 몫의 부분합으로 맞아떨어지는 차이만).
-      const _bOnly = (_bOn || _mfnN > 0) && !gapOn && R.total === 0 && !_hasKeep && !_kcN && !(R.mfn && R.mfn.china);   // 4.58: MFN 만 있고 중국행이 없으면 정보
+      const _swN = (R.swap || []).length;   // 5.43-01: 맞바꿈 의심(MFN ↔ MGN 후보)이 있으면 정보가 아니라 경고
+      const _bOnly = (_bOn || _mfnN > 0) && !gapOn && R.total === 0 && !_hasKeep && !_kcN && !(R.mfn && R.mfn.china) && !_swN;   // 4.58: MFN 만 있고 중국행이 없으면 정보
       //  ★ 4.58 — MFN 토막: «MFN 44대(중국행 34 · 평택행 10 · 재적재 1) — 앱 278 = 리스트 234 + MFN 44». 중국행이 있으면 경고(주의 대상 — 확정되면 정상 양하로), 없으면 정보.
       const _mfnTxt = _mfnN ? `MFN ${_mfnN}대(화물은 있으나 양하 리스트에 없음${R.mfn.china ? ` · 중국행 ${R.mfn.china}대 주의` : ''}${R.mfn.reloadOut ? ` · 재적재 ${R.mfn.reloadOut}대는 양하에서 뺌` : ''}${R.mfn.reload ? ` · 재적재 예정 ${R.mfn.reload}대 포함(양하 확인 전)` : ''}) — 앱 ${R.app} = 리스트 ${R.mfn.listN}${R.mfn.extraN > 0 ? ` + 추가분 ${R.mfn.extraN}` : ''} + MFN ${_mfnN}` : '';
-      const _bTail = (_bOn ? ` · ${_bTxt}` : '') + (_mfnTxt ? ` · ${_mfnTxt}` : '');
+      const _swTxt = _swN ? `맞바꿈 의심 ${_swN}건(${R.swap.map((p) => `MGN 후보 ${p.mgn} ↔ MFN ${p.mfn} · 베이 ${p.label}`).join(' / ')})` : '';   // 5.43-01
+      const _bTail = (_bOn ? ` · ${_bTxt}` : '') + (_mfnTxt ? ` · ${_mfnTxt}` : '') + (_swTxt ? ` · ${_swTxt}` : '');
       const _plainTxt = (_bOn || (_mfnN > 0 && !gapOn))
         ? (R.term.basis ? `${reconTermLabel(R.term.basis)} ${reconTermNum(R)}${gapOn ? ` · ${gapTxt}` : ` = 앱 ${R.app}`}` : `앱 ${R.app}`)
         : `${reconTermLabel(R.term.basis)} ${R.term.n} · ${gapTxt}`;
@@ -353,8 +355,8 @@ export function runDiagnostics({ keepCns = [], ediContainers, listRecords, xrayL
           ? `자료별 대조 — ${[part('터미널 배정', S.plan), part('본선현황', S.qc), part('EDI', S.edi), part('세관', S.customs), carPart, `실적 ${S.term.n}`].join(' · ')} — 어긋남 ${R.total}대${_kTot}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`
           : _kTxt ? `자료별 대조 — ${_kTxt}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`
           : `${_plainTxt}${_bTail}${unkTxt ? ` · ${unkTxt}` : ''}`,
-        voice: _bOnly ? '' : [vTotal, _recon.vGap, (R.mfn && R.mfn.china) ? `MFN 중국행 ${R.mfn.china}대 주의` : ''].filter(Boolean).join(', '),
-        count: (R.total - g5n) + R.unknown,
+        voice: _bOnly ? '' : [vTotal, _recon.vGap, (R.mfn && R.mfn.china) ? `MFN 중국행 ${R.mfn.china}대 주의` : '', _swN ? `맞바꿈 의심 ${_swN}건` : ''].filter(Boolean).join(', '),
+        count: (R.total - g5n) + R.unknown + _swN,   // 5.43-01: 맞바꿈 의심 건수
         details: R,
       });
     }

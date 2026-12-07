@@ -1800,6 +1800,7 @@ fi
     SMOKE_AX=$(mktemp /dev/shm/hometmp/_smokeax_XXXXXX.cjs)
     npx esbuild tools/smoke_access469_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_AX" --loader:.js=jsx --jsx=automatic --log-level=error \
       && node tools/smoke_access469.cjs "$SMOKE_AX" "$(pwd)" || { rm -f "$SMOKE_AX"; echo "✗ 접속 기록 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_mfnmgn54301.cjs "$(pwd)" || { echo "✗ 5.43-01 터미널 MFN·맞바꿈 의심(MGN 후보) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.43-01: 실자료 고정본 MCSN 647N — 추가분 → MFN · 터미널 계획 자리 · 베이 44 카드 35/35 · 자료 점검 · 수석 상황판 알림 · 시프팅·세관 없는 배·누락 표식 종전 그대로 · 다른 배 셋 전후 같음
     node tools/smoke_usereq542.cjs "$(pwd)" || { echo "✗ 5.42 사용 요청 연막검사 실패 — 배포 금지"; exit 1; }   # 5.42: 실자료 고정본 — 막힌 화면 요청서 → 관리앱 «출입» 승인·거부·다시 막기·급할 때 직접 열기 · 콘앱 문지기 같은 글·판정 · 탭 넷 · 헤더 👑 숫자(실소스 + 메모리 DB · jsdom)
     node tools/smoke_owner543.cjs "$(pwd)" || { echo "✗ 5.43 관리앱 2차 연막검사 실패 — 배포 금지"; exit 1; }   # 5.43: 실자료 고정본(12-07 00:16) — 출입 두 쪽(검수앱 사람·콘앱 기기 칩·판·급할 때) · 퇴사자 판 · 활동 세 칸 · 비용 카드 · 기타 타일 여섯 · 5.42 결함 일곱 · 정답은 원자료에서 따로 센다(jsdom · 메모리 DB)
     node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기

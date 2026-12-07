@@ -27,36 +27,8 @@ export function workBaysOf(voyage, mode, nowMs = Date.now()) {
   return out;
 }
 
-//  ★ 5.02 (검수사 2026-11-14 07:01 «베이는 기본적으로 1 (2) 3 이 기본입니다. 여기서 2번베이는 완료라고 되어 있씁니다. 혼동이 됩니다. 지금 1 3 베이가 작업중입니다»)
-//    40피트는 짝수 베이에 실리지만 양옆 홀수 두 자리를 함께 덮는다(REF_베이페어링.md §1) — 짝수 베이를 따로 «완료» 로 보이면 1·3 이 일하는 중인데 2 만 끝난 것처럼 읽힌다.
-//    그래서 카고플랜 표기(«홀 (짝)홀» 트리오 · «(짝)홀» 페어)와 같은 묶음으로 센다. 묶음 합 = 멤버 합이라 «칸 합 = 위 대수» 는 그대로다.
-//    cells = bayProgressOf 의 [{bay, n, done}] (자리 없음 = bay<0 은 묶지 않고 따로) → [{ label, members, n, done, key }] 번호 순서.
-export function bayGroupsOf(cells) {
-  const real = (cells || []).filter((c) => c && c.bay >= 0).slice().sort((a, b) => a.bay - b.bay);
-  const by = new Map(real.map((c) => [c.bay, c]));
-  const used = new Set(), out = [];
-  const two = (n) => String(n).padStart(2, '0');
-  for (const c of real) {
-    if (used.has(c.bay)) continue;
-    const g = [c]; used.add(c.bay);
-    const x = c.bay;
-    if (x % 2 === 1) {
-      if (by.has(x + 1) && !used.has(x + 1)) {
-        g.push(by.get(x + 1)); used.add(x + 1);
-        if (by.has(x + 2) && !used.has(x + 2)) { g.push(by.get(x + 2)); used.add(x + 2); }
-      } else if (x % 4 === 1 && !by.has(x + 1) && by.has(x + 2) && !used.has(x + 2)) {
-        //  표준 번호(40피트 = 4k+2 짝수 베이)에서 그 짝수에 이 항차 컨이 없어도 앞뒤 홀수(4k+1 · 4k+3)는 한 짝이다 — 트윈이 갈라지지 않게(감사 5.02)
-        g.push(by.get(x + 2)); used.add(x + 2);
-      }
-    } else if (by.has(x + 1) && !used.has(x + 1)) { g.push(by.get(x + 1)); used.add(x + 1); }
-    out.push({
-      key: g[0].bay, members: g,
-      label: g.map((m) => (m.bay % 2 === 1 ? two(m.bay) : `(${two(m.bay)})`)).join(' '),
-      n: g.reduce((s, m) => s + m.n, 0), done: g.reduce((s, m) => s + m.done, 0),
-    });
-  }
-  return out;
-}
+//  5.02 베이 묶음(«1 (2) 3») — 5.43-01 에 utils.bayGroupsOf 로 옮겼다(맞바꿈 의심 판정과 한 벌). 부르는 쪽은 종전처럼 여기서 가져온다.
+export { bayGroupsOf } from './utils.js';
 
 //  ★ 5.02 (검수사 2026-11-14 07:08 «트윈 4 · 싱글 앞 1 / 뒤 5 — 남은 베이마다 표기 되어야 작업이 쉬워 집니다»)
 //    남은 컨(units 중 완료 아닌 것)의 자리(bayProgressOf 와 같은 규칙 — 계획 EDI, 없으면 records)를 묶음마다 센다.

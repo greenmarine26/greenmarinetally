@@ -66,7 +66,8 @@ import ReportEditRow, { DeletedReports } from '../components/ReportEditRow.jsx';
 import { isReeferTarget } from '../reeferList.js';
 import { EDI_EMPTY_FILL_KEYS, ediCoreEmpty, isoPickOog, getEquipNumber, reeferTempSummary, reeferTempOf, reeferTempExempt, isReeferCheckSkipped, isPyeongtaekPort, isOppositeDirRecord, listOtherPortDrops, ownDirCns, resolveShipKey, plausibleListWtKg, ediWtField, isKmtcShip, crewShiftKey, resolveCrewSides, craneBowSternOf, koJosa, isTransitByEdi, dropFilledBookingSlots, bookingFillOfSec, pickCarrierOp, pickDischargePol, listTypoTwins, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, keepOnboardOf, keepConfirmedOf} from '../utils.js';   // 3.4: isKmtcShip — 고려해운 게이트 한 벌   // 1.23: plausibleListWtKg — 리스트 무게 톤 표기 보정(단일 소스)
 import { _foreLoloOf, isoShown, mergeUploadSeal } from '../utils.js';   // 4.49: mergeUploadSeal — 올리기 병합의 실번호(세관 값이 큰 실 · 다른 자료 실 남김)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
-import { mfnNote, mfnItemsOf, shiftCandidatesOf } from '../utils.js';   // 4.58: 전체 옆 «(리스트 234 + MFN 44)»
+import { mfnNote, mfnItemsOf, shiftCandidatesOf, mfnSwapSuspectsOf, swapSuspectRowsOf } from '../utils.js';
+import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: 전체 옆 «(리스트 234 + MFN 44)»
 import { withAssignOf, sealSameLoose } from '../utils.js';   // 4.88: sealSameLoose — 업로드 충돌 창 실번호 비교 한 벌 · 4.23-01 2차: 목록에서 연 컨에 그 기록의 맞교환·지정 자리 칸을 얹는다
 import { forecastLegendOf } from '../utils.js';
 import { listOnlyUnplacedOf, listOnlyCellTakenOf, canCompleteContainer } from '../utils.js';   // 5.29-01: 리스트만 선적 빈 칸 넣기 — 판정 한 벌(자동·수동 칩·베이뷰와 같은 답) · 통과분 문지기
@@ -846,6 +847,18 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   const allEdiContainers = useMemo(
     () => tagForecastMarks(allEdiContainersBase, urgentSet, luggSet, _fc?.luggageSeals || null, specSet),   // 2.08-07: 씰도 컨 실재 기준
     [allEdiContainersBase, urgentSet, luggSet, _fc, _fcApply]);
+  //  ★ 5.43-01 덧붙임 — 양하 베이 그림만 맞바꿈 의심을 겹친다(utils.mfnSwapSuspectsOf → swapSuspectRowsOf 한 벌 · 저장 안 함). 대수·인쇄·목록은 allEdiContainers 그대로.
+  //    검수사 2026-12-07 02:30 «계획된 자리는 비우고 바뀐자리에 남은 컨에 MGN 별도 표기 … 원래 있던 자리도 비워 있지만 그자리에도 MFN표기».
+  const _swMin = useMinuteNow();   // 02b: 작업이 멈추면 자료가 안 바뀐다 — 분 시계 한 벌로 15분 멈춤을 다시 잰다
+  //  02d — 판정은 한 번(swapS) 하고 베이 그림·목록 탭 총계 글·자료 점검 다시 세기가 같은 답을 쓴다
+  const swapS = useMemo(() => {
+    if (mode !== 'discharge' || !voyage) return null;
+    try { return mfnSwapSuspectsOf(voyage, null, _swMin * 60000 + 59999); }
+    catch (e) { console.warn('[5.43-01 맞바꿈 의심] 판정 실패 — 계획 자리 그대로 그립니다:', e); return null; }
+  }, [voyage, mode, _swMin]);
+  const bayDrawContainers = useMemo(() => (swapS ? swapSuspectRowsOf(allEdiContainers, swapS) : allEdiContainers), [allEdiContainers, swapS]);
+  //  02d — 자료 점검(진단·자료별 대조)도 터미널이 내린 MFN 이 있는 배는 분마다 다시 센다(없는 배는 종전처럼 자료가 바뀔 때만)
+  const _swDiagMin = swapS && swapS.mfnPos && swapS.mfnPos.size ? _swMin : 0;
   /* ★ 5.29-01 — **선적 EDI 오기 전(리스트만) 빈 칸 넣기.** 검수사 2026-11-28 «EDI가 없으면앱으로 선적을 할수 없다는게 베이선택이 되지 않습니다» ·
        «선적 자료가 없다고 빈베이도 안보여준다는건 이해가 안됩니다». 자리 모르는 리스트 컨이 남아 있는 동안만 베이 그림의 사전 빈 칸에 ＋ 가 선다(utils 판정 한 벌).
        ＋ 를 누르고 끝 4자리로 고르면 그 칸으로 자리와 선적 완료를 한 번에(firebase.fbPlaceAndCompleteLoading) — 컨 상세 선적확인과 같은 문지기를 지난다. */
@@ -1603,8 +1616,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       //   「리스트에만 있고 EDI에 없는 컨(상시 대수 이내)」으로 판정된 그 번호가 선적 검사(엠티 실 등)에도 그 컨이다.
       //  5.35-01: 판정은 utils.diagLuggageCnsOf 한 벌(수석 상황판 대기 화면도 같은 것을 넘긴다).
       lugCns: diagLuggageCnsOf(voyage, voyageKey),
+      nowMs: _swDiagMin ? _swDiagMin * 60000 + 59999 : 0,   // 5.43-01 02d: 맞바꿈 의심 «멈춘 15분» 을 분 시계로
     });
-  }, [containers, ediMap, recMap, xrayMap, mode, diagDismissed, voyageKey, shiftCnSet, shiftingList, voyage, shipPolicy, rfSkipShip]);
+  }, [containers, ediMap, recMap, xrayMap, mode, diagDismissed, voyageKey, shiftCnSet, shiftingList, _swDiagMin, voyage, shipPolicy, rfSkipShip]);
   /* ★ 3.41 — 떠 있는 미르(App 의 MirFab)에게 «지금 열린 항차» 재료를 놓아 둔다(검수사 «앱 어디에든 항상 띄워서»).
        MirFab 은 prop 체인 밖(App)에 살아 이 화면의 컨·완료·시프팅·트윈 짝을 받을 길이 없다 — 여기서 publishMirCtx 로 건넨다.
        컨은 홈 통합검색과 같은 벌(flattenVoyages)로 편다 — 홈에서 묻든 여기서 묻든 같은 재료(§4-4). 화면이 닫히면 비운다.
@@ -1733,7 +1747,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
               className="ml-auto px-3 py-1.5 rounded-btn bg-ink-750 text-dim-200 text-xs2 font-bold">닫기</button>
           </div>
           <BayPlan
-            containers={allEdiContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
+            containers={bayDrawContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
             preGoneInfo={preGoneInfo}
             onOpenContainer={(c) => setDetailC(c)}
             shipImo={voyage?.info?.imo}
@@ -2102,6 +2116,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         <ListTab
           planLoad={mode === 'loading' ? (voyage?.catosPlan?.load || null) : null}   /* 5.23: 터미널 선적 예정(이름은 «예정»만) — 리스트와 대조 */
           mfnCns={mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null}
+          mgnCandN={swapS ? swapS.pairs.length : 0}   /* 5.43-01 02d: 총계 옆 «· MGN 후보 N» */
           onOpenPlan={_mirOpenPlan}
           bowStern={_bowStern}   /* 3.21: «선수·선미» → 호기 유도(항차를 통째로 안 받는 탭이라 상위가 한 번 구해 내린다) */
           vsl={voyage?.info?.vsl || ''} pier={voyage?.info?.pier || ''}
@@ -2154,7 +2169,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       {listCell && listPlace && <ListPlaceModal cell={listCell} unplaced={listOnlyLeft} busy={listBusy} onPlace={placeListCn} onClose={() => setListCell(null)} />}
       {!_sideCanc && tab === 'search' && workStyle === 'bayview' && !isLoloShip && (
         <BayViewWork key={`${voyageKey}|${mode}`} voyage={voyageUi} voyageKey={voyageKey} inspector={inspector} inspectors={inspectors} mode={mode}
-          allEdiContainers={allEdiContainers} xrayMap={xrayMap} xraySeals={xraySeals} shiftingMap={shiftingMap} preGoneInfo={preGoneInfo}
+          allEdiContainers={bayDrawContainers} xrayMap={xrayMap} xraySeals={xraySeals} shiftingMap={shiftingMap} preGoneInfo={preGoneInfo}
           onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}
           onClose={() => setWorkStyle('classic')}
           onOpenReport={() => setShowWorkReport(true)}   /* 4.63-02: 베이뷰 안에서 작업 보고(자동 가이드를 끄지 않는다) */
@@ -2286,7 +2301,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
               </div>
             )}
             <BayPlan
-              containers={allEdiContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
+              containers={bayDrawContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
               preGoneInfo={preGoneInfo}
               onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}   // 2.89: 맞교환 상대 고르기 가로채기(SlotPicker 경유 포함)
               shipImo={voyage?.info?.imo}
@@ -2724,7 +2739,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
 }
 
 // === 리스트 탭 ===
-export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, loadingEdi = null, shiftCands = [], planLoad = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
+export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
   //  ★ 2.68: «3갱으로 기억해» — 이 탭에서 물어도 같은 한 벌로 이 항차에 저장한다(SearchPanel 과 동일).
   //    ⚠ 이 파일은 컴포넌트가 여럿이다 — `ask` 를 가진 **이 컴포넌트 안**에 둔다(2.50-01·2.66-01 교훈).
   const gangSetRef = useRef('');   // 2.01: briefCtx — 인라인 브리핑 재료
@@ -3009,7 +3024,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
 
       <div className="flex gap-2 flex-wrap">
         {[
-          { k: 'all', t: `전체 ${stats.total}${stats.mfn > 0 ? ' ' + mfnNote(stats.mfn, stats.total, stats.mfnExtra) : ''}` },
+          { k: 'all', t: `전체 ${stats.total}${stats.mfn > 0 ? ' ' + mfnNote(stats.mfn, stats.total, stats.mfnExtra, mode === 'discharge' ? mgnCandN : 0) : ''}` },
           { k: 'undone', t: `미완 ${stats.total - stats.done}` },
           { k: 'done', t: `완료 ${stats.done}` },
           ...(mode === 'discharge' ? [{ k: 'xray', t: `🔍 X-RAY ${stats.xray}` }] : []),

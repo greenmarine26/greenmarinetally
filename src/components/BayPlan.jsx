@@ -1849,6 +1849,13 @@ function BayPage({ hideTitle = false, gkWideCns = null, page, bayGroups, complet
           <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none"
                style={{ color: '#064e3b', opacity: 0.35, fontWeight: 900, fontSize: Math.max(12, Math.round(cellH * 0.6)), lineHeight: 1 }}>✔</div>
         )}
+        {/* ★ 5.43-01 — 맞바꿈 의심 표식(utils.swapSuspectRowsOf 가 단 _swapMark) — MGN = 남은 목록 컨(입항 원래 자리로 옮겨 그림) · MFN = 터미널이 내린 컨(목록 컨의 계획 자리 · 양하된 칸) */}
+        {c._swapMark && (
+          <div className={`absolute bottom-0 right-0 z-40 font-black leading-none rounded-tl px-0.5 ${c._swapMark === 'MGN' ? 'bg-sky-600 text-white' : 'bg-amber-500 text-ink-950'}`}
+            data-swap-mark={c._swapMark} data-swap-with={c._swapWith || ''}
+            style={{ fontSize: Math.max(8, compactCell ? Math.round(compactFont * 0.7) : fontSize - 1) }}
+            title={c._swapMark === 'MGN' ? `MGN 후보 — 목록엔 있으나 화물 없음 · 맞바꿈 의심 ${c._swapWith || ''}${c._swapPlan ? ` · 계획 자리 ${c._swapPlan}` : ''}` : `MFN — 화물은 있으나 양하 리스트에 없음 · 이 자리에서 내림${c._swapPlan ? ` · 입항 원래 자리 ${c._swapPlan}` : ''} · 맞바꿈 의심 ${c._swapWith || ''}`}>{c._swapMark}</div>
+        )}
         {compactCell ? (
           <div className="w-full h-full flex items-center justify-center mono font-black leading-none" style={{ position: 'relative', fontFamily: 'Consolas, "Courier New", monospace', fontSize: compactFont, color: getOpColor && getOpColor(c) ? getOpColor(c) : '#111' }}>
             {xrayList && xrayList[c.cn] && <span style={{ position: 'absolute', top: 0, right: 1, color: '#dc2626', fontSize: Math.max(8, Math.round(compactFont * 0.95)), lineHeight: 1 }}>★</span>}

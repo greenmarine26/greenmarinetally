@@ -1084,8 +1084,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const cn of three) { delete K.discharge.records[cn]; delete K.discharge.completed[cn]; }
       const ek = entr('KBTR_2606E', K);
       const tw = three.every((cn) => !!K.discharge.termWork[cn]);
-      ok(`KBTR 2606E — ${three.join('·')} 의 세관 행·완료 기록을 지워도 터미널 실적으로 ${want} · 셋 다 추가분 표식(마감텔리)`,
-        tw && want === 105 && [ek.tal.length, ek.gang.length, ek.home].every((x) => x === want) && three.every((cn) => ek.tal.some((c) => c.cn === cn && c._extraOfList)), n3(ek));
+      //  5.43-01 (검수사 2026-12-07 02:19·02:21) — 세관 목록이 있는 배에서 목록 행·EDI 평택분 없이 터미널 실적만 있는 컨은 추가분이 아니라 MFN 이다(utils.mfnTermItemsOf). 수는 그대로.
+      ok(`KBTR 2606E — ${three.join('·')} 의 세관 행·완료 기록을 지워도 터미널 실적으로 ${want} · 셋 다 MFN 표식(마감텔리 · 5.43-01 — 종전 추가분)`,
+        tw && want === 105 && [ek.tal.length, ek.gang.length, ek.home].every((x) => x === want) && three.every((cn) => ek.tal.some((c) => c.cn === cn && c._mfn && !c._extraOfList)), n3(ek));
     }
     //  ⑯ (하-9 · 감사 A2) 완료 기록의 «누락» 표식(flag 'missing' — 검수원이 «선박에 없음» 으로 완료 처리)은 내린 컨이 아니다 — 목록 밖 컨에 찍혀도 추가분이 아니다
     {

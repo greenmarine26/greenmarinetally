@@ -361,9 +361,10 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   ok(/export function retiredPeople/.test(ur) && /export function useReqRawPath/.test(ur) && /export function coneDevShort/.test(ur), 'useReq.js 한 벌에 퇴사자 목록·놓인 자리·기기 코드');
   ok(/node tools\/smoke_owner543\.cjs/.test(bs), 'build.sh 가 이 연막검사를 돌린다');
   const utils = rd('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne 5\.43'/.test(utils) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.42'/.test(utils), 'APP_VERSION TallyOne 5.43 · 앞 판 주석');
+  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4[3-9]|[5-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(utils) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.42'/.test(utils), 'APP_VERSION TallyOne 5.43 이후 · 앞 판 주석');   // 5.43-01: 다음 판에서도 돌게
   const note = (utils.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
-  ok(/^5\.42 /.test(note) && !/관리앱|퇴사자|소유자/.test(note), 'APP_NOTE 는 5.42 그대로 — 소유자 화면만 바뀐 판은 배너를 바꾸지 않는다(4.29-02)', note);
+  //  5.43-01: 뒤 판 알림 글이면 5.43 은 배너를 안 바꿨다는 것(소유자 화면 말이 없음)만 본다
+  ok((/^5\.42 /.test(note) || !/^5\.4[23] /.test(note)) && !/관리앱|퇴사자|소유자/.test(note), 'APP_NOTE 는 5.42 그대로 — 소유자 화면만 바뀐 판은 배너를 바꾸지 않는다(4.29-02)', note);
   ok(!/관리앱 «출입»|퇴사자 판|위험 구역/.test(rd('src/data/helpData.js')), '검수원 매뉴얼(helpData)에 소유자 화면 설명을 넣지 않았다');
 
   console.log(bad ? `\n✗ 5.43 관리앱 연막검사 — 통과 ${n - bad} · 실패 ${bad}` : `\n✓ 5.43 관리앱 연막검사 — 통과 ${n}`);

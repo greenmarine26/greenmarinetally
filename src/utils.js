@@ -41,7 +41,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.43'   // 5.43 관리앱 2차(소유자 화면만) — «출입» 맨 위 [검수앱 사람 | 콘앱 기기] 전환(각 쪽 그 앱의 사용 요청 · 검수앱은 사용자 칩·«퇴사자 N명» 판·급할 때 막힌 사람(퇴사자 뺌) · 콘앱은 사용 기기 칩(앞 넉 자·최근 30일 쓴 날·마지막 날·진하기) → 판 [막기] · 급할 때 막힌 기기 목록·기기 번호로 열기) · «활동» [검수앱 | 콘앱] 누가 썼나(7일 칸표)·몇 시에 쓰나(24칸)·선박별 인원 — 막힌 뒤 시도·콘앱 많이 연 배 막대 없앰 · «비용» 큰 숫자 카드(이번 달 쓴 돈·남은 크레딧·한도 막대·오늘 미르·사진 읽기·웹 검색)·Firebase 받은 양 막대·[설명 보기] · «기타» 타일 여섯(교대 시각 한 줄 대조+[승인] · 인원 추가 · 비밀번호·복구 코드 · 신뢰 기기 [빼기] · 퇴사자 [복구] · 백업) — 위험 구역(모든 작업 보고 삭제)과 관리앱의 인원 관리 창 입구 없앰. 5.42 검수 결함 일곱 손질(이미 열린 콘앱 기기 요청 안 셈·cone_allow 안 덮음 · 요청 칸 비우기 실패 알림 · QR 카드 «이 폰을 열까요?» [열기] · 꼴 다른 열쇠 승인·거부 · 퇴사자 막힌 목록 뺌 · 요청 줄 기기 코드 · 헤더 구독 실패 «!»). 집계 ownerBoard.js · 판정 useReq.js · 저장 useStaffActions 한 벌. APP_NOTE 는 5.42 그대로(소유자 화면만 바뀐 판 — 4.29-02 «검수사들이 모르는 수정 업데이트 공고는 보여주면 안됩니다»). 검수사 2026-12-06 23:56 · 12-07 00:10 · 00:11 · 00:14. 연막 tools/smoke_owner543.cjs.
+export const APP_VERSION = 'TallyOne 5.43-01'   // 5.43-01 터미널이 내린 목록 밖 컨은 MFN — 세관 목록이 있는 배에서 완료 기록·터미널 실적이 있는데 세관·선사 목록 행도 EDI 평택분도 시프팅도 아닌 컨을 «추가분» 대신 MFN 으로(utils.mfnTermItemsOf — mfnItemsOf 한 벌이라 총계 글·상세 카드·MFN 목록 출력·마감텔리·미르·콘앱이 같이 바뀐다 · 선내위치 = 터미널 양하 계획 catosPlan.dis 6자리 catosDisPosOf). 그 MFN 이 놓인 베이 묶음(bayGroupsOf «1 (2) 3» — workBays 에서 utils 로 옮김)의 목록 컨이 MFN 수 이하로만 남으면 «MGN 후보 — 목록엔 있으나 화물 없음 · 맞바꿈 의심 <MFN>»(utils.mfnSwapSuspectsOf 한 벌 — 대수는 그대로) — 상세 카드 상자 · 자료 점검(자료별 대조 R.swap) · 홈 베이 카드(MFN 은 끝낸 수에, MGN 후보는 전체·남은 수에서 뺌 · bayCardSwapOf · 카드 안 MFN·MGN 표식) · 수석 상황판 깜박이는 알림(SwapSuspectAlert · 폰 알림 없음). 검수사 2026-12-07 02:08 «1 34/35 -1 +1 35/35 아닌가요?» · 02:19 «규칙이 아니고 앱은 그렇게 표기를 해야 합니다» · 02:21 «그래서 MFN 1 MGN 1이 맞을것 같습니다» · 02:23 «이안에 표기 되었으면 합니다. 그리고 알림을 수석 상황판 깜박이면서 상황이 보이게 해주세요». 덧붙임(02:27 «1개또는 여러개가 남았는데 작업을 안하고 있을때는 베이별 양하갯수를 파악하고 바뀐것을 확인해야 할듯 합니다» · 02:30 «계획된 자리는 비우고 바뀐자리에 남은 컨에 MGN 별도 표기 … 원래 있던 자리도 비워 있지만 그자리에도 MFN표기») — 판정을 일반으로(베이 묶음마다 내린 수(MFN 포함)와 계획 수를 맞대고 그 묶음 작업이 15분 넘게 멈췄을 때 · 여러 대 · 짝은 MFN 의 입항 원래 자리 = 양하 EDI 원문 LOC+147 을 ediMapFromRaw(parseBAPLIE) 로 — rawEdiByCnOf), 양하 베이 그림(항차 화면 베이 탭·베이뷰 작업·수석 상황판 호기 그림)은 swapSuspectRowsOf 로 남은 목록 컨을 MFN 의 입항 원래 자리에 «MGN», MFN 을 그 계획 자리(양하된 칸)에 «MFN» 으로 겹쳐 그린다(2.89 맞교환과 같은 자리 기록 바꿈 · 저장 안 함). 사건 MCSN 647N 베이 44(MFN 입항 44-09-86 톈진행 · MGN 후보 계획 44-01-86). 02b 수리(검수사 클로드 04:52 «부») — 짝은 MFN 의 터미널 양하 계획 자리 = 목록 컨 계획 자리가 먼저·그다음 같은 베이(트윈 37·39 엇갈림), 내린 컨에 시각(at)이 없으면 멈춤을 모르니 판정 안 함, 자료가 안 바뀌어도 분 시계로 다시 셈(상황판·홈은 hbNow · 항차 화면·컨 상세는 src/minuteClock.js 한 벌), MFN 은 터미널 출처만(완료 기록 src term · termSeen · termWork — 검수원 손 완료·오타 번호는 종전대로 추가분). 연막 tools/smoke_mfnmgn54301.cjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.43'   // 5.43 관리앱 2차(소유자 화면만) — «출입» 맨 위 [검수앱 사람 | 콘앱 기기] 전환(각 쪽 그 앱의 사용 요청 · 검수앱은 사용자 칩·«퇴사자 N명» 판·급할 때 막힌 사람(퇴사자 뺌) · 콘앱은 사용 기기 칩(앞 넉 자·최근 30일 쓴 날·마지막 날·진하기) → 판 [막기] · 급할 때 막힌 기기 목록·기기 번호로 열기) · «활동» [검수앱 | 콘앱] 누가 썼나(7일 칸표)·몇 시에 쓰나(24칸)·선박별 인원 — 막힌 뒤 시도·콘앱 많이 연 배 막대 없앰 · «비용» 큰 숫자 카드(이번 달 쓴 돈·남은 크레딧·한도 막대·오늘 미르·사진 읽기·웹 검색)·Firebase 받은 양 막대·[설명 보기] · «기타» 타일 여섯(교대 시각 한 줄 대조+[승인] · 인원 추가 · 비밀번호·복구 코드 · 신뢰 기기 [빼기] · 퇴사자 [복구] · 백업) — 위험 구역(모든 작업 보고 삭제)과 관리앱의 인원 관리 창 입구 없앰. 5.42 검수 결함 일곱 손질(이미 열린 콘앱 기기 요청 안 셈·cone_allow 안 덮음 · 요청 칸 비우기 실패 알림 · QR 카드 «이 폰을 열까요?» [열기] · 꼴 다른 열쇠 승인·거부 · 퇴사자 막힌 목록 뺌 · 요청 줄 기기 코드 · 헤더 구독 실패 «!»). 집계 ownerBoard.js · 판정 useReq.js · 저장 useStaffActions 한 벌. APP_NOTE 는 5.42 그대로(소유자 화면만 바뀐 판 — 4.29-02 «검수사들이 모르는 수정 업데이트 공고는 보여주면 안됩니다»). 검수사 2026-12-06 23:56 · 12-07 00:10 · 00:11 · 00:14. 연막 tools/smoke_owner543.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.42'   // 5.42 사용 요청(승인·거부) — 접근이 막힌 사람은 자물쇠 화면에서 «관리자에게 사용 요청하기»(이름 자동 · «열어 주시면 꾸준히 사용할 것을 약속합니다» 표시 · 하고 싶은 말)를 보내고, 콘앱(3.08)의 막힌 폰도 같은 요청서를 기기 고유 코드로 보낸다. 관리앱 첫 화면이 «출입»(사용 요청 N건 [승인]·[거부] · 사용자 이름 칩 → 판에서 [막기]와 권한 스위치 넷·퇴사 처리·접속 기록 지우기 · 콘앱 사용 기기 [목록] · «급할 때 — 요청 없이 직접 열기») 이 되고 아래 탭 넷 «출입·활동·비용·기타»로 있던 기능을 자리만 옮겼다. 승인 = 접근 열기(fbSetStaffOff)·콘앱 기기 열기(fbSetConeAllow) 그대로 + 요청 칸 지움, 거부 = 요청 칸 st:no(다시 쓸 수 있다 · 거부 글은 자료 사용 요금 때문에 인원을 정해 둔다는 설명). 저장 use_req/tally/{이름}·use_req/cone/{기기}(한 사람 한 칸 — 두 건이 안 된다), 판정·글은 useReq.js 한 벌(콘앱은 build.sh 가 묶은 cone-usereq.js), 권한·막기 저장은 useStaffActions 한 벌(인원 관리 창에서 꺼냄). 헤더 👑 오른쪽 위 빨간 숫자 = 대기 중인 요청 수(소유자만 구독 · 0이면 없음 · 폰 알림 없음). 검수사 2026-12-06 17:07 «차단.허용.막기.열기 한눈에 들어 오지 않습니다» · 17:46 «관리자에게 사용요청하기» · 17:50 «요청화면에 승인 거부 버튼을 만들어주세요» · 17:57 «요청이 있을때만 보여지게 처리하면 사라지고». 연막 tools/smoke_usereq542.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.41'   // 5.41 맛집 수첩 «수정» — 펼친 카드의 [✏ 수정](로그인한 검수원 누구나 · 삭제는 지금대로 등록자·수석)으로 이름·음식 종류·전화·주소·영업시간·메뉴(줄 추가·줄 지우기·값 고치기)·끼니 표시·메모를 고친다. 영업시간 칸 아래 «지금 이 시간이면 →» 미리보기는 카드 겉면과 같은 foodOpenState(foodHoursPreview) · 못 읽는 글은 경고 한 줄(저장은 됨) · 쓰는 꼴 예시. 값 «12,000»·«12000»은 숫자로(foodPriceIn) · 이름 없는 메뉴 줄은 버림 · 이름이 비면 저장 안 됨. 저장은 바뀐 칸만 update(foodEditPatch → firebase.fbEditFoodSpot · 문지기 foodEditKeys.foodPatchClean) + editedBy·editedAt · 펼친 카드에 «마지막 수정 이름 · MM-DD HH:MM». «맛집 추가» 창도 같은 입력 칸 한 벌(FoodSpotFields). 연막 tools/smoke_food541.cjs. 검수사 2026-12-06 «맛집수첩을 보면 수정 기능이 안보입니다. 시간이나 메뉴추가 가격변경등» · 수정 권한 «검수원 누구나»
 // (앞 판) APP_VERSION = 'TallyOne 5.40'   // 5.40 맛집 수첩 «한눈에 보기» — 카드 겉면은 음식 종류 그림·이름·대표 메뉴 둘·영업 상태 알약·전화번호·별점만, 주소·영업시간 원문·메뉴판·별점·한줄평은 펼쳐야, 확인 기록(note)은 «확인 기록 N자»를 한 번 더 눌러야 나온다. «지역으로 보기»(기본 · 주소의 길 이름·번지로 열 묶음)·«음식 종류로 보기»(그림 타일) · «지금 여는 곳만» · 여는 곳 → 시간 확인 → 닫은 곳 순. 판정은 foodSpots.js 한 벌(foodOpenState·foodAreaOf·foodKindOf·foodTopMenu·foodGroupsOf — «지금»은 인자) · 화면 pages/FoodPage.jsx · 연막 tools/smoke_food539.cjs(고정본 50곳 · jsdom 렌더). 돌림판·별점·한줄평·추가·삭제·끼니 거름은 그대로. 검수사 2026-12-05 12:05 «맛집수첩이 무슨 논문 같습니다. 보기가 힘들죠.. 그걸 그림 또는 다른 형식을 빌려 한눈에 들어오게 만들고 싶습니다» · 12:19 «한지역 식당이 다보이게 할수있나요 한마디로 소 지역별»
@@ -83,7 +84,8 @@ export const APP_VERSION = 'TallyOne 5.43'   // 5.43 관리앱 2차(소유자 �
 //  ★ 2.99-03 (검수사 «업데이트는 올라오는데 업데이트 내용을 모릅니다. 간략하게 내용을 포함해 주세요»):
 //    판마다 **한 줄 변경 내용**. build.sh 가 public/sw.js 의 NOTE 로 옮기고, 업데이트 배너가 새 워커에게 물어 그 줄을 보여 준다.
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
-export const APP_NOTE = '5.42 접근이 막힌 화면에서 관리자에게 사용 요청을 보낼 수 있습니다. 꾸준히 사용하겠다는 약속에 표시하고 보내면 됩니다.'
+export const APP_NOTE = '5.43-01 터미널이 내린 목록 밖 컨은 MFN 으로 셉니다. 같은 베이의 목록 컨이 대신 남으면 MGN 후보 맞바꿈 의심으로 보입니다.'
+// (앞 판) APP_NOTE = '5.42 접근이 막힌 화면에서 관리자에게 사용 요청을 보낼 수 있습니다. 꾸준히 사용하겠다는 약속에 표시하고 보내면 됩니다.'
 // (앞 판) APP_NOTE = '5.41 맛집 수첩에서 누구나 식당을 고칠 수 있습니다. 카드를 펼쳐 수정을 누르면 영업시간과 메뉴와 값을 바꿉니다.'
 // (앞 판) APP_NOTE = '5.40 맛집 수첩을 지역별·음식 종류별 그림 카드로 한눈에 봅니다. 카드를 누르면 영업시간·주소·메뉴판이 펼쳐집니다.'
 // (앞 판) APP_NOTE = '5.38-01 선사가 컨번호를 바꾸면 새 리스트의 번호로 EDI 칸을 잇습니다.'
@@ -10203,7 +10205,7 @@ export function gangKeyFromWords(dayOff, shiftName, nowMs = Date.now()) {
 //    카페리 두 척(연태훼리 OCEAN BLUE WHALE · 일조국제물류 RZOR)은 한 조가 계획 시간 끝까지 한다 —
 //    브리핑의 «주간조 앱 미사용» 조 이름을 안 붙이고, 갱 배분의 조 창도 17:30 에서 끊지 않고 계획 작업 시간 전체로 잡는다.
 export { NO_SHIFT_SHIPS } from './workShift.js';   // 4.79: 목록은 workShift.js 한 곳(3.0-01: SMC YANTAI(SMYA) — RZOR 대체 카페리(검수사 2026-09-02), 항로 RZPT·선사 RZF) — 앞 판은 여기 정의
-import { NO_SHIFT_SHIPS as _NO_SHIFT_LIST } from './workShift.js';
+import { NO_SHIFT_SHIPS as _NO_SHIFT_LIST, workMinutesBetween as _workMinutesBetween, isNoRestShip as _isNoRestShip } from './workShift.js';   // 5.43-01 02d: 맞바꿈 의심 «멈춘 15분» 은 근무표 한 벌로 센다
 export function shipHasShifts(code) { return !_NO_SHIFT_LIST.includes(String(code || '').trim().toUpperCase()); }
 
 //  «지금 일하고 있는(또는 방금 끝낸) 조» 이름 — 교대 사이면 직전 조를 가리킨다.
@@ -11273,8 +11275,10 @@ export const mfnDestKo = (d) => MFN_DEST_KO[d] || d || '';
 //  중국행 주의 문구 — 예) «주의 — 원래 목적지 다롄(통과화물이었음)»
 export const mfnChinaWarn = (d) => `주의 — 원래 목적지 ${mfnDestKo(d)}(통과화물이었음)`;
 //  총계 옆에 붙는 한 토막 — extraOfListNote 와 같은 꼴. total 은 MFN 을 합친 총계(278), n 은 MFN 대수(44) → «(리스트 234 + MFN 44)». MFN 이 없으면 빈 글.
-export function mfnNote(n, total, extra = 0) {
+export function mfnNote(n, total, extra = 0, mgn = 0) {
   if (!(n > 0)) return '';
+  //  5.43-01 02d — 맞바꿈 의심 MGN 후보(mfnSwapSuspectsOf 의 짝 수)가 있으면 끝에 «· MGN 후보 N» — 홈 베이 카드 칸 합(MGN 후보를 뺀 수)과 위 총계의 차이를 같은 글에서 밝힌다.
+  if (mgn > 0) return mfnNote(n, total, extra).replace(/\)$/, ` · MGN 후보 ${mgn})`);
   //  4.59-01 — EDI 에만 있는 추가분(4.20)이 총계에 같이 들면 «리스트 235» 로 섞어 부르지 않는다: «리스트 234 + 추가분 1 + MFN 44». 추가분이 0 이면 종전 문구 그대로.
   if (extra > 0 && total > n + extra) return `(리스트 ${total - n - extra} + 추가분 ${extra} + MFN ${n})`;
   return total > n ? `(리스트 ${total - n} + MFN ${n})` : `(MFN ${n}대)`;
@@ -11289,7 +11293,8 @@ export const MFN_RELOAD_PENDING = '재적재 예정 — 양하 확인 전';
 export function mfnItemsOf(voyage) {
   const m = voyage && voyage.discharge && voyage.discharge.mfnList;
   const it = m && typeof m === 'object' && m.items && typeof m.items === 'object' ? m.items : null;
-  if (!it) return {};
+  //  5.43-01 — mfnList 가 없어도 터미널이 내린 MFN(mfnTermItemsOf)은 MFN 이다. 수집기 목록이 있으면 그것이 먼저고, 터미널 판정은 빈 자리만 채운다.
+  if (!it) return mfnTermItemsOf(voyage, {});
   const out = {};
   for (const [k, x] of Object.entries(it)) if (x && (MFN_RELOAD_COUNTS || !x.reload)) out[k] = x;
   //  ★ 4.59-05 (검수사 2026-10-31 19:55·19:57 터미널 컨테이너 정보조회 화면 — TRHU4332492 는 양하 NIKEN 642N · 양하항 KRPTK · 선내위치 44-08-86 · 선적 칸은 비어 있다) —
@@ -11305,7 +11310,97 @@ export function mfnItemsOf(voyage) {
       out[cn] = { cn, iso: c.iso || c.iso_edi || '', fe: c.fe || '', wt: c.wt || null, pol: c.pol || '', pod: 'KRPTK', dest: '', han: '', reload: false, tmp: c.tmp === '' || c.tmp == null ? null : c.tmp, fromEdi: true };
     }
   }
+  return mfnTermItemsOf(voyage, out);
+}
+//  ★ 5.43-01 — 터미널이 내린 MFN 한 벌. 검수사 2026-12-07 02:21 «…(천진행)인데 터미널에서 목적지를 평택으로 바꿨습니다 … 그래서 MFN 1 MGN 1이 맞을것 같습니다» ·
+//    02:19 «규칙이 아니고 앱은 그렇게 표기를 해야 합니다». 종전엔 «추가분 — 세관 목록에 없음»으로만 셌다(MCSN 647N).
+//    세관 목록이 있는 배(세관 표식 _customs 행이 있는 배)에서, 터미널 출처 완료 기록(src 'term' · 터미널이 본 termSeen — 누락 표식 flag 'missing' 은 내린 컨이 아니다)·터미널 실적(termWork)이 있는 컨 가운데
+//    세관·선사 목록 행이 없고 EDI 평택분도 아니고 시프팅도 아닌 컨은 MFN 이다(화물은 있으나 적하목록 없음). EDI 평택분인데 목록 밖인 컨은 종전대로 추가분이다.
+//    시프팅 — 선사 시프팅 목록(restowList)·터미널 시프팅 예정(catosPlan.shift)·수동 시프팅 표기·확정 시프팅 지도(shiftCnSetOf — 항차 키를 알 때). 본선 잔류 지시 컨·벌크 화물·평택 아닌 POD 를 고른 행도 뺀다.
+//    선내 위치는 터미널 양하 계획(catosPlan.dis 6자리 — catosDisPosOf)이다. EDI 에 평택 아닌 POD 로 있던 컨은 그 POD 를 원래 도착항(dest)으로 적는다(중국행 주의 문구 한 벌).
+//    base — 이미 고른 MFN(수집기 목록·EDI 에서 찾은 것) · 그 컨은 덮지 않는다. 콘앱도 이 함수를 번들로 부른다(같은 판정 한 벌 — 콘앱에는 터미널 계획이 없어 자리만 빈다).
+//  5.43-01 02d — 유닛 컨번호 다듬기 한 벌(공백·하이픈 빼고 대문자). 완료·실적 키가 « mrku3624581» 꼴로 와도 MFN 과 추가분이 같은 컨을 두 번 세지 않게 한다.
+export const unitCnNorm = (k) => String(k == null ? '' : k).replace(/[\s-]/g, '').toUpperCase();
+//  5.43-01 02d — 선사 취소 요청분(info.amend.cancelReq — 배열 또는 {키: 컨번호}) 컨번호 집합 한 벌(다듬은 번호).
+//    진단(diagnostics «EDI에 없는 컨» 거름)·마감텔리 벌크 줄(tallyReport)·맞바꿈 의심이 같은 집합을 쓴다(3.50-02 에 두 벌로 있던 식을 한 벌로).
+//    받는 것은 cancelReq 원본 하나뿐이다(항차 info 를 넘기지 않는다 — info.amend.cancelReq 를 꺼내 넘긴다).
+export function cancelReqSetOf(cr0) {
+  const cr = cr0 && typeof cr0 === 'object' ? cr0 : [];
+  return new Set((Array.isArray(cr) ? cr : Object.entries(cr).map(([k, v]) => (typeof v === 'string' ? v : k))).map(unitCnNorm).filter(Boolean));
+}
+export function mfnTermItemsOf(voyage, base) {
+  const out = base || {};
+  const sec = voyage && voyage.discharge;
+  if (!sec || typeof sec !== 'object') return out;
+  const recs = sec.records || {}, comp = sec.completed || {}, tw = sec.termWork || {}, edi = sec.ediContainers || {};
+  if (!Object.values(recs).some((r) => r && r._customs && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge'))) return out;   // 세관 목록이 없는 배는 종전 그대로
+  //  02b(검수사 클로드 04:52) — 터미널이 내린 것만. 완료 기록은 터미널 출처(src 'term')일 때만, 그 밖에 터미널이 본 기록(termSeen)·터미널 실적(termWork).
+  //    검수원이 손으로 넣은 완료(src 가 term 이 아님 · 오타 번호 포함)는 MFN 이 아니다 — 종전대로 추가분(4.20).
+  const seen = sec.termSeen || {};
+  const doneCns = [];
+  for (const [cn, w] of Object.entries(comp)) if (w && typeof w === 'object' && w.flag !== 'missing' && w.src === 'term') doneCns.push(cn);
+  for (const cn of Object.keys(comp)) { const w = comp[cn]; if (w && !(typeof w === 'object' && w.flag === 'missing') && seen[cn]) doneCns.push(cn); }
+  for (const cn of Object.keys(tw)) if (tw[cn]) doneCns.push(cn);
+  if (!doneCns.length) return out;
+  const ediBy = new Map();
+  for (const [k, c] of Object.entries(edi)) {
+    if (!c || c.isBooking || c.pendingCn) continue;
+    const cn = String(c.cn || k || '').trim();
+    if (!_unitKey(cn)) continue;
+    const prev = ediBy.get(cn);
+    if (!prev || isPyeongtaekPort(resolvedPod(c, recs[cn]))) ediBy.set(cn, c);
+  }
+  const shift = new Set([
+    ...Object.keys((voyage.restowList && typeof voyage.restowList === 'object') ? voyage.restowList : {}),
+    ...Object.keys((voyage.catosPlan && voyage.catosPlan.shift && typeof voyage.catosPlan.shift === 'object') ? voyage.catosPlan.shift : {}),
+    ...Object.keys(shiftManualOf(voyage)),
+  ].map((k) => String(k).trim().toUpperCase()));
+  if (voyage.key || voyage.info) for (const cn of shiftCnSetOf(voyageKeyOf(voyage), voyage)) shift.add(cn);
+  let keep = {};
+  try { keep = keepOnboardOf(voyage) || {}; } catch (e) { console.warn('[5.43-01 터미널 MFN] 본선 잔류 지시 읽기 실패 — 지시 없이 판정합니다:', e); }
+  for (const cn0 of doneCns) {
+    const cn = unitCnNorm(cn0);   // 02d: 완료 키에 공백·소문자가 섞여도 한 컨(유닛 한 벌이 같은 다듬기로 추가분과 겹치지 않게 막는다)
+    if (!_unitKey(cn) || out[cn] || shift.has(cn) || keep[cn] || keep[cn0]) continue;
+    const r = recs[cn] || recs[cn0];
+    if (r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge')) continue;   // 목록 행이 있는 컨 — 목록 유닛이거나 종전 추가분
+    if (r && r.pod_pick && r.pod && !isPyeongtaekPort(r.pod)) continue;
+    if (isBulkCargoUnit(cn, r)) continue;
+    const c = ediBy.get(cn);
+    if (c && isPyeongtaekPort(resolvedPod(c, r))) continue;   // EDI 평택분 — 종전대로 추가분(4.20)
+    const t0 = tw[cn] || tw[cn0], t = t0 && typeof t0 === 'object' ? t0 : {};
+    const p = catosDisPosOf(voyage, cn);
+    //  5.43-01 덧붙임(검수사 02:30) — 입항 원래 자리: 앱이 가진 양하 EDI 원문(raw/edi/text — 입항 Baplie · 모든 POD)을 저장소 파서(ediMapFromRaw → parseBAPLIE)로 읽은 그 컨의 LOC+147.
+    const o = c || rawEdiByCnOf(sec)[cn] || null;
+    const orig = o && o.bay ? { bay: String(o.bay), row: String(o.row || ''), tier: String(o.tier || ''), pos: fmtPos({ bay: o.bay, row: o.row, tier: o.tier }) } : null;
+    const dest = o && o.pod && !isPyeongtaekPort(o.pod) ? String(o.pod) : '';
+    out[cn] = { cn, iso: (o && (o.iso || o.iso_edi)) || '', fe: (o && o.fe) || t.fe || '', wt: (o && o.wt) || null, pol: (o && o.pol) || '', pod: 'KRPTK', dest,
+                op: (o && o.op) || t.op || '', han: '', reload: false, tmp: o && o.tmp !== '' && o.tmp != null ? o.tmp : null, fromTerm: true, ...(orig ? { orig } : {}),
+                ...(p ? { bay: p.bay, row: p.row, tier: p.tier, pos: p.pos, posSrc: 'term' } : (orig ? { bay: orig.bay, row: orig.row, tier: orig.tier, pos: orig.pos, posSrc: 'edi' } : {})) };
+  }
   return out;
+}
+//  5.43-01 덧붙임 — 양하 EDI 원문(입항 Baplie)을 컨번호 지도로(ediMapFromRaw 한 벌). 같은 원문은 다시 읽지 않는다(올린 시각·크기·글 길이로 알아본다 · 최근 여덟 개).
+const _rawEdiCache = new Map();
+export function rawEdiByCnOf(sec) {
+  const e = sec && sec.raw && sec.raw.edi;
+  const t = e && e.text;
+  if (!t || typeof t !== 'string') return {};
+  const k = `${e.uploadedAt || ''}|${e.sizeBytes || ''}|${t.length}|${t.slice(0, 120)}`;
+  if (_rawEdiCache.has(k)) return _rawEdiCache.get(k);
+  let m = null;
+  try { m = ediMapFromRaw(sec); } catch (err) { console.warn('[5.43-01 입항 원래 자리] 양하 EDI 원문 읽기 실패 — 원래 자리 없이 판정합니다:', err); m = null; }
+  const v = m || {};
+  _rawEdiCache.set(k, v);
+  if (_rawEdiCache.size > 8) _rawEdiCache.delete(_rawEdiCache.keys().next().value);
+  return v;
+}
+//  5.43-01 — 터미널 양하 계획(voyages/{키}/catosPlan.dis = { 컨번호: '440994' } — 베이 두 자리·줄 두 자리·단 두 자리)의 자리. 없거나 꼴이 아니면 null.
+export function catosDisPosOf(voyage, cn) {
+  const d = voyage && voyage.catosPlan && voyage.catosPlan.dis;
+  const v = d && typeof d === 'object' ? d[cn] : null;
+  const m = /^(\d{2})(\d{2})(\d{2})$/.exec(String(v == null ? '' : v).trim());
+  if (!m) return null;
+  return { bay: m[1], row: m[2], tier: m[3], pos: `${m[1]}-${m[2]}-${m[3]}` };
 }
 //  4.62-05 — MFN 이 EDI 평택분에 몇 대 들었는지 한 벌(Set). 홈 카드(HomePage.computeStats)와 수석 상황판(ChiefDashboard.computeStats)이 같은 답을 내도록 둘 다 이 함수를 부른다.
 //    ① «누락» = EDI 평택 − 매칭 − MFN — 검수사 2026-11-01 19:17 «왜 이런 표기 불일치가 자꾸 나오는거죠? 44와 43» (수석 상황판만 MFN 을 안 빼서 «누락 43»).
@@ -11358,10 +11453,10 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
   const picked = (r) => !!(r.pod_pick && r.pod && !isPyeongtaekPort(r.pod));   // 3.53: 평택 아닌 POD 를 고른 행
   const listSet = new Set((basis === 'customs' ? cust : rows).filter(([cn, r]) => !picked(r)).map(([cn]) => cn));
   const keepIn = new Set();
-  const _mfnAll = new Set(Object.entries(mfnItemsOf(voyage)).map(([k, it]) => String((it && it.cn) || k || '').trim()));   // 4.58: MFN 컨은 완료·실적이 생겨도 MFN 이다(추가분보다 먼저) — 터미널은 278대를 모두 내리므로 작업이 진행돼도 MFN 표시·대수가 줄면 안 된다
+  const _mfnAll = new Set(Object.entries(mfnItemsOf(voyage)).map(([k, it]) => unitCnNorm((it && it.cn) || k)));   // 5.43-01 02d: 다듬은 번호로 — 완료 키가 « mrku…» 꼴이어도 MFN 컨을 추가분으로 한 번 더 세지 않는다   // 4.58: MFN 컨은 완료·실적이 생겨도 MFN 이다(추가분보다 먼저) — 터미널은 278대를 모두 내리므로 작업이 진행돼도 MFN 표시·대수가 줄면 안 된다
   const _doneCn = (cn) => { const w = comp[cn]; return !!(w && !(typeof w === 'object' && w.flag === 'missing')) || !!tw[cn]; };
   const add = (cn) => {
-    if (!(_unitKey(cn) && !listSet.has(cn) && !_bulkU.has(cn) && !_mfnAll.has(cn) && !(recs[cn] && picked(recs[cn])) && onPtk(cn))) return;   // 5.35-02 감사 상-1: 완료·실적이 생긴 벌크가 추가분으로 되살아나지 않게
+    if (!(_unitKey(cn) && !listSet.has(cn) && !_bulkU.has(cn) && !_mfnAll.has(unitCnNorm(cn)) && !(recs[cn] && picked(recs[cn])) && onPtk(cn))) return;   // 5.35-02 감사 상-1: 완료·실적이 생긴 벌크가 추가분으로 되살아나지 않게
     if (keep[cn] && !_doneCn(cn)) { keepIn.add(cn); return; }   // 4.48-03: 예정 — 세지만 추가분(신고 대상) 표식은 안 단다
     extra.add(cn);
   };
@@ -11416,12 +11511,207 @@ export function markDischargeUnit(c, U) {
 }
 
 //  4.20 — 행이 없는 유닛(세관 목록·EDI 어디에도 행이 없고 완료 기록·터미널 실적만 있는 컨)의 맨 행 — 터미널 실적의 F/E·선사만 싣는다(지어내지 않는다).
+//  5.43-01 02d — mfnItemsOf 결과를 항차 객체마다 한 번만 만든다(dischargeUnitBareRow 가 유닛 수만큼 부른다). 같은 객체라도 양하 자료 묶음이나 대수가 바뀌면 다시 센다.
+const _mfnItemsMemo = new WeakMap();
+export function mfnItemsCachedOf(voyage) { return _mfnItemsCached(voyage); }   // 연막이 «같은 항차는 한 번» 을 재려고 내보낸다
+function _mfnItemsCached(voyage) {
+  if (!voyage || typeof voyage !== 'object') return mfnItemsOf(voyage);
+  const d = voyage.discharge || {};
+  const deps = [d, d.records, d.completed, d.termWork, d.ediContainers, d.mfnList, d.termSeen, voyage.catosPlan, voyage.restowList, voyage.keepOnboard, voyage.shiftManual,
+    Object.keys(d.completed || {}).length, Object.keys(d.termWork || {}).length, Object.keys(d.records || {}).length];
+  const hit = _mfnItemsMemo.get(voyage);
+  if (hit && hit.deps.length === deps.length && hit.deps.every((x, i) => x === deps[i])) return hit.val;
+  const val = mfnItemsOf(voyage);
+  _mfnItemsMemo.set(voyage, { deps, val });
+  return val;
+}
 export function dischargeUnitBareRow(voyage, cn) {
   const t = ((voyage && voyage.discharge && voyage.discharge.termWork) || {})[cn] || {};
   //  4.58: MFN 유닛은 수집기가 올린 mfnList 항목의 규격·F/E·중량·출발지·도착항을 싣는다(없는 칸은 비운다 — 지어내지 않는다 · 선사는 MOVINS 에 없다).
-  const m = mfnItemsOf(voyage)[cn];
-  const mb = m ? { ...(m.iso ? { iso: m.iso } : {}), ...(m.fe ? { fe: m.fe } : {}), ...(m.wt != null && m.wt !== '' ? { wt: m.wt } : {}), ...(m.pol ? { pol: m.pol } : {}), ...(m.pod ? { pod: m.pod } : {}), ...(m.op ? { op: m.op } : {}), ...(m.tmp != null && m.tmp !== '' ? { tmp: m.tmp } : {}) } : {};
+  const m = _mfnItemsCached(voyage)[cn];   // 02d: 같은 항차는 한 번만 판정(목록 화면이 유닛마다 부른다)
+  const mb = m ? { ...(m.iso ? { iso: m.iso } : {}), ...(m.fe ? { fe: m.fe } : {}), ...(m.wt != null && m.wt !== '' ? { wt: m.wt } : {}), ...(m.pol ? { pol: m.pol } : {}), ...(m.pod ? { pod: m.pod } : {}), ...(m.op ? { op: m.op } : {}), ...(m.tmp != null && m.tmp !== '' ? { tmp: m.tmp } : {}),
+                  ...(m.fromTerm && m.bay ? { bay: m.bay, row: m.row || '', tier: m.tier || '' } : {}) } : {};   // 5.43-01: 터미널이 내린 MFN 은 터미널 양하 계획 자리
   return { cn, ...mb, ...(t.fe ? { fe: t.fe } : {}), ...(t.op ? { op: t.op } : {}) };
+}
+
+//  ★ 5.43-01 — 베이 묶음 한 벌(홈 «베이별 진행» 카드 «1 (2) 3» · 맞바꿈 의심 판정이 같이 쓴다 — 5.02 workBays.bayGroupsOf 를 여기로 옮김, workBays 는 다시 내보내기만).
+//    40피트는 짝수 베이에 실리지만 양옆 홀수 두 자리를 함께 덮는다(REF_베이페어링.md §1) — 카고플랜 표기(«홀 (짝)홀» 트리오 · «(짝)홀» 페어)와 같은 묶음으로 센다.
+//    cells = [{bay, n, done}] (자리 없음 = bay<0 은 묶지 않고 따로) → [{ label, members, n, done, key }] 번호 순서.
+export function bayGroupsOf(cells) {
+  const real = (cells || []).filter((c) => c && c.bay >= 0).slice().sort((a, b) => a.bay - b.bay);
+  const by = new Map(real.map((c) => [c.bay, c]));
+  const used = new Set(), out = [];
+  const two = (n) => String(n).padStart(2, '0');
+  for (const c of real) {
+    if (used.has(c.bay)) continue;
+    const g = [c]; used.add(c.bay);
+    const x = c.bay;
+    if (x % 2 === 1) {
+      if (by.has(x + 1) && !used.has(x + 1)) {
+        g.push(by.get(x + 1)); used.add(x + 1);
+        if (by.has(x + 2) && !used.has(x + 2)) { g.push(by.get(x + 2)); used.add(x + 2); }
+      } else if (x % 4 === 1 && !by.has(x + 1) && by.has(x + 2) && !used.has(x + 2)) {
+        //  표준 번호(40피트 = 4k+2 짝수 베이)에서 그 짝수에 이 항차 컨이 없어도 앞뒤 홀수(4k+1 · 4k+3)는 한 짝이다 — 트윈이 갈라지지 않게(감사 5.02)
+        g.push(by.get(x + 2)); used.add(x + 2);
+      }
+    } else if (by.has(x + 1) && !used.has(x + 1)) { g.push(by.get(x + 1)); used.add(x + 1); }
+    out.push({
+      key: g[0].bay, members: g,
+      label: g.map((m) => (m.bay % 2 === 1 ? two(m.bay) : `(${two(m.bay)})`)).join(' '),
+      n: g.reduce((s, m) => s + m.n, 0), done: g.reduce((s, m) => s + m.done, 0),
+    });
+  }
+  return out;
+}
+//  5.43-01 — 유닛의 계획 베이 번호(홈 «베이별 진행» 칸과 맞바꿈 의심 판정이 같은 규칙) — 계획 EDI 의 bay, 없으면 기록(records)의 bay, 그것도 없으면 fb(터미널이 내린 MFN 의 터미널 양하 계획 자리). 모르면 -1.
+//    반환 (cn) => 베이 번호. sec = voyage.discharge 또는 voyage.loading. fb = Map(cn → {bay}) 또는 null.
+export function planBayIndexOf(sec, fb) {
+  const edi = (sec && sec.ediContainers) || {}, rec = (sec && sec.records) || {};
+  const byCn = {};
+  for (const [k, c] of Object.entries(edi)) if (c) byCn[c.cn || k] = c;
+  return (cn) => {
+    const c = byCn[cn], r = rec[cn], f = fb && fb.get ? fb.get(cn) : null;
+    const b = parseInt((c && c.bay) || (r && r.bay) || (f && f.bay) || '', 10);
+    return Number.isFinite(b) ? b : -1;
+  };
+}
+export const MGN_SWAP_LABEL = 'MGN 후보 — 목록엔 있으나 화물 없음';
+//  상세 카드·자료 점검 상자·수석 상황판이 같은 글을 쓴다. p = mfnSwapSuspectsOf 의 pairs 한 줄.
+export const mgnSwapText = (p) => `${MGN_SWAP_LABEL} · 맞바꿈 의심 ${p.mfn}`;
+export const mfnSwapText = (p) => `맞바꿈 의심 — 이 컨이 내려오고 같은 베이의 ${p.mgn} 이(가) 안 내려옴(${MGN_SWAP_LABEL})`;
+//  남은 목록 컨이 지금 있을 자리(MFN 의 입항 원래 자리) 한 토막 — 없으면 빈 글
+export const mgnNowPosText = (p) => (p && p.mfnOrigPos ? `지금 ${p.mfnOrigPos} 에 남아 있을 것(${p.mfn} 의 입항 원래 자리)` : '');
+export const SWAP_IDLE_MIN = 15;   // 그 베이 묶음의 마지막 완료 뒤 근무표의 일하는 분(쉬는 시간 뺌 — 02d)이 이만큼 지나면 «작업이 멈춰 있다»(workBays.WORK_NOW_MIN 과 같은 값)
+//  ★ 5.43-01 — **맞바꿈 의심(MFN ↔ MGN 후보) 판정 한 벌.** 검수사 2026-12-07 02:08 «1 34/35 -1 +1 35/35 아닌가요? 다른게 한개더 내려오고 내려올게 안내려오고» ·
+//    02:14 «계획된 자리에 있던 컨과 다른 목적항 자리에 있는 컨이 서로 바뀌어 있는것으로 보입니다» · 02:21 «MFN 1 MGN 1이 맞을것 같습니다» ·
+//    02:27 «1개또는 여러개가 남았는데 작업을 안하고 있을때는 베이별 양하갯수를 파악하고 바뀐것을 확인해야 할듯 합니다. 양하 총갯수는 맞는데 양하가 안된컨이 있을때».
+//    베이 묶음(bayGroupsOf «1 (2) 3») 마다 «내린 수(터미널이 내린 MFN 포함)» 와 «계획 수(목록 유닛)» 를 맞댄다 — 남은 컨이 모두 목록 컨이고 그 수가 그 묶음 MFN 수 이하
+//    (= 내린 수가 계획 수에 닿음)이고, 그 묶음 작업이 멈춰 있으면(마지막 완료가 SWAP_IDLE_MIN 분 넘게 전 · 내린 컨에 시각이 없는 것이 있으면 판정하지 않음) 남은 목록 컨이 «MGN 후보 — 목록엔 있으나 화물 없음 · 맞바꿈 의심 <MFN>» 이다.
+//    한 대든 여러 대든 같은 규칙. 짝은 MFN 의 터미널 양하 계획 자리 = 목록 컨 계획 자리가 먼저, 그다음 같은 베이, 같은 길이(iso 첫 글자), 입항 원래 자리(양하 EDI 원문 LOC+147 — mfnTermItemsOf orig)와 같은 단, 가까운 줄 순(02b).
+//    MFN 의 묶음 = 터미널 양하 계획 자리(catosPlan.dis), 없으면 입항 원래 자리. 세관 목록이 없는 배(basis 'list'·'edi')는 빈 답. 판정은 대수를 바꾸지 않는다(MGN 은 후보).
+//    화면(홈 카드·상세 카드·자료 점검·수석 상황판·베이 그림 swapSuspectRowsOf)은 이 결과만 쓴다. nowMs — 지금 시각(연막검사가 고정한다).
+//    반환 { pairs:[{mfn, mgn, bay, label, members, mfnPos, mfnOrigPos, mfnOrig, mgnPos}], byMgn, byMfn, mfnPos: Map(cn → 자리), U }
+export function mfnSwapSuspectsOf(voyage, U0, nowMs = Date.now()) {
+  const empty = { pairs: [], byMgn: new Map(), byMfn: new Map(), mfnPos: new Map(), U: U0 || null };
+  const sec = voyage && voyage.discharge;
+  if (!sec) return empty;
+  let U = U0;
+  if (!U) { try { U = ptkDischargeUnitsOf(voyage); } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 양하 유닛 계산 실패 — 판정 없이 둡니다:', e); return empty; } }
+  empty.U = U;
+  if (!U || U.basis !== 'customs' || !U.mfn || !U.mfn.size) return empty;
+  const comp = sec.completed || {}, tw = sec.termWork || {}, edi = sec.ediContainers || {}, recs = sec.records || {};
+  //  02d — 완료·실적 키는 다듬은 번호로 찾는다(« mrku…» 꼴 키도 같은 컨)
+  const compN = new Map(), twN = new Map();
+  for (const [k, w] of Object.entries(comp)) if (w) compN.set(unitCnNorm(k), w);
+  for (const [k, t] of Object.entries(tw)) if (t) twN.set(unitCnNorm(k), t);
+  const cGet = (cn) => comp[cn] || compN.get(unitCnNorm(cn)), tGet = (cn) => tw[cn] || twN.get(unitCnNorm(cn));
+  const done = (cn) => { const w = cGet(cn); return !!(w && !(typeof w === 'object' && w.flag === 'missing')) || !!tGet(cn); };
+  const atOf = (cn) => { const w = cGet(cn), t = tGet(cn); return Math.max(Number(w && typeof w === 'object' && w.at) || 0, Number(t && typeof t === 'object' && t.at) || 0); };
+  //  02d — 본선 잔류 지시(keepOnboard)·선사 취소 요청(cancelReq) 대상 목록 컨은 안 내리는 것이 맞다 — MGN 후보로 짝짓지 않고 남은 수에서도 뺀다
+  let _keep = {}; try { _keep = keepOnboardOf(voyage) || {}; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 본선 잔류 지시 읽기 실패 — 지시 없이 판정합니다:', e); }
+  const _canc = cancelReqSetOf(((voyage.info || {}).amend || {}).cancelReq);
+  const expectedStay = (cn) => !!(_keep[cn] || _canc.has(unitCnNorm(cn)));
+  //  02d — 멈춘 분은 근무표(workShift.WORK_SHIFTS 한 벌)의 일하는 창만 센다 — 중식·야식·티타임에는 늘지 않는다(휴게 없는 배는 벽시계 분)
+  const _info = voyage.info || {};
+  const _pier = voyagePierOf(_info), _noRest = _isNoRestShip(_info);
+  const idleMin = (a, b) => _workMinutesBetween(a, b, _pier, { noRest: _noRest });
+  const mfnPos = new Map(), item = (cn) => (U.mfnItems && U.mfnItems.get(cn)) || {};
+  for (const cn of U.mfn) { const it = item(cn); if (it.fromTerm && it.bay) mfnPos.set(cn, { bay: it.bay, row: it.row || '', tier: it.tier || '', pos: it.pos || '' }); }
+  empty.mfnPos = mfnPos;
+  if (!mfnPos.size) return empty;
+  const bayOf = planBayIndexOf(sec, mfnPos);
+  const cells = new Map();
+  for (const cn of U.set) { const b = bayOf(cn); if (b < 0) continue; const e = cells.get(b) || { bay: b, n: 0, done: 0, cns: [] }; e.n += 1; e.cns.push(cn); if (done(cn)) e.done += 1; cells.set(b, e); }
+  const groups = bayGroupsOf([...cells.values()]);
+  const ediBy = {}; for (const [k, c] of Object.entries(edi)) if (c) ediBy[c.cn || k] = c;
+  const isoOf = (cn) => String(item(cn).iso || (ediBy[cn] && (ediBy[cn].iso || ediBy[cn].iso_edi)) || (recs[cn] && recs[cn].iso) || '').trim();
+  const planOf = (cn) => { const c = ediBy[cn] || recs[cn]; return c && c.bay ? { bay: String(c.bay), row: String(c.row || ''), tier: String(c.tier || ''), pos: fmtPos(c) } : null; };
+  //  02b — 짝 점수. ① MFN 의 터미널 양하 계획 자리 = 목록 컨의 계획 자리(터미널이 그 목록 컨 자리에서 내렸다고 적은 MFN)가 가장 먼저
+  //    ② 같은 베이(MFN 의 터미널 계획 베이, 없으면 입항 베이 = 목록 컨 계획 베이) ③ 같은 길이(iso 첫 글자) ④ 입항 원래 자리와 같은 단 ⑤ 가까운 줄.
+  //    트윈(이웃 홀수 베이 37·39 의 20피트 두 대) 엇갈림에서 ①·② 가 없으면 길이·단이 같아 틀린 짝이 나왔다.
+  const nb = (x) => parseInt(String(x == null ? '' : x), 10);
+  const score = (m, g) => {
+    const a = isoOf(m), b = isoOf(g), it = item(m), o = it.orig, pl = planOf(g), tp = it.posSrc === 'term' ? mfnPos.get(m) : null;
+    let s = 0;
+    if (tp && pl && nb(tp.bay) === nb(pl.bay) && tp.row === pl.row && tp.tier === pl.tier) s += 10000;
+    const mb = tp ? nb(tp.bay) : (o ? nb(o.bay) : NaN);
+    if (pl && Number.isFinite(mb) && mb === nb(pl.bay)) s += 1000;
+    if (a && b && a[0] === b[0]) s += 100;
+    if (o && pl && o.tier === pl.tier) s += 10;
+    if (o && pl) s -= Math.abs((parseInt(o.row, 10) || 0) - (parseInt(pl.row, 10) || 0)) / 100;
+    return s;
+  };
+  //  02d — 짝 근거. ① 터미널 계획 자리 = 목록 컨 계획 자리, 또는 ② 이 MFN 이 «자리가 어긋난» 컨(입항 원래 자리 ≠ 터미널 계획 자리 · 또는 입항 때 평택이 아닌 도착항)이고
+  //    그 자리(터미널 계획 또는 입항 원래 자리)가 목록 컨과 같은 베이 묶음. 둘 다 없으면 목록에서 빠졌을 뿐인 MFN 이라 맞바꿈 근거가 아니다.
+  const evidence = (m, g, members) => {
+    const it = item(m), o = it.orig, pl = planOf(g), tp = it.posSrc === 'term' ? mfnPos.get(m) : null;
+    if (tp && pl && nb(tp.bay) === nb(pl.bay) && tp.row === pl.row && tp.tier === pl.tier) return true;
+    const off = !!((o && tp && o.pos !== tp.pos) || (it.dest && !isPyeongtaekPort(it.dest)));
+    const inG = (x) => !!x && members.includes(nb(x.bay));
+    return off && (inG(tp) || inG(o));
+  };
+  const pairs = [];
+  for (const g of groups) {
+    const cns = g.members.flatMap((m) => cells.get(m.bay).cns);
+    const mf = cns.filter((cn) => mfnPos.has(cn) && done(cn)).sort();
+    if (!mf.length) continue;
+    const rest = cns.filter((cn) => !U.mfn.has(cn) && !done(cn) && !expectedStay(cn)).sort();
+    if (!rest.length || rest.length > mf.length || !rest.every((cn) => U.listSet.has(cn))) continue;   // 내린 수(MFN 포함) < 계획 수 — 아직 작업 중
+    //  02b — 멈춤은 시각으로만 안다. 그 묶음의 내린 컨 가운데 시각(at)이 없는 것이 하나라도 있으면 멈췄는지 모른다 — 판정하지 않는다(보수적으로).
+    const ats = cns.filter(done).map(atOf);
+    if (!ats.length || ats.some((t) => !(t > 0))) continue;
+    const lastAt = Math.max(...ats);
+    if (!(nowMs > lastAt) || idleMin(lastAt, nowMs) < SWAP_IDLE_MIN) continue;   // 그 베이를 아직 일하는 중(쉬는 시간은 세지 않는다)
+    //  짝은 묶음 전체에서 점수 높은 것부터(남은 컨 순서에 따라 앞 컨이 남의 짝을 가져가지 않게)
+    const cand = [];
+    const _mem = g.members.map((x) => x.bay);
+    for (const cn of rest) for (const m of mf) if (evidence(m, cn, _mem)) cand.push([score(m, cn), cn, m]);
+    cand.sort((x, y) => (y[0] - x[0]) || x[1].localeCompare(y[1]) || x[2].localeCompare(y[2]));
+    const usedG = new Set(), usedM = new Set();
+    for (const [, cn, m] of cand) {
+      if (usedG.has(cn) || usedM.has(m)) continue;
+      usedG.add(cn); usedM.add(m);
+      const o = item(m).orig || null, pl = planOf(cn);
+      pairs.push({ mfn: m, mgn: cn, bay: g.key, label: g.label, members: g.members.map((x) => x.bay),
+                   mfnPos: (mfnPos.get(m) || {}).pos || '', mfnOrig: o, mfnOrigPos: o ? o.pos : '', mgnPos: pl ? pl.pos : '', mgnPlan: pl });
+    }
+  }
+  return { pairs, byMgn: new Map(pairs.map((p) => [p.mgn, p])), byMfn: new Map(pairs.map((p) => [p.mfn, p])), mfnPos, U };
+}
+//  ★ 5.43-01 덧붙임(검수사 2026-12-07 02:30 «현재 남은 베이 그림도 바껴야 합니다. 계획된 자리는 비우고 바뀐자리에 남은 컨에 MGN 별도 표기 … 원래 있던 자리도 비워 있지만 그자리에도 MFN표기»)
+//    양하 베이 그림의 컨 목록(배열 — 행마다 cn·bay·row·tier)에 맞바꿈 의심을 겹친다 — 2.89 맞교환(applySwapFix)과 같은 «자리 기록만 서로 바꿈», 저장은 하지 않는다(후보).
+//    남은 목록 컨(MGN 후보)은 MFN 의 입항 원래 자리로 옮겨 그리고 «MGN» 표식, MFN 컨은 그 목록 컨의 계획 자리에 그린다(완료 기록이 있어 양하된 칸으로 보인다) + «MFN» 표식.
+//    입항 원래 자리를 모르면 옮기지 않고 MGN 표식만 단다. 짝이 없으면 받은 배열을 그대로 돌려준다. S = mfnSwapSuspectsOf 결과.
+export function swapSuspectRowsOf(rows, S) {
+  if (!Array.isArray(rows) || !S || !S.pairs || !S.pairs.length) return rows;
+  const out = rows.slice();
+  const idx = new Map(); out.forEach((r, i) => { if (r && r.cn) idx.set(r.cn, i); });
+  for (const p of S.pairs) {
+    const ib = idx.get(p.mgn);
+    if (ib == null) continue;
+    const B = out[ib];
+    const plan = { bay: B.bay, row: B.row, tier: B.tier };
+    const o = p.mfnOrig;
+    if (!o) { out[ib] = { ...B, _swapMark: 'MGN', _swapWith: p.mfn }; continue; }
+    out[ib] = { ...B, bay: o.bay, row: o.row, tier: o.tier, _swapMark: 'MGN', _swapWith: p.mfn, _swapPlan: fmtPos(plan) };
+    const ia = idx.get(p.mfn);
+    const it = (S.U && S.U.mfnItems && S.U.mfnItems.get(p.mfn)) || {};
+    const A = ia != null ? out[ia] : { cn: p.mfn, l4: String(p.mfn).slice(-4), iso: it.iso || '', fe: it.fe || '', pol: it.pol || '', pod: 'KRPTK', op: it.op || '', _mfn: true, _src: 'swap' };
+    const A2 = { ...A, bay: plan.bay, row: plan.row, tier: plan.tier, _swapMark: 'MFN', _swapWith: p.mgn, _swapPlan: o.pos };
+    if (ia != null) out[ia] = A2; else { idx.set(p.mfn, out.length); out.push(A2); }
+  }
+  return out;
+}
+//  5.43-01 — 홈 «베이별 진행» 카드 한 장(묶음 g)의 고친 수. MFN(터미널이 내린 것)은 끝낸 수에 이미 들어 있다(자리 = 터미널 계획). MGN 후보는 전체·남은 수에서 뺀다.
+//    compMap 은 카드가 «끝냄» 으로 세는 완료 기록 — 카드가 끝냄으로 센 MGN 후보는 끝낸 수에서도 뺀다(누락 표식 기록). 반환 { n, done, mfn:[cn], mgn:[cn], pairs }.
+export function bayCardSwapOf(g, S, compMap, units) {
+  const bays = new Set(((g && g.members) || []).map((m) => m.bay));
+  const pairs = ((S && S.pairs) || []).filter((p) => bays.has(p.bay) || (p.members || []).some((b) => bays.has(b)));
+  const mgn = pairs.map((p) => p.mgn);
+  const mfn = [...new Set([...pairs.map((p) => p.mfn), ...[...((S && S.mfnPos) || new Map()).entries()].filter(([cn, p]) => bays.has(parseInt(p.bay, 10)) && (!units || units.has(cn))).map(([cn]) => cn)])];
+  const cm = compMap || {};
+  const n = (g ? g.n : 0) - mgn.length, done = (g ? g.done : 0) - mgn.filter((cn) => cm[cn]).length;
+  return { n, done, mfn, mgn, pairs };
 }
 //  4.20 — 미르 재료 행(양하·선적이 섞인 목록)에 평택 양하분 한 벌을 입힌다 — 콘앱 미르(cone.html mirAsk)·미르 _normalize(평택 표식이 없는 행)가 부른다.
 //    양하 행에 _ptk(유닛이면 true · 시프팅이면 false)·추가분·통과 표식을 찍고, 유닛인데 행이 없는 것(세관 목록에만 있는 컨 등)은 records 행(빈 칸 버림)으로 만들어 붙인다.

@@ -7,7 +7,7 @@ import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, formatWt, getEquipNumber, isUnknownIso, isReeferContainer, reeferTempExempt, applySpecialMarks, isISO403, isISO403PhotoTaken, isBookingSlot, bayParityError, slotAdjacencyError, podZoneMismatch, buildMovePath, describeMovePath, loadingNoPosAsk, degText } from '../utils.js';   // TallyOne 1.53: 지나온 자리 — 배가 떠난 뒤에도 봐야 한다.
 import { speakContainer, speakDone, speakDoneMany } from '../voice.js';
 import { xraySealerOf, xraySealCheckOf } from '../utils.js';   // 2.39: 봉인자 판정 공용 한 벌 · 4.88: X-RAY 실 점검 한 벌
-import { ptkDischargeUnitsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING } from '../utils.js';   // 4.58: MFN 상자·배지는 앱이 지금 계산한 U.mfn 으로
+import { ptkDischargeUnitsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING, mfnSwapSuspectsOf, mgnSwapText, mfnSwapText, mgnNowPosText } from '../utils.js';   // 4.58: MFN 상자·배지는 앱이 지금 계산한 U.mfn 으로
 import { canCompleteContainer } from '../utils.js';   // 3.2-01: 통과분 문지기 한 벌
 import { isoConflictOf, isoOtHeightConflict, pickConfirmLineOf } from '../utils.js';   // ★ 3.47: 규격 3자 대조 한 벌(작업카드·진단과 같은 답)
 import { podConflictOf } from '../utils.js';   // ★ 3.53: POD 가 자료마다 다를 때 — 판정 한 벌
@@ -18,7 +18,8 @@ import { loadingSlotOf } from '../utils.js';   // ★ 4.23-01 2차: 선적확인
 import { isChief } from '../staffList.js';
 import { isOwnerName } from '../adminGuard.js';   // 3.53: POD 확정은 수석·검수사만 — 화면 게이트(진짜 문지기는 firebase 안)
 import { completedByLabel, EXTRA_OF_LIST_LABEL, sealCheckOf, sealConflictOf, MFN_LABEL, MFN_RELOAD_LABEL, mfnChinaWarn, mfnDestKo, mfnIsChinaDest } from '../utils.js';
-import { openMfnList } from '../mfnList.js';   // 4.58: MFN 배지·상자의 «MFN 목록 출력»
+import { openMfnList } from '../mfnList.js';
+import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: MFN 배지·상자의 «MFN 목록 출력»
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 한 줄   // 4.49: sealCheckOf — 실오류·큰 실 판정 한 벌   // 4.20: 추가분 표식 글 · ★ 3.16: 완료자 표기 한 벌 — 업체 글자를 화면에 내지 않는다
 import { fbSetShiftManual, fbClearShiftManual } from '../firebase.js';   // 4.82: 수동 시프팅 표기 쓰기(문지기는 쓰기 함수 안)
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbUpdateRecordField, fbPickIso, fbClearPickIso, fbPickPod, fbClearPickPod, fbSetKeepOnboard, fbClearKeepOnboard, fbGetKeepOnboard, fbSetEmptySeal, fbReassignContainerPosition, fbSetActualPosition, fbClearActualPosition } from '../firebase.js';
@@ -90,6 +91,12 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
   const _mfnRaw = mode === 'discharge' && c && c.cn && mfnList && mfnList.items ? (_mfnItems ? (_mfnU.mfn.has(c.cn) ? mfnList.items[c.cn] : null) : (mfnList.items[c.cn] && (MFN_RELOAD_COUNTS || !mfnList.items[c.cn].reload) ? mfnList.items[c.cn] : null)) : null;   // 4.59-01: 재적재는 MFN 이 아니다
   const _mfnIt = _mfnRaw || (mode === 'discharge' && c && c._mfn && (!_mfnItems || _mfnU.mfn.has(c.cn)) ? { dest: c._mfnDest, reload: c._mfnReload, pol: c.pol, iso: c.iso, fe: c.fe } : null);
   const _mfnChina = !!(_mfnIt && mfnIsChinaDest(_mfnIt.dest));
+  //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌 · 위 양하 유닛을 그대로 넘긴다) — 이 컨이 MGN 후보면 상자, MFN 이면 짝 한 줄 · 터미널 계획 자리.
+  const _swMin = useMinuteNow();   // 02b: 분 시계 한 벌 — 15분 멈춤은 자료가 안 바뀌어도 다시 잰다
+  const _swap = useMemo(() => { try { return _mfnU && mfnVoyage ? mfnSwapSuspectsOf(mfnVoyage, _mfnU, _swMin * 60000 + 59999) : null; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 컨 상세 판정 실패 — 표기 없이 엽니다', e); return null; } }, [_mfnU, mfnVoyage, _swMin]);
+  const _mgnPair = _swap && c && c.cn ? _swap.byMgn.get(c.cn) || null : null;
+  const _mfnPair = _swap && c && c.cn ? _swap.byMfn.get(c.cn) || null : null;
+  const _mfnTermPos = _swap && c && c.cn && _swap.mfnPos.get(c.cn) ? _swap.mfnPos.get(c.cn).pos : '';
   const [editingEseal, setEditingEseal] = useState(false);
   // M4.9b-fix: 실오류 / 리씰 별도 입력 모드
   const [editingEsealWrong, setEditingEsealWrong] = useState(false);
@@ -735,7 +742,18 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
             <div className="font-bold text-amber-100/90">
               {[_mfnIt.pol ? `출발지 ${_mfnIt.pol}` : '', _mfnIt.dest ? `원래 도착항 ${mfnDestKo(_mfnIt.dest)}(${_mfnIt.dest})` : '', _mfnIt.iso ? `규격 ${isoShown(_mfnIt.iso)}` : '', _mfnIt.fe ? (_mfnIt.fe === 'E' ? '엠티' : '풀') : ''].filter(Boolean).join(' · ')}
             </div>
+            {_mfnTermPos && <div className="font-bold text-amber-100/90" data-mfn-termpos={_mfnTermPos}>선내위치(터미널 양하 계획) {_mfnTermPos}</div>}
+            {_mfnPair && <div className="bg-rose-950/50 border border-rose-600/60 rounded px-2 py-1 text-rose-200" data-mfn-swap={_mfnPair.mgn}>{mfnSwapText(_mfnPair)} · 내린 자리(그 컨 계획) {_mfnPair.mgnPos}{_mfnPair.mfnOrigPos ? ` · 입항 원래 자리 ${_mfnPair.mfnOrigPos}` : ''}</div>}
             <button type="button" onClick={() => openMfnList(mfnList, voyageKey, voyageInfo, inspector, mfnVoyage)} className="px-2 py-1 rounded border border-amber-600/60 text-amber-100 active:bg-ink-700" data-mfn-print="1">MFN 목록 출력 (엑셀 · PDF)</button>
+          </div>
+        )}
+
+        {/* ★ 5.43-01 (검수사 2026-12-07 02:21 «MFN 1 MGN 1이 맞을것 같습니다»): 같은 베이에서 터미널이 내린 MFN 과 맞바뀐 것으로 보이는 목록 컨 — 판정은 utils.mfnSwapSuspectsOf 한 벌, 대수는 바꾸지 않는다(후보) */}
+        {_mgnPair && (
+          <div className="mx-4 my-2 bg-sky-950/40 border border-sky-600/60 rounded-pill px-3 py-2 text-xxs font-black text-sky-200 space-y-1" data-mgn-box={_mgnPair.mfn}>
+            <div>⚠ {mgnSwapText(_mgnPair)}</div>
+            <div className="font-bold text-sky-100/90">같은 베이 {_mgnPair.label} · 계획 자리 {_mgnPair.mgnPos || '—'} · {_mgnPair.mfn} 은(는) 터미널이 내림</div>
+            {_mgnPair.mfnOrigPos && <div className="font-bold text-sky-100/90" data-mgn-nowpos={_mgnPair.mfnOrigPos}>{mgnNowPosText(_mgnPair)}</div>}
           </div>
         )}
 

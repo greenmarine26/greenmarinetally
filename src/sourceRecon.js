@@ -15,7 +15,7 @@
 //    · 세관 검수 결과 코드(data/customsCodes.js 한 벌) 후보 — g3 «MFN» · g1 중 완료·실적 없는 컨 «MGN» · EDI 번호 대기 자리 «CNN». 후보일 뿐 확정 아님.
 //  앱 대수(app)는 4.20 평택 양하분 한 벌(utils.ptkDischargeUnitsOf)의 set — 홈 카드·마감텔리와 같은 수다. 선적은 진행 숫자 한 벌(progressOf)의 평택분.
 //  터미널 수량은 번호를 모른다 — 차이를 묶음(·참고)으로 설명 못 하는 만큼은 «번호 없음» 으로 센다(후보일 뿐 확정 아님).
-import { isValidCn, isPyeongtaekPort, isListOriginRecord, isOppositeDirRecord, isShiftOffPtk, isVirtualCn, ptkDischargeUnitsOf, mfnReloadItemsOf, MFN_RELOAD_PENDING, shiftCnSetOf, voyageKeyOf, progressOf, qcRowsOf, keepOnboardOf, keepConfirmedOf, fmtShiftPos, mfnIsChinaDest, mfnChinaWarn, mfnDestKo, MFN_RELOAD_LABEL, isBulkCargoUnit } from './utils.js';
+import { mfnSwapSuspectsOf, isValidCn, isPyeongtaekPort, isListOriginRecord, isOppositeDirRecord, isShiftOffPtk, isVirtualCn, ptkDischargeUnitsOf, mfnReloadItemsOf, MFN_RELOAD_PENDING, shiftCnSetOf, voyageKeyOf, progressOf, qcRowsOf, keepOnboardOf, keepConfirmedOf, fmtShiftPos, mfnIsChinaDest, mfnChinaWarn, mfnDestKo, MFN_RELOAD_LABEL, isBulkCargoUnit } from './utils.js';
 import { shipOpMapper } from './data/tallyFormats.js';
 import { frBundlesOf, bundleExplainOf, bundleDocNote, bundleDocExpect, bundleDocSrc } from './tallyReport.js';   // 4.54: 빈 FR 묶음 — 터미널은 한 묶음을 1대로 센다(마감텔리 묶음 판정 한 벌)
 
@@ -248,10 +248,14 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
       const m = mfnU.mfnItems.get(cn) || {};
       const china = mfnIsChinaDest(m.dest);
       const tag = [china ? mfnChinaWarn(m.dest) : (m.dest ? `원래 도착항 ${mfnDestKo(m.dest)}` : ''), m.reload ? MFN_RELOAD_PENDING : ''].filter(Boolean).join(' · ');
-      return { cn, iso: m.iso || '', fe: m.fe || '', op: m.op || '', pol: m.pol || '', pod: m.dest || m.pod || '', bay: '', row: '', tier: '', tag, china, reload: !!m.reload,
+      return { cn, iso: m.iso || '', fe: m.fe || '', op: m.op || '', pol: m.pol || '', pod: m.dest || m.pod || '', bay: (m.fromTerm && m.bay) || '', row: (m.fromTerm && m.row) || '', tier: (m.fromTerm && m.tier) || '', tag, china, reload: !!m.reload,   // 5.43-01: 터미널이 내린 MFN 은 터미널 양하 계획 자리
                edi: 'none', customs: false, carrier: false, done: doneSet.has(cn), term: termSet.has(cn), pattern: '', inApp: true };
     });
     mfn = { n: items.length, china: items.filter((x) => x.china).length, ptk: items.filter((x) => !x.china).length, reload: items.filter((x) => x.reload).length, reloadOut: Object.keys(mfnReloadItemsOf(voyage)).length, extraN: mfnU.extra ? mfnU.extra.size : 0, listN: app - items.length - (mfnU.extra ? mfnU.extra.size : 0), items };   // 4.59-01: 리스트 수에 EDI 전용 추가분을 섞지 않는다(app = 리스트 + 추가분 + MFN)
   }
-  return { mode: mk, sources, carrierPartial, mfn, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
+  //  ★ 5.43-01 — 맞바꿈 의심(MFN ↔ MGN 후보 — utils.mfnSwapSuspectsOf 한 벌, 위 양하 유닛 그대로). 자료 점검 상자가 «MGN 후보 — 목록엔 있으나 화물 없음 · 맞바꿈 의심 <MFN>» 으로 보인다. 어긋남 수(total)는 바꾸지 않는다.
+  let swap = [];
+  //  02d: 화면이 분 시계 시각(opts.nowMs)을 넘긴다 — 없으면 지금
+  if (dis && mfnU) { try { swap = mfnSwapSuspectsOf(voyage, mfnU, opts.nowMs || Date.now()).pairs; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 자료별 대조 판정 실패 — 표기 없이 둡니다:', e); swap = []; } }
+  return { mode: mk, sources, carrierPartial, mfn, swap, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
 }

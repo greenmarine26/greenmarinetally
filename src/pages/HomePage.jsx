@@ -6,7 +6,7 @@ import { fbSubscribeShipPolicies, policyComboLabel, DEFAULT_SHIP_POLICIES, match
 import { db as _fbdb } from '../firebase.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
-import { mfnNote, mfnInPtkOf, berthAltOf } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
+import { mfnNote, mfnInPtkOf, berthAltOf, mfnSwapSuspectsOf, bayCardSwapOf, planBayIndexOf, mgnSwapText } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
 import { forecastLegendOf } from '../utils.js';   // 5.12: 자료 오기 전 «예상 N대»(예보 카드 별첨과 같은 수)
 import { voyCore, forecastMatchOf } from '../utils.js';   // 4.87-10: 항차 핵심번호 비교 한 벌(지역 _voyCore 대체)
@@ -818,7 +818,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
       onSelect={() => { if (wide) setSelKey(v.key); else setSheetKey(v.key); }} />
   );
   const detailOf = (v, showOpen) => (
-    <ShipDetail key={v.key} voyage={v} inspector={inspector} pilotForecast={pilotForecast} showOpen={showOpen}
+    <ShipDetail key={v.key} voyage={v} inspector={inspector} pilotForecast={pilotForecast} showOpen={showOpen} nowMin={Math.floor(hbNow / 60000)}
       activeInspectors={activeInspectors[v.key] || []}
       standbyNames={standbyNamesOf(inspectors, v.key, (activeInspectors[v.key] || []).map((a) => a.name), (n) => isVisibleStaff(n, isOwnerName(inspector)))}
       onOpen={(m) => onOpenVoyage(v.key, m)}
@@ -1768,15 +1768,13 @@ export function ShipOpenButtons({ voyage, onOpen }) {
 
 //  4.25 베이별 진행 — 상세 칸의 «완료/전체» 와 같은 유닛 한 벌(computeStats.units = progressOf 의 분모 집합)을 계획 베이(EDI bay → 리스트 bay)로 나눈다.
 //    자리를 모르는 유닛(리스트만 온 컨 등)은 «자리 없음» 한 칸 — 칸들의 합 = 상세 대수. 그림이 아니라 숫자 칸이다(그림은 항차 화면 베이 탭).
-function bayProgressOf(section, units) {
-  const edi = section?.ediContainers || {}, rec = section?.records || {}, comp = section?.completed || {};
-  const byCn = {};
-  for (const [k, c] of Object.entries(edi)) if (c) byCn[c.cn || k] = c;
+//    5.43-01: 베이 읽기는 utils.planBayIndexOf 한 벌(맞바꿈 의심 판정과 같은 규칙) — fb 는 터미널이 내린 MFN 의 터미널 양하 계획 자리(mfnSwapSuspectsOf.mfnPos).
+function bayProgressOf(section, units, fb = null) {
+  const comp = section?.completed || {};
+  const bayOf = planBayIndexOf(section, fb);
   const out = new Map();
   for (const cn of units || []) {
-    const c = byCn[cn], r = rec[cn];
-    const b = parseInt((c && c.bay) || (r && r.bay) || '', 10);
-    const key = Number.isFinite(b) ? b : -1;
+    const key = bayOf(cn);
     const e = out.get(key) || { bay: key, n: 0, done: 0 };
     e.n += 1;
     if (comp[cn]) e.done += 1;
@@ -1787,7 +1785,7 @@ function bayProgressOf(section, units) {
 
 // ── ★ 4.25 고른 배 상세 — 종전 카드 한 장의 내용 전부(배지·항로·예보·대수 내역·상태·완료·지금 처리·삭제)를 한 판에 편다 + 베이별 진행 · 자료 대수 · 실 정책 한 줄. ──
 //   컴은 오른쪽 칸, 폰은 전체화면 시트 안. 처리기(onOpen·onDelete·onComplete·onUndoComplete·지금 처리)는 종전 카드에 넘기던 그대로다.
-export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], onOpen, onDelete, onComplete, inspectorDone, modeDone, onUndoComplete, pilotForecast = {}, inspector = '', laneRow = null, zapSt = null, policy = null, onEditPolicy = null, showOpen = true }) {
+export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyNames = [], onOpen, onDelete, onComplete, inspectorDone, modeDone, onUndoComplete, pilotForecast = {}, inspector = '', laneRow = null, zapSt = null, policy = null, onEditPolicy = null, showOpen = true }) {
   // 2.19: 카드 하단 액션 버튼 **한 규격**. 높이 한 칸 · 한 줄 고정 · 폰 균등.
   //   ⚠ 여기에 색만 이어 붙인다. 높이·패딩·글자 크기를 개별 버튼에서 다시 주지 않는다.
   //   4.25 2차(모의 확인 ①): 폰에서 단추가 줄지 않는다(flex 1 0 auto — 글자 너비 밑으로 안 줄고 남는 폭만 나눠 갖는다). 한 줄에 안 들어가면 다음 줄로 내려간다.
@@ -1797,6 +1795,9 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
   const { zap, setZap, zapMsg, setZapMsg } = zapSt || { zap: '', zapMsg: '', setZap: () => {}, setZapMsg: () => {} };
   const sv = shipViewOf(voyage, pilotForecast);
   const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge } = sv;
+  //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌) 한 번 — 양하 총계 옆 «· MGN 후보 N»(02d)과 «베이별 진행» 카드가 같이 쓴다. 시각은 홈 30초 시계(hbNow)를 분으로 자른 nowMin.
+  let _swAll = null;
+  if (dis) { try { _swAll = mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()); } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 홈 판정 실패 — 종전 칸으로 그립니다:', e); _swAll = null; } }
   const TAG = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border-2 text-xs font-bold whitespace-nowrap';
   //  베이별 진행 — 지금 하는 쪽이 먼저(양하가 다 끝났고 선적이 있으면 선적). 둘 다 있으면 [양하][선적] 으로 바꿔 본다.
   const bayModes = ['discharge', 'loading'].filter((m) => (m === 'discharge' ? dis : loa) && !sideCancelled(voyage.info, m) && (m === 'discharge' ? disStats : loaStats).total > 0);
@@ -2046,7 +2047,7 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
         {/*  ★ 2.67-01 (검수사): 캔슬이면 숫자를 지우고 캔슬 한 줄만 — 누르기 **전에** 알아야 한다. */}
         {dis && (sideCancelled(voyage.info, 'discharge')
           ? <div className={`home-big is-dis ${_loaFirst ? 'order-2' : ''}`} data-side-box="discharge" data-cancelled="1"><CancelledSide label="양하"/></div>
-          : <SideBox order2={_loaFirst} label="양하" mode="discharge" fc={forecastLegendOf(voyage, 'discharge')} stats={disStats} rem={remD} term={_tpDis} termOver={!!(_tp && _tp.overPlan)} lastAt={_lastDoneAt(dis)} onOpen={onOpen}/>)}
+          : <SideBox order2={_loaFirst} mgnN={_swAll ? _swAll.pairs.length : 0} label="양하" mode="discharge" fc={forecastLegendOf(voyage, 'discharge')} stats={disStats} rem={remD} term={_tpDis} termOver={!!(_tp && _tp.overPlan)} lastAt={_lastDoneAt(dis)} onOpen={onOpen}/>)}
         {loa && (sideCancelled(voyage.info, 'loading')
           ? <div className="home-big is-lod" data-side-box="loading" data-cancelled="1"><CancelledSide label="선적"/></div>
 
@@ -2091,7 +2092,10 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
       {/* 4.25 베이별 진행 — 위 큰 숫자와 같은 유닛(computeStats.units)을 계획 베이로 나눈 칸. 칸 합 = 위 대수. */}
       {bayMode && (() => {
         const st = bayMode === 'discharge' ? disStats : loaStats;
-        const cells = bayProgressOf(bayMode === 'discharge' ? dis : loa, st.units);
+        //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌) — 터미널이 내린 MFN 은 터미널 계획 자리의 베이 카드 «끝냄»에, MGN 후보는 그 카드 전체·남은 수에서 뺀다(검수사 2026-12-07 02:08 «1 34/35 -1 +1 35/35»).
+        let _sw = null;
+        if (bayMode === 'discharge') _sw = _swAll;   // 02d: 위에서 한 번 판정한 것을 쓴다
+        const cells = bayProgressOf(bayMode === 'discharge' ? dis : loa, st.units, _sw ? _sw.mfnPos : null);
         const lod = bayMode === 'loading';
         return (
           <div className="space-y-1.5" data-ship-bays={bayMode}>
@@ -2114,9 +2118,11 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
               //    베이를 «1 (2) 3» 묶음(카고플랜 표기 · bayGroupsOf)으로 세고, 남은 묶음만 큰 카드로 번호 순서대로 펴고, 끝난 묶음은 ✓ 칩으로 접는다.
               //    묶음 안 베이는 작은 글로 그대로 보인다(data-bay-cell — 칸 합 = 위 대수, 칸을 줄이지 않는다). 지금 일하는 호기는 홀드/데크와 함께(workBaysOf = 수석 작업 보드와 같은 답).
               const wk = workBaysOf(voyage, bayMode);
-              const groups = bayGroupsOf(cells), noPos = cells.filter((c) => c.bay < 0);
-              const tsMap = twinSingleOf(bayMode === 'discharge' ? dis : loa, st.units, groups);
-              const open = groups.filter((g) => g.done < g.n), fin = groups.filter((g) => g.done >= g.n);
+              const _swComp = (bayMode === 'discharge' ? dis : loa)?.completed || {};
+              const groups = bayGroupsOf(cells).map((g) => { if (!_sw) return g; const w = bayCardSwapOf(g, _sw, _swComp, st.units); return (w.mfn.length || w.mgn.length) ? { ...g, n: w.n, done: w.done, sw: w } : g; }), noPos = cells.filter((c) => c.bay < 0);
+              const _mgnAll = new Set(groups.flatMap((g) => (g.sw ? g.sw.mgn : [])));
+              const tsMap = twinSingleOf(bayMode === 'discharge' ? dis : loa, _mgnAll.size ? [...(st.units || [])].filter((cn) => !_mgnAll.has(cn)) : st.units, groups);
+              const open = groups.filter((g) => g.done < g.n || (g.sw && g.sw.mgn.length)), fin = groups.filter((g) => !(g.done < g.n || (g.sw && g.sw.mgn.length)));
               const nm = (c) => (c.bay >= 0 ? `B${_two(c.bay)}` : '자리 없음');
               const TR = ({ t }) => (t ? <span className={`shrink-0 rounded px-1 text-xs leading-[17px] font-black border border-current ${t === '데크' ? 'text-sky-300' : 'text-purple-300'}`}>{t}</span> : null);
               const nosOf = (l) => `${l.map((x) => x.no).join('·')}호기`;
@@ -2152,6 +2158,14 @@ export function ShipDetail({ voyage, activeInspectors = [], standbyNames = [], o
                             <div className="mono leading-none mt-1 text-amber-300"><b className="text-2xl">{rem}</b><span className="text-xs text-dim-300 ml-1">대 남음</span></div>
                             {(() => { const ps = twinSingleParts(tsMap.get(g.key)); return ps.length ? <div className="mt-1 flex flex-wrap gap-x-1.5 text-xs font-bold text-dim-100" data-bay-twin={ps.join(' · ')} title="트윈 = 앞뒤 홀수 베이 같은 줄·단에 둘 다 남은 쌍(쌍 수) · 싱글 앞 = 번호 작은 쪽(선수) · 뒤 = 큰 쪽(선미)">{ps.map((x) => <span key={x} className="whitespace-nowrap">{x}</span>)}</div> : null; })()}
                             <div className="xp-bar xp-sm mt-1.5"><div className={`xp-fill mo-grow ${lod ? 'xp-lod' : 'xp-dis'}`} style={{ width: `${p}%` }}/></div>
+                            {g.sw && (g.sw.mfn.length > 0 || g.sw.mgn.length > 0) && (
+                              <div className="mt-1 flex flex-wrap gap-1 text-2xs font-bold leading-tight" data-bay-swap={g.sw.pairs.length ? 'pair' : 'mfn'} data-bay-mfn={g.sw.mfn.join(',')} data-bay-mgn={g.sw.mgn.join(',')}
+                                title={g.sw.pairs.map((p) => mgnSwapText(p) + ` (${p.mgn} ${p.mgnPos || ''} · ${p.mfn} ${p.mfnPos || ''})`).join(' / ') || 'MFN — 화물은 있으나 양하 리스트(적하목록)에 없음 · 끝낸 수에 들어 있음'}>
+                                {g.sw.mfn.length > 0 && <span className="rounded px-1 border border-amber-400/70 text-amber-200">MFN +{g.sw.mfn.length}</span>}
+                                {g.sw.mgn.length > 0 && <span className="rounded px-1 border border-sky-400/70 text-sky-200">MGN 후보 −{g.sw.mgn.length}</span>}
+                                {g.sw.pairs.length > 0 && <span className="text-rose-300">맞바꿈 의심</span>}
+                              </div>
+                            )}
                             {g.members.length > 1 && <div className="flex flex-wrap gap-x-2 text-xs mt-1">{g.members.map((m) => <Mem key={m.bay} c={m}/>)}</div>}
                             <div className="flex items-center gap-1.5 mt-1 min-h-[20px] text-xs font-bold whitespace-nowrap overflow-hidden" data-bay-crane={l.length ? l[0].no : ''}>
                               {l.length > 0 && <><span className="mo-dot text-emerald-300"/><span className="text-emerald-300">{nosOf(l)}</span><TR t={l[0].tier}/><span className="text-dim-300 font-medium">{Math.min(...l.map((x) => x.ago))}분</span></>}
@@ -2372,7 +2386,7 @@ function CancelledSide({ label }) {
 //   큰 숫자 + 막대 = 완료/전체(평택분 · computeStats 한 벌 — 목록 줄·수석 상황판 보드와 같은 값)
 //   아래 작은 글 = 남음 · 본선 n/전체(터미널 호기 합계 · 참고) · 배정(터미널 배정목록 · 대조용 참고치) · 마지막 완료. 누르면 그 작업으로 들어간다.
 //  ★ 5.23-05: 시프팅 상태 말 — 확정이면 말 없이 대수만, 예정(미확정·예측 포함)이면 «예정», 어긋나면 «불일치»(검수사 2026-11-25 08:00 «확정이 결정되면 다른것처럼 기본 화면에 시프팅 갯수만» · «예정일때만 예정 표기»).
-function SideBox({ label, mode, stats, rem = null, term = null, termOver = false, lastAt = 0, onOpen, order2 = false, fc = null }) {
+function SideBox({ mgnN = 0, label, mode, stats, rem = null, term = null, termOver = false, lastAt = 0, onOpen, order2 = false, fc = null }) {
   const lod = mode === 'loading';
   const pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
   return (
@@ -2476,7 +2490,7 @@ function SideBox({ label, mode, stats, rem = null, term = null, termOver = false
         <CountUp value={stats.done} className="text-3xl font-black text-dim-100 leading-none"/>
         <span className="text-base font-bold text-dim-400">/ {stats.total}</span>
         <span className={`text-base font-black ${lod ? 'text-amber-300' : 'text-blue-300'}`}>{pct}%</span>
-        {!lod && stats.mfn > 0 && <span className="text-xs font-bold text-amber-300" data-mfn-note={stats.mfn}>{mfnNote(stats.mfn, stats.total, stats.mfnExtra)}</span>}{/* 4.58: 278 (리스트 234 + MFN 44) */}
+        {!lod && stats.mfn > 0 && <span className="text-xs font-bold text-amber-300" data-mfn-note={stats.mfn}>{mfnNote(stats.mfn, stats.total, stats.mfnExtra, mgnN)}</span>}{/* 4.58: 278 (리스트 234 + MFN 44) */}
       </div>
       )}
       <div className="xp-bar mt-1.5"><div className={`xp-fill mo-grow ${pct >= 100 ? 'xp-done' : lod ? 'xp-lod' : 'xp-dis'}`} style={{ width: `${pct}%` }}/></div>

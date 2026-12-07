@@ -118,7 +118,9 @@ export function mfnPackOf(mfnList, voyageKey, voyageInfo, voyage) {
   const _edi = (voyage && voyage.discharge && voyage.discharge.ediContainers) || {};
   const _posOf = {};
   for (const [k, c] of Object.entries(_edi)) { if (!c) continue; const cn = String(c.cn || k || '').trim(); if (cn && !_posOf[cn]) { const p = fmtPos(c); if (p) _posOf[cn] = p; } }
-  for (const r of rows) r.pos = _posOf[r.cn] || '';
+  //  5.43-01 — 터미널이 내린 MFN(EDI 행이 없음)은 터미널 양하 계획 자리(utils.mfnTermItemsOf 의 pos)를 쓴다.
+  const _itAll = voyage ? mfnItemsOf(voyage) : {};
+  for (const r of rows) r.pos = _posOf[r.cn] || ((_itAll[r.cn] && _itAll[r.cn].fromTerm && _itAll[r.cn].pos) || '');
   const vk = String(voyageKey || '');
   const info = voyageInfo || {};
   const head = {

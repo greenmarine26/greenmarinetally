@@ -305,6 +305,7 @@
 :root[data-bright="4"] .border-amber-300{border-color:rgb(180 83 9)}
 :root[data-bright="4"] .border-amber-400{border-color:rgb(217 119 6)}
 :root[data-bright="4"] .border-amber-400\/30{border-color:rgb(217 119 6 / 0.30)}
+:root[data-bright="4"] .border-amber-400\/70{border-color:rgb(217 119 6 / 0.70)}
 :root[data-bright="4"] .border-amber-500{border-color:rgb(245 158 11)}
 :root[data-bright="4"] .border-amber-500\/25{border-color:rgb(245 158 11 / 0.25)}
 :root[data-bright="4"] .border-amber-500\/30{border-color:rgb(245 158 11 / 0.30)}
@@ -441,6 +442,7 @@
 :root[data-bright="4"] .border-rose-500\/25{border-color:rgb(244 63 94 / 0.25)}
 :root[data-bright="4"] .border-rose-500\/70{border-color:rgb(244 63 94 / 0.70)}
 :root[data-bright="4"] .border-rose-600{border-color:rgb(251 113 133)}
+:root[data-bright="4"] .border-rose-600\/60{border-color:rgb(251 113 133 / 0.60)}
 :root[data-bright="4"] .border-rose-700{border-color:rgb(253 164 175)}
 :root[data-bright="4"] .border-rose-700\/30{border-color:rgb(253 164 175 / 0.30)}
 :root[data-bright="4"] .border-rose-700\/40{border-color:rgb(253 164 175 / 0.40)}
@@ -450,11 +452,13 @@
 :root[data-bright="4"] .border-sky-300{border-color:rgb(3 105 161)}
 :root[data-bright="4"] .border-sky-400{border-color:rgb(2 132 199)}
 :root[data-bright="4"] .border-sky-400\/40{border-color:rgb(2 132 199 / 0.40)}
+:root[data-bright="4"] .border-sky-400\/70{border-color:rgb(2 132 199 / 0.70)}
 :root[data-bright="4"] .border-sky-500{border-color:rgb(14 165 233)}
 :root[data-bright="4"] .border-sky-500\/25{border-color:rgb(14 165 233 / 0.25)}
 :root[data-bright="4"] .border-sky-500\/30{border-color:rgb(14 165 233 / 0.30)}
 :root[data-bright="4"] .border-sky-500\/50{border-color:rgb(14 165 233 / 0.50)}
 :root[data-bright="4"] .border-sky-600{border-color:rgb(56 189 248)}
+:root[data-bright="4"] .border-sky-600\/60{border-color:rgb(56 189 248 / 0.60)}
 :root[data-bright="4"] .border-sky-700{border-color:rgb(125 211 252)}
 :root[data-bright="4"] .border-sky-700\/40{border-color:rgb(125 211 252 / 0.40)}
 :root[data-bright="4"] .border-sky-700\/50{border-color:rgb(125 211 252 / 0.50)}
@@ -645,6 +649,7 @@
 :root[data-bright="4"] .text-rose-400{color:rgb(225 29 72)}
 :root[data-bright="4"] .text-rose-50{color:rgb(76 5 25)}
 :root[data-bright="4"] .text-sky-100{color:rgb(12 74 110)}
+:root[data-bright="4"] .text-sky-100\/90{color:rgb(12 74 110 / 0.90)}
 :root[data-bright="4"] .text-sky-200{color:rgb(7 89 133)}
 :root[data-bright="4"] .text-sky-300{color:rgb(3 105 161)}
 :root[data-bright="4"] .text-sky-300\/70{color:rgb(3 105 161 / 0.70)}

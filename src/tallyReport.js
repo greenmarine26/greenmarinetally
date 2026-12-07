@@ -3,7 +3,7 @@
 //   DJCT 0221W 선적 216대·ATPR 2634E 양하 251대 — 실제 텔리 매트릭스와 완전 일치.
 //   순수 계산만(파이어베이스 접근 없음) — 시뮬 가능. 렌더는 tallyExcel.js.
 import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L5U0(오픈탑)은 터미널 읽기로 40피트 하이큐브 — 크기 칸 한 벌
-import { sealCheckOf } from './utils.js';   // 4.49: Act. Cntr-Seal 실번호 상이 = 실오류 판정 한 벌
+import { sealCheckOf, cancelReqSetOf } from './utils.js';   // 4.49: Act. Cntr-Seal 실번호 상이 = 실오류 판정 한 벌
 import { emptySealSpec, isoToLabel, isPyeongtaekPort, computeShiftingMapCached, shiftingListOf, fmtShiftPos, shiftCnSetOf, isShiftOffPtk, voyageKeyOf, effectivePos , applySpecialMarks, hatchReportTs, pickCarrierOp, pickDischargePol, isFullReefer, isEmptyReefer, normPortCode, isFlatRackIso, ediMapFromRaw, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, isMadeUnitCn, isListOriginRecord, splitJoinedSeals, MADE_UNIT_LABEL, mfnIsChinaDest, mfnDestKo, isMadeContainerUnit, isBulkCargoUnit, isOppositeDirRecord } from './utils.js';   // 3.60-20: 엠티 플랫랙 번들   // 3.49: hatchReportTs — 자동 해치 기록의 사건 시각   // TallyOne 1.55: 실적 자리 판정 단일 소스
 import { getTallyFormat, orderIndex, shipOpMapper, opParent, subIndex } from './data/tallyFormats.js';
 import { bayGroupCenter } from './swapGrade.js';   // 1.8-16: 해치 그룹 판정 단일 소스
@@ -744,8 +744,7 @@ export function buildRF(containers) {
 export function tallyBulkOf(voyage, cs) {
   const recs = sect(voyage, 'discharge').records || {};
   const comp = sect(voyage, 'discharge').completed || {};
-  const _cr = ((voyage && voyage.info && voyage.info.amend) || {}).cancelReq || [];
-  const _canc = new Set((Array.isArray(_cr) ? _cr : Object.entries(_cr).map(([k, v]) => (typeof v === 'string' ? v : k))).map((c) => String(c || '').replace(/[\s-]/g, '').toUpperCase()).filter(Boolean));
+  const _canc = cancelReqSetOf(((voyage && voyage.info && voyage.info.amend) || {}).cancelReq);   // 5.43-01 02d: 취소 요청 집합 한 벌(utils)
   const out = [], seen = new Set();
   const add = (cn, r) => { if (seen.has(cn)) return; seen.add(cn); out.push({ cn, desc: String((r && r.desc) || '').split('/').pop().trim(), at: (comp[cn] && comp[cn].at) || null }); };
   for (const c of cs || []) if (c && c.cn && isBulkCargoUnit(c.cn, recs[c.cn] || c)) add(c.cn, recs[c.cn] || c);

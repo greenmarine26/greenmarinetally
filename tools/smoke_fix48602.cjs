@@ -133,8 +133,10 @@ console.warn = () => {};
   }
   ok('미르 못 배운 말 기록의 날짜 키는 한국 시각 한 벌(aiDayKey)', /const day = aiDayKey\(rec\.at \|\| Date\.now\(\)\);/.test(rdS('src/firebase.js')));
   ok('주야간 작업보고의 규격 칸도 길이 한 벌(sizeLenOf)을 쓴다', /const sizeKey = \(c\) => \{[^\n]*return 's' \+ sizeLenOf\(c\);/.test(rdS('src/utils.js')));
-  const NL = rdS('src/nlSearch.js');
-  ok('속도 계산에도 카페리 휴게 없음이 들어간다(끝나는 시각과 한 벌)', (NL.match(/noRest/g) || []).length >= 8 && /export function isNoRestShip/.test(NL));
+  //  5.43-01 02d — 근무표 한 벌(isNoRestShip·WORK_SHIFTS·workMinutesBetween)이 workShift.js 로 옮겨 갔다. nlSearch.js 와 workShift.js 를 합쳐 본다(단언 강도는 그대로).
+  const NL = rdS('src/nlSearch.js'), WS = rdS('src/workShift.js'), NLWS = NL + '\n' + WS;
+  ok('속도 계산에도 카페리 휴게 없음이 들어간다(끝나는 시각과 한 벌)', (NLWS.match(/noRest/g) || []).length >= 8 && /export function isNoRestShip/.test(NLWS));
+  ok('nlSearch 는 근무표 한 벌을 workShift.js 에서 가져와 다시 내보낸다', /import \{[^}]*\bisNoRestShip\b[^}]*\} from '\.\/workShift\.js'/.test(NL) && /export \{[^}]*\bisNoRestShip\b[^}]*\bWORK_SHIFTS\b[^}]*\bworkMinutesBetween\b[^}]*\} from '\.\/workShift\.js'/.test(NL) && !/export function isNoRestShip/.test(NL));
 
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* 임시 폴더 */ }
   console.log(`\n4.86-02 일괄 수리 연막검사 — ${n - bad}/${n}${bad ? ' ✘' : ' ✔'}`);

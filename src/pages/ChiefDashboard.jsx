@@ -10,7 +10,7 @@ import { fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolve
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
-import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
+import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, mgnNowPosText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
@@ -1218,7 +1218,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                     4.24: 하한 12rem → 10rem — 보드가 첫 화면(상태 줄 밑)에서 시작하니 1440×900 4척 한 행이 184px 다. 12rem(192px)이면 넷째 행이 27px 밀려 보드가 스크롤됐다(R34 ①-3 실측).
                     통계 칸은 넘치면 숨김(lsc-stat · 한 줄 요약이 줄어든다)이라 낮아져도 겹치지 않는다.
                     4.24 2차: 10rem → 9rem — 1366·1440×768(노트북) 4척이 한 화면(보드 약 587px ÷ 4). 한 줄 요약은 칸 안에서 스크롤된다. */}
-                <LiveShipCard v={v}
+                <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={v}
                   workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
                   lastReport={lastReportByVoyage[v.key]}
                   alerts={todayAlertsByVoyage[v.key]}
@@ -1245,7 +1245,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             작업 중 {boardRows.length}척{voyageStats.length > boardRows.length ? ` · 등록 ${voyageStats.length}척` : ''}{boardRows.length ? ' · 누르면 그 배만 전체화면' : ''}
           </div>
           {boardRows.length === 0 ? boardEmpty : boardRows.map((v) => (
-            <PhoneShipCard key={v.key} v={v} voyage={voyages?.[v.key]} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now(), [], { includeCranes: true })} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
+            <PhoneShipCard nowMin={Math.floor(hbNow / 60000)} key={v.key} v={v} voyage={voyages?.[v.key]} workers={activeByVoyage[v.key] || []} standby={standbyOf(v.key)} aiCrew={aiCrewOf(voyages?.[v.key]?.info, Date.now(), [], { includeCranes: true })} showAi={canSeeKakaoRoom(inspector)} departed={v._departed}
               lastAt={lastCompletedAt(voyages?.[v.key])} onOpen={() => setPhoneSheet(v.key)} />
           ))}
         </div>
@@ -1261,7 +1261,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           </div>
           {/* 640~699px 폰(가로 배치 카드)은 그릇 높이가 있어야 그림이 칸을 채운다 — 컴의 «그 배만 전체» 와 같은 그릇 */}
           <div className="p-1.5 pb-24" style={typeof window !== 'undefined' && window.innerWidth >= 640 ? { height: 'calc(100vh - 64px)' } : undefined}>
-            <LiveShipCard v={sheetRow}
+            <LiveShipCard nowMin={Math.floor(hbNow / 60000)} v={sheetRow}
               workers={activeByVoyage[sheetRow.key] || []} standby={standbyOf(sheetRow.key)} aiCrew={aiCrewOf(voyages?.[sheetRow.key]?.info, Date.now())} showAi={canSeeKakaoRoom(inspector)}
               lastReport={lastReportByVoyage[sheetRow.key]}
               alerts={todayAlertsByVoyage[sheetRow.key]}
@@ -2383,7 +2383,7 @@ export function CrewHeadChip({ v, voyage, appCount = 0, departed = false, classN
   const title = h.src === 'ferry' || h.src === 'roro' ? (h.src === 'roro' ? '일조 — RORO 2명(3호기 LOLO 쉼)' : (String(v.info?.vsl || '').toUpperCase() === 'RZOR' ? '일조 — RORO 2명 · LOLO(3호기) 1명' : '연태 — 검수원 3명')) : `갱 ${h.gangs || h.n} · 갱당 1명${h.app ? ` · 앱 접속 ${h.app}명` : ''}`;
   return <span data-crew-head={h.n} title={title} className={`inline-flex items-center bg-ink-800 border border-line text-dim-200 font-bold px-1.5 py-0.5 rounded-full ${className}`}>검수원 {h.n}명</span>;
 }
-export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
+export function LiveShipCard({ nowMin = 0, zoom = 1, v, workers, standby = [], aiCrew = [], showAi = false, lastReport, alerts, onOpen, departed = false, cranes = [], stoppedCranes = [], rampCranes = [], focused = false, canFocus = false, onFocus = null, voyage = null, rows = 1, onOpenContainer = null }) {   // 3.11: voyage(그림·별첨 자료) · rows(보드에 몇 줄인가 — 칸 배율)   // 3.10: export — 렌더 연막검사(tools/smoke_liveboard)가 직접 그린다   // 3.10: cranes — utils.craneBoardOf 한 벌 · focused/onFocus — 그 배만 전체
   // V9.57(I4): 100% 클램프
   const pct = pctOf(v.totalDone, v.totalAll);   // 4.24: 막대 % 한 벌(pctOf — MiniBar·폰 카드와 같은 식)
   const repIcon = lastReport ? (
@@ -2442,9 +2442,12 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], 
           bay: gone ? '' : pad2(hasA ? rec.bay_actual : hasG ? rec.bay_assign : e.bay), row: gone ? '' : pad2(hasA ? rec.row_actual : hasG ? rec.row_assign : e.row), tier: gone ? '' : pad2(hasA ? rec.tier_actual : hasG ? rec.tier_assign : e.tier) };
       });
     }
+    //  ★ 5.43-01 덧붙임 — 양하 그림에 맞바꿈 의심을 겹친다(항차 화면 베이 그림과 같은 swapSuspectRowsOf 한 벌 — 남은 목록 컨은 MFN 의 입항 원래 자리에 «MGN», 계획 자리는 양하된 칸 «MFN»).
+    try { if (out.discharge && out.discharge.length) out.discharge = swapSuspectRowsOf(out.discharge, mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now())); }
+    catch (e) { console.warn('[5.43-01 맞바꿈 의심] 상황판 베이 그림 겹치기 실패 — 계획 자리 그대로 그립니다', e); }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ediMaps, recSig, voyage?.info?.vsl]);   // 3.31: 배가 바뀌면 선사 별칭도 다시
+  }, [ediMaps, recSig, voyage?.info?.vsl, voyage?.discharge?.completed, voyage?.discharge?.termWork, nowMin]);   // 3.31: 배가 바뀌면 선사 별칭도 다시 · 5.43-01: 완료·실적이 바뀌면 맞바꿈 의심도 다시
   //  그림에 줄 수 있는 높이 — 보드 높이(100vh − 9rem)를 줄 수(최대 4)로 나누고 카드·호기 머리(≈ 60px)를 뺀다. 포커스(그 배만)면 한 줄 전부.
   const wide = typeof window !== 'undefined' && window.innerWidth >= 640;   // sm 이상 = 가로 배치(줄 높이가 정해짐) → 칸 높이를 재서 채운다
   const fitMaxH = React.useCallback(() => {
@@ -2663,6 +2666,7 @@ export function LiveShipCard({ zoom = 1, v, workers, standby = [], aiCrew = [], 
           <div className="text-sky-300 font-bold" data-shift-line={v.shift.n}>◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>
         )}
       </div>
+      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} className="text-2xs" />{/* 5.43-01 맞바꿈 의심 — 깜박이는 알림(utils.mfnSwapSuspectsOf 한 벌) */}
       {/*  3.20 — **터미널 대수는 화면에 안 쓴다.** 검수사 2026-09-06 «카토스(앱) 카운트는 놔두고 터미널 카운트는 이제 없어도 될듯합니다».
           1.0(L2) 의 이 줄은 «앱 숫자를 믿어도 되나»를 외부 합계 실적(disDone/disPlan)과 대조하려던 것이다.
           컨별 터미널 실적(termWork)이 완료로 들어오면 위 진행 막대가 곧 그 숫자라 대조가 두 벌이 된다.
@@ -3337,7 +3341,26 @@ function PhoneBar({ kind, stats }) {
   );
 }
 //  폰 상황판 카드 — 배 한 척. 누르면 그 배만 전체화면 시트(onOpen). 같은 재료(voyageStats 행 · activeByVoyage · lastCompletedAt).
-function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = false, departed = false, lastAt = 0, onOpen, voyage = null }) {
+//  ★ 5.43-01 — 맞바꿈 의심 알림(수석 상황판 컴 카드·폰 카드). 검수사 2026-12-07 02:23 «알림을 수석 상황판 깜박이면서 상황이 보이게 해주세요».
+//    판정은 utils.mfnSwapSuspectsOf 한 벌(상세 카드·자료 점검·홈 베이 카드와 같은 답) — 없는 배는 아무것도 안 그린다. 깜박임은 상황판에 이미 쓰는 animate-pulse. 폰 알림(푸시)은 없다.
+//    02b — nowMin(상황판 30초 시계 hbNow 를 분으로 자른 값)이 바뀌면 다시 센다 — 작업이 멈추면 자료가 안 바뀌기 때문이다.
+export function SwapSuspectAlert({ voyage, className = '', nowMin = 0 }) {
+  const S = useMemo(() => { try { return voyage ? mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()) : null; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 상황판 판정 실패 — 알림 없이 둡니다', e); return null; } }, [voyage, nowMin]);
+  if (!S || !S.pairs.length) return null;
+  return (
+    <div role="alert" data-chief-swap={S.pairs.map((p) => `${p.mfn}>${p.mgn}`).join(',')}
+      className={`animate-pulse rounded border-2 border-rose-500 bg-rose-950/70 text-rose-100 font-bold px-1.5 py-1 leading-snug ${className}`}>
+      <div>⚠ 맞바꿈 의심 {S.pairs.length}건 — MFN {S.pairs.length} · MGN 후보 {S.pairs.length}</div>
+      {S.pairs.map((p) => (
+        <div key={p.mgn} className="mono font-medium" data-chief-swap-pair={p.mgn}>
+          베이 {p.label} · MFN <span className="text-amber-200">{p.mfn}</span> 내려옴{p.mfnOrigPos ? `(입항 ${p.mfnOrigPos})` : ''} ↔ MGN 후보 <span className="text-sky-200">{p.mgn}</span>(계획 {p.mgnPos || '—'}) 안 내려옴{p.mfnOrigPos ? ` — ${mgnNowPosText(p)}` : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PhoneShipCard({ nowMin = 0, v, workers = [], standby = [], aiCrew = [], showAi = false, departed = false, lastAt = 0, onOpen, voyage = null }) {
   const ago = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 ${m % 60}분 전`; };
   const berth = String(v.info?.berth || '').trim();
   return (
@@ -3353,6 +3376,7 @@ function PhoneShipCard({ v, workers = [], standby = [], aiCrew = [], showAi = fa
       {v.dis.total > 0 && <PhoneBar kind="discharge" stats={v.dis} />}
       {v.loa.total > 0 && <PhoneBar kind="loading" stats={v.loa} />}
       {v.dis.total === 0 && v.loa.total === 0 && <div className="text-xs text-dim-400 mt-1.5">평택분 자료 대기</div>}
+      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} className="text-xs mt-1.5" />{/* 5.43-01 */}
       {v.shift && v.shift.n > 0 && <div className="text-xs text-sky-300 font-bold mt-1">◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>}
       <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-xs">
         <CrewHeadChip v={v} voyage={voyage} appCount={(workers || []).length + (standby || []).length} departed={departed} />
