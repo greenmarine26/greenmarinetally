@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.46'   // 5.46 미르 → 솜이 세관 자료 부탁(검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템» · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다» · «일단 작업 대상에 들면 자료는 찾아 봐야 합니다») — 전체 항차를 받는 기기(voyScope all)의 앱이 10분마다 조용히 utils.customsNeedOf 한 벌로 판정(작업 일정 어제~5일 뒤 · 양하 항차 · 출항 전 · 세관 줄 0 이면 customs · xrayList 0 이고 솜이가 XRAY 0건 확인 안 했으면 xray · 솜이 완료 1시간 안이면 쉼)해 somi_requests/{키}에 트랜잭션으로 부탁(이미 있으면 안 씀 · fbAskSomi · somiAsk.js). XRAY 0건 배는 작업 시작 1시간 전후 한 번 다시(16:21) · 작업 시작 1시간 뒤부터 XRAY 관여 안 함(16:33) · 선별마감본·XRAY 파일을 넣었으면(customsFinal·xrayFinal) 다시 받으러 가지 않음 · 자유 열람 이름으로 로그인한 기기만(로그인 화면 제외). 화면·알림·도움말 없음. 연막 tools/smoke_somiask546.mjs.
+export const APP_VERSION = 'TallyOne 5.46-01'   // 5.46-01 미르가 솜이에게 세관 자료를 부탁하는 배를 작업 일정 첫날 어제~3일 뒤로 좁힘(종전 5일 뒤 — 검수사 2026-12-08 21:17 «가끔 몇일이나 남은 항차를 읽으려고합니다 … 3일 이내것만 찾게하고 그이상은 찾지 않게») · 판정 utils.somiNeedOf 한 벌의 SOMI_AHEAD_DAYS · 연막 tools/smoke_somiask546.mjs 기대값 맞춤.
+// (앞 판) APP_VERSION = 'TallyOne 5.46'   // 5.46 미르 → 솜이 세관 자료 부탁(검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템» · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다» · «일단 작업 대상에 들면 자료는 찾아 봐야 합니다») — 전체 항차를 받는 기기(voyScope all)의 앱이 10분마다 조용히 utils.customsNeedOf 한 벌로 판정(작업 일정 어제~5일 뒤 · 양하 항차 · 출항 전 · 세관 줄 0 이면 customs · xrayList 0 이고 솜이가 XRAY 0건 확인 안 했으면 xray · 솜이 완료 1시간 안이면 쉼)해 somi_requests/{키}에 트랜잭션으로 부탁(이미 있으면 안 씀 · fbAskSomi · somiAsk.js). XRAY 0건 배는 작업 시작 1시간 전후 한 번 다시(16:21) · 작업 시작 1시간 뒤부터 XRAY 관여 안 함(16:33) · 선별마감본·XRAY 파일을 넣었으면(customsFinal·xrayFinal) 다시 받으러 가지 않음 · 자유 열람 이름으로 로그인한 기기만(로그인 화면 제외). 화면·알림·도움말 없음. 연막 tools/smoke_somiask546.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.45'   // 5.45 맞바꿈을 수석 상황판에서 닫는 단추 둘(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 16:47 «바꿔치기 한적이 여러번 있었는데 그때마다 앱상 출항이 늦었습니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다») — 맞바꿈 알림(SwapSuspectAlert)에서 수석·검수사가 «MGN 확정»(records/{컨}.mgn_pick 'chief' · fbSetMgnPick)·«맞교환 확정»(swapFix 한 줄 + mgn_pick 'swap' 을 한 update 로 · fbConfirmSwapPair)을 누르고 같은 자리에서 풀기(fbClearMgnPick·fbUndoSwapPair). 판정 한 벌 ptkDischargeUnitsOf 가 표식·swapFix 짝(목록 미양하 ↔ 내린 MFN·추가분)을 확정 MGN(총계에서 뺌 · mgnWhy how chief·swap·atd)으로 — 홈·수석 머리줄·세관 MFN 출력(SHORT)·마감텔리 OS-IN·콘앱(3.10 swapFix 넘김)이 같은 답. 손 확정은 그 묶음만 멈춤 판정 없이 확정 짝(다른 묶음은 종전 판정). POD 확정은 손대지 않음. 연막 tools/smoke_mgnpick545.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-03'   // 5.44-03 연태 카톡 보고를 보낸 사람이 수석검수면 조 등록(info.craneCrew)·교대 기록(info.crewPoolLog)·그 조 작업자(info.crewPresent)를 만들지 않고 이유를 notes 에 남긴다 · 상황판 AI 칩(utils.aiCrewOf)도 수석은 뺀다(옛 자료 포함) — 판정은 equipHold.isChiefDuty 한 벌(수집기 헬퍼는 서버 직책 없이 코드 명단 staffList.STAFF_LIST 로 판정) · 일반 검수원·앱 호기 단추·미르 등록은 종전. 검수사 2026-12-08 03:40 «카톡에 수석이 있다고해서 호기에 등록이 되면 안됩니다.» 연막 tools/smoke_kakaochief54403.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-02'   // 5.44-02 호기를 고르지 않은 수석검수는 «대기»가 아니라 «이름 (수석)» 작업 중(equipHold.chiefDeskNamesOf·chiefDeskOf 한 벌 · 직책은 staffList.displayRole) — 상황판 보드·폰 카드·시트·홈 줄·상세, 작업자 목록·호기 칸에 안 들어감 · 호기 고른 수석·일반·부수석은 종전. 검수사 2026-12-08 00:17·00:19·00:22. 연막 tools/smoke_chiefwatch54402.cjs.
@@ -14279,12 +14280,14 @@ export function sealFormatAnomalies(listRecords, opts = {}) {
 //  검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템»
 //    · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다. 사용자가 미르를 사용할때 답만 해주기만 하면 됩니다.»
 //    · 16:17 «계획은 실자료들이 도착하지 않아서 입니다. 먼저 세관에 신고한 예 들이 많습니다. 일단 작업 대상에 들면 자료는 찾아 봐야 합니다.»
-//  ⇒ 작업 일정 첫날이 어제~5일 뒤(PLISM 조회 기간과 같음 — 통합운영지침서 §5.5 15:44)이고 양하 항차가 있고 출항 전이면,
+//  ⇒ 작업 일정 첫날이 어제~3일 뒤(5.46-01 · 종전 5일 뒤)이고 양하 항차가 있고 출항 전이면,
 //    세관 줄(records._customs)이 0 이면 세관리스트, xrayList 가 0 이면 XRAY 를 찾는다. 양하 계획 숫자는 보지 않는다(실자료 전 임시 숫자).
 //    솜이 완료 기록(somi_requests_done/{키})이 1시간 안이면 다시 부탁하지 않고, 선별마감에서 XRAY 0건을 확인했으면(xrayZero) XRAY 는 다시 찾지 않는다.
 export const SOMI_REQ_NODE = 'somi_requests';
 export const SOMI_DONE_NODE = 'somi_requests_done';
 export const SOMI_RETRY_MS = 60 * 60 * 1000;
+//  5.46-01 — 작업 일정 첫날이 오늘부터 며칠 뒤까지인 배만 부탁하나. 검수사 2026-12-08 21:17 «3일 이내것만 찾게하고 그이상은 찾지 않게 해주세요»(종전 5일).
+export const SOMI_AHEAD_DAYS = 3;
 //  XRAY 0건 다시 보기 — 검수사 2026-12-08 16:21 «솜이가 선별마감 XRAY 0건으로 확인한 배는 … 작업 시작 한시간전후로 한번더 확인해봐야 합니다»
 //    · 16:24 «세관에서 갑자기 보내는 경우도 있습니다.» · 16:33 «작업이 시작하면 100개가 더 왔어도 저희에 관여 하지 않습니다.»
 //    ⇒ 작업 시작(planDate 앞 시각) 1시간 전 ~ 1시간 뒤 사이에 한 번만 — 0건 확인이 그 창보다 앞선 것이면 XRAY 를 다시 부탁한다(xrayRecheck).
@@ -14310,7 +14313,7 @@ export function somiNeedOf(voyage, nowMs, done) {
   const ps = _planStartKst(info.planDate);
   if (!ps) return null;                                                           // 일정 모름 — 작업 대상인지 알 수 없다
   const today = _kstDayNum(nowMs);
-  if (ps.day < today - 1 || ps.day > today + 5) return null;
+  if (ps.day < today - 1 || ps.day > today + SOMI_AHEAD_DAYS) return null;   // 5.46-01 어제~3일 뒤만
   const d = done || {};
   let cus = false;
   for (const k in recs) { const r = recs[k]; if (r && r._customs) { cus = true; break; } }
