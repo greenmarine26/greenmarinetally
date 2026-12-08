@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.45'   // 5.45 맞바꿈을 수석 상황판에서 닫는 단추 둘(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 16:47 «바꿔치기 한적이 여러번 있었는데 그때마다 앱상 출항이 늦었습니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다») — 맞바꿈 알림(SwapSuspectAlert)에서 수석·검수사가 «MGN 확정»(records/{컨}.mgn_pick 'chief' · fbSetMgnPick)·«맞교환 확정»(swapFix 한 줄 + mgn_pick 'swap' 을 한 update 로 · fbConfirmSwapPair)을 누르고 같은 자리에서 풀기(fbClearMgnPick·fbUndoSwapPair). 판정 한 벌 ptkDischargeUnitsOf 가 표식·swapFix 짝(목록 미양하 ↔ 내린 MFN·추가분)을 확정 MGN(총계에서 뺌 · mgnWhy how chief·swap·atd)으로 — 홈·수석 머리줄·세관 MFN 출력(SHORT)·마감텔리 OS-IN·콘앱(3.10 swapFix 넘김)이 같은 답. 손 확정은 그 묶음만 멈춤 판정 없이 확정 짝(다른 묶음은 종전 판정). POD 확정은 손대지 않음. 연막 tools/smoke_mgnpick545.cjs.
+export const APP_VERSION = 'TallyOne 5.46'   // 5.46 미르 → 솜이 세관 자료 부탁(검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템» · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다» · «일단 작업 대상에 들면 자료는 찾아 봐야 합니다») — 전체 항차를 받는 기기(voyScope all)의 앱이 10분마다 조용히 utils.customsNeedOf 한 벌로 판정(작업 일정 어제~5일 뒤 · 양하 항차 · 출항 전 · 세관 줄 0 이면 customs · xrayList 0 이고 솜이가 XRAY 0건 확인 안 했으면 xray · 솜이 완료 1시간 안이면 쉼)해 somi_requests/{키}에 트랜잭션으로 부탁(이미 있으면 안 씀 · fbAskSomi · somiAsk.js). XRAY 0건 배는 작업 시작 1시간 전후 한 번 다시(16:21) · 작업 시작 1시간 뒤부터 XRAY 관여 안 함(16:33) · 선별마감본·XRAY 파일을 넣었으면(customsFinal·xrayFinal) 다시 받으러 가지 않음 · 자유 열람 이름으로 로그인한 기기만(로그인 화면 제외). 화면·알림·도움말 없음. 연막 tools/smoke_somiask546.mjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.45'   // 5.45 맞바꿈을 수석 상황판에서 닫는 단추 둘(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 16:47 «바꿔치기 한적이 여러번 있었는데 그때마다 앱상 출항이 늦었습니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다») — 맞바꿈 알림(SwapSuspectAlert)에서 수석·검수사가 «MGN 확정»(records/{컨}.mgn_pick 'chief' · fbSetMgnPick)·«맞교환 확정»(swapFix 한 줄 + mgn_pick 'swap' 을 한 update 로 · fbConfirmSwapPair)을 누르고 같은 자리에서 풀기(fbClearMgnPick·fbUndoSwapPair). 판정 한 벌 ptkDischargeUnitsOf 가 표식·swapFix 짝(목록 미양하 ↔ 내린 MFN·추가분)을 확정 MGN(총계에서 뺌 · mgnWhy how chief·swap·atd)으로 — 홈·수석 머리줄·세관 MFN 출력(SHORT)·마감텔리 OS-IN·콘앱(3.10 swapFix 넘김)이 같은 답. 손 확정은 그 묶음만 멈춤 판정 없이 확정 짝(다른 묶음은 종전 판정). POD 확정은 손대지 않음. 연막 tools/smoke_mgnpick545.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-03'   // 5.44-03 연태 카톡 보고를 보낸 사람이 수석검수면 조 등록(info.craneCrew)·교대 기록(info.crewPoolLog)·그 조 작업자(info.crewPresent)를 만들지 않고 이유를 notes 에 남긴다 · 상황판 AI 칩(utils.aiCrewOf)도 수석은 뺀다(옛 자료 포함) — 판정은 equipHold.isChiefDuty 한 벌(수집기 헬퍼는 서버 직책 없이 코드 명단 staffList.STAFF_LIST 로 판정) · 일반 검수원·앱 호기 단추·미르 등록은 종전. 검수사 2026-12-08 03:40 «카톡에 수석이 있다고해서 호기에 등록이 되면 안됩니다.» 연막 tools/smoke_kakaochief54403.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-02'   // 5.44-02 호기를 고르지 않은 수석검수는 «대기»가 아니라 «이름 (수석)» 작업 중(equipHold.chiefDeskNamesOf·chiefDeskOf 한 벌 · 직책은 staffList.displayRole) — 상황판 보드·폰 카드·시트·홈 줄·상세, 작업자 목록·호기 칸에 안 들어감 · 호기 고른 수석·일반·부수석은 종전. 검수사 2026-12-08 00:17·00:19·00:22. 연막 tools/smoke_chiefwatch54402.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-01'   // 5.44-01(5.43-01 위에서 만든 수리를 5.44 위에 얹음) 라이브 확인(2026-12-07 09:25 MCSN 647N) 결함 손질 + 덧붙임 09:57 — ① MFN 컨 상세에 MFN 상자가 늘 나온다(베이 그림·검색이 입항 원문의 타항 행으로 열어도 양하 유닛 한 벌 U.mfn 으로 판정 · ContainerDetailModal) ② MFN 자리 한 벌 «내린 자리»(터미널 양하 계획 · 허공 칸이면 짝의 계획 자리)·«입항 원래 자리»(양하 EDI 원문) — swapPlacesText 한 벌을 상세·상황판 알림·자료 점검·홈 마우스 글·그림 이력이 같이 쓴다. 그림이 MFN 을 44-01-80 에 그리고 완료 컨 MSKU… 를 86 으로 올린 뿌리는 구독 손질 inferDischargePos(내린 순서 추정)가 MGN 후보의 빈 계획 칸을 «열린 위 칸»으로 읽은 것 + applyAutoSwap 이 MGN 후보를 80 으로 보낸 것 + swapSuspectRowsOf 가 그림 행의 지금 자리를 계획으로 받은 것 — 터미널이 내린 MFN 의 칸은 찬 칸으로, 그림은 짝 판정의 자리만 쓴다 ③ 양하 이력은 양하 말(describeMovePath 모드) ④ 홈 «남음»·수석 «양하 남은» 옆 «MGN 후보 N»(mgnLeftNote) ⑤ 수석 상황판 별첨·게이지·남은 줄이 MFN 행을 평택 양하 유닛으로(머리줄 computeStats 와 같은 ptkDischargeUnitsOf) ⑥ _mfnItemsCached 의존에 catosPlan.dis·완료 행 내용·termSeen 서명 ⑦ 터미널 양하 계획(catosPlan.dis)에만 있는 목록 밖 컨은 내리기 전에도 양하 예정 MFN(termPlanOnly · 진행 숫자는 구독이 이어 둔 저장 안 되는 칸 discharge._catosPlan 으로 — catosPlanOfVoyage 한 벌) ⑧ 목록 컨이 터미널 양하 계획에서 빠지고 완료가 없으면 짝 없이도 MGN 후보(«터미널 양하 계획에 없음») ⑨ 덧붙임 10:33(검수사 10:31 «앱은 기본은 393이고 실제 내린건 394이며 컨 바뀐건 1건») — 양하가 닫힌 배(dischargeClosedOf — 출항 voyageHasLeft · ATD · 터미널 양하 남음 0)의 안 내린 MGN 후보는 MGN 확정(ptkDischargeUnitsOf.mgn — 총계에서 뺌 · «394 (리스트 393 + MFN 2 − MGN 1)» · 맞바꿈은 짝 있는 것만 mgnCountsOf) ⑩ MFN 목록(종이·엑셀 «− MGN 1» + MGN 줄 · OS 말 SHORT)·마감텔리 OS-IN(MANIFESTED·SHORT)이 같은 총계. 연막 tools/smoke_mfnmgn54301.cjs [15]·[16](주 사례 실자료 1040).
@@ -92,7 +93,9 @@ export const APP_VERSION = 'TallyOne 5.45'   // 5.45 맞바꿈을 수석 상황�
 //    ⚠ 작은따옴표·슬래시 금지(sed 가 깨진다). 검수사 표현으로 쓴다 — «플랜 수정» «해치커버 버그 해결» «브리핑 자료 수정» 처럼.
 //  5.44-03 — 수석에게 알리는 판(카톡 보고로 수석이 호기에 안 들어감)이라 «[수석]» 표지. AI 칩 이야기는 검수사·클로드만 아는 것이라 배너 글에 넣지 않는다.
 //  5.45 — 수석 상황판 단추 판이라 «[수석]» 표지.
-export const APP_NOTE = '[수석] 5.45 수석 상황판 맞바꿈 알림에서 MGN 확정이나 맞교환 확정을 누르면 그 배 양하가 닫히고 세관 MFN 목록에 MGN 줄이 나옵니다. 잘못 눌렀으면 같은 자리의 풀기 단추로 되돌립니다.'
+//  5.46 — 아무도 몰라야 하는 판(검수사 16:17)이라 «[관리]» 표지 — 소유자만 배너.
+export const APP_NOTE = '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
+// (앞 판) APP_NOTE = '[수석] 5.45 수석 상황판 맞바꿈 알림에서 MGN 확정이나 맞교환 확정을 누르면 그 배 양하가 닫히고 세관 MFN 목록에 MGN 줄이 나옵니다. 잘못 눌렀으면 같은 자리의 풀기 단추로 되돌립니다.'
 // (앞 판) APP_NOTE = '[수석] 5.44-03 카톡에 수석이 올린 작업 보고로는 호기 작업자 등록이 되지 않습니다. 수석이 앱에서 직접 호기를 고르면 종전처럼 호기 작업자로 보입니다.'
 //  5.44-02 — 수석 상황판·홈에서 수석에게 보이는 표시만 바뀐 판이라 «[수석]» 표지(수석·부수석·테스터·소유자만 배너).
 // (앞 판) APP_NOTE = '[수석] 5.44-02 호기를 고르지 않은 수석은 상황판과 홈에서 대기가 아니라 이름 옆 (수석)으로 작업 중에 보입니다. 호기를 고른 수석은 종전처럼 호기 작업자로 보입니다.'
@@ -14268,6 +14271,72 @@ export function sealFormatAnomalies(listRecords, opts = {}) {
     if (fam) {
       out.push({ cn: cnU, seal: s, kind: 'shape', short: true, why: `${sh.p ? sh.p + '+' : '숫자 '}${sh.n}자리 — ${fam.word || '자릿수 부족'}(이 선사 ${sh.p ? sh.p + '+' : '숫자 '}실은 ${fam.desc || `${fam.fLen}자리가 ${Math.round(fam.fTop * 100 / fam.fN)}% (${fam.fTop}/${fam.fN})`})` });
     }
+  }
+  return out;
+}
+
+// ─── 5.46 미르 → 솜이 세관 자료 부탁 판정 한 벌 ───────────────────────────────
+//  검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템»
+//    · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다. 사용자가 미르를 사용할때 답만 해주기만 하면 됩니다.»
+//    · 16:17 «계획은 실자료들이 도착하지 않아서 입니다. 먼저 세관에 신고한 예 들이 많습니다. 일단 작업 대상에 들면 자료는 찾아 봐야 합니다.»
+//  ⇒ 작업 일정 첫날이 어제~5일 뒤(PLISM 조회 기간과 같음 — 통합운영지침서 §5.5 15:44)이고 양하 항차가 있고 출항 전이면,
+//    세관 줄(records._customs)이 0 이면 세관리스트, xrayList 가 0 이면 XRAY 를 찾는다. 양하 계획 숫자는 보지 않는다(실자료 전 임시 숫자).
+//    솜이 완료 기록(somi_requests_done/{키})이 1시간 안이면 다시 부탁하지 않고, 선별마감에서 XRAY 0건을 확인했으면(xrayZero) XRAY 는 다시 찾지 않는다.
+export const SOMI_REQ_NODE = 'somi_requests';
+export const SOMI_DONE_NODE = 'somi_requests_done';
+export const SOMI_RETRY_MS = 60 * 60 * 1000;
+//  XRAY 0건 다시 보기 — 검수사 2026-12-08 16:21 «솜이가 선별마감 XRAY 0건으로 확인한 배는 … 작업 시작 한시간전후로 한번더 확인해봐야 합니다»
+//    · 16:24 «세관에서 갑자기 보내는 경우도 있습니다.» · 16:33 «작업이 시작하면 100개가 더 왔어도 저희에 관여 하지 않습니다.»
+//    ⇒ 작업 시작(planDate 앞 시각) 1시간 전 ~ 1시간 뒤 사이에 한 번만 — 0건 확인이 그 창보다 앞선 것이면 XRAY 를 다시 부탁한다(xrayRecheck).
+export const SOMI_XRAY_RECHECK_MS = 60 * 60 * 1000;
+function _kstDayNum(ms) {           // 한국 날짜 → 날 수(1970-01-01 기준)
+  return Math.floor((Number(ms) + 9 * 3600 * 1000) / 86400000);
+}
+function _planStartKst(planDate) {
+  const all = [...String(planDate || '').matchAll(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/g)];
+  if (!all.length) return null;
+  const m = all[0];
+  return { day: Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000), ms: m[4] ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]) : 0 };
+}
+/** 이 항차에 솜이에게 부탁할 것 — { need:['customs'|'xray'], xrayRecheck } 또는 null. 순수 함수(연막검사가 실자료로 부른다).
+ *  done = somi_requests_done/{키} — {at, ok, customsFinal, xrayFinal, xrayZero, xrayZeroAt, registered}. */
+export function somiNeedOf(voyage, nowMs, done) {
+  const info = (voyage && voyage.info) || {};
+  const sec = (voyage && voyage.discharge) || {};
+  const recs = sec.records || {};
+  const hasDis = Object.keys(recs).length > 0 || Object.keys(sec.ediContainers || {}).length > 0;
+  if (!(hasDis || Number(info.planDis || 0) > 0 || info.voy_d)) return null;      // 양하 판정 — VoyagePage showDis 와 같은 근거
+  if (voyageHasLeft(voyage, nowMs)) return null;                                  // 출항 판정 한 벌
+  const ps = _planStartKst(info.planDate);
+  if (!ps) return null;                                                           // 일정 모름 — 작업 대상인지 알 수 없다
+  const today = _kstDayNum(nowMs);
+  if (ps.day < today - 1 || ps.day > today + 5) return null;
+  const d = done || {};
+  let cus = false;
+  for (const k in recs) { const r = recs[k]; if (r && r._customs) { cus = true; break; } }
+  const noXray = !Object.keys(sec.xrayList || {}).length;
+  const last = Math.max(Number(d.xrayZeroAt) || 0, Number(d.at) || 0);       // 다시 보기가 실패해도(ok:false · 옛 xrayZeroAt) 그 창에서는 한 번만
+  const recheck = noXray && !!d.xrayZero && ps.ms > 0 && Math.abs(nowMs - ps.ms) <= SOMI_XRAY_RECHECK_MS
+    && last < ps.ms - SOMI_XRAY_RECHECK_MS;
+  if (recheck) return { need: cus || d.customsFinal ? ['xray'] : ['customs', 'xray'], xrayRecheck: true };
+  if (Number(d.at) > 0 && nowMs - Number(d.at) < SOMI_RETRY_MS) return null;      // 솜이가 막 끝냈다(또는 기다리는 중)
+  const need = [];
+  if (!cus && !d.customsFinal) need.push('customs');                              // 선별마감본을 넣었으면 등록은 솜이·수집기 몫(다시 받으러 가지 않음)
+  const started = ps.ms > 0 && nowMs > ps.ms + SOMI_XRAY_RECHECK_MS;          // 작업 시작 1시간 뒤부터는 XRAY 에 관여하지 않는다(검수사 16:33)
+  if (noXray && !d.xrayZero && !d.xrayFinal && !started) need.push('xray');                  // XRAY 파일을 넣었으면(xrayFinal) 등록은 솜이·수집기 몫
+  return need.length ? { need, xrayRecheck: false } : null;
+}
+/** 하위 호환 — 부탁할 것 목록만. */
+export function customsNeedOf(voyage, nowMs, done) {
+  const n = somiNeedOf(voyage, nowMs, done);
+  return n ? n.need : [];
+}
+/** 항차 묶음 → 부탁 [{key, need, xrayRecheck}] (somiAsk.js 가 부른다 · 순수). */
+export function somiAsksOf(voyages, nowMs, doneMap) {
+  const out = [];
+  for (const key of Object.keys(voyages || {}).sort()) {
+    const n = somiNeedOf(voyages[key], nowMs, (doneMap || {})[key]);
+    if (n) out.push({ key, ...n });
   }
   return out;
 }

@@ -411,6 +411,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02
   node tools/smoke_kakaocrew53503.mjs || { echo "✗ 카톡 보고 → 호기 검수원 기록 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-03
   node tools/smoke_kakaochief54403.mjs || { echo "✗ 5.44-03 카톡 보고로 수석 호기 등록 막기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.44-03: 수석 등록·교대·작업자 안 씀 · 일반 그대로 · AI 칩 · 헬퍼(서버 직책 없음)
+  node tools/smoke_somiask546.mjs || { echo "✗ 5.46 미르→솜이 세관 자료 부탁 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.46: 실자료 16:18 항차 9개 — 작업 일정 어제~5일 뒤·양하·출항 전·세관 줄 0·XRAY 0(0건 확인·다시 보기 작업 시작 1시간 전후 한 번)·솜이 쉼 1시간·자유 열람 기기만·도움말 없음
   node tools/smoke_manual53508.mjs || { echo "✗ 사용 매뉴얼 앱 사용법 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-08
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다
   NODE_PATH="$PWD/node_modules" node tools/smoke_orphanswap456.cjs || { echo "✗ 선적 계획 밖 칸 사슬 닫기 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-03: 실린 컨이 계획 밖·사람 칸과 겹친 칸에 앉으면 사슬이 닫히는 빈 계획 칸으로 돌린다

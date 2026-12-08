@@ -316,6 +316,22 @@ export default function App() {
     return o;
   }, [liveVoy]);
 
+  //  5.46 미르 → 솜이 — 자유 열람 이름(isFreeRoamer)으로 로그인해 전체 항차를 받는 기기만(로그인 화면 제외) 10분마다 조용히 세관 자료 부탁(somiAsk.js · 판정 utils.somiNeedOf). 화면에는 아무것도 없다.
+  const somiOn = !!inspector && isFreeRoamer(inspector) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;
+  const somiVoyRef = useRef(null);
+  useEffect(() => { somiVoyRef.current = somiOn ? voyagesAll : null; }, [somiOn, voyagesAll]);
+  useEffect(() => {
+    if (!somiOn) return undefined;
+    let t = null;
+    const tick = () => {
+      const v = somiVoyRef.current;
+      if (v) import('./somiAsk.js').then((m) => m.runSomiAsk(v)).catch((e) => console.warn('[미르→솜이] 모듈 못 불러옴', e && e.message));
+    };
+    const first = setTimeout(tick, 20000);                 // 첫 화면이 다 그려진 뒤에
+    t = setInterval(tick, 10 * 60 * 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [somiOn]);
+
   useEffect(() => {
     let alive = true;
     fbGetAdminGuard().then(g => { if (alive) setAdminGuard(g); }).catch((e) => console.warn('[관리자 가드 읽기] 못 했어요(무해):', e && e.message));

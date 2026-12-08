@@ -20,7 +20,7 @@ import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';  
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
 import { USE_REQ_NODE, USE_REQ_LOG_NODE, useReqPath, useReqRawPath, useReqState, buildUseReq, rejectUseReq, approveUseReq, isPushTok, useReqCarryCut, useReqLogPath, useReqLogLine, useReqDone, buildUseReqCut, useReqCutRow } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수) · 5.43 useReqRawPath(꼴 다른 열쇠)
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
-import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
+import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK, SOMI_REQ_NODE, SOMI_DONE_NODE } from './utils.js';   // 5.46 SOMI_*: 미르→솜이 부탁 노드
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
 import { isChief } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
@@ -5225,6 +5225,23 @@ export async function fbRequestEmptyMake(voyageKey, by = '') {
 export function fbSubscribeProcessDone(key, callback) {
   const r = ref(db, `collector_commands_done/${key}`);
   return onValue(r, (snap) => callback(snap.val() || null));
+}
+
+// 5.46 미르 → 솜이 세관 자료 부탁(somiAsk.js 가 부른다). 이미 부탁이 있으면 쓰지 않는다(여러 기기가 같이 돌아도 하나만) · 시간 제한.
+//   솜이(검수사 PC)는 30초마다 somi_requests 를 읽어 PLISM·유니패스에서 받아 메일박스 선박 폴더에 넣고, 끝나면 somi_requests_done/{키}에 결과를 남기고 부탁을 지운다.
+export async function fbAskSomi(voyageKey, need, xrayRecheck = false) {
+  const k = String(voyageKey || '').trim();
+  const nd = (need || []).filter((x) => x === 'customs' || x === 'xray');
+  if (!k || !nd.length) return false;
+  const r = await _withTimeout(runTransaction(ref(db, `${SOMI_REQ_NODE}/${k}`), (cur) => {
+    if (cur) return undefined;                       // 이미 부탁 중 — 솜이가 기다리는 중일 수 있다(nextAt)
+    return xrayRecheck ? { need: nd, by: '미르', at: Date.now(), xrayRecheck: true } : { need: nd, by: '미르', at: Date.now() };
+  }), '미르→솜이 부탁');
+  return !!(r && r.committed);
+}
+export async function fbGetSomiDone() {
+  const snap = await _withTimeout(get(ref(db, SOMI_DONE_NODE)), '솜이 완료 기록 읽기');
+  return (snap && snap.exists() && snap.val()) || {};
 }
 
 // ─── TallyOne 1.1: 클로드에게 메모 — /claude_inbox/{pushKey} 노드 ───

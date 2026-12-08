@@ -274,7 +274,7 @@ for (const k of Object.keys(others)) {
   const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const ut = src('src/utils.js'), chief = src('src/pages/ChiefDashboard.jsx'), fb = src('src/firebase.js');
   const note = U.APP_NOTE.replace(/^\[수석\]\s*/, '');
-  ok(`버전 ${U.APP_VERSION} · APP_NOTE «[수석]» 표지 · 두 문장 이내 · 120자 미만`, U.APP_VERSION === 'TallyOne 5.45' && /^\[수석\] 5\.45 /.test(U.APP_NOTE) && (note.match(/[.?!](\s|$)/g) || []).length <= 2 && U.APP_NOTE.length < 120 && !/[\\/']/.test(U.APP_NOTE), U.APP_NOTE);
+  ok(`버전 ${U.APP_VERSION} · APP_NOTE(5.45 면 «[수석]» 표지 · 다음 판은 그 판 표지) · 두 문장 이내 · 120자 미만`, (U.APP_VERSION === 'TallyOne 5.45' ? /^\[수석\] 5\.45 /.test(U.APP_NOTE) : /^TallyOne 5\.(4[6-9]|[5-9]\d)/.test(U.APP_VERSION)) && (note.match(/[.?!](\s|$)/g) || []).length <= 2 && U.APP_NOTE.length < 120 && !/[\\/']/.test(U.APP_NOTE), U.APP_NOTE);
   const help = src('src/data/helpData.js') + src('src/data/helpDataChief.js');
   ok('안내(helpData·helpDataChief) — 5.45 MGN 확정·맞교환 확정·풀기', /5\.45/.test(help) && help.includes('MGN 확정') && help.includes('맞교환 확정') && help.includes('풀기'));
   ok('수석 상황판 — 컴 카드·폰 시트(LiveShipCard)만 단추(폰 카드 안은 단추 없음 — 카드 자체가 단추)', /<SwapSuspectAlert voyage=\{voyage\} nowMin=\{nowMin\} voyageKey=\{v\.key\} actor=\{actor\} canAct=\{canAct\}/.test(chief) && /<SwapSuspectAlert voyage=\{voyage\} nowMin=\{nowMin\} className="text-xs mt-1\.5" \/>/.test(chief));
