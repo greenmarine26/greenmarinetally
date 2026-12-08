@@ -172,6 +172,8 @@ cp dist/index.html ./
 [ -d dist/mir_art ] && rm -rf ./mir_art && cp -r dist/mir_art ./
 # 콘앱(독립 파일): dist의 cone.html을 루트로 복사 (Pages가 루트 서빙). 검수앱과 무관.
 [ -f dist/cone.html ] && cp dist/cone.html ./
+# 5.47-01: 폰 솜이(검수사 개인 비서 화면, 메뉴에 길 없음) — 루트에도 둬야 Pages 브랜치 서빙에서 열린다.
+[ -f dist/somi.html ] && cp dist/somi.html ./
 # V7.46: 콘앱용 본체 카고플랜 V2 번들 — 같은 소스(PrintableCargoPlanV2+cargoPlanCore+사전)를 React째 번들
 echo "[+] 콘앱 카고플랜 V2 번들 생성 (cone-cargoplan.js)..."
 node_modules/.bin/esbuild src/coneCargoPlan.entry.jsx --bundle --outfile=public/cone-cargoplan.js \

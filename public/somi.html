@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- 폰 솜이 — 검수사 개인 비서 솜이(PC)와 폰에서 말을 주고받는 화면(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»).
+     검수앱 메뉴 어디에도 이 화면으로 가는 길은 없다. 주소 꼬리 #k=열쇠 를 아는 폰만 쓴다(열쇠는 PC 솜이가 폰 알림으로 보내 준다).
+     주고받기는 RTDB somi_phone/{열쇠}/in · out · state — PC 솜이(phone.py)가 4초마다 읽는다. -->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex">
+<title>솜이</title>
+<link rel="icon" href="./icon-192.png">
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--fg:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--me:#2563eb}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+  body{display:flex;flex-direction:column;max-width:640px;margin:0 auto}
+  header{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+  header .face{font-size:30px}
+  header .t{font-weight:700;font-size:18px}
+  header .s{font-size:12px;color:var(--mut)}
+  header .dot{width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block;margin-right:4px}
+  header .dot.on{background:var(--ok)}
+  header .sp{margin-left:auto}
+  header button{background:none;border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:6px 10px;font-size:13px}
+  #top{padding:0 12px;display:flex;flex-direction:column;gap:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.45}
+  .card h3{margin:0 0 4px;font-size:13px;color:var(--mut);font-weight:600}
+  .ring{background:#7f1d1d;border-color:#ef4444}
+  .ring b{font-size:17px}
+  .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .big{flex:1;min-width:120px;padding:14px 10px;border-radius:12px;border:0;font-size:16px;font-weight:700}
+  #log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:86%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45}
+  .me{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:4px}
+  .so{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .tm{font-size:11px;color:var(--mut);margin-top:3px}
+  .chip{background:#334155;color:var(--fg);border:0;border-radius:999px;padding:7px 12px;font-size:13px}
+  .play{background:#dc2626;color:#fff;font-weight:700}
+  #chips{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
+  #chips .chip{white-space:nowrap}
+  form{display:flex;gap:6px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+  #txt{flex:1;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:12px;font-size:16px}
+  #mic,#send{border:0;border-radius:12px;padding:0 14px;font-size:18px}
+  #mic{background:#334155;color:#fff}
+  #mic.on{background:#dc2626}
+  #send{background:var(--acc);color:#111;font-weight:700;font-size:15px}
+  .none{padding:30px 20px;text-align:center;color:var(--mut);line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <span class="face">🐶</span>
+  <div><div class="t">솜이</div><div class="s" id="st"><span class="dot" id="dot"></span>PC 솜이 확인 중</div></div>
+  <div class="sp"><button id="say" type="button">🔈 소리</button></div>
+</header>
+<div id="top"></div>
+<div id="log"></div>
+<div id="chips"></div>
+<form id="f" autocomplete="off">
+  <button id="mic" type="button" aria-label="말로 하기">🎤</button>
+  <input id="txt" placeholder="솜이에게 말하기" enterkeyhint="send">
+  <button id="send" type="submit">보내기</button>
+</form>
+<script>
+(function () {
+  'use strict';
+  var DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app/somi_phone/';
+  var m = /[#&]k=([A-Za-z0-9]{8,40})/.exec(location.hash || '');
+  var K = m ? m[1] : (localStorage.getItem('somiKey') || '');
+  if (m) { try { localStorage.setItem('somiKey', K); } catch (e) {} }
+  var $ = function (id) { return document.getElementById(id); };
+  var logEl = $('log'), topEl = $('top');
+  if (!K) {
+    logEl.innerHTML = '<div class="none">열쇠가 없습니다.<br>PC 솜이를 눌러 메뉴 «폰 솜이 주소 폰으로 보내기»를 누르고,<br>폰에 온 알림을 눌러 여세요.</div>';
+    $('f').style.display = 'none';
+    return;
+  }
+  var BASE = DB + K + '/';
+  var speakOn = localStorage.getItem('somiSpeak') !== '0';
+  var paintSay = function () { $('say').textContent = speakOn ? '🔈 소리' : '🔇 조용히'; };
+  paintSay();
+  $('say').onclick = function () { speakOn = !speakOn; localStorage.setItem('somiSpeak', speakOn ? '1' : '0'); paintSay(); if (!speakOn) try { speechSynthesis.cancel(); } catch (e) {} };
+
+  function req(method, path, body) {
+    var ctl = new AbortController();
+    var to = setTimeout(function () { ctl.abort(); }, 12000);            // 타임아웃 없는 호출 금지
+    return fetch(BASE + path + '.json', {
+      method: method, signal: ctl.signal, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); },
+            function (e) { clearTimeout(to); throw e; });
+  }
+
+  // ── 대화 기록(이 폰에만 50줄) ──
+  var hist = [];
+  try { hist = JSON.parse(localStorage.getItem('somiHist') || '[]'); } catch (e) { hist = []; }
+  function save() { try { localStorage.setItem('somiHist', JSON.stringify(hist.slice(-50))); } catch (e) {} }
+  function hm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function bubble(h, live) {
+    var d = document.createElement('div');
+    d.className = 'msg ' + (h.me ? 'me' : 'so');
+    d.textContent = h.text;
+    var tm = document.createElement('div'); tm.className = 'tm'; tm.textContent = hm(h.at); d.appendChild(tm);
+    if (!h.me && (h.open || (h.buttons && h.buttons.length))) {
+      var row = document.createElement('div'); row.className = 'row';
+      (h.buttons || []).forEach(function (b) {
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (b === '폰에서 틀기' ? ' play' : ''); c.textContent = b;
+        c.onclick = function () { if (b === '폰에서 틀기' && h.open) { location.href = h.open; } else { send(b); } };
+        row.appendChild(c);
+      });
+      d.appendChild(row);
+    }
+    logEl.appendChild(d);
+    if (live) logEl.scrollTop = logEl.scrollHeight;
+  }
+  hist.forEach(function (h) { bubble(h, false); });
+  logEl.scrollTop = logEl.scrollHeight;
+
+  function speak(t) {
+    if (!speakOn || !window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '').replace(/\n+/g, '. ').slice(0, 300));
+      u.lang = 'ko-KR'; u.rate = 1.05; speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  // ── 보내기 ──
+  var pending = 0;
+  function send(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    var h = { me: true, text: text, at: Date.now() };
+    hist.push(h); save(); bubble(h, true);
+    pending = Date.now();
+    var id = Date.now() + '' + Math.floor(Math.random() * 1000);
+    req('PUT', 'in/' + id, { text: text, at: Date.now() }).catch(function (e) {
+      var w = { me: false, text: '못 보냈어요(' + (e && e.message || e) + '). 통신을 보고 다시 보내 주세요.', at: Date.now() };
+      hist.push(w); save(); bubble(w, true);
+    });
+    setTimeout(function () { if (pending && Date.now() - pending >= 29000) { var w = { me: false, text: 'PC 솜이가 30초째 대답이 없어요. PC가 꺼져 있거나 솜이가 쉬는 중일 수 있어요.', at: Date.now() }; hist.push(w); save(); bubble(w, true); pending = 0; } }, 30000);
+    poll(true);
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); var t = $('txt').value; $('txt').value = ''; send(t); };
+
+  // ── 받기 ──
+  var busy = false;
+  function poll(soon) {
+    if (busy) return;
+    busy = true;
+    req('GET', 'out').then(function (o) {
+      var ks = Object.keys(o || {}).sort();
+      return Promise.all(ks.map(function (k) { return req('DELETE', 'out/' + k).catch(function () {}); })).then(function () {
+        ks.forEach(function (k) {
+          var v = o[k] || {};
+          var h = { me: false, text: String(v.text || ''), at: v.at || Date.now(), open: v.open || '', buttons: v.buttons || [] };
+          hist.push(h); bubble(h, true); speak(h.text); pending = 0;
+        });
+        if (ks.length) save();
+      });
+    }).catch(function () {}).then(function () { busy = false; });
+  }
+
+  // ── 첫 화면(근무·모닝콜·알림) ──
+  var lastState = null;
+  function paintState(s) {
+    lastState = s;
+    var age = s && s.at ? (Date.now() - s.at) / 1000 : 1e9;
+    $('dot').className = 'dot' + (age < 150 ? ' on' : '');
+    $('st').lastChild.textContent = age < 150 ? 'PC 솜이 연결됨' : (s && s.at ? 'PC 솜이 대답 없음 — 마지막 ' + hm(s.at) : 'PC 솜이 대답 없음');
+    var html = '';
+    if (s && s.ring) {
+      html += '<div class="card ring"><b>⏰ 모닝콜 중이에요!</b><div class="row"><button class="big" style="background:#22c55e;color:#052e16" data-t="일어났어요">일어났어요</button><button class="big" style="background:#f59e0b;color:#111" data-t="5분만 더">5분만 더</button></div></div>';
+    }
+    if (s && (s.call || s.duty)) {
+      var lines = String(s.duty || '').split('\n').filter(Boolean).slice(-2).map(function (l) { return l.replace(/^- /, ''); });
+      html += '<div class="card"><h3>근무' + (s.call ? ' · 다음 모닝콜 ' + esc(s.call) : '') + '</h3>' + lines.map(esc).join('<br>') + '</div>';
+    }
+    if (s && s.reminders && s.reminders.length) {
+      html += '<div class="card"><h3>알림 ' + s.reminders.length + '개</h3>' + s.reminders.slice(0, 4).map(esc).join('<br>') + '</div>';
+    }
+    topEl.innerHTML = html;
+    Array.prototype.forEach.call(topEl.querySelectorAll('[data-t]'), function (b) { b.onclick = function () { send(b.getAttribute('data-t')); }; });
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pollState() { req('GET', 'state').then(paintState).catch(function () { paintState(lastState); }); }
+
+  // ── 자주 쓰는 말 ──
+  ['내일 근무 뭐야', '할 일 뭐 있어?', '노래 틀어줘', '컴에서 노래 꺼줘', '30분 뒤에 불러줘', '지금 몇 시야', '도움말'].forEach(function (t) {
+    var c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.textContent = t;
+    c.onclick = function () { if (t === '노래 틀어줘') { $('txt').value = ' 틀어줘'; $('txt').focus(); $('txt').setSelectionRange(0, 0); } else send(t); };
+    $('chips').appendChild(c);
+  });
+
+  // ── 말로 하기(크롬 음성 인식) ──
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+  $('mic').onclick = function () {
+    if (!SR) { alert('이 브라우저는 말로 하기를 못 해요. 크롬으로 열어 주세요.'); return; }
+    if (rec) { try { rec.stop(); } catch (e) {} return; }
+    try { speechSynthesis.cancel(); } catch (e) {}
+    rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1;
+    var finalT = '';
+    $('mic').className = 'on';
+    rec.onresult = function (e) {
+      var t = ''; for (var i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) finalT = t; }
+      $('txt').value = t;
+    };
+    rec.onerror = function () {};
+    rec.onend = function () { $('mic').className = ''; rec = null; var t = (finalT || $('txt').value).trim(); if (t) { $('txt').value = ''; send(t); } };
+    rec.start();
+  };
+
+  // 화면이 보일 때 2.5초, 숨어 있으면 20초마다
+  var tick = 0;
+  setInterval(function () { tick++; var vis = document.visibilityState === 'visible'; if (vis || tick % 8 === 0) poll(); if (tick % (vis ? 8 : 24) === 0) pollState(); }, 2500);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { poll(); pollState(); } });
+  poll(); pollState();
+})();
+</script>
+</body>
+</html>
