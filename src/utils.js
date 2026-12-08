@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.46-01'   // 5.46-01 미르가 솜이에게 세관 자료를 부탁하는 배를 작업 일정 첫날 어제~3일 뒤로 좁힘(종전 5일 뒤 — 검수사 2026-12-08 21:17 «가끔 몇일이나 남은 항차를 읽으려고합니다 … 3일 이내것만 찾게하고 그이상은 찾지 않게») · 판정 utils.somiNeedOf 한 벌의 SOMI_AHEAD_DAYS · 연막 tools/smoke_somiask546.mjs 기대값 맞춤.
+export const APP_VERSION = 'TallyOne 5.47'   // 5.47 빈 FR 묶음 — EDI 대표번호를 완료하면 묶인 나머지도 완료(검수사 2026-12-08 23:22 «대표번호 하나를 양하 완료하면 묶인 나머지도 완료 처리» · 23:27 «EDI에 등록된 대표번호» · 23:30 «일단 리스트건부터 수정하고 양하완료 처리 수정 바랍니다») — ① 리스트 경고 «EDI 평택과 매칭 안 되는 컨» 에서 묶음 나머지를 빼고 안내(bundle_member) ② 들어오는 자리(_postVoyage·보관 항차)에서 foldBundleDone — 묶음 목록의 한 묶음에서 그 방향 EDI 에 한 대만 든 컨이 대표번호, 대표번호 완료면 나머지를 같은 기록 + _bundleOf 로 보인다(DB 에 쓰지 않음 · 대표 취소면 같이 풀림 · 터미널 반영도 따라감) ③ 작업량(검수원별 ChiefDashboard·OwnerActivity·호기 crewWorkStats·교대 doneOnShiftKeys)은 isBundleEcho 로 빼 묶음 1대 · 마감텔리는 종전 bundleFold. 실자료 PCSZ 2637E 13묶음 52대. 연막 tools/smoke_bundledone547.mjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.46-01'   // 5.46-01 미르가 솜이에게 세관 자료를 부탁하는 배를 작업 일정 첫날 어제~3일 뒤로 좁힘(종전 5일 뒤 — 검수사 2026-12-08 21:17 «가끔 몇일이나 남은 항차를 읽으려고합니다 … 3일 이내것만 찾게하고 그이상은 찾지 않게») · 판정 utils.somiNeedOf 한 벌의 SOMI_AHEAD_DAYS · 연막 tools/smoke_somiask546.mjs 기대값 맞춤.
 // (앞 판) APP_VERSION = 'TallyOne 5.46'   // 5.46 미르 → 솜이 세관 자료 부탁(검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템» · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다» · «일단 작업 대상에 들면 자료는 찾아 봐야 합니다») — 전체 항차를 받는 기기(voyScope all)의 앱이 10분마다 조용히 utils.customsNeedOf 한 벌로 판정(작업 일정 어제~5일 뒤 · 양하 항차 · 출항 전 · 세관 줄 0 이면 customs · xrayList 0 이고 솜이가 XRAY 0건 확인 안 했으면 xray · 솜이 완료 1시간 안이면 쉼)해 somi_requests/{키}에 트랜잭션으로 부탁(이미 있으면 안 씀 · fbAskSomi · somiAsk.js). XRAY 0건 배는 작업 시작 1시간 전후 한 번 다시(16:21) · 작업 시작 1시간 뒤부터 XRAY 관여 안 함(16:33) · 선별마감본·XRAY 파일을 넣었으면(customsFinal·xrayFinal) 다시 받으러 가지 않음 · 자유 열람 이름으로 로그인한 기기만(로그인 화면 제외). 화면·알림·도움말 없음. 연막 tools/smoke_somiask546.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.45'   // 5.45 맞바꿈을 수석 상황판에서 닫는 단추 둘(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 16:47 «바꿔치기 한적이 여러번 있었는데 그때마다 앱상 출항이 늦었습니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다») — 맞바꿈 알림(SwapSuspectAlert)에서 수석·검수사가 «MGN 확정»(records/{컨}.mgn_pick 'chief' · fbSetMgnPick)·«맞교환 확정»(swapFix 한 줄 + mgn_pick 'swap' 을 한 update 로 · fbConfirmSwapPair)을 누르고 같은 자리에서 풀기(fbClearMgnPick·fbUndoSwapPair). 판정 한 벌 ptkDischargeUnitsOf 가 표식·swapFix 짝(목록 미양하 ↔ 내린 MFN·추가분)을 확정 MGN(총계에서 뺌 · mgnWhy how chief·swap·atd)으로 — 홈·수석 머리줄·세관 MFN 출력(SHORT)·마감텔리 OS-IN·콘앱(3.10 swapFix 넘김)이 같은 답. 손 확정은 그 묶음만 멈춤 판정 없이 확정 짝(다른 묶음은 종전 판정). POD 확정은 손대지 않음. 연막 tools/smoke_mgnpick545.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.44-03'   // 5.44-03 연태 카톡 보고를 보낸 사람이 수석검수면 조 등록(info.craneCrew)·교대 기록(info.crewPoolLog)·그 조 작업자(info.crewPresent)를 만들지 않고 이유를 notes 에 남긴다 · 상황판 AI 칩(utils.aiCrewOf)도 수석은 뺀다(옛 자료 포함) — 판정은 equipHold.isChiefDuty 한 벌(수집기 헬퍼는 서버 직책 없이 코드 명단 staffList.STAFF_LIST 로 판정) · 일반 검수원·앱 호기 단추·미르 등록은 종전. 검수사 2026-12-08 03:40 «카톡에 수석이 있다고해서 호기에 등록이 되면 안됩니다.» 연막 tools/smoke_kakaochief54403.mjs.
@@ -95,7 +96,8 @@ export const APP_VERSION = 'TallyOne 5.46-01'   // 5.46-01 미르가 솜이에�
 //  5.44-03 — 수석에게 알리는 판(카톡 보고로 수석이 호기에 안 들어감)이라 «[수석]» 표지. AI 칩 이야기는 검수사·클로드만 아는 것이라 배너 글에 넣지 않는다.
 //  5.45 — 수석 상황판 단추 판이라 «[수석]» 표지.
 //  5.46 — 아무도 몰라야 하는 판(검수사 16:17)이라 «[관리]» 표지 — 소유자만 배너.
-export const APP_NOTE = '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
+export const APP_NOTE = '[수석] 5.47 빈 FR 묶음은 EDI 에 있는 대표번호를 양하 완료하면 묶인 나머지도 함께 완료됩니다. 작업량은 묶음 1대로 셉니다.'
+// (앞 판) APP_NOTE '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
 // (앞 판) APP_NOTE = '[수석] 5.45 수석 상황판 맞바꿈 알림에서 MGN 확정이나 맞교환 확정을 누르면 그 배 양하가 닫히고 세관 MFN 목록에 MGN 줄이 나옵니다. 잘못 눌렀으면 같은 자리의 풀기 단추로 되돌립니다.'
 // (앞 판) APP_NOTE = '[수석] 5.44-03 카톡에 수석이 올린 작업 보고로는 호기 작업자 등록이 되지 않습니다. 수석이 앱에서 직접 호기를 고르면 종전처럼 호기 작업자로 보입니다.'
 //  5.44-02 — 수석 상황판·홈에서 수석에게 보이는 표시만 바뀐 판이라 «[수석]» 표지(수석·부수석·테스터·소유자만 배너).
@@ -5028,6 +5030,70 @@ export function cancelFailNotice(cn, r) {
   if (r && r.notCompleted) return { title: '취소할 완료 기록이 없습니다', body: `${cn}\n이미 취소되었거나 완료 기록이 없습니다.\n화면이 새로 고쳐지면 다시 확인해 주세요.` };
   return { title: '취소하지 못했습니다', body: `${cn}\n신호를 확인하고 다시 눌러 주세요.\n${(r && r.error) || ''}` };
 }
+// ─── 5.47 빈 FR 묶음 — EDI 대표번호 완료 = 묶음 나머지 완료 ─────────────────────────────
+//  검수사 2026-12-08 23:22 «이건을 대표번호 하나를 양하 완료하면 묶인 나머지도 완료 처리가 되어야 합니다» · 23:27 «EDI에 등록된 대표번호» ·
+//    «나머지는 대표번호를 완료한 사람·시각 + 묶음 표시, 마감텔리·작업량에는 묶음 1대» · 23:30 «그냥 놔두면 수정될때까지 부족으로 뜰테니까요».
+//  실물 PCSZ 2637E — 터미널 BUNDLE LIST 13묶음 52대(4대씩) · EDI 에는 묶음마다 대표번호 한 대(437) · 세관 리스트는 네 대 다(476).
+//    대표번호만 내리면 나머지 39대가 «리스트에 있는데 화물 없음(MGN 후보)·부족» 으로 남는다.
+//  ⇒ 묶음 목록(voyage.bundleList — 수집기 bundlelist.py 정본)의 한 묶음에서 그 방향 EDI 에 든 컨이 **정확히 한 대**면 그 컨이 대표번호다.
+//    대표번호가 완료(앱 완료·터미널 반영 어느 쪽이든 · 누락 flag:'missing' 은 아님)면 나머지 중 완료 기록이 없는 컨을
+//    대표번호 기록 그대로(사람·시각·호기) + `_bundleOf: 대표번호` 로 completed 에 **보이기만** 한다(DB 에 쓰지 않는다 — 대표를 취소하면 같이 풀린다).
+//    EDI 에 두 대 이상(ATPR 2647E·2648E 처럼 네 대 다)이거나 0대면 손대지 않는다(각자 완료). 묶음 목록이 없거나 모양이 틀리면 그대로.
+//  들어오는 자리(firebase._postVoyage · 보관 항차 읽기)에서 foldCnChange 다음에 한 번 부른다 — 진행 숫자·남은 대수·MGN·검수 리스트가 같은 답.
+//  작업량(사람별·호기별·교대별)은 isBundleEcho 로 거른다 — 묶음은 1대(대표번호)로 센다. 마감텔리는 원래 bundleFold 로 1대.
+export function bundleGroupsOf(voyage) {
+  const bl = voyage && voyage.bundleList;
+  if (!bl || typeof bl !== 'object' || (bl._meta && bl._meta.error)) return [];
+  const g = bl.groups;
+  const arr = Array.isArray(g) ? g : (g && typeof g === 'object' ? Object.values(g) : []);
+  return arr.filter((x) => x && Array.isArray(x.cns) && x.cns.length >= 2)
+    .map((x) => ({ no: String(x.no || ''), cns: x.cns.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean) }))
+    .filter((x) => x.cns.length >= 2);
+}
+/** 방향 sec 에서 묶음별 대표번호 — [{rep, others:[…], no}] (EDI 에 한 대만 든 묶음만). */
+export function bundleRepsOf(voyage, mode) {
+  const sec = (voyage && voyage[mode]) || {};
+  const edi = sec.ediContainers || {};
+  const inEdi = new Set();
+  for (const [k, c] of Object.entries(edi)) {
+    if (!c || c.isBooking || c.pendingCn) continue;
+    inEdi.add(String((c && c.cn) || k || '').trim().toUpperCase());
+  }
+  const out = [];
+  for (const g of bundleGroupsOf(voyage)) {
+    const hit = g.cns.filter((cn) => inEdi.has(cn));
+    if (hit.length !== 1) continue;
+    out.push({ rep: hit[0], others: g.cns.filter((cn) => cn !== hit[0]), no: g.no });
+  }
+  return out;
+}
+/** 묶음 대표번호 완료를 따라 보인 완료 기록인가(작업량에서 뺀다). */
+export function isBundleEcho(rec) {
+  return !!(rec && typeof rec === 'object' && rec._bundleOf);
+}
+export function foldBundleDone(voyage) {
+  if (!voyage || typeof voyage !== 'object' || !voyage.bundleList) return voyage;
+  let out = voyage;
+  for (const mode of ['discharge', 'loading']) {
+    const sec = out[mode]; if (!sec || typeof sec !== 'object') continue;
+    const reps = bundleRepsOf(out, mode); if (!reps.length) continue;
+    const src = sec.completed || {};
+    let done = null;
+    for (const b of reps) {
+      const w = src[b.rep];
+      if (!w || (typeof w === 'object' && w.flag === 'missing')) continue;
+      const base = typeof w === 'object' ? w : { at: w };
+      for (const cn of b.others) {
+        if (src[cn]) continue;                                   // 사람이 따로 완료한 나머지는 그 기록 그대로
+        if (!done) done = { ...src };
+        done[cn] = { ...base, _bundleOf: b.rep };
+      }
+    }
+    if (done) out = { ...out, [mode]: { ...sec, completed: done } };
+  }
+  return out;
+}
+
 export function foldCnChange(voyage) {
   if (!voyage || typeof voyage !== 'object') return voyage;
   let out = voyage;
@@ -8282,6 +8348,7 @@ export function doneOnShiftKeys(voyage, keys = null) {
     for (const r of Object.values(comp)) {
       if (!r) continue;
       if (typeof r === 'object' && r.flag === 'missing') continue;
+      if (isBundleEcho(r)) continue;   // 5.47: 묶음 대표번호를 따라 보인 완료 — 교대 작업량은 묶음 1대
       const k = typeof r === 'object' ? shiftKeyOfMs(r.at) : '';
       if (!k) { out.noAt += 1; continue; }
       if (ks && !ks.has(k)) continue;
@@ -10102,7 +10169,7 @@ export function crewWorkStats(voyage) {
       seen[cn] = { at: r.at, no, by: '', pos: r.pos || '' };
     }
     for (const [cn, r] of Object.entries(sec.completed || {})) {
-      if (!r || !r.at) continue;
+      if (!r || !r.at || isBundleEcho(r)) continue;   // 5.47: 묶음 나머지(대표번호를 따라 보인 완료)는 호기·사람 작업량에서 뺀다 — 묶음 1대
       const by = String(r.by || '').trim(); const who = by && !isTermApplied(r) ? by : '';
       if (seen[cn]) { if (!seen[cn].no) seen[cn].no = craneNo(r.equip); if (!seen[cn].by) seen[cn].by = who; continue; }
       seen[cn] = { at: r.at, no: craneNo(r.equip), by: who, pos: '' };

@@ -12,7 +12,7 @@
 //     ...
 //   ]
 
-import { isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
+import { bundleRepsOf, isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
 import { isoToLabel, isUnknownIso, isoConflictOf, isReeferContainer, isVirtualCn, isLuggageCn, isHoldTier, isPtkResolved, podConflictOf, isListOriginRecord } from './utils.js';   // 3.4: isHoldTier — 클래스 8 홀드 판정 한 벌
 import { reconcileSources, reconBundleText, reconTermNum, reconUnknownText, reconTermLabel } from './sourceRecon.js';   // 4.22: 자료별 대조 한 벌
 import { frBundlesOf, bundleDocOffText } from './tallyReport.js';   // 4.55: 터미널 묶음 목록(서류)과 앱 목록이 어긋나는 곳을 따로 알린다(양하·선적 모두)
@@ -476,6 +476,27 @@ export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRec
           voice: '',
           count: shiftFound.length,
           details: { shiftCns: shiftFound },
+        });
+      }
+      //  ★ 5.47 — 빈 FR 묶음 나머지는 «EDI 밖 리스트분» 이 아니다. 터미널 EDI 는 묶음마다 대표번호 한 대만 싣고(PCSZ 2637E 13묶음 · EDI 437 · 세관 476)
+      //    나머지는 대표번호와 함께 내린다 — 검수사 2026-12-08 23:30 «일단 리스트건부터 수정하고 양하완료 처리 수정 바랍니다».
+      //    판정은 utils.bundleRepsOf 한 벌(묶음 목록에서 그 방향 EDI 에 한 대만 든 묶음의 나머지). 경고가 아니라 안내다.
+      let bundleOthers = [];
+      try {
+        const _bo = new Set();
+        for (const b of bundleRepsOf(voyage, mode)) for (const cn of b.others) _bo.add(cn);
+        bundleOthers = extraCns.filter(cn => _bo.has(String(cn || '').toUpperCase()));
+      } catch (e) { console.warn('[빈 FR 묶음 나머지] 판정 실패(경고 그대로):', e && e.message); }
+      if (bundleOthers.length > 0) {
+        extraCns = extraCns.filter(cn => !bundleOthers.includes(cn));
+        const _bn = (() => { try { return bundleRepsOf(voyage, mode).length; } catch (e) { return 0; } })();
+        alerts.push({
+          level: 'info',
+          code: 'bundle_member',
+          msg: `빈 FR 묶음 ${_bn}곳 — EDI 는 대표번호 한 대씩, 나머지 ${bundleOthers.length}대는 대표번호를 완료하면 함께 완료`,
+          voice: '',
+          count: bundleOthers.length,
+          details: { bundleCns: bundleOthers },
         });
       }
       let lugFound = extraCns.filter(cn => _isLug(cn));

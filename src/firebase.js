@@ -14,7 +14,7 @@ import {
 import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
-import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
+import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
@@ -2655,6 +2655,7 @@ function _postVoyage(k, v) {
   try { v = dropOtherVoyagePlan(v); } catch (e) { console.warn('[다른 항차 덱플랜] 걸러내기 실패 —', k, e); }
   try { v = dropOtherPortRecords(v); } catch (e) { console.warn('[타항 리스트] 걸러내기 실패 —', k, e); }   // 5.31-02: 배 전체 리스트의 타항분(인천·광양·부산…)은 읽을 때 가린다 — KKLC 2611N «앱스스로 평택것만 추출해서 읽어와야»   // 4.84-01: 양하 덱플랜이 선적에 잘못 올라와 있어도 선적 화면에는 그리지 않는다
   try { v = foldCnChange(v); } catch (e) { console.warn('[컨번호 변경] 같은 칸 맞추기 실패 —', k, e); }   // 5.38-01: 번호 변경(prevCn)·번호 오타 짝(termCn)의 옛 번호 완료·리스트 행을 새 번호 칸으로(진행 숫자 280/280) — 보관 때 restoreStaleRawEdi 가 되돌린다
+  try { v = foldBundleDone(v); } catch (e) { console.warn('[빈 FR 묶음] 대표번호 완료 따라가기 실패 —', k, e); }   // 5.47: EDI 대표번호 완료면 묶음 나머지도 완료로 보인다(DB 에 쓰지 않음)
   try { v = applyCatosPos(v); } catch (e) { console.warn('[터미널 자리] 반영 실패 —', k, e); }
   try { v = inferDischargePos(v); } catch (e) { console.warn('[양하 내린 칸 추정] 반영 실패 —', k, e); }   // 4.55-03: 양하 완료 순서로 먼저 나온 컨의 실제 칸 추정(메모리만) — 다음 줄 맞교환이 밀려난 컨을 보낸다
   try { v = applyAutoSwap(v); } catch (e) { console.warn('[자동 맞교환] 반영 실패 —', k, e); }   // 3.13: 밀려난 계획 컨 → 비운 자리
@@ -3408,7 +3409,7 @@ export async function fbGetArchiveVoyage(voyageKey) {
     if (k.startsWith('_')) continue;
     out[k] = v;
   }
-  return foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(out)))));   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
+  return foldBundleDone(foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(out))))));   // 5.47: 묶음 대표번호 완료 따라가기도 같은 한 벌   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
 }
 
 // ── TallyOne 1.6: 마감 텔리 생성 시각 기록 ──

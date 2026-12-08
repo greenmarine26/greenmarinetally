@@ -95,7 +95,7 @@ function TallyPersonLog({ name, rows, voyages, from, onClose }) {
   const sum = useMemo(() => tallyPersonSum(rows, name, { doneOf: (n) => {
     let k = 0;
     Object.values(voyages || {}).forEach((v) => ['discharge', 'loading'].forEach((md) => Object.values((v && v[md] && v[md].completed) || {}).forEach((c) => {
-      if (completedByLabel(c, (v && v.info) || null) === n && (c.at || 0) >= from) k++;   // 3.16: 터미널 반영분은 조 등록 근무자로
+      if (c && !c._bundleOf && completedByLabel(c, (v && v.info) || null) === n && (c.at || 0) >= from) k++;   // 5.47: 묶음 나머지는 세지 않는다   // 3.16: 터미널 반영분은 조 등록 근무자로
     })));
     return k;
   } }), [rows, name, voyages, from]);

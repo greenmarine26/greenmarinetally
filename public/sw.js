@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.46-01';
-const NOTE = '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.47';
+const NOTE = '[수석] 5.47 빈 FR 묶음은 EDI 에 있는 대표번호를 양하 완료하면 묶인 나머지도 함께 완료됩니다. 작업량은 묶음 1대로 셉니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

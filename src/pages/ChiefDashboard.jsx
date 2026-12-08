@@ -509,7 +509,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
         const sec = v?.[mode];
         if (!sec) return;
         Object.values(sec.completed || {}).forEach(comp => {
-          if (!comp.by) return;
+          if (!comp.by || comp._bundleOf) return;   // 5.47: 묶음 나머지(대표번호를 따라 보인 완료)는 검수원 대수에서 뺀다 — 묶음 1대
           if (!stats[comp.by]) stats[comp.by] = { name: comp.by, total: 0, today: 0, lastAt: 0, dis: 0, loa: 0 };
           stats[comp.by].total++;
           if (mode === 'discharge') stats[comp.by].dis++;
