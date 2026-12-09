@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.47-01'   // 5.47-01 폰 솜이 화면 public/somi.html — 검수사 개인 비서 솜이(PC)와 폰에서 말 주고받기·모닝콜/알림 단추(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»). 메뉴에 길 없음 · 주소 꼬리 열쇠를 아는 폰만 · RTDB somi_phone/{열쇠} · build.sh 가 루트에도 복사. 앱 화면·판정은 그대로.
+export const APP_VERSION = 'TallyOne 5.48'   // 5.48 MFN 이 남은 배는 미르가 솜이에게 세관리스트를 다시 받아 오게 함(검수사 2026-12-09 08:09 «mfn이 발생될때 중간 중간 리스트를 새로 받아 보는 기능» · 08:12 «맞을때 까지 확인 해보고 맞으면 그만하고 틀리면1시간 마다 보다가 작업시간 2시간 전부터 30분마다») — 판정 utils.somiNeedOf 한 벌의 listRecheck(세관 줄이 있는 배 · mfnItemsOf 1대 이상 · 시작 2시간 전까지 1시간·그 뒤 30분 · done.listAt) · fbAskSomi 가 listRecheck·mfn 을 싣는다 · 화면은 그대로. 연막 tools/smoke_somilist548.mjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.47-01'   // 5.47-01 폰 솜이 화면 public/somi.html — 검수사 개인 비서 솜이(PC)와 폰에서 말 주고받기·모닝콜/알림 단추(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»). 메뉴에 길 없음 · 주소 꼬리 열쇠를 아는 폰만 · RTDB somi_phone/{열쇠} · build.sh 가 루트에도 복사. 앱 화면·판정은 그대로.
 // (앞 판) APP_VERSION = 'TallyOne 5.47'   // 5.47 빈 FR 묶음 — EDI 대표번호를 완료하면 묶인 나머지도 완료(검수사 2026-12-08 23:22 «대표번호 하나를 양하 완료하면 묶인 나머지도 완료 처리» · 23:27 «EDI에 등록된 대표번호» · 23:30 «일단 리스트건부터 수정하고 양하완료 처리 수정 바랍니다») — ① 리스트 경고 «EDI 평택과 매칭 안 되는 컨» 에서 묶음 나머지를 빼고 안내(bundle_member) ② 들어오는 자리(_postVoyage·보관 항차)에서 foldBundleDone — 묶음 목록의 한 묶음에서 그 방향 EDI 에 한 대만 든 컨이 대표번호, 대표번호 완료면 나머지를 같은 기록 + _bundleOf 로 보인다(DB 에 쓰지 않음 · 대표 취소면 같이 풀림 · 터미널 반영도 따라감) ③ 작업량(검수원별 ChiefDashboard·OwnerActivity·호기 crewWorkStats·교대 doneOnShiftKeys)은 isBundleEcho 로 빼 묶음 1대 · 마감텔리는 종전 bundleFold. 실자료 PCSZ 2637E 13묶음 52대. 연막 tools/smoke_bundledone547.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.46-01'   // 5.46-01 미르가 솜이에게 세관 자료를 부탁하는 배를 작업 일정 첫날 어제~3일 뒤로 좁힘(종전 5일 뒤 — 검수사 2026-12-08 21:17 «가끔 몇일이나 남은 항차를 읽으려고합니다 … 3일 이내것만 찾게하고 그이상은 찾지 않게») · 판정 utils.somiNeedOf 한 벌의 SOMI_AHEAD_DAYS · 연막 tools/smoke_somiask546.mjs 기대값 맞춤.
 // (앞 판) APP_VERSION = 'TallyOne 5.46'   // 5.46 미르 → 솜이 세관 자료 부탁(검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템» · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다» · «일단 작업 대상에 들면 자료는 찾아 봐야 합니다») — 전체 항차를 받는 기기(voyScope all)의 앱이 10분마다 조용히 utils.customsNeedOf 한 벌로 판정(작업 일정 어제~5일 뒤 · 양하 항차 · 출항 전 · 세관 줄 0 이면 customs · xrayList 0 이고 솜이가 XRAY 0건 확인 안 했으면 xray · 솜이 완료 1시간 안이면 쉼)해 somi_requests/{키}에 트랜잭션으로 부탁(이미 있으면 안 씀 · fbAskSomi · somiAsk.js). XRAY 0건 배는 작업 시작 1시간 전후 한 번 다시(16:21) · 작업 시작 1시간 뒤부터 XRAY 관여 안 함(16:33) · 선별마감본·XRAY 파일을 넣었으면(customsFinal·xrayFinal) 다시 받으러 가지 않음 · 자유 열람 이름으로 로그인한 기기만(로그인 화면 제외). 화면·알림·도움말 없음. 연막 tools/smoke_somiask546.mjs.
@@ -97,7 +98,8 @@ export const APP_VERSION = 'TallyOne 5.47-01'   // 5.47-01 폰 솜이 화면 pub
 //  5.44-03 — 수석에게 알리는 판(카톡 보고로 수석이 호기에 안 들어감)이라 «[수석]» 표지. AI 칩 이야기는 검수사·클로드만 아는 것이라 배너 글에 넣지 않는다.
 //  5.45 — 수석 상황판 단추 판이라 «[수석]» 표지.
 //  5.46 — 아무도 몰라야 하는 판(검수사 16:17)이라 «[관리]» 표지 — 소유자만 배너.
-export const APP_NOTE = '[관리] 5.47-01 검수사 개인 비서 솜이의 폰 화면을 붙였습니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
+export const APP_NOTE = '[관리] 5.48 양하에 MFN 이 남으면 미르가 세관리스트를 다시 받아 맞을 때까지 대조합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
+// (앞 판) APP_NOTE '[관리] 5.47-01 검수사 개인 비서 솜이의 폰 화면을 붙였습니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
 // (앞 판) APP_NOTE '[수석] 5.47 빈 FR 묶음은 EDI 에 있는 대표번호를 양하 완료하면 묶인 나머지도 함께 완료됩니다. 작업량은 묶음 1대로 셉니다.'
 // (앞 판) APP_NOTE '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
 // (앞 판) APP_NOTE = '[수석] 5.45 수석 상황판 맞바꿈 알림에서 MGN 확정이나 맞교환 확정을 누르면 그 배 양하가 닫히고 세관 MFN 목록에 MGN 줄이 나옵니다. 잘못 눌렀으면 같은 자리의 풀기 단추로 되돌립니다.'
@@ -14361,6 +14363,12 @@ export const SOMI_AHEAD_DAYS = 3;
 //    · 16:24 «세관에서 갑자기 보내는 경우도 있습니다.» · 16:33 «작업이 시작하면 100개가 더 왔어도 저희에 관여 하지 않습니다.»
 //    ⇒ 작업 시작(planDate 앞 시각) 1시간 전 ~ 1시간 뒤 사이에 한 번만 — 0건 확인이 그 창보다 앞선 것이면 XRAY 를 다시 부탁한다(xrayRecheck).
 export const SOMI_XRAY_RECHECK_MS = 60 * 60 * 1000;
+//  5.48 MFN 세관리스트 다시 받기 — 검수사 2026-12-09 08:09 «mfn이 발생될때 중간 중간 리스트를 새로 받아 보는 기능이 필요함»(DJCT 양하 부족 6 → 세관리스트를 다시 받으니 146 맞음)
+//    · 08:12 «맞을때 까지 확인 해보고 맞으면 그만하고 틀리면1시간 마다 보다가 작업시간 2시간 전부터 30분마다»
+//    ⇒ 세관 줄이 이미 있는 배에 MFN(mfnItemsOf 한 벌)이 1대라도 있으면 세관리스트만 다시 부탁(listRecheck) — 작업 시작 2시간 전까지 1시간, 그 뒤 30분. MFN 0 이면 멈춘다.
+export const SOMI_LIST_RECHECK_MS = 60 * 60 * 1000;
+export const SOMI_LIST_RECHECK_NEAR_MS = 30 * 60 * 1000;
+export const SOMI_LIST_NEAR_BEFORE_MS = 2 * 60 * 60 * 1000;
 function _kstDayNum(ms) {           // 한국 날짜 → 날 수(1970-01-01 기준)
   return Math.floor((Number(ms) + 9 * 3600 * 1000) / 86400000);
 }
@@ -14369,6 +14377,24 @@ function _planStartKst(planDate) {
   if (!all.length) return null;
   const m = all[0];
   return { day: Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000), ms: m[4] ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]) : 0 };
+}
+/** 5.48 세관리스트가 아직 덮지 못한 양하 대수 — MFN(mfnItemsOf 한 벌) + EDI 평택 실번호 중 리스트 줄이 없는 컨(진단 «리스트 부족» 과 같은 근거: isPtkResolved·isVirtualCn·isListOriginRecord).
+ *  검수사 2026-12-09 08:09 DJCT 0230E — 리스트 «6개 부족» 이 세관리스트를 다시 받으니 146 으로 맞았다. 순수 함수. */
+export function somiListGapOf(voyage) {
+  const sec = (voyage && voyage.discharge) || {};
+  const recs = sec.records || {};
+  const mfn = new Set(Object.keys(_mfnItemsCached(voyage) || {}).map(unitCnNorm));
+  let short = 0;
+  for (const [k, c] of Object.entries(sec.ediContainers || {})) {
+    if (!c || c.isBooking || c.pendingCn) continue;
+    const cn = unitCnNorm(c.cn || k);
+    if (!cn || isVirtualCn(cn) || mfn.has(cn)) continue;
+    const r = recs[cn] || recs[c.cn] || null;
+    if (!isPtkResolved({ ...c, cn }, r, 'discharge')) continue;
+    if (r && isListOriginRecord(r)) continue;
+    short++;
+  }
+  return mfn.size + short;
 }
 /** 이 항차에 솜이에게 부탁할 것 — { need:['customs'|'xray'], xrayRecheck } 또는 null. 순수 함수(연막검사가 실자료로 부른다).
  *  done = somi_requests_done/{키} — {at, ok, customsFinal, xrayFinal, xrayZero, xrayZeroAt, registered}. */
@@ -14391,6 +14417,17 @@ export function somiNeedOf(voyage, nowMs, done) {
   const recheck = noXray && !!d.xrayZero && ps.ms > 0 && Math.abs(nowMs - ps.ms) <= SOMI_XRAY_RECHECK_MS
     && last < ps.ms - SOMI_XRAY_RECHECK_MS;
   if (recheck) return { need: cus || d.customsFinal ? ['xray'] : ['customs', 'xray'], xrayRecheck: true };
+  //  5.48 MFN·리스트 부족이 남은 배 — 세관리스트만 다시(맞으면 멈춤 · 시작 2시간 전부터 30분 · 그 전 1시간)
+  if (cus || d.customsFinal) {
+    let mfn = 0;
+    try { mfn = somiListGapOf(voyage); } catch (e) { mfn = 0; }
+    if (mfn > 0) {
+      const gap = ps.ms > 0 && nowMs >= ps.ms - SOMI_LIST_NEAR_BEFORE_MS ? SOMI_LIST_RECHECK_NEAR_MS : SOMI_LIST_RECHECK_MS;
+      const lastL = Math.max(Number(d.listAt) || 0, Number(d.at) || 0);
+      if (!(lastL > 0 && nowMs - lastL < gap)) return { need: ['customs'], xrayRecheck: false, listRecheck: true, mfn };
+      return null;
+    }
+  }
   if (Number(d.at) > 0 && nowMs - Number(d.at) < SOMI_RETRY_MS) return null;      // 솜이가 막 끝냈다(또는 기다리는 중)
   const need = [];
   if (!cus && !d.customsFinal) need.push('customs');                              // 선별마감본을 넣었으면 등록은 솜이·수집기 몫(다시 받으러 가지 않음)

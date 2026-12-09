@@ -1,221 +1,303 @@
 <!DOCTYPE html>
-<!-- 폰 솜이 — 검수사 개인 비서 솜이(PC)와 폰에서 말을 주고받는 화면(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»).
-     검수앱 메뉴 어디에도 이 화면으로 가는 길은 없다. 주소 꼬리 #k=열쇠 를 아는 폰만 쓴다(열쇠는 PC 솜이가 폰 알림으로 보내 준다).
-     주고받기는 RTDB somi_phone/{열쇠}/in · out · state — PC 솜이(phone.py)가 4초마다 읽는다. -->
+<!-- 폰 솜이 — 검수사 개인 비서 솜이(PC)를 폰에서. 솜이가 화면 아래를 돌아다니고, 누르면 말풍선에서 «말로/글로» 골라 일을 시킨다(검수사 2026-12-09 09:16).
+     검수앱 메뉴 어디에도 이 화면으로 가는 길은 없다. 주소 꼬리 #k=열쇠 를 아는 폰만 쓴다(한 번 열면 그 폰에 기억).
+     주고받기는 RTDB somi_phone/{열쇠}/in · out · state — PC 솜이(phone.py)가 4초마다 읽는다. 그림은 PC 솜이와 같은 몰티즈 움직임(somi-sprite/). -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0f172a">
 <meta name="robots" content="noindex">
 <title>솜이</title>
-<link rel="icon" href="./icon-192.png">
+<link rel="icon" href="./somi-icon-192.png">
+<link rel="apple-touch-icon" href="./somi-icon-192.png">
+<link rel="manifest" href="./somi.webmanifest">
 <style>
-  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--fg:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--me:#2563eb}
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
-  body{display:flex;flex-direction:column;max-width:640px;margin:0 auto}
-  header{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
-  header .face{font-size:30px}
-  header .t{font-weight:700;font-size:18px}
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--fg:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+  #scene{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 15%,#1e3a5f 0%,#0f172a 60%)}
+  #ground{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(#14532d,#052e16);border-top:2px solid #166534}
+  #ground:before{content:"";position:absolute;left:0;right:0;top:-10px;height:12px;background:repeating-linear-gradient(90deg,transparent 0 9px,#15803d 9px 11px);opacity:.6}
+  header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 6px;z-index:5}
+  header .t{font-weight:700;font-size:17px}
   header .s{font-size:12px;color:var(--mut)}
-  header .dot{width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block;margin-right:4px}
-  header .dot.on{background:var(--ok)}
-  header .sp{margin-left:auto}
-  header button{background:none;border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:6px 10px;font-size:13px}
-  #top{padding:0 12px;display:flex;flex-direction:column;gap:8px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.45}
-  .card h3{margin:0 0 4px;font-size:13px;color:var(--mut);font-weight:600}
-  .ring{background:#7f1d1d;border-color:#ef4444}
-  .ring b{font-size:17px}
-  .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-  .big{flex:1;min-width:120px;padding:14px 10px;border-radius:12px;border:0;font-size:16px;font-weight:700}
-  #log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-  .msg{max-width:86%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45}
-  .me{align-self:flex-end;background:var(--me);color:#fff;border-bottom-right-radius:4px}
-  .so{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
-  .tm{font-size:11px;color:var(--mut);margin-top:3px}
-  .chip{background:#334155;color:var(--fg);border:0;border-radius:999px;padding:7px 12px;font-size:13px}
-  .play{background:#dc2626;color:#fff;font-weight:700}
-  #chips{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
-  #chips .chip{white-space:nowrap}
-  form{display:flex;gap:6px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
-  #txt{flex:1;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:12px;padding:12px;font-size:16px}
-  #mic,#send{border:0;border-radius:12px;padding:0 14px;font-size:18px}
-  #mic{background:#334155;color:#fff}
-  #mic.on{background:#dc2626}
-  #send{background:var(--acc);color:#111;font-weight:700;font-size:15px}
-  .none{padding:30px 20px;text-align:center;color:var(--mut);line-height:1.7}
+  .dot{width:8px;height:8px;border-radius:50%;background:#64748b;display:inline-block;margin-right:4px}
+  .dot.on{background:var(--ok)}
+  header .sp{margin-left:auto;display:flex;gap:6px}
+  header button{background:rgba(30,41,59,.85);border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:6px 9px;font-size:13px}
+  #info{position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));z-index:4;display:flex;flex-direction:column;gap:6px}
+  .card{background:rgba(30,41,59,.88);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:13.5px;line-height:1.45}
+  .card h3{margin:0 0 2px;font-size:12px;color:var(--mut);font-weight:600}
+  #dog{position:absolute;bottom:13%;left:40%;width:190px;height:150px;transform-origin:50% 100%;cursor:pointer;z-index:3}
+  #spr{position:absolute;bottom:0;left:50%;background-repeat:no-repeat;image-rendering:auto;transform-origin:50% 100%}
+  #shadow{position:absolute;bottom:-6px;left:50%;width:110px;height:14px;margin-left:-55px;border-radius:50%;background:rgba(0,0,0,.35)}
+  #bub{position:absolute;z-index:6;left:12px;right:12px;bottom:calc(13% + 150px);display:none}
+  #bub .in{background:#f8fafc;color:#0f172a;border-radius:18px;padding:12px 14px;font-size:16px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:42vh;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #bub .tail{position:absolute;bottom:-12px;width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:14px solid #f8fafc}
+  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .b{flex:1;min-width:110px;border:0;border-radius:12px;padding:13px 10px;font-size:16px;font-weight:700}
+  .b.v{background:#2563eb;color:#fff}.b.t{background:#0f172a;color:#fff}.b.ok{background:var(--ok);color:#052e16}.b.w{background:var(--acc);color:#111}.b.r{background:#dc2626;color:#fff}.b.g{background:#e2e8f0;color:#0f172a}
+  #txtrow{display:none;gap:6px;margin-top:10px}
+  #txt{flex:1;border:1px solid #cbd5e1;border-radius:10px;padding:11px;font-size:16px;color:#0f172a}
+  #send{border:0;border-radius:10px;background:var(--acc);font-weight:700;padding:0 14px;font-size:15px}
+  #mic.on{animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.55}}
+  #log{position:fixed;inset:0;background:rgba(15,23,42,.97);z-index:9;display:none;flex-direction:column}
+  #log .hd{display:flex;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 14px 8px;font-weight:700}
+  #log .hd button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--fg);border-radius:10px;padding:6px 10px}
+  #log .ls{flex:1;overflow-y:auto;padding:6px 12px 20px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:86%;padding:8px 11px;border-radius:13px;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.45}
+  .me{align-self:flex-end;background:#2563eb;color:#fff}.so{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+  .tm{font-size:11px;color:var(--mut);margin-top:2px}
+  #hint{position:absolute;bottom:4%;left:0;right:0;text-align:center;color:#bbf7d0;font-size:13px;opacity:.85;z-index:2}
+  .none{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--mut);line-height:1.8;z-index:10;background:var(--bg)}
 </style>
 </head>
 <body>
+<div id="scene"><div id="ground"></div><div id="hint">솜이를 누르면 일을 시킬 수 있어요</div>
+  <div id="dog"><div id="shadow"></div><div id="spr"></div></div>
+</div>
 <header>
-  <span class="face">🐶</span>
-  <div><div class="t">솜이</div><div class="s" id="st"><span class="dot" id="dot"></span>PC 솜이 확인 중</div></div>
-  <div class="sp"><button id="say" type="button">🔈 소리</button></div>
+  <div><div class="t">솜이</div><div class="s" id="st"><span class="dot" id="dot"></span><span id="stt">PC 솜이 확인 중</span></div></div>
+  <div class="sp"><button id="say" type="button">🔈</button><button id="duty" type="button">근무</button><button id="hist" type="button">기록</button></div>
 </header>
-<div id="top"></div>
-<div id="log"></div>
-<div id="chips"></div>
-<form id="f" autocomplete="off">
-  <button id="mic" type="button" aria-label="말로 하기">🎤</button>
-  <input id="txt" placeholder="솜이에게 말하기" enterkeyhint="send">
-  <button id="send" type="submit">보내기</button>
-</form>
+<div id="info"></div>
+<div id="bub"><div class="in"><div id="btx"></div><div class="row" id="bbt"></div>
+  <div id="txtrow"><input id="txt" placeholder="솜이에게 적기" enterkeyhint="send" autocomplete="off"><button id="send" type="button">보내기</button></div></div><div class="tail" id="tail"></div></div>
+<div id="log"><div class="hd">대화 기록<button id="logx" type="button">닫기</button></div><div class="ls" id="ls"></div></div>
 <script>
 (function () {
   'use strict';
   var DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app/somi_phone/';
   var m = /[#&]k=([A-Za-z0-9]{8,40})/.exec(location.hash || '');
   var K = m ? m[1] : (localStorage.getItem('somiKey') || '');
-  if (m) { try { localStorage.setItem('somiKey', K); } catch (e) {} }
+  if (m) { try { localStorage.setItem('somiKey', K); history.replaceState(null, '', location.pathname); } catch (e) {} }
   var $ = function (id) { return document.getElementById(id); };
-  var logEl = $('log'), topEl = $('top');
   if (!K) {
-    logEl.innerHTML = '<div class="none">열쇠가 없습니다.<br>PC 솜이를 눌러 메뉴 «폰 솜이 주소 폰으로 보내기»를 누르고,<br>폰에 온 알림을 눌러 여세요.</div>';
-    $('f').style.display = 'none';
-    return;
+    var d = document.createElement('div'); d.className = 'none';
+    d.innerHTML = '열쇠가 없습니다.<br>PC 솜이를 눌러 메뉴 «폰 솜이 주소 폰으로 보내기»를 누르거나<br>클로드가 준 QR을 폰 카메라로 찍어 여세요.';
+    document.body.appendChild(d); return;
   }
   var BASE = DB + K + '/';
+  function req(method, path, body) {
+    var ctl = new AbortController(); var to = setTimeout(function () { ctl.abort(); }, 12000);   // 타임아웃 없는 호출 금지
+    return fetch(BASE + path + '.json', { method: method, signal: ctl.signal, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }, function (e) { clearTimeout(to); throw e; });
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  // ── 솜이 움직임(PC 솜이와 같은 그림) ──
+  var A = null, SC = 1.45, dog = $('dog'), spr = $('spr');
+  var st = { name: 'wag', fi: 0, until: 0, x: 0.4, dir: 1, tx: null, lock: '' };
+  function setAnim(name, secs, lock) {
+    if (!A || !A[name]) return;
+    st.name = name; st.fi = 0; st.until = Date.now() + (secs || 6) * 1000; if (lock !== undefined) st.lock = lock;
+    var a = A[name];
+    spr.style.width = a.w + 'px'; spr.style.height = a.h + 'px';
+    spr.style.backgroundImage = 'url(./somi-sprite/' + name + '.webp)';
+    spr.style.backgroundSize = (a.w * a.n) + 'px ' + a.h + 'px';
+    paintDir();
+  }
+  function paintDir() { var a = A && A[st.name]; if (!a) return; spr.style.marginLeft = (-a.w / 2) + 'px'; spr.style.transform = 'scale(' + (st.dir < 0 ? -SC : SC) + ',' + SC + ')'; }
+  var lastF = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!A) return;
+    var a = A[st.name]; if (!a) return;
+    if (t - lastF >= a.ms) { lastF = t; st.fi = (st.fi + 1) % a.n; spr.style.backgroundPosition = (-st.fi * a.w) + 'px 0'; }
+    var W = window.innerWidth;
+    if (st.name === 'walk' || st.name === 'run') {
+      var sp = (st.name === 'run' ? 0.0028 : 0.0011) * (16 / 16);
+      st.x += st.dir * sp;
+      if (st.tx !== null && ((st.dir > 0 && st.x >= st.tx) || (st.dir < 0 && st.x <= st.tx))) { st.tx = null; choose(); }
+      if (st.x < 0.02) { st.x = 0.02; st.dir = 1; paintDir(); }
+      if (st.x > 0.98) { st.x = 0.98; st.dir = -1; paintDir(); }
+    }
+    dog.style.left = (st.x * W - 95) + 'px';
+    if (!st.lock && Date.now() > st.until) choose();
+    placeBubble();
+  }
+  function choose() {
+    if (st.lock) return;
+    var h = new Date().getHours(), r = Math.random();
+    if (h >= 23 || h < 6) { if (r < 0.8) return setAnim('sleep', 30); }
+    if (r < 0.32) { st.tx = 0.1 + Math.random() * 0.8; st.dir = st.tx > st.x ? 1 : -1; return setAnim('walk', 20); }
+    if (r < 0.40) { st.tx = 0.1 + Math.random() * 0.8; st.dir = st.tx > st.x ? 1 : -1; return setAnim('run', 8); }
+    var pick = ['wag', 'sniff', 'sitdown', 'lie', 'play', 'snack', 'coffee', 'read'];
+    setAnim(pick[Math.floor(Math.random() * pick.length)], 6 + Math.random() * 6);
+  }
+  fetch('./somi-sprite/somi-anims.json', { cache: 'force-cache' }).then(function (r) { return r.json(); }).then(function (j) { A = j; setAnim('wag', 4); requestAnimationFrame(frame); }).catch(function () {});
+
+  // ── 말풍선 ──
+  var bub = $('bub'), btx = $('btx'), bbt = $('bbt'), bubTimer = 0;
+  function placeBubble() {
+    if (bub.style.display !== 'block') return;
+    var x = Math.max(24, Math.min(window.innerWidth - 36, st.x * window.innerWidth));
+    $('tail').style.left = (x - 24) + 'px';
+  }
+  function show(text, buttons, opts) {
+    opts = opts || {};
+    btx.textContent = text || '';
+    bbt.innerHTML = '';
+    (buttons || []).forEach(function (b) {
+      var e = document.createElement('button'); e.type = 'button'; e.className = 'b ' + (b.cls || 'g'); e.textContent = b.label;
+      e.onclick = function (ev) { ev.stopPropagation(); b.go(); }; bbt.appendChild(e);
+    });
+    $('txtrow').style.display = opts.text ? 'flex' : 'none';
+    bub.style.display = 'block'; placeBubble();
+    clearTimeout(bubTimer);
+    if (opts.secs) bubTimer = setTimeout(hide, opts.secs * 1000);
+    if (opts.text) setTimeout(function () { $('txt').focus(); }, 50);
+  }
+  function hide() { bub.style.display = 'none'; $('txtrow').style.display = 'none'; if (st.lock === 'talk') { st.lock = ''; choose(); } }
+  document.getElementById('scene').addEventListener('click', function (e) { if (!dog.contains(e.target)) hide(); });
+
+  // 솜이를 누르면 — 말로 할지 글로 할지 고른다
+  dog.addEventListener('click', function (e) {
+    e.stopPropagation();
+    st.tx = null; st.dir = st.x > 0.5 ? -1 : 1; setAnim('front', 60, 'talk');
+    show(['멍! 뭘 도와드릴까요?', '부르셨어요? 말씀하세요.', '뭐든 시켜 주세요!'][Math.floor(Math.random() * 3)],
+      [{ label: '🎤 말로', cls: 'v', go: listen }, { label: '⌨️ 글로', cls: 't', go: function () { show('적어 주세요.', [], { text: true }); } }]);
+  });
+
+  // ── 소리 ──
   var speakOn = localStorage.getItem('somiSpeak') !== '0';
-  var paintSay = function () { $('say').textContent = speakOn ? '🔈 소리' : '🔇 조용히'; };
+  var paintSay = function () { $('say').textContent = speakOn ? '🔈' : '🔇'; };
   paintSay();
   $('say').onclick = function () { speakOn = !speakOn; localStorage.setItem('somiSpeak', speakOn ? '1' : '0'); paintSay(); if (!speakOn) try { speechSynthesis.cancel(); } catch (e) {} };
-
-  function req(method, path, body) {
-    var ctl = new AbortController();
-    var to = setTimeout(function () { ctl.abort(); }, 12000);            // 타임아웃 없는 호출 금지
-    return fetch(BASE + path + '.json', {
-      method: method, signal: ctl.signal, cache: 'no-store',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); },
-            function (e) { clearTimeout(to); throw e; });
+  function speakable(t) {   // 문장마다 따로 읽는다 — 긴 글을 한 번에 넘기면 폰 음성이 중간에 끊긴다(검수사 09:09)
+    var out = [];
+    String(t || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {
+      var x = l.replace(/^[·•\-]\s*/, function () { return out.length ? '그리고 ' : ''; })
+        .replace(/[«»"'`*#]/g, '').replace(/\([^)]{0,40}\)/g, '').replace(/\s*·\s*/g, ', ').replace(/→/g, ' 그다음 ').trim();
+      if (x) out.push(x);
+    });
+    return out.join('. ').split(/(?<=[.!?。…])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
   }
-
-  // ── 대화 기록(이 폰에만 50줄) ──
-  var hist = [];
-  try { hist = JSON.parse(localStorage.getItem('somiHist') || '[]'); } catch (e) { hist = []; }
-  function save() { try { localStorage.setItem('somiHist', JSON.stringify(hist.slice(-50))); } catch (e) {} }
-  function hm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function bubble(h, live) {
-    var d = document.createElement('div');
-    d.className = 'msg ' + (h.me ? 'me' : 'so');
-    d.textContent = h.text;
-    var tm = document.createElement('div'); tm.className = 'tm'; tm.textContent = hm(h.at); d.appendChild(tm);
-    if (!h.me && (h.open || (h.buttons && h.buttons.length))) {
-      var row = document.createElement('div'); row.className = 'row';
-      (h.buttons || []).forEach(function (b) {
-        var c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (b === '폰에서 틀기' ? ' play' : ''); c.textContent = b;
-        c.onclick = function () { if (b === '폰에서 틀기' && h.open) { location.href = h.open; } else { send(b); } };
-        row.appendChild(c);
-      });
-      d.appendChild(row);
-    }
-    logEl.appendChild(d);
-    if (live) logEl.scrollTop = logEl.scrollHeight;
-  }
-  hist.forEach(function (h) { bubble(h, false); });
-  logEl.scrollTop = logEl.scrollHeight;
-
-  function speak(t) {
-    if (!speakOn || !window.speechSynthesis) return;
+  function speak(t, after) {
+    if (!speakOn || !window.speechSynthesis) { if (after) after(); return; }
     try {
       speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '').replace(/\n+/g, '. ').slice(0, 300));
-      u.lang = 'ko-KR'; u.rate = 1.05; speechSynthesis.speak(u);
-    } catch (e) {}
+      var ss = speakable(t).slice(0, 12);
+      ss.forEach(function (sen, i) {
+        var u = new SpeechSynthesisUtterance(sen); u.lang = 'ko-KR'; u.rate = 1.0; u.pitch = 1.15;
+        if (i === ss.length - 1 && after) u.onend = after;
+        speechSynthesis.speak(u);
+      });
+      if (!ss.length && after) after();
+    } catch (e) { if (after) after(); }
   }
 
+  // ── 기록(이 폰에만 50줄) ──
+  var hist = [];
+  try { hist = JSON.parse(localStorage.getItem('somiHist') || '[]'); } catch (e) { hist = []; }
+  function remember(h) { hist.push(h); try { localStorage.setItem('somiHist', JSON.stringify(hist.slice(-50))); } catch (e) {} }
+  $('hist').onclick = function () {
+    var ls = $('ls'); ls.innerHTML = '';
+    hist.forEach(function (h) { var d = document.createElement('div'); d.className = 'msg ' + (h.me ? 'me' : 'so'); d.textContent = h.text; var tm = document.createElement('div'); tm.className = 'tm'; tm.textContent = hm(h.at); d.appendChild(tm); ls.appendChild(d); });
+    $('log').style.display = 'flex'; ls.scrollTop = ls.scrollHeight;
+  };
+  $('logx').onclick = function () { $('log').style.display = 'none'; };
+
   // ── 보내기 ──
-  var pending = 0;
+  var pending = 0, convo = false;
   function send(text) {
-    text = String(text || '').trim();
-    if (!text) return;
-    var h = { me: true, text: text, at: Date.now() };
-    hist.push(h); save(); bubble(h, true);
+    text = String(text || '').trim(); if (!text) return;
+    remember({ me: true, text: text, at: Date.now() });
     pending = Date.now();
+    st.tx = null; setAnim('think', 60, 'work');
+    show('«' + text + '»\n생각하는 중이에요…', []);
     var id = Date.now() + '' + Math.floor(Math.random() * 1000);
     req('PUT', 'in/' + id, { text: text, at: Date.now() }).catch(function (e) {
-      var w = { me: false, text: '못 보냈어요(' + (e && e.message || e) + '). 통신을 보고 다시 보내 주세요.', at: Date.now() };
-      hist.push(w); save(); bubble(w, true);
+      st.lock = ''; setAnim('worry', 6, '');
+      show('못 보냈어요. 통신을 보고 다시 시켜 주세요.', [], { secs: 8 });
     });
-    setTimeout(function () { if (pending && Date.now() - pending >= 29000) { var w = { me: false, text: 'PC 솜이가 30초째 대답이 없어요. PC가 꺼져 있거나 솜이가 쉬는 중일 수 있어요.', at: Date.now() }; hist.push(w); save(); bubble(w, true); pending = 0; } }, 30000);
-    poll(true);
+    setTimeout(function () {
+      if (pending && Date.now() - pending >= 29000) {
+        pending = 0; st.lock = ''; setAnim('worry', 8, '');
+        show('PC 솜이가 30초째 대답이 없어요. PC가 꺼져 있거나 솜이가 쉬는 중일 수 있어요.', [], { secs: 12 });
+      }
+    }, 30000);
+    poll();
   }
-  $('f').onsubmit = function (e) { e.preventDefault(); var t = $('txt').value; $('txt').value = ''; send(t); };
+  $('send').onclick = function () { var t = $('txt').value; $('txt').value = ''; send(t); };
+  $('txt').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('send').onclick(); } });
+
+  // ── 말로 하기 ──
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+  function listen() {
+    if (!SR) { show('이 브라우저는 말로 하기를 못 해요. 글로 적어 주세요.', [], { text: true }); return; }
+    if (rec) { try { rec.stop(); } catch (e) {} return; }
+    try { speechSynthesis.cancel(); } catch (e) {}
+    st.tx = null; setAnim('front', 60, 'talk');
+    show('듣고 있어요… 말씀하세요.', [{ label: '그만', cls: 'g', go: function () { if (rec) try { rec.abort(); } catch (e) {} hide(); } }]);
+    rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1;
+    var finalT = '', anyT = '';
+    rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) finalT = t; } anyT = t; btx.textContent = '듣고 있어요…\n«' + t + '»'; };
+    rec.onerror = function () {};
+    rec.onend = function () { rec = null; var t = (finalT || anyT).trim(); if (t) { convo = true; send(t); } else { show('잘 안 들렸어요.', [{ label: '🎤 다시', cls: 'v', go: listen }, { label: '⌨️ 글로', cls: 't', go: function () { show('적어 주세요.', [], { text: true }); } }], { secs: 15 }); } };
+    rec.start();
+  }
 
   // ── 받기 ──
   var busy = false;
-  function poll(soon) {
-    if (busy) return;
-    busy = true;
+  function poll() {
+    if (busy) return; busy = true;
     req('GET', 'out').then(function (o) {
       var ks = Object.keys(o || {}).sort();
       return Promise.all(ks.map(function (k) { return req('DELETE', 'out/' + k).catch(function () {}); })).then(function () {
-        ks.forEach(function (k) {
-          var v = o[k] || {};
-          var h = { me: false, text: String(v.text || ''), at: v.at || Date.now(), open: v.open || '', buttons: v.buttons || [] };
-          hist.push(h); bubble(h, true); speak(h.text); pending = 0;
-        });
-        if (ks.length) save();
+        ks.forEach(function (k) { got(o[k] || {}); });
       });
     }).catch(function () {}).then(function () { busy = false; });
   }
+  function got(v) {
+    var text = String(v.text || ''); if (!text) return;
+    remember({ me: false, text: text, at: v.at || Date.now() });
+    pending = 0;
+    var btns = (v.buttons || []).map(function (b) {
+      if (b === '폰에서 틀기' && v.open) return { label: '▶ 폰에서 틀기', cls: 'r', go: function () { location.href = v.open; } };
+      if (b === '일어났어요') return { label: b, cls: 'ok', go: function () { send(b); } };
+      if (b === '5분만 더') return { label: b, cls: 'w', go: function () { send(b); } };
+      return { label: b, cls: 'g', go: function () { send(b); } };
+    });
+    var ring = /일어나세요/.test(text);
+    st.tx = null; st.lock = '';
+    setAnim(ring ? 'run' : /못|안 돼|실패|오류/.test(text) ? 'worry' : /넣었|등록|됐어요|틀었/.test(text) ? 'proud' : 'wag', ring ? 20 : 8, 'talk');
+    if (!btns.length) btns = [{ label: '🎤 이어서 말하기', cls: 'v', go: listen }, { label: '⌨️ 글로', cls: 't', go: function () { show('적어 주세요.', [], { text: true }); } }];
+    show(text, btns, { secs: ring ? 0 : Math.min(90, 12 + text.length / 5) });
+    if (navigator.vibrate && ring) try { navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+    speak(text, function () { if (convo && !btns[0].label.indexOf('🎤') && !v.buttons) { /* 말로 시작한 대화는 버튼으로 이어 간다 */ } });
+  }
 
   // ── 첫 화면(근무·모닝콜·알림) ──
-  var lastState = null;
+  var lastState = null, showInfo = false;
   function paintState(s) {
-    lastState = s;
-    var age = s && s.at ? (Date.now() - s.at) / 1000 : 1e9;
+    lastState = s || lastState;
+    var age = lastState && lastState.at ? (Date.now() - lastState.at) / 1000 : 1e9;
     $('dot').className = 'dot' + (age < 150 ? ' on' : '');
-    $('st').lastChild.textContent = age < 150 ? 'PC 솜이 연결됨' : (s && s.at ? 'PC 솜이 대답 없음 — 마지막 ' + hm(s.at) : 'PC 솜이 대답 없음');
+    $('stt').textContent = age < 150 ? 'PC 솜이 연결됨' : (lastState && lastState.at ? 'PC 솜이 대답 없음 — 마지막 ' + hm(lastState.at) : 'PC 솜이 대답 없음');
     var html = '';
-    if (s && s.ring) {
-      html += '<div class="card ring"><b>⏰ 모닝콜 중이에요!</b><div class="row"><button class="big" style="background:#22c55e;color:#052e16" data-t="일어났어요">일어났어요</button><button class="big" style="background:#f59e0b;color:#111" data-t="5분만 더">5분만 더</button></div></div>';
+    if (lastState && lastState.ring && bub.style.display !== 'block') {
+      setAnim('run', 20, 'talk');
+      show('검수사님! 일어나세요! 모닝콜이에요.', [{ label: '일어났어요', cls: 'ok', go: function () { send('일어났어요'); } }, { label: '5분만 더', cls: 'w', go: function () { send('5분만 더'); } }]);
     }
-    if (s && (s.call || s.duty)) {
-      var lines = String(s.duty || '').split('\n').filter(Boolean).slice(-2).map(function (l) { return l.replace(/^- /, ''); });
-      html += '<div class="card"><h3>근무' + (s.call ? ' · 다음 모닝콜 ' + esc(s.call) : '') + '</h3>' + lines.map(esc).join('<br>') + '</div>';
+    if (showInfo && lastState) {
+      var lines = String(lastState.duty || '').split('\n').filter(Boolean).slice(-2).map(function (l) { return l.replace(/^- /, ''); });
+      html += '<div class="card"><h3>근무' + (lastState.call ? ' · 다음 모닝콜 ' + esc(lastState.call) : '') + '</h3>' + lines.map(esc).join('<br>') + '</div>';
+      if (lastState.reminders && lastState.reminders.length) html += '<div class="card"><h3>알림 ' + lastState.reminders.length + '개</h3>' + lastState.reminders.slice(0, 4).map(esc).join('<br>') + '</div>';
     }
-    if (s && s.reminders && s.reminders.length) {
-      html += '<div class="card"><h3>알림 ' + s.reminders.length + '개</h3>' + s.reminders.slice(0, 4).map(esc).join('<br>') + '</div>';
-    }
-    topEl.innerHTML = html;
-    Array.prototype.forEach.call(topEl.querySelectorAll('[data-t]'), function (b) { b.onclick = function () { send(b.getAttribute('data-t')); }; });
+    $('info').innerHTML = html;
   }
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function pollState() { req('GET', 'state').then(paintState).catch(function () { paintState(lastState); }); }
+  $('duty').onclick = function () { showInfo = !showInfo; paintState(); };
+  function pollState() { req('GET', 'state').then(paintState).catch(function () { paintState(null); }); }
 
-  // ── 자주 쓰는 말 ──
-  ['내일 근무 뭐야', '할 일 뭐 있어?', '노래 틀어줘', '컴에서 노래 꺼줘', '30분 뒤에 불러줘', '지금 몇 시야', '도움말'].forEach(function (t) {
-    var c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.textContent = t;
-    c.onclick = function () { if (t === '노래 틀어줘') { $('txt').value = ' 틀어줘'; $('txt').focus(); $('txt').setSelectionRange(0, 0); } else send(t); };
-    $('chips').appendChild(c);
-  });
-
-  // ── 말로 하기(크롬 음성 인식) ──
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
-  $('mic').onclick = function () {
-    if (!SR) { alert('이 브라우저는 말로 하기를 못 해요. 크롬으로 열어 주세요.'); return; }
-    if (rec) { try { rec.stop(); } catch (e) {} return; }
-    try { speechSynthesis.cancel(); } catch (e) {}
-    rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.maxAlternatives = 1;
-    var finalT = '';
-    $('mic').className = 'on';
-    rec.onresult = function (e) {
-      var t = ''; for (var i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) finalT = t; }
-      $('txt').value = t;
-    };
-    rec.onerror = function () {};
-    rec.onend = function () { $('mic').className = ''; rec = null; var t = (finalT || $('txt').value).trim(); if (t) { $('txt').value = ''; send(t); } };
-    rec.start();
-  };
-
-  // 화면이 보일 때 2.5초, 숨어 있으면 20초마다
   var tick = 0;
   setInterval(function () { tick++; var vis = document.visibilityState === 'visible'; if (vis || tick % 8 === 0) poll(); if (tick % (vis ? 8 : 24) === 0) pollState(); }, 2500);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { poll(); pollState(); } });
+  window.addEventListener('resize', placeBubble);
   poll(); pollState();
 })();
 </script>

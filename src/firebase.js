@@ -5230,13 +5230,15 @@ export function fbSubscribeProcessDone(key, callback) {
 
 // 5.46 미르 → 솜이 세관 자료 부탁(somiAsk.js 가 부른다). 이미 부탁이 있으면 쓰지 않는다(여러 기기가 같이 돌아도 하나만) · 시간 제한.
 //   솜이(검수사 PC)는 30초마다 somi_requests 를 읽어 PLISM·유니패스에서 받아 메일박스 선박 폴더에 넣고, 끝나면 somi_requests_done/{키}에 결과를 남기고 부탁을 지운다.
-export async function fbAskSomi(voyageKey, need, xrayRecheck = false) {
+export async function fbAskSomi(voyageKey, need, xrayRecheck = false, extra = null) {
   const k = String(voyageKey || '').trim();
   const nd = (need || []).filter((x) => x === 'customs' || x === 'xray');
   if (!k || !nd.length) return false;
   const r = await _withTimeout(runTransaction(ref(db, `${SOMI_REQ_NODE}/${k}`), (cur) => {
     if (cur) return undefined;                       // 이미 부탁 중 — 솜이가 기다리는 중일 수 있다(nextAt)
-    return xrayRecheck ? { need: nd, by: '미르', at: Date.now(), xrayRecheck: true } : { need: nd, by: '미르', at: Date.now() };
+    const body = xrayRecheck ? { need: nd, by: '미르', at: Date.now(), xrayRecheck: true } : { need: nd, by: '미르', at: Date.now() };
+    if (extra && extra.listRecheck) { body.listRecheck = true; body.mfn = Number(extra.mfn) || 0; }   // 5.48 MFN 세관리스트 다시 받기
+    return body;
   }), '미르→솜이 부탁');
   return !!(r && r.committed);
 }

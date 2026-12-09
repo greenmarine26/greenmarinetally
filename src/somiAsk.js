@@ -14,7 +14,7 @@ export async function runSomiAsk(voyages, nowMs = Date.now()) {
   try {
     const done = await fbGetSomiDone();
     for (const a of somiAsksOf(voyages, nowMs, done)) {
-      try { if (await fbAskSomi(a.key, a.need, a.xrayRecheck)) n += 1; }
+      try { if (await fbAskSomi(a.key, a.need, a.xrayRecheck, a.listRecheck ? { listRecheck: true, mfn: a.mfn } : null)) n += 1; }
       catch (e) { console.warn('[미르→솜이] 부탁 쓰기 실패', a.key, e && e.message); }
     }
   } catch (e) {

@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.47-01';
-const NOTE = '[관리] 5.47-01 검수사 개인 비서 솜이의 폰 화면을 붙였습니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.48';
+const NOTE = '[관리] 5.48 양하에 MFN 이 남으면 미르가 세관리스트를 다시 받아 맞을 때까지 대조합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

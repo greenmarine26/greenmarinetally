@@ -1,0 +1,17 @@
+{
+  "id": "./somi.html",
+  "name": "솜이",
+  "short_name": "솜이",
+  "description": "검수사 개인 비서 솜이(폰)",
+  "start_url": "./somi.html",
+  "scope": "./somi.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {"src": "./somi-icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "./somi-icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "./somi-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
