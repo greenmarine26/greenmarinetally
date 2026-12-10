@@ -90,6 +90,7 @@ import WorkClosingChecklist from '../components/WorkClosingChecklist.jsx';
 import StowageReviewModal from '../components/StowageReviewModal.jsx'; // M6.14
 import VoyFixWidget from '../components/VoyFixWidget.jsx'; // M6.46
 import { runDiagnostics, diagListRowCount } from '../diagnostics.js';
+import { reconcileSources } from '../sourceRecon.js';   // 5.49-04: 빈 FR 묶음 나머지(bundleRest) — 주의 박스를 닫았을 때
 import { consumePodFocus, setPodFocus } from '../podFocus.js';   // 3.53: 홈 카드 알림 → 그 컨 상세로
 import { logView, logQuerySettled } from '../activityLog.js';   // TallyOne 1.3: 활동 로그(열람·조회 기록)
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
@@ -1638,6 +1639,14 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     } catch (e) { console.warn('[3.41] 미르 재료 놓기 실패:', e); }
     return () => publishMirCtx(null);
   }, [voyageKey, voyage, mode, briefCtx, diagAlerts, mirPlan, isLoloShip]);
+  //  ★ 5.49-04 — 빈 FR 묶음 나머지(리스트 탭 자료 점검 상자에서 «EDI 추가 필요» 로 세지 않는 컨). 자료별 대조(reconcileSources)의 bundleRest 한 벌 —
+  //    주의 박스 알림이 있으면 그 details 를 그대로, 주의 박스를 닫아 진단이 비었으면 같은 함수를 한 번 부른다(양하 · 묶음 목록 있는 배만).
+  const bundleRestCns = useMemo(() => {
+    if (mode !== 'discharge' || !voyage || !voyage.bundleList) return null;
+    const a = (diagAlerts || []).find((x) => x && x.code === 'source_recon');
+    try { return ((a && a.details) ? (a.details.bundleRest || []) : (reconcileSources(voyage, 'discharge', { voyageKey }).bundleRest || [])).map((x) => x.cn); }
+    catch (e) { console.warn('[5.49-04 빈 FR 묶음 나머지] 판정 실패 — 자료 점검 상자는 종전대로:', e && e.message); return null; }
+  }, [mode, voyage, voyageKey, diagAlerts]);
 
     // 2.18 — 컨테이너 상세는 **한 벌**만 만들고 담기는 자리만 바꾼다.
   //   넓은 화면(lg+) 이고 리스트 탭이면 → 우측 고정 칼럼(variant='panel').
@@ -2116,6 +2125,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         <ListTab
           planLoad={mode === 'loading' ? (voyage?.catosPlan?.load || null) : null}   /* 5.23: 터미널 선적 예정(이름은 «예정»만) — 리스트와 대조 */
           mfnCns={mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null}
+          bundleRestCns={bundleRestCns}   /* 5.49-04: 빈 FR 묶음 나머지 — 자료별 대조 판정 한 벌 */
           mgnCandN={swapS ? mgnCountsOf(swapS.pairs) : 0}   /* 5.43-01 02d: 총계 옆 «· MGN 후보 N» */
           onOpenPlan={_mirOpenPlan}
           bowStern={_bowStern}   /* 3.21: «선수·선미» → 호기 유도(항차를 통째로 안 받는 탭이라 상위가 한 번 구해 내린다) */
@@ -2739,7 +2749,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
 }
 
 // === 리스트 탭 ===
-export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
+export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
   //  ★ 2.68: «3갱으로 기억해» — 이 탭에서 물어도 같은 한 벌로 이 항차에 저장한다(SearchPanel 과 동일).
   //    ⚠ 이 파일은 컴포넌트가 여럿이다 — `ask` 를 가진 **이 컴포넌트 안**에 둔다(2.50-01·2.66-01 교훈).
   const gangSetRef = useRef('');   // 2.01: briefCtx — 인라인 브리핑 재료
@@ -2965,6 +2975,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
         dischargeEdi={dischargeEdi}   // 2.94: 통과화물 판정용(VoyagePage 에서 내려온 prop)
         keepOnboard={keepOnboard}   // 4.48-02: 앱 예상 줄의 메일 근거(메일 시각 · 메일 한 줄 · 양하항)
         mfnCns={mfnCns}   // 4.59-04: MFN 은 «리스트에 없음» 이 아니다
+        bundleRestCns={bundleRestCns}   // 5.49-04: 빈 FR 묶음 나머지는 «EDI 추가 필요» 가 아니다
         planLoad={planLoad}   // 5.23: 선적 예정 대 리스트
       />
 
