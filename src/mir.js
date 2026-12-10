@@ -910,7 +910,19 @@ export function etaExtrasOf(voyage, key, cs, vc, info, yard = null) {
   }
   const tw = twinSplitOf(voyage, rem, hasAnyEdi(voyage) ? null : cs);   // 콘앱(EDI 없는 voyage)은 넘겨받은 컨으로 — 두 앱 같은 답
   const remain = vc && vc.total > 0 ? Math.max(0, vc.total - (vc.done || 0)) : rem.discharge.length + rem.loading.length;
-  if (remain > 0) out.etaMoves = { remainMoves: Math.max(1, remain - tw.ok), twinPairs: tw.ok, ruleRate: gangRateOf(2 * tw.ok, remain) };
+  //  5.49-03 — 트윈 쌍은 «남은 대수» 안에서만 센다(검수사 2026-12-10 14:19 «미르의 섣부른 판단실수» — PCSZ 2638W 남은 173대에 선적 목록 안 끝난 819대의 트윈 388쌍을 빼 «1무브 · 약 1분»).
+  //    모드마다 쌍 × (그 모드 남은 대수 ÷ 앱에서 안 끝난 컨 수)로 줄이고, 쌍은 남은 대수의 절반을 넘지 못한다.
+  let pairs = 0;
+  const remAll = rem.discharge.length + rem.loading.length;
+  for (const m of ['discharge', 'loading']) {
+    const u = rem[m].length;
+    const bm = vc && vc.byMode && vc.byMode[m];
+    const r = bm && bm.total > 0 ? Math.max(0, bm.total - (bm.done || 0)) : (remAll > 0 ? remain * u / remAll : 0);
+    const p = (tw.byMode && tw.byMode[m]) || 0;
+    pairs += u > 0 ? Math.min(Math.round(p * Math.min(1, r / u)), Math.floor(r / 2)) : 0;
+  }
+  pairs = Math.min(pairs, Math.floor(remain / 2));
+  if (remain > 0) out.etaMoves = { remainMoves: Math.max(1, remain - pairs), twinPairs: pairs, ruleRate: gangRateOf(2 * pairs, remain) };
   const pier = String((info && info.pier) || '').toUpperCase() || (/동부두|PCTC/.test(String(info && info.berth)) ? 'PCTC' : '');
   const y = yard && pier && yard[pier];
   if (y && Number(y.at) && Date.now() - Number(y.at) < YARD_DEAD_MS) {
@@ -2315,6 +2327,27 @@ function _normalize(ctx) {
       «잡아채는 길»(사용법 매뉴얼·현재 시각·되묻기·베이사전 타령·진행 잡답·지식 추측·콘 안내)은 규칙이 자신 없이 낸 답이라,
       mirModel.askMir 가 그때만 모델을 부른다(번역 → 규칙 재실행 → 자료 답). 그 밖의 답에는 모델이 끼지 않는다. */
 const TERM_ASK_RE = /(?:뭐|뭔|무엇)(?:야|예요|에요|죠|지|냐|니|가요|입니까)?\s*[?？!.~]*$|무슨\s*뜻|뜻이?\s*(?:뭐|무엇)|(?:이란|란)\s*[?？!.~]*$/;   // 4.35-02
+
+//  ★ 5.49-03 근무별 갱 수 — 미르가 «지금은 3갱인데 야간도 3갱인가요? 2갱인가요? 또는 계속 3갱인가요?» 하고 되물은 답(검수사 2026-12-10 14:32).
+//    «야간 2갱»·«주간 3갱»·«계속 3갱»(배 코드를 붙여도 됨). 배마다 16시간 기억 — 그 뒤 «몇 시에 끝나» 는 이 갱 수로 센다.
+const GANG_PLAN_RE = /^\s*(?:([A-Za-z]{4})\s*)?(야간|밤|주간|낮|계속|그대로)(?:\s*(?:도|은|는|에))?\s*([1-6])\s*갱(?:\s*(?:이에요|입니다|이요|요|임|야|이야))?[.!?\s]*$/;
+const GANG_PLAN_MS = 16 * 3600 * 1000;
+const _gangPlans = {};
+export function gangPlanOf(key, vsl, now = Date.now()) {
+  for (const k of [key, String(vsl || '').toUpperCase(), '*']) {
+    const g = k && _gangPlans[k];
+    if (g && now - g.at < GANG_PLAN_MS) return g.plan;
+  }
+  return null;
+}
+export function parseGangPlan(q) {
+  const m = String(q || '').match(GANG_PLAN_RE);
+  if (!m) return null;
+  const n = +m[3];
+  const plan = /야간|밤/.test(m[2]) ? { night: n } : /주간|낮/.test(m[2]) ? { day: n } : { day: n, night: n };
+  return { ship: m[1] ? m[1].toUpperCase() : '', plan };
+}
+export function _gangPlanReset() { for (const k of Object.keys(_gangPlans)) delete _gangPlans[k]; }
 export function answerOneRaw(query, ctx) {
   //  5.28 건의(질문 300 #98 · 건의 19·28·53) — 자료에 없는 배 이름을 대면 지금 배로 답하지 않는다.
   if (!(ctx && (ctx._fieldSub || ctx._fhLoose))) {
@@ -2338,6 +2371,18 @@ function _answerOneRawCore(query, ctx) {
     if (th && th.q) { q = S(th.q); if (q !== q0 && ctx && ctx._trace && typeof ctx._trace === 'object') ctx._trace.rq = q; }   // rq — 되쓴 말. isWeakAnswer 가 원문(«응»·«두 번째») 대신 이것으로 약함을 잰다(모델 누출 방지, 감사 3)
   }
   if (!q || q.length < 2) return null;
+  //  ★ 5.49-03 — «야간 2갱»·«계속 3갱» 은 미르가 되물은 갱 수의 답이다. 기억하고 «몇 시에 끝나» 로 다시 센다.
+  {
+    const gp = parseGangPlan(q);
+    if (gp) {
+      const now = (ctx && ctx._now) || Date.now();
+      const keys = [gp.ship || (ctx && ctx.voyageKey) || (ctx && ctx.shipCtx && ctx.shipCtx.key) || '', String((ctx && ctx.vsl) || '').toUpperCase(), '*'].filter(Boolean);
+      const prev = gangPlanOf(keys[0], keys[1], now) || {};
+      for (const k of keys) _gangPlans[k] = { plan: { ...prev, ...gp.plan }, at: now };
+      q = `${gp.ship ? gp.ship + ' ' : ''}몇 시에 끝나`;
+      if (ctx && ctx._trace && typeof ctx._trace === 'object') ctx._trace.rq = q;
+    }
+  }
   //  ★ 4.37-01 — 화면이 배를 못 고른 채(배 이름 없음 · 열린 항차 없음) 들어온 말도 엔진이 같은 판정(pickShipCtx — 배 이름 → 한 척뿐인 일하는 배)으로 한 번 더 고른다.
   //    번역문으로 규칙을 다시 돌릴 때 필요하다 — 화면은 원문으로만 배를 골라, 번역문이 «지금 일하는 배» 질문이 되어도 배 없이 돌았다.
   //    실측 2026-10-19 13:05 홈 «지금 항차 작업시간이 얼마나 될꺼 같아?» → 번역 «몇 시쯤에 끝나»(0.8) → 배를 몰라 자료 답(AI)으로 빠짐(검수사 13:08 «미르가 답변이 전과 같네요»).
@@ -3371,6 +3416,7 @@ function _answerOneRawCore(query, ctx) {
         photos: c.photos || null, shiftMap: c.shiftMap || null, shiftEvid: c.shiftEvid || null, compMap: c.compMap || null, bowStern: c.bowStern || null, gangs: info && info.gangs,
         who: c.inspector || '', inspector: c.inspector || '', voyageKey: c.voyageKey || '',
       };
+      if (p.etaQuery && v) { try { _gctx.gangPlan = gangPlanOf(c.voyageKey || '', c.vsl || (info && info.vsl) || '', (c && c._now) || Date.now()); } catch (e) { _gctx.gangPlan = null; } }   // 5.49-03 근무별 갱 수
       if (p.etaQuery && v) { try { Object.assign(_gctx, etaExtrasOf(v, c.voyageKey || '', cs, _gctx.voyageCounts, info, c.yard || _yard)); } catch (e) { console.warn('[미르] 무브·야드 재료 실패 — 대수로 셉니다:', e); } }   // 5.49
       const a = generateLocalAnswer(eff, effRes, cs.filter((x) => x._ptk !== false), _gctx);
       if (a) { if (_gctx._etaAnswered && ETA_ASK_RE.test(q) && !ETA_OTHER_RE.test(q)) _via('eta'); return a; }   // 4.40-01: 끝나는 시각을 **물은** 말에 나간 끝나는 시각 답(nlSearch.formatEta 가 표식) — 강한 답(isWeakAnswer)
@@ -4455,6 +4501,9 @@ function _thFollowFor(intent, q, answer, ent, now, th, via, done, ship = '') {
   if (/작업표가 없어요|검수앱에서 적어 주세요/.test(a)) return null;   // 콘앱이 «못 한다» 고 답한 자리 — 이어 붙일 제안이 없다(2차 시뮬 ③)
   switch (intent) {
     case 'eta': case 'remaining': case 'pace': {
+      //  5.49-03 — 갱 수를 되물은 답이면 그 답 단추(«야간 2갱»·«야간 3갱»·«계속 3갱»)만.
+      { const gm = a.match(/지금은 (\d)갱인데 (주간|야간)도 \d갱인가요\? (\d)갱인가요\?/);
+        if (gm) return { line: `${gm[2]} 갱 수를 골라 주세요.`, chips: [`${gm[2]} ${gm[1]}갱`, `${gm[2]} ${gm[3]}갱`, `계속 ${gm[1]}갱`] }; }
       if (done) {
         //  다 끝났으면 출항·호기별·갱별 — 이 대화에서 이미 본 것은 뺀다. («다음 배» 는 엔진에 규칙이 없다 — 이 배 일정을 다음 배라고 내던 것, 2차 시뮬 ①)
         const C = [['출항 언제', /출항/], ['호기별 진행', /호기별/], ['갱별 진행', /갱별/]].filter(([, re]) => !re.test(sq)).map(([c]) => c);

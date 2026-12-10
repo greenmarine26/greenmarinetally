@@ -50,8 +50,16 @@ const ETA = ['몇시에 끝나', '몇 시쯤에 끝나', '몇 시쯤 끝나', '�
 for (const q of ETA) {
   const x = ask(q, tallyCtx()), y = ask(q, coneCtx());
   check(`«${q}» → 두 앱 같은 답 · via eta · 강한 답 · 끝나는 시각까지`,
-    norm(x.a) === norm(y.a) && x.via === 'eta' && y.via === 'eta' && !x.weak && !y.weak && /⏱ 예상 완료: 오[전후] \d+시 \d\d분쯤|\d\d:\d\d\*\* 쯤 끝납니다/.test(String(x.a)),   // «몇 시간 걸려» 류는 작업 속도 답(chiefAnswers.answerShipSpeed — 남은 대수·끝나는 시각까지)
+    norm(x.a) === norm(y.a) && x.via === 'eta' && y.via === 'eta' && !x.weak && !y.weak && /⏱ 예상 완료: 오[전후] \d+시 \d\d분쯤|\d\d:\d\d\*\* 쯤 끝납니다|지금은 \d갱인데 (?:주간|야간)도 \d갱인가요\?/.test(String(x.a)),   // 5.49-03: 지금 근무 안에 못 끝나면 다음 근무 갱 수를 먼저 되묻는다(검수사 2026-12-10 14:32) — 그 되물음도 두 앱 같은 답   // «몇 시간 걸려» 류는 작업 속도 답(chiefAnswers.answerShipSpeed — 남은 대수·끝나는 시각까지)
     `검수앱 via=${x.via} 약=${x.weak} · 콘앱 via=${y.via} 약=${y.weak}\n      검수앱: ${norm(x.a).slice(0, 110)}\n      콘앱: ${norm(y.a).slice(0, 110)}`);
+}
+//  ①-b 5.49-03 갱 수를 답하면 두 앱 모두 끝나는 시각까지(검수사 2026-12-10 14:32 «사용자가 답을 해주면 그걸로 계산하면 됩니다»)
+if (M._gangPlanReset) {
+  M._gangPlanReset();
+  ask('계속 2갱', tallyCtx());
+  const x = ask('몇시에 끝나', tallyCtx()), y = ask('몇시에 끝나', coneCtx());
+  check('«계속 2갱» 답한 뒤 «몇시에 끝나» → 두 앱 같은 답 · 끝나는 시각까지', norm(x.a) === norm(y.a) && /⏱ 예상 완료/.test(String(x.a)) && !/갱인가요/.test(String(x.a)), `${norm(x.a).slice(0, 120)} / ${norm(y.a).slice(0, 120)}`);
+  M._gangPlanReset();
 }
 //  ② 다른 질문은 끝나는 시각 답이 아니다(가로채지 않는다)
 console.log('② 다른 질문은 그대로');

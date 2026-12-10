@@ -1993,6 +1993,7 @@ fi
     node tools/smoke_termeta.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 본선현황 연막검사 실패 — 배포 금지"; exit 1; }
     #  5.49: 미르 «언제 끝나» 무브·야드 — 남은 무브(트윈 뺌)·규칙 갱당 30·야드 한 줄. 실자료 PCSZ 2637E. 같은 번들.
     node tools/smoke_etamoves549.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 무브 끝나는 시각 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_etamoves54903.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 5.49-03 트윈 쌍은 남은 대수 안에서만 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-03: 14:22 PCSZ 실자료 — 173대에 «1무브» 막음
     #  3.68: **미르 대화**([mirThread]) — 답 뒤 한 마디·«응/두 번째/아니 ○○/그거»·끝맺음·확인 질문·3분 창·같은 접수 재풀이·칩 전수·다섯 창구 배선. 같은 번들(mirCore.entry).
     node tools/smoke_mirthread.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 대화 연막검사 실패 — 배포 금지"; exit 1; }
     node tools/smoke_mirshippick.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 배 고르기 연막검사 실패 — 배포 금지"; exit 1; }

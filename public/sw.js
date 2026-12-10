@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.49-02';
-const NOTE = '[수석] 5.49-01 양하 주의 박스의 빈 FR 묶음을 한 줄씩 모두 보이고 대표번호를 맨 앞에 전체 번호로 적습니다. 묶음 나머지는 어긋남으로 세지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.49-03';
+const NOTE = '[수석] 5.49-03 미르에게 언제 끝나냐고 물으면 선석배정 총 개수에서 완료를 뺀 대수로 셉니다. 지금 근무 안에 다 못 끝나면 다음 근무 갱 수를 먼저 묻고 그 답으로 끝나는 시각을 알려 드립니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

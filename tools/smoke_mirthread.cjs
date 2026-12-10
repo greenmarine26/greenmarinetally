@@ -283,6 +283,8 @@ console.log('■ ④ 작업 중 시점 — 완료 기록을 09-10 15:00 까지�
   for (const m of ['discharge', 'loading']) { const c = (v2[m] || {}).completed || {}; for (const k of Object.keys(c)) if (!(c[k].at <= T0)) delete c[k]; }
   delete v2.info.dischargeDone; delete v2.info.dischargeDoneAt; delete v2.info.loadingDone; delete v2.info.loadingDoneAt; delete v2.info.departBadgeAt;
   const midCtx = mkCtx(v2);
+  //  5.49-03 — 지금 근무 안에 못 끝나면 미르가 다음 근무 갱 수를 먼저 되묻는다(검수사 2026-12-10 14:32). 이 마당은 제안 칩 순서를 보는 곳이라 «계속 2갱» 을 먼저 답해 둔다.
+  if (M._gangPlanReset) { M._gangPlanReset(); M.answerOneRaw('계속 2갱', { ...midCtx, _trace: {} }); }
   M._mirThreadReset();
   const a = ask('몇 시에 끝나', midCtx, T0 + 1000);
   T(/145대 남았어요/.test(a.a) && a.fo.chips[0] === '남은 대수' && /남은 대수도 볼까요/.test(a.fo.line), '진행 중 ETA → 남은 대수·갱별 진행·작업 속도 제안', `${first(a.a)} ${JSON.stringify(a.fo.chips)}`);
@@ -294,6 +296,7 @@ console.log('■ ④ 작업 중 시점 — 완료 기록을 09-10 15:00 까지�
   T(d.fo.kind === 'close' && /😺/.test(d.a), '«됐어 고마워» 로 접는다');
   Date.now = _now;
   M._mirThreadReset();
+  if (M._gangPlanReset) M._gangPlanReset();
 }
 
 console.log('■ ⑤ 칩 전수 — 한 마디에 붙는 제안은 전부 엔진이 강한 답을 낸다');
