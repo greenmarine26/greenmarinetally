@@ -61,6 +61,7 @@ export function toMirContainers(rows, mode, plan) {
  *   같은 함수를 부르므로 «어디서 물어도 같은 답»이다(검수사 «미르를 하나로 만들고 싶습니다»). 이 파일은 콘앱 번들 진입점으로만 남는다.
  */
 export { answerOne, answerOneRaw } from './mir.js';
+export { etaExtrasOf } from './mir.js';   // 5.49 «언제 끝나» 무브·야드 재료(연막검사가 잰다)
 export { askMir, askMirModel, getMirConfig, isWeakAnswer, mirLeftover, MIR_CATALOG } from './mir.js';   // 3.42 판 B: 콘앱도 같은 모델 창구(공용 키·문지기)
 export { mirBusyNow, mirDeferredPending, mirIsDeferred, _mirDeferReset, MIR_DEFER_TEXT, MIR_BUSY_FREE_PER_HOUR } from './mir.js';   // 4.38: 작업 중 사담 미루기 — 콘앱도 같은 판정(연막검사도 이 번들로 잰다)
 export { flattenVoyages, isChatCandidate, expectedWorkTimeOf, answerDischargeAccuracy } from './mir.js';   // 4.39-01: «작업 분석» 연막검사가 화면과 같은 병합 행·같은 예상 시간 계산으로 잰다

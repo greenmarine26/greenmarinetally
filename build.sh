@@ -1990,6 +1990,8 @@ fi
       && node tools/smoke_mirsame.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 두 앱 같은 답 연막검사 실패 — 배포 금지"; exit 1; }
     #  3.74: **미르 본선현황 계산** — «몇 시에 끝나»·«얼마나 남았어»·«작업 속도» 가 PCTC termStat·동방 qcWork 로 나가는지, 없거나 낡으면 종전 계산인지, 두 앱 같은 답인지. 같은 번들.
     node tools/smoke_termeta.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 본선현황 연막검사 실패 — 배포 금지"; exit 1; }
+    #  5.49: 미르 «언제 끝나» 무브·야드 — 남은 무브(트윈 뺌)·규칙 갱당 30·야드 한 줄. 실자료 PCSZ 2637E. 같은 번들.
+    node tools/smoke_etamoves549.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 무브 끝나는 시각 연막검사 실패 — 배포 금지"; exit 1; }
     #  3.68: **미르 대화**([mirThread]) — 답 뒤 한 마디·«응/두 번째/아니 ○○/그거»·끝맺음·확인 질문·3분 창·같은 접수 재풀이·칩 전수·다섯 창구 배선. 같은 번들(mirCore.entry).
     node tools/smoke_mirthread.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 대화 연막검사 실패 — 배포 금지"; exit 1; }
     node tools/smoke_mirshippick.cjs "$SMOKE_MS" "$(pwd)" || { rm -f "$SMOKE_MS"; echo "✗ 미르 배 고르기 연막검사 실패 — 배포 금지"; exit 1; }

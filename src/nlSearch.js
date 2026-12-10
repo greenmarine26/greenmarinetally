@@ -3935,6 +3935,8 @@ export function recentPaceOf(voyage, now = Date.now()) {
   }
   if (rows.length < 10) return null;
   rows.sort((a, b) => a.at - b.at);
+  //  ★ 5.49 무브로도 잰다(검수사 2026-12-10 07:57 «대수가 아니고 무브수로 계산 해야 합니다») — 같은 호기가 20초 안에 끝낸 두 대는 트윈 한 무브.
+  { const lastAt = {}; for (const r of rows) { const p = lastAt[r.eq]; if (p && !p.tw && r.at - p.at <= 20000) r.tw = true; lastAt[r.eq] = r; } }
   const reps = [];
   const rp = voyage.reports;
   if (rp && typeof rp === 'object') for (const k of Object.keys(rp)) {
@@ -3989,19 +3991,19 @@ export function recentPaceOf(voyage, now = Date.now()) {
   //  쉬는 시간이면 쉬기 직전 일하던 호기를 센다 — 마지막 컨 뒤 해치커버를 닫느라 쉬기 전 마지막 완료가 15분 넘게 앞서는 일이 흔해 40 실작업분까지 본다(KKLC 23:11 마지막 완료 → 23:30 야식).
   const gangsNow = activeAt(ref, ref !== now ? 40 : 15);
   if (!gangsNow.size) return null;
-  const BIN = 600000; let wsum = 0, n = 0, gh = 0;
+  const BIN = 600000; let wsum = 0, n = 0, gh = 0, mv = 0;
   for (let hi = ref, bins = 0; hi > first && wsum < 120 && bins < 90; hi -= BIN, bins++) {
     const lo = hi - BIN; const w = wmin(lo, hi);
     if (w < 8 || inDown(lo + 60000)) continue;
     const inBin = rows.filter((r) => r.at > lo && r.at <= hi);
     const eqs = new Set(inBin.map((r) => r.eq)); activeAt(hi).forEach((e) => eqs.add(e));
     if (!eqs.size) continue;
-    n += inBin.length; gh += (eqs.size * Math.min(w, 10)) / 60; wsum += Math.min(w, 10);
+    n += inBin.length; mv += inBin.filter((r) => !r.tw).length; gh += (eqs.size * Math.min(w, 10)) / 60; wsum += Math.min(w, 10);
   }
   if (!(gh > 0) || n < 10) return null;
   const perGangHour = n / gh;
   if (!(perGangHour > 0.5)) return null;
-  return { gangs: gangsNow.size, equips: [...gangsNow].sort(), perGangHour, windowMin: Math.round(wsum), n, ref, inBreak: ref !== now, pier };
+  return { gangs: gangsNow.size, equips: [...gangsNow].sort(), perGangHour, perGangMoveHour: mv > 0 ? mv / gh : 0, mv, windowMin: Math.round(wsum), n, ref, inBreak: ref !== now, pier };
 }
 // 페이스에 «최근 120분·지금 일하는 호기 수»를 덧씌운다. 못 구하면 받은 페이스 그대로.
 export function withRecentPace(P, voyage, now = Date.now()) {
@@ -4112,8 +4114,12 @@ function formatEta(parsed, allContainers, ctx) {
   }
   //  갱당 시간당 × **지금 조의** 갱 수 — 잰 구간의 갱 수(조마다 gangsShift)와 지금 갱 수가 다르면 여기서 갈린다(같으면 perHour 와 같다).
   const perHour = _P.perGangHour * _P.gangs;
-
-  const remainMin = Math.round((remain / perHour) * 60);
+  //  ★ 5.49 끝나는 시각은 **무브**로 센다(검수사 2026-12-10 07:57 «대수가 아니고 무브수로») — 남은 무브 = 남은 대수 − 남은 트윈 쌍(mir.js 가 twinSplitOf 한 벌로 ctx.etaMoves 에 실음).
+  //    갱당 시간당 무브 = 미르 규칙 25·30(gangRateOf — 검수사 2026-10-04 «정상적인 작업일때 무브수로 계산해서 1시간당 갱당 30무브»). 최근 실측 무브는 참고로만 보인다
+  //    (양하 풀컨 실측으로 트윈 엠티 선적을 재면 크게 늦게 나온다 — PCSZ 2637E 실측 13.5 ↔ 규칙 30). 쉬는 시간은 종전대로 근무표로 건너뛴다.
+  const _EM = (ctx && ctx.etaMoves && ctx.etaMoves.remainMoves > 0 && remain > 0) ? ctx.etaMoves : null;
+  const _mvGang = _EM ? _EM.ruleRate : 0;
+  const remainMin = _EM ? Math.round((Math.min(_EM.remainMoves, remain) / (_mvGang * _P.gangs)) * 60) : Math.round((remain / perHour) * 60);
   // 1.68: 중식·야식·티타임·조 사이 공백을 건너뛰어 계산한다(터미널별 근무시간표 — 검수사 확정).
   const eta = addWorkMinutes(Date.now(), remainMin, _P.pier || ctx?.pier, { noRest: isNoRestShip(_info) });   // ★ 일괄수리(2026-11-10): 휴게 없는 배(OBWH·RZOR)는 쉬는 창을 건너뛰지 않는다   // 3.6: 잰 부두와 그리는 부두를 같게(재감사 P2-1)
   const hh = eta.getHours(), mm = eta.getMinutes();
@@ -4137,6 +4143,8 @@ function formatEta(parsed, allContainers, ctx) {
     `${remain}대 남았어요. 지금 페이스면 ${durKo}, ${etaShort}쯤 끝나겠네요.${cheer}\n` +
     `⏱ 예상 완료: ${etaStr}쯤\n` +
     `남은 작업: ${remain}대${_split ? ` (${_split})` : ''} · 완료 ${doneCount} / 전체 ${total}\n` +
+    (_EM ? `무브: 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브 · ${_P.gangs}갱 × 갱당 시간당 ${_mvGang}무브(규칙 — ${_EM.ruleRate === 30 ? '트윈이 있는 작업' : '싱글이 많은 작업'})${(_P.recent && _P.recent.perGangMoveHour > 0.5) ? ` · 최근 실측 갱당 ${_P.recent.perGangMoveHour.toFixed(1)}무브` : ''}\n` : '') +
+    (ctx && ctx.yardLine ? `${ctx.yardLine}\n` : '') +
     (_P.recent ? `기준: ${recentPaceLine(_P.recent)}\n` : '') +
     `오늘 페이스: 시간당 약 ${rate}대 — ${_P.gangs}갱 기준 갱당 ${_P.perGangHour.toFixed(1)}대 (${_P.recent ? `최근 실작업 ${_P.recent.windowMin}분의 완료 ${_P.recent.n}대 ÷ 갱·시간 ${(_P.recent.n / _P.recent.perGangHour).toFixed(1)} — 쉬는 시간 뺀 것` : `완료 기록 양하+선적 ${_P.n}대 ÷ ${_P.basis === 'work' ? '작업 시작부터의 ' : ''}실작업 ${Math.floor(_P.mins / 60)}시간 ${_P.mins % 60}분 — 쉬는 시간 뺀 것${_P.basis === 'work' ? '' : ' · 작업 시각을 몰라 완료 기록 구간으로 쟀어요'}`})\n` +
     `남은 시간: ${durKo}`

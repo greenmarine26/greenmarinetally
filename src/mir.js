@@ -896,6 +896,28 @@ function shiftSetOfVoyage(voyage, key, given) {
   if (Array.isArray(given)) for (const x of given) if (x && x._shift && x.cn) ss.add(x.cn);
   return ss;
 }
+//  ★ 5.49 «언제 끝나» 재료 한 벌(검수사 2026-12-10 08:01 «솜이나 미르나 브리핑이나 언제 끝나 하고 물어보면 이 계산식을 알고 있어야 합니다. 거기다가 야드상황이 포함되어야 하고요»).
+//    남은 무브 = 남은 대수(터미널 본선현황이 있으면 그 잔여) − 아직 안 끝난 컨 사이의 트윈 쌍(twinSplitOf — 자리·무게 판정 한 벌).
+//    규칙 속도 = gangRateOf(트윈 비율) 25·30. 야드 한 줄 = yard_status 의 그 부두 판정어·반입·반출(answerYard 와 같은 재료). 솜이(PC)도 같은 식을 쓴다.
+export function etaExtrasOf(voyage, key, cs, vc, info, yard = null) {
+  const out = {};
+  const _ss = shiftSetOfVoyage(voyage || null, key || '', cs);
+  const all = voyageCountsOf(voyage || null, cs, _ss);
+  const rem = { discharge: [], loading: [] };
+  for (const m of ['discharge', 'loading']) {
+    const comp = (voyage && voyage[m] && voyage[m].completed) || {};
+    rem[m] = ((all.cns && all.cns[m]) || []).filter((cn) => !comp[cn]);
+  }
+  const tw = twinSplitOf(voyage, rem, hasAnyEdi(voyage) ? null : cs);   // 콘앱(EDI 없는 voyage)은 넘겨받은 컨으로 — 두 앱 같은 답
+  const remain = vc && vc.total > 0 ? Math.max(0, vc.total - (vc.done || 0)) : rem.discharge.length + rem.loading.length;
+  if (remain > 0) out.etaMoves = { remainMoves: Math.max(1, remain - tw.ok), twinPairs: tw.ok, ruleRate: gangRateOf(2 * tw.ok, remain) };
+  const pier = String((info && info.pier) || '').toUpperCase() || (/동부두|PCTC/.test(String(info && info.berth)) ? 'PCTC' : '');
+  const y = yard && pier && yard[pier];
+  if (y && Number(y.at) && Date.now() - Number(y.at) < YARD_DEAD_MS) {
+    out.yardLine = `야드: ${pier}${y.level ? ` ${y.level}` : ''} — 반입 ${y.inCnt}대 · 반출 ${y.outCnt}대${Date.now() - Number(y.at) >= YARD_STALE_MS ? ` (${Math.round((Date.now() - Number(y.at)) / MIN)}분 전 자료)` : ''}${/혼잡|적체/.test(String(y.level || '')) ? ' — 야드가 밀려 샤시가 늦으면 끝나는 시각이 더 늦어질 수 있어요' : ''}`;
+  }
+  return out;
+}
 export function twinSplitOf(voyage, cnsByMode, given = null) {
   const info = (voyage && voyage.info) || {};
   const out = { n20: 0, n40: 0, posPairs: 0, ok: 0, over: 0, diff: 0, noWt: 0, unres20: 0, maybe: 0, byMode: { discharge: 0, loading: 0 } };
@@ -3349,6 +3371,7 @@ function _answerOneRawCore(query, ctx) {
         photos: c.photos || null, shiftMap: c.shiftMap || null, shiftEvid: c.shiftEvid || null, compMap: c.compMap || null, bowStern: c.bowStern || null, gangs: info && info.gangs,
         who: c.inspector || '', inspector: c.inspector || '', voyageKey: c.voyageKey || '',
       };
+      if (p.etaQuery && v) { try { Object.assign(_gctx, etaExtrasOf(v, c.voyageKey || '', cs, _gctx.voyageCounts, info, c.yard || _yard)); } catch (e) { console.warn('[미르] 무브·야드 재료 실패 — 대수로 셉니다:', e); } }   // 5.49
       const a = generateLocalAnswer(eff, effRes, cs.filter((x) => x._ptk !== false), _gctx);
       if (a) { if (_gctx._etaAnswered && ETA_ASK_RE.test(q) && !ETA_OTHER_RE.test(q)) _via('eta'); return a; }   // 4.40-01: 끝나는 시각을 **물은** 말에 나간 끝나는 시각 답(nlSearch.formatEta 가 표식) — 강한 답(isWeakAnswer)
     } catch (e) { console.warn('[미르] 본체 답 실패:', e); }
