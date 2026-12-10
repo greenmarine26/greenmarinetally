@@ -1,0 +1,206 @@
+{
+ "at": "2026-12-10 12:55 KST GET",
+ "voyages": {
+  "ATPR_2654E": {
+   "info": {
+    "vsl": "ATPR",
+    "voy": "2654E",
+    "voy_d": "2654E",
+    "voy_l": "2655W",
+    "planDate": "2026-12-11 06:00 ~ 2026-12-12 12:00",
+    "planDis": 0,
+    "terminalStatus": "planned"
+   },
+   "discharge": {
+    "ediContainers": {
+     "BEAU2053985": {
+      "cn": "BEAU2053985"
+     },
+     "BEAU2091516": {
+      "cn": "BEAU2091516"
+     },
+     "BEAU2093376": {
+      "cn": "BEAU2093376"
+     },
+     "BEAU2341512": {
+      "cn": "BEAU2341512"
+     },
+     "BEAU2356106": {
+      "cn": "BEAU2356106"
+     }
+    },
+    "records": {
+     "BEAU2053985": {
+      "cn": "BEAU2053985",
+      "_source": "APTR 2654E CNTR LIST.xlsx"
+     },
+     "BEAU2091516": {
+      "cn": "BEAU2091516",
+      "_source": "APTR 2654E CNTR LIST.xlsx"
+     },
+     "BEAU2093376": {
+      "cn": "BEAU2093376",
+      "_source": "APTR 2654E CNTR LIST.xlsx"
+     },
+     "BEAU2341512": {
+      "cn": "BEAU2341512",
+      "_source": "APTR 2654E CNTR LIST.xlsx"
+     },
+     "BEAU2356106": {
+      "cn": "BEAU2356106",
+      "_source": "APTR 2654E CNTR LIST.xlsx"
+     }
+    }
+   }
+  },
+  "DPRT_2614N": {
+   "info": {
+    "vsl": "DPRT",
+    "voy": "2614N",
+    "voy_d": "2614N",
+    "voy_l": "2615S",
+    "planDate": "2026-12-12 08:00 ~ 2026-12-12 22:00",
+    "planDis": 300,
+    "terminalStatus": "planned"
+   },
+   "discharge": {
+    "records": {
+     "BEAU5410577": {
+      "cn": "BEAU5410577",
+      "_source": "PEGASUS PROTO_2614N_CNTR EP LIST.xls"
+     },
+     "DJLU5010100": {
+      "cn": "DJLU5010100",
+      "_source": "PEGASUS PROTO_2614N_CNTR EP LIST.xls"
+     },
+     "DJLU5153040": {
+      "cn": "DJLU5153040",
+      "_source": "PEGASUS PROTO_2614N_CNTR EP LIST.xls"
+     },
+     "DJLU5153327": {
+      "cn": "DJLU5153327",
+      "_source": "PEGASUS PROTO_2614N_CNTR EP LIST.xls"
+     },
+     "DJLU5157960": {
+      "cn": "DJLU5157960",
+      "_source": "PEGASUS PROTO_2614N_CNTR EP LIST.xls"
+     }
+    }
+   }
+  },
+  "MCSC_648N": {
+   "info": {
+    "vsl": "MCSC",
+    "voy": "648N",
+    "voy_d": "648N",
+    "voy_l": "651S",
+    "planDate": "2026-12-13 08:00 ~ 2026-12-13 23:00",
+    "planDis": 300,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  },
+  "OBWH_2815E": {
+   "info": {
+    "vsl": "OBWH",
+    "voy": "2815E",
+    "voy_d": "2815E",
+    "voy_l": "2816W",
+    "planDate": "2026-12-11 21:00 ~ 2026-12-12 05:00",
+    "planDis": 0,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  },
+  "RZOR_R137E": {
+   "info": {
+    "vsl": "RZOR",
+    "voy": "R137E",
+    "voy_d": "R137E",
+    "voy_l": "R137W",
+    "planDate": "2026-12-12 08:00 ~ 2026-12-12 17:00",
+    "planDis": 0,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  },
+  "STMJ_2679E": {
+   "info": {
+    "vsl": "STMJ",
+    "voy": "2679E",
+    "voy_d": "2679E",
+    "voy_l": "2680W",
+    "planDate": "2026-12-12 19:00 ~ 2026-12-13 14:00",
+    "planDis": 300,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  },
+  "TNJP_26382E": {
+   "info": {
+    "vsl": "TNJP",
+    "voy": "26382E",
+    "voy_d": "26382E",
+    "voy_l": "26382W",
+    "planDate": "2026-12-11 17:00 ~ 2026-12-11 22:00",
+    "planDis": 0,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  },
+  "TNJP_26383E": {
+   "info": {
+    "vsl": "TNJP",
+    "voy": "26383E",
+    "voy_d": "26383E",
+    "voy_l": "26383W",
+    "planDate": "2026-12-10 17:00 ~ 2026-12-11 18:00",
+    "planDis": 0,
+    "terminalStatus": "planned"
+   },
+   "discharge": {}
+  }
+ },
+ "done": {
+  "ATPR_2654E": {
+   "at": 1796872273614,
+   "ok": false,
+   "waiting": true
+  },
+  "DPRT_2614N": {
+   "at": 1796871974638,
+   "ok": false,
+   "waiting": true
+  },
+  "MCSC_648N": {
+   "at": 1796872180627,
+   "ok": false,
+   "waiting": true
+  },
+  "OBWH_2815E": {
+   "at": 1796872063621,
+   "ok": false,
+   "waiting": true
+  },
+  "RZOR_R137E": {
+   "at": 1796872090629,
+   "ok": false,
+   "waiting": true
+  },
+  "STMJ_2679E": {
+   "at": 1796872003631,
+   "ok": false,
+   "waiting": true
+  },
+  "TNJP_26382E": {
+   "at": 1796872603627,
+   "ok": false,
+   "waiting": true
+  },
+  "TNJP_26383E": {
+   "at": 1796872693634,
+   "ok": false,
+   "waiting": true
+  }
+ }
+}

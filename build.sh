@@ -417,6 +417,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_kakaochief54403.mjs || { echo "✗ 5.44-03 카톡 보고로 수석 호기 등록 막기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.44-03: 수석 등록·교대·작업자 안 씀 · 일반 그대로 · AI 칩 · 헬퍼(서버 직책 없음)
   node tools/smoke_somiask546.mjs || { echo "✗ 5.46 미르→솜이 세관 자료 부탁 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.46: 실자료 16:18 항차 9개 — 작업 일정 어제~5일 뒤·양하·출항 전·세관 줄 0·XRAY 0(0건 확인·다시 보기 작업 시작 1시간 전후 한 번)·솜이 쉼 1시간·자유 열람 기기만·도움말 없음
   node tools/smoke_somilist548.mjs || { echo "✗ 5.48 MFN·리스트 부족 세관리스트 다시 받기 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.48: DJCT 0230E 실자료 · 부족 6 · 1시간/시작 2시간 전부터 30분 · 맞으면 멈춤
+  node tools/smoke_somibase549.mjs || { echo "✗ 5.49-01 선사 자료 전 솜이 부탁 금지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-01: 12-10 12:55 실자료 부탁 8건 — EDI·리스트 있는 ATPR·DPRT 만
   node tools/smoke_bundledone547.mjs || { echo "✗ 5.47 빈 FR 묶음 대표번호 완료 따라가기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.47: 실자료 PCSZ 2637E 13묶음 — 리스트 경고 39 → 안내 · 대표 완료 → 나머지 39 · 작업량 묶음 1대 · 취소 같이 풀림
   node tools/smoke_manual53508.mjs || { echo "✗ 사용 매뉴얼 앱 사용법 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-08
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다

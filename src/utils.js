@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.49-01'   // 5.49-01 양하 «자료별 대조» 빈 FR 묶음 표기(검수사 2026-12-10 07:30 «PCSZ 번들 FR건 문제인데 이렇게 까지 보여줄 일인지?» · 07:35 «간단 명하게 13묶음만 보여지면 됩니다. 대표번호랑 부속번호 3자리만 보이는게 아니고 전체 번호가 기록되어야 합니다 중복이 있으면 안되니까요») — sourceRecon.reconcileSources 가 묶음 나머지(utils.bundleRepsOf 한 벌)의 «EDI 없음» 을 어긋남에서 빼고(bundleRest) · 묶음 줄 모양 bundleViewOf(대표번호 맨 앞) · reconBundleText 묶음 자리 나열 뺌 · DiagnosticsPanel 묶음 목록 접지 않음·«대표» 표시·열한 자 전체. 대수·마감텔리·작업량은 그대로. 연막 tools/smoke_bundleview548_01.mjs.
+export const APP_VERSION = 'TallyOne 5.49-02'   // 5.49-02 미르 → 솜이 세관 자료 부탁은 선사 자료(EDI·리스트·PDF)가 들어온 배만(검수사 2026-12-10 12:48 «항차등록만 보고 시키는것 같습니다. 헛일을 시키는 거죠» · 12:51 «선사로 부터 기본 자료를 받은후 (EDI나 리스트나 PDF)에 솜이에게 일을 시키게») — utils.somiBaseDataOf 한 벌(ediContainers · stowagePlan · 세관 아닌 리스트 줄)을 somiNeedOf 가 먼저 본다. 솜이(PC somireq.has_base_data)도 같은 기준. 화면·알림 없음. 연막 tools/smoke_somibase549.mjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.49-01'   // 5.49-01 양하 «자료별 대조» 빈 FR 묶음 표기(검수사 2026-12-10 07:30 «PCSZ 번들 FR건 문제인데 이렇게 까지 보여줄 일인지?» · 07:35 «간단 명하게 13묶음만 보여지면 됩니다. 대표번호랑 부속번호 3자리만 보이는게 아니고 전체 번호가 기록되어야 합니다 중복이 있으면 안되니까요») — sourceRecon.reconcileSources 가 묶음 나머지(utils.bundleRepsOf 한 벌)의 «EDI 없음» 을 어긋남에서 빼고(bundleRest) · 묶음 줄 모양 bundleViewOf(대표번호 맨 앞) · reconBundleText 묶음 자리 나열 뺌 · DiagnosticsPanel 묶음 목록 접지 않음·«대표» 표시·열한 자 전체. 대수·마감텔리·작업량은 그대로. 연막 tools/smoke_bundleview548_01.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.49'   // 5.49 미르 «언제 끝나» 를 무브로 · 야드 한 줄(검수사 2026-12-10 07:57 «대수가 아니고 무브수로 계산 해야 합니다» · 08:01 «솜이나 미르나 브리핑이나 언제 끝나 하고 물어보면 이 계산식을 알고 있어야 합니다. 거기다가 야드상황이 포함되어야 하고요») — mir.etaExtrasOf 한 벌(남은 무브 = 터미널 잔여 − 안 끝난 컨 사이 트윈 쌍 twinSplitOf · 규칙 갱당 25·30 gangRateOf · yard_status 판정어·반입·반출) → nlSearch.formatEta 가 무브로 끝나는 시각을 셈(쉬는 시간 근무표 그대로) · recentPaceOf 무브 실측(같은 호기 20초 안 두 대 = 트윈 한 무브)은 참고로 보임. 솜이(PC lines_job.finish_eta)도 같은 식. 연막 tools/smoke_etamoves549.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.48'   // 5.48 MFN 이 남은 배는 미르가 솜이에게 세관리스트를 다시 받아 오게 함(검수사 2026-12-09 08:09 «mfn이 발생될때 중간 중간 리스트를 새로 받아 보는 기능» · 08:12 «맞을때 까지 확인 해보고 맞으면 그만하고 틀리면1시간 마다 보다가 작업시간 2시간 전부터 30분마다») — 판정 utils.somiNeedOf 한 벌의 listRecheck(세관 줄이 있는 배 · mfnItemsOf 1대 이상 · 시작 2시간 전까지 1시간·그 뒤 30분 · done.listAt) · fbAskSomi 가 listRecheck·mfn 을 싣는다 · 화면은 그대로. 연막 tools/smoke_somilist548.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.47-01'   // 5.47-01 폰 솜이 화면 public/somi.html — 검수사 개인 비서 솜이(PC)와 폰에서 말 주고받기·모닝콜/알림 단추(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»). 메뉴에 길 없음 · 주소 꼬리 열쇠를 아는 폰만 · RTDB somi_phone/{열쇠} · build.sh 가 루트에도 복사. 앱 화면·판정은 그대로.
@@ -14355,7 +14356,7 @@ export function sealFormatAnomalies(listRecords, opts = {}) {
 //  검수사 2026-12-08 «검수앱의 미르가 정보를 읽고 어 이선박 세관 자료가 없어 하고 솜이에게 알려주면 솜이가 찾아서 넣어놓고 미르가 등록하는 시스템»
 //    · 16:17 «미르와 솜이가 하는일은 아무도 몰라야 합니다. 사용자가 미르를 사용할때 답만 해주기만 하면 됩니다.»
 //    · 16:17 «계획은 실자료들이 도착하지 않아서 입니다. 먼저 세관에 신고한 예 들이 많습니다. 일단 작업 대상에 들면 자료는 찾아 봐야 합니다.»
-//  ⇒ 작업 일정 첫날이 어제~3일 뒤(5.46-01 · 종전 5일 뒤)이고 양하 항차가 있고 출항 전이면,
+//  ⇒ 작업 일정 첫날이 어제~3일 뒤(5.46-01 · 종전 5일 뒤)이고 양하 항차가 있고 출항 전이고 선사 자료(EDI·리스트·PDF)가 들어왔으면(5.49-01),
 //    세관 줄(records._customs)이 0 이면 세관리스트, xrayList 가 0 이면 XRAY 를 찾는다. 양하 계획 숫자는 보지 않는다(실자료 전 임시 숫자).
 //    솜이 완료 기록(somi_requests_done/{키})이 1시간 안이면 다시 부탁하지 않고, 선별마감에서 XRAY 0건을 확인했으면(xrayZero) XRAY 는 다시 찾지 않는다.
 export const SOMI_REQ_NODE = 'somi_requests';
@@ -14400,6 +14401,18 @@ export function somiListGapOf(voyage) {
   }
   return mfn.size + short;
 }
+/** 5.49-01 선사 기본 자료가 들어왔나 — 검수사 2026-12-10 12:48 «항차등록만 보고 시키는것 같습니다. 헛일을 시키는 거죠 일조나 연태나 작업중이거나 작업이 끝난지 하루도 안되었는데 세관자료를 알아보라고»
+ *  · 12:51 «다른 선박들도 선사로 부터 기본 자료를 받은후 (EDI나 리스트나 PDF)에 솜이에게 일을 시키게 합니다»
+ *  ⇒ 양하 EDI(ediContainers · PDF 변환분 포함) · PDF 적부도(stowagePlan) · 세관 줄이 아닌 리스트 줄 중 하나라도 있어야 부탁한다.
+ *    솜이(PC somireq.has_base_data)도 같은 기준으로 한 번 더 거른다. 순수 함수. */
+export function somiBaseDataOf(voyage) {
+  const sec = (voyage && voyage.discharge) || {};
+  if (Object.keys(sec.ediContainers || {}).length) return true;
+  if (sec.stowagePlan && typeof sec.stowagePlan === 'object' && Object.keys(sec.stowagePlan).length) return true;
+  const recs = sec.records || {};
+  for (const k in recs) { const r = recs[k]; if (r && typeof r === 'object' && !r._customs) return true; }
+  return false;
+}
 /** 이 항차에 솜이에게 부탁할 것 — { need:['customs'|'xray'], xrayRecheck } 또는 null. 순수 함수(연막검사가 실자료로 부른다).
  *  done = somi_requests_done/{키} — {at, ok, customsFinal, xrayFinal, xrayZero, xrayZeroAt, registered}. */
 export function somiNeedOf(voyage, nowMs, done) {
@@ -14409,6 +14422,7 @@ export function somiNeedOf(voyage, nowMs, done) {
   const hasDis = Object.keys(recs).length > 0 || Object.keys(sec.ediContainers || {}).length > 0;
   if (!(hasDis || Number(info.planDis || 0) > 0 || info.voy_d)) return null;      // 양하 판정 — VoyagePage showDis 와 같은 근거
   if (voyageHasLeft(voyage, nowMs)) return null;                                  // 출항 판정 한 벌
+  if (!somiBaseDataOf(voyage)) return null;                                       // 5.49-01 선사 자료(EDI·리스트·PDF) 전에는 부탁하지 않는다(항차 등록만으로는 헛걸음)
   const ps = _planStartKst(info.planDate);
   if (!ps) return null;                                                           // 일정 모름 — 작업 대상인지 알 수 없다
   const today = _kstDayNum(nowMs);
