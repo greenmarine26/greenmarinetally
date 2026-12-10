@@ -55,7 +55,7 @@ const bundle = process.argv[3];
   console.log('② 자료별 대조 — 앱 282 · 터미널 276(+6)');
   const R = T.reconcileSources(V, 'discharge', { voyageKey: VK });
   ok(R.app === 282 && R.term.n === 276 && R.term.basis === 'plan' && R.gap === 6 && R.bundleDiff === 6 && R.bundleExplained === 6 && R.gapRest === 0 && R.unknown === 0 && R.explained === 0, '앱 282(낱개) · 터미널 배정 276 · 차이 6 = 묶음 6 → 남는 차이 0 · «번호 없음» 0', JSON.stringify({ app: R.app, gap: R.gap, rest: R.gapRest, bx: R.bundleExplained, unk: R.unknown }));
-  ok(T.reconTermNum(R) === '276(+6)' && T.reconBundleText(R) === '빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈 (02/04/10 SKHU5541444 외 3 · 20/05/84 SRLU1001029 외 3)', '문구 — «276(+6)» · «빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈 (자리 · 컨번호 외 3)»', T.reconBundleText(R));
+  ok(T.reconTermNum(R) === '276(+6)' && T.reconBundleText(R) === '빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈', '문구 — «276(+6)» · «빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈»(5.49-01 — 묶음 자리 나열은 아래 묶음 목록이 말한다)', T.reconBundleText(R));
   const vA = V0(); vA.info.planDis = 274;   // 터미널이 2대 더 적다 — 묶음 6 + 남는 2
   const RA = T.reconcileSources(vA, 'discharge', { voyageKey: VK });
   ok(RA.gap === 8 && RA.bundleExplained === 6 && RA.gapRest === 2 && RA.unknown + RA.explained === 2 && /터미널이 모르는 2대/.test(T.reconUnknownText(RA)), '터미널 274 면 묶음으로 6대를 가리고 남은 2대만 «터미널이 모르는 2대»', JSON.stringify({ gap: RA.gap, rest: RA.gapRest, unk: RA.unknown, ex: RA.explained }));
@@ -85,7 +85,7 @@ const bundle = process.argv[3];
   console.log('③ 진단 한 줄 — 경고가 아니라 정보(경고 표시 없음)');
   const sr = srOf(V);
   ok(!!sr && sr.level === 'info' && sr.voice === '' && sr.count === 0
-    && sr.msg === '터미널 배정 276(+6) = 앱 282 · 빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈 (02/04/10 SKHU5541444 외 3 · 20/05/84 SRLU1001029 외 3)', '진단 — 정보 줄 «터미널 배정 276(+6) = 앱 282 · 빈 FR 4대 한 묶음 2곳 …» · 소리 없음 · 주의 수 0', sr && (sr.level + ' | ' + sr.msg));
+    && sr.msg === '터미널 배정 276(+6) = 앱 282 · 빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈', '진단 — 정보 줄 «터미널 배정 276(+6) = 앱 282 · 빈 FR 4대 한 묶음 2곳 …» · 소리 없음 · 주의 수 0', sr && (sr.level + ' | ' + sr.msg));
   ok(!/터미널이 모르는|번호 없음/.test(sr ? sr.msg : ''), '더 이상 «터미널이 모르는 6대(배정표는 수량뿐이라 번호로 못 가림)» 가 아니다');
   const srA = srOf(vA);
   ok(!!srA && srA.level === 'warning' && /터미널 배정 274\(\+6\) · 앱 282 \(\+2\)/.test(srA.msg) && /빈 FR 4대 한 묶음 2곳/.test(srA.msg) && /터미널이 모르는 2대/.test(srA.msg) && srA.count === 2, '274 — 경고 · «터미널 배정 274(+6) · 앱 282 (+2)» · 묶음 설명 · «터미널이 모르는 2대»', srA && srA.msg);

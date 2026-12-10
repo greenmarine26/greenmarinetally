@@ -15,7 +15,7 @@
 //    · 세관 검수 결과 코드(data/customsCodes.js 한 벌) 후보 — g3 «MFN» · g1 중 완료·실적 없는 컨 «MGN» · EDI 번호 대기 자리 «CNN». 후보일 뿐 확정 아님.
 //  앱 대수(app)는 4.20 평택 양하분 한 벌(utils.ptkDischargeUnitsOf)의 set — 홈 카드·마감텔리와 같은 수다. 선적은 진행 숫자 한 벌(progressOf)의 평택분.
 //  터미널 수량은 번호를 모른다 — 차이를 묶음(·참고)으로 설명 못 하는 만큼은 «번호 없음» 으로 센다(후보일 뿐 확정 아님).
-import { mfnSwapSuspectsOf, isValidCn, isPyeongtaekPort, isListOriginRecord, isOppositeDirRecord, isShiftOffPtk, isVirtualCn, ptkDischargeUnitsOf, mfnReloadItemsOf, MFN_RELOAD_PENDING, shiftCnSetOf, voyageKeyOf, progressOf, qcRowsOf, keepOnboardOf, keepConfirmedOf, fmtShiftPos, mfnIsChinaDest, mfnChinaWarn, mfnDestKo, MFN_RELOAD_LABEL, isBulkCargoUnit } from './utils.js';
+import { mfnSwapSuspectsOf, isValidCn, isPyeongtaekPort, isListOriginRecord, isOppositeDirRecord, isShiftOffPtk, isVirtualCn, ptkDischargeUnitsOf, mfnReloadItemsOf, MFN_RELOAD_PENDING, shiftCnSetOf, voyageKeyOf, progressOf, qcRowsOf, keepOnboardOf, keepConfirmedOf, fmtShiftPos, mfnIsChinaDest, mfnChinaWarn, mfnDestKo, MFN_RELOAD_LABEL, isBulkCargoUnit, bundleRepsOf } from './utils.js';   // 5.49-01: bundleRepsOf — 빈 FR 묶음 대표번호 판정 한 벌
 import { shipOpMapper } from './data/tallyFormats.js';
 import { frBundlesOf, bundleExplainOf, bundleDocNote, bundleDocExpect, bundleDocSrc } from './tallyReport.js';   // 4.54: 빈 FR 묶음 — 터미널은 한 묶음을 1대로 센다(마감텔리 묶음 판정 한 벌)
 
@@ -48,10 +48,24 @@ export function reconBundleText(R) {
   if (!R || !(R.bundleExplained > 0) || !(R.bundles || []).length) return '';
   const b = R.bundles, ns = [...new Set(b.map((x) => x.n))];
   const what = ns.length === 1 ? `빈 FR ${ns[0]}대 한 묶음 ${b.length}곳` : `빈 FR 묶음 ${b.length}곳(${b.map((x) => x.n + '대').join('·')})`;
-  const spots = b.slice(0, 3).map((x) => `${x.pos.replace(/-/g, '/')} ${x.cns[0]}${x.n > 1 ? ` 외 ${x.n - 1}` : ''}`).join(' · ') + (b.length > 3 ? ` 외 ${b.length - 3}곳` : '');
+  //  5.49-01 — 묶음 자리 나열(«06/01/86 SKHU4600537 외 3 · …»)은 뺀다. 묶음은 주의 박스 아래 목록(한 묶음 한 줄 · 대표번호 먼저 · 열한 자 전체)이 말한다
+  //    (검수사 2026-12-10 07:35 «간단 명하게 13묶음만 보여지면 됩니다»).
   const how = R.bundleExplained >= R.bundleDiff ? `터미널은 한 묶음을 1대로 세어 ${R.bundleExplained}대 적게 셈` : `터미널은 한 묶음을 1대로 세는데 이 차이에는 ${R.bundleExplained}대만 맞음`;
   const _dn = bundleDocNote(b);   // 4.55: 서류 기준이면 그 말과 서류·앱이 어긋난 곳
-  return `${what} — ${how} (${spots})${_dn ? ` · ${_dn}` : ''}`;
+  return `${what} — ${how}${_dn ? ` · ${_dn}` : ''}`;
+}
+
+//  ★ 5.49-01 — 빈 FR 묶음 한 줄 모양 — 대표번호(utils.bundleRepsOf 한 벌 — 그 방향 EDI 에 정확히 한 대 든 묶음의 그 컨)를 맨 앞에, 나머지를 뒤에.
+//    대표를 못 가리는 묶음(EDI 에 0대·2대 이상)은 rep '' · 번호는 종전 순서 그대로. frBundlesOf 가 캐시한 묶음 객체는 고치지 않고 새 객체로 낸다.
+//    검수사 2026-12-10 07:35 «대표번호랑 부속번호 3자리만 보이는게 아니고 전체 번호가 기록되어야 합니다 중복이 있으면 안되니까요».
+export function bundleViewOf(bundles, reps) {
+  const repSet = new Set((reps || []).map((r) => r && r.rep).filter(Boolean));
+  return (bundles || []).map((b) => {
+    const cns = (b && Array.isArray(b.cns)) ? b.cns : [];
+    const hit = cns.filter((cn) => repSet.has(String(cn || '').toUpperCase()));
+    const rep = hit.length === 1 ? hit[0] : '';
+    return { pos: (b && b.pos) || '', sz: (b && b.sz) || '', n: (b && b.n) || cns.length, rep, cns: rep ? [rep, ...cns.filter((cn) => cn !== rep)] : [...cns] };
+  });
 }
 
 //  opts.skip(cn) — 검증 대상이 아닌 컨(수화물·통과화물·선사 취소 요청분 — 진단이 이미 가르는 것). opts.voyageKey — 시프팅 지도 캐시 키.
@@ -137,6 +151,37 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
   //    앱 수(app)와 수석 마감텔리는 이것을 센다(수화물 «20ft Empty CNTR (Lug)» · 벌크 «Bulk» 줄 — R131E 153·R132E 213 이 앱 수와 같음). 터미널 배정은 안 센다(R131E 152).
   //    그래서 앱 − 터미널 차이를 이만큼은 «번호 없음» 이 아니라 설명된 것으로 본다(아래 sideExplained). opts.lug — 수화물 판정(진단 _isLug 한 벌).
   const outside = [];
+  //  ★ 5.49-01 — 터미널 수량·빈 FR 묶음 계산을 어긋남 판정 앞으로 옮겼다(묶음 칸에 그려지는 묶음을 알아야 묶음 나머지를 뺄 수 있다 · 계산은 종전 그대로).
+  //  터미널 수량 — 배정표가 있으면 배정표, 없으면 본선현황. gap = 앱 − 터미널. 앱이 적으면 앱 밖에 있는 어긋남·참고 컨이, 많으면 앱 안에 있는 어긋남 컨이 후보다.
+  //    후보로 못 채운 만큼이 «번호 없음»(묶음 수가 아니라 차이에서 후보를 뺀 수 · 음수는 0).
+  const termBasis = sources.plan.has ? 'plan' : (sources.qc.has ? 'qc' : null);
+  const termN = termBasis === 'plan' ? planN : termBasis === 'qc' ? qcN : 0;
+  //  ★ 4.54 — 앱이 터미널보다 많으면 먼저 «빈 FR 묶음»(같은 칸의 빈 플랫랙 2대 이상 — 터미널은 1대로 센다)이 얼마나 설명하는지 본다. 묶음 판정은 마감텔리와 한 벌(tallyReport.frBundlesOf).
+  //    gapRest = 묶음으로 설명하고 남은 차이 — 후보(explained)·«번호 없음»(unknown)은 이 남은 차이로 센다. 앱 대수(app)·gap 은 종전 그대로(낱개).
+  let gap = null, gapRest = null, explained = 0, unknown = 0, bundles = [], bundleDiff = 0, bundleExplained = 0, doc = null, sideExplained = 0;
+  if (termBasis) {
+    gap = app - termN;
+    //  ★ 4.55 — 서류가 이 방향에 닿는지·못 쓰는지는 차이가 0 이어도 본다. 서류 묶음 몫이 있는데 터미널 배정이 앱과 똑같으면 doc.off(독립 감사 3차 중-3·중-4 — 차이 0 이 서류와의 어긋남을 덮던 것 · 4차: 차이 0 일 때만).
+    const _bl = frBundlesOf(voyage, mk);
+    doc = Object.assign(bundleDocExpect(_bl, app, termN), { file: bundleDocSrc(_bl) });
+    if (termBasis !== 'plan') doc.off = false;   // 감사 4차 중-1 — 본선현황(QC) 부분합은 «터미널 배정» 이 아니라 서류 몫과 맞대지 않는다
+    if (gap > 0) {
+      bundles = _bl;
+      bundleDiff = bundles.reduce((a, b) => a + b.n - 1, 0);
+      bundleExplained = bundleExplainOf(bundles, gap);   // 묶음 몫(n−1)의 부분합 중 gap 이하 최대 — 1·2·4·5대 같은 풀 수 없는 차이는 덮지 않는다
+    }
+  }
+  //  ★ 5.49-01 — 빈 FR 묶음 나머지(터미널 BUNDLE LIST — EDI 에는 묶음마다 대표번호 한 대만)는 «EDI 없음» 이 어긋남이 아니다(4.54 원칙 — 묶음으로 설명되는 차이는 정보).
+  //    판정은 utils.bundleRepsOf 한 벌(5.47 — 대표번호 완료를 따라가는 것과 같은 묶음). EDI 가 없다는 것 말고 다른 어긋남(세관 밖 등)이 있으면 종전대로 어긋남이다.
+  //    검수사 2026-12-10 07:30 «PCSZ 번들 FR건 문제인데 이렇게 까지 보여줄 일인지?»(PCSZ 2637E — «세관(·선사) 목록에만 — EDI 없음 39대»).
+  const bundleOf = new Map();   // 묶음 나머지 cn → 대표번호
+  let reps = [];
+  try { reps = bundleRepsOf(voyage, mk); } catch (e) { console.warn('[5.49-01 빈 FR 묶음 대표번호] 판정 실패 — 종전대로 어긋남으로 둡니다:', e && e.message); reps = []; }
+  //  묶음 칸에 실제로 그려지는 묶음(bundleExplained > 0 인 bundles — 화면 DiagnosticsPanel 조건과 같음)에 든 컨만 뺀다. 서류가 깨져 frBundlesOf 가 버린 묶음(같은 컨이 두 묶음 · 한 묶음 두 번)·
+  //    묶음으로 차이가 안 맞는 배의 나머지는 종전대로 어긋남 목록에 남긴다 — 번호가 화면 어디에서도 사라지지 않게(클로드3 검수 2026-12-10 «부» 중).
+  const drawn = new Set(bundleExplained > 0 ? bundles.flatMap((b) => (b && Array.isArray(b.cns) ? b.cns : []).map((cn) => String(cn || '').trim().toUpperCase())) : []);
+  for (const b of reps) for (const cn of b.others) if (drawn.has(cn)) bundleOf.set(cn, b.rep);
+  const bundleRest = [];
   for (const cn of [...union].sort()) {
     if (dis && typeof opts.lug === 'function' && opts.lug(cn) && !off(cn)) {
       const e0 = ediRow.get(cn);
@@ -152,6 +197,7 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
     //  어긋남 — 자료가 있는 출처(EDI·세관, 세관이 없으면 선사) 중 하나라도 이 컨이 없다. 완료·실적은 작업 진행이라 «없음» 은 어긋남이 아니지만, 그것들에만 있으면 어긋남이다.
     const miss = (sources.edi.has && eS !== 'ptk') || (sources.customs.has && !inC) || (carBasis && !inR) || (eS !== 'ptk' && !inC && !inR);
     if (!miss && !pickedOff) continue;
+    if (!pickedOff && eS === 'none' && bundleOf.has(cn) && !((sources.customs.has && !inC) || (carBasis && !inR) || (!inC && !inR))) { bundleRest.push({ cn, rep: bundleOf.get(cn) }); continue; }   // 5.49-01
     const pat = [];
     if (sources.edi.has) pat.push(eS === 'ptk' ? 'EDI ✓' : eS === 'thru' ? `EDI 통과(${(dis ? c.pod : c.pol) || '?'})` : 'EDI ✗');
     if (sources.customs.has) pat.push(inC ? '세관 ✓' : '세관 ✗');
@@ -214,24 +260,7 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
       edi: e ? e.st : 'none', customs: custSet.has(cn), carrier: carSet.has(cn), done: doneSet.has(cn), term: termSet.has(cn), pattern: '', inApp: false });
   }
 
-  //  터미널 수량 — 배정표가 있으면 배정표, 없으면 본선현황. gap = 앱 − 터미널. 앱이 적으면 앱 밖에 있는 어긋남·참고 컨이, 많으면 앱 안에 있는 어긋남 컨이 후보다.
-  //    후보로 못 채운 만큼이 «번호 없음»(묶음 수가 아니라 차이에서 후보를 뺀 수 · 음수는 0).
-  const termBasis = sources.plan.has ? 'plan' : (sources.qc.has ? 'qc' : null);
-  const termN = termBasis === 'plan' ? planN : termBasis === 'qc' ? qcN : 0;
-  //  ★ 4.54 — 앱이 터미널보다 많으면 먼저 «빈 FR 묶음»(같은 칸의 빈 플랫랙 2대 이상 — 터미널은 1대로 센다)이 얼마나 설명하는지 본다. 묶음 판정은 마감텔리와 한 벌(tallyReport.frBundlesOf).
-  //    gapRest = 묶음으로 설명하고 남은 차이 — 후보(explained)·«번호 없음»(unknown)은 이 남은 차이로 센다. 앱 대수(app)·gap 은 종전 그대로(낱개).
-  let gap = null, gapRest = null, explained = 0, unknown = 0, bundles = [], bundleDiff = 0, bundleExplained = 0, doc = null, sideExplained = 0;
   if (termBasis) {
-    gap = app - termN;
-    //  ★ 4.55 — 서류가 이 방향에 닿는지·못 쓰는지는 차이가 0 이어도 본다. 서류 묶음 몫이 있는데 터미널 배정이 앱과 똑같으면 doc.off(독립 감사 3차 중-3·중-4 — 차이 0 이 서류와의 어긋남을 덮던 것 · 4차: 차이 0 일 때만).
-    const _bl = frBundlesOf(voyage, mk);
-    doc = Object.assign(bundleDocExpect(_bl, app, termN), { file: bundleDocSrc(_bl) });
-    if (termBasis !== 'plan') doc.off = false;   // 감사 4차 중-1 — 본선현황(QC) 부분합은 «터미널 배정» 이 아니라 서류 몫과 맞대지 않는다
-    if (gap > 0) {
-      bundles = _bl;
-      bundleDiff = bundles.reduce((a, b) => a + b.n - 1, 0);
-      bundleExplained = bundleExplainOf(bundles, gap);   // 묶음 몫(n−1)의 부분합 중 gap 이하 최대 — 1·2·4·5대 같은 풀 수 없는 차이는 덮지 않는다
-    }
     gapRest = gap - bundleExplained;
     if (gapRest > 0 && outside.length) { sideExplained = Math.min(gapRest, outside.length); gapRest -= sideExplained; }   // 5.35-01: 수화물·벌크는 터미널 수량 밖
     if (gapRest !== 0) {
@@ -257,5 +286,5 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
   let swap = [];
   //  02d: 화면이 분 시계 시각(opts.nowMs)을 넘긴다 — 없으면 지금
   if (dis && mfnU) { try { swap = mfnSwapSuspectsOf(voyage, mfnU, opts.nowMs || Date.now()).pairs; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 자료별 대조 판정 실패 — 표기 없이 둡니다:', e); swap = []; } }
-  return { mode: mk, sources, carrierPartial, mfn, swap, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
+  return { mode: mk, sources, carrierPartial, mfn, swap, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, bundleView: bundleViewOf(bundles, reps), bundleRest, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
 }

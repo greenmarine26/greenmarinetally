@@ -39,7 +39,7 @@ const bundle = process.argv[3];
     return Array.isArray(al) ? al : (al.alerts || []);
   };
   const srOf = (v) => alertsOf(v).find((a) => a.code === 'source_recon');
-  const BASE_TXT = '빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈 (02/04/10 SKHU5541444 외 3 · 20/05/84 SRLU1001029 외 3)';
+  const BASE_TXT = '빈 FR 4대 한 묶음 2곳 — 터미널은 한 묶음을 1대로 세어 6대 적게 셈';   // 5.49-01: 묶음 자리 나열(«02/04/10 SKHU5541444 외 3 · …») 뺌 — 주의 박스 묶음 목록이 말한다
   const DOC_NOTE = '터미널 묶음 목록(서류) 기준';
   const DOC_SRC = '_문서_ATPR 2647E BUNDLE LIST.xls · 메일 10-25 14:07';   // 4.55 감사 3차 하-5 — 서류 출처(파일 · 메일 받은 시각 KST)를 같이 적는다
   const DOC_NOTE_S = DOC_NOTE + '(' + DOC_SRC + ')';

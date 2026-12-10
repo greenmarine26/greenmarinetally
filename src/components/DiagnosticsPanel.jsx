@@ -239,15 +239,17 @@ function AlertDetails({ alert, onOpenContainer, reconShown, onOpenMfnList }) {
         {_bx > 0 && (
           <div data-recon-group="bundle">
             <div className="text-dim-300 font-bold">빈 FR 묶음 — 터미널은 한 묶음을 1대로 셈(앱 컨 대수는 낱개 그대로 · 참고) {d.bundles.length}곳 · {d.bundles.reduce((a, b) => a + b.n, 0)}대{bundleDocNote(d.bundles) ? ` · ${bundleDocNote(d.bundles)}` : ''}</div>
-            <TruncList items={d.bundles} limit={10} unit="곳" render={(b) => (
-              <div className="mono flex flex-wrap items-center gap-x-2" data-recon-bundle={b.pos}>
+            {/* ★ 5.49-01 — 묶음은 접지 않고 전부(한 묶음 한 줄). 대표번호(sourceRecon.bundleViewOf — utils.bundleRepsOf 한 벌)를 «대표» 표시와 함께 맨 앞에, 나머지를 뒤에 · 번호는 열한 자 전체.
+                대표를 못 가리는 묶음(EDI 에 0대·2대 이상)은 표시 없이 번호만. 검수사 2026-12-10 07:35 «간단 명하게 13묶음만 보여지면 됩니다 … 전체 번호가 기록되어야 합니다» */}
+            {(d.bundleView || d.bundles).map((b, i) => (
+              <div key={`${b.pos}|${i}`} className="mono flex flex-wrap items-center gap-x-2" data-recon-bundle={b.pos}>
                 <span className="text-dim-200 font-bold">{b.pos.replace(/-/g, '/')}</span>
                 <span className="text-dim-300">{b.sz === '20' ? "20'" : b.sz === '45' ? "45'" : b.sz === 'HC' ? 'HC' : "40'"} FR {b.n}대 → 터미널 1대</span>
                 {b.cns.map((cn) => (
-                  <button key={cn} type="button" onClick={(e) => { e.stopPropagation(); onOpenContainer?.(cn); }} className="font-bold underline decoration-dotted"><CnText className="text-dim-100" cn={cn}/></button>
+                  <button key={cn} type="button" data-recon-bundle-cn={cn} {...(b.rep && cn === b.rep ? { 'data-recon-rep': '' } : {})} onClick={(e) => { e.stopPropagation(); onOpenContainer?.(cn); }} className="font-bold underline decoration-dotted">{b.rep && cn === b.rep ? <span className="text-sky-300 no-underline mr-0.5">대표</span> : null}<CnText className="text-dim-100" cn={cn}/></button>
                 ))}
               </div>
-            )}/>
+            ))}
           </div>
         )}
         {S.pending && S.pending.n > 0 && (

@@ -42,7 +42,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.49'   // 5.49 미르 «언제 끝나» 를 무브로 · 야드 한 줄(검수사 2026-12-10 07:57 «대수가 아니고 무브수로 계산 해야 합니다» · 08:01 «솜이나 미르나 브리핑이나 언제 끝나 하고 물어보면 이 계산식을 알고 있어야 합니다. 거기다가 야드상황이 포함되어야 하고요») — mir.etaExtrasOf 한 벌(남은 무브 = 터미널 잔여 − 안 끝난 컨 사이 트윈 쌍 twinSplitOf · 규칙 갱당 25·30 gangRateOf · yard_status 판정어·반입·반출) → nlSearch.formatEta 가 무브로 끝나는 시각을 셈(쉬는 시간 근무표 그대로) · recentPaceOf 무브 실측(같은 호기 20초 안 두 대 = 트윈 한 무브)은 참고로 보임. 솜이(PC lines_job.finish_eta)도 같은 식. 연막 tools/smoke_etamoves549.cjs.
+export const APP_VERSION = 'TallyOne 5.49-01'   // 5.49-01 양하 «자료별 대조» 빈 FR 묶음 표기(검수사 2026-12-10 07:30 «PCSZ 번들 FR건 문제인데 이렇게 까지 보여줄 일인지?» · 07:35 «간단 명하게 13묶음만 보여지면 됩니다. 대표번호랑 부속번호 3자리만 보이는게 아니고 전체 번호가 기록되어야 합니다 중복이 있으면 안되니까요») — sourceRecon.reconcileSources 가 묶음 나머지(utils.bundleRepsOf 한 벌)의 «EDI 없음» 을 어긋남에서 빼고(bundleRest) · 묶음 줄 모양 bundleViewOf(대표번호 맨 앞) · reconBundleText 묶음 자리 나열 뺌 · DiagnosticsPanel 묶음 목록 접지 않음·«대표» 표시·열한 자 전체. 대수·마감텔리·작업량은 그대로. 연막 tools/smoke_bundleview548_01.mjs.
+// (앞 판) APP_VERSION = 'TallyOne 5.49'   // 5.49 미르 «언제 끝나» 를 무브로 · 야드 한 줄(검수사 2026-12-10 07:57 «대수가 아니고 무브수로 계산 해야 합니다» · 08:01 «솜이나 미르나 브리핑이나 언제 끝나 하고 물어보면 이 계산식을 알고 있어야 합니다. 거기다가 야드상황이 포함되어야 하고요») — mir.etaExtrasOf 한 벌(남은 무브 = 터미널 잔여 − 안 끝난 컨 사이 트윈 쌍 twinSplitOf · 규칙 갱당 25·30 gangRateOf · yard_status 판정어·반입·반출) → nlSearch.formatEta 가 무브로 끝나는 시각을 셈(쉬는 시간 근무표 그대로) · recentPaceOf 무브 실측(같은 호기 20초 안 두 대 = 트윈 한 무브)은 참고로 보임. 솜이(PC lines_job.finish_eta)도 같은 식. 연막 tools/smoke_etamoves549.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.48'   // 5.48 MFN 이 남은 배는 미르가 솜이에게 세관리스트를 다시 받아 오게 함(검수사 2026-12-09 08:09 «mfn이 발생될때 중간 중간 리스트를 새로 받아 보는 기능» · 08:12 «맞을때 까지 확인 해보고 맞으면 그만하고 틀리면1시간 마다 보다가 작업시간 2시간 전부터 30분마다») — 판정 utils.somiNeedOf 한 벌의 listRecheck(세관 줄이 있는 배 · mfnItemsOf 1대 이상 · 시작 2시간 전까지 1시간·그 뒤 30분 · done.listAt) · fbAskSomi 가 listRecheck·mfn 을 싣는다 · 화면은 그대로. 연막 tools/smoke_somilist548.mjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.47-01'   // 5.47-01 폰 솜이 화면 public/somi.html — 검수사 개인 비서 솜이(PC)와 폰에서 말 주고받기·모닝콜/알림 단추(검수사 2026-12-09 06:08 «pc용 솜이 폰용 솜이»). 메뉴에 길 없음 · 주소 꼬리 열쇠를 아는 폰만 · RTDB somi_phone/{열쇠} · build.sh 가 루트에도 복사. 앱 화면·판정은 그대로.
 // (앞 판) APP_VERSION = 'TallyOne 5.47'   // 5.47 빈 FR 묶음 — EDI 대표번호를 완료하면 묶인 나머지도 완료(검수사 2026-12-08 23:22 «대표번호 하나를 양하 완료하면 묶인 나머지도 완료 처리» · 23:27 «EDI에 등록된 대표번호» · 23:30 «일단 리스트건부터 수정하고 양하완료 처리 수정 바랍니다») — ① 리스트 경고 «EDI 평택과 매칭 안 되는 컨» 에서 묶음 나머지를 빼고 안내(bundle_member) ② 들어오는 자리(_postVoyage·보관 항차)에서 foldBundleDone — 묶음 목록의 한 묶음에서 그 방향 EDI 에 한 대만 든 컨이 대표번호, 대표번호 완료면 나머지를 같은 기록 + _bundleOf 로 보인다(DB 에 쓰지 않음 · 대표 취소면 같이 풀림 · 터미널 반영도 따라감) ③ 작업량(검수원별 ChiefDashboard·OwnerActivity·호기 crewWorkStats·교대 doneOnShiftKeys)은 isBundleEcho 로 빼 묶음 1대 · 마감텔리는 종전 bundleFold. 실자료 PCSZ 2637E 13묶음 52대. 연막 tools/smoke_bundledone547.mjs.
@@ -99,7 +100,9 @@ export const APP_VERSION = 'TallyOne 5.49'   // 5.49 미르 «언제 끝나» �
 //  5.44-03 — 수석에게 알리는 판(카톡 보고로 수석이 호기에 안 들어감)이라 «[수석]» 표지. AI 칩 이야기는 검수사·클로드만 아는 것이라 배너 글에 넣지 않는다.
 //  5.45 — 수석 상황판 단추 판이라 «[수석]» 표지.
 //  5.46 — 아무도 몰라야 하는 판(검수사 16:17)이라 «[관리]» 표지 — 소유자만 배너.
-export const APP_NOTE = '[수석] 5.49 미르에게 언제 끝나냐고 물으면 트윈을 뺀 무브 수와 야드 상황으로 끝나는 시각을 알려 드립니다.'
+//  5.49-01 — 양하 주의 박스 표기 판 · 배너는 수석·관리자만([수석] — 5.44-02 연막 smoke_chiefwatch54402 가 표지를 요구).
+export const APP_NOTE = '[수석] 5.49-01 양하 주의 박스의 빈 FR 묶음을 한 줄씩 모두 보이고 대표번호를 맨 앞에 전체 번호로 적습니다. 묶음 나머지는 어긋남으로 세지 않습니다.'
+// (앞 판) APP_NOTE '[수석] 5.49 미르에게 언제 끝나냐고 물으면 트윈을 뺀 무브 수와 야드 상황으로 끝나는 시각을 알려 드립니다.'
 // (앞 판) APP_NOTE '[관리] 5.47-01 검수사 개인 비서 솜이의 폰 화면을 붙였습니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
 // (앞 판) APP_NOTE '[수석] 5.47 빈 FR 묶음은 EDI 에 있는 대표번호를 양하 완료하면 묶인 나머지도 함께 완료됩니다. 작업량은 묶음 1대로 셉니다.'
 // (앞 판) APP_NOTE '[관리] 5.46 작업 대상 배에 세관리스트나 XRAY 리스트가 없으면 미르가 조용히 찾아 오게 합니다. 다른 사람 화면에는 아무것도 바뀌지 않습니다.'
