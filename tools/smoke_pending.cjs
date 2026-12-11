@@ -34,9 +34,11 @@ T(!/port_mis_data/.test(X.split('async function saveMrn')[1] || ''), '수집기 
     'madeAt 이 없는데 시각을 지어낸다(옛 기록)');
 }
 const AGS = rd('src/adminGuard.js');
-T(/const madeTail = made \?/.test(AGS), '틀렸을 때 만든 시각을 안 붙인다');
-T(/코드가 맞지 않습니다\.\$\{madeTail\}/.test(AGS), '실패 문구에 안내가 안 붙는다');
-T(/이미 사용한 코드입니다[^`]*\$\{made \?/.test(AGS), '이미 쓴 코드일 때도 언제 만든 것인지 말해야 한다');
+//  5.52: 복구 코드 대조·안내 문구는 비밀번호 창구(server/claude-proxy/index.js)가 낸다 — 같은 말이 거기 있어야 한다
+const SRV = rd('server/claude-proxy/index.js');
+T(/const made = madeText\(r\.madeAt\)/.test(SRV), '틀렸을 때 만든 시각을 안 붙인다');
+T(/코드가 맞지 않습니다\.\$\{made \?/.test(SRV), '실패 문구에 안내가 안 붙는다');
+T(/이미 사용한 코드입니다[^`]*\$\{made \?/.test(SRV), '이미 쓴 코드일 때도 언제 만든 것인지 말해야 한다');
 //  ⛔ 실패 문구에 코드·해시·솔트를 흘리지 않는다 — 안내는 «언제 만들었나» 까지다.
 { const g = { recovery: { '김': { hash: 'HASHVAL', salt: 'SALTVAL', madeAt: Date.now(), usedAt: 0 } } };
   const p1 = AG.recoveryMadeAtText(g, '김');

@@ -117,6 +117,8 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   // ───────────────────────── ② 출입 — 실자료 화면
   console.log('[2] 관리앱 «출입» — 검수앱 사람 · 퇴사자 · 급할 때 · 요청');
   const DB = A.sbx;
+  //  5.52: 앱은 admin_guard 를 창구로만 — 연막은 메모리 DB 로 같은 일을 하는 흉내(tools/guardLocal.cjs)
+  w.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(() => { const v = DB.getAt('admin_guard'); return v === undefined ? null : JSON.parse(JSON.stringify(v)); }, (pt) => { for (const [k, v] of Object.entries(pt)) DB.setAt('admin_guard/' + k, v); });
   const seed = (top, v) => { DB.setAt(top, v); DB.markLoaded(top); };
   for (const k of ['staffOff', 'staffList', 'cone_allow', 'dev_access', 'matrix_editors', 'access_log', 'activity_log', 'mir_model_log', 'ai_call_log', 'mir_websearch', 'ai_console', 'deletedStaff']) seed(k, JSON.parse(JSON.stringify(FIX[k])));
   const DEV_HERE = A.getAdminDeviceId();

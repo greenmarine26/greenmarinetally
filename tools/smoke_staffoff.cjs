@@ -70,6 +70,7 @@ ok(M.useReqHead('tally', '최원형').head === '최원형 님은 지금 검수�
 
 // ② 저장 규칙 — 서버 admin_guard 를 다시 읽어 판정
 DB['admin_guard'] = { admins: { [OWNER]: { pwHash: 'x' }, '이현규': { pwHash: 'y' } } };
+globalThis.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(() => DB['admin_guard'] || null, (pt) => { for (const [k, v] of Object.entries(pt)) { const segs = k.split('/'); let o = (DB['admin_guard'] = DB['admin_guard'] || {}); for (const s2 of segs.slice(0, -1)) o = (o[s2] = o[s2] || {}); if (v === null) delete o[segs[segs.length - 1]]; else o[segs[segs.length - 1]] = v; } });   // 5.52 창구 흉내
 {
   let r = await M.fbSetStaffOff('최원형', '김판석', true);
   ok(!r.ok && r.reason === 'not_admin' && DB['staffOff/김판석'] === undefined, '관리자가 아닌 사람은 못 끈다(저장 없음)');

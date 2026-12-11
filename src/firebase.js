@@ -1,5 +1,6 @@
 // Firebase Realtime Database — Master V1
 // 프로젝트: greenmarinetally (asia-southeast1)
+import { guardGet, guardPatch, guardRootKeys } from './guardApi.js';   // 5.52 비밀번호 창구
 import { initializeApp } from 'firebase/app';
 import {
   getDatabase, ref, onValue, push, set, update, remove, get, off, goOffline, goOnline
@@ -4930,12 +4931,12 @@ export async function fbSetMatrixEditors(actor, nextEditors) {
 // ─── V9.05: 관리자 이름 보호 (admin_guard) ────────────────────────────────
 //   노드: admin_guard = { pwHash, salt, devices: { [devId]: { label, addedAt } } }
 //   김성일 선택: 신뢰 기기(최대 3대)는 무비번, 그 외 기기는 비밀번호 검증.
+//   5.52: DB admin_guard 는 규칙으로 닫았다 — 창구(guardApi)가 해시·솔트·남의 기기 번호를 가려서 준다.
 export async function fbGetAdminGuard() {
   try {
-    const snap = await get(ref(db, 'admin_guard'));
-    return snap.exists() ? snap.val() : null;
+    return await guardGet();
   } catch (e) {
-    console.error('[fbGetAdminGuard] 조회 실패', e);
+    console.warn('[fbGetAdminGuard] 비밀번호 창구 조회 실패 — 잠금 정보 없이 둡니다:', e && e.message);   // 5.52: 창구가 안 닿으면 경고로(화면은 계속)
     return null;
   }
 }
@@ -5035,8 +5036,7 @@ export async function fbSetStaffOff(actor, target, off_, opt) {   // 5.44 opt.vi
 /** 부분 갱신 (pwHash/salt 설정, devices/{id} 추가 등) */
 export async function fbUpdateAdminGuard(patch) {
   try {
-    await update(ref(db, 'admin_guard'), patch || {});
-    return true;
+    return await guardPatch(patch || {});   // 5.52: 창구가 이름 표·신뢰 기기로 권한을 보고 쓴다
   } catch (e) {
     console.error('[fbUpdateAdminGuard] 저장 실패', e);
     return false;
@@ -5047,8 +5047,7 @@ export async function fbUpdateAdminGuard(patch) {
 export async function fbRemoveAdminDevice(devId) {
   if (!devId) return false;
   try {
-    await remove(ref(db, `admin_guard/devices/${devId}`));
-    return true;
+    return await guardPatch({ [`devices/${devId}`]: null });   // 5.52: 창구로
   } catch (e) {
     console.error('[fbRemoveAdminDevice] 삭제 실패', e);
     return false;
@@ -5061,8 +5060,11 @@ export async function fbRemoveAdminDevice(devId) {
  *   결과: voyages, inspectors, shipBayDict, shipPolicies 등 전체 데이터
  */
 export async function fbBackupAll() {
-  const snap = await get(ref(db, '/'));
-  return snap.val() || {};
+  //  5.52: DB 맨 위는 통째로 못 읽는다(admin_guard 를 닫았다) — 칸 이름을 창구에서 받아 하나씩 읽는다(admin_guard 는 백업에서 빠진다).
+  const keys = await guardRootKeys();
+  const out = {};
+  for (const k of keys) { const snap = await get(ref(db, k)); if (snap.exists()) out[k] = snap.val(); }
+  return out;
 }
 
 

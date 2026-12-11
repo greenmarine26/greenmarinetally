@@ -142,6 +142,8 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(!threw && A && typeof A.mountLock === 'function', '화면·저장 통로를 띄웠다', threw);
   if (!A) { console.log('\n✗ 5.44 연막검사 — 번들을 띄우지 못했다'); process.exit(1); }
   const DB = A.sbx;
+  //  5.52: 앱은 admin_guard 를 창구로만 — 연막은 메모리 DB 로 같은 일을 하는 흉내(tools/guardLocal.cjs)
+  w.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(() => { const v = DB.getAt('admin_guard'); return v === undefined ? null : JSON.parse(JSON.stringify(v)); }, (pt) => { for (const [k, v] of Object.entries(pt)) DB.setAt('admin_guard/' + k, v); });
   const seed = (top, v) => { DB.setAt(top, v); DB.markLoaded(top); };
   for (const k of ['staffOff', 'staffList', 'cone_allow', 'dev_access', 'matrix_editors', 'access_log', 'activity_log', 'deletedStaff']) seed(k, JSON.parse(JSON.stringify(FIX[k])));
   seed('admin_guard', { admins: { [OWNER]: { pwHash: 'x', salt: 'y', grantedBy: '(초기)' } } });

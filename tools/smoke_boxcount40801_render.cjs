@@ -40,6 +40,7 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     global.requestAnimationFrame = (cb) => setTimeout(cb, 0); global.cancelAnimationFrame = clearTimeout; global.IS_REACT_ACT_ENVIRONMENT = false;
     w.matchMedia = (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }); global.matchMedia = w.matchMedia;
     w.scrollTo = () => {};
+    w.__GM_GUARD_LOCAL__ = async (b) => (b.op === 'get' ? { ok: true, guard: null } : { ok: true });   // 5.52: 비밀번호 창구 흉내 — 이 연막은 받기 횟수를 세므로 창구 호출을 fetch 에 섞지 않는다
     process.env.NODE_PATH = path.join(TMP, 'node_modules'); require('module').Module._initPaths();
 
     const fx = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', f), 'utf8'));

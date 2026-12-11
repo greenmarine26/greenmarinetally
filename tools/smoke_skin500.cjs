@@ -168,7 +168,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const net = [];
   const render = async (w, h, attrs, scr, extra, acts) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });   /* 5.00-02: 깜빡임(animate-pulse) 도중의 투명도를 대비로 재지 않게 — 새 버전 띠가 4.24↔통과로 흔들렸다 */
-    await ctx.route(/^https?:/, (rt) => { const rq = rt.request(); if (rq.method() !== 'GET' && !(scr === 'crash' && /claude_inbox/.test(rq.url()))) net.push(rq.method() + ' ' + rq.url().slice(0, 80)); return rt.abort(); });   // 바깥 요청은 전부 막는다(읽기도 닿지 않는다) · 쓰기 시도는 하나도 없어야 한다
+    await ctx.route(/^https?:/, (rt) => { const rq = rt.request(); if (rq.method() !== 'GET' && !(scr === 'crash' && /claude_inbox/.test(rq.url())) && !(/\/guard$/.test(rq.url()) && /"op":"get"/.test(rq.postData() || ''))) net.push(rq.method() + ' ' + rq.url().slice(0, 80)); return rt.abort(); });   // 바깥 요청은 전부 막는다(읽기도 닿지 않는다) · 쓰기 시도는 하나도 없어야 한다 · 5.52 비밀번호 창구 읽기(/guard op get)는 POST 여도 읽기
     await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; document.head.appendChild(st); }); });   /* 5.00-02: animate-pulse 깜빡임 중간 투명도를 대비로 재지 않게(새 버전 띠 4.24↔통과로 흔들림) — 색 판정은 그대로 */
     const pg = await ctx.newPage(); const errs = [];   // 오류 화면(crash)은 ErrorBoundary 가 크래시 보고(claude_inbox POST)를 시도한다 — 본디 동작이라 ⑧ 에서 빼고, 막혀서 닿지 않는다
     pg.on('pageerror', (er) => errs.push(String(er).slice(0, 160)));

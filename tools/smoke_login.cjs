@@ -1,6 +1,7 @@
 const { JSDOM } = require('jsdom'); const fs = require('fs'); const path = require('path');
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>',
   { runScripts:'outside-only', pretendToBeVisual:true, url:'http://localhost/' });
+dom.window.__GM_GUARD_LOCAL__ = async (b) => (b.op === 'get' ? { ok: true, guard: null } : { ok: true });   // 5.52: 비밀번호 창구 흉내(이 연막은 잠금 칸을 쓰지 않는다)
 const errs=[]; console.error=(...a)=>{const s=a.map(String).join(' '); if(/Error/.test(s)) errs.push(s.split('\n')[0].slice(0,180));};
 // 시나리오: 오늘 이 기기에서 '박철민'이 로그인했었다 (지금은 로그인 상태 아님)
 const ymd = new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);

@@ -6,6 +6,7 @@
 // 세션 허용: 비신뢰 기기에서 비밀번호 통과 시 sessionStorage 'gm_admin_session_ok' (탭 닫으면 소멸)
 
 import { isChief, allStaffNames, isHiddenStaff } from './staffList.js';
+import { guardVerify, guardRecover } from './guardApi.js';   // 5.52: 비밀번호·복구 코드 확인은 창구가(해시는 앱에 없다)
 
 export const OWNER_NAME = '김성일';          // V9.10: 소유자(개발·운영자) — 권한 회수 불가, 퇴사해도 유지
 export const ADMIN_NAME = OWNER_NAME;        // 하위호환 별칭 (기존 호출부 유지)
@@ -162,11 +163,12 @@ export function isTrustedDeviceFor(guard, name) {
 }
 
 /** 그 사람 비밀번호 검증 (V9.45: 잠금 대상 전체) */
+//  5.52: 해시를 앱에서 대조하지 않는다 — 창구(/guard verify)가 맞추고 맞으면 이름 표를 준다(guardApi).
 export async function verifyPasswordFor(guard, name, pw) {
   const e = lockEntry(guard, name);
-  if (!e || !e.pwHash || !e.salt) return false;
-  const h = await hashPassword(pw, e.salt);
-  return h === e.pwHash;
+  if (!e || !e.pwHash) return false;
+  try { return (await guardVerify(String(name || '').trim(), pw)).ok; }
+  catch (err) { console.error('[비밀번호 확인] 창구에 닿지 못했어요:', err && err.message); alert('비밀번호 창구에 닿지 못했습니다 — 네트워크를 확인하고 다시 해 주세요.'); return false; }
 }
 
 /** 그 사람이 비밀번호를 아직 안 정했는가 (V9.45: 잠금 대상 전체) */
@@ -260,17 +262,12 @@ export function recoveryMadeAtText(guard, name) {
   const r = guard && guard.recovery && guard.recovery[String(name || '').trim()];
   return r ? _madeAtText(r.madeAt) : '';
 }
+//  5.52: 복구 코드 대조도 창구가 — 맞으면 창구가 «사용함»을 적고 이름 표를 준다. 까닭 글은 창구가 같은 말로 준다.
 export async function verifyRecoveryCode(guard, name, entered) {
   const r = guard && guard.recovery && guard.recovery[String(name || '').trim()];
-  if (!r || !r.hash || !r.salt) return { ok: false, why: '복구 코드를 만든 적이 없습니다.' };
-  const made = _madeAtText(r.madeAt);
-  const madeTail = made ? ` 지금 등록된 코드는 ${made} 에 만든 것입니다 — 그때 받은 파일을 보십시오.` : '';
-  if (r.usedAt) {
-    return { ok: false, why: `이미 사용한 코드입니다. 새 코드를 만들어야 합니다.${made ? ` (${made} 에 만든 코드)` : ''}` };
-  }
-  const h = await hashPassword(normalizeRecoveryCode(entered), r.salt);
-  return h === r.hash ? { ok: true, why: '' }
-    : { ok: false, why: `코드가 맞지 않습니다.${madeTail}` };
+  if (!r || !r.hash) return { ok: false, why: '복구 코드를 만든 적이 없습니다.' };
+  try { return await guardRecover(String(name || '').trim(), entered); }
+  catch (err) { return { ok: false, why: '비밀번호 창구에 닿지 못했습니다 — 네트워크를 확인하고 다시 해 주세요.' }; }
 }
 
 /** 파일로 내려줄 내용 — 검수사가 인쇄하거나 안전한 곳에 보관한다. */

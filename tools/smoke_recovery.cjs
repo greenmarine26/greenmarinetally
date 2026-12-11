@@ -12,6 +12,10 @@ const path = require('path');
 const OUT = process.argv[2];
 if (!OUT) { console.error('✗ 번들 경로가 없다'); process.exit(1); }
 const E = require(path.resolve(OUT));
+//  5.52: 복구 코드 대조는 창구가 한다 — 연막은 창구 흉내(tools/guardLocal.cjs)에 그때의 guard 를 물린다
+let CUR = null;
+globalThis.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(() => CUR, () => {});
+const VRC = (g, n, c) => { CUR = g; return E.verifyRecoveryCode(g, n, c); };
 
 for (const fn of ['makeRecoveryCode', 'normalizeRecoveryCode', 'buildRecoveryRecord',
                   'hasRecoveryCode', 'verifyRecoveryCode', 'recoveryFileText', 'recoveryFileName']) {
@@ -40,23 +44,23 @@ const T = (ok, why) => { if (!ok) { bad++; console.error('  ✗ ' + why); } };
 
   // ③ 검증
   const guard = { recovery: { '김성일': rec } };
-  T((await E.verifyRecoveryCode(guard, '김성일', code)).ok === true, '맞는 코드가 통과하지 않는다');
-  T((await E.verifyRecoveryCode(guard, '김성일', code.toLowerCase())).ok === true, '소문자로 치면 안 통과한다');
-  T((await E.verifyRecoveryCode(guard, '김성일', code.replace(/-/g, ''))).ok === true, '하이픈을 빼면 안 통과한다');
-  T((await E.verifyRecoveryCode(guard, '김성일', `  ${code}  `)).ok === true, '앞뒤 공백이 있으면 안 통과한다');
-  T((await E.verifyRecoveryCode(guard, '김성일', E.makeRecoveryCode())).ok === false, '⛔ 다른 코드가 통과한다');
-  T((await E.verifyRecoveryCode(guard, '김성일', '')).ok === false, '⛔ 빈 값이 통과한다');
-  T((await E.verifyRecoveryCode(guard, '김명보', code)).ok === false, '⛔ 남의 이름으로 통과한다');
-  T((await E.verifyRecoveryCode({}, '김성일', code)).ok === false, '만든 적 없는데 통과한다');
+  T((await VRC(guard, '김성일', code)).ok === true, '맞는 코드가 통과하지 않는다');
+  T((await VRC(guard, '김성일', code.toLowerCase())).ok === true, '소문자로 치면 안 통과한다');
+  T((await VRC(guard, '김성일', code.replace(/-/g, ''))).ok === true, '하이픈을 빼면 안 통과한다');
+  T((await VRC(guard, '김성일', `  ${code}  `)).ok === true, '앞뒤 공백이 있으면 안 통과한다');
+  T((await VRC(guard, '김성일', E.makeRecoveryCode())).ok === false, '⛔ 다른 코드가 통과한다');
+  T((await VRC(guard, '김성일', '')).ok === false, '⛔ 빈 값이 통과한다');
+  T((await VRC(guard, '김명보', code)).ok === false, '⛔ 남의 이름으로 통과한다');
+  T((await VRC({}, '김성일', code)).ok === false, '만든 적 없는데 통과한다');
 
   // ④ 왜 안 되는지 말한다 — 조용히 실패하지 않는다(3금지 ③)
-  const none = await E.verifyRecoveryCode({}, '김성일', code);
+  const none = await VRC({}, '김성일', code);
   T(!!none.why && none.why.includes('만든 적'), `이유를 안 말한다: ${JSON.stringify(none)}`);
   const usedRec = { ...rec, usedAt: Date.now() };
-  const used = await E.verifyRecoveryCode({ recovery: { '김성일': usedRec } }, '김성일', code);
+  const used = await VRC({ recovery: { '김성일': usedRec } }, '김성일', code);
   T(used.ok === false, '⛔ 이미 쓴 코드가 통과한다 — «한 번만» 이 무너진다');
   T(!!used.why && used.why.includes('이미'), `이유를 안 말한다: ${JSON.stringify(used)}`);
-  const wrong = await E.verifyRecoveryCode(guard, '김성일', E.makeRecoveryCode());
+  const wrong = await VRC(guard, '김성일', E.makeRecoveryCode());
   T(!!wrong.why && wrong.why.includes('맞지'), `이유를 안 말한다: ${JSON.stringify(wrong)}`);
 
   // ⑤ 있는지 판정 — 쓴 코드는 «없는» 것으로 본다(입구 버튼이 헛되이 뜨면 안 된다)
