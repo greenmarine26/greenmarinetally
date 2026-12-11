@@ -69,7 +69,7 @@ const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   check('aiCall 이 Response 를 그대로 돌려준다', r && r.ok === true && typeof r.json === 'function');
   check('제미나이 호출의 키가 공용 키(헤더 x-goog-api-key)', keyOf(calls.fetch[0]) === 'SHARED-KEY', keyOf(calls.fetch[0]));
   check('키가 URL 쿼리에 실리지 않는다', !/key=/.test(calls.fetch[0]?.url || ''));
-  check('모델은 종전 그대로 gemini-2.5-flash', /models\/gemini-2\.5-flash:generateContent/.test(calls.fetch[0]?.url || ''));
+  check('모델은 무료 키로 되는 gemini-3.5-flash(5.49-05)', /models\/gemini-3\.5-flash:generateContent/.test(calls.fetch[0]?.url || ''));
   check('타임아웃 signal 을 달고 부른다', !!calls.fetch[0]?.signal);
   await new Promise((res) => setTimeout(res, 5));
   const day = (() => { const d = new Date(); return `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; })();

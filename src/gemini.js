@@ -34,7 +34,7 @@ import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 �
 //   유지하되 빈 문자열 — `_storage.get(SK.geminiKey) || GEMINI_API_KEY` 패턴이 자연히
 //   "본인 키 없으면 키 없음" 분기로 흐른다(각 소비처는 키 부재 안내를 이미 갖춤).
 export const GEMINI_API_KEY = '';
-const GEMINI_MODEL = 'gemini-2.5-flash';   // M5.80: Pro → Flash
+const GEMINI_MODEL = 'gemini-3.5-flash';   // 5.49-05: 2.5-flash 는 새 무료 키(2026-12-11 tallyfree)에서 «새 사용자에게 안 줌»으로 거절 — 사진 읽기 제미나이 길을 3.5-flash 로(검수사 15:51 «위험성없이 가죠 수정 바랍니다») · M5.80: Pro → Flash
 // V9.57(G11): 키 부재 공통 안내 문구 — 조용한 실패 금지.
 const NO_KEY_MSG = 'Gemini API 키가 없습니다. 헤더 🔑 버튼(설정)에서 AI 키를 등록하세요.';
 

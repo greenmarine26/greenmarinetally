@@ -421,6 +421,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_bundledone547.mjs || { echo "✗ 5.47 빈 FR 묶음 대표번호 완료 따라가기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.47: 실자료 PCSZ 2637E 13묶음 — 리스트 경고 39 → 안내 · 대표 완료 → 나머지 39 · 작업량 묶음 1대 · 취소 같이 풀림
   node tools/smoke_bundleview548_01.mjs || { echo "✗ 5.49-01 빈 FR 묶음 표기(자료별 대조) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-01: 실자료 PCSZ 2637E — 묶음 나머지 어긋남 39 → 0 · 정보·소리 없음 · 묶음 13줄 전부·대표 맨 앞·열한 자 · 깨진 서류면 나머지 남김
   node tools/smoke_listbox54902.mjs || { echo "✗ 5.49-04 리스트 탭 자료 점검 상자 빈 FR 묶음 나머지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-04: 실자료 PCSZ 2637E — EDI 추가 필요 39 → 묶음 나머지 한 줄 · 숫자 그대로
+  node tools/smoke_freemodel54905.cjs || { echo "✗ 5.49-05 무료 제미나이 모델 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-05: 사진 읽기·엠티실·키 시험 창이 무료 키로 되는 모델만
   node tools/smoke_manual53508.mjs || { echo "✗ 사용 매뉴얼 앱 사용법 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-08
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다
   NODE_PATH="$PWD/node_modules" node tools/smoke_orphanswap456.cjs || { echo "✗ 선적 계획 밖 칸 사슬 닫기 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-03: 실린 컨이 계획 밖·사람 칸과 겹친 칸에 앉으면 사슬이 닫히는 빈 계획 칸으로 돌린다

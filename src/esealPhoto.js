@@ -127,15 +127,15 @@ export function matchEsealRuns(runs, targets, pool, used) {
 
 //  ★ 판독 모델 — 기본 Flash 는 ATPR 2643W 실사진에서 손글씨를 한 줄씩 밀어 읽었고 두 번 읽기가 **똑같이** 밀려 틀린 짝 9줄이 자동 체크됐다
 //    (종이가 기울어 Seal 칸 손글씨가 옆 줄 높이에 걸린다). Pro 는 같은 사진 두 차례 모두 자동 55줄 전부 맞음·틀림 0(2026-09-24 실측).
-export const ESEAL_MODEL = 'gemini-3.1-pro-preview';
+export const ESEAL_MODEL = 'gemini-3.1-pro-preview';   // 5.49-05: 정밀 모델은 그대로 먼저 — 무료 키(2026-12-11)는 이 모델 몫이 없어 429 → 아래에서 기본 모델로 읽고 자동 체크를 끈다
 /** 사진 파일 → 두 번 읽은 줄 목록. */
 export async function readEsealPhoto(file) {
   const base64 = await _toJpegBase64(file, 2000);
   //  3.60-19 (다수결 V8): 프리뷰 모델이 내려가면(404 · 모델 없음) 기본 모델로 한 번 더 읽고 그 사실을 note 로 남긴다 — 종전엔 «AI 오류 404» 로 판독 자체가 죽었다.
   const one = async () => {
     let res = await aiCall('esealPhoto', esealRequestBody(base64), { timeoutMs: 120000, model: ESEAL_MODEL });
-    if (!res.ok && res.status === 404) {
-      console.warn(`[엠티실 판독] ${ESEAL_MODEL} 404 — 기본 모델로 다시 읽습니다`);
+    if (!res.ok && (res.status === 404 || res.status === 429)) {   // 5.49-05: 429(무료 키에 정밀 모델 몫 없음)도 기본 모델로
+      console.warn(`[엠티실 판독] ${ESEAL_MODEL} ${res.status} — 기본 모델로 다시 읽습니다`);
       res = await aiCall('esealPhoto', esealRequestBody(base64), { timeoutMs: 120000 });
       if (res.ok) { const j = await res.json(); const out = parseEsealResponse(j); out._fallbackModel = true; return out; }
     }

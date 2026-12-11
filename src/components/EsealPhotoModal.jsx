@@ -32,8 +32,9 @@ export default function EsealPhotoModal({ voyageKey, info, inspector, onClose })
       const jpg = await normalizeReportPhoto(f, 2000);   // 5.03: HEIC·형식 빈 사진·큰 원본도 읽히게(실패하면 아래 catch 가 화면에 알린다)
       const runs = await readEsealPhoto(jpg);
       if (runs.length < 2) setNote('한 번만 읽혔어요 — 두 번 대조를 못 했으니 자동 체크된 줄도 한 번 더 봐 주세요.');
-      else if (runs.some((r) => r && r._fallbackModel)) setNote('프리뷰 판독 모델이 내려가 기본 모델로 읽었어요 — 자동 체크된 줄도 한 번 더 봐 주세요.');   // 3.60-19 (V8)
-      const m = matchEsealRuns(runs, targets, pool, used).map((r) => ({ ...r, use: runs.length >= 2 && !!r.ok }));   // 3.60-06 (진단 M29): 한 번만 읽혔으면 자동 체크하지 않는다
+      const fb = runs.some((r) => r && r._fallbackModel);
+      if (runs.length >= 2 && fb) setNote('정밀 판독 모델을 못 써 기본 모델로 읽었어요 — 자동 체크하지 않았으니 줄마다 확인하고 체크해 주세요.');   // 3.60-19 (V8) · 5.49-05: 기본 모델은 두 번 모두 같은 줄로 밀려 읽은 적이 있어 자동 체크를 끈다
+      const m = matchEsealRuns(runs, targets, pool, used).map((r) => ({ ...r, use: runs.length >= 2 && !!r.ok && !fb }));   // 3.60-06 (진단 M29): 한 번만 읽혔으면 자동 체크하지 않는다 · 5.49-05: 기본 모델로 읽었어도
       m.sort((a, b) => (a.no || 999) - (b.no || 999));
       setRows(m);
       if (!m.length) setErr('손으로 적은 실 번호를 못 찾았어요 — 목록 한 장이 다 나오게 위에서 다시 찍어 주세요.');
