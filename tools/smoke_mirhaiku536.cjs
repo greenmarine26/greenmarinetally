@@ -7,7 +7,7 @@ const ok = (c, m, d) => { console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : 
   globalThis.localStorage = { getItem: () => '', setItem() {} };
   const calls = []; let script = [];
   globalThis.fetch = async (url, opt) => {
-    if (String(url).includes('anthropic')) {
+    if (String(url).includes('claude-proxy')) {   // 5.50: 대리 창구
       const b = JSON.parse(opt.body); calls.push(b.model);
       const s = script.shift() || {};
       if (s.status) return { ok: false, status: s.status, json: async () => ({ error: { message: 'x' } }), text: async () => '' };

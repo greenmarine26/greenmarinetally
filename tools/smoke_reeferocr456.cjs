@@ -28,9 +28,9 @@ let OVERCAP = false;
 const resp = (status, json) => ({ ok: status >= 200 && status < 300, status, json: async () => json, text: async () => JSON.stringify(json) });
 global.fetch = (url, opts = {}) => {
   const u = String(url);
-  if (u.includes('/mir_config.json')) return Promise.resolve(resp(200, { claudeKey: 'CK', aiKey: 'GK', dailyCap: 300, enabled: true }));
+  if (u.includes('/mir_config.json')) return Promise.resolve(resp(200, { claudeProxy: true, aiKey: 'GK', dailyCap: 300, enabled: true }));
   if (u.includes('/ai_call_log/')) return Promise.resolve(resp(200, OVERCAP && (!opts.method || opts.method === 'GET') ? { a: { at: 1, kind: 'reeferPhoto', status: 200, model: 'claude-opus-5-5', tokIn: 10000000, tokOut: 0 } } : { name: 'x' }));   // 4.68: OVERCAP — 오늘 클로드 합계가 하루 한도(3달러)를 넘긴 날
-  if (u.includes('api.anthropic.com')) {
+  if (u.includes('claude-proxy')) {
     calls.claude.push(JSON.parse(opts.body || '{}'));
     const st = claudeQueue.length ? claudeQueue.shift() : 200;
     if (st !== 200) return Promise.resolve(resp(st, { error: { message: st === 401 ? 'invalid api key' : 'overloaded' } }));

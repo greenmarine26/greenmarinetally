@@ -3493,6 +3493,8 @@ export function answerOne(query, ctx) {
      10초 타임아웃 · 하루 상한(mir_model_log 오늘 줄 수) · 실패는 조용히 «못 배웠어요» 로 돌아가되 콘솔에 남긴다(빈 catch 금지).
    콘앱도 같은 번들(mir-core.js)로 이 함수를 쓴다 — 그래서 firebase SDK 없이 REST 로만 읽고 쓴다. */
 const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
+//  5.50: 클로드는 키 없이 대리 창구로만 부른다(검수사 2026-12-11 «키위치 바꾸기» — 키는 구글 클라우드 창구 안에만 · 출처·모델·하루 3달러를 창구가 지킴). mir_config.claudeProxy=true 일 때만 켠다.
+export const CLAUDE_PROXY_URL = 'https://claude-proxy-981192728666.asia-northeast3.run.app';
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';   // 4.65: 대화는 오퍼스(검수사 2026-11-06 «미르 성능 높히는거» · 크레딧 100달러 만료 11-28). 웹 검색은 아래 WEB_MODEL 소네트 그대로.  4.30: 미르는 클로드(소네트)를 먼저 부르고, 막히면 제미나이로 돌아간다
@@ -3602,7 +3604,8 @@ export async function getMirConfig(force = false) {
       const j = (r.ok && r.j && typeof r.j === 'object') ? r.j : {};
       let key = String(j.aiKey || '').trim();
       if (!key) { try { key = localStorage.getItem('master_gemini_api_key_v1') || ''; } catch (e) { key = ''; } }   // 공용 키가 비어 있으면 개인 키(종전 길)
-      _cfg = { aiKey: key, claudeKey: String(j.claudeKey || '').trim(), claudeModel: String(j.claudeModel || DEFAULT_CLAUDE_MODEL), claudeOpusModel: String(j.claudeOpusModel || '').trim(), visionProvider: String(j.visionProvider || '').trim(), model: String(j.model || DEFAULT_MODEL), dailyCap: Number(j.dailyCap) > 0 ? Number(j.dailyCap) : DEFAULT_CAP, enabled: j.enabled !== false, sharedKey: !!String(j.aiKey || '').trim(), webSearchUsd: (j.webSearchUsd === undefined || j.webSearchUsd === null || j.webSearchUsd === '' || isNaN(Number(j.webSearchUsd))) ? WEB_USD_DEFAULT : Math.max(0, Number(j.webSearchUsd)), claudeDailyUsd: (j.claudeDailyUsd === undefined || j.claudeDailyUsd === null || j.claudeDailyUsd === '' || isNaN(Number(j.claudeDailyUsd))) ? CLAUDE_DAILY_USD_DEFAULT : Math.max(0, Number(j.claudeDailyUsd)), geminiFallback: j.geminiFallback === true };
+      _cfg = { aiKey: key, claudeKey: j.claudeProxy === true ? 'proxy' : '',   // 5.50: 키는 DB 에 없다 — «proxy» 는 클로드를 켜는 표식일 뿐(창구가 키를 붙인다)
+ claudeModel: String(j.claudeModel || DEFAULT_CLAUDE_MODEL), claudeOpusModel: String(j.claudeOpusModel || '').trim(), visionProvider: String(j.visionProvider || '').trim(), model: String(j.model || DEFAULT_MODEL), dailyCap: Number(j.dailyCap) > 0 ? Number(j.dailyCap) : DEFAULT_CAP, enabled: j.enabled !== false, sharedKey: !!String(j.aiKey || '').trim(), webSearchUsd: (j.webSearchUsd === undefined || j.webSearchUsd === null || j.webSearchUsd === '' || isNaN(Number(j.webSearchUsd))) ? WEB_USD_DEFAULT : Math.max(0, Number(j.webSearchUsd)), claudeDailyUsd: (j.claudeDailyUsd === undefined || j.claudeDailyUsd === null || j.claudeDailyUsd === '' || isNaN(Number(j.claudeDailyUsd))) ? CLAUDE_DAILY_USD_DEFAULT : Math.max(0, Number(j.claudeDailyUsd)), geminiFallback: j.geminiFallback === true };
       _cfgAt = Date.now();
     } catch (e) {
       console.warn('[미르 모델] mir_config 를 못 읽었어요 — 이번엔 모델 없이 갑니다:', e && e.message);
@@ -3699,9 +3702,9 @@ export async function claudeOverDailyCap(cfg) {
 async function _claude(cfg, prompt, maxOut, json, modelOverride = '') {
   const t0 = Date.now();
   const model = modelOverride || cfg.claudeModel || DEFAULT_CLAUDE_MODEL;   // 5.36: 번역(창구 고르기)은 하이쿠 — 아래 TRANSLATE_MODEL
-  const r = await _fetchJson('https://api.anthropic.com/v1/messages', {
+  const r = await _fetchJson(CLAUDE_PROXY_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, max_tokens: Math.max(maxOut, 400), ...(/sonnet/i.test(String(model)) ? { thinking: { type: 'between_tools' } } : {}), messages: [{ role: 'user', content: prompt }] }),   // 4.65: 오퍼스는 between_tools 를 400 으로 거부한다(4.36 실측)
   }, CLAUDE_TIMEOUT_MS);
   if (!r.ok) { const e = new Error((r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
@@ -3759,9 +3762,9 @@ async function _webSettle(name, usd, extra) {
 }
 async function _claudeSearch(cfg, prompt, maxOut) {
   const t0 = Date.now();
-  const r = await _fetchJson('https://api.anthropic.com/v1/messages', {
+  const r = await _fetchJson(CLAUDE_PROXY_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: WEB_MODEL, max_tokens: maxOut, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }], messages: [{ role: 'user', content: prompt }] }),
   }, 60000);
   if (!r.ok) { const e = new Error((r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }

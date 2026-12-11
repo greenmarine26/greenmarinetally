@@ -46,7 +46,7 @@ global.fetch = async (url, opts = {}) => {
     return WEBFAIL === 'read' ? resp(500, {}) : resp(200, WEBROWS);
   }
   if (url.includes('/ai_call_log/') || url.includes('/mir_misses/')) return resp(200, { name: 'x' });
-  if (url.includes('api.anthropic.com')) {
+  if (url.includes('claude-proxy')) {
     if (claudeMode === 'flaky') { flakyN += 1; if (flakyN === 1) return resp(529, { error: { message: 'overloaded' } }); }   // 4.66: 첫 한 번만 과부하
     if (claudeMode === 'fail') return resp(529, { error: { message: 'overloaded' } });
     if (body && body.tools) return resp(200, { content: [{ type: 'server_tool_use', name: 'web_search', input: { query: 'x' } }, { type: 'text', text: '멜론 1위는 A2O LITE의 "NEON"' }, { type: 'text', text: '이고, 18일 기준이에요.' }], stop_reason: 'end_turn', usage: { input_tokens: 14913, output_tokens: 219, server_tool_use: { web_search_requests: 1 } } });
@@ -56,7 +56,7 @@ global.fetch = async (url, opts = {}) => {
   return resp(404, {});
 };
 let flakyN = 0;
-const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'));
+const claudeCalls = () => calls.filter((c) => c.url.includes('claude-proxy'));
 
 (async () => {
   const B = require(out);
@@ -94,7 +94,7 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'
 
   { const ro = B.claudeVisionRequest(body, 'claude-opus-5-5', 8000), rs = B.claudeVisionRequest(body, 'claude-sonnet-5-5', 8000); T(!('thinking' in ro) && !!rs.thinking, '오퍼스 요청에는 thinking 을 넣지 않는다(실측 400) · 소네트는 넣는다'); }
   console.log('③ 사진 읽기 길 고르기 — 손글씨 둘은 오퍼스 · 인쇄 표 셋은 소네트 · PDF 도 소네트 먼저');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key' };
+  CFG = { aiKey: 'g-key', claudeProxy: true };
   await B.getMirConfig(true);
   claudeText = '{"items":[{"cn":"A"}]}';
   const kinds = { esealPhoto: 'claude-opus-5-5', sheetPhoto: 'claude-opus-5-5', listPhoto: 'claude-opus-5-5', reeferPhoto: 'claude-opus-5-5', portMisCapture: 'claude-opus-5-5', stowagePdf: 'claude-sonnet-5-5' };
@@ -114,17 +114,17 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'
   await B.aiCall('listPhoto', body, { timeoutMs: 20000 });
   T(claudeCalls().length === 1, 'HEIC 한 장 뒤에도 클로드는 꺼지지 않는다');
   T(['어디 있어', '무게 얼마야', '몇 시에 끝나', '현황 알려줘'].every((x) => !B.isChatCandidate(x, '잡담')) && B.isChatCandidate('졸려', '잡담'), '일 낱말이 든 말은 잡담 창구여도 생활회화로 새지 않는다');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', visionProvider: 'gemini' }; await B.getMirConfig(true);
+  CFG = { aiKey: 'g-key', claudeProxy: true, visionProvider: 'gemini' }; await B.getMirConfig(true);
   calls.length = 0;
   await B.aiCall('listPhoto', body, { timeoutMs: 20000 });
   T(claudeCalls().length === 0 && calls.some((c) => c.url.includes('generativelanguage')), '설정 visionProvider=gemini 면 배포 없이 제미나이로 되돌린다');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', claudeOpusModel: 'claude-opus-x' }; await B.getMirConfig(true);
+  CFG = { aiKey: 'g-key', claudeProxy: true, claudeOpusModel: 'claude-opus-x' }; await B.getMirConfig(true);
   calls.length = 0;
   await B.aiCall('esealPhoto', body, { timeoutMs: 20000 });
   T(claudeCalls()[0] && claudeCalls()[0].body.model === 'claude-opus-x', '설정 claudeOpusModel 로 오퍼스 모델 이름을 바꿀 수 있다');
 
   console.log('④ 생활회화 층 — 규칙이 못 받은 일 아닌 말은 소네트가 이어서 말한다');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', dailyCap: 500, enabled: true }; await B.getMirConfig(true);
+  CFG = { aiKey: 'g-key', claudeProxy: true, dailyCap: 500, enabled: true }; await B.getMirConfig(true);
   T(B.isChatCandidate('졸려', '잡담') && B.isChatCandidate('농담 하나 해줘', '') && B.isChatCandidate('파이썬이 뭐야', '') && !B.isChatCandidate('OBWH 몇 대야', '') && !B.isChatCandidate('3번 베이 끝났어', ''), '생활회화 후보 판정 — 일 낱말·숫자가 든 말은 아니다');
   claudeText = (b) => {
     const p = JSON.stringify(b);
@@ -171,7 +171,7 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'
     T(tr.via === 'translate' && tr.text === '리퍼 12대예요' && !calls.some((c) => c.url.includes('generativelanguage')) && claudeCalls().length === 2, '4.67: 번역 형식 어김 → 클로드 한 번 더 → 제미나이 0', JSON.stringify(tr).slice(0, 100) + ' / 클로드 ' + claudeCalls().length);
   }
   claudeText = (b) => (JSON.stringify(b).includes('번역기다') ? '{"canonical":"","window":"","confidence":0.4}' : '일반 대화예요');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', dailyCap: 500, enabled: true }; await B.getMirConfig(true);
+  CFG = { aiKey: 'g-key', claudeProxy: true, dailyCap: 500, enabled: true }; await B.getMirConfig(true);
   WEBROWS = { a: { usd: 0.2 } };
   calls.length = 0;
   const w1 = await B.askMirModel('지금 한국 가요차트에서 1위가 누구야', ctx5, () => null, noW);
@@ -179,7 +179,7 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'
   T(w1.via === 'chat' && /A2O LITE의 "NEON"이고/.test(w1.text) && !/ 이고/.test(w1.text), '실시간 질문(차트 1위)은 웹 검색으로 답한다 — 글 조각 사이에 띄어쓰기를 넣지 않는다', JSON.stringify(w1).slice(0, 120));
   T(!!wc && wc.body.tools[0].name === 'web_search' && wc.body.tools[0].max_uses === 1, '검색 도구는 질문당 1회만 허용한다');
   const rsv = calls.findIndex((c) => c.url.includes('/mir_websearch/') && c.body && c.body.reserve === true && c.body.usd === 0.05);
-  const srch = calls.findIndex((c) => c.url.includes('api.anthropic.com') && c.body && c.body.tools);
+  const srch = calls.findIndex((c) => c.url.includes('claude-proxy') && c.body && c.body.tools);
   T(rsv >= 0 && srch > rsv, '검색을 부르기 전에 예상 비용(0.05달러)을 서버에 먼저 잡는다 — 여러 폰이 동시에 물어도 한도를 넘지 않게');
   const wl = calls.find((c) => c.url.includes('/mir_websearch/') && c.url.includes('slot1') && c.body && c.body.reserve === false);
   T(!!wl && Math.abs(wl.body.usd - 0.042) < 0.001 && wl.body.searches === 1, '응답이 오면 실제 usage 로 비용을 확정한다 — 소네트 5.5 단가 2·10달러 (입력 14,913·출력 219·검색 1회 ≈ 0.042달러)', wl ? JSON.stringify(wl.body) : '기록 없음');
@@ -215,22 +215,22 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('api.anthropic.com'
     await B.askMirModel('양하 순위 알려줘', ctx5, () => null, noW);
     await B.askMirModel('1위 호기 어디야', ctx5, () => null, noW);
     T(!claudeCalls().some((c) => c.body && c.body.tools), '일 낱말이 든 말(«양하 순위»·«1위 호기»)은 웹 검색으로 새지 않는다');
-    CFG = { aiKey: 'g-key', claudeKey: 'c-key', claudeModel: 'claude-opus-5-5', dailyCap: 500, enabled: true }; await B.getMirConfig(true); TOFF += 40000; calls.length = 0;
+    CFG = { aiKey: 'g-key', claudeProxy: true, claudeModel: 'claude-opus-5-5', dailyCap: 500, enabled: true }; await B.getMirConfig(true); TOFF += 40000; calls.length = 0;
     await B.askMirModel('오늘 뉴스 속보', ctx5, () => null, noW);
     { const wc = claudeCalls().find((c) => c.body && c.body.tools); T(!!wc && wc.body.model === 'claude-sonnet-5-5', '4.65: 대화 모델이 오퍼스여도 웹 검색은 소네트(WEB_MODEL)로 한다'); }
-    CFG = { aiKey: 'g-key', claudeKey: 'c-key', claudeModel: 'claude-sonnet-4-5', dailyCap: 500, enabled: true }; await B.getMirConfig(true); TOFF += 40000; calls.length = 0;
+    CFG = { aiKey: 'g-key', claudeProxy: true, claudeModel: 'claude-sonnet-4-5', dailyCap: 500, enabled: true }; await B.getMirConfig(true); TOFF += 40000; calls.length = 0;
     await B.askMirModel('오늘 뉴스 속보 좀', ctx5, () => null, noW);
     T(claudeCalls().some((c) => c.body && c.body.tools), '4.65: 대화 모델 이름이 단가표에 없어도 웹 검색은 소네트(WEB_MODEL)로 한다');
   }
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', dailyCap: 500, enabled: true, webSearchUsd: 0 }; await B.getMirConfig(true); TOFF += 40000; WEBROWS = {};
+  CFG = { aiKey: 'g-key', claudeProxy: true, dailyCap: 500, enabled: true, webSearchUsd: 0 }; await B.getMirConfig(true); TOFF += 40000; WEBROWS = {};
   calls.length = 0;
   await B.askMirModel('코스피 주가 어때', ctx5, () => null, noW);
   T(!claudeCalls().some((c) => c.body && c.body.tools), 'mir_config.webSearchUsd=0 이면 배포 없이 검색을 끈다');
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', dailyCap: 500, enabled: true, webSearchUsd: 3 }; await B.getMirConfig(true); TOFF += 40000; WEBROWS = { a: { usd: 2 } };
+  CFG = { aiKey: 'g-key', claudeProxy: true, dailyCap: 500, enabled: true, webSearchUsd: 3 }; await B.getMirConfig(true); TOFF += 40000; WEBROWS = { a: { usd: 2 } };
   calls.length = 0;
   const w3 = await B.askMirModel('요즘 뜨는 노래 순위', ctx5, () => null, noW);
   T(w3.via === 'chat' && /NEON/.test(w3.text), '한도는 mir_config.webSearchUsd 로 바꾼다(3달러면 2달러 쓴 뒤에도 검색)', JSON.stringify(w3).slice(0, 80));
-  CFG = { aiKey: 'g-key', claudeKey: 'c-key', dailyCap: 500, enabled: true }; await B.getMirConfig(true); WEBROWS = {};
+  CFG = { aiKey: 'g-key', claudeProxy: true, dailyCap: 500, enabled: true }; await B.getMirConfig(true); WEBROWS = {};
   claudeText = (b) => { const p = JSON.stringify(b); if (p.includes('번역기다')) return '{"canonical":"","window":"","confidence":0.3}'; if (p.includes('자료(JSON)')) return '임진왜란은 자료에 없는 내용이라 답을 드리기 어려워요. 저는 평택항 검수 자료만 볼 수 있어요.'; return '임진왜란은 1592년에 일어났고 7년 동안 이어졌어요 😺'; };
   calls.length = 0;
   const w4 = await B.askMirModel('조선시대 임진왜란은 언제야', ctx5, () => null, noW);

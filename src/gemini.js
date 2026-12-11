@@ -24,7 +24,7 @@
 import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L 표기 45피트 판정 한 벌
 import { fmtPos, normalizeBay, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel } from './utils.js';   // 3.60-10: 리퍼 판정 한 벌 · 4.15: «리퍼 몇 대» = 풀 리퍼 한 벌
 import { lookupUN } from './dgUnDict.js';
-import { getMirConfig, claudeOverDailyCap } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
+import { getMirConfig, claudeOverDailyCap, CLAUDE_PROXY_URL } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 기록 키 한 벌(한국 시각)
 import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
 
@@ -140,9 +140,9 @@ async function _tryClaudeVision(kind, body, timeoutMs, retry = false) {
   let status = 0;
   const tok = { tokIn: 0, tokOut: 0 };
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch(CLAUDE_PROXY_URL, {   // 5.50: 키 없이 대리 창구로
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(claudeVisionRequest(body, model, body && body.generationConfig && body.generationConfig.maxOutputTokens)),
       signal: ac ? ac.signal : undefined,
     });
