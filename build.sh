@@ -1816,6 +1816,11 @@ fi
     npx esbuild tools/smoke_aikey_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_AK" --loader:.js=jsx --jsx=automatic --log-level=error \
       && node tools/smoke_aikey.cjs "$SMOKE_AK" "$(pwd)" || { rm -f "$SMOKE_AK"; echo "✗ 공용 AI 키 연막검사 실패 — 배포 금지"; exit 1; }
     rm -f "$SMOKE_AK"
+    #  5.51: 제미나이도 키 없이 대리 창구로(mir_config.geminiProxy) — 실소스 aiCall 이 창구로 키 머리 없이 · 개인 키는 구글로 바로
+    SMOKE_GP=$(mktemp /dev/shm/hometmp/_smokegp_XXXXXX.cjs)
+    npx esbuild tools/smoke_gemproxy551_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_GP" --loader:.js=jsx --jsx=automatic --log-level=error \
+      && node tools/smoke_gemproxy551.cjs "$SMOKE_GP" "$(pwd)" || { rm -f "$SMOKE_GP"; echo "✗ 5.51 제미나이 대리 창구 연막검사 실패 — 배포 금지"; exit 1; }
+    rm -f "$SMOKE_GP"
     #  4.63-03: **폰 알림 토큰 자동 갱신** — 켜 둔 기기는 앱이 열릴 때 토큰을 스스로 다시 등록한다(죽은 토큰을 사람이 되살리지 않게)
     SMOKE_PR=$(mktemp /dev/shm/hometmp/_smokepr_XXXXXX.cjs)
     npx esbuild tools/smoke_pushrefresh463_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_PR" --loader:.js=jsx --jsx=automatic --log-level=error \

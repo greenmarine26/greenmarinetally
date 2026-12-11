@@ -3496,6 +3496,14 @@ const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedataba
 //  5.50: 클로드는 키 없이 대리 창구로만 부른다(검수사 2026-12-11 «키위치 바꾸기» — 키는 구글 클라우드 창구 안에만 · 출처·모델·하루 3달러를 창구가 지킴). mir_config.claudeProxy=true 일 때만 켠다.
 export const CLAUDE_PROXY_URL = 'https://claude-proxy-981192728666.asia-northeast3.run.app';
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
+//  5.51: 제미나이도 키 없이 같은 창구로(검수사 2026-12-11 21:00 «마저 하시죠»). mir_config.geminiProxy=true 면 공용 키 자리에 «proxy» 표식 —
+//  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(헤더 🔑)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.
+export const GEM_PROXY = 'proxy';
+export function gemEndpoint(model, key) {
+  const m = encodeURIComponent(model);
+  if (key === GEM_PROXY) return { url: `${CLAUDE_PROXY_URL}/gemini/${m}:generateContent`, headers: { 'Content-Type': 'application/json' } };
+  return { url: `${GEM}/${m}:generateContent`, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key } };
+}
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';   // 4.65: 대화는 오퍼스(검수사 2026-11-06 «미르 성능 높히는거» · 크레딧 100달러 만료 11-28). 웹 검색은 아래 WEB_MODEL 소네트 그대로.  4.30: 미르는 클로드(소네트)를 먼저 부르고, 막히면 제미나이로 돌아간다
 const DEFAULT_CAP = 300;
@@ -3602,10 +3610,10 @@ export async function getMirConfig(force = false) {
     try {
       const r = await _fetchJson(`${FB}/mir_config.json`);
       const j = (r.ok && r.j && typeof r.j === 'object') ? r.j : {};
-      let key = String(j.aiKey || '').trim();
+      let key = String(j.aiKey || '').trim() || (j.geminiProxy === true ? GEM_PROXY : '');   // 5.51: 키가 DB 에 없고 창구 표식만 있으면 «proxy»
       if (!key) { try { key = localStorage.getItem('master_gemini_api_key_v1') || ''; } catch (e) { key = ''; } }   // 공용 키가 비어 있으면 개인 키(종전 길)
       _cfg = { aiKey: key, claudeKey: j.claudeProxy === true ? 'proxy' : '',   // 5.50: 키는 DB 에 없다 — «proxy» 는 클로드를 켜는 표식일 뿐(창구가 키를 붙인다)
- claudeModel: String(j.claudeModel || DEFAULT_CLAUDE_MODEL), claudeOpusModel: String(j.claudeOpusModel || '').trim(), visionProvider: String(j.visionProvider || '').trim(), model: String(j.model || DEFAULT_MODEL), dailyCap: Number(j.dailyCap) > 0 ? Number(j.dailyCap) : DEFAULT_CAP, enabled: j.enabled !== false, sharedKey: !!String(j.aiKey || '').trim(), webSearchUsd: (j.webSearchUsd === undefined || j.webSearchUsd === null || j.webSearchUsd === '' || isNaN(Number(j.webSearchUsd))) ? WEB_USD_DEFAULT : Math.max(0, Number(j.webSearchUsd)), claudeDailyUsd: (j.claudeDailyUsd === undefined || j.claudeDailyUsd === null || j.claudeDailyUsd === '' || isNaN(Number(j.claudeDailyUsd))) ? CLAUDE_DAILY_USD_DEFAULT : Math.max(0, Number(j.claudeDailyUsd)), geminiFallback: j.geminiFallback === true };
+ claudeModel: String(j.claudeModel || DEFAULT_CLAUDE_MODEL), claudeOpusModel: String(j.claudeOpusModel || '').trim(), visionProvider: String(j.visionProvider || '').trim(), model: String(j.model || DEFAULT_MODEL), dailyCap: Number(j.dailyCap) > 0 ? Number(j.dailyCap) : DEFAULT_CAP, enabled: j.enabled !== false, sharedKey: !!String(j.aiKey || '').trim() || j.geminiProxy === true, webSearchUsd: (j.webSearchUsd === undefined || j.webSearchUsd === null || j.webSearchUsd === '' || isNaN(Number(j.webSearchUsd))) ? WEB_USD_DEFAULT : Math.max(0, Number(j.webSearchUsd)), claudeDailyUsd: (j.claudeDailyUsd === undefined || j.claudeDailyUsd === null || j.claudeDailyUsd === '' || isNaN(Number(j.claudeDailyUsd))) ? CLAUDE_DAILY_USD_DEFAULT : Math.max(0, Number(j.claudeDailyUsd)), geminiFallback: j.geminiFallback === true };
       _cfgAt = Date.now();
     } catch (e) {
       console.warn('[미르 모델] mir_config 를 못 읽었어요 — 이번엔 모델 없이 갑니다:', e && e.message);
@@ -3808,8 +3816,9 @@ async function _gem(cfg, prompt, maxOut, json, modelOverride = '') {
 }
 async function _gemRaw(cfg, prompt, maxOut, json) {
   const t0 = Date.now();
-  const r = await _fetchJson(`${GEM}/${encodeURIComponent(cfg.model)}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.aiKey },
+  const ep = gemEndpoint(cfg.model, cfg.aiKey);   // 5.51: 창구 표식이면 대리 창구로
+  const r = await _fetchJson(ep.url, {
+    method: 'POST', headers: ep.headers,
     body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0, maxOutputTokens: maxOut, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
   }, TIMEOUT_MS);
   if (!r.ok) { const m = (r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status); throw new Error(m); }

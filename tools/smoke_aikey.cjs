@@ -118,7 +118,8 @@ const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const g = src('src/gemini.js'), mx = src('src/mixerUpload.js');
   const direct = (mx.match(/generativelanguage\.googleapis\.com/g) || []).length;
   check('mixerUpload 에 직접 URL 이 없다(전부 aiCall)', direct === 0, String(direct));
-  check('gemini.js 의 제미나이 URL 은 aiCall 한 곳뿐', (g.match(/generativelanguage\.googleapis\.com\/v1beta\/models\/\$\{/g) || []).length === 1);
+  //  5.51: 주소는 mir.gemEndpoint 한 벌(창구 표식이면 대리 창구) — gemini.js 는 직접 주소 0 · aiCall 이 gemEndpoint 를 부른다
+  check('gemini.js 의 제미나이 주소는 aiCall 의 gemEndpoint 한 곳뿐', (g.match(/generativelanguage\.googleapis\.com\/v1beta\/models\/\$\{/g) || []).length === 0 && (g.match(/gemEndpoint\(/g) || []).length === 1);
   const callers = ['src/components/StowageReviewModal.jsx', 'src/components/PortMisCaptureModal.jsx', 'src/components/ReeferMemoModal.jsx', 'src/pages/VoyagePage.jsx'];
   check('네 호출부에 «SK.geminiKey || GEMINI_API_KEY» 옛 길이 없다', callers.every((f) => !/_storage\.get\(SK\.geminiKey\)\s*\|\|/.test(src(f))));
   check('네 호출부가 resolveAiKey 를 부른다', callers.every((f) => /resolveAiKey\(\)/.test(src(f))));

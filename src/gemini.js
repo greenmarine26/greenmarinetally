@@ -24,7 +24,7 @@
 import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L 표기 45피트 판정 한 벌
 import { fmtPos, normalizeBay, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel } from './utils.js';   // 3.60-10: 리퍼 판정 한 벌 · 4.15: «리퍼 몇 대» = 풀 리퍼 한 벌
 import { lookupUN } from './dgUnDict.js';
-import { getMirConfig, claudeOverDailyCap, CLAUDE_PROXY_URL } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
+import { getMirConfig, claudeOverDailyCap, CLAUDE_PROXY_URL, gemEndpoint } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 기록 키 한 벌(한국 시각)
 import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
 
@@ -185,8 +185,9 @@ export async function aiCall(kind, body, { timeoutMs = 30000, model = GEMINI_MOD
   let status = 0;
   try {
     //  키는 쿼리(?key=)가 아니라 헤더로 — 4xx 때 브라우저 콘솔 «Failed to load resource» 줄에 URL 째 찍히지 않게(감사 지적, 미르 mirModel 과 같은 길)
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined,
+    const ep = gemEndpoint(model, k);   // 5.51: 공용 키가 창구 표식(«proxy»)이면 키 없이 대리 창구로 · 개인 키는 구글로 바로
+    const res = await fetch(ep.url, {
+      method: 'POST', headers: ep.headers, body: JSON.stringify(body), signal: ac ? ac.signal : undefined,
     });
     status = res.status;
     res._model = model;   // 4.56-05
