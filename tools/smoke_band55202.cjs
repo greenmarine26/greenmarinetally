@@ -15,3 +15,5 @@ if(bad){console.log(`✗ 5.52-03 양하 기본 순서 연막 실패 ${bad}`);pro
 // 5.52-04 — 자동 가이드 목록(SearchPanel)도 맞바꿈 한 벌을 얹는다(시험장 DPRT 2614N 다른 컨 연달아 — 밀려난 컨이 사라지던 것)
 { const sp=require('fs').readFileSync(`${ROOT}/src/components/SearchPanel.jsx`,'utf8');
   if(!/_vSw = applyAutoSwap\(voyage\)/.test(sp) || !/const sec = _vSw\?\.\[m\]/.test(sp)){ console.log('✗ 5.52-04 목록 맞바꿈 연막 실패'); process.exit(1);} console.log('✓ 5.52-04 목록 맞바꿈 연막 통과'); }
+{ const g=require('fs').readFileSync(`${ROOT}/src/components/GuidedWorkPanel.jsx`,'utf8');
+  if(!/const _seat = /.test(g) || !/markDischargeSlot\(card\.main, card\.main\)/.test(g) || !/!_seat && \(slot\._comp/.test(g)){ console.log('✗ 5.52-05 맞바꿈 자리 적기 연막 실패'); process.exit(1);} console.log('✓ 5.52-05 맞바꿈 자리 적기 연막 통과'); }

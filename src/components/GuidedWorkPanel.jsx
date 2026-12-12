@@ -890,6 +890,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       //   이 화면이 갱을 아는 유일한 곳이다(헤더와 localStorage 한 벌 공유). 안 넘기면 기록에 갱이 없다.
       if (card.twin) await fbCompleteContainersAtomic(voyageKey, mode, [card.main.cn, card.twin.cn], inspector, (getEquipNumber() || equip));
       else await fbCompleteContainer(voyageKey, mode, card.main.cn, inspector, 'normal', '', (getEquipNumber() || equip));
+      await markDischargeSlot(card.main, card.main); if (card.twin) await markDischargeSlot(card.twin, card.twin);   // 5.52-05 맞바꿈 자리에서 내렸으면 그 칸을 실제 자리로
       noteWorked(card.main);   // 1.57: 예측대로 친 것도 흐름 감지에 넣는다(감지 기준은 '실제로 무엇을 쳤나'다)
       setResumeCns([]); setSingleMode(false);   // 2.75: 한 장 넘겼으니 맨 앞 고정도 푼다
       setConsecFix(0);
@@ -910,6 +911,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     setBusy(true);
     try {
       await fbCompleteContainer(voyageKey, mode, one.cn, inspector, 'normal', '', (getEquipNumber() || equip));
+      await markDischargeSlot(one, one);   // 5.52-05
       noteWorked(one, true);
       //  ★ 4.08-02 (검수사 2026-10-07 «하나 처리하면 하나가 사라져 베이에서 직접처리해야 하는 경우»): 짝이 남으면 짝 없는 홀드 20피트(싱글)가 되어 큐 맨 끝으로 밀렸다
       //    (STSE 2677E 실데이터 — 베이 11~13 홀드 6/10장 · 19~21 6/16장). 한 대만 내렸으면 남은 짝을 **바로 다음 카드**로 올린다(홀드·데크 모두).
@@ -1588,10 +1590,14 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //    카드 칸은 «그 컨이 나온 칸»의 근거가 못 된다. 검수사 20:32 «육상부터 티어별로 내리는데 그림처럼 찍히는 이유?» · 20:37 «장비는 순서대로 하고 있습니다» · 20:40 «네»(완료만 찍기).
     //    양하 자리를 바꾸는 길은 사람이 컨 상세에서 자리를 직접 고치는 것(fbSetActualPosition 직접 호출)만 남는다.
     //  ★ 5.52-03 되살림 — 검수사 2026-12-12 19:28 «다른컨을 조회해서 양하하거나 선적하면 지정된 자리에 배치 되어야 합니다» · 19:30 «SWAL 2611N 26번 이건은 컨끼리 자리 바꿈을 실패해서 그런것»(5.24-02 의 끔은 뿌리가 아니었다).
-    if (mode !== 'discharge' || !actual || !slot || actual.cn === slot.cn || !slot.bay || !slot.row || !slot.tier) return;
-    if (slot._comp || await fbPeekCompleted(voyageKey, mode, slot.cn)) { console.info('[4.42-04] 칸 주인이 이미 완료 — 자리를 새로 적지 않습니다(한 칸 두 대 방지)', slot.cn, actual.cn); return; }
+    //  ★ 5.52-05 — 카드 컨 그대로 확인했어도 그 컨이 «맞바꿈 자리»(다른 컨이 비운 칸 — bay_assign)에 있었으면 그 칸을 실제 내린 자리로 적는다.
+    //    안 적으면 완료 뒤에도 맞바꿈 계산이 계속 그 컨을 옮겨 그려 다른 완료 컨과 한 칸에 겹쳤다(실소스 시뮬 SWAL 2611N 다른 컨 236번째).
+    //    검수사 2026-12-12 22:47 «100번을 바껴도 이론상 사라지지 않습니다 … 어딘가에 제한을 두고 있는듯».
+    const _seat = !!(actual && slot && actual.cn === slot.cn && (slot._assigned || slot.bay_assign) && !slot.bay_actual);
+    if (mode !== 'discharge' || !actual || !slot || (actual.cn === slot.cn && !_seat) || !slot.bay || !slot.row || !slot.tier) return;
+    if (!_seat && (slot._comp || await fbPeekCompleted(voyageKey, mode, slot.cn))) { console.info('[4.42-04] 칸 주인이 이미 완료 — 자리를 새로 적지 않습니다(한 칸 두 대 방지)', slot.cn, actual.cn); return; }
     const _ep = effectivePos(actual);
-    if (String(parseInt(_ep.bay, 10)) === String(parseInt(slot.bay, 10)) && String(_ep.row) === String(slot.row) && String(_ep.tier) === String(slot.tier)) return;   // 이미 그 칸이다
+    if (!_seat && String(parseInt(_ep.bay, 10)) === String(parseInt(slot.bay, 10)) && String(_ep.row) === String(slot.row) && String(_ep.tier) === String(slot.tier)) return;   // 이미 그 칸이다
     try { await fbSetActualPosition(voyageKey, mode, actual.cn, String(parseInt(slot.bay, 10)), String(slot.row), String(slot.tier), inspector); }
     catch (e) {
       if (e && e.viewOnly) throw e;

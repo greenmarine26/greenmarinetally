@@ -19,6 +19,12 @@ module.exports = async (p, shot) => {
     const card = await cardOf(); if (!card) { console.log('카드 못 읽음'); break; }
     if (prevSlot && card.pos === prevSlot) res.push(`✘ ${i} 같은 칸 다시 ${card.pos}`);
     { const k = B(/^자동 그대로$/); if (await k.count()) { await k.click(); await p.waitForTimeout(500); res.push(`   (창 «순서가 3번 연속 달랐습니다» → 자동 그대로)`); } }
+    if (process.env.ALT && i > 0 && i % 2 === Number(process.env.ALT) % 2) {
+      await B(/^✓?\s*양하확인$|양하확인$/).click({ timeout: 4000 }); await p.waitForTimeout(1800);
+      const m2 = await mem(); const r = m2.rec[card.cn] || {};
+      res.push(`${i + 1}. 카드 그대로 ${card.cn} ${card.pos} → 적힌 자리 ${r.bay_actual ? String(r.bay_actual).padStart(2, '0') + '-' + r.row_actual + '-' + r.tier_actual : '없음'}`);
+      prevSlot = card.pos; continue;
+    }
     await B(/^다른 컨$/).click({ timeout: 4000 }); await p.waitForTimeout(700);
     const picks = p.locator('button:visible:enabled').filter({ hasText: /^[A-Z]{4}\s*\d{3}\s*\d{4}[\s\S]*\d{2}-\d{2}-\d{2}/ });
     const n = await picks.count(); let picked = null; const top = card.pos.slice(-2);
