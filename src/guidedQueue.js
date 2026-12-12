@@ -155,10 +155,30 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
   //      ① physCmp = 단(데크/홀드) → 티어 → 로우 → 베이(→ 선적은 컨번호) 의 **총순서** — 배열 순서와 무관.
   //      ② podGroup = 그 순서에서 «같은 베이·같은 단» 카드들이 차지한 자리는 그대로 두고, 그 자리들 안에서만 도착항 순위(같으면 물리 순서)로 다시 채운다.
   //    → 베이 사이 순서는 물리 순서가 정하고, 도착항 묶음은 같은 베이 안에서만 작용한다(V7.94-23 그대로). 한 베이만 있는 무리는 종전 결과와 같다.
+  //  ★ 5.52-02 — 양하는 카토스처럼 «육상 로우부터 3단씩 내려가며»(검수사 2026-12-12 09:22 DPRT 2614N 4호기 «왜자꾸 좌현 육상부터인데 해상에 찍히는 이유가
+  //    카토스 순서보고 육상 부터 3단 양하 수정바람»). 종전은 맨 위 티어 한 줄을 육상→해상 끝까지 훑고 다음 티어로 내려가 두세 장 만에 해상 로우로 건너갔다.
+  //    이제 단(데크/홀드)마다 위에서부터 티어 3개를 한 띠로 묶고, 띠 안에서는 로우(육상→해상)마다 위→아래로 판다. 데크 3단이면 로우 하나를 끝까지 비우고 옆 로우로.
+  //    같은 로우의 위 칸은 같은 띠 앞이나 앞 띠에 있으니 허공 양하는 없다.
+  const disBand = Object.create(null);   // `${d|h}|${티어}` → 띠 번호(위에서부터 3단씩)
+  if (mode === 'discharge') {
+    const tiersBy = { d: new Set(), h: new Set() };
+    for (const c of [...(Array.isArray(planAll) ? planAll : []), ...containers]) {
+      if (!c || c.tier == null) continue;
+      const t = parseInt(c.tier, 10); if (Number.isFinite(t)) tiersBy[isDeckTier(c.tier) ? 'd' : 'h'].add(t);
+    }
+    for (const k of ['d', 'h']) [...tiersBy[k]].sort((x, y) => y - x).forEach((t, i) => { disBand[`${k}|${t}`] = Math.floor(i / 3); });
+  }
+  const bandOf = (c) => disBand[`${isDeckTier(c.tier) ? 'd' : 'h'}|${parseInt(c.tier, 10)}`] ?? 0;
   const physCmp = (a, b) => {
     const aDeck = isDeckTier(a.tier), bDeck = isDeckTier(b.tier);
     if (aDeck !== bDeck) return (mode === 'discharge') === aDeck ? -1 : 1;
     const at = parseInt(a.tier, 10), bt = parseInt(b.tier, 10);
+    if (mode === 'discharge') {
+      const ba = bandOf(a), bb = bandOf(b);
+      if (ba !== bb) return ba - bb;
+      const ar0 = rowRank(a.row, { evenRowsSeaSide, landToSea }), br0 = rowRank(b.row, { evenRowsSeaSide, landToSea });
+      if (ar0 !== br0) return ar0 - br0;
+    }
     if (at !== bt) return topFirst ? bt - at : at - bt;
     // 1.57: 같은 층 안 부류 가산점(40ft 먼저 · 풀일반→풀리퍼→엠티) 전부 제거.
     //   기본은 순수 물리 순서다. 부류를 앞당기는 것은 흐름 감지(streamPref)가 맡는다.
