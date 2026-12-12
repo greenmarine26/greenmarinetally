@@ -318,6 +318,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return l && l.equip === equip && l.voyageKey === voyageKey ? l.order : wo;
   };
   const saveWorkOrder = async (next) => {
+    //  ★ 5.52-03 검수사 2026-12-12 19:38 «검수원들이 버튼을 눌렀을때 반드시 적용되어야 합니다» — 베이모드에서 고른 컨(맨 앞 고정)이 남아 있으면 조건이 안 먹었다. 누르면 맨 앞 고정을 푼다.
+    setResumeCns([]); setPulled(null); setPulledBay(false); prefPinRef.current = false; setStreamPref(null);
     if (!canWorkNow()) { alert(workGateText('작업 설정 변경')); return false; }   // 3.51: 조회만은 보기만 — 남의 작업 큐를 바꾸지 않는다
     lastSavedRef.current = { equip, voyageKey, order: next || { rowFrom: 'land', prefs: [], loadRowFrom: 'sea', loadPrefs: [], loadOrder: 'pod' } };
     try { await fbSetWorkOrder(voyageKey, equip, next, inspector); return true; }
@@ -733,7 +735,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         const b = parseInt(c.bay, 10);
         singleBaysRef.current = [...singleBaysRef.current, b].slice(-2);
         const sb = singleBaysRef.current;
-        if (sb.length === 2 && sb[0] === sb[1] && !bfList.includes(b)) { setBayFirst(b); speak(`${b}번 베이 먼저로 바꿉니다`); }
+        //  ★ 5.52-03 검수사 2026-12-12 19:36 «자동가이드는 완전기본 대로 해주세요 스스로 알아서 하지 않게» — «베이 먼저» 자동 전환을 끈다(검수원이 누를 때만).
       } else singleBaysRef.current = [];
     }
     const k = conClassOf(c);
@@ -753,7 +755,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     else if (r.every(x => x.fe === 'E')) next = 'E';
     else if (r.every(x => x.size === '20')) next = '20';
     else if (r.every(x => x.size === '40')) next = '40';
-    if (next && next !== streamPref) { setStreamPref(next); speak(`${PREF_LABEL[next]} 흐름으로 바꿉니다`); }
+    //  ★ 5.52-03 «스스로 알아서 하지 않게» — 3대 연속 감지로 흐름을 바꾸지 않는다(검수원이 누른 칩만).
+    void next;
   };
 
   // 1.76-05: 실(봉인)번호 중복 — 지금 카드의 컨이 **다른 컨과 같은 실번호**를 달고 있으면 알린다.
@@ -1584,7 +1587,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //    위는 남았는데 아래가 완료로 칠해졌다. 크레인은 카토스 순서대로 육상부터 단별로 내리는데 카드 예측 칸은 그 순서가 아니었다 —
     //    카드 칸은 «그 컨이 나온 칸»의 근거가 못 된다. 검수사 20:32 «육상부터 티어별로 내리는데 그림처럼 찍히는 이유?» · 20:37 «장비는 순서대로 하고 있습니다» · 20:40 «네»(완료만 찍기).
     //    양하 자리를 바꾸는 길은 사람이 컨 상세에서 자리를 직접 고치는 것(fbSetActualPosition 직접 호출)만 남는다.
-    if (mode === 'discharge') return;
+    //  ★ 5.52-03 되살림 — 검수사 2026-12-12 19:28 «다른컨을 조회해서 양하하거나 선적하면 지정된 자리에 배치 되어야 합니다» · 19:30 «SWAL 2611N 26번 이건은 컨끼리 자리 바꿈을 실패해서 그런것»(5.24-02 의 끔은 뿌리가 아니었다).
     if (mode !== 'discharge' || !actual || !slot || actual.cn === slot.cn || !slot.bay || !slot.row || !slot.tier) return;
     if (slot._comp || await fbPeekCompleted(voyageKey, mode, slot.cn)) { console.info('[4.42-04] 칸 주인이 이미 완료 — 자리를 새로 적지 않습니다(한 칸 두 대 방지)', slot.cn, actual.cn); return; }
     const _ep = effectivePos(actual);

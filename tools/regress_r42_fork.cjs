@@ -179,8 +179,8 @@ module.exports = async function r42({ ROOT, TMP, ok, head, fx, stub }) {
     }
     const done = Object.keys(S.W.__memdb.voyages[vk].loading.completed || {});
     const pref = [...S.d.querySelectorAll('span')].map(S.txt).find((x) => /우선 중$/.test(x));
-    ok(`⑥ 선적 풀 트윈 셋을 크레인 순서대로(${steps.join(' · ')}) 확인 → 완료 ${done.length}대 · 칩 줄 «${pref || '없음'}» (3대 연속 흐름 감지 — 종전엔 칩이 없어 멈춤)`,
-      crane.every((cn) => done.includes(cn)) && done.length === 6 && pref === '일반 우선 중' && !S.errs.length, JSON.stringify({ steps, done, pref, errs: S.errs.slice(0, 3) }));
+    ok(`⑥ 선적 풀 트윈 셋을 크레인 순서대로(${steps.join(' · ')}) 확인 → 완료 ${done.length}대 · 칩 줄 «${pref || '없음'}» (5.52-03 — 3대 연속 흐름 감지는 끔: 칩은 검수원이 누를 때만 · 검수사 2026-12-12 «스스로 알아서 하지 않게»)`,
+      crane.every((cn) => done.includes(cn)) && done.length === 6 && !pref && !S.errs.length, JSON.stringify({ steps, done, pref, errs: S.errs.slice(0, 3) }));
     S.close();
   }
   //  ⑦ (5.10) 검수사가 누른 칩이 우선한다 — 검수사 2026-11-18 01:08 «검수사가 누른게 우선합니다» (ATPR 2652W 선적 중 «20피트 우선» 이 40피트로 간 건)
