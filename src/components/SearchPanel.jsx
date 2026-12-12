@@ -32,7 +32,8 @@ import { hatchEventsOf, hatchReportedOf, hatchPanelCountOf, crewCraneNo } from '
 import { inspectionSealOf } from '../utils.js';   // 4.49: 큰 실(세관 값) 한 벌
 import { normalizeBay, unknownSlotAskOf, bayDefOfShipCode } from '../utils.js';   // 4.26-02: 시프팅 행 베이를 EDI 행과 같은 꼴로 · «자료에 없는 자리» 물음 한 벌
 import { loadingSlotOf, isSwapSlot } from '../utils.js';   // 4.23-01 2차: 선적확인 한 번에 저장될 자리 한 벌(맞교환 자리 — 수동 트윈 짝 짐작 막기) · 3차: isSwapSlot 한 벌
-import { bayGroupCenter } from '../swapGrade.js';   // 3.49: 장수 셈의 그룹 center(GuidedWorkPanel 과 같은 벌)
+import { bayGroupCenter } from '../swapGrade.js';
+import { applyAutoSwap } from '../utils.js';   // 5.52-04 목록에도 맞바꿈 한 벌   // 3.49: 장수 셈의 그룹 center(GuidedWorkPanel 과 같은 벌)
 import { getShipBayDictData } from '../shipStructure.js';   // 3.49: 장 목록·장수 사전
 import { listOnlyUnplacedOf, listOnlyBaysOf } from '../utils.js';   // 5.29-01: 리스트만 선적 — 빈 베이 칩(판정 한 벌)
 import { ListOnlyBayCard } from './ListPlaceModal.jsx';   // 5.29-01: 빈 베이 안내 카드
@@ -155,8 +156,13 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
     const _sw = swapFixList(voyage);   // 2.89-05: 맞교환 겹침 — 이 풀만 안 겹쳐 «자리 뺏김 20» 허깨비 그룹이 떴다
     const _shSetAll = new Set(Object.keys(shiftMapAll || {}).filter((k) => k && !k.startsWith('_')));   // 4.16: 시프팅 분리 문지기 재료(확정 지도 — 작업 카드와 같은 것)
     const arr = [];
+    //  ★ 5.52-04 — 맞바꿈(3.13 applyAutoSwap — 밀려난 계획 컨 → 비운 칸)을 이 목록에서도 한 번 더 얹는다. 구독 손질본이 아닌 항차가 들어오면
+    //    밀려난 컨이 «계획 자리 내줌»으로 큐에서 빠졌다(시험장 2026-12-12 DPRT 2614N 4호기 — [다른 컨] 한 번에 한 대씩 사라짐 · 검수사 «자리바꿈이 몇번이건 상관없이 정상적으로»).
+    //    같은 함수라 이미 얹힌 항차에는 같은 답이 나온다.
+    let _vSw = voyage;
+    try { _vSw = applyAutoSwap(voyage); } catch (e) { console.warn('[5.52-04 맞바꿈] 목록 얹기 실패 —', e); }
     ['discharge', 'loading'].forEach(m => {
-      const sec = voyage?.[m];
+      const sec = _vSw?.[m];
       if (!sec) return;
       const ediMap = applySwapFix(sec.ediContainers || {}, _sw);   // 2.89-05
       const recMap = sec.records || {};

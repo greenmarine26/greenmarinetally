@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.52-03';
-const NOTE = '5.52-03 양하 가이드가 육상 로우부터 해상까지 맨 위 단을 먼저 치우는 기본 순서로 돌아갑니다. 다른 컨은 가이드 칸에 배치되고 조건 단추는 누르면 바로 적용됩니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.52-04';
+const NOTE = '5.52-04 다른 컨을 여러 번 바꿔도 자리를 내준 컨이 가이드에서 빠지지 않고 비운 칸으로 옮겨 남습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

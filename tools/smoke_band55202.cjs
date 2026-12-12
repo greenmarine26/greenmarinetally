@@ -12,3 +12,6 @@ ok('좌현 — 그다음 82단 육상부터', sig(port.slice(11,13))==='08-82 06
 const stb=G.buildGuidedQueue({containers:cs,mode:'discharge',evenRowsSeaSide:true,rowFrom:'land'});
 ok('우현 — 84단 육상 09부터', sig(stb.slice(0,2))==='09-84 07-84');
 if(bad){console.log(`✗ 5.52-03 양하 기본 순서 연막 실패 ${bad}`);process.exit(1);} console.log('✓ 5.52-03 양하 기본 순서 연막 통과');
+// 5.52-04 — 자동 가이드 목록(SearchPanel)도 맞바꿈 한 벌을 얹는다(시험장 DPRT 2614N 다른 컨 연달아 — 밀려난 컨이 사라지던 것)
+{ const sp=require('fs').readFileSync(`${ROOT}/src/components/SearchPanel.jsx`,'utf8');
+  if(!/_vSw = applyAutoSwap\(voyage\)/.test(sp) || !/const sec = _vSw\?\.\[m\]/.test(sp)){ console.log('✗ 5.52-04 목록 맞바꿈 연막 실패'); process.exit(1);} console.log('✓ 5.52-04 목록 맞바꿈 연막 통과'); }
