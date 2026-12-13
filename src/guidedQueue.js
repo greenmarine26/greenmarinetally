@@ -49,6 +49,7 @@
 
 import { isReeferContainer, isoToLabel, isOpenTopIso, isDgContainer } from './utils.js';   // 3.60-10: 리퍼 판정 한 벌 · 3.60-12: 길이도 라벨로(장비코드 DC20·DCHC)
 import { sizeLenKnown } from './tallyReport.js';   // 4.88: 규격 길이 한 벌
+import { bayGroupCenter } from './swapGrade.js';   // ★ 5.53 크기 블록: 20피트 베이(홀수)와 40피트 베이(짝수)를 한 장으로 — 화면 장 묶음·해치 판정과 같은 한 벌
 const isDeckTier = (t) => parseInt(t, 10) >= 80;
 //  ★ 5.11 — 오버하이 오픈탑(높이 초과 cm 가 있는 OT). 일반 높이 OT 는 일반 컨과 같은 순서다(포맨·기사가 정한다).
 //    OT 판정은 표식(c.ot) 또는 utils.isOpenTopIso 한 벌(EDI 만 있는 V코드·20HT 도), 높이 초과는 파서가 채우는 ovh(BAPLIE DIM · ASC 같은 뜻) 한 벌.
@@ -83,7 +84,7 @@ function _frontFirst(cards, frontCns) {
   return hit.length ? [...hit, ...rest] : cards;
 }
 
-export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin = null, streamPref = null, frontCns = null, rowFrom = null, planAll = null, bayFirst = null, orderPrefs = null, loadOrder = 'pod' }) {
+export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin = null, streamPref = null, frontCns = null, rowFrom = null, planAll = null, bayFirst = null, orderPrefs = null, loadOrder = 'pod', bayPairs = null }) {
   //  3.3: 양하 «해상부터»면 해상→육상 · ★ 5.32: 선적도 고른다 — 기본 해상→육상(종전 고정값), «육상부터»(rowFrom 'land')면 육상→해상.
   //    검수사 2026-11-30 «포트가 나뉘어 있는 베이들 때문입니다 … 한쪽 3로우를 전티어를 선적하고 다른걸 선적하고 하는 경우가 있습니다».
   const landToSea = mode === 'discharge' ? rowFrom !== 'sea' : rowFrom === 'land';
@@ -106,19 +107,28 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
   //     planAll 을 안 주면(호출부가 전체를 못 줄 때) containers 로 잰다 — 이 경우 진행 중 순위가 흔들릴 수 있다.
   const blockByBay = Object.create(null);   // ★ 5.32 포트 블록 — `${베이}|${d|h}` → { 로우: 블록 번호 }
   const podOrderByBay = Object.create(null);   // 키가 자료값(POD 코드)이라 프로토타입 없는 객체로 — constructor 같은 이름이 와도 안 깨지게
+  //  ★ 5.53 크기 블록(loadOrder 'size') — 포트 블록과 같되 로우의 주인을 «규격(20/40) + 도착항» 으로 본다. 검수사 2026-12-13 STMJ 2680W 22번 데크
+  //    «40피트를 해상쪽 세 로우 부터 4단까지 선적후에 20피트를 모두 순서대로 선적하고 마지막에 40피트를 선적하는 방식 이방식은 또 포트(목적지)마다 적용할수도 있습니다».
+  //    그래서 ① 칸 무리를 베이 번호가 아니라 장(bayGroupCenter — 21·22·23 한 무리)으로 나눈다. 짝 사전이 없으면 bayGroupCenter 기본(홀수는 제 번호)을 따른다.
+  //    ② 로우 주인은 TEU 로 센다(40피트 2 · 20피트 1 — 트윈 한 쌍과 40피트 한 대가 같은 칸). 다른 세 모드는 한 줄도 바뀌지 않는다(연막 smoke_sizeblock553 이 5.52-05 결과와 견준다).
+  const sizeMode = mode === 'loading' && loadOrder === 'size';
+  const blockMode = loadOrder === 'block' || sizeMode;
+  const slotKeyOf = (c) => `${sizeMode ? bayGroupCenter(c.bay, bayPairs || {}) : parseInt(c.bay, 10)}|${isDeckTier(c.tier) ? 'd' : 'h'}`;
+  const ownerOf = (c) => (sizeMode ? `${is20ft(c) ? '20' : is40ft(c) ? '40' : '?'}|${c.pod || ''}` : (c.pod || ''));
+  const teuOf = (c) => (sizeMode && !is20ft(c) ? 2 : 1);
   if (mode === 'loading') {
     const seen = new Set();
     const cell = Object.create(null);   // `${베이}|${d|h}` → { POD: { low: 가장 낮은 티어, cells: [[열, 티어], …] } }
     for (const c of [...(Array.isArray(planAll) ? planAll : []), ...containers]) {
       if (!c || c.bay == null || c.tier == null || seen.has(c.cn || c)) continue;   // planAll 과 containers 가 겹쳐도 한 번만 센다
       seen.add(c.cn || c);
-      const k = `${parseInt(c.bay, 10)}|${isDeckTier(c.tier) ? 'd' : 'h'}`;
-      const pod = c.pod || '';
+      const k = slotKeyOf(c);   // 5.53: 크기 블록은 장 단위 — 그 밖은 종전 그대로 베이 번호
+      const pod = ownerOf(c);   // 5.53: 크기 블록은 «규격|도착항» — 그 밖은 종전 그대로 도착항
       const t = parseInt(c.tier, 10), low = Number.isFinite(t) ? t : 9999;
       cell[k] ||= Object.create(null);
       const e = (cell[k][pod] ||= { low, cells: [] });
       if (low < e.low) e.low = low;
-      if (Number.isFinite(t)) e.cells.push([String(c.row), t]);
+      if (Number.isFinite(t)) e.cells.push([String(c.row), t, teuOf(c)]);
     }
     for (const k of Object.keys(cell)) {
       const pods = Object.keys(cell[k]);
@@ -132,9 +142,10 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
       pods.forEach((p, i) => { podOrderByBay[k][p] = i; });
       //  ★ 5.32 포트 블록 — 로우마다 가장 많은 도착항을 그 로우의 주인으로 보고, 로우 순서(지금 로우 방향)대로 늘어놓아 주인이 같은 이웃 로우를 한 블록으로 묶는다.
       //    예: 10·08·06 DLC | 04·02·01·03 WEI | 05·07·09 DLC → 블록 0·1·2. 블록 하나를 바닥부터 맨 위까지 다 싣고 다음 블록(검수사 2026-11-30 «블록별로 싣는경우는 야적상태에 따라 바뀝니다»).
-      if (loadOrder === 'block') {
+      //  ★ 5.53 크기 블록도 같은 길 — 주인 열쇠가 «규격|도착항» 이고 TEU 로 센다(위 ownerOf·teuOf). 포트 블록은 teuOf 가 1 이라 종전과 같다.
+      if (blockMode) {
         const rowPods = Object.create(null);
-        for (const p of pods) for (const [r] of cell[k][p].cells) { (rowPods[r] ||= Object.create(null))[p] = (rowPods[r][p] || 0) + 1; }
+        for (const p of pods) for (const [r, , w] of cell[k][p].cells) { (rowPods[r] ||= Object.create(null))[p] = (rowPods[r][p] || 0) + w; }
         const rows = Object.keys(rowPods).sort((x, y) => rowRank(x, { evenRowsSeaSide, landToSea }) - rowRank(y, { evenRowsSeaSide, landToSea }));
         const owner = (r) => { const m = rowPods[r]; return Object.keys(m).sort((x, y) => (m[y] - m[x]) || ((podOrderByBay[k][x] ?? 99) - (podOrderByBay[k][y] ?? 99)))[0]; };
         blockByBay[k] = Object.create(null);
@@ -145,8 +156,7 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
   }
   const podRank = (c) => {
     if (mode !== 'loading') return 0;
-    const k = `${parseInt(c.bay, 10)}|${isDeckTier(c.tier) ? 'd' : 'h'}`;
-    return podOrderByBay[k]?.[c.pod || ''] ?? 99;
+    return podOrderByBay[slotKeyOf(c)]?.[ownerOf(c)] ?? 99;   // 5.53: 크기 블록은 이 순위를 쓰지 않는다(블록 → 단 → 물리 순서) — 다른 모드는 종전 키 그대로
   };
 
   //  ★ 3.72-01 — 정렬을 «물리 총순서» 와 «도착항 묶음 후처리» 둘로 갈랐다.
@@ -173,7 +183,7 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
   const podGroup = (arr, keyOf) => {
     if (mode !== 'loading' || arr.length < 2) return arr;
     const slots = {};   // `${베이}|${d|h}` → 그 무리가 차지한 자리(배열 인덱스, 물리 순서)
-    arr.forEach((x, i) => { const c = keyOf(x); (slots[`${parseInt(c.bay, 10)}|${isDeckTier(c.tier) ? 'd' : 'h'}`] ||= []).push(i); });
+    arr.forEach((x, i) => { (slots[slotKeyOf(keyOf(x))] ||= []).push(i); });   // 5.53: 크기 블록은 장(21·22·23) 한 무리
     const out = arr.slice();
     for (const idxs of Object.values(slots)) {
       if (idxs.length < 2) continue;
@@ -181,9 +191,9 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
       //    남의 칸 위에 얹히는 일은 없다. 도착항 순위는 같은 단·같은 순번일 때만 가른다. 검수사 2026-11-29 NSFR 2623S 16번 데크 82단 — 현장 09→07→05→03, 앱은 하이퐁 묶음이라 09 다음 03.
       //    기본 'pod' 는 3.72-01 그대로(ATPR 2644W 28베이 «WEI 가 바닥인데 DLC 부터» — 바닥 도착항 묶음 먼저).
       const tierOf = (x) => { const t = parseInt(keyOf(x).tier, 10); return Number.isFinite(t) ? t : 9999; };
-      const blockOf = (x) => { const c = keyOf(x); return blockByBay[`${parseInt(c.bay, 10)}|${isDeckTier(c.tier) ? 'd' : 'h'}`]?.[String(c.row)] ?? 99; };
+      const blockOf = (x) => { const c = keyOf(x); return blockByBay[slotKeyOf(c)]?.[String(c.row)] ?? 99; };
       //  ★ 5.32 포트 블록 — 블록 → 아래 단 → 물리 순서. 같은 열(로우)은 한 블록 안이라 아래 칸이 늘 먼저다(허공 적재 없음, enforceBelowFirst 가 한 번 더 본다).
-      const ranked = loadOrder === 'block'
+      const ranked = blockMode   // 5.53: 크기 블록도 블록 → 아래 단 → 물리 순서
         ? idxs.map((i, n) => [arr[i], n]).sort((p, q) => (blockOf(p[0]) - blockOf(q[0])) || (tierOf(p[0]) - tierOf(q[0])) || (p[1] - q[1]))
         : loadOrder === 'row'
         ? idxs.map((i, n) => [arr[i], n]).sort((p, q) => (tierOf(p[0]) - tierOf(q[0])) || (p[1] - q[1]) || (podRank(keyOf(p[0])) - podRank(keyOf(q[0]))))
@@ -318,8 +328,19 @@ export function buildGuidedQueue({ containers, mode, evenRowsSeaSide, findTwin =
   //   남기는 것: 20싱글 우선. 단 **아래 단이 아직 안 실린 싱글은 못 당긴다**(허공 적재 금지).
   //     종전엔 이 검사가 홀드에만 있어(`singles` 수집 조건이 `!isDeckTier`) 데크 20싱글이
   //     아래 단 트윈보다 먼저 갔다 — DJCF 0149N `7-07-84` 싱글이 `7-07-82` 트윈보다 앞선 실증.
+  //  ★ 5.53 크기 블록 — 20싱글 당기기는 제 블록 안에서만. 블록을 넘어 당기면 «해상 40피트 블록을 다 싣고 20피트» 가 깨진다(실자료 STMJ 22번 데크에서 23-00-82 를 빼 본 연막 ⑦).
+  //    블록은 로우 단위라 같은 열의 아래 칸은 같은 블록이고, enforceBelowFirst 뒤라 늘 앞자리에 있다 — 앞 토막에 있는 아래 칸은 이미 실린 것이고 같은 토막 안은 blockedByBelow 가 본다(허공 적재 없음).
+  const blockRunKey = (card) => { const k = slotKeyOf(card.main); return `${k}|${blockByBay[k]?.[String(card.main.row)] ?? 99}`; };
+  const pullSinglesByBlock = (arr) => {
+    const out = []; let run = [];
+    const flush = () => { if (run.length) out.push(...pullStreamForward(run, '20SINGLE', 'below')); run = []; };
+    arr.forEach((card, i) => { if (i && blockRunKey(card) !== blockRunKey(arr[i - 1])) flush(); run.push(card); });
+    flush();
+    return out;
+  };
   const buildStageOrder = (cards) => {
     const ordered = orderBy(cards, (card) => card.main);   // 층 → 로우(같은 베이는 도착항 묶음이 앞선다)
+    if (sizeMode) return pullSinglesByBlock(enforceBelowFirst(ordered));   // 5.53
     return pullStreamForward(enforceBelowFirst(ordered), '20SINGLE', 'below');   // 3.72-01: POD 묶음이 같은 열 종속을 깨지 않게 → 20싱글을 종속 지키며 앞으로   // 3.72-01: POD 묶음이 같은 열 종속을 깨지 않게 → 20싱글을 종속 지키며 앞으로
   };
   const holdOrdered = buildStageOrder(flow.filter(card => !isDeckTier(card.main.tier)));

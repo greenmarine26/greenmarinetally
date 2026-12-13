@@ -11,7 +11,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 try {
   const TMP = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm/hometmp') ? '/dev/shm/hometmp' : os.tmpdir(), 'lo531_'));
   const ent = path.join(TMP, 'e.mjs'), out = path.join(TMP, 'b.cjs');
-  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf } from "${ROOT}/src/utils.js"; export { workOrderOf, LOAD_ORDER_LABEL, workOrderRecord, nextWorkOrder, modeOrderOf } from "${ROOT}/src/workOrder.js";`);
+  fs.writeFileSync(ent, `export { buildGuidedQueue } from "${ROOT}/src/guidedQueue.js"; export { findTwinCandidate } from "${ROOT}/src/twin.js"; export { guideTwinOf } from "${ROOT}/src/utils.js"; export { workOrderOf, LOAD_ORDER_LABEL, LOAD_ORDER_KEYS, workOrderRecord, nextWorkOrder, modeOrderOf } from "${ROOT}/src/workOrder.js";`);
   const stub = './tools/stub_fbdb_mem.js';
   execSync(`npx esbuild "${ent}" --bundle --platform=node --format=cjs --outfile="${out}" --loader:.js=jsx --jsx=automatic --alias:firebase/app=${stub} --alias:firebase/database=${stub} --alias:firebase/storage=${stub} --log-level=error`, { cwd: ROOT, stdio: 'pipe' });
   const U = require(out);
@@ -38,7 +38,7 @@ try {
   const nx = U.nextWorkOrder(wo0, 'discharge', { rowFrom: 'sea', prefs: ['RF'] });
   ok('② 양하 순서를 바꿔도(pickRow·pickPref) 선적 순서를 지우지 않는다', nx.loadOrder === 'row' && nx.rowFrom === 'sea' && nx.loadRowFrom === 'sea' && /saveWorkOrder\(nextWorkOrder\(b, mode, \{ rowFrom: r \}\)\)/.test(gw) && /saveWorkOrder\(nextWorkOrder\(b, mode, \{ prefs: togglePref\(modeOrderOf\(b, mode\)\.prefs, k\) \}\)\)/.test(gw) && /const b = woBase\(\)/.test(gw));
   ok('② 화면 큐·미르가 같은 loadOrder 를 쓴다(한 벌)', /loadOrder: mode === 'loading' \? mo\.loadOrder : 'pod', \/\/ 5\.31/.test(gw) && /loadOrder: mo\.loadOrder,\s+\/\/ 5\.31/.test(mir) && /bayFirst, mo\.loadOrder\]\);/.test(gw) && U.modeOrderOf(wo0, 'loading').loadOrder === 'row');
-  ok('② 5.32 단추 자리 — 위 설정 줄(data-gw-order-btn) · 작업 화면 한 줄(data-gw-order-row) · 베이모드 한 줄(data-gw-mini-order) 은 양하·선적 같은 것 · 선적 묶음은 순서 창 안(data-gw-loadorder-row · 세 가지)', /data-gw-order-btn=\{mode\}/.test(gw) && /data-gw-order-row=\{mode\}/.test(gw) && /data-gw-mini-order=\{mode\}/.test(gw) && /data-gw-loadorder-row="1"/.test(gw) && /\['pod', 'row', 'block'\]\.map/.test(gw) && !/data-gw-mini-loadorder/.test(gw) && !/mode === 'discharge' && !hideOrder/.test(gw));
+  ok('② 5.32 단추 자리 — 위 설정 줄(data-gw-order-btn) · 작업 화면 한 줄(data-gw-order-row) · 베이모드 한 줄(data-gw-mini-order) 은 양하·선적 같은 것 · 선적 묶음은 순서 창 안(data-gw-loadorder-row · 5.53 네 가지 LOAD_ORDER_KEYS)', /data-gw-order-btn=\{mode\}/.test(gw) && /data-gw-order-row=\{mode\}/.test(gw) && /data-gw-mini-order=\{mode\}/.test(gw) && /data-gw-loadorder-row="1"/.test(gw) && /LOAD_ORDER_KEYS\.map/.test(gw) && JSON.stringify(U.LOAD_ORDER_KEYS) === '["pod","row","block","size"]' && !/data-gw-mini-loadorder/.test(gw) && !/mode === 'discharge' && !hideOrder/.test(gw));
 } catch (e) { bad += 1; console.log('  ✘ 실행 오류 — ' + (e && e.stack || e)); }
 console.log(`5.31 선적 순서 연막검사 ${n - bad}/${n}`);
 process.exit(bad ? 1 : 0);

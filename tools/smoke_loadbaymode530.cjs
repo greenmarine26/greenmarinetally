@@ -109,7 +109,7 @@ const ok = (name, cond, detail = '') => { n += 1; if (cond) console.log(`  ✔ $
     ok('② 5.32 선적 베이모드 한 줄 = 양하와 같은 [육상부터][해상부터][🔊][속도][⚙] (5.35 소리·속도 단추)', !!mini && mini.querySelectorAll('button').length === 5 && !!mini.querySelector('[data-gw-rate="mini"]') && !!mini.querySelector('[data-gw-voice="mini"]') && /육상부터/.test(txt(mini)) && /해상부터/.test(txt(mini)) && !!mini.querySelector('[data-gw-mini-gear]'));
     await click(mini && mini.querySelector('[data-gw-mini-gear]'), 400);
     const rowB = d.querySelector('[data-gw-loadorder-pick="row"]');
-    ok('② 5.32 ⚙ 로 연 선적 순서 창에 묶음 셋(도착항 묶음 · 로우 순서 · 포트 블록)', !!d.querySelector('[data-gw-order-sheet="loading"]') && d.querySelectorAll('[data-gw-loadorder-pick]').length === 3 && !!d.querySelector('[data-gw-loadorder-pick="block"]'));
+    ok('② 5.32 ⚙ 로 연 선적 순서 창에 묶음 넷(도착항 묶음 · 로우 순서 · 포트 블록 · 5.53 크기 블록)', !!d.querySelector('[data-gw-order-sheet="loading"]') && d.querySelectorAll('[data-gw-loadorder-pick]').length === 4 && !!d.querySelector('[data-gw-loadorder-pick="block"]') && !!d.querySelector('[data-gw-loadorder-pick="size"]'));
     await click(rowB, 600);
     const wo = (((W.__memdb.voyages[vk] || {}).info || {}).workOrder || {});
     ok(`② 5.31 [로우 순서]를 누르면 3호기 칸에 loadOrder row — ${JSON.stringify(wo)}`, !!wo['3호기'] && wo['3호기'].loadOrder === 'row');

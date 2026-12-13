@@ -16,7 +16,7 @@ import { NUM_INPUT_PROPS } from '../inputUtils.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';   // TallyOne 1.53: 경고는 앱 안에서 띄운다.
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인
 import { fbHoldContainers, fbReleaseHold, fbCompleteContainer, fbCompleteContainersAtomic, fbUpdateVoyageInfo, fbUpdateRecordSeal, fbSetXraySeal, fbReassignContainerPosition, fbSetActualPosition, fbPeekCompleted, fbAddWorkReport, fbSetInspectorActivity, fbPickIso, fbSetWorkOrder } from '../firebase.js';   // ★ 3.47: 규격 3자 확정
-import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LABEL, ALL_EQUIP_KEY, LOAD_ORDER_LABEL, modeOrderOf, nextWorkOrder, isDefaultWorkOrder, DEFAULT_ROW_FROM } from '../workOrder.js';   // 4.09: 양하 순서 조건 한 벌(호기별 기억)
+import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LABEL, ALL_EQUIP_KEY, LOAD_ORDER_LABEL, LOAD_ORDER_KEYS, modeOrderOf, nextWorkOrder, isDefaultWorkOrder, DEFAULT_ROW_FROM } from '../workOrder.js';   // 4.09: 양하 순서 조건 한 벌(호기별 기억)
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
@@ -658,7 +658,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       orderPrefs,                                           // 4.09: 양하 부류 조건(리퍼부터·20부터…) — 호기별로 기억한 것 · 5.32: 선적도(선적 칸)
       bayFirst,                                             // 3.77: 양하·선적 «베이 먼저»
       planAll: modeAll,                                     // 3.72-01: 선적 도착항 순위는 완료한 컨을 포함한 전체 계획으로 잰다(진행 중 순위가 안 뒤집히게)
-      loadOrder: mode === 'loading' ? mo.loadOrder : 'pod', // 5.31: 선적 순서(도착항 묶음·로우 순서) — 호기별 · 5.32: 포트 블록
+      loadOrder: mode === 'loading' ? mo.loadOrder : 'pod', // 5.31: 선적 순서(도착항 묶음·로우 순서) — 호기별 · 5.32: 포트 블록 · 5.53: 크기 블록
+      bayPairs,                                             // 5.53 크기 블록 — 20·40 베이를 한 장으로(큐 대상 장 묶음 groupCenterOf 와 같은 짝 사전)
     });
   }, [remaining, modeAll, selectedGroup, selectedTier, mode, berthSide, bayPairs, shipImo, shipName, streamPref, heldSet, holdDue, resumeCns, rowFrom, orderKey, bayFirst, mo.loadOrder]);
 
@@ -1702,7 +1703,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       askPick({
         title: `순서가 ${AUTO_MANUAL_THRESHOLD}번 연속 달랐습니다`,
         //  ★ 5.32 — 선적도 같은 [순서 바꾸기 ⚙](종전 선적은 [수동으로]). 수동은 맨 아래 단추 그대로.
-        message: `기사 작업 순서가 앱 순서(${workOrderText(wo, mode)})와 다릅니다.\n[순서 바꾸기]에서 ${mode === 'loading' ? '육상부터·로우 순서·포트 블록·20부터' : '해상부터·리퍼부터'} 같은 조건을 고르면 가이드가 그 순서로 내밉니다.\n먼저 올 컨이 «다음 예정» 줄에 있으면 그 줄을 눌러도 됩니다.\n수동으로 가려면 맨 아래 [수동 모드로 전환].`,
+        message: `기사 작업 순서가 앱 순서(${workOrderText(wo, mode)})와 다릅니다.\n[순서 바꾸기]에서 ${mode === 'loading' ? '육상부터·로우 순서·포트 블록·크기 블록·20부터' : '해상부터·리퍼부터'} 같은 조건을 고르면 가이드가 그 순서로 내밉니다.\n먼저 올 컨이 «다음 예정» 줄에 있으면 그 줄을 눌러도 됩니다.\n수동으로 가려면 맨 아래 [수동 모드로 전환].`,
         confirmLabel: '자동 그대로',
         cancelLabel: '순서 바꾸기 ⚙',
       }).then((pick) => {
@@ -1965,12 +1966,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         <div>
           <div className="text-2xs font-bold text-dim-200 mb-1">묶음 — 야적 상태에 맞춥니다</div>
           <div className="flex gap-1.5" data-gw-loadorder-row="1">
-            {['pod', 'row', 'block'].map((k) => (
+            {LOAD_ORDER_KEYS.map((k) => (
               <button key={k} onClick={() => pickLoadOrder(k)} data-gw-loadorder-pick={k}
                 className={`flex-1 py-2 rounded-pill border text-xs font-bold ${mo.loadOrder === k ? 'bg-teal-700 border-teal-500 text-white' : 'bg-ink-800 border-line text-dim-200 hover:bg-ink-750'}`}>{LOAD_ORDER_LABEL[k]}</button>
             ))}
           </div>
-          <div className="text-3xs text-dim-400 leading-snug mt-1">도착항 묶음 = 한 베이에서 도착항별로(바닥 칸 도착항부터) · 로우 순서 = 단마다 로우대로 · 포트 블록 = 같은 도착항 로우 묶음을 바닥부터 맨 위까지 다 싣고 로우 방향으로 다음 묶음.</div>
+          <div className="text-3xs text-dim-400 leading-snug mt-1">도착항 묶음 = 한 베이에서 도착항별로(바닥 칸 도착항부터) · 로우 순서 = 단마다 로우대로 · 포트 블록 = 같은 도착항 로우 묶음을 바닥부터 맨 위까지 다 싣고 로우 방향으로 다음 묶음 · 크기 블록 = 포트 블록과 같되 20·40 이 갈리는 로우에서도 묶음을 나눕니다(예 해상 40 → 20 → 육상 40).</div>
         </div>
       )}
       <div>
@@ -2496,7 +2497,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   </>);
   //  ★ 5.03 건9 — 베이모드(bayMini)도 «육상부터/해상부터» 를 바로 고른다. 한 줄 칩 둘 + ⚙(부류 조건은 orderSheet 재사용). 선택값은 pickRow → 호기별 workOrder → buildGuidedQueue 의 rowFrom 으로 큐 정렬에 반영된다.
   //  ★ 5.32 — 선적도 같은 [육상부터][해상부터][⚙](종전 선적은 [도착항 묶음][로우 순서]). 선적 묶음을 바꿨으면 ⚙ 앞에 짧게 보인다.
-  const LO_SHORT = { pod: '', row: '로우', block: '블록' };
+  const LO_SHORT = { pod: '', row: '로우', block: '블록', size: '크기' };   // 5.53: 크기 블록
   const miniOrderEl = (<>
       <div className="flex items-center gap-1" data-gw-mini-order={mode}>
         {[['land', '육상부터'], ['sea', '해상부터']].map(([k, l]) => (
