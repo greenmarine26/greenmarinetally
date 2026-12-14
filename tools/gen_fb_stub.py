@@ -50,6 +50,7 @@ special = {
     'fbGetConeAllow': "export const fbGetConeAllow = async () => ((typeof window !== 'undefined' && window.__coneAllow) || {});   // 5.42: 콘앱 사용 기기 수 — 빈 목록",
     'fbSubscribeStaffOff': "export const fbSubscribeStaffOff = (cb) => { if (typeof window !== 'undefined' && window.__staffOff && typeof cb === 'function') cb(window.__staffOff); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
     'fbSubscribeDevAccess': "export const fbSubscribeDevAccess = (cb) => { if (typeof window !== 'undefined' && window.__devAccess && typeof cb === 'function') cb(window.__devAccess); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
+    'fbSubscribeExecView': "export const fbSubscribeExecView = (cb) => { if (typeof window !== 'undefined' && window.__execView && typeof cb === 'function') cb(window.__execView); return () => {}; };   // 5.54: 끊는 함수를 돌려준다(감사 지적)",
     'fbSubscribeMatrixEditors': "export const fbSubscribeMatrixEditors = (cb) => { if (typeof window !== 'undefined' && window.__matrixEditors && typeof cb === 'function') cb(window.__matrixEditors); return () => {}; };   // 5.42: 끊는 함수를 돌려준다",
     'resolveSeqMode': body('resolveSeqMode') + "\nexport { resolveSeqMode };",
     'tallyVoyagesByShip': body('tallyVoyagesByShip') + "\nexport { tallyVoyagesByShip };",

@@ -90,7 +90,7 @@ const OWNER = '김성일';
   const seed = (top, v) => { DB.setAt(top, v); DB.markLoaded(top); };
   for (const k of ['staffOff', 'staffList', 'cone_allow', 'dev_access', 'matrix_editors', 'access_log']) seed(k, JSON.parse(JSON.stringify(FIX[k])));
   seed('admin_guard', { admins: { [OWNER]: { pwHash: 'x', salt: 'y', grantedBy: '(초기)' } } });   // 관리자 보호 값은 고정본에 없다(비밀번호 칸) — 소유자 한 명만 둔 꼴로 넣는다
-  for (const k of ['use_req', 'inspectors', 'deletedStaff', 'mir_model_log', 'ai_call_log', 'mir_websearch', 'mir_config', 'ai_console']) DB.markLoaded(k);   // 고정본에 없는 자리 — 빈 것으로 둔다(AI 비용 패널이 읽는 자리 포함)
+  for (const k of ['use_req', 'exec_view', 'inspectors', 'deletedStaff', 'mir_model_log', 'ai_call_log', 'mir_websearch', 'mir_config', 'ai_console']) DB.markLoaded(k);   // 고정본에 없는 자리 — 빈 것으로 둔다(AI 비용 패널이 읽는 자리 포함)
   A.staff.setServerRoles(FIX.staffList);   // App 의 명단 구독이 하는 일
   const getAt = (p) => { const v = DB.getAt(p); return v === undefined ? null : JSON.parse(JSON.stringify(v)); };
   const writes = () => DB.state.log.filter((l) => l.op !== 'get');
@@ -194,7 +194,7 @@ const OWNER = '김성일';
   confirms.length = 0;
   click($('[data-gate-chip="최관식"]')); await until(() => $('[data-gate-sheet="최관식"]'));
   const sheet = () => $('[data-gate-sheet]');
-  ok(sheet() && $('[data-gate-toggle]', sheet()).textContent === '막기' && $$('[data-gate-perm]', sheet()).map((x) => x.getAttribute('data-gate-perm')).join() === '관리자,개발용,매트릭스,테스터' && $('[data-gate-retire]', sheet()).textContent === '퇴사 처리' && $('[data-gate-kick]', sheet()).textContent === '접속 기록 지우기', '판 — 큰 [막기] · 권한 스위치 넷(관리자·개발용·매트릭스·테스터) · 퇴사 처리 · 접속 기록 지우기');
+  ok(sheet() && $('[data-gate-toggle]', sheet()).textContent === '막기' && $$('[data-gate-perm]', sheet()).map((x) => x.getAttribute('data-gate-perm')).join() === '관리자,개발용,매트릭스,임원진,테스터' && $('[data-gate-retire]', sheet()).textContent === '퇴사 처리' && $('[data-gate-kick]', sheet()).textContent === '접속 기록 지우기', '판 — 큰 [막기] · 권한 스위치 다섯(관리자·개발용·매트릭스·임원진·테스터 — 5.54 임원진) · 퇴사 처리 · 접속 기록 지우기');
   //  5.44: 최관식은 위에서 요청서로 승인받았다 — [막기]를 누르면 확인창 대신 그때의 요청서 판이 뜬다
   click($('[data-gate-toggle]', sheet())); await until(() => $('[data-owner-sheet="cutask:tally:최관식"]'));
   const cutSheet = () => $('[data-owner-sheet="cutask:tally:최관식"]');

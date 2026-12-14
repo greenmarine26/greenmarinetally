@@ -7,14 +7,14 @@ import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, i
 import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
   fbSubscribeConnection, fbSetInspectorActivity, fbLogoutInspector, fbSubscribePortMis, fbSubscribePilotForecast,
-  fbSubscribeStaffList, fbSubscribeDeletedStaff, fbSubscribeDevAccess, fbSubscribeStaffOff, fbSubscribeUseReqs, fbSubscribeShipBayDict, fbSubscribeHeartbeat, fbSubscribeYardStatus,
+  fbSubscribeStaffList, fbSubscribeDeletedStaff, fbSubscribeDevAccess, fbSubscribeExecView, fbSubscribeStaffOff, fbSubscribeUseReqs, fbSubscribeShipBayDict, fbSubscribeHeartbeat, fbSubscribeYardStatus,
   fbSubscribeMatrixEditors, fbGetAdminGuard, fbReconnect, fbGetConeAllow
 , fbSubscribeLaneRoutes, fbSubscribeMirLexicon, fbWriteMirLexicon, fbLogMirMiss } from './firebase.js';   // 3.0: 미르 자체 학습 사전·결산 기록
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isAdminName, isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
-import { isChief, setServerRoles, setDevAccess, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
+import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
 import { setActivityUser, logActivity, logView, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
@@ -192,6 +192,8 @@ export default function App() {
     // 1.41: 개발용 접근 명단 — 모듈 캐시(setDevAccess)에 밀어 넣고 state 도 갱신한다.
     //   K5 와 같은 이유로 **캐시 먼저**. 순서가 바뀌면 첫 렌더가 옛 명단으로 판정한다.
     const unsubDev = fbSubscribeDevAccess((m) => { setDevAccess(m); setDevAccessMap(m || {}); });
+    //  5.54: 임원진 자격 명단 — 개발용과 같이 캐시 먼저(setExecView), 그다음 state(렌더 갱신은 devAccessMap 의존을 같이 탄다).
+    const unsubExec = fbSubscribeExecView((m) => { setExecView(m); setDevAccessMap((o) => ({ ...(o || {}), __exec: m || {} })); });
     //  3.76: 접근 온오프 — 캐시 먼저(setStaffOff), 그다음 state. 소유자는 어떤 값이 와도 막지 않는다(잠금 방지).
     const unsubOff = fbSubscribeStaffOff((m) => {
       const clean = {};
@@ -275,7 +277,7 @@ export default function App() {
       //   ⚠ 되살리지 마라. 로컬 사본에는 옛 허상·자동 생성본이 섞여 있고, 그것을 걸러낼 방법이
       //     기계에는 없다. 무엇이 정본인지는 검수사만 안다.
     });
-    return () => { u2(); u3(); u3s(); u4(); u4b(); u5(); u6(); u6y(); u7(); u8(); window.removeEventListener('gm-mir-miss', _onMiss); unsub2(); unsub3(); unsubDev(); unsubOff(); };
+    return () => { u2(); u3(); u3s(); u4(); u4b(); u5(); u6(); u6y(); u7(); u8(); window.removeEventListener('gm-mir-miss', _onMiss); unsub2(); unsub3(); unsubDev(); unsubExec(); unsubOff(); };
   }, []);
 
   //  ★ 4.08 — 이 사람이 서버에서 받을 범위(workChoice.voyagesScopeOf): 자유 열람(수석·부수석·테스터·소유자·개발 열람)은 뿌리 전체, 일반 검수원은 고른 선박 본문 하나, 선택 전에는 항차마다 info 만.
@@ -317,7 +319,7 @@ export default function App() {
   }, [liveVoy]);
 
   //  5.46 미르 → 솜이 — 자유 열람 이름(isFreeRoamer)으로 로그인해 전체 항차를 받는 기기만(로그인 화면 제외) 10분마다 조용히 세관 자료 부탁(somiAsk.js · 판정 utils.somiNeedOf). 화면에는 아무것도 없다.
-  const somiOn = !!inspector && isFreeRoamer(inspector) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;
+  const somiOn = !!inspector && isFreeRoamer(inspector) && !isExecOnly(inspector) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;
   const somiVoyRef = useRef(null);
   useEffect(() => { somiVoyRef.current = somiOn ? voyagesAll : null; }, [somiOn, voyagesAll]);
   useEffect(() => {

@@ -79,6 +79,7 @@ function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock 
   const isDev = !!act.devAccess[n];
   const isMx = act.matrixEditors.includes(n);
   const isTst = isTester(n);
+  const isExe = !!(act.execView && act.execView[n]);   // 5.54 임원진 자격
   const line = p.owner ? C.Y : blocked ? C.R : C.G;
   const online = !!act.inspectorMap[n];
   return (
@@ -104,6 +105,7 @@ function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock 
             <PermRow label="관리자" on={isAdm} fixed={p.owner} note={p.owner ? '소유자 고정' : ''} onFlip={() => (isAdm ? act.handleRevokeAdmin(n) : act.handleGrantAdmin(n))} />
             <PermRow label="개발용" on={isDev} fixed={p.owner} busy={act.devBusy === n} onFlip={() => act.handleToggleDev(n, !isDev)} />
             <PermRow label="매트릭스" on={isMx} busy={act.mxBusy === n} onFlip={() => act.handleToggleMatrix(n, !isMx)} />
+            <PermRow label="임원진" on={isExe} fixed={p.owner} note={p.owner ? '' : '조회·출력만 · 관리 화면 없음'} busy={act.execBusy === n} onFlip={() => act.handleToggleExec(n, !isExe)} />
             <PermRow label="테스터" on={isTst} fixed={p.owner || (!isTst && isChief(n))} note={!p.owner && !isTst && isChief(n) ? '수석 권한이 이미 있음' : ''} busy={act.testerBusy === n} onFlip={() => act.handleToggleTester(n)} />
             <div className="flex" style={{ gap: 8, paddingTop: 8, borderTop: `1px solid ${C.SEP}` }}>
               <button type="button" onClick={() => act.handleDeleteStaff(n)} data-gate-retire="1"

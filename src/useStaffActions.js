@@ -6,7 +6,7 @@
 //          (handleAddStaff·handleChangePw·handleMakeRecovery·handleRemoveDevice·downloadBackup). 검수사 2026-12-07 «인원 관리 창은 관리앱에서 걷어 내고 기능을 타일로 나눈다».
 import React, { useState } from 'react';
 import { getStaffRole, isTester, splitRole, STAFF_NAMES } from './staffList.js';
-import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
+import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeExecView, fbSetExecView, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
 import { getAdminNames, isAdminName, ADMIN_NAME, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
 import { kstIsoOf } from './meToday.js';   // 4.88: 파일 이름 시각은 KST 한 벌
 
@@ -36,6 +36,9 @@ const SAY = {
     devOn: (name) => `개발용 접근 부여: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
     devOff: (name) => `개발용 접근 회수: ${name}`,
     devNotAdmin: '관리자만 개발용 접근을 주고 뺄 수 있습니다.',
+    execOn: (name) => `임원진 자격 부여: ${name}\n\n수석과 같은 범위를 볼 수 있고 출력할 수 있습니다.\n· 작업(완료·보고·호기)은 할 수 없습니다 — 늘 «조회만»으로 들어옵니다.\n· 인원 관리·관리앱·베이매트릭스 같은 관리 화면은 보이지 않습니다.\n· 직급과 비밀번호는 바뀌지 않습니다.`,
+    execOff: (name) => `임원진 자격 회수: ${name}`,
+    execNotAdmin: '관리자만 임원진 자격을 주고 뺄 수 있습니다.',
     mxOn: (name) => `매트릭스 편집 권한 부여: ${name}\n\n베이 매트릭스(베이사전)를 만들고 고칠 수 있게 됩니다.\n· 매트릭스는 배 구조의 정본입니다 — 잘못 고치면 전 화면이 틀어집니다.`,
     mxOff: (name) => `매트릭스 편집 권한 회수: ${name}`,
     mxLast: '마지막 권한자는 회수할 수 없습니다(잠금 방지).',
@@ -62,6 +65,9 @@ const SAY = {
     devOn: (name) => `개발용 권한을 줍니다: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
     devOff: (name) => `개발용 권한을 거둡니다: ${name}`,
     devNotAdmin: '관리자만 개발용 권한을 주고 거둘 수 있습니다.',
+    execOn: (name) => `임원진 자격을 줍니다: ${name}\n\n수석과 같은 범위를 볼 수 있고 출력할 수 있습니다.\n· 작업(완료·보고·호기)은 할 수 없습니다 — 늘 «조회만»으로 들어옵니다.\n· 인원 관리·관리앱·베이매트릭스 같은 관리 화면은 보이지 않습니다.\n· 직급과 비밀번호는 바뀌지 않습니다.`,
+    execOff: (name) => `임원진 자격을 거둡니다: ${name}`,
+    execNotAdmin: '관리자만 임원진 자격을 주고 거둘 수 있습니다.',
     mxOn: (name) => `매트릭스 편집 권한을 줍니다: ${name}\n\n베이 매트릭스(베이사전)를 만들고 고칠 수 있게 됩니다.\n· 매트릭스는 배 구조의 정본입니다 — 잘못 고치면 전 화면이 틀어집니다.`,
     mxOff: (name) => `매트릭스 편집 권한을 거둡니다: ${name}`,
     mxLast: '마지막 권한자의 권한은 거둘 수 없습니다(잠금 방지).',
@@ -116,6 +122,20 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
         ? T.devNotAdmin
         : SAVE_FAIL);
     }
+  };
+
+  // ── TallyOne 5.54: 임원진 자격 (검수사 2026-12-14 «실장이상 임원진에게 조회 또는 출력만») ──
+  //   보는 것은 수석과 같고(canOpenChief) 쓰는 것은 없다(isViewOnlyNow). 관리 화면은 isExecOnly 로 숨긴다.
+  const [execView, setExecViewState] = useState({});
+  React.useEffect(() => fbSubscribeExecView(setExecViewState), []);
+  const [execBusy, setExecBusy] = useState('');
+  const handleToggleExec = async (name, on) => {
+    if (on && !window.confirm(T.execOn(name))) return;
+    if (!on && !window.confirm(T.execOff(name))) return;
+    setExecBusy(name);
+    const r = await fbSetExecView(current, name, on);
+    setExecBusy('');
+    if (!r.ok) tell(r.reason === 'not_admin' ? T.execNotAdmin : r.reason === 'is_admin' ? `${name} 님은 관리자입니다 — 관리자 권한을 먼저 거둔 뒤 임원진을 켜 주세요.` : r.reason === 'owner' ? '소유자는 임원진으로 바꿀 수 없습니다.' : SAVE_FAIL);
   };
 
   // ── TallyOne 1.80: 매트릭스 편집 권한 (검수사 확정 2026-08-17) ──────────────
@@ -395,6 +415,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
   return {
     guardInfo, setGuardInfo, adminNames, inspectorMap,
     devAccess, devBusy, handleToggleDev,
+    execView, execBusy, handleToggleExec,
     matrixEditors, mxBusy, handleToggleMatrix,
     testerBusy, handleToggleTester,
     staffOff, offBusy, handleToggleOff,

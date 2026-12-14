@@ -32,7 +32,7 @@ import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyO
 import { collectActualLoading, buildActualBaplie, buildActualAsc, buildEditExcel, parseEditExcel, detectEdiVer } from '../loadingEdiExport.js';   // 1.88: 받은 판대로 생성
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { holdKeyShiftOf, holderShiftOf, nowShift } from '../workShift.js';   // 4.79: 같은 호기 주간·야간 각 1인
-import { isChief, canOpenChief, isVisibleStaff } from '../staffList.js';   // 1.41: 화면 접근은 canOpenChief, 기능 권한은 isChief 그대로
+import { isChief, canOpenChief, isVisibleStaff, isExecOnly } from '../staffList.js';   // 1.41: 화면 접근은 canOpenChief, 기능 권한은 isChief 그대로
 import { computeTallyData, emptySealSpecTally } from '../tallyReport.js';   // V9.19-01: 마감 텔리(수석 전용 이동)
 import { generateEmptySealReport } from '../components/EmptySealReport.jsx';
 import EmptyFindPanel, { maerskEmptyCards } from '../components/EmptyFindPanel.jsx';   // 3.73: 머스크 엠티 찾기
@@ -133,6 +133,8 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
   //   ⚠ chief 는 그대로 둔다 — 마감 텔리 생성·아카이브 복원·정리·최종 저장은 여전히 수석만.
   //   종전 이 자리의 가드는 isChief 뿐이라 **소유자조차 직책이 수석이 아니면 막혔다**(App 게이트와 불일치).
   const canOpen = canOpenChief(inspector, owner);
+  //  5.54 임원진 — 보는 것은 다 보되 «기능을 관리하는 화면»은 숨긴다(검수사 2026-12-14). 수석·소유자는 해당 없음(isExecOnly 가 거짓).
+  const execOnly = isExecOnly(inspector);
   const pfMap = pilotForecast || _EMPTY_OBJ;   // TallyOne 1.0: null 방어
   // TallyOne 1.6-01: 마감 텔리 대기 목록 — **작은 색인 노드 하나만** 읽는다.
   //   1.6에서 fbListArchive()(키 1건당 get 7회 × 보관소 160건 = 1,120요청)를 대시보드 열 때마다
@@ -767,7 +769,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     { id: 'people', ico: '👷', name: '사람·알림', sub: '검수원 활동 · 공지 · 오답 · 통합 검색',
       badge: `${inspectorStats.length}명` },
     { id: 'edit', ico: '🖐', name: '편집 (주의)', sub: '베이상세 · 컨펌용 플랜', badge: '수석 전용', danger: true },
-  ];
+  ].filter((g) => !(execOnly && g.id === 'edit'));   // 5.54 임원진에게는 편집 묶음이 없다
   const curGroup = (() => {
     const ok = (g) => groups.some((x) => x.id === g);
     if (wideUI) return ok(mgGroup) ? mgGroup : 'data';   // 컴은 늘 하나가 펴져 있다(오른쪽 칸)
@@ -850,11 +852,11 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
       </div>
       </Fold>
       {/* TallyOne 1.60 (검수사 지시 2026-08-13): 베이매트릭스를 업로드 화면에서 **분리**해 여기로 — «업로드를 누르면 일반 검수사도 보이기 때문에 건드릴수 있습니다» */}
-      <DoorBtn id="baymatrix" title="🧱 베이매트릭스" sub="항차 없이 선박 조회·수정 · 조회가 안 되는 선박은 새로 만들기" onClick={() => setShowBayMatrix(true)} />
+      {!execOnly && <DoorBtn id="baymatrix" title="🧱 베이매트릭스" sub="항차 없이 선박 조회·수정 · 조회가 안 되는 선박은 새로 만들기" onClick={() => setShowBayMatrix(true)} />}
       {/* V9.42: 홈 상단 3카드를 없애면서 옮겨 온 PORT-MIS 캡처 */}
-      <DoorBtn id="portmis" title="📸 PORT-MIS 캡처" sub="입출항·부두 자료 올리기" onClick={() => setShowPortMis(true)} />
+      {!execOnly && <DoorBtn id="portmis" title="📸 PORT-MIS 캡처" sub="입출항·부두 자료 올리기" onClick={() => setShowPortMis(true)} />}
       {/* 3.54: 홈 화면의 부두 위치 카드에서 옮겨 왔다(검수사 2026-09-21 «기능은 유지하고 화면은 삭제») */}
-      <DoorBtn id="pier" title="📍 부두 좌표 등록" sub="지금 GPS 를 PCTC·PNCT 좌표로 — 홈 «📍 자동» 부두 판정에 쓰임" onClick={() => setShowPier(true)} />
+      {!execOnly && <DoorBtn id="pier" title="📍 부두 좌표 등록" sub="지금 GPS 를 PCTC·PNCT 좌표로 — 홈 «📍 자동» 부두 판정에 쓰임" onClick={() => setShowPier(true)} />}
       {/* 3.73: 머스크 엠티 찾기 — 엠티 리스트가 없으면 검수 리스트를 못 만든다(검수사 2026-10-03). 정본(머스크 EMPTY LOAD LIST)이 오면 정본 우선. */}
       <Fold id="emptyfind" title={`🔎 머스크 엠티 찾기 (${maerskEmptyCards(voyages, bayDictAll).length})`} open={!!openSecs.emptyfind} onToggle={() => toggleSec('emptyfind')}>
         <EmptyFindPanel voyages={voyages} dictAll={bayDictAll} inspector={inspector} canMake={chief} />
@@ -934,10 +936,13 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
       </div>
       </Fold>
       {/* V8.27: 검수원 공지 (흐르는 띠) */}
+      {!execOnly && (
       <Fold id="notice" title="📢 검수원 공지 작성" open={!!openSecs.notice} onToggle={() => toggleSec('notice')}>
         <BroadcastComposer inspector={inspector} owner={owner} />
       </Fold>
+      )}
       {/* M3.4: 오답 리포트 (검수원 신고 → 다음 버전 개선용) — 4.24: 미회신 배너는 상태 줄 «❌ 오답 N» 칩이 맡는다(누르면 여기로) */}
+      {!execOnly && (
       <Fold id="feedback" title={`❌ 오답 리포트${unresolvedCount > 0 ? ` (미해결 ${unresolvedCount})` : ''}${unansweredCount > 0 ? ` · 미회신 ${unansweredCount}` : ''}`} open={!!openSecs.feedback} onToggle={() => toggleSec('feedback')}>
       <div className="bg-ink-900 border border-red-800/40 rounded-btn p-3 mt-3">
         <div className="flex items-center justify-between mb-3">
@@ -998,6 +1003,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
         )}
       </div>
       </Fold>
+      )}
       {/* ★ 3.63 카페리 17:00 주간 작업보고 — 17:00 에는 저절로 뜨고(아래 Ferry1700Alert), 지난 보고는 이 문으로 연다(그 창의 «보고 보관» 과 같은 창) */}
       <DoorBtn id="ferry1700" title="📋 17시 카페리 작업보고 — 보관한 보고 보기" sub="17:00(주간)·05:30(야간) 마감마다 한 건 · 17:00 에는 저절로 뜹니다"
         onClick={() => { try { window.dispatchEvent(new CustomEvent('ferry1700Open')); } catch (e) { console.warn('[4.24] 17시 보고 보관 창을 못 열었다', e); } }} />
@@ -1111,10 +1117,10 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           {healthIssueCount > 0 ? `⚠ 검증 필요 ${healthIssueCount}항차` : '✓ 검증 이상 없음'}
         </button>
         {sep}
-        <button type="button" onClick={() => goTo('manage', 'people', 'feedback')} className={`${chipCls} ${unansweredCount > 0 ? 'text-red-300' : ''}`} style={{ minHeight: 36 }} data-chief-chip="feedback"
+        {!execOnly && (<button type="button" onClick={() => goTo('manage', 'people', 'feedback')} className={`${chipCls} ${unansweredCount > 0 ? 'text-red-300' : ''}`} style={{ minHeight: 36 }} data-chief-chip="feedback"
           title={`아직 회신 안 한 오답 ${unansweredCount}건 · 미해결 ${unresolvedCount}건 — 누르면 관리 › 사람·알림 › 오답 리포트`}>
           ❌ 오답 {unansweredCount}
-        </button>
+        </button>)}
         {sep}
         <button type="button" onClick={() => goTo('manage', 'data', 'ready')} className={`${chipCls} ${total.missing > 0 ? 'text-red-300' : ''}`} style={{ minHeight: 36 }} data-chief-chip="missing"
           title={`누락(선사 추가 필요) — 평택 ${total.ptkAll}대 중 · 누르면 관리 › 자료 › 자료 현황`}>
@@ -1343,7 +1349,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-2xs text-dim-400 mono">{time}</span>
-                          <button onClick={() => {
+                          {!execOnly && (<button onClick={() => {
                             askConfirm({
                               title: '보고 삭제',
                               message: `${r.vsl} ${r.voy}\n${r.equip || ''} 보고를 삭제하시겠습니까?`,
@@ -1360,7 +1366,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                             className="p-0.5 text-red-400 hover:text-red-300 hover:bg-red-900/30 rounded opacity-50 group-hover:opacity-100"
                             title="이 보고 삭제">
                             <Trash2 className="w-3 h-3"/>
-                          </button>
+                          </button>)}
                         </div>
                       </div>
                       <div className="text-xxs text-dim-200 whitespace-pre-line ml-4">{r.message || ''}</div>

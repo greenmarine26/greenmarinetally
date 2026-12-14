@@ -19,7 +19,7 @@ const sa = fs.readFileSync(new URL('../src/somiAsk.js', import.meta.url), 'utf8'
 const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 ok(/import \{[^}]*somiAsksOf[^}]*\} from '\.\/utils\.js'/.test(sa) && !/_customs|planDate|xrayList/.test(sa.replace(/\/\/[^\n]*/g, '')), 'somiAsk 는 utils.somiAsksOf 만 부른다(판정 두 벌 금지)');
 ok(/runTransaction\(ref\(db, `\$\{SOMI_REQ_NODE\}\/\$\{k\}`\)/.test(fb) && /if \(cur\) return undefined/.test(fb), 'fbAskSomi — 이미 부탁이 있으면 쓰지 않는 트랜잭션');
-ok(/const somiOn = !!inspector && isFreeRoamer\(inspector\) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;/.test(app) && /import\('\.\/somiAsk\.js'\)/.test(app), 'App — 자유 열람 이름으로 로그인한 기기만(로그인 화면·일반 검수원 제외) · 모듈은 나중에');
+ok(/const somiOn = !!inspector && isFreeRoamer\(inspector\) && !isExecOnly\(inspector\) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;/.test(app) && /import\('\.\/somiAsk\.js'\)/.test(app), 'App — 자유 열람 이름으로 로그인한 기기만(로그인 화면·일반 검수원 제외) · 모듈은 나중에');
 const ut = fs.readFileSync(new URL('../src/utils.js', import.meta.url), 'utf8');
 const body = ut.slice(ut.indexOf('export function somiNeedOf'), ut.indexOf('export function customsNeedOf'));
 ok(/voyageHasLeft\(voyage, nowMs\)/.test(body) && !/departed|'done'/.test(body), '출항 판정은 voyageHasLeft 한 벌');

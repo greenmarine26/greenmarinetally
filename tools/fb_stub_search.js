@@ -20,6 +20,7 @@ export const fbApplyTermSnapshot = async (vk, mode, by) => { window.__calls.push
 export const fbApplyTermWork = async () => true;
 export const fbApproveUseReq = async (by, kind, id) => { (window.__calls = window.__calls || []).push({ fn: 'approveUseReq', by, kind, id }); return { ok: true }; };   // 5.42
 export const fbArchiveVoyageBeforeDelete = async () => true;
+export const fbAskSomi = async () => true;
 export const fbAssignDeckSlot = async () => true;
 export const fbAutoCloseVoyage = async () => true;
 export const fbBackupAll = async () => true;
@@ -83,6 +84,7 @@ export const fbGetPendingDamage = async () => true;
 export const fbGetShipIntro = async () => true;
 export const fbGetShipStructure = async () => true;
 export const fbGetSimple = async () => null;
+export const fbGetSomiDone = async () => true;
 export const fbGetTermSnapshot = async (by) => { window.__getBy = by; return (window.__snap || {}); };   // 4.11: 교대 시각 터미널 스냅샷 — 시험이 window.__snap 에 넣는다
 export const fbGetUseReqLog = async () => true;
 export const fbHoldContainers = async () => true;
@@ -153,6 +155,7 @@ export const fbSetConeAllow = async () => true;
 export const fbSetCrewPool = async () => true;
 export const fbSetDevAccess = async () => true;
 export const fbSetEmptySeal = async () => true;
+export const fbSetExecView = async () => true;
 export const fbSetInspector = async () => true;
 export const fbSetInspectorActivity = async (name, vk, mode, detail) => { window.__calls.push({ fn: 'activity', name, vk, mode, detail: detail || null }); return true; };
 export const fbSetInspectorChoice = async (name, choice) => { window.__calls.push({ fn: 'choice', name, choice }); return true; };
@@ -183,6 +186,7 @@ export const fbSubscribeBroadcastReads = async () => true;
 export const fbSubscribeConnection = async () => true;
 export const fbSubscribeDeletedStaff = async () => true;
 export const fbSubscribeDevAccess = (cb) => { if (typeof window !== 'undefined' && window.__devAccess && typeof cb === 'function') cb(window.__devAccess); return () => {}; };   // 5.42: 끊는 함수를 돌려준다
+export const fbSubscribeExecView = (cb) => { if (typeof window !== 'undefined' && window.__execView && typeof cb === 'function') cb(window.__execView); return () => {}; };   // 5.54: 끊는 함수를 돌려준다(감사 지적)
 export const fbSubscribeFeedback = async () => true;
 export const fbSubscribeHeartbeat = async () => true;
 export const fbSubscribeInspectCheck = async () => true;

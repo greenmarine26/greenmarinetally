@@ -44,7 +44,7 @@ import ShiftAddBox from '../components/ShiftAddBox.jsx';   // 4.83: 선적 화�
 import ValidationBox from '../components/ValidationBox.jsx';
 import SearchPanel from '../components/SearchPanel.jsx';
 import BayViewWork from '../components/BayViewWork.jsx';
-import { canWorkNow, isAdminUser, isAdminNow } from '../workChoice.js';
+import { canWorkNow, isAdminUser, isAdminNow, activeChoiceName } from '../workChoice.js';
 import OwnerWorkPick from '../components/OwnerWorkPick.jsx';
 import { serverNow } from '../workShift.js';   // 5.23-02: 조 키는 서버 시각으로(감사 지적)   // 5.23-02: 검수사가 관리자로 «작업 시작»을 열면 작업자/관리자 선택   // 3.60: 조회만은 쓰는 단추를 안 그린다(3.55-01 규칙)
 import EsealPhotoModal from '../components/EsealPhotoModal.jsx';
@@ -52,7 +52,7 @@ import { esealSheetHTML } from '../esealSheet.js';
 import { esealPoolOf } from '../esealVoice.js';   // 3.71: 엠티실 구간 → 여섯 자리 실 목록 한 벌(음성 입력과 공용)
 import { downloadEsealSheetXlsx } from '../components/EmptySealReport.jsx';   // 3.60-01: 공컨테이너 씰체결 작업 리스트 양식   // 3.60: 엠티실 기록지 사진 → 여섯 자리 실(검수사 2026-09-24)
 import SheetPhotoModal from '../components/SheetPhotoModal.jsx';   // 3.58: 선적 기록지 사진 → 선적 자리(검수사 2026-09-22)   // 3.48: 베이뷰 작업 — «작업 시작» 탭 자리에 대신 그리는 전면 덮개(SearchPanel 인스턴스 하나)
-import { isChief, canOpenChief } from '../staffList.js';
+import { isChief, canOpenChief, isExecOnly } from '../staffList.js';   // 5.54 임원진 — 관리·편집 자리 숨김
 import { isOwnerName } from '../adminGuard.js';   // 4.31: 베이사전 진단은 수석 자료   // 2.36: 항차 미르도 수석 전용 통계는 가린다   // 2.36: 항차 화면에도 **같은 미르** — 검수사 «검색은 어디서든 같아야 합니다»
 import BayPlan from '../components/BayPlan.jsx';
 import StatsTab from '../components/StatsTab.jsx';
@@ -1199,7 +1199,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   }, [mode, voyage?.loading?.rzorSeq, voyage?.loading?.rzorList, containersBase, voyage?.info?.voy_l, voyage?.info?.voy]);
   //  5.37: 선적 입력 상자는 RZOR 선적에서 수석(수석검수·부수석·테스터)·소유자·관리자에게만 — 일반 검수원 화면은 그대로.
   const _isRzorVoy = /RZOR|RIZHAO/i.test(`${voyage?.info?.vsl || ''} ${voyageKey || ''}`);
-  const _canRzorInput = (() => { try { return canOpenChief(inspector, isOwnerName(inspector)) || isAdminUser(inspector); } catch (e) { console.warn('[5.37] 수석 판정 실패', e); return false; } })();
+  const _canRzorInput = (() => { try { return (canOpenChief(inspector, isOwnerName(inspector)) && !isExecOnly(inspector)) || isAdminUser(inspector); } catch (e) { console.warn('[5.37] 수석 판정 실패', e); return false; } })();
   const _deckPlanEff = _rzorSeqPlan || _rzorGen || voyage?.[mode]?.stowagePlan;   // LOLO 탭이 그리는 것 — 수석 입력 → 올린 것 → 생성
 
   // V9.03: 검수 리스트/검색/출력허브용 목록에 긴급/수화물 마커 주입
@@ -1511,6 +1511,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   //    ⇒ 목록을 받은 뒤에만 판단한다. 목록을 못 받으면(통신 끊김) 묻지 않는다. 회귀 R46.
   useEffect(() => {
     if (policyAsked) return;
+    if (isExecOnly(inspector)) return;   // 5.54 임원진에게는 실 정책을 묻지 않는다(관리 화면)
     if (!policiesLoaded) return;
     if (mirPlan) return;   // 미르 플랜 덮개(두 번째 항차 화면)는 이 창을 그리지 않는다 — 여기서 묻지 않아야 그날 «물었음» 이 창 없이 남지 않는다(감사 권고)
     if (!voyage?.info?.vsl) return;
@@ -2034,10 +2035,12 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           onClick={() => { setShowPrintHub(true); setMoreTabs(false); }}>
           <span className="hud-ico" aria-hidden="true">🖨️</span>출력
         </button>
+        {!isExecOnly(inspector) && (   /* 5.54 임원진에게는 올리기(항차 정보·베이사전을 쓰는 관리 화면)가 없다 */
         <button role="tab" aria-selected={tab === 'data'} className="hud-tab" title="EDI · 세관 리스트 · 선사 리스트 · X-RAY 리스트 올리기"
           onClick={() => { setTab('data'); setMoreTabs(false); }}>
           <span className="hud-ico" aria-hidden="true">📤</span>업로드
         </button>
+        )}
         <button role="tab" aria-selected={['stats', 'report', 'xray'].includes(tab)} className="hud-tab" onClick={() => setMoreTabs(v => !v)}
           title="통계 · 결과 · X-RAY">
           <span className="hud-ico" aria-hidden="true">{['stats', 'report', 'xray'].includes(tab) ? ({ stats: '📊', report: '📋', xray: '🔍' })[tab] : '➕'}</span>
@@ -2374,7 +2377,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           <WorkReportHistory voyageKey={voyageKey} voyage={voyage} inspector={inspector || ''}/>
         </div>
       )}
-      {!_sideCanc && tab === 'data' && (
+      {!_sideCanc && tab === 'data' && !isExecOnly(inspector) && (
         <div className="space-y-3">
           {/* V9.15: 자료 진단은 자료 화면에 — 통계 탭에서 이사 */}
           {/* 4.31 (검수사 2026-10-17 «베이사전은 수석용입니다» · «베이사전은 검수들이 알필요가 없습니다») — 수석 대시보드를 여는 사람에게만 */}
@@ -3421,7 +3424,7 @@ function EsealRangeCard({ voyageKey, info, inspector, voyInfo }) {
     <div className="bg-teal-950/40 border border-teal-700/50 rounded-pill p-3 space-y-2">
       <div className="flex items-center justify-between">
         <div className="text-xs2 font-bold text-teal-200">🔖 엠티실 부착 — 대상 {info.targets.length}대</div>
-        {has && !edit && (
+        {has && !edit && !isExecOnly(activeChoiceName()) && (   /* 5.54 임원진은 구간을 고치지 않는다 */
           <button onClick={() => { setRows(info.ranges.map(r => ({ ...r }))); setEdit(true); }}
             className="text-2xs text-teal-400 underline">수정</button>
         )}
@@ -5130,7 +5133,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
   return (
     <div className="space-y-3">
       {/* M6.46: 항차 번호 확인/정정 위젯 — 정확한 voy_d/voy_l 보장 */}
-      <VoyFixWidget voyage={voyage} voyageKey={voyageKey}/>
+      {!isExecOnly(inspector) && <VoyFixWidget voyage={voyage} voyageKey={voyageKey}/>}
       {/* ★ TallyOne 1.60: 업로드 화면에서 **베이사전 라이브러리·매트릭스 빌더·베이사전 진단**을 전부 뺐다.
           검수사 지시 2026-08-13: *"업로드를 누르면 일반 검수사도 보이기 때문에 건드릴수 있습니다."*
             · *"올리기 전에 업로드 화면에서 이건 안보이게 해주세요 **검수사에겐 필요 없는 기능입니다.**"*

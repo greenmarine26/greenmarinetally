@@ -24,7 +24,7 @@ import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확�
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK, SOMI_REQ_NODE, SOMI_DONE_NODE } from './utils.js';   // 5.46 SOMI_*: 미르→솜이 부탁 노드
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
-import { isChief } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
+import { isChief, isExecOnly } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
 import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
 import { workOrderKey, workOrderRecord } from './workOrder.js';
@@ -81,6 +81,7 @@ export async function fbGetSimple(path) {
   }
 }
 export async function fbSetSimple(path, value) {
+  if (_execNow()) { try { window.dispatchEvent(new CustomEvent('viewOnlyBlocked', { detail: { what: '저장', message: '👔 임원진은 보기·출력만 됩니다 — 저장하지 않았습니다.' } })); } catch (x) { /* 브라우저 밖 */ } return false; }   // 5.54 임원진은 쓰지 않는다
   try {
     const r = ref(db, path);
     await set(r, value);
@@ -182,6 +183,21 @@ function assertCanWork(what) {
 
 //  ★ 5.12 문지기 — **관리자는 검수 작업 기록을 남기지 않는다**(검수사 2026-11-18 «관리자로 들어 가서 앱 상태를 점검 하려고 작업시작을 누르고 장비를 선택했을떄 제이름과 제가 작업한걸로 기록되지 않아야 합니다»).
 //    조회만은 assertCanWork 가 먼저 막는다(같은 띠 알림). 관리자의 수정·자료 등록(업로드·자리 수정·완료 취소·보고 고치기…)은 이 문지기를 부르지 않아 그대로 열려 있다.
+//  ★ 5.54 임원진 문지기 — 임원진은 «조회·출력만»(검수사 2026-12-14). 조회만 수석에게는 열려 있던 옆길(미르·검색창 호기 등록·갱 수·작업 시작 시각·
+//    호기 이동·항차 정보·베이사전·실 구간·데미지 예약)도 임원진에게는 닫는다. 수석·검수원 동작은 그대로다(이 함수는 isExecOnly 일 때만 막는다).
+function _execNow() {
+  let me = '';
+  try { me = activeChoiceName() || getMeToday() || ''; } catch (e) { me = ''; }
+  return !!me && isExecOnly(me);
+}
+function assertNotExec(what) {
+  if (!_execNow()) return;
+  const e = new Error(`👔 임원진은 보기·출력만 됩니다 — ${what || '이 작업'}은 할 수 없습니다.`);
+  e.viewOnly = true;
+  try { window.dispatchEvent(new CustomEvent('viewOnlyBlocked', { detail: { what: what || '작업', message: e.message } })); } catch (x) { /* 브라우저 밖(연막·노드)에서는 알릴 화면이 없다 — 던지는 것으로 충분 */ }
+  throw e;
+}
+
 function assertCanRecordWork(what) {
   assertCanWork(what);
   if (!isAdminNow()) return;
@@ -209,6 +225,7 @@ function assertChief(what, by) {
 }
 
 export async function fbUpdateVoyageInfo(voyageKey, patch) {
+  if (_execNow()) { console.info('[5.54] 임원진 기기 — 항차 정보 쓰기 건너뜀(보기·출력만)', voyageKey, Object.keys(patch || {})); return; }   // 자동 정비 쓰기도 지나가므로 띠를 띄우지 않고 건너뛴다(다른 기기가 같은 일을 한다)
   //  ★ 3.51 — 이 함수는 자료 업로드·항차 관리도 쓴다. 그래서 **작업 설정 칸이 들어올 때만** 막는다(검수사 «조회만으로는 아무 작업을 할수 없습니다»).
   //    berthSide·seqRowFrom 은 그 배 검수원의 작업 순서를 통째로 바꾸고, hatchDone·gangs·craneCrew·status 는 작업 기록이다.
   if (patch && typeof patch === 'object'
@@ -281,6 +298,7 @@ export async function fbSetVoyageSeqMode(voyageKey, mode3, by) {
 //    갱 수는 **항차마다 근무배정으로 정해진다** — 앱 기본 2갱을 매번 «3갱이면» 으로 덮어 물어야 했다.
 //    한 번 정해 두면 브리핑·갱 배분·내 몫 계산이 전부 그 수로 나온다.
 export async function fbSetVoyageGangs(voyageKey, n, by, shiftKey = '') {
+  assertNotExec('갱 수 등록');   // 5.54
   if (!voyageKey) return;
   const g = Math.min(4, Math.max(1, parseInt(n, 10) || 0));
   if (!g) throw new Error(`gangs must be 1..4 — got ${n}`);
@@ -308,6 +326,7 @@ async function _startAlreadyBefore(voyageKey, ms) {
   return [toMs(ci.workStartManual), toMs(ci.workStartAt)].some((x) => x > 0 && x < ms && ms - x < 24 * 3600000);
 }
 export async function fbSetVoyageWorkStart(voyageKey, ms, by, cranes = null, opts = {}) {
+  assertNotExec('작업 시작 시각 등록');   // 5.54
   if (!voyageKey || !ms) return;
   if (opts && opts.afterBreak && await _startAlreadyBefore(voyageKey, ms)) return null;   // ★ 5.29-04 재감사 5 — 쉼 끝 말은 앞선 항차 시작을 덮지 않는다(null)
   const p2 = (n) => String(n).padStart(2, '0');
@@ -329,6 +348,7 @@ export async function fbSetVoyageWorkStart(voyageKey, ms, by, cranes = null, opt
 //    ③떠난 배가 아직 앱 작업 목록에 있으면 그 호기 등록에 leftAt·to 를 붙인다(갱 수에서 빠짐). 루트 update 한 번 — 반쪽 기록 없음.
 //    조 등록(fbSetVoyageCraneCrew)과 같은 관리 기록이라 문지기를 두지 않는다(3.51-01). workStartManual 은 건드리지 않는다(이미 시작한 배의 시작을 뒤로 밀지 않게).
 export async function fbMirCraneShipMove(plan, by) {
+  assertNotExec('호기 이동');   // 5.54
   if (!plan || !plan.ok || !plan.targetKey || !plan.no) return null;
   const p2 = (n) => String(n).padStart(2, '0');
   const fmt = (x) => { const d = new Date(x); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
@@ -416,6 +436,7 @@ export async function fbClaimCraneAsAdmin(voyageKey, shiftKey, no, name, otherVo
 }
 
 export async function fbSetVoyageCraneCrew(voyageKey, shiftKey, crew) {
+  assertNotExec('호기 검수원 등록');   // 5.54
   if (!voyageKey || !shiftKey) return null;
   const list = (Array.isArray(crew) ? crew : []).filter((c) => c && c.no >= 1 && c.no <= 9 && String(c.name || '').trim());
   if (!list.length) return null;
@@ -445,6 +466,7 @@ export async function fbSetVoyageCraneCrew(voyageKey, shiftKey, crew) {
 //  화면 다섯 곳이 같은 길로 적게 하는 입구 — 그 배 info(조 등록·교대 기록)를 서버에서 확실히 읽고(시간 초과면 던진다) 판정(timedCrewPlanOf)은 여기서 한 번.
 //    판정이 거절(앞사람 모름·조 밖·같은 사람)이면 아무것도 안 쓰고 null — 엔진 답도 같은 판정이라 «적을게요» 를 안 한다.
 export async function fbSaveTimedCrew(voyageKey, timed, by = null) {
+  assertNotExec('교대 등록');   // 5.54
   if (!voyageKey || !timed) return null;
   const who = by != null ? by : String(_storage.get(SK.activeInspector) || '').trim();
   const snap = await _withTimeout(get(ref(db, `voyages/${voyageKey}/info`)), '교대 기록 전 배 정보 읽기');
@@ -473,6 +495,7 @@ export async function fbSetCrewTimed(voyageKey, plan, by) {
 //    바뀐 시각 기록(crewPoolLog)은 해제해도 남긴다 — 그 동안의 터미널 반영분 이름이 그 기록으로 붙는다(utils.mergeCrewPoolLog).
 //    ⚠ 등록자는 적지 않는다(3.8 «등록자는 등록할 필요가 없습니다»). 관리 기록이라 조회만·관리자도 적는다(fbSetVoyageCraneCrew 와 같은 판단).
 export async function fbSetCrewPool(voyageKey, pool) {
+  assertNotExec('호기 검수원 등록');   // 5.54
   if (!voyageKey || !pool) return null;
   if (pool.clear) { await update(ref(db, `voyages/${voyageKey}/info`), { crewPool: null }); return ''; }
   const names = [...new Set((Array.isArray(pool.names) ? pool.names : []).map((x) => String(x || '').trim()).filter(Boolean))];
@@ -4086,6 +4109,7 @@ export async function fbGetDamagePhoto(voyageKey, ts) {
 //    fbPromotePendingDamage 가 voyages/{key}/photos 로 복사(승격)하고 status 를 promoted 로 남긴다.
 //    승격되면 기존 경로(CARGO DAMAGE REPORT buildDamage · 조회 사진)가 그대로 동작한다.
 export async function fbAddPendingDamage(cn, entry) {
+  assertNotExec('데미지 예약');   // 5.54
   const C = String(cn || '').toUpperCase().replace(/\s/g, '');
   const ts = Date.now();
   await set(ref(db, `pendingDamage/${C}/${ts}`), { ts, cn: C, status: 'waiting', type: 'damage', ...entry });
@@ -4490,6 +4514,7 @@ export { db };
  * @param {object} entry { code, name, callsign, imo, source, bayDef, ... }
  */
 export async function fbSaveShipBayDict(code, entry) {
+  if (_execNow()) { console.info('[5.54] 임원진 기기 — 베이사전 쓰기 건너뜀(보기·출력만)', code); return false; }
   if (!code || !entry) return false;
   // V9.05: 베이사전 쓰기 중앙 게이트 — 권한자(matrix_editors)만 저장 가능 (관리자 원칙)
   if (!gateBayDictWrite('Firebase 저장')) return false;
@@ -4985,6 +5010,44 @@ export async function fbSetDevAccess(actor, target, on) {
     return { ok: true };
   } catch (e) {
     console.error('[fbSetDevAccess] 저장 실패', t, e);
+    return { ok: false, reason: 'fb_error' };
+  }
+}
+
+// ─── TallyOne 5.54: 임원진 자격 명단 (exec_view) ───────────────────────────────
+//   보는 것은 수석과 같고 쓰는 것은 없다(staffList.isExecViewer·isExecOnly 주석). dev_access 와 같은 꼴 · 관리자만 고친다.
+const EXEC_VIEW_NODE = 'exec_view';
+
+export function fbSubscribeExecView(callback) {
+  const r = ref(db, EXEC_VIEW_NODE);
+  const handler = onValue(r, snap => {
+    callback(snap.exists() ? (snap.val() || {}) : {});
+  }, (e) => {
+    // 조용히 실패하지 않는다 — 못 읽으면 빈 명단(임원진 없음 = 보는 범위가 넓어지지 않는다).
+    console.error('[fbSubscribeExecView] 구독 실패', e);
+    callback({});
+  });
+  return () => off(r, 'value', handler);
+}
+
+/** 임원진 자격 부여/회수. **관리자만** 가능(서버의 admin_guard 를 다시 읽어 확인). */
+export async function fbSetExecView(actor, target, on) {
+  const a = String(actor || '').trim();
+  const t = String(target || '').trim();
+  if (!a || !t) return { ok: false, reason: 'no_name' };
+  try {
+    if (isOwnerName(t)) return { ok: false, reason: 'owner' };   // 소유자는 임원진으로 묶지 않는다(감사 지적)
+    const guard = await fbGetAdminGuard();
+    if (!isAdminName(guard, a)) return { ok: false, reason: 'not_admin' };
+    if (on && isAdminName(guard, t)) return { ok: false, reason: 'is_admin' };   // 관리자는 관리 화면을 쓰는 사람이라 임원진과 겹치지 않는다(감사 지적 — 먼저 관리자 권한을 거둔다)
+    if (on) {
+      await set(ref(db, `${EXEC_VIEW_NODE}/${t}`), { name: t, grantedBy: a, grantedAt: Date.now() });
+    } else {
+      await set(ref(db, `${EXEC_VIEW_NODE}/${t}`), null);
+    }
+    return { ok: true };
+  } catch (e) {
+    console.error('[fbSetExecView] 저장 실패', t, e);
     return { ok: false, reason: 'fb_error' };
   }
 }

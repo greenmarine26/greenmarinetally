@@ -219,7 +219,34 @@ export function isDevViewer(name) {
 //   ⚠ 이것은 **화면을 여는 권한**이다. 화면 안의 마감 텔리 생성·아카이브 복원·정리·최종 저장은
 //     종전대로 `isChief` 로 막는다 — 되돌릴 수 없는 행위는 개발용에게 열지 않는다.
 export function canOpenChief(name, isOwner = false) {
-  return isChief(name) || isOwner || isDevViewer(name);
+  return isChief(name) || isOwner || isDevViewer(name) || isExecViewer(name);
+}
+
+// ─── TallyOne 5.54: **임원진 자격** (검수사 2026-12-14) ─────────────────────────────
+//   검수사 원문 «인원관리에서 실장이상 임원진에게 조회 또는 출력만 가능하게 할수있게 자격부여란에 추가바랍니다 작업자나 테스터가 아닌 자격입니다»
+//   · «보는건 다 보이게 합니다 다만 인원관리와 제가 보는 관리엡은 제외합니다. 메트릭스도 제외 합니다 쉽게 생각하면 기능을 관리하는 화면은 보이지 않게 합니다.»
+//   ⇒ 보는 범위는 수석과 같다(canOpenChief 에 더한다 — 수석 상황판·전체 선박·수석 출력물).
+//     ⛔ isChief 에는 넣지 않는다 — 넣으면 완료 저장·마감 텔리·복원 같은 수석 쓰기와 비밀번호 잠금이 딸려 열린다(개발용과 같은 이유).
+//     쓰기는 isViewOnlyNow(workChoice.js)가 임원진이면 늘 참이 되어 기존 «조회만» 문지기가 전부 막는다.
+//     관리 화면(베이매트릭스·PORT-MIS 캡처·부두 좌표·공지·오답 처리·보고 삭제·실 정책·항차 정정·RZOR 입력)은 isExecOnly 로 숨긴다.
+//   명단은 RTDB `exec_view`(dev_access 와 같은 꼴). 관리자만 고친다.
+let EXEC_VIEW = {};
+/** App 이 fbSubscribeExecView 로 받은 명단을 여기에 넣는다(setDevAccess 와 같은 방식). */
+export function setExecView(map) {
+  const out = {};
+  for (const [k, v] of Object.entries(map || {})) {
+    const name = String((v && typeof v === 'object' && v.name) || k).trim();
+    if (name && v) out[name] = true;
+  }
+  EXEC_VIEW = out;
+}
+/** 임원진 자격이 켜진 사람인가. */
+export function isExecViewer(name) {
+  return !!EXEC_VIEW[String(name || '').trim()];
+}
+/** 임원진으로만 들어온 사람인가 — 수석(수석검수·부수석·테스터)이 아니면서 임원진. 관리 화면을 숨기는 판정 한 벌. */
+export function isExecOnly(name) {
+  return isExecViewer(name) && !isChief(name);
 }
 
 // ─── TallyOne 3.76: 인원 접근 온오프 (검수사 지시 2026-10-03) ─────────────────────

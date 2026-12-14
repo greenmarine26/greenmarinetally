@@ -25,7 +25,7 @@ import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 
 import { decideBadge, DEPART_REMAIN_MAX, notStartedYet, departOk } from '../badgeRule.js';   // V9.57: ±12h 창 가드 단일화(inWindow)
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5: 화면 데이터만 새로고침
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
-import { canOpenChief, isVisibleStaff, isTester, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
+import { canOpenChief, isVisibleStaff, isTester, isExecOnly, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
 import { setHomeSheetClose } from '../backHandler.js';   // 4.25 2차: 폰 시트가 열려 있으면 뒤로가기(App 홈 가드)가 시트만 닫는다
@@ -833,7 +833,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
       laneRow={laneOf(v.info?.lane)}
       zapSt={zapOf(v.key)}
       policy={matchShipPolicy(v.info?.vsl || '', shipPols)}
-      onEditPolicy={(pol) => setPolEdit({ vsl: pol.name || v.info?.vsl || '', policy: pol })} />
+      onEditPolicy={isExecOnly(inspector) ? null : (pol) => setPolEdit({ vsl: pol.name || v.info?.vsl || '', policy: pol })} />
   );
   const waitRef = useRef(null);
   const polRef = useRef(null);
@@ -1013,7 +1013,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     </button>
   );
   const waitBar = waitList.length > 0 ? foldBar('wait', '⏳', `자료 대기 ${waitList.length}척`, _waitNames, waitOpen, () => { setWaitOpen(o => { if (!o) reveal(waitRef); return !o; }); }) : null;
-  const polBar = foldBar('policy', '🔒', '선박 실 정책', `${Object.keys(shipPolicyListOf(shipPols)).length}척 등록 · 탭하면 수정`, polOpen, () => { setPolOpen(o => { if (!o) reveal(polRef); return !o; }); });
+  const polBar = foldBar('policy', '🔒', '선박 실 정책', `${Object.keys(shipPolicyListOf(shipPols)).length}척 등록 · ${isExecOnly(inspector) ? '보기만' : '탭하면 수정'}`, polOpen, () => { setPolOpen(o => { if (!o) reveal(polRef); return !o; }); });
   const listBody = (
     <>
       {list.length === 0 && waitList.length === 0 && (
@@ -1142,7 +1142,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
         </div>
       )}
 
-      {polEdit && (
+      {polEdit && !isExecOnly(inspector) && (   /* 5.54 임원진은 실 정책을 고치지 않는다(보기만) */
         <ShipPolicyModal open vsl={polEdit.vsl} code={polEdit.policy?.code || ''} inspector={inspector}
           initial={polEdit.policy} onSaved={() => setPolEdit(null)} onClose={() => setPolEdit(null)} />
       )}

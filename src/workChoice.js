@@ -13,7 +13,7 @@
 //   · 그 밖(일반 검수원) = 작업자뿐. 작업 선박(+호기)을 고르지 않으면 들어갈 수 없고, 고른 선박 안에서만 앱이 돈다.
 //   · 기억은 기기·이름·오늘(KST) 단위 — meToday 와 같은 규칙. 로그아웃하면 지운다. 헤더 [변경] 으로 다시 고른다.
 //  ⚠ 이 파일은 localStorage 와 명단만 본다(firebase 를 부르지 않는다 · utils 는 부르지만 utils 는 이 파일을 부르지 않는다) — firebase.fbSetInspectorActivity 가 이 파일을 부르므로 순환을 만들면 안 된다.
-import { canOpenChief, isHiddenStaff } from './staffList.js';
+import { canOpenChief, isHiddenStaff, isExecOnly } from './staffList.js';   // 5.54: 임원진은 늘 조회만
 import { isOwnerName } from './adminGuard.js';
 import { getMeToday, ymdKST } from './meToday.js';
 import { isNoShiftShip, shiftAt, serverNow } from './workShift.js';   // 4.79: 주야 근무조 한 벌(순수 모듈)
@@ -74,8 +74,11 @@ export function clearWorkChoice() {
 
 /** 지금 이 기기의 오늘 본인이 «조회만» 으로 들어와 있는가 — 호기 저장·활동 기록 문지기가 부른다(로그인 화면에서는 false). */
 export function isViewOnlyNow() {
-  if (_active !== undefined) return !!(_active && _active.mode === 'view');
-  const c = readWorkChoice(getMeToday());
+  //  5.54 임원진(isExecOnly)은 무엇을 골랐든 늘 조회만이다 — 쓰는 자리 문지기가 전부 이 함수를 보므로 여기 한 곳에서 막는다.
+  if (_active !== undefined) return !!(_active && (_active.mode === 'view' || isExecOnly(_active.name)));
+  const me = getMeToday();
+  if (me && isExecOnly(me)) return true;
+  const c = readWorkChoice(me);
   return !!(c && c.mode === 'view');
 }
 

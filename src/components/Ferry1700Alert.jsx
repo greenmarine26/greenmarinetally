@@ -15,7 +15,8 @@
 //     고친 칸은 info.shiftReports/{열쇠}/edit 에 따로 적는다(앱이 센 보고는 그대로) — 화면·카톡·보관은 utils.applyShiftEdit 한 벌로 얹어 본다.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildGangShiftReport, ferryShiftDue, ferryReportCuts, crewCraneNo, getEquipNumber, applyShiftEdit, shiftSideCells, shiftCellsTotal, shiftSideShown } from '../utils.js';
-import { canWorkNow } from '../workChoice.js';   // 3.64: 조회만은 항차 정보에 쓰지 않는다
+import { canWorkNow, activeChoiceName } from '../workChoice.js';
+import { isExecOnly } from '../staffList.js';   // 5.54 임원진은 보고를 고치지 않는다   // 3.64: 조회만은 항차 정보에 쓰지 않는다
 import { fbUpdateVoyageInfo } from '../firebase.js';
 import { ymdKST } from '../meToday.js';   // KST 날짜 한 벌(workChoice 하루 만료와 같은 것)
 import { getShipBayDictData } from '../shipStructure.js';
@@ -362,7 +363,7 @@ function Ferry1700AlertInner({ voyages, audience = 'inspector', voyageKey = '', 
     await shareText(msg, it.rep.shift === '야간' ? '야간 작업보고' : '주간 작업보고');
   };
   //  5.21 수정 보고 — 멈춘 보고의 칸을 고쳐 보낸다. 고칠 수 있는 사람 = 그 배 작업자 · 수석 화면(조회만은 보기만).
-  const canEdit = audience === 'chief' || canWorkNow();
+  const canEdit = (audience === 'chief' || canWorkNow()) && !isExecOnly(activeChoiceName());   // 5.54 임원진은 보기만
   const idOf = (it) => `${it.key}|${it.cutKey}`;
   const startEdit = (it) => () => {
     const sides = {};

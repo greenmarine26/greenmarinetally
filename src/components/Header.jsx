@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 // TallyOne 1.1: 클로드에게 메모 아이콘(NotebookPen) 추가
 import { CloudOff, Home, HelpCircle, Truck, LogOut, Key, MoreVertical, Users, Wrench, DoorOpen, Sun } from 'lucide-react';
 import { exitApp } from '../backHandler.js';
-import { isChief , isTester} from '../staffList.js';       // TallyOne 1.0: 상단 역할 표시(검수사/수석/소유자)
+import { isChief , isTester, isExecOnly } from '../staffList.js';   // 5.54 임원진 — 데미지 예약 숨김       // TallyOne 1.0: 상단 역할 표시(검수사/수석/소유자)
 import { isOwnerName } from '../adminGuard.js';
 import { APP_VERSION } from '../utils.js';   // 1.29-01: 헤더에 판 번호 상시 표시
 import HelpModal from './HelpModal.jsx';
@@ -78,7 +78,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
     });
   };
   // TallyOne 1.0 (K4): 현재 역할 표시 — 소유자 > 수석 > 검수사
-  const roleLabel = !inspector ? '' : isOwnerName(inspector) ? '소유자' : isTester(inspector) ? '테스터' : isChief(inspector) ? '수석' : '검수사';   // 1.79: 테스터 호칭 분리
+  const roleLabel = !inspector ? '' : isOwnerName(inspector) ? '소유자' : isTester(inspector) ? '테스터' : isChief(inspector) ? '수석' : isExecOnly(inspector) ? '임원진' : '검수사';   // 5.54 임원진 호칭   // 1.79: 테스터 호칭 분리
 
   //  ★ 3.36 (감사 지적) — **헤더 배지도 호기 바뀜을 듣는다.** 종전엔 첫 그림 때 한 번만 잡아,
   //    시작보고 창에서 호기를 고르면 컨에는 새 호기가 박히는데 **배지는 옛 호기 그대로**였다.
@@ -439,10 +439,12 @@ export default function Header({ version, inspector, online, route, voyages, onC
                     <span className="text-sm text-dim-100 font-bold">📝 개발 요청 · 미르에게 원함</span>
                   </button>
                   {/* TallyOne 2.03: 데미지 예약 — 자료 도착 전 컨번호로 사전 등록 (전 화면 접근) */}
+                  {!isExecOnly(inspector) && (
                   <button onClick={() => { setMenuOpen(false); setDmgResvOpen(true); }}
                     className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
                     <span className="text-sm text-dim-100 font-bold">📷 데미지 예약</span>
                   </button>
+                  )}
                   {/* TallyOne 1.0 (K4): 보조기능(#/aux) 진입 — 건강 점검·맛집 수첩 등 */}
                   {onOpenAux && (
                     <button onClick={() => { setMenuOpen(false); onOpenAux(); }}

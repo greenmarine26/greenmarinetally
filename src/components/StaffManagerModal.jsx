@@ -12,7 +12,7 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
   // ── 5.42: 권한·접근·퇴사 저장 처리기는 useStaffActions 한 벌 — 관리앱 «출입» 화면과 같이 쓴다(여기는 종전 글 그대로 · words 기본값 'modal').
   //   옮긴 것 — 관리자 보호 정보(guardInfo) · 개발용 접근(1.41) · 매트릭스 편집 권한(1.80) · 테스터(1.81) · 접근 온오프(3.76) · 관리자 권한(V9.09) · 퇴사·복구·접속 기록 제거(V9.10·M5.74).
   //   5.43 — 신뢰 기기 해제·비밀번호 변경·복구 코드·백업·신규 직원 추가 처리기도 같은 한 벌로 옮겼다(관리앱 «기타» 타일과 같이 쓴다 · 이 창의 글·확인은 종전 그대로).
-  const { guardInfo, adminNames, devAccess, devBusy, handleToggleDev, matrixEditors, mxBusy, handleToggleMatrix, testerBusy, handleToggleTester,
+  const { guardInfo, adminNames, devAccess, devBusy, handleToggleDev, execView, execBusy, handleToggleExec, matrixEditors, mxBusy, handleToggleMatrix, testerBusy, handleToggleTester,
     staffOff, offBusy, handleToggleOff, handleGrantAdmin, handleRevokeAdmin, handleDeleteStaff, handleRestore, handleKickInspector,
     handleAddStaff, handleRemoveDevice, handleChangePw, handleMakeRecovery, recoveryShown, setRecoveryShown, downloadBackup, backupBusy } = useStaffActions({ current, extraStaff, inspectors });
 
@@ -204,6 +204,7 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
                       : isAdminName(guardInfo, s.name) && <span className="text-3xs bg-amber-900 text-amber-300 px-1 rounded">관리자</span>}
                     {isDynamic && <span className="text-3xs bg-purple-900 text-purple-300 px-1 rounded">추가됨</span>}
                     {devAccess[s.name] && <span className="text-3xs bg-cyan-900 text-cyan-300 px-1 rounded" title={`개발용 접근 — ${devAccess[s.name].grantedBy || ''} 부여`}>🛠 개발용</span>}
+                    {execView && execView[s.name] && <span className="text-3xs bg-teal-900 text-teal-300 px-1 rounded" title={`임원진 — 조회·출력만 · ${execView[s.name].grantedBy || ''} 부여`}>👔 임원진</span>}
                     {matrixEditors.includes(s.name) && <span className="text-3xs bg-indigo-900 text-indigo-300 px-1 rounded" title="베이 매트릭스(베이사전) 편집 권한">📐 매트릭스</span>}
                     {isDeleted(s.name) && <span className="text-3xs bg-red-900 text-red-300 px-1 rounded">퇴사</span>}
                     {staffOff[s.name] && <span className="text-3xs bg-rose-900 text-rose-200 px-1 rounded font-bold" title={`접근 차단 — ${staffOff[s.name].by || ''} 설정`}>🚫 접근차단</span>}
@@ -257,6 +258,19 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
                       ? '개발용 접근 회수 — 수석 대시보드를 못 보게 됩니다'
                       : '개발용 접근 부여 — 수석 대시보드 화면만 열립니다(직급·비밀번호 변화 없음)'}>
                     {devBusy === s.name ? '…' : (devAccess[s.name] ? '개발회수' : '개발부여')}
+                  </button>
+                )}
+                {/* 5.54: 임원진 자격 토글 — 관리자에게만 보인다(저장 때 서버에서 한 번 더 확인). 소유자 행에는 두지 않는다. */}
+                {!isDeleted(s.name) && isAdminName(guardInfo, current) && !isOwnerName(s.name) && (
+                  <button onClick={() => handleToggleExec(s.name, !(execView && execView[s.name]))}
+                    disabled={execBusy === s.name}
+                    className={`px-2 py-1 rounded text-xs font-bold ${execView && execView[s.name]
+                      ? 'bg-teal-800 hover:bg-teal-700 text-teal-100'
+                      : 'bg-ink-750 hover:bg-teal-900 text-dim-100 hover:text-teal-100'} disabled:opacity-50`}
+                    title={execView && execView[s.name]
+                      ? '임원진 자격 회수'
+                      : '임원진 자격 부여 — 수석과 같은 범위를 보고 출력만(작업·관리 화면 없음)'}>
+                    {execBusy === s.name ? '…' : (execView && execView[s.name] ? '임원회수' : '임원부여')}
                   </button>
                 )}
                 {/* 1.80: 매트릭스 편집 권한 토글 — 관리자에게만 보인다(저장 시 서버 판정 한 번 더). */}

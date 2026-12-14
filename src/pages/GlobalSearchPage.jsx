@@ -25,7 +25,8 @@ import { fbAddClaudeMemo, fbSetVoyageCraneCrew, fbSetCrewPool } from '../firebas
 import { matchPortMis } from '../portMisMatch.js';   // 1.68: "STSE 출항 몇 시" — 배 이름 맥락으로 즉답
 import { fbGetSimple, fbListArchive } from '../firebase.js';   // 1.69: 오답·마감·월통계 — 물었을 때 1회 읽고 캐시
 import { runDeviceCmd, deviceCmdWaitsForSubmit } from '../utils.js';   // 2.40: 미르 조작(밝기·소리) 실행 단일 벌 · 4.23 2차: 글자는 전송 때만
-import { mirWorkCtx } from '../workChoice.js';   // 4.38: 작업 중 사담 미루기 — 내 작업 표지(작업자·작업 선박·호기)
+import { mirWorkCtx, activeChoiceName } from '../workChoice.js';
+import { isExecOnly } from '../staffList.js';   // 5.54 임원진 — 검색창 호기 등록을 시도하지 않는다(막힘 띠 되풀이 방지)   // 4.38: 작업 중 사담 미루기 — 내 작업 표지(작업자·작업 선박·호기)
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
 
 // 1.69-05: HH:MM 표기 — «질문 접수»·«다시 확인했습니다» 공용
@@ -152,6 +153,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
     if (!t) return;
     let cs = null;
     if (!shipCtx || !shipCtx.key) return;
+    if (isExecOnly(activeChoiceName())) return;   // 5.54 임원진은 등록하지 않는다(쓰기는 firebase 에서도 막힌다)
     try { cs = resolveCrewSides(parseNaturalQuery(t).crewSet, shipCtx.v); } catch (e) { cs = null; }   // 3.21: «선수·선미» 유도 한 벌
     if (cs && cs.timed && shipCtx.key) {   // 5.22: «12:30 박진우 1호기 이형출과 교대» — 시각이 붙은 교대(crewTimed 판정 · crewPoolLog)
       const tk = `timed|${shipCtx.key}|${cs.timed.swaps.map((x) => `${x.hh}${x.mm}${x.no}${x.name}`).join(',')}`;

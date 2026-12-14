@@ -30,7 +30,8 @@ import { sortByDischargePlan, xraySealerOf, xraySealCheckOf } from '../utils.js'
 import { isoShown } from '../utils.js';   // 4.20-01: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { fbSetXraySeal, fbUpdateVoyageInfo, fbSubscribeInspectCheck, fbSaveInspectCheck } from '../firebase.js';
 import { parseInspectCheckRows, matchInspectCheck, inspectStatusText } from '../inspectCheck.js';
-import { canWorkNow } from '../workChoice.js';   // 3.59: 세관 검수예정 목록
+import { canWorkNow, activeChoiceName } from '../workChoice.js';
+import { isExecOnly } from '../staffList.js';   // 5.54 임원진은 MRN 을 고치지 않는다   // 3.59: 세관 검수예정 목록
 import { matchPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)                     // 2.39: 표에서 바로 봉인번호·봉인자 저장
 import { resolveShipDisplayName } from './ShipIntroCard.jsx';   // 2.26-01: 선박 풀네임은 정본 한 벌로
 import { openXrayListPrint } from '../inspectionList.js';        // 2.26-02: 인쇄는 검수리스트·VGM 과 같은 벌(별도 문서)
@@ -226,6 +227,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
   };
   async function saveMrn(v) {
     if (!voyageKey) return;
+    if (isExecOnly(activeChoiceName())) { alert('👔 임원진은 보기·출력만 됩니다 — MRN 은 저장하지 않았습니다.'); setMrnEdit(null); return; }   // 5.54
     setMrnBusy(true);
     try {
       await fbUpdateVoyageInfo(voyageKey, { [mrnField]: String(v || '').trim().toUpperCase(),

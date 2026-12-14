@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.53';
-const NOTE = '5.53 선적 순서 묶음에 «크기 블록»이 생겼습니다. 해상 40피트 로우를 맨 위까지, 다음 20피트, 마지막 육상 40피트처럼 크기별로 묶어 싣습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.54';
+const NOTE = '5.54 인원 관리 자격부여란에 «임원진»이 생겼습니다. 임원진은 수석과 같은 화면을 보고 출력할 수 있고, 작업과 관리 화면은 쓰지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

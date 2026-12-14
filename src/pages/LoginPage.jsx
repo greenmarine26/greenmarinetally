@@ -13,7 +13,7 @@ import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.j
 import ShiftPick from '../components/ShiftPick.jsx';   // 4.79: 주간조/야간조 고르기
 import { shiftRequiredFor, resolveShift } from '../workChoice.js';
 import { shiftLabel, shiftWindowText, nowShift } from '../workShift.js';   // 4.72: 로그아웃 안 한 사람이 쥔 호기는 못 고르게
-import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
+import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff, isExecOnly } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
 import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   // 2.4x: 인원 0 경고 - 판정은 이 상수 한 벌(새로 안 만든다)
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
 import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
@@ -113,6 +113,8 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
   const commitSelect = (name) => {
     rememberMe(name);
     const prev = readWorkChoice(name);
+    //  5.54 임원진은 고르지 않고 늘 «조회만» — 어제 작업자로 골라 둔 기억이 있어도 조회만으로 들어간다.
+    if (isExecOnly(name) && !isAdminUser(name)) { onSelect(name, { mode: 'view' }); return; }
     if (prev) { onSelect(name, reshiftChoice(prev)); return; }
     if (isAdminUser(name)) { onSelect(name, { mode: 'admin' }); return; }   // 4.30-03: 검수사·클로드는 선택 없이 곧바로 관리자 — 작업자로 갈 때만 헤더에서 고른다
     openChoice(name);
@@ -512,8 +514,10 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
               <button onClick={() => onSelect(choiceName, { mode: 'view' })} data-choice-role="view"
                 className="w-full py-4 rounded-pill bg-ink-800 border-2 border-sky-700 text-sky-100 font-black text-base">🔍 조회만 — 보기만 (완료·보고 기록 없음)</button>
               )}
+              {!(isExecOnly(choiceName) && !isAdminUser(choiceName)) && (   /* 5.54 임원진은 작업자를 고를 수 없다(늘 조회만) */
               <button onClick={() => { setRoleDecided(true); setChoiceStage('vessel'); }} data-choice-role="work"
                 className="w-full py-4 rounded-pill bg-violet-700 border-2 border-violet-400 text-white font-black text-base">🏗 작업자 — 선박·호기를 골라 검수</button>
+              )}
             </div>
           )}
           {choiceStage === 'vessel' && (
