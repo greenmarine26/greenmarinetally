@@ -1,4 +1,5 @@
 // M5.73: 인원 관리 전용 모달 (김성일만 진입)
+//   5.55 — 관리앱 아래 탭 줄에서 연다(종전 헤더 ⋮ 메뉴). 단추가 늘어 폰에서 이름을 덮던 줄을 «이름 줄 + 단추 줄»로 접히게 했다.
 //   InspectorModal과 분리 — 선택과 관리를 명확히 구분
 import React, { useState } from 'react';
 import { ymdKST } from '../meToday.js';   // 4.88: 화면 날짜는 KST 한 벌(백업 파일 이름 시각은 useStaffActions 로 옮김 — 5.43)
@@ -90,7 +91,7 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
 
         {/* V9.05: 관리자 이름 보호 — 신뢰 기기 관리 */}
         <div className="px-4 py-2 border-b border-line bg-ink-800/40">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1">
             <div className="text-xxs font-bold text-amber-300">🔐 {current} 보호 — 신뢰 기기 {Object.keys(adminEntry(guardInfo, current)?.devices || {}).length}/{MAX_TRUSTED_DEVICES}</div>
             <div className="flex items-center gap-1">
               {/* ★ 2.53: 복구 코드 — 소유자에게만. 잠기면 아무도 못 열어 주기 때문이다(adminGuard.ownerCanUnlock 참조). */}
@@ -160,20 +161,20 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
           <div className="flex gap-2">
             <input type="text" value={newName} onChange={e => setNewName(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
-              placeholder="이름" className="flex-1 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100"/>
+              placeholder="이름" className="flex-1 min-w-0 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100"/>
             <button onClick={handleAdd}
               className="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded text-sm font-bold">저장</button>
           </div>
           <div className="flex gap-2 mt-1.5 items-center">
             <label className="text-2xs text-dim-400 w-7 shrink-0">직급</label>
             <select value={newRank} onChange={e => setNewRank(e.target.value)}
-              className="flex-1 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
+              className="flex-1 min-w-0 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
               <option value="">없음</option>
               {STAFF_RANKS.map((r) => <option key={r}>{r}</option>)}
             </select>
             <label className="text-2xs text-dim-400 w-7 shrink-0 text-right">직책</label>
             <select value={newDuty} onChange={e => setNewDuty(e.target.value)}
-              className="flex-1 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
+              className="flex-1 min-w-0 bg-ink-900 border border-line-strong rounded px-2 py-1.5 text-sm text-dim-100">
               {STAFF_DUTIES.map((d) => <option key={d}>{d}</option>)}{/* 1.79: 테스터 — 수석과 동일 권한 + 비번 잠금, 소유자 고유만 제외 */}
             </select>
           </div>
@@ -192,12 +193,12 @@ export default function StaffManagerModal({ current, inspectors, extraStaff = {}
             const isOnline = !!inspectorMap[s.name];
             const isDynamic = !STAFF_NAMES.includes(s.name);  // Firebase에 동적 추가된 직원
             return (
-              <div key={s.name} className="flex items-center gap-2 px-2 py-1.5 bg-ink-800/50 border border-line rounded">
+              <div key={s.name} className="flex flex-wrap items-center gap-2 px-2 py-1.5 bg-ink-800/50 border border-line rounded" data-staff-row={s.name}>
                 <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                   isAdminName(guardInfo, s.name) ? 'bg-amber-500 text-ink-950' : 'bg-ink-700 text-dim-100'
                 }`}>{s.name[0]}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1 text-sm font-bold text-dim-100">
+                <div className="min-w-0" style={{ flex: '1 1 calc(100% - 2.5rem)' }} data-staff-name="1">{/* 5.55: 이름이 첫 줄을 다 쓰고 단추는 다음 줄로 내려간다 */}
+                  <div className="flex flex-wrap items-center gap-1 text-sm font-bold text-dim-100">
                     {s.name}
                     {isOwnerName(s.name)
                       ? <span className="text-3xs bg-amber-600 text-ink-950 px-1 rounded font-black">소유자</span>

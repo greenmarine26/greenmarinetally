@@ -3498,7 +3498,7 @@ const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedataba
 export const CLAUDE_PROXY_URL = 'https://claude-proxy-981192728666.asia-northeast3.run.app';
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
 //  5.51: 제미나이도 키 없이 같은 창구로(검수사 2026-12-11 21:00 «마저 하시죠»). mir_config.geminiProxy=true 면 공용 키 자리에 «proxy» 표식 —
-//  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(헤더 🔑)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.
+//  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(AI 검색 키 창)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.
 export const GEM_PROXY = 'proxy';
 export function gemEndpoint(model, key) {
   const m = encodeURIComponent(model);

@@ -115,7 +115,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   console.log('[3] 화면별 지연 조각 · sw 미리받기');
   ok(/lazyScreen\('수석 상황판', \(\) => import\('\.\/pages\/ChiefDashboard\.jsx'\)\)/.test(app) && !/^import ChiefDashboard /m.test(app), '수석 상황판은 처음 열 때 받는다(정적 import 0)');
-  for (const p of ['OwnerPage', 'FoodPage', 'AuxPage', 'HealthPage', 'DataCenterPage', 'GlobalSearchPage', 'StaffManagerModal']) ok(new RegExp(`import\\('\\./(?:pages|components)/${p}\\.jsx'\\)`).test(app) && !new RegExp(`^import ${p} `, 'm').test(app), `${p} 지연 받기`);
+  for (const p of ['OwnerPage', 'FoodPage', 'AuxPage', 'HealthPage', 'DataCenterPage', 'GlobalSearchPage']) ok(new RegExp(`import\\('\\./(?:pages|components)/${p}\\.jsx'\\)`).test(app) && !new RegExp(`^import ${p} `, 'm').test(app), `${p} 지연 받기`);
+  ok(/import\('\.\.\/components\/StaffManagerModal\.jsx'\)/.test(rd('src/pages/OwnerPage.jsx')) && !/^import StaffManagerModal /m.test(rd('src/pages/OwnerPage.jsx')) && !/StaffManagerModal/.test(app), 'StaffManagerModal 지연 받기(5.55 관리앱에서 연다)');
   ok(/import\('\.\.\/components\/PrintHubModal\.jsx'\)/.test(rd('src/pages/VoyagePage.jsx')) && !/^import PrintHubModal /m.test(rd('src/pages/VoyagePage.jsx')), '출력 센터(PrintHubModal) 지연 받기');
   ok(/<React\.Suspense fallback=\{<LazyLoading \/>\}>/.test(app), '받는 동안 «불러오는 중» 자리');
   const ls = rd('src/lazyScreen.jsx');

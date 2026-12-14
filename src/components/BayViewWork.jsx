@@ -6,6 +6,7 @@
 //     베이·단 게이트는 SearchPanel 것(bayView prop 으로 초기값만 넣고 보고만 받는다) · 그림은 BayPlan onlyBay(수석 보드와 같은 갈래) + FitBox.
 //   ⚠ 인스턴스 하나 — VoyagePage 가 «작업 시작» 탭 자리에 이 덮개를 **대신** 그린다(SearchPanel 이 두 벌 돌지 않게).
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { OwnerDoorChip, useOwnerDoor } from './OwnerOver.jsx';   // 5.55: 작업 줄 👑 — 소유자에게만
 import ChiefMirBar from './ChiefMirBar.jsx';   // 5.01-01: 베이뷰·베이모드 위 줄 미르 문(검수사 «양하에서 베이모드에서는 미르를 부르지 못합니다»)
 import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.js';
 import { myShiftNow, canRecordWorkNow } from '../workChoice.js';   // 4.79: 호기 보유 키 = 항차+호기+조 — 내 조
@@ -64,6 +65,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   const [bmList, setBmList] = useState(false);
   const [vh, setVh] = useState(() => (typeof window !== 'undefined' && window.innerHeight) || 800);
   useEffect(() => { const h = () => setVh(window.innerHeight || 800); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h); }, []);   // 4.80-01: 폰 베이모드 위 칸 높이 상한을 화면 높이로 계산
+  const ownerDoor = useOwnerDoor();   // 5.55
   const isWide = useIsWide();   // 3.49: 검수사 «폰화면은 수직 화면 이지만 컴은 수평화면으로 … 컴은 좌측에 컨테이너 자료가 우측에 베이»
   const [equip, setEquip] = useState(getEquipNumber());
   useEffect(() => {
@@ -242,10 +244,11 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     return (
       <div className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 overflow-auto" data-bayview="pick" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 아래 막대 — 윗막대는 붙박이 머리줄이 받는다 */}
         <div className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 bg-ink-900 border-b border-line" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 0.5rem)' }}>{/* 4.87-10: 아이폰 윗막대(py-2 = 0.5rem 에 더한다) */}
-          <button onClick={onClose} className="px-2 py-1 rounded-pill bg-ink-800 border border-line text-dim-200 text-xs font-bold">✕ 기존 방식으로</button>
+          <button onClick={onClose} className="px-2 py-1 rounded-pill bg-ink-800 border border-line text-dim-200 text-xs font-bold" aria-label={ownerDoor ? '기존 방식으로' : undefined}>✕{ownerDoor ? <span className="hidden sm:inline"> 기존 방식으로</span> : ' 기존 방식으로'}</button>
           <span className="text-sm font-black text-violet-200">베이뷰 작업 · {modeLabel}</span>
           <span className="ml-auto text-xxs text-dim-400">{info.vsl || ''} {mode === 'loading' ? (info.voy_l || '') : (info.voy_d || '')}</span>
           <ChiefMirBar chip where="bayview-pick" />
+          <OwnerDoorChip where="bayview-pick" />
         </div>
         <div className="p-3 space-y-3 max-w-lg mx-auto">
           <div className="bg-violet-950/60 border-2 border-violet-600 rounded-pill p-3 space-y-2">
@@ -296,6 +299,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     <div ref={boxRef} className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" data-bayview="view" data-bayview-wide={isWide ? '1' : '0'} style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 위·아래 막대 */}
       <div className="h-10 shrink-0 flex items-center gap-1.5 px-2 bg-ink-900 border-b border-line overflow-x-auto whitespace-nowrap">
         <button onClick={() => { if (bayMode) releaseBayMode(); setStep('pick'); }} className={chip('bg-ink-800 border border-line text-dim-200')} title="선택 화면으로">◀</button>
+        <OwnerDoorChip where="bayview" />{/* 5.55: 이 줄은 옆으로 밀리는 줄이라 늘 보이는 앞쪽에 둔다 */}
         {!bayMode && <span className={chip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{modeLabel}</span>}{/* 5.17: 베이모드 중에는 모드 칩을 접어 위 띠 폭을 장 옮기기 단추에 준다(5.30 — 선적도 베이모드, 🎯 칩 title 이 모드를 말한다) */}
         {bayMode ? <span className={chip('bg-fuchsia-700 text-white')} data-bayview-baymode="1" title={`베이모드(${modeLabel})`}>🎯</span> : follow ? <span className={chip('bg-violet-700 text-white')} data-bayview-follow="1">따라가기{fol.no ? ` ${fol.no}호기` : ''}</span>
           : <span className={chip(live.guide ? 'bg-violet-700 text-white' : 'bg-amber-700 text-white')}>{live.guide ? '자동' : (live.twin ? '수동·트윈' : '수동·싱글')}</span>}

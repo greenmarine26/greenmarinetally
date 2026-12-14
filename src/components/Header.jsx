@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 // TallyOne 1.0 (K4): 미사용 아이콘 임포트 제거(Cloud·RefreshCw·Power) + 보조기능 아이콘 추가
 // TallyOne 1.1: 클로드에게 메모 아이콘(NotebookPen) 추가
-import { CloudOff, Home, HelpCircle, Truck, LogOut, Key, MoreVertical, Users, Wrench, DoorOpen, Sun } from 'lucide-react';
+import { CloudOff, Home, HelpCircle, Truck, LogOut, MoreVertical, Wrench, DoorOpen, Sun } from 'lucide-react';
 import { exitApp } from '../backHandler.js';
 import { isChief , isTester, isExecOnly } from '../staffList.js';   // 5.54 임원진 — 데미지 예약 숨김       // TallyOne 1.0: 상단 역할 표시(검수사/수석/소유자)
 import { isOwnerName } from '../adminGuard.js';
@@ -11,12 +11,10 @@ import HelpModal from './HelpModal.jsx';
 //    src/assets 에 두고 import 하는 이유는 vite 가 해시를 붙여 주기 때문 —
 //    판을 올리면 파일 이름이 바뀌어 **옛 로고가 캐시에 남지 않는다.**
 import logoUrl from '../assets/logo-tallyone.png';
-import GeminiKeyModal from './GeminiKeyModal.jsx';
-import { getMirConfig } from '../mir.js';   // 3.43: 공용 키(검수사 부담)가 있으면 🔑 빨간 점·«설정 필요»를 띄우지 않는다
 import ClaudeMemoModal from './ClaudeMemoModal.jsx';   // TallyOne 1.1: 클로드에게 메모 모달
 import PendingDamageModal from './PendingDamageModal.jsx';   // TallyOne 2.03: 데미지 예약(자료 도착 전 사전 등록)
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
-import { getEquipNumber, setEquipNumber, _storage, SK, getPierFromBerth, equipNumbersForPier } from '../utils.js';
+import { getEquipNumber, setEquipNumber, getPierFromBerth, equipNumbersForPier } from '../utils.js';
 import { crewShiftKey } from '../utils.js';   // 4.85: 교대 — 내 조의 조 등록 칸
 import { equipHoldersOf, equipHolderOf, crewPoolNamesOf, blockingHolderOf } from '../equipHold.js';   // 4.85: 이 항차·내 조에서 호기를 쥔 사람들
 import { fbRelieveCrane, fbPoolTakeCrane } from '../firebase.js';   // 4.85: 교대 기록
@@ -29,13 +27,12 @@ import DictMissingChip from './DictMissingChip.jsx';   // 4.19: 베이사전에 
 //  4.23 2차 — 머리띠 칸 재기(useLayoutEffect · 서버 그리기에서는 useEffect)
 const _useIsoLayout = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-export default function Header({ version, inspector, online, route, voyages, onChangeInspector, onGoHome, onLogout, onOpenStaffManager, onOpenAux, onOpenOwner = null, ownerReqCount = 0, ownerReqErr = '', workChoice = null, onChangeWork = null, onSwitchWorker = null, inspectors = null }) {   // 3.50 workChoice — 로그인 뒤 고른 «작업자(선박·호기) / 조회만» · onChangeWork — 다시 고르기
+export default function Header({ version, inspector, online, route, voyages, onChangeInspector, onGoHome, onLogout, onOpenAux, onOpenOwner = null, ownerReqCount = 0, ownerReqErr = '', workChoice = null, onChangeWork = null, onSwitchWorker = null, inspectors = null }) {   // 3.50 workChoice — 로그인 뒤 고른 «작업자(선박·호기) / 조회만» · onChangeWork — 다시 고르기
   const cur = route.name === 'voyage' ? voyages[route.voyageKey] : null;
   const info = cur?.info;
   // V8.10: 현재 항차 부두 기준 장비 목록. 항차 없으면 1~5 전체.
   const equipNumbers = equipNumbersForPier(getPierFromBerth(info?.berth || ''));
   const [helpOpen, setHelpOpen] = useState(false);
-  const [keyOpen, setKeyOpen] = useState(false);   // M6.14d: Gemini 키 설정 모달
   const [memoOpen, setMemoOpen] = useState(false); // TallyOne 1.1: 클로드에게 메모 모달 (HelpModal과 같은 Header 내부 state 패턴)
   const [dmgResvOpen, setDmgResvOpen] = useState(false); // TallyOne 2.03: 데미지 예약 모달
   // M5.0: 영어회화집은 HelpModal 안의 [영어회화] 탭으로 이동 (헤더에서 별도 버튼 제거)
@@ -47,15 +44,11 @@ export default function Header({ version, inspector, online, route, voyages, onC
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [equipOpen]);
-  const [menuOpen, setMenuOpen] = useState(false);   // V9.15: 부가 버튼 4개(도움말·키·인원·종료)를 ⋯ 메뉴로 — 선박명 자리 확보
+  const [menuOpen, setMenuOpen] = useState(false);   // V9.15: 부가 버튼(도움말·종료)을 ⋯ 메뉴로 — 선박명 자리 확보
   const [dispOpen, setDispOpen] = useState(false);   // 2.40: 화면·소리 설정
   const [equipNo, setEquipNoState] = useState(getEquipNumber());
   // M3.74: confirm() → ConfirmModal
   const [confirmState, askConfirm] = useConfirm();
-  // M6.14d: 사용자 키 미설정 시 경고 (헤더 키 버튼 점멸). 3.43: 공용 키가 있으면 경고 없음 — 모달은 초록인데 헤더만 빨간 어긋남(감사 지적).
-  const [sharedKey, setSharedKey] = useState(null);   // null=아직 모름(경고 안 띄움 — 첫 읽기 1초 동안 빨간 점이 깜빡이지 않게)
-  useEffect(() => { let alive = true; getMirConfig().then((c) => { if (alive) setSharedKey(!!(c && c.sharedKey)); }).catch(() => { if (alive) setSharedKey(false); }); return () => { alive = false; }; }, [keyOpen]);
-  const hasUserKey = !!_storage.get(SK.geminiKey) || sharedKey !== false;
 
   // TallyOne 1.0 (K3·B-7): 로그아웃/앱 종료 2메뉴 분리 — 둘 다 확인 단계를 먼저 밟는다.
   //   종전에는 onLogout이 확인 없이 곧장 서버에 로그아웃을 마킹했다(B-7).
@@ -297,7 +290,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
           )}
         </div>
 
-        {/* V9.15: 상시 노출은 호기·이름, 도움말·키·인원 관리·로그아웃은 ⋮ 메뉴로. 오프라인은 헤더 아래 빨간 띠(하단 렌더).
+        {/* V9.15: 상시 노출은 호기·이름, 도움말·로그아웃은 ⋮ 메뉴로(키·인원 관리는 5.55 에 관리앱으로). 오프라인은 헤더 아래 빨간 띠(하단 렌더).
             4.23: 단추 높이 한 벌(--tap-chip) — 폰에서 한 줄에 같은 크기로 선다. 이름 단추만 줄어든다(판 번호 자리를 먼저 지킨다). */}
         <div className="flex items-center gap-1 min-[400px]:gap-1.5 min-w-0" data-hdr-right="1">
           {/*  ★ 3.51 (검수사 «조회만으로 로그인해도 모든 기능 장비 지정등을 사용하게 해야만») — 조회만도 **호기 단추를 그대로 쓴다**(화면을 그 호기 관점으로 보려고).
@@ -410,7 +403,6 @@ export default function Header({ version, inspector, online, route, voyages, onC
               className="w-[var(--tap-chip)] h-[var(--tap-chip)] flex items-center justify-center rounded-pill bg-ink-800 hover:bg-ink-750 active:bg-ink-700 border border-line-strong relative"
             >
               <MoreVertical className="w-5 h-5 text-dim-200"/>
-              {!hasUserKey && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-st-bad animate-pulse"/>}
             </button>
             {menuOpen && (
               <>
@@ -427,12 +419,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
                     <Sun className="w-5 h-5 text-st-lodHi shrink-0"/>
                     <span className="text-sm text-dim-100 font-bold">화면 · 소리 · 글자</span>
                   </button>
-                  <button onClick={() => { setMenuOpen(false); setKeyOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                    <Key className={`w-5 h-5 shrink-0 ${hasUserKey ? 'text-emerald-300' : 'text-red-300'}`}/>
-                    <span className="text-sm text-dim-100 font-bold">AI 검색 키</span>
-                    {!hasUserKey && <span className="ml-auto text-2xs text-red-300 font-bold">설정 필요</span>}
-                  </button>
+                  {/* 5.55: [AI 검색 키]·[인원 관리]는 관리앱 안으로 옮겼다(검수사 2026-12-14 «인원관리를 그곳에서 빼서 관리앱안에» · «AI 검색키도 뺴야 합니다») */}
                   {/* TallyOne 1.1: 클로드에게 메모 — 발견한 문제·요청을 claude_inbox로 보낸다 (전 화면 접근) */}
                   <button onClick={() => { setMenuOpen(false); setMemoOpen(true); }}
                     className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
@@ -451,13 +438,6 @@ export default function Header({ version, inspector, online, route, voyages, onC
                       className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
                       <Wrench className="w-5 h-5 text-sky-300 shrink-0"/>
                       <span className="text-sm text-dim-100 font-bold">보조기능</span>
-                    </button>
-                  )}
-                  {onOpenStaffManager && (
-                    <button onClick={() => { setMenuOpen(false); onOpenStaffManager(); }}
-                      className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                      <Users className="w-5 h-5 text-st-lodHi shrink-0"/>
-                      <span className="text-sm text-dim-100 font-bold">인원 관리</span>
                     </button>
                   )}
                   <div className="border-t border-line"/>
@@ -487,8 +467,6 @@ export default function Header({ version, inspector, online, route, voyages, onC
         </div>
       )}
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} inspector={inspector}/>
-      {/* M6.14d: Gemini API 키 설정 모달 */}
-      {keyOpen && <GeminiKeyModal onClose={() => setKeyOpen(false)} />}
       {/* TallyOne 1.1: 클로드에게 메모 — Header가 이미 받는 props로 자동 첨부 정보 구성 (route 없으면 모달이 해시 파싱 폴백) */}
       {memoOpen && (
         <ClaudeMemoModal

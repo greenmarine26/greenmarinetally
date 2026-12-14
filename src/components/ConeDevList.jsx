@@ -7,6 +7,7 @@ import { fbGetConeAllow, fbSetConeAllow } from '../firebase.js';
 import { fmtConeDev, normConeDevInput, isConeDevId, coneAllowHowLabel } from '../coneAllow.js';
 import { fmtDayMD } from '../ownerBoard.js';
 import { C, BTN_LINE, TONE, Sheet, GateNotice } from './ownerUi.jsx';
+import { useBackLayer } from '../backHandler.js';
 
 /**
  * 기기 열기·막기 저장 — 저장 뒤 되읽은 허가 목록을 onAllow 로 넘긴다. 결과는 notify({kind,text}) 로 알린다. 저장했으면 true.
@@ -68,6 +69,7 @@ export function ConeDevSheet({ o, blocked, busy, onSave, onClose }) {
 //   5.44 — 허가 목록(cone_allow)을 아직 못 읽었으면(ready=false) 막힌 기기 목록과 [열기]를 잠그고 그 사실을 보인다 — 못 읽은 목록을 «아무도 안 열림»으로 읽어
 //          열린 기기까지 막힌 기기로 보이던 것(5.43 검수 ①). [다시 읽기]로 다시 읽는다.
 export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose, save, busy, ready = true, allowErr = '', onReload = null }) {
+  useBackLayer(onClose);   // 5.55: 폰 뒤로가기는 이 목록만 닫는다
   const [devIn, setDevIn] = useState('');
   const [sel, setSel] = useState('');
   const devInNorm = normConeDevInput(devIn);

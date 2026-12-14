@@ -193,13 +193,13 @@ module.exports = async function r33({ ROOT, TMP, ok, head, fx, stub, css = '' })
     ok(`⑦ 컴 1440 머리띠 — 홈 «${pcHome.title}» · 항차 «${pcVoy.title}» (판 번호 ${pcVoy.verPx}px) · 겹침 0`,
       new RegExp(`^TallyOne ${verShort.replace(/[.]/g, '\\.')}\\b`).test(pcHome.title) && /그린마린 검수팀 전용/.test(pcHome.title) && pcVoy.title.includes(String(v33.info.vsl)) && pcVoy.title.includes(voyL) && pcVoy.title.includes(verShort) && !pcHome.overlap && !pcVoy.overlap,
       JSON.stringify({ pcHome: pcHome.title, pcVoy: pcVoy.title, voyL }));
-    //  ⋮ 메뉴 — 아홉 항목 그대로 · 판 번호 줄 없음 · 폰 화면 안
+    //  ⋮ 메뉴 — 일곱 항목(5.55 AI 검색 키·인원 관리는 관리앱으로) · 판 번호 줄 없음 · 폰 화면 안
     await drawHead(390, 'large', SCN[1]);
     if (await pg.$('header button[aria-label="메뉴"]')) { await pg.click('header button[aria-label="메뉴"]'); await sleep(200); }
     const menu = await pg.evaluate(() => { const m = document.querySelector('[data-hdr-menu]'); if (!m) return null; const r = m.getBoundingClientRect(); return { items: [...m.querySelectorAll('button')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()), left: Math.round(r.left), right: Math.round(r.right), text: m.innerText }; });
-    const WANT = ['사용 매뉴얼', '화면 · 소리 · 글자', 'AI 검색 키', '개발 요청', '데미지 예약', '보조기능', '인원 관리', '로그아웃', '앱 종료'];
-    ok(`⑧ ⋮ 메뉴 아홉 항목 그대로(${menu ? menu.items.length : 0}) · «화면 · 소리 · 글자» · 판 번호 줄 없음 · 폰 390 화면 안(${menu && menu.left}~${menu && menu.right})`,
-      !!menu && menu.items.length === 9 && WANT.every((w) => menu.items.some((t) => t.includes(w))) && !menu.text.includes(verShort) && menu.left >= 0 && menu.right <= 390, JSON.stringify(menu).slice(0, 300));
+    const WANT = ['사용 매뉴얼', '화면 · 소리 · 글자', '개발 요청', '데미지 예약', '보조기능', '로그아웃', '앱 종료'];
+    ok(`⑧ ⋮ 메뉴 일곱 항목(${menu ? menu.items.length : 0}) · «화면 · 소리 · 글자» · 판 번호 줄 없음 · 폰 390 화면 안(${menu && menu.left}~${menu && menu.right})`,
+      !!menu && menu.items.length === 7 && WANT.every((w) => menu.items.some((t) => t.includes(w))) && !menu.text.includes(verShort) && menu.left >= 0 && menu.right <= 390, JSON.stringify(menu).slice(0, 300));
     if (menu) await pg.click('header button[aria-label="메뉴"]').catch(() => {});
     await pg.evaluate(() => { const ov = document.querySelector('header .fixed.inset-0.z-40'); if (ov) ov.click(); });
 

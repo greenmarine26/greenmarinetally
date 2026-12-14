@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.54';
-const NOTE = '5.54 인원 관리 자격부여란에 «임원진»이 생겼습니다. 임원진은 수석과 같은 화면을 보고 출력할 수 있고, 작업과 관리 화면은 쓰지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.55';
+const NOTE = '[관리] 5.55 검수 작업 화면 맨 위 줄의 👑를 누르면 하던 작업을 그대로 둔 채 관리 화면이 위에 뜹니다. 인원 관리와 AI 검색 키는 👑 안으로 옮겼습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

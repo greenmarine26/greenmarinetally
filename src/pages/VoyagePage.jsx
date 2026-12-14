@@ -4761,7 +4761,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
           // 사진 OCR
           setStatus(`📷 ${file.name} 사진 분석 중 (Gemini Vision)...`);
           if (!geminiKey) {
-            results.push(`❌ ${file.name}: Gemini API 키 없음 (헤더 🔑 버튼에서 설정)`);
+            results.push(`❌ ${file.name}: Gemini API 키 없음 (🔑 관리자에게 알려 주세요)`);
             continue;
           }
           try {

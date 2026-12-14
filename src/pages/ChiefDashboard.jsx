@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { LegendHero, LegendRows, LegendFE, LegendCompactRow } from '../components/LegendMotion.jsx';   // 5.02: 별첨1·2 모션 그림 + 4척 한 줄 요약
 import ChiefIdleBoard from '../components/ChiefIdleBoard.jsx';   // 5.33: 상황판 대기 화면(예정 선박 자료 상태 · 미르 브리핑)
 import { buildIdleRows } from '../chiefIdle.js';
-import ChiefMirBar from '../components/ChiefMirBar.jsx';   // 5.00-02: 탭 줄 안 넷째 칸 [미르](검수사 «이안에 넣으세요»)
+import ChiefMirBar, { HUD_TIGHT, useBarTight } from '../components/ChiefMirBar.jsx';   // 5.00-02: 탭 줄 안 넷째 칸 [미르](검수사 «이안에 넣으세요»)
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { FitBox } from '../components/FitBox.jsx';   // 3.48: 한 벌 — 베이뷰 작업과 공용
 import { Users, Clock, Library, Ship, AlertTriangle, CheckCircle2, Trash2, Lock, FileSpreadsheet, Truck, Send } from 'lucide-react';   // 4.24: Anchor 는 옛 보드 머리와 함께 뺐다
@@ -122,6 +122,8 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
   const [phoneSheet, setPhoneSheet] = useState(null);   // 폰 — 누른 배 하나를 전체화면 시트로(컴의 «행 클릭 = 그 배만 전체화면» 과 같은 재료)
   //  배치는 폭으로 가른다(A1 «컴용화면 폰용화면이 달라야 합니다 … 디자인 구성 배치가 달라야») — 700px 미만 폰(카드·시트) · 이상 컴(보드 전폭). 기준은 독(hud-dock)의 700px 경계와 같다.
   const [wideUI, setWideUI] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 700));
+  //  5.55: 흔한 노트북(1280~1439px)에서는 상태 줄이 두 줄로 꺾여 4척 보드가 7px 넘쳤다(5.33 [📋 자료·브리핑] 뒤). 단추·글은 그대로 두고 탭 그림을 글자 위로 올리고 틈만 줄여 한 줄에 담는다(탭 높이 48px 그대로).
+  const barTight = useBarTight();   // 폭 판정은 ChiefMirBar.jsx 한 벌 — 탭 셋과 미르 칸이 같이 바뀐다
   useEffect(() => {
     const on = () => setWideUI(window.innerWidth >= 700);
     window.addEventListener('resize', on);
@@ -1105,7 +1107,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
 
       {/* ★ 4.24 상태 줄 — «수석 상황판» · 수집기 점+«N분 전» · 검증 · 오답 · 누락 · 시각 · 탭 셋. 칩은 전부 문이다(수집기·검증 → 항차 건강 점검 · 오답 → 관리 › 사람·알림 · 누락 → 관리 › 자료).
           수집기가 끊기면(주기×2분) 점이 빨갛고 «숫자 갱신 정지» 를 그 자리에서 말한다(종전 배너와 같은 판정 heartbeatState). */}
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm2 font-bold text-dim-200" data-chief-strip="1">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm2 font-bold text-dim-200" style={barTight ? { columnGap: 4 } : undefined} data-chief-strip="1">
         <span className="text-lg font-black text-dim-100 whitespace-nowrap px-1">수석 상황판</span>
         {sep}
         <button type="button" onClick={goHealth} title={hbTitle} className={chipCls} style={{ minHeight: 36 }} data-chief-chip="collector" data-hb={hbView.state}>
@@ -1155,7 +1157,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
         <nav className="hud-dock w-full min-[700px]:w-auto" role="tablist" aria-label="수석 상황판 탭" data-chief-tabs="1">
           {TABS.map(([id, ico, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} data-chief-tab={id}
-              className="hud-tab min-[700px]:flex-none min-[700px]:px-4" onClick={() => { setTab(id); setPhoneSheet(null); }}>
+              className="hud-tab min-[700px]:flex-none min-[700px]:px-4" style={barTight ? HUD_TIGHT : undefined} onClick={() => { setTab(id); setPhoneSheet(null); }}>
               <span className="hud-ico" aria-hidden="true">{ico}</span>{label}
             </button>
           ))}

@@ -1,7 +1,8 @@
-// 관리앱 «기타» 탭 — 자주 안 쓰는 것 타일 여섯(2열): 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자 · 백업. 누르면 각자 작은 판이 열린다
+// 관리앱 «기타» 탭 — 자주 안 쓰는 것 타일 일곱(2열): 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자 · 백업 · AI 검색 키. 누르면 각자 작은 판이 열린다
 //   5.43 — 검수사 2026-12-07 00:10 «기타는 위험구역은 없애 주세요» · 00:14 «시험자료삭제는 이제 없어도 됩니다. 클로드의 시험장이 대신 합니다.» ·
 //          23:56 «고현석 안용준은 퇴사자 입니다. 그런데 퇴사자 명단에도 안보입니다.» — 위험 구역(모든 작업 보고 삭제)은 관리앱에서 없앴고,
 //          인원 관리 창은 관리앱에서 걷어 내고 그 기능을 타일로 나눴다(처리기는 useStaffActions 한 벌 — 인원 관리 창과 같은 저장·같은 확인).
+//   5.55 — 검수사 2026-12-14 «AI 검색키도 뺴야 합니다.» — 헤더 ⋮ 메뉴·보조기능에 있던 AI 검색 키 창을 이 탭 타일로 옮겼다(창은 쓰던 GeminiKeyModal 그대로). 인원 관리 창은 아래 탭 줄에 있다(OwnerPage).
 //   화면 말은 열기·막기 / 켜기·끄기 / 빼기. 퇴사자 판은 «출입 › 퇴사자 N명»과 같은 부품(RetiredSheet)이다.
 import React, { useEffect, useState } from 'react';
 import { getAdminDeviceId, adminEntry, MAX_TRUSTED_DEVICES, hasRecoveryCode, isOwnerName } from '../adminGuard.js';
@@ -9,7 +10,9 @@ import { ymdKST } from '../meToday.js';
 import { STAFF_RANKS, STAFF_DUTIES, composeStaffRole, shownStaffRole } from '../useStaffActions.js';
 import { fmtYMD } from '../ownerBoard.js';
 import ShiftSnapPanel from './ShiftSnapPanel.jsx';   // 교대 시각(06:30·17:30) 터미널 기준
-import { C, BTN_LINE, Sheet, GateNotice, Head } from './ownerUi.jsx';
+import GeminiKeyModal from './GeminiKeyModal.jsx';   // 5.55: AI 검색 키 창
+import { useBackLayer } from '../backHandler.js';
+import { C, BTN_LINE, Sheet, BackLayer, GateNotice, Head } from './ownerUi.jsx';
 
 const ICON = {
   shift: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -18,6 +21,7 @@ const ICON = {
   dev: <><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 18h2" /></>,
   ret: <><circle cx="12" cy="8" r="4" /><path d="M4 20c1-4 4-6 8-6s7 2 8 6M3 3l18 18" /></>,
   bak: <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />,
+  key: <><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" /></>,
 };
 function Tile({ k, title, sub, onOpen }) {
   return (
@@ -131,6 +135,7 @@ function BackupSheet({ act, notice, onNotice, onClose }) {
 }
 
 function ShiftSheet({ voyages, by, onClose }) {
+  useBackLayer(onClose);
   return (
     <div className="fixed inset-0 z-[45] overflow-y-auto bg-ink-950" data-etc-shift="1">
       <div className="max-w-3xl mx-auto px-3 pt-3 pb-8 space-y-2">
@@ -161,6 +166,7 @@ export default function OwnerEtc({ act, me, voyages, retired, notice, onNotice }
         <Tile k="dev" title="신뢰 기기" sub="비번 없이 들어오는 기기" onOpen={setOpen} />
         <Tile k="ret" title="퇴사자" sub={`${retired.length}명 · 복구`} onOpen={setOpen} />
         <Tile k="bak" title="백업" sub="전체 자료 받기" onOpen={setOpen} />
+        <Tile k="key" title="AI 검색 키" sub="Gemini 키 입력 · 시험" onOpen={setOpen} />
       </div>
       {open === 'shift' && <ShiftSheet voyages={voyages} by={me} onClose={close} />}
       {open === 'add' && <AddSheet {...props} />}
@@ -168,6 +174,7 @@ export default function OwnerEtc({ act, me, voyages, retired, notice, onNotice }
       {open === 'dev' && <DevSheet {...props} />}
       {open === 'ret' && <RetiredSheet list={retired} {...props} />}
       {open === 'bak' && <BackupSheet {...props} />}
+      {open === 'key' && <BackLayer onClose={close}><GeminiKeyModal onClose={close} /></BackLayer>}
     </div>
   );
 }
