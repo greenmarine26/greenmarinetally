@@ -1,14 +1,13 @@
 // TallyOne 1.0: 보조기능 허브(AuxPage) — 사용 매뉴얼·검수 용어집·영어 회화집·맛집 수첩·항차 건강 점검·
-//   AI 검색 키 설정·오늘의 브리핑 다시 보기·장비 번호 안내를 카드 그리드 한 화면에 모은 페이지 (판2 팀M 신설).
+//   오늘의 브리핑 다시 보기·장비 번호 안내를 카드 그리드 한 화면에 모은 페이지 (판2 팀M 신설).
 //   계약 — App이 <AuxPage inspector isChief isOwner voyages collectorHb />로 렌더. 모든 prop 옵셔널 방어.
 //   화면 이동은 window.location.hash 직접 변경(#/food, #/health, #/). 라우트 등록(#/aux)은 팀K 소관.
 import React, { useState, useMemo, useEffect } from 'react';
 import { isTester } from '../staffList.js';   // 1.79: 테스터 호칭
 import { ChevronLeft, BookOpen, Languages, MessageCircle, Dices, Activity,
-  Key, Sun, Wrench, Search, X, RefreshCw, NotebookPen, Bell, BellOff, MessageSquareReply, QrCode } from 'lucide-react';   // TallyOne 1.1: 클로드 메모 아이콘 추가 / 1.22: 오답노트
+  Sun, Wrench, Search, X, RefreshCw, NotebookPen, Bell, BellOff, MessageSquareReply, QrCode } from 'lucide-react';   // TallyOne 1.1: 클로드 메모 아이콘 추가 / 1.22: 오답노트
 import HelpModal from '../components/HelpModal.jsx';
 import ContainerPhrasebook from '../components/ContainerPhrasebook.jsx';
-import GeminiKeyModal from '../components/GeminiKeyModal.jsx';
 import ClaudeMemoModal from '../components/ClaudeMemoModal.jsx';   // TallyOne 1.1: 클로드에게 메모 모달
 import { HELP_DATA, HELP_COURSE } from '../data/helpData.js';
 import { pushState, enablePush, disablePush } from '../push.js';   // TallyOne 1.20: 폰 알림
@@ -319,7 +318,6 @@ export default function AuxPage({ inspector, isChief = false, isOwner = false, v
   const [view, setView] = useState('grid');        // 'grid' | 'terms' | 'equip'
   const [helpOpen, setHelpOpen] = useState(false);
   const [phraseOpen, setPhraseOpen] = useState(false);
-  const [keyOpen, setKeyOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);   // TallyOne 1.1: 클로드에게 메모 모달
   const [qrOpen, setQrOpen] = useState(false);   // 4.14: 설치 QR
@@ -420,9 +418,6 @@ export default function AuxPage({ inspector, isChief = false, isOwner = false, v
             sub={issueCount ? `⚠ 검증 필요 항차 ${issueCount}건` : '수집기·항차 자료 이상 점검'}
             badge={hbBadge}
             onClick={() => go('#/health')} />
-          <AuxCard icon={Key} accent="rose" title="AI 검색 키 설정"
-            sub="Gemini 키 입력 · 테스트"
-            onClick={() => setKeyOpen(true)} />
           <AuxCard icon={Sun} accent="cyan" title="오늘의 브리핑"
             sub="인사 · 평택항 날씨 다시 보기"
             onClick={() => setBriefOpen(true)} />
@@ -460,10 +455,9 @@ export default function AuxPage({ inspector, isChief = false, isOwner = false, v
         </div>
       )}
 
-      {/* 모달들 — HelpModal·ContainerPhrasebook은 open prop, GeminiKeyModal은 조건부 마운트 */}
+      {/* 모달들 — HelpModal·ContainerPhrasebook은 open prop */}
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} inspector={inspector} />
       <ContainerPhrasebook open={phraseOpen} onClose={() => setPhraseOpen(false)} />
-      {keyOpen && <GeminiKeyModal onClose={() => setKeyOpen(false)} />}
       {briefOpen && <BriefingModal inspector={inspector} onClose={() => setBriefOpen(false)} />}
       {/* TallyOne 1.1: 클로드에게 메모 — AuxPage는 route·version prop이 없어 모달 내부 해시 파싱·APP_VERSION 폴백으로 동작 */}
       {qrOpen && <InstallQrModal onClose={() => setQrOpen(false)} />}

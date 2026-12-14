@@ -2,7 +2,7 @@
 //  - 안드로이드 폰의 뒤로가기 버튼이 앱을 종료시키는 것 방지
 //  - 앱 안에서 모달 닫기, 페이지 뒤로 등으로 처리
 //  - 명시적 종료 버튼 (헤더 우측)으로만 종료 가능
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 // TallyOne 1.0: 해시 → 라우트 단일 파서 (B-8 초기 라우트 깜빡임 제거 · B-12 prefix 일관 규칙)
 //   App.jsx의 sync()/초기 state/로그인 후 이동이 전부 이 함수 하나를 쓴다.
@@ -43,6 +43,117 @@ export function useBackHandler(onBack, enabled = true) {
       window.removeEventListener('popstate', handler);
     };
   }, [enabled, onBack]);
+}
+
+//  ★ 5.55 덮개 겹 한 벌 — 작업 화면 위에 덮은 관리앱(OwnerOver)과 그 위에 뜬 판들의 뒤로가기.
+//    겹 하나 = history 한 칸. 폰 뒤로가기는 **맨 위 한 겹만** 닫고, 밑에 깔린 화면의 뒤로가기 처리(WorkFrame·useBackHandler·App 홈 가드)에는 닿지 않는다.
+//    ⚠ window 에 바로 오는 popstate 는 capture 가 듣지 않고 **등록한 차례대로** 불린다 — 그래서 문지기를 컴포넌트가 아니라 이 파일이 읽힐 때 건다
+//      (어떤 화면의 useEffect 보다 늘 먼저다 · App 의 import 차례와 무관 · 연막 smoke_ownerover555 가 이 차례를 잰다).
+//    ⚠ 닫는 단추는 onClose(상태)만 부른다. history 되감기는 아래 _syncLayers 가 «쌓은 칸 − 열린 겹» 으로 한 번만 한다 — 단추가 저마다 history.back() 을 부르면
+//      두 번 빨리 누른 손이 밑의 작업 틀까지 닫고, 저장 뒤 스스로 닫히는 판은 빈 칸을 남긴다.
+//    ⚠ 02b(검수사 클로드 1차 검수) — popstate 는 방향을 알려 주지 않는다. 칸마다 적어 둔 번호(backLayer)를 지금 선 자리(_pos)와 견줘 가린다.
+//      번호가 더 크면 «앞으로 가기»로 이미 닫힌 겹의 칸에 온 것이다 — 아무것도 닫지 않고 서 있던 칸으로 돌아간다. 되감기 소식은 시간으로 포기하지 않고 올 때까지 기다린다.
+//    ⚠ 02d(재검수) — 주소가 바뀔 때도(폰 알림 sw.js · 콘앱 QR) popstate 가 온다. 겹 번호가 없는 칸인데 밑 화면의 주소가 아니면 뒤로가기가 아니라 «이동»이다 —
+//      겹을 다 닫고 그 소식은 밑 화면에 그대로 넘기며, 밑에 묻힌 겹 칸은 표를 남겨 나중에 뒤로가기 한 번으로 통째로 건너뛴다(주소와 화면이 늘 같게).
+const _layers = [];        // 열린 겹 — 뒤가 맨 위
+let _pos = 0;              // 지금 선 칸의 겹 번호(0 = 밑 화면의 칸)
+let _rewinding = false;    // 우리가 부른 되감기가 닿기를 기다리는 중
+let _rewindQuiet = false;  // 그 되감기가 덮개를 막 걷은 것인가(닿은 때부터 둘째 손가락을 다시 먹는다)
+let _syncQueued = false;
+let _rewindPass = false;   // 그 되감기가 묻힌 칸을 건너뛰는 중인가(닿은 소식을 밑 화면에 넘긴다 — 사람이 누른 뒤로가기다)
+let _run = Date.now();     // 겹 묶음 번호 — 밑 화면에서 첫 겹을 쌓을 때마다 새로 매긴다
+const _loadRun = _run;     // 이보다 작거나 같은 묶음은 새로고침하기 전에 쌓인 것 — 묻힌 칸으로 본다
+let _buried = [];          // 다른 화면이 제 칸을 위에 쌓아 되감지 못하고 묻어 둔 묶음들(뒤가 나중 것)
+let _base = null;          // 첫 겹을 쌓던 때의 밑 화면 칸 { state, href }
+let _quietUntil = 0;       // 덮개가 걷힌 뒤 이 시각까지 온 뒤로가기는 작업 화면에 넘기지 않는다
+/** 덮개가 걷힌 뒤 둘째 손가락(단추·뒤로가기)을 먹는 시간 */
+export const AFTER_CLOSE_MS = 350;
+const _quiet = () => { _quietUntil = Date.now() + AFTER_CLOSE_MS; };
+const _layerOf = (st) => Number(st && st.backLayer) || 0;
+const _plain = (st) => { const { backLayer, backRun, ...rest } = st || {}; return rest; };
+const _hashOf = (href) => { const i = String(href).indexOf('#'); return i < 0 ? '' : String(href).slice(i); };
+const _sameScreen = (a, b) => { const x = parseHash(_hashOf(a)), y = parseHash(_hashOf(b)); return x.name === y.name && (x.voyageKey || '') === (y.voyageKey || ''); };   // 양하·선적만 바꾼 것은 같은 화면이다
+function _bury() { if (_pos > 0) _buried.push(_run); _pos = 0; _base = null; _rewinding = false; _rewindPass = false; }
+function _queueSync() {
+  if (_syncQueued) return;
+  _syncQueued = true;
+  Promise.resolve().then(() => { _syncQueued = false; _syncLayers(); });   // 같은 렌더에서 한 판이 닫히고 다른 판이 열리면 칸은 그대로 둔다
+}
+function _syncLayers() {
+  if (_rewinding) return;   // 되감기가 닿으면 다시 온다
+  const want = _layers.length, st = window.history.state;
+  if (want > _pos) {
+    if (_pos === 0) { _run += 1; _base = { state: _plain(st), href: window.location.href }; }
+    for (let n = _pos + 1; n <= want; n++) window.history.pushState({ ...(window.history.state || {}), backLayer: n, backRun: _run }, '');   // 밑 화면의 표(wf·gmHomeGuard)를 이어 적는다
+    _pos = want;
+  } else if (want < _pos) {
+    if (_layerOf(st) !== _pos) { _bury(); return; }   // 그 사이 다른 화면이 제 칸을 쌓았다(주소 이동·로그아웃) — 남의 칸은 되감지 않는다
+    _rewinding = true; _rewindQuiet = Date.now() < _quietUntil;
+    window.history.go(want - _pos);
+  }
+}
+function _onPop(e) {
+  const st = e.state, k = _layerOf(st);
+  if (k > 0 && (_buried.includes(st.backRun) || st.backRun <= _loadRun)) {   // 묻어 둔 칸에 뒤로가기로 내려왔다 — 묶음을 통째로 건너뛰어 밑 화면의 칸에서 넘긴다
+    e.stopImmediatePropagation();
+    const i = _buried.indexOf(st.backRun); if (i >= 0) _buried.length = i;
+    _pos = 0; _rewinding = true; _rewindPass = true; _rewindQuiet = false;
+    window.history.go(-k);
+    return;
+  }
+  if (k === 0 && _rewinding && _rewindPass) { _rewinding = false; _rewindPass = false; _pos = 0; if (_layers.length) _queueSync(); return; }   // 묻힌 칸을 다 건넜다
+  //  덮개가 뜬 채 주소가 바뀌었다 — 뒤로가기가 아니다. (되감는 중이면 닿은 칸의 주소가 양하·선적으로 달라져 있을 수 있어 «밑 화면의 표도 없는 새 칸»일 때만)
+  if (k === 0 && (_pos > 0 ? window.location.href !== _base.href && (!_rewinding || (!st && Object.keys(_base.state).length > 0)) : !_rewinding && _layers.length > 0)) {
+    _bury(); _quietUntil = 0;
+    for (const l of _layers.slice().reverse()) l.close();
+    setTimeout(_queueSync, 0);
+    return;
+  }
+  if (k > _pos) {   // 앞으로 가기 — 닫힌 겹의 빈 칸이다. 닫지 않고 서 있던 칸으로 돌아간다(되감는 중이면 그 되감기가 아직 남았다)
+    e.stopImmediatePropagation();
+    _pos = k;
+    _syncLayers();
+    return;
+  }
+  if (_rewinding) {   // 우리가 부른 되감기가 닿았다 — 늦게 와도 여기서 받는다
+    e.stopImmediatePropagation();
+    _rewinding = false; _pos = k;
+    if (_rewindQuiet) _quiet();   // 늦게 닿은 만큼 둘째 손가락을 먹는 시간도 다시 잰다
+    _queueSync();
+    return;
+  }
+  if (_pos === 0 && Date.now() < _quietUntil && _base && _sameScreen(window.location.href, _base.href)) {   // 덮개를 걷은 손의 둘째 뒤로가기 — 밑 화면의 칸을 도로 세우고 넘기지 않는다
+    e.stopImmediatePropagation();
+    window.history.pushState(_base.state, '', _base.href);
+    return;
+  }
+  _quietUntil = 0;
+  if (!_layers.length) return;
+  e.stopImmediatePropagation();
+  _pos = k;
+  const keep = Math.min(_pos, _layers.length - 1);   // 뒤로가기 한 번 = 적어도 한 겹
+  const shut = _layers.slice(keep).reverse();
+  if (shut.some((l) => l.base)) _quiet();
+  for (const l of shut) l.close();
+  setTimeout(_queueSync, 0);   // 닫기를 받지 않은 겹이 있으면 칸을 다시 채운다
+}
+//  앞으로 가기로 잠깐 밟은 빈 칸의 주소(양하·선적을 바꾸기 전 것일 수 있다)를 App 이 읽고 화면을 바꾸지 않게 한다 — 곧 서 있던 칸으로 돌아간다.
+function _onHash(e) { if (_rewinding && !_rewindPass && _layerOf(window.history.state) > _layers.length) e.stopImmediatePropagation(); }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  if (window.history && _layerOf(window.history.state)) window.history.replaceState(_plain(window.history.state), '');   // 덮개가 뜬 채 새로고침한 자리 — 이제 덮개가 없으니 보통 칸이다
+  window.addEventListener('popstate', _onPop);
+  window.addEventListener('hashchange', _onHash);
+}
+
+/** 겹 하나를 연다 — 마운트 동안 뒤로가기가 onClose 를 부른다. base = 맨 밑 겹(같은 렌더에서 함께 뜬 판이 먼저 등록돼도 밑에 깔린다) · 걷힌 뒤 잠깐은 둘째 뒤로가기를 작업 화면에 넘기지 않는다. */
+export function useBackLayer(onClose, { base = false } = {}) {
+  const ref = useRef(onClose); ref.current = onClose;
+  useEffect(() => {
+    const me = { base, close: () => { if (ref.current) ref.current(); } };
+    if (base) _layers.unshift(me); else _layers.push(me);
+    _queueSync();
+    return () => { const i = _layers.indexOf(me); if (i >= 0) _layers.splice(i, 1); if (base) _quiet(); _queueSync(); };
+  }, [base]);
 }
 
 // 4.34: 자료 센터가 «이 선박·이 모드로 이 일을 해라» 를 항차 화면에 넘기는 한 칸. 항차 화면이 마운트하며 한 번 꺼내 쓴다(해시에 싣지 않는다 — 새로고침하면 사라져야 한다).

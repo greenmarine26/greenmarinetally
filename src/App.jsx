@@ -13,7 +13,7 @@ import {
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
-import { isAdminName, isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
+import { isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
 import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
@@ -36,6 +36,7 @@ import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { useAutoCloseVoyages, useChiefInputStamp } from './autoClose.js';   // 5.09: 수석 부재 즉시·수석 접속 시 30분 뒤 앱이 스스로 완료 저장
 import ShiftPick from './components/ShiftPick.jsx';   // 4.79: 옛 로그인(조 값 없음)에게 한 번 묻는 창
 import { MIR_GOTO_EVENT } from './guideGoto.js';   // 4.40: 미르 [이동] — 다른 화면에서 눌렀으면 그 항차 작업 화면으로
+import OwnerOver, { OwnerDoorCtx, useOwnerOver } from './components/OwnerOver.jsx';   // 5.55: 작업 화면 위에 덮는 관리앱 · 작업 줄 👑 의 문
 import { lazyScreen, LazyLoading } from './lazyScreen.jsx';   // 4.89 판 C: 화면별 지연 받기
 const DataCenterPage = lazyScreen('자료 센터', () => import('./pages/DataCenterPage.jsx'));   // 4.34: 자료 센터 · 4.89: 처음 열 때 받는다
 const GlobalSearchPage = lazyScreen('통합검색', () => import('./pages/GlobalSearchPage.jsx'));   // 4.89: 처음 열 때 받는다
@@ -44,7 +45,6 @@ const OwnerPage = lazyScreen('관리앱', () => import('./pages/OwnerPage.jsx'))
 const HealthPage = lazyScreen('건강 점검', () => import('./pages/HealthPage.jsx'));  // V8.40: 항차 건강 점검 · 4.89: 처음 열 때 받는다
 const FoodPage = lazyScreen('맛집', () => import('./pages/FoodPage.jsx'));       // V8.60: 맛집 수첩+돌림판 · 4.89: 처음 열 때 받는다
 const AuxPage = lazyScreen('보조기능', () => import('./pages/AuxPage.jsx'));         // TallyOne 1.0: 보조기능 화면(#/aux — 팀M 구현) · 4.89: 처음 열 때 받는다
-const StaffManagerModal = lazyScreen('인원 관리', () => import('./components/StaffManagerModal.jsx'));   // 4.89: 처음 열 때 받는다
 
 // TallyOne 1.0 (K2): 수석 전용 라우트(#/chief·#/search) 접근 차단 안내 화면
 function DeniedChiefOnly({ onGoHome }) {
@@ -129,7 +129,6 @@ export default function App() {
   const rechoiceRef = useRef('');       // 3.50: [변경] 을 누른 사람 이름 — 같은 사람이 다시 고르면 로그인 절차를 다시 타지 않는다(handleSelectInspector 는 deps [] 라 state 를 못 본다)
   //  3.7-04: 업데이트 새로고침으로 되살릴 검수원 — handleSelectInspector 가 준비되면 그것으로 로그인한다.
   const resumeRef = useRef('');
-  const [showStaffManager, setShowStaffManager] = useState(false);  // M5.73
   const [online, setOnline] = useState(true);
   // TallyOne 1.5: 화면 데이터만 새로고침 — 페이지 리로드 없이 실시간 구독 재연결(로그인 유지).
   const [refreshing, setRefreshing] = useState(false);
@@ -344,7 +343,6 @@ export default function App() {
     if (!inspector) return;
     import('./push.js').then((m) => m.refreshPushIfOn(inspector)).catch((e) => console.warn('[push] 갱신 모듈 못 불러왔어요:', e && e.message));
   }, [inspector]);
-  const isAdmin = isAdminName(adminGuard, inspector);
   // TallyOne 1.0 (K2): 라우트 게이트 — 수석(부수석 포함) 또는 소유자만 #/chief·#/search
   // 1.41: 판정을 canOpenChief 한 곳으로 모았다(종전엔 네 곳이 각자 했고 서로 달랐다).
   //   devAccessMap 을 의존성에 넣어 명단이 바뀌면 다시 그린다 — 모듈 캐시만 바뀌면 렌더가 안 돈다.
@@ -732,6 +730,10 @@ export default function App() {
     return () => window.removeEventListener(MIR_GOTO_EVENT, h);
   }, [navigate]);
 
+  //  ★ 5.55 관리앱 덮어 띄우기 — 항차 화면에서 👑를 누르면 주소를 옮기지 않고 작업 화면 위에 덮는다(작업 화면은 내려가지 않는다). 그 밖의 화면은 종전대로 #/owner.
+  //    검수사 2026-12-14 «검수작업을 하다가 관리앱을 보려면 작업모드에서 나와야 하고 또다시 작업모드 설정을 해야 되는 불편함 때문이야».
+  const { ownerDoor, openOwner, closeOwner, ownerOver } = useOwnerOver({ inspector, route, navigate, n: ownerReqCount, err: useReqErr });   // 소유자가 아니면 문도 덮개도 없다
+
   // ── TallyOne 1.0: 로그인 게이트 — 로그인 전에는 어떤 라우트도 렌더하지 않는다. ──
   //   로그인 상태에서 #/login에 오면 검수원 변경 화면(돌아가기 버튼 제공).
   //  3.50: 로그인은 됐는데 «작업자/조회만» 을 아직 안 골랐으면(workChoice null) 선택 화면이 선다 — 진입 전이다. 헤더 [변경] 도 이 길로 온다.
@@ -830,10 +832,9 @@ export default function App() {
         onSwitchWorker={isOffShiftView(workChoice) ? handleSwitchToWorker : null}   /* 4.79: 근무시간 밖 조회만 → 작업자로 전환(확인 한 번은 헤더가 묻는다) */
         onChangeWork={() => { prevChoiceRef.current = workChoice; rechoiceRef.current = inspector; setWorkChoice(null); }}   /* 3.50: 선박·호기 다시 고르기(조회만 ↔ 작업자 전환도 여기서) */
         onChangeInspector={() => { setAutoLogoutNotice(''); navigate('login'); }}
-        onOpenStaffManager={isAdmin ? () => setShowStaffManager(true) : null}
         onGoHome={() => navigate('home')}
         onOpenAux={() => navigate('aux')}
-        onOpenOwner={isOwnerName(inspector) ? () => navigate('owner') : null}
+        onOpenOwner={openOwner}   /* 5.55: 항차 화면이면 덮어 띄운다 */
         ownerReqCount={ownerReqCount}   /* 5.42: 대기 중인 사용 요청 수 — 👑 오른쪽 위 빨간 숫자(0이면 없음) */
         ownerReqErr={isOwnerName(inspector) ? useReqErr : ''}   /* 5.43: 요청 목록 구독 실패 — 👑 오른쪽 위 «!» */
         onLogout={handleLogout}
@@ -844,6 +845,7 @@ export default function App() {
       {/* 1.58: V9.05 「오래됨」 배너 철거 — 보관소가 정본이라 로컬과 대조할 일이 없다.
           1.60-01: 그 자리에 잠깐 있던 「이 기기 사본을 올렸습니다」 통지도 없앴다.
           자동 업로드가 지운 허상 72건을 되살린 사고(2026-08-13) 뒤 장치 자체를 폐기했다. */}
+      <OwnerDoorCtx.Provider value={ownerDoor}>{/* 5.55: 작업 줄(WorkFrame·BayViewWork) 👑 의 문 — 소유자가 아니면 null */}
       <main className="pb-20" data-app-main="1">{/* 4.24: 수석 상황판(컴)이 화면 한 장일 때 아래 여백을 접는 표식(index.css data-chief-fill) */}
         {missingVoyNote && (
           <div className="max-w-3xl mx-auto mt-2 px-3" data-missing-voy="1">
@@ -933,7 +935,7 @@ export default function App() {
         {route.name === 'owner' && (
           <OwnerPage inspector={inspector} voyages={voyages} onGoHome={() => navigate('home')}
             inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(명단은 인원 관리 창과 같은 inspectorsView) · 5.43 퇴사자 판 */
-            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}/>   /* 5.43: 관리앱에서 인원 관리 창을 여는 길은 없앴다(기능은 «기타» 타일로 · 헤더 ⋮ 메뉴의 [인원 관리]는 그대로) */
+            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}/>   /* 5.55: 인원 관리 창은 관리앱 아래 탭 줄에서만 연다(헤더 ⋮ 메뉴에서 뺐다) */
         )}
         {/* TallyOne 1.0: 보조기능 화면 (#/aux — 구현은 팀M AuxPage) */}
         {route.name === 'aux' && (
@@ -987,6 +989,12 @@ export default function App() {
         )}
         </React.Suspense>
       </main>
+      </OwnerDoorCtx.Provider>
+      {ownerOver && (
+        <OwnerOver onClose={closeOwner}><React.Suspense fallback={<LazyLoading label="관리앱" />}>
+          <OwnerPage over inspector={inspector} voyages={voyages} onGoHome={closeOwner} inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff} />
+        </React.Suspense></OwnerOver>
+      )}
 
       {/* ★ 2.87 — 미르가 부른 플랜. 있던 화면은 **뒤에 그대로 살아 있다.**
            닫으면 이 덮개만 걷히므로 홈에서 물었으면 홈, 수석 화면에서 물었으면 수석 화면이다.
@@ -1026,16 +1034,6 @@ export default function App() {
       <footer className="text-center text-xxs text-dim-500 pb-24 pt-4 leading-relaxed" data-app-footer="1">{/* 4.24: 수석 상황판(컴) 화면 한 장일 때만 접힌다(index.css data-chief-fill) */}
         © 2026 (주)그린마린(Green Marine) · 개발 연지아빠 · 저작권은 개발자 연지아빠에게 있습니다
       </footer>
-
-      {showStaffManager && (<React.Suspense fallback={null}>{/* 4.89: 인원 관리 창은 처음 열 때 받는다 */}
-        <StaffManagerModal
-          current={inspector}
-          inspectors={inspectorsView}
-          extraStaff={extraStaff}
-          deletedStaff={deletedStaff}
-          onClose={() => setShowStaffManager(false)}
-        />
-      </React.Suspense>)}
 
       {/* M3.68: 로그인/로그아웃 인사 모달 + 근무 시간대 예보 */}
       {greeting && (

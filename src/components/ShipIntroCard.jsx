@@ -117,7 +117,7 @@ export default function ShipIntroCard({ info, inspector, portMisData = {},
       const res = await generator({ name: shipName, callsign: info?.callsign || '', imo: info?.imo || '',
         carrier: info?.carrier || '', code: String(info?.vsl || '').trim() });
       // eslint-disable-next-line no-unused-expressions
-      if (!res.ok) { setErr(`생성 실패: ${res.error} — 헤더 ⋮ 메뉴에서 AI 검색 키를 확인하세요.`); return; }
+      if (!res.ok) { setErr(`생성 실패: ${res.error} — 계속 안 되면 관리자에게 알려 주세요.`); return; }
       const rec = { text: res.text, sources: res.sources || [], by: inspector || '', at: Date.now() };
       setIntro(rec);
       window.__shipIntroCache = { ...(window.__shipIntroCache || {}), [shipId]: res.text };

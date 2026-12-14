@@ -38,7 +38,7 @@ const GEMINI_MODEL = 'gemini-3.5-flash-lite';   // 5.53: 사진 읽기 기본 = 
 const GEMINI_MODEL_FB = 'gemini-3.5-flash';   // 5.53: 3.5-flash 무료 몫은 하루 20번뿐 — 기본 모델이 막혔을 때만
 // (앞 판) GEMINI_MODEL = 'gemini-3.5-flash';   // 5.49-05: 2.5-flash 는 새 무료 키(2026-12-11 tallyfree)에서 «새 사용자에게 안 줌»으로 거절 — 사진 읽기 제미나이 길을 3.5-flash 로(검수사 15:51 «위험성없이 가죠 수정 바랍니다») · M5.80: Pro → Flash
 // V9.57(G11): 키 부재 공통 안내 문구 — 조용한 실패 금지.
-const NO_KEY_MSG = 'Gemini API 키가 없습니다. 헤더 🔑 버튼(설정)에서 AI 키를 등록하세요.';
+export const NO_KEY_MSG = 'Gemini API 키가 없습니다. 🔑 관리자에게 알려 주세요.';   // 5.55: 키 창이 관리앱(소유자)으로 옮겨 가 검수원에게는 알릴 곳만 말한다 · 다른 화면도 이 글 한 벌
 
 // M6.14d: 매 호출 시 localStorage에서 검수원 본인 키 우선 사용
 //   M5.70에 패턴만 있고 SK 정의/UI 누락되어 실제로는 작동 안 했던 버그 완전 수정.
@@ -51,7 +51,7 @@ function getActiveGeminiKey() {
 }
 /* ★ TallyOne 3.43 (판 C) — **공용 키(검수사 부담) 한 벌.** 검수사 2026-09-10 «1번인데 회사 유료키가 아니고 제가 부담합니다».
    미르(mirModel)가 판 B부터 쓰는 `mir_config/aiKey` 를 여섯 창구(검색패널 AI·선박 소개·PDF 베이·사진 리스트·리퍼 사진·
-   PORT-MIS 캡처)도 같이 쓴다 — 공용 키가 비어 있을 때만 개인 키(헤더 🔑). 키를 소스에 두지 않는다.
+   PORT-MIS 캡처)도 같이 쓴다 — 공용 키가 비어 있을 때만 개인 키(관리앱 «기타» → AI 검색 키). 키를 소스에 두지 않는다.
    ⚠ 종전엔 여섯 곳이 각자 `_storage.get(SK.geminiKey) || GEMINI_API_KEY` 로 키를 찾아 **개인 키가 없는 검수원은 전부 조용히
      막혔다**(«키 없음» 안내). 이제 판정은 이 함수 하나다(§4-4 «같은 판정은 한 벌»). */
 export async function resolveAiKey() {

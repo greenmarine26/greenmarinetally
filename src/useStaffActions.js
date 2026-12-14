@@ -412,8 +412,10 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     }
   };
 
+  //  5.55 — 관리앱 위에 뜬 인원 관리 창(제 벌의 처리기를 쓴다)이 관리자 권한·기기를 바꾸고 닫히면, 밑의 화면이 들고 있던 보호 정보를 다시 읽는다.
+  const reloadGuard = () => fbGetAdminGuard().then((g) => setGuardInfo(g)).catch((e) => console.warn('[인원] 관리자 보호 정보 다시 읽기 실패', e));
   return {
-    guardInfo, setGuardInfo, adminNames, inspectorMap,
+    guardInfo, setGuardInfo, reloadGuard, adminNames, inspectorMap,
     devAccess, devBusy, handleToggleDev,
     execView, execBusy, handleToggleExec,
     matrixEditors, mxBusy, handleToggleMatrix,

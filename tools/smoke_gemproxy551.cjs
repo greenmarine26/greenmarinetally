@@ -1,5 +1,5 @@
 // 5.51 연막 — 제미나이도 키 없이 대리 창구로. mir_config.geminiProxy=true · aiKey 없음이면 실소스 aiCall 이 창구 /gemini/<모델>:generateContent 로 키 머리 없이 가고,
-//   개인 키(헤더 🔑)만 있으면 종전대로 구글로 바로 간다. 소스에 «?key=» 공용 키 호출이 없어야 한다(키 시험 창 GeminiKeyModal 의 개인 키 시험은 예외).
+//   개인 키(AI 검색 키 창)만 있으면 종전대로 구글로 바로 간다. 소스에 «?key=» 공용 키 호출이 없어야 한다(키 시험 창 GeminiKeyModal 의 개인 키 시험은 예외).
 const fs = require('fs'); const path = require('path');
 const OUT = process.argv[2]; const ROOT = process.argv[3] || process.cwd();
 let bad = 0; const check = (n, ok, info) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok ? '' : ' — ' + (info || ''))); if (!ok) bad++; };

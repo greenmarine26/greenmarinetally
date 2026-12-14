@@ -290,10 +290,10 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   DB.setAt('ai_console/monthSpend', FIX.ai_console.monthSpend);
 
   // ───────────────────────── ⑤ 기타
-  console.log('[6] «기타» — 타일 여섯 · 각자 작은 판');
+  console.log('[6] «기타» — 타일 일곱 · 각자 작은 판');
   await tabTo('etc');
   const tiles = $$('[data-etc-tile]');
-  ok(tiles.map((t) => t.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak' && /repeat\(2,/.test(tiles[0].parentElement.getAttribute('style')) && /퇴사자11명 · 복구/.test($('[data-etc-tile="ret"]').textContent), '타일 여섯(2열) — 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자(11명 · 복구) · 백업');
+  ok(tiles.map((t) => t.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key' && /repeat\(2,/.test(tiles[0].parentElement.getAttribute('style')) && /퇴사자11명 · 복구/.test($('[data-etc-tile="ret"]').textContent), '타일 일곱(2열) — 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자(11명 · 복구) · 백업 · AI 검색 키(5.55)');
   ok(!$('[data-danger-zone]') && !/위험 구역|모든 작업 보고 삭제|인원 관리/.test($('[data-owner-menu]').textContent), '위험 구역·모든 작업 보고 삭제·인원 관리 창 입구가 없다');
   //  교대 시각
   click($('[data-etc-tile="shift"]')); await until(() => $('[data-etc-shift] [data-shiftsnap]'));
@@ -336,7 +336,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   ok(/백업 완료/.test(notice()) && (w.__dl || []).some((x) => /^tallyman_backup_/.test(String(x))), '[전체 자료 받기] — 백업 파일을 내리고 결과를 알린다');
   click($('[data-owner-sheet="backup"] [data-owner-sheet-close]')); await wait(60);
   await tabTo('gate');
-  ok($('[data-gate-body]') && $$('[data-owner-tabbtn]').map((b) => b.textContent).join() === '출입,활동,비용,기타', '아래 탭 넷 그대로 · «출입»으로 돌아온다');
+  ok($('[data-gate-body]') && $$('[data-owner-tabbtn]').map((b) => b.textContent).join() === '출입,인원 관리,활동,비용,기타', '아래 탭 줄(5.55 인원 관리 더함) · «출입»으로 돌아온다');
 
   // ───────────────────────── ⑥ 헤더
   console.log('[7] 헤더 👑 — 숫자 · 구독 실패 «!»');
@@ -354,8 +354,8 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   console.log('[8] 연결 구조 · 판 번호');
   const op = rd('src/pages/OwnerPage.jsx'), app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), ob = rd('src/ownerBoard.js'), ur = rd('src/useReq.js'), fb = noCmt(rd('src/firebase.js')), sa = rd('src/useStaffActions.js'), md = rd('src/components/StaffManagerModal.jsx'), et = rd('src/components/OwnerEtc.jsx'), ac = rd('src/components/OwnerActivity.jsx'), bs = rd('build.sh');
   ok(/^\/\/ 관리앱 집계 한 벌/.test(ob) && !/from '(react|\.\/firebase\.js)'/.test(ob) && /^\/\/ /.test(et) && /^\/\/ /.test(ac) && /^\/\/ /.test(rd('src/components/ownerUi.jsx')), '새 파일 첫 줄 한국어 역할 주석 · 집계 파일은 React·firebase 를 부르지 않는다');
-  ok(!/fbClearAllReportsAllVoyages|data-danger-zone|askClearAllDanger|onOpenStaffManager/.test(noCmt(op) + noCmt(et)) && /export async function fbClearAllReportsAllVoyages/.test(fb), '관리앱에 위험 구역·인원 관리 창 입구가 없다(firebase 함수는 남김)');
-  ok(/onOpenStaffManager=\{isAdmin \? \(\) => setShowStaffManager\(true\) : null\}/.test(app) && /\{onOpenStaffManager && \(/.test(hd) && /<StaffManagerModal/.test(app), '헤더 ⋮ 메뉴 [인원 관리] 길은 그대로(손대지 않음)');
+  ok(!/fbClearAllReportsAllVoyages|data-danger-zone|askClearAllDanger|onOpenStaffManager/.test(noCmt(op) + noCmt(et)) && /export async function fbClearAllReportsAllVoyages/.test(fb), '관리앱에 위험 구역이 없다(firebase 함수는 남김)');
+  ok(!/onOpenStaffManager|showStaffManager|StaffManagerModal/.test(noCmt(app)) && !/onOpenStaffManager|GeminiKeyModal/.test(noCmt(hd)) && /lazyScreen\('인원 관리', \(\) => import\('\.\.\/components\/StaffManagerModal\.jsx'\)\)/.test(op) && /<StaffManagerModal current=\{inspector\}/.test(op), '5.55 [인원 관리]는 헤더 ⋮ 메뉴에서 빠지고 관리앱 아래 탭 줄에서 쓰던 창을 연다');
   ok(/handleAddStaff\(newName, newRank, newDuty\)/.test(md) && !/fbAddStaff|fbBackupAll|hashPassword|buildRecoveryRecord/.test(noCmt(md)) && /fbAddStaff\(raw, role\)/.test(sa) && /fbBackupAll\(\)/.test(sa), '인원 추가·비밀번호·복구 코드·신뢰 기기·백업 처리기는 useStaffActions 한 벌 — 인원 관리 창과 «기타» 타일이 같이 쓴다');
   ok(/pendingUseReqs\(reqTree, \{ staffOff: act\.staffOff, skip: \[inspector, \.\.\.HIDDEN_STAFF\], roleOf: displayRole, deleted: deletedStaff, coneAllow: coneAllow \|\| undefined \}\)/.test(op) && /pendingUseReqCount\(useReqTree, \{ staffOff: staffOffMap, skip: \[inspector, \.\.\.HIDDEN_STAFF\], deleted: deletedStaff, coneAllow: reqConeAllow \|\| undefined \}\)/.test(app), '«출입»과 헤더 숫자가 같은 판정·같은 제외(퇴사자·열린 기기)로 센다');
   ok(!/onValue|onChild/.test(noCmt(op) + noCmt(ac)) && (op.match(/fbGetAccessLog\(/g) || []).length === 1 && (op.match(/fbGetActivityDays\(/g) || []).length === 1, '활동·접속 기록은 구독하지 않고 한 번씩만 읽는다');

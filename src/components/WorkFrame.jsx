@@ -6,6 +6,7 @@
 //   ⚠ 뒤로가기(폰)는 ◀ 전 화면과 같다. onBack 은 ref 로 본다(deps 가 바뀔 때마다 history 를 또 쌓지 않게) · 틀 칸(wf)은 하나만 쌓는다.
 //   높이 — 위 칸은 내용 크기(넘치면 위 칸만 줄어 스크롤) · 확인 단추 칸은 늘 보임 · 아래 칸은 나머지(최소 64px — 단추 한 줄, 스크롤).
 import React, { useRef, useCallback, useEffect } from 'react';
+import { OwnerDoorChip, useOwnerDoor } from './OwnerOver.jsx';   // 5.55: 작업 줄 👑 — 소유자에게만(문이 비어 있으면 아무것도 그리지 않는다)
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -24,13 +25,15 @@ export const wfChip = (cls) => `px-2 py-0.5 rounded-pill text-xxs font-black shr
 
 //  맨 위 한 줄의 앞쪽(모드·자동/수동·베이·단·남은) — 두 화면이 같은 꼴로 쓰게 한 벌
 export function WorkBarInfo({ mode, kind, bayText, tier, remain }) {
+  const door = useOwnerDoor();   // 5.55: 👑가 서는 소유자 폰(좁은 폭)에서만 데크·홀드의 색 점을 접는다 — 칸 색이 같은 뜻이다. «05(06)07 … 남은 144대»까지 360 에서 안 잘린다
+  const dot = (x) => (door ? <span className="hidden sm:inline">{x} </span> : `${x} `);
   return (
     <>{/* 낱말 사이 빈칸({' '}) — 플렉스 줄에서는 그려지지 않고(공백만인 글은 칸이 안 된다) 글로 읽을 때만 띄운다(음성·검사) */}
       <span className={wfChip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{mode === 'loading' ? '선적' : '양하'}</span>{' '}
       <span className={wfChip(kind === 'auto' ? 'bg-violet-700 text-white' : 'bg-amber-700 text-white')}>{kind === 'auto' ? '자동' : '수동'}</span>{' '}
       {bayText ? <span className="mono font-black text-amber-300 text-base shrink-0" data-wf-bay="1">{bayText}</span> : null}{' '}
       {tier === 'deck' || tier === 'hold'
-        ? <span className={wfChip(tier === 'hold' ? 'bg-amber-700 text-white' : 'bg-sky-700 text-white')}>{tier === 'hold' ? '🟠 홀드' : '🔵 데크'}</span>
+        ? <span className={wfChip(tier === 'hold' ? 'bg-amber-700 text-white' : 'bg-sky-700 text-white')}>{dot(tier === 'hold' ? '🟠' : '🔵')}{tier === 'hold' ? '홀드' : '데크'}</span>
         : null}{' '}
       {remain != null ? <span className="text-xxs text-dim-300 truncate" data-wf-remain="1">남은 {remain}대</span> : null}
     </>
@@ -38,6 +41,7 @@ export function WorkBarInfo({ mode, kind, bayText, tier, remain }) {
 }
 
 export default function WorkFrame({ bar, top, action, bottom, onBack, backLabel = '◀ 전 화면', name = '' }) {
+  const door = useOwnerDoor();
   const backRef = useRef(onBack); backRef.current = onBack;
   const back = useCallback(() => { if (backRef.current) backRef.current(); }, []);
   //  폰 뒤로가기 — 가짜 history 칸은 하나만(App B-6 홈 가드와 같은 꼴). 지금 칸이 이미 틀 칸(wf)이면 더 쌓지 않는다 — 틀을 열고 닫을 때마다 칸이 쌓이던 자리(4.27 감사 하-1).
@@ -51,8 +55,14 @@ export default function WorkFrame({ bar, top, action, bottom, onBack, backLabel 
   return (
     <div className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" style={{ height: '100dvh', margin: 0, paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} data-workframe={name || '1'}>{/* 4.87-10: 아이폰 위·아래 막대만큼 안쪽으로 */}{/* margin 0 — 부모의 space-y 가 고정 틀을 12px 밀어 내렸다(실측) */}
       <div className="h-10 shrink-0 flex items-center gap-1.5 px-2 bg-ink-900 border-b border-line whitespace-nowrap" data-wf-bar="1">
-        <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">{bar}</div>{' '}
-        <button onClick={back} className="shrink-0 px-2.5 py-1 rounded-pill text-xs font-black bg-ink-800 border border-line text-dim-100" data-wf-back="1">{backLabel}</button>
+        <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden" style={door ? { gap: 4 } : undefined}>{bar}</div>{' '}
+        <OwnerDoorChip where="workframe" />
+        {/* 5.55: 👑가 서는 소유자 폰에서는 [◀ 전 화면]을 ◀ 로 줄여 «남은 N대»가 잘리지 않게 한다(뜻은 aria-label) — 그 밖의 사람은 종전 그대로 */}
+        {door ? (
+          <button onClick={back} aria-label={backLabel} title={backLabel} className="shrink-0 px-2.5 py-1 rounded-pill text-xs font-black bg-ink-800 border border-line text-dim-100" style={{ paddingLeft: 9, paddingRight: 9 }} data-wf-back="1">{backLabel.slice(0, 1)}<span className="hidden sm:inline">{backLabel.slice(1)}</span></button>
+        ) : (
+          <button onClick={back} className="shrink-0 px-2.5 py-1 rounded-pill text-xs font-black bg-ink-800 border border-line text-dim-100" data-wf-back="1">{backLabel}</button>
+        )}
       </div>
       <div className="min-h-0 overflow-y-auto px-2 pt-2 space-y-2" style={{ flex: '0 1 auto' }} data-wf-top="1">{top}</div>
       <div className="shrink-0 px-2 pt-2 pb-2" data-wf-action="1">{action}</div>

@@ -8,7 +8,7 @@ import { ocrPortMisCapture } from '../mixerUpload.js';
 import { fbSavePortMisBatch, fbReplacePortMisBatch, fbSubscribePortMis, db } from '../firebase.js';
 import { ref, remove } from 'firebase/database';
 import { parsePortMisExcel, formatBerth } from '../utils.js';
-import { resolveAiKey } from '../gemini.js';   // 3.43: 공용 키(검수사 부담) → 개인 키
+import { resolveAiKey, NO_KEY_MSG } from '../gemini.js';   // 3.43: 공용 키(검수사 부담) → 개인 키
 
 export default function PortMisCaptureModal({ onClose }) {
   const [step, setStep] = useState('pick');  // pick → analyzing → review → saving → done | view
@@ -86,7 +86,7 @@ export default function PortMisCaptureModal({ onClose }) {
     // 3.43: 공용 키(검수사 부담) → 개인 키
     const key = await resolveAiKey();
     if (!key) {
-      setError('Gemini API 키 없음 (헤더 🔑 버튼에서 설정)');
+      setError(NO_KEY_MSG);
       setStep('pick');
       return;
     }

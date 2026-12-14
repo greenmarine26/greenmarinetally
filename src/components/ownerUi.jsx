@@ -1,6 +1,7 @@
 // 관리앱 화면 부품 한 벌 — 어두운 판 색(C)·선 단추·알림 줄·아래에서 올라오는 판·두 칸 전환 단추. «출입»·«활동»·«기타»·콘앱 기기 목록이 같이 쓴다
 //   5.42 «출입»에서 쓰던 색·단추를 5.43 에 이 파일로 꺼냈다(값은 그대로). 검수사가 «이대로»라고 한 그림의 값(열림 초록 · 막힘 빨강 · 소유자 금색 · 요청 줄 누런 바탕).
 import React from 'react';
+import { useBackLayer } from '../backHandler.js';   // 5.55: 판마다 뒤로가기 한 겹
 
 export const C = { G: '#3ddc84', GB: '#12301f', G2: '#2a8f5a', G3: '#1f5c3d', R: '#ff6b6b', RB: '#3a1719', Y: '#f0c040', YB: '#33290c', REQ: '#221c0c', REQL: '#6b5514', LINE: '#3a4552', BG: '#0d1318', FG: '#e8edf2', DIM: '#9aa7b4', DIM2: '#7d8894', SUB: '#c3ccd6', BOX: '#161d25', CELL: '#1b232c', SHEET: '#18212a', SEP: '#27313b', SEG: '#2a3644', BAR: '#2d5a8f', BARHI: '#4c9aff', SHIP: '#f0a040' };
 export const BTN_LINE = { minHeight: 44, padding: '0 16px', borderRadius: 10, border: `1px solid ${C.LINE}`, background: 'transparent', color: C.FG, fontSize: 14 };
@@ -31,8 +32,15 @@ export function Seg({ items, value, onChange, name }) {
   );
 }
 
-//  아래에서 올라오는 판 — 바깥을 누르거나 [닫기]로 닫는다
+//  5.55 — 제 파일에서 겹을 걸 수 없는 창(여럿이 쓰는 창·화면 안에 바로 그린 목록)을 감싼다. 폰 뒤로가기가 이 창만 닫는다.
+export function BackLayer({ onClose, children }) {
+  useBackLayer(onClose);
+  return <>{children}</>;
+}
+
+//  아래에서 올라오는 판 — 바깥을 누르거나 [닫기]·폰 뒤로가기로 닫는다
 export function Sheet({ line = C.DIM2, title, sub, onClose, children, tag, z = 46 }) {
+  useBackLayer(onClose);
   return (
     <div className="fixed inset-0 flex flex-col justify-end" style={{ zIndex: z, background: 'rgba(0,0,0,0.55)' }} data-owner-sheet={tag || '1'} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="w-full max-w-3xl mx-auto flex flex-col" style={{ background: C.SHEET, color: C.FG, borderRadius: '18px 18px 0 0', borderTop: `4px solid ${line}`, padding: '14px 16px 18px', gap: 6, maxHeight: '92vh', overflowY: 'auto' }}>
