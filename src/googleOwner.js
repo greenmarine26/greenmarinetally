@@ -1,5 +1,5 @@
 // 관리앱 «검수사 구글 계정으로 들어가기» 실제 손(5.57) — firebase/auth 의 팝업·redirect·결과 받기를 googleOwnerCore.js 판정 한 벌에 넣어 준다. 관리앱·잠근 판 요청서 화면이 처음 쓸 때 불러온다(앱 첫 화면 번들에 싣지 않는다).
-import { GoogleAuthProvider, signOut, linkWithPopup, linkWithRedirect, signInWithPopup, signInWithRedirect, signInWithCredential, getRedirectResult, browserPopupRedirectResolver } from 'firebase/auth';
+import { GoogleAuthProvider, signOut, linkWithPopup, signInWithPopup, signInWithRedirect, signInWithCredential, getRedirectResult, browserPopupRedirectResolver } from 'firebase/auth';
 import { tallyAuth } from './tallyAuth.js';   // dbPassSdk.js 를 끌어들이지 않는다(관리앱 화면 연막 스텁과 맞게)
 import { dbPassReAdmitNow, dbPassState } from './dbPass.js';
 import { dbReqCall } from './guardApi.js';   // B2 — 나갈 때 창구 unowner(구글 토큰이 살아 있을 때)
@@ -15,7 +15,6 @@ export const googleOwner = makeGoogleOwner({
   storage: store,
   linkWithPopup: (u, p) => linkWithPopup(u, p, R),
   signInWithPopup: (a, p) => signInWithPopup(a, p, R),
-  linkWithRedirect: (u, p) => linkWithRedirect(u, p, R),
   signInWithRedirect: (a, p) => signInWithRedirect(a, p, R),
   signInWithCredential: (a, c) => signInWithCredential(a, c),
   getRedirectResult: (a) => getRedirectResult(a, R),

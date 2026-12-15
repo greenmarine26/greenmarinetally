@@ -710,8 +710,10 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   fi
   # 4.33: 출력센터 X-RAY 리스트 출구(양하만) · X-RAY 탭 자동 출력 — 양하·선적 두 허브를 그려 단추를 세고, 숨긴 탭이 인쇄를 한 번 내는지 잰다.
   SMOKE_XH=$(mktemp /dev/shm/hometmp/_smokexh_XXXXXX.js)
+  #  5.57-01: firebase 는 메모리 스텁으로(실 RTDB 를 읽어 왔다 — DB 잠금 뒤 PERMISSION_DENIED 로 자동 출력이 멈춰 실패)
   if npx esbuild tools/smoke_xrayhub433.jsx --bundle --loader:.jsx=jsx --loader:.png=dataurl --loader:.json=json --jsx=automatic \
        --external:fs --external:path --external:url \
+       --alias:firebase/app=./tools/stub_fbdb_mem.js --alias:firebase/database=./tools/stub_fbdb_mem.js --alias:firebase/storage=./tools/stub_fbdb_mem.js \
        --outfile="$SMOKE_XH" --define:process.env.NODE_ENV='"development"' --log-level=error; then
     node tools/smoke_xrayhub433.cjs "$SMOKE_XH" || { echo "✗ 출력센터 X-RAY 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_XH"; exit 1; }
     rm -f "$SMOKE_XH"

@@ -16,13 +16,17 @@ const WHY = {
   'auth/too-many-requests': '시도가 너무 많아 구글이 잠시 막았습니다. 조금 뒤 다시 해 주십시오.',
   'auth/user-disabled': '이 구글 계정은 Firebase 에서 사용 중지되어 있습니다.',
   'auth/internal-error': '구글 로그인 중 내부 오류가 났습니다. 다시 해 주십시오.',
-  'redirect-no-result': '구글 로그인 결과를 받지 못했습니다 — 홈 화면 앱에서 브라우저가 다른 사이트 저장을 막으면 생깁니다. 크롬·사파리 브라우저에서 앱 주소를 열어 한 번 들어가 보십시오.',
+  'redirect-no-result': '구글 로그인 결과를 받지 못했습니다 — 홈 화면 앱에서 브라우저가 다른 사이트 저장을 막으면 생깁니다.',
+  //  5.57-01 — 5.57 은 홈 화면 앱에서 linkWithRedirect 를 불렀고, Firebase 가 그 안에서 resolver 없이 redirect 사용자를 저장하려다(_setRedirectUser) 이 오류를 냈다(initializeAuth 에 resolver 를 싣지 않았기 때문)
+  'auth/argument-error': '구글 로그인 준비 중 오류가 났습니다(argument-error).',
 };
 /** 실패 코드 → 화면 글(모르는 코드는 코드 그대로 붙인다) */
 export function googleWhy(code, msg) {
   const c = String(code || '');
   return WHY[c] || `구글 로그인에 실패했습니다 (${c || String(msg || '알 수 없음').slice(0, 80)}).`;
 }
+/** 5.57-01 — 홈 화면 앱에서 실패하면 덧붙이는 안내(폰 크롬 탭과 홈 화면 앱은 같은 저장소라 크롬에서 들어가면 앱도 들어와 있다) */
+export const CHROME_HINT = '폰 크롬에서 앱 주소(greenmarine26.github.io/greenmarinetally)를 열어 관리앱 «검수사 구글 계정으로 들어가기»로 들어간 뒤, 홈 화면 앱을 닫았다 다시 여십시오.';
 /** 홈 화면 앱으로 열렸나 — display-mode standalone(안드로이드·데스크톱) · navigator.standalone(iOS) */
 export function isStandalone(win) {
   const w = win || (typeof window !== 'undefined' ? window : null);
@@ -33,14 +37,14 @@ export function isStandalone(win) {
 export const hasGoogle = (u) => !!(u && !u.isAnonymous && (u.providerData || []).some((p) => p && p.providerId === 'google.com'));
 
 /**
- * d: { getAuth, provider(), standalone(), storage, unowner(uid), signOut(auth), linkWithPopup, signInWithPopup, linkWithRedirect, signInWithRedirect, signInWithCredential, getRedirectResult, credentialFromError, reAdmit() → 출입증 상태 }
+ * d: { getAuth, provider(), standalone(), storage, unowner(uid), signOut(auth), linkWithPopup, signInWithPopup, signInWithRedirect, signInWithCredential, getRedirectResult, credentialFromError, reAdmit() → 출입증 상태 }
  * 돌려줌 { signIn, resume, state, on }
  */
 export function makeGoogleOwner(d) {
   let st = { busy: false, ok: false, email: '', why: '' };
   const subs = new Set();
   const set = (p) => { st = { ...st, ...p }; for (const f of [...subs]) { try { f(st); } catch (e) { console.warn('[구글 입구] 구독 손 오류', e); } } return st; };
-  const fail = (why) => { set({ busy: false, ok: false, why }); return { ok: false, why }; };
+  const fail = (why0) => { const why = d.standalone() ? `${why0} ${CHROME_HINT}` : why0; set({ busy: false, ok: false, why }); return { ok: false, why }; };   // 5.57-01 — 홈 화면 앱이면 크롬 안내를 붙인다
   const codeOf = (e) => String((e && e.code) || '');
 
   async function finish(user) {
@@ -59,10 +63,12 @@ export function makeGoogleOwner(d) {
     if (!cred) return fail(googleWhy(codeOf(e), e && e.message));
     try { const r = await d.signInWithCredential(a, cred); return finish(r.user); } catch (e2) { return fail(googleWhy(codeOf(e2), e2 && e2.message)); }
   }
+  //  5.57-01 — redirect 는 늘 signInWithRedirect(이어 붙이기 linkWithRedirect 를 쓰지 않는다). link 는 Firebase 안에서 resolver 없이 redirect 사용자를 저장해 argument-error 를 낸다.
+  //    signIn 은 그 구글 계정의 uid 로 바로 들어간다 — 이미 다른 기기(컴)에 이어진 주인 구글 계정이면 그 uid 그대로(«이미 쓰인 계정» 갈래가 생기지 않는다). 이 기기의 익명 uid 는 버린다.
   async function redirect(a, u, prov) {
-    try { d.storage.setItem(GOOGLE_FLAG, JSON.stringify({ at: Date.now(), link: !!u })); } catch (e) { return fail(googleWhy('auth/web-storage-unsupported')); }
+    try { d.storage.setItem(GOOGLE_FLAG, JSON.stringify({ at: Date.now(), link: false })); } catch (e) { return fail(googleWhy('auth/web-storage-unsupported')); }
     try {
-      if (u) await d.linkWithRedirect(u, prov); else await d.signInWithRedirect(a, prov);
+      await d.signInWithRedirect(a, prov);
       set({ busy: true, why: '' });
       return { ok: false, redirecting: true };
     } catch (e) {

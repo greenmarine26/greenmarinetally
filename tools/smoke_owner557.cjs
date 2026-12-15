@@ -298,7 +298,7 @@ function fakeDb(tree0) {
         linkWithPopup: async () => { log.push('linkPopup'); if (o.popupErr) throw Object.assign(new Error('x'), { code: o.popupErr }); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
         signInWithPopup: async () => { log.push('signPopup'); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
         linkWithRedirect: async () => { log.push('linkRedirect'); if (o.redirErr) throw Object.assign(new Error('x'), { code: o.redirErr }); },
-        signInWithRedirect: async () => { log.push('signRedirect'); },
+        signInWithRedirect: async () => { log.push('signRedirect'); if (o.redirErr) throw Object.assign(new Error('x'), { code: o.redirErr }); },
         signInWithCredential: async (a, cred) => { log.push('cred:' + cred); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
         getRedirectResult: async () => { log.push('result'); if (o.resultErr) throw Object.assign(new Error('x'), { code: o.resultErr }); return o.result === undefined ? null : o.result; },
         credentialFromError: (e) => (e && e.code === 'auth/credential-already-in-use' ? 'GCRED' : null),
@@ -311,10 +311,15 @@ function fakeDb(tree0) {
     ok(res.ok && x.log.join() === 'linkPopup,readmit' && res.email === OWNER_EMAIL, '브라우저 — 익명 uid 에 구글을 이어 붙인다(팝업) → 출입증 다시 청함 → 소유자');
     x = mkC({ standalone: true });
     res = await x.c.signIn();
-    ok(res.redirecting && x.log.join() === 'linkRedirect' && x.d.storage.getItem(C.GOOGLE_FLAG), '홈 화면 앱(PWA) — 팝업 없이 redirect · 돌아올 표식을 남긴다');
+    ok(res.redirecting && x.log.join() === 'signRedirect' && x.d.storage.getItem(C.GOOGLE_FLAG), '홈 화면 앱(PWA) — 팝업 없이 redirect(5.57-01: 이어 붙이기 linkWithRedirect 가 아니라 signInWithRedirect) · 돌아올 표식을 남긴다');
+    x = mkC({ standalone: true, redirErr: 'auth/argument-error' });
+    ok(!/linkRedirect/.test(x.log.join()), '5.57-01 — 홈 화면 앱은 linkWithRedirect 를 부르지 않는다');
+    x = mkC({ standalone: true, popupErr: 'auth/unauthorized-domain' });
+    res = await x.c.signIn();
+    ok(res.redirecting && x.log.join() === 'signRedirect', '5.57-01 — 이미 이어진 계정이든 아니든 홈 화면 앱은 signInWithRedirect 하나(그 구글 계정 uid 로 바로 · «이미 쓰인 계정» 갈래 없음)');
     x = mkC({ popupErr: 'auth/popup-blocked' });
     res = await x.c.signIn();
-    ok(res.redirecting && x.log.join() === 'linkPopup,linkRedirect', '팝업이 막히면 redirect 로');
+    ok(res.redirecting && x.log.join() === 'linkPopup,signRedirect', '팝업이 막히면 redirect 로(signInWithRedirect)');
     x = mkC({ popupErr: 'auth/credential-already-in-use' });
     res = await x.c.signIn();
     ok(res.ok && x.log.join() === 'linkPopup,cred:GCRED,readmit', '이미 다른 기기에 이어진 구글 계정 — 그 계정으로 로그인(같은 소유자 uid)');
@@ -335,6 +340,13 @@ function fakeDb(tree0) {
     x = mkC({ storage: st2, result: null });
     res = await x.c.resume();
     ok(res && !res.ok && /결과를 받지 못했습니다/.test(res.why) && x.c.state().why, `redirect 결과가 없으면(홈 화면 앱 저장소 막힘 등) 화면 글 — «${res && res.why}»`);
+    const st4 = mem(); st4.setItem(C.GOOGLE_FLAG, JSON.stringify({ at: Date.now() }));
+    x = mkC({ storage: st4, result: null, standalone: true });
+    res = await x.c.resume();
+    ok(res && !res.ok && /결과를 받지 못했습니다/.test(res.why) && /폰 크롬에서 앱 주소/.test(res.why), `5.57-01 홈 화면 앱에서 결과가 없으면 «폰 크롬에서 열어 들어가기» 안내 — «${res && res.why}»`);
+    x = mkC({ standalone: true, redirErr: 'auth/argument-error' });
+    res = await x.c.signIn();
+    ok(!res.ok && /argument-error/.test(res.why) && /폰 크롬에서 앱 주소/.test(res.why), `5.57-01 홈 화면 앱 redirect 가 실패하면 까닭 + 크롬 안내 — «${res.why}»`);
     const st3 = mem(); st3.setItem(C.GOOGLE_FLAG, JSON.stringify({ at: Date.now() }));
     x = mkC({ storage: st3, resultErr: 'auth/credential-already-in-use' });
     res = await x.c.resume();
@@ -363,6 +375,41 @@ function fakeDb(tree0) {
     ok(C.isStandalone({ matchMedia: () => ({ matches: true }), navigator: {} }) && C.isStandalone({ matchMedia: () => ({ matches: false }), navigator: { standalone: true } }) && !C.isStandalone({ matchMedia: () => ({ matches: false }), navigator: {} }), '홈 화면 앱 판정 — display-mode standalone · iOS navigator.standalone');
   }
 
+  console.log('[7] 5.57-01 재현 — 실제 firebase/auth(브라우저판 · 가짜 fetch · 실 Firebase 에 닿지 않음)로 갈래마다 argument-error');
+  {
+    const esb = require(path.join(root, 'node_modules/esbuild'));
+    const code = esb.buildSync({ entryPoints: [path.join(root, 'tools/smoke_owner557_fb_entry.js')], bundle: true, platform: 'browser', format: 'iife', globalName: 'FBX', write: false, logLevel: 'error' }).outputFiles[0].text;
+    const { JSDOM, VirtualConsole } = require(path.join(root, 'node_modules/jsdom'));
+    const vc = new VirtualConsole(); const navs = []; vc.on('jsdomError', (e) => navs.push(String(e && e.message)));
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://greenmarine26.github.io/greenmarinetally/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
+    const w = dom.window;
+    w.Response = Response; w.Headers = Headers; w.Request = Request;
+    const nowS = Math.floor(Date.now() / 1000);
+    const ajwt = `${b64({ alg: 'RS256', kid: 'k' })}.${b64({ iss: 'https://securetoken.google.com/greenmarinetally', aud: 'greenmarinetally', sub: 'ANON1', user_id: 'ANON1', iat: nowS, exp: nowS + 3600, auth_time: nowS, firebase: { sign_in_provider: 'anonymous', identities: {} } })}.sig`;
+    const hosts = [];
+    w.fetch = async (u) => { hosts.push(new URL(String(u)).host); const body = /signUp/.test(u) ? { idToken: ajwt, refreshToken: 'R', expiresIn: '3600', localId: 'ANON1' } : /lookup/.test(u) ? { users: [{ localId: 'ANON1', providerUserInfo: [] }] } : /v1\/projects/.test(u) ? { authorizedDomains: ['greenmarine26.github.io'] } : {}; return new w.Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+    w.eval(code);
+    const F = w.FBX;
+    const a1 = F.make('r1');
+    const u1 = (await F.signInAnonymously(a1)).user;
+    let e1 = 'ok';
+    try { await F.linkWithRedirect(u1, new F.GoogleAuthProvider(), F.browserPopupRedirectResolver); } catch (e) { e1 = e.code; }
+    ok(e1 === 'auth/argument-error', `재현 ① 5.57 홈 화면 앱 길 — 익명 uid 에 linkWithRedirect(resolver 를 넘겨도) → ${e1}(Firebase 가 redirect 사용자를 resolver 없이 저장하려다 — initializeAuth 에 resolver 없음)`);
+    const a3 = F.make('r3');
+    let e3 = 'ok';
+    try { const r3 = await F.getRedirectResult(a3, F.browserPopupRedirectResolver); e3 = r3 === null ? 'null' : 'result'; } catch (e) { e3 = e.code || e.message; }
+    ok(e3 === 'null', `재현 ② 떠난 적 없는 getRedirectResult(resolver 넘김) → ${e3}(argument-error 아님)`);
+    const a2 = F.make('r2');
+    const p2 = F.signInWithRedirect(a2, new F.GoogleAuthProvider(), F.browserPopupRedirectResolver).then(() => 'ok', (e) => e.code || 'nocode:' + e.message);
+    const r2 = await Promise.race([p2, new Promise((r) => setTimeout(() => r('떠나는 중'), 3000))]);
+    ok(r2 === '떠나는 중' && navs.some((m) => /navigation/.test(m)), `재현 ③ 5.57-01 길 — signInWithRedirect(resolver 넘김)는 argument-error 없이 구글 쪽으로 떠난다 — ${r2}`);
+    ok(hosts.every((h) => h === 'identitytoolkit.googleapis.com'), `재현은 가짜 fetch 로만(실 Firebase 에 안 닿음) — ${[...new Set(hosts)].join(',')}`);
+    const go = rd('src/googleOwner.js'), core = rd('src/googleOwnerCore.js');
+    ok(!/linkWithRedirect/.test(go.replace(/^\s*\/\/.*$/gm, '')) && !/d\.linkWithRedirect/.test(core), '앱 — linkWithRedirect 를 부르는 곳이 없다');
+    ok(/getRedirectResult\(a, R\)/.test(go) && /signInWithRedirect\(a, p, R\)/.test(go) && /signInWithCredential\(a, c\)/.test(go), '앱 — getRedirectResult·signInWithRedirect 는 resolver 를 넘기고, signInWithCredential 은 resolver 가 필요 없다');
+    dom.window.close();
+  }
+
   console.log('[6] 연결 구조');
   const hits = allSrc('src').concat(allSrc('server/claude-proxy').filter((p) => !/deploy_bundle/.test(p))).filter((p) => rd(p).includes(OWNER_EMAIL));
   ok(hits.length === 1 && /server\/claude-proxy\/admit\.js$/.test(hits[0]) && /const OWNER_GOOGLE_EMAIL = 'yjkim1313@gmail\.com';/.test(rd('server/claude-proxy/admit.js')), `주인 구글 이메일은 상수 한 곳(OWNER_GOOGLE_EMAIL · 창구) — ${hits.join(', ')}`);
@@ -377,7 +424,7 @@ function fakeDb(tree0) {
   const sdk = rd('src/dbPassSdk.js');
   ok(/setGoogleIdSource\(ownerGoogleIdToken\)/.test(sdk) && /GOOGLE_FLAG/.test(sdk) && /import\('\.\/googleOwner\.js'\)/.test(sdk), '검수앱 — 구글 토큰 손을 등록 · redirect 로 돌아왔을 때만 구글 손을 불러온다');
   const go = rd('src/googleOwner.js');
-  ok(/browserPopupRedirectResolver/.test(go) && /linkWithRedirect/.test(go) && /getRedirectResult/.test(go) && /signInWithCredential/.test(go), 'googleOwner.js — 팝업·redirect·결과 받기·이미 쓰인 계정');
+  ok(/browserPopupRedirectResolver/.test(go) && /signInWithRedirect/.test(go) && /getRedirectResult/.test(go) && /signInWithCredential/.test(go), 'googleOwner.js — 팝업·redirect(signInWithRedirect)·결과 받기·이미 쓰인 계정');
   const op = rd('src/pages/OwnerPage.jsx'), sc = rd('src/components/DbReqScreen.jsx'), bar = rd('src/components/GoogleOwnerBar.jsx');
   ok(/<GoogleOwnerBar/.test(op) && /검수사 구글 계정으로 들어가기/.test(bar) && /data-google-why/.test(bar), '관리앱 입구 — «검수사 구글 계정으로 들어가기» · 실패 까닭 칸');
   ok(/GoogleOwnerBar/.test(sc) && !/guardVerify\(OWNER_NAME/.test(sc), '잠근 판 요청서 화면 — 구글 계정 입구(비밀번호로 소유자 묶기 없음)');
@@ -394,7 +441,7 @@ function fakeDb(tree0) {
     const fresh = esb.buildSync({ entryPoints: ['index.js'], absWorkingDir: cwd, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     ok(bun.slice(bun.indexOf('\n') + 1) === fresh, '배포 묶음 = 지금 소스(index·guard·admit)를 esbuild 로 묶은 것과 글자까지 같다(콘솔에 올릴 한 파일)');
   }
-  ok(/APP_VERSION = 'TallyOne 5\.57'/.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57/m.test(rd('src/utils.js')), '판 TallyOne 5.57 · APP_NOTE «[관리]»');
+  ok(/^export const APP_VERSION = 'TallyOne 5\.57-01'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57-01/m.test(rd('src/utils.js')), '판 TallyOne 5.57-01 · APP_NOTE «[관리]»');
 
   ok(overlaps.length === 0, `B1 이 연막의 모든 창구 PATCH 몸통 — 조상·자손 경로 겹침 0 ${overlaps.slice(0, 3).join(' | ')}`);
   console.log(`\n${bad ? '⛔' : '✅'} 5.57 관리앱 독립(주인 구글 계정) 연막검사 ${n - bad}/${n}`);
