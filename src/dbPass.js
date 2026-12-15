@@ -7,7 +7,8 @@ import { CLAUDE_PROXY_URL } from './proxyUrl.js';
 import { FB_CONFIG } from './fbConfig.js';
 import { tmoSignal } from './fetchTimeout.js';   // 응답 없으면 끊는다(4.56-01 한 벌)
 
-export const DB_GATE_ENFORCE = false;   // ⛔ 2단계 잠금 판에서만 true(규칙 잠금과 같은 날). 1단계는 false — 막힌 기기도 앱을 그대로 쓴다
+export const DB_GATE_ENFORCE = true;   // ★ 5.56-01 잠근 판(검수사 2026-12-15 19:21 «지금 바로 잠그세요») — 승인 안 된 uid 는 사용 요청서 화면. 앞 판 줄 ↓
+// (앞 판 5.56) export const DB_GATE_ENFORCE = false;   // ⛔ 2단계 잠금 판에서만 true(규칙 잠금과 같은 날). 1단계는 false — 막힌 기기도 앱을 그대로 쓴다
 export const DB_PASS_ADMIT_URL = `${CLAUDE_PROXY_URL}/admit`;
 const DB_HOST_RE = /(^|\.)firebasedatabase\.app$/;
 const REFRESH_EARLY_MS = 5 * 60e3;    // 만료 5분 전이면 새 토큰

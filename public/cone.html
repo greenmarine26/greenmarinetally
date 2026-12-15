@@ -898,7 +898,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.11</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.11-01</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1373,8 +1373,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.56';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.11';   // ★ 3.11 (TallyOne 5.56) DB 출입증 1단계 — 익명 로그인 → 대리 창구가 «소유자가 승인한 uid» 인지 본다 · 이 페이지의 DB 요청에 토큰(db-pass.js 한 벌). 1단계는 문지기 판정이 종전(cone_allow) 그대로 — 창구 답으로 막지 않는다. 막힌 화면 맨 위 안내(검수사 11:33 글). 검수사 2026-12-15 08:26·08:28.
+window.__APPV='TallyOne 5.56-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.11-01';   // ★ 3.11-01 (TallyOne 5.56-01) DB 출입증 잠근 판 — 기능 변경 없이 스위치만(db-pass.js 의 DbPass.enforce=true). 막힌 폰은 창구 답으로 막힌 화면·사용 요청서
+// (앞 판) window.__CONEV='ConeOne 3.11';   // ★ 3.11 (TallyOne 5.56) DB 출입증 1단계 — 익명 로그인 → 대리 창구가 «소유자가 승인한 uid» 인지 본다 · 이 페이지의 DB 요청에 토큰(db-pass.js 한 벌). 1단계는 문지기 판정이 종전(cone_allow) 그대로 — 창구 답으로 막지 않는다. 막힌 화면 맨 위 안내(검수사 11:33 글). 검수사 2026-12-15 08:26·08:28.
 // (앞 판) window.__CONEV='ConeOne 3.10';   // ★ 3.10 (TallyOne 5.45) 평택 양하분 입히기·미르 재료에 맞교환 줄(swapFix)을 같이 넘긴다 — 수석이 검수앱 상황판에서 누른 «MGN 확정»(목록 행 표식)·«맞교환 확정»(swapFix 짝)이 콘앱 미르 «양하 몇 대»에도 같은 수(검수앱 utils.ptkDischargeUnitsOf 한 벌). 검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다».
 // (앞 판) window.__CONEV='ConeOne 3.09';   // ★ 3.09 (TallyOne 5.44) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(cone-sw.js 가 그리고 누르면 콘앱이 열린다 · 토큰은 cone-push.js) · 요청서를 보낼 때마다 보관 기록에 한 줄 · 약속 위반으로 다시 막힌 폰은 까닭과 그때의 요청서를 본다 — 검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락» · 03:49 «약속근거라 보관» · 03:51 «약속위반이라 막았다는 증거».
 // (앞 판) window.__CONEV='ConeOne 3.08';   // ★ 3.08 (TallyOne 5.42) 막힌 폰이 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말)를 보낸다 — 관리자가 승인하면 열리고, 거부하면 사유 안내와 [다시 요청서 쓰기]. 글·판정은 cone-usereq.js(검수앱 useReq.js 한 벌). 검수사 2026-12-06 17:46 «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다».

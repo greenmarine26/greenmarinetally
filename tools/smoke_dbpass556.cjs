@@ -440,7 +440,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   const out = esb.buildSync({ entryPoints: [path.join(root, 'src/dbPass.js')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
   const mod = { exports: {} }; new Function('module', 'exports', 'require', out.outputFiles[0].text)(mod, mod.exports, require);
   const P = mod.exports;
-  ok(P.DB_GATE_ENFORCE === false, '1단계 — DB_GATE_ENFORCE=false(막지 않는다)');
+  ok(P.DB_GATE_ENFORCE === true, '잠근 판(5.56-01) — DB_GATE_ENFORCE=true');
   const tok = idTok('APPU1');
   P.setDbToken(tok);
   const DBU = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -454,7 +454,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   P.installDbFetchAuth(win);
   ok(P.installDbFetchAuth(win) === false, '두 번 감싸지 않는다');
   const r401 = await win.fetch(`${DBU}/x.json`);
-  ok(r401.status === 200 && seen.length === 2 && /auth=/.test(seen[0]) && !/auth=/.test(seen[1]), '토큰 붙인 요청이 401 — 토큰 없이 한 번 더(1단계 · 규칙이 열려 있으니 닿는다)');
+  ok(r401.status === 401 && seen.length === 1 && /auth=/.test(seen[0]), '잠근 판 — 토큰 붙인 요청이 401 이면 토큰 없이 다시 보내지 않는다(그대로 401)');
   seen.length = 0;
   await win.fetch('https://claude-proxy-981192728666.asia-northeast3.run.app/admit', { method: 'POST' });
   ok(seen.length === 1 && !/auth=/.test(seen[0]), '창구·다른 주소에는 토큰을 안 붙인다');
@@ -664,8 +664,8 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/window\.__CONEV='ConeOne 3\.11'/.test(cone) && /APP_VERSION = 'TallyOne 5\.56'/.test(rd('src/utils.js')), '판 — TallyOne 5.56 · ConeOne 3.11');
-  ok(/^export const APP_NOTE = '\[관리\] /m.test(rd('src/utils.js')), 'APP_NOTE «[관리]» — 소유자만 배너');
+  ok(/^window\.__CONEV='ConeOne 3\.11-01'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.56-01'/m.test(rd('src/utils.js')), '판 — TallyOne 5.56-01 · ConeOne 3.11-01(잠근 판)');
+  ok(/^export const APP_NOTE = '5\.56-01 이제 승인받은 기기만 앱을 쓸 수 있습니다\. 막힌 화면에서 사용 요청서를 보내 주세요\.';/m.test(rd('src/utils.js')), 'APP_NOTE — 검수원에게 보이는 두 문장(잠근 판 안내)');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);
