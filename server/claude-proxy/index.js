@@ -2,7 +2,7 @@
 // POST /            → 클로드 messages
 // POST /guard       → 관리앱·이름 잠금 비밀번호 확인·바꾸기(DB admin_guard 는 이 서버만)
 // POST /gemini/<모델>:<동작> → 제미나이 generateContent·streamGenerateContent(동작은 그 둘만)
-// POST /admit      → DB 출입증(익명 로그인 토큰 확인 → 소유자가 승인한 uid 인가 · db_allow/{uid}) · 사용 요청 목록·승인(소유자 이름 표) — admit.js (TallyOne 5.56 · 02c)
+// POST /admit      → DB 출입증(익명 로그인 토큰 확인 → 소유자가 승인한 uid 인가 · db_allow/{uid}) · 사용 요청 목록·승인(5.57 — 검수사 구글 계정 ID 토큰 gid) — admit.js (TallyOne 5.56 · 02c · 5.57)
 const functions = require('@google-cloud/functions-framework');
 // 관리앱·이름 잠금 비밀번호 창구는 guard.js(5.56 에 꺼냄) — 해시·솔트·남의 기기 번호는 앱에 나가지 않는다.
 const DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -25,8 +25,8 @@ async function dbPatch(path, body) {
   if (!r.ok) throw new Error('DB 쓰기 실패 ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return true;
 }
-const guard = require('./guard.js').makeGuard({ dbGet, dbPatch });
-const admitApi = require('./admit.js').makeAdmit({ access, fetch: (...a) => fetch(...a), readToken: guard.readToken });   // 5.56 DB 출입증 — 소유자 이름 표는 비밀번호 창구의 표
+const admitApi = require('./admit.js').makeAdmit({ access, fetch: (...a) => fetch(...a) });   // 5.56 DB 출입증 · 5.57 주인 확인은 검수사 구글 계정 ID 토큰(gid)으로만
+const guard = require('./guard.js').makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });   // 5.57 — 주인 일(관리자 지정·회수·소유자 칸·복구 코드)은 같은 구글 확인 한 벌로
 
 // ── 여기까지 비밀번호 창구 ──
 

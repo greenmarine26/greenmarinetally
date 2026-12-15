@@ -99,6 +99,8 @@ function idTok(uid, over = {}, kid = 'k1') {
   const sig = crypto.sign('RSA-SHA256', Buffer.from(h + '.' + p), privateKey).toString('base64url');
   return `${h}.${p}.${sig}`;
 }
+//  5.57 — 주인 구글 계정 토큰(관리앱 독립 · 주인 일은 이 토큰으로만). 이 연막의 «소유자 표» 시험은 5.57 부터 이 토큰을 같이 싣는다(거절 갈래는 smoke_owner557)
+const gOwnTok = (uid = 'GOWN') => idTok(uid, { email: 'yjkim1313@gmail.com', email_verified: true, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['1'] } } });
 const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => { r.code = c; return r; }; r.json = (b) => { r.body = b; return r; }; return r; };
 
 (async () => {
@@ -117,7 +119,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
       getCerts: async () => ({ k1: PEM }), now: () => now0 + 1000, ...extra });
     return { f, api };
   };
-  const call = async (api, body) => { const r = fakeRes(); await api.handle({ body }, r); return r; };
+  const call = async (api, body) => { const r = fakeRes(); const b2 = Array.isArray(body.tokens) && body.tokens.includes('OWNERTOKEN') && body.op !== 'admit' ? { ...body, gid: gOwnTok() } : body; await api.handle({ body: b2 }, r); return r; };   // 5.57: 소유자 표 시험 = 주인 구글 토큰
 
   console.log('[1] 창구 — 토큰 확인');
   let { f, api } = mk({ access_log: LOG });
@@ -144,8 +146,10 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   r = await call(api, { op: 'admit', idToken: idTok('NEW2'), app: 'tally', dev: 'tallyaaaa001' });
   ok(r.body.admitted === false && !f.tree().db_gate && !f.tree().tally_allow, '명단 이름 기기라도 자동으로 들어가지 않는다(채우기 없음)');
   ok(A.SEED_NAMES.join() === '김성일,최장욱,클로드2,류청호,이강익,이형출,최관식,최원형,클로드', '명단 상수 한 벌(9명 · 표시용)');
-  r = await call(api, { op: 'admit', idToken: idTok('OWN1'), app: 'tally', tokens: ['OWNERTOKEN'] });
-  ok(r.body.admitted === true && r.body.how === 'owner' && f.tree().db_allow.OWN1.owner === true && f.tree().db_allow.OWN1.apps.cone && !f.tree().db_allow.OWN1.exp, '소유자 이름 표(비밀번호) — 그 uid 를 소유자로 묶는다(모든 앱 · 만료 없음)');
+  r = await call(api, { op: 'admit', idToken: idTok('OWN0'), app: 'tally', tokens: ['OWNERTOKEN'] });
+  ok(r.body.admitted === false && !(f.tree().db_allow || {}).OWN0, '5.57 — 소유자 이름 표(비밀번호)로는 묶지 않는다');
+  r = await call(api, { op: 'admit', idToken: gOwnTok('OWN1'), app: 'tally' });
+  ok(r.body.admitted === true && r.body.how === 'owner' && f.tree().db_allow.OWN1.owner === true && f.tree().db_allow.OWN1.apps.cone && !f.tree().db_allow.OWN1.exp, '5.57 — 검수사 구글 계정 토큰 — 그 uid 를 소유자로 묶는다(모든 앱 · 만료 없음)');
   r = await call(api, { op: 'admit', idToken: idTok('CL1'), app: 'tally', tokens: ['CTOKEN'] });
   ok(r.body.admitted === false, '클로드 이름 표로는 안 묶인다(클로드는 서비스 계정)');
   for (let k = 0; k < 6; k++) await call(api, { op: 'admit', idToken: idTok('RATE1'), app: 'tally' });
@@ -171,6 +175,13 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     cone: { UCONE1: { app: 'cone', dev: 'coneonly0001', at: 8, st: 'wait' } } } }));
   r = await call(api, { op: 'reqList', tokens: ['CTOKEN'] });
   ok(r.code === 403, '목록 — 소유자 이름 표가 없으면 403');
+  {   // 5.57-b(B6) — 자동 gid 포장 없이 «이름 표만» 보낸 갈래(따로 남김)
+    const callRaw = async (a2, body) => { const rr = fakeRes(); await a2.handle({ body }, rr); return rr; };
+    let rr = await callRaw(api, { op: 'reqList', tokens: ['OWNERTOKEN'] });
+    ok(rr.code === 403 && /구글 로그인이 필요합니다/.test(rr.body.why), `이름 표만(포장 없이) — 목록 403 «구글 로그인이 필요합니다»`);
+    rr = await callRaw(api, { op: 'approve', app: 'tally', uid: 'UREQ1', act: 'ok', tokens: ['OWNERTOKEN'] });
+    ok(rr.code === 403 && !(f.tree().db_allow || {}).UREQ1, '이름 표만(포장 없이) — 승인 403 · 출입증 안 생김');
+  }
   r = await call(api, { op: 'reqList', tokens: ['OWNERTOKEN'] });
   const rows = (r.body.rows || []);
   const R1 = rows.find((x) => x.uid === 'UREQ1'), R2 = rows.find((x) => x.uid === 'UREQ2'), R3 = rows.find((x) => x.uid === 'UREQ3');
@@ -296,8 +307,9 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     let nid = 0, gnow = now0;
     const setPath = (obj, p, v) => { const ks = p.split('/'); let o = obj; for (const k of ks.slice(0, -1)) { o[k] = o[k] && typeof o[k] === 'object' ? o[k] : {}; o = o[k]; } if (v === null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = v; };
     const gd = G2.makeGuard({ dbGet: async (p) => (p === 'admin_guard' ? JSON.parse(JSON.stringify(gtree)) : null), dbPatch: async (p, body) => { patches.push(body); for (const [k, v] of Object.entries(body)) setPath(gtree, k, v); return true; },
-      now: () => gnow, newDevId: () => `NEWDEV000${++nid}` });
-    const gcall = async (body) => { const rr = fakeRes(); await gd.handle({ body }, rr); return rr.body; };
+      now: () => gnow, newDevId: () => `NEWDEV000${++nid}`, verifyOwner: async (g) => (g === 'GOOGLE_OWNER' ? { ok: true } : { ok: false, why: '구글 로그인이 필요합니다' }) });
+    //  5.57 — 소유자 이름 표를 싣는 시험은 주인 구글 토큰도 같이(주인 일은 구글로만 · 거절 갈래는 smoke_owner557)
+    const gcall = async (body) => { const rr = fakeRes(); const b2 = (body.tokens || []).some((t) => gd.readToken(t) === '김성일') ? { ...body, gid: 'GOOGLE_OWNER' } : body; await gd.handle({ body: b2 }, rr); return rr.body; };
     let g1 = await gcall({ op: 'devtoken', name: '김성일', devId: 'OLDDEV0001' });
     ok(g1.ok === false, '비번 바꾼 뒤 옛 신뢰 기기 번호로 devtoken → 거부(맞힌 시각 없음)');
     g1 = await gcall({ op: 'get', devId: 'OLDDEV0001' });
@@ -361,6 +373,12 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     // 02d-7 — 소유자 칸은 소유자 표로만
     gtree = { pwHash: sha(`${salt}::own`), salt, admins: { 최장욱: { pwHash: sha(`${salt}::b`), salt, grantedBy: '김성일' } }, locks: { 김성일: { pwHash: 'x', salt: 'y' }, 고종웅: { pwHash: 'x', salt: 'y' } } };
     const atk = (await gcall({ op: 'verify', name: '최장욱', pw: 'b' })).token;
+    {   // 5.57-b(B6) — 자동 gid 포장 없이 소유자 이름 표만
+      const otkRaw = (await gcall({ op: 'verify', name: '김성일', pw: 'own' })).token;
+      const before = JSON.stringify(gtree);
+      const rr = fakeRes(); await gd.handle({ body: { op: 'patch', tokens: [otkRaw], patch: { 'admins/류청호/grantedBy': '김성일' } } }, rr);
+      ok(rr.body.ok === false && /구글 로그인이 필요합니다/.test(rr.body.why) && JSON.stringify(gtree) === before, '이름 표만(포장 없이) — 관리자 지정 거절 «구글 로그인이 필요합니다»');
+    }
     for (const pp of ['pwHash', 'salt', 'devices/EVIL000001', 'admins/김성일/pwHash', 'admins/김성일', 'locks/김성일/pwHash', 'locks/김성일', 'recovery/김성일/hash', 'admins']) {
       const before = JSON.stringify(gtree);
       g1 = await gcall({ op: 'patch', tokens: [atk], patch: { [pp]: pp.includes('devices') ? { label: 'x' } : 'zz' } });
@@ -648,13 +666,13 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     const pn = rd('src/components/DbReqPanel.jsx'), sc = rd('src/components/DbReqScreen.jsx');
     ok(/요청서가 스스로 적은 기기 번호 기준입니다 — 위조할 수 있으니 본인에게 확인한 뒤 승인하십시오\./.test(pn), '승인 화면 ✓ ★ 옆 — 위조 가능 안내 한 줄(02d-5)');
     ok(/setOwners\(Array\.isArray\(j\.owners\)/.test(pn) && /act\(\{ app: 'tally', uid: o\.uid \}, 'unowner'\)/.test(pn), '승인 화면 — 소유자로 묶인 uid 목록과 거두기(02d-6)');
-    ok(/guardVerify\(OWNER_NAME, pw\)/.test(sc) && /관리앱 비밀번호/.test(sc), '잠근 판 요청서 화면 — «관리앱 비밀번호» 입구(소유자 묶기 · 02d-6)');
+    ok(/GoogleOwnerBar/.test(sc) && !/guardVerify\(OWNER_NAME, pw\)/.test(sc), '잠근 판 요청서 화면 — 5.57 «구글 계정으로 들어가기» 입구(비밀번호 소유자 묶기는 없앰 · 02d-6 대체)');
   }
   const writers = allSrc('src').filter((p) => /db_allow/.test(rd(p)) && /(set|update|remove|PUT|PATCH)\b[\s\S]{0,80}db_allow/.test(rd(p)));
   ok(writers.length === 0, `앱이 db_allow 를 쓰는 곳 없음(창구만) — ${writers}`);
   const main = rd('src/main.jsx');
   ok(main.indexOf('installUsageMeter(APP_VERSION)') < main.indexOf('startTallyDbPass(APP_VERSION)') && main.indexOf('startTallyDbPass(APP_VERSION)') < main.indexOf('createRoot'), '검수앱 — 사용량 측정 다음, 화면 전에 출입증');
-  const sdk = rd('src/dbPassSdk.js');
+  const sdk = rd('src/dbPassSdk.js') + '\n' + rd('src/tallyAuth.js');   // 5.57: auth 한 벌은 tallyAuth.js 로 꺼냈다(관리앱 구글 입구와 같이)
   ok(/initializeAuth\(app, \{ persistence: \[indexedDBLocalPersistence, browserLocalPersistence\] \}\)/.test(sdk) && /signInAnonymously/.test(sdk) && /installDbFetchAuth\(\)/.test(sdk), '검수앱 — SDK 익명 로그인(실시간 구독도 로그인된 채) · REST 토큰');
   const app = rd('src/App.jsx');
   ok(/DB_GATE_ENFORCE && dbPassSt === 'blocked'\) return <DbReqScreen/.test(app), '잠근 판에서만 — 승인 안 된 uid 는 사용 요청서 화면(1단계는 안 탄다)');
@@ -664,8 +682,8 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/^window\.__CONEV='ConeOne 3\.11-01'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.56-01'/m.test(rd('src/utils.js')), '판 — TallyOne 5.56-01 · ConeOne 3.11-01(잠근 판)');
-  ok(/^export const APP_NOTE = '5\.56-01 이제 승인받은 기기만 앱을 쓸 수 있습니다\. 막힌 화면에서 사용 요청서를 보내 주세요\.';/m.test(rd('src/utils.js')), 'APP_NOTE — 검수원에게 보이는 두 문장(잠근 판 안내)');
+  ok(/^window\.__CONEV='ConeOne 3\.11-01'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.57'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57 · ConeOne 3.11-01(잠근 판 위)');
+  ok(/^export const APP_NOTE = '\[관리\] /m.test(rd('src/utils.js')), 'APP_NOTE «[관리]» — 소유자만 배너');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

@@ -27,6 +27,7 @@ import AiCostPanel from '../components/AiCostPanel.jsx';   // AI 비용 — 큰 
 import ConeAllowAsk from '../components/ConeAllowAsk.jsx';   // 5.38: 콘앱 막힌 화면 QR 을 소유자 폰으로 찍으면 맨 위에 뜨는 «이 폰을 열까요?» 카드
 import ConeDevList, { ConeChip, ConeDevSheet, useConeDevSave } from '../components/ConeDevList.jsx';   // 5.43: 콘앱 기기 칩·판·급할 때 막힌 기기
 import DbReqPanel from '../components/DbReqPanel.jsx';   // 5.56 DB 출입증 사용 요청
+import GoogleOwnerBar from '../components/GoogleOwnerBar.jsx';   // 5.57 관리앱 입구 — 주인 일은 검수사 구글 계정으로만
 import OwnerActivity from '../components/OwnerActivity.jsx';   // 5.43: «활동» 세 칸
 import OwnerEtc, { RetiredSheet } from '../components/OwnerEtc.jsx';   // 5.43: «기타» 타일 여섯 · 퇴사자 판
 import { C, BTN_LINE, BackLayer, GateNotice, Seg, Head } from '../components/ownerUi.jsx';
@@ -399,6 +400,8 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
           {onGoChief && <button onClick={onGoChief} data-owner-go="chief" className="px-3 rounded-btn border bg-ink-900 border-line hover:border-line-strong text-sm2 font-bold text-dim-100" style={{ minHeight: 44 }}>📊 수석앱</button>}
         </div>
       </div>
+
+      <GoogleOwnerBar compact />   {/* 5.57 «검수사 구글 계정으로 들어가기» — 모든 탭 맨 위(들어와 있으면 한 줄) */}
 
       {tab === 'gate' && (
         <div data-owner-gate="1" ref={gateRef} className="flex flex-col" style={{ height: gateH || undefined, gap: 6 }}>

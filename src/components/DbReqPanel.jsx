@@ -1,4 +1,4 @@
-// 관리앱 «출입» 맨 위 — DB 출입증 사용 요청(익명 uid 칸) 목록과 승인·거부·거두기. 목록·처리는 대리 창구(op reqList·approve · 소유자 이름 표 필수)로만(5.56 02c · 검수사 2026-12-15 «네»).
+// 관리앱 «출입» 맨 위 — DB 출입증 사용 요청(익명 uid 칸) 목록과 승인·거부·거두기. 목록·처리는 대리 창구(op reqList·approve · 5.57 검수사 구글 계정 토큰 필수 — 없으면 창구 글 «구글 로그인이 필요합니다»가 그 자리에)로만(5.56 02c · 검수사 2026-12-15 «네»).
 //   요청서 이름 옆에 «그 기기 번호의 30일 접속 기록 이름»(창구가 access_log 로 찾아 붙임)을 나란히 — 같으면 ✓, 거기에 검수사 명단 이름이면 ★. 명단은 자동으로 들어가지 않는다(표시만).
 //   접힌 한 줄로 시작한다(«출입» 화면 구조는 그대로 · 펼칠 때만 창구에 묻는다). 실패는 그 자리에 글로 보인다.
 import React, { useState } from 'react';
@@ -58,7 +58,7 @@ export default function DbReqPanel() {
               </div>
             </div>
           ))}
-          {owners.length > 0 && <div data-dbreq-owners="1" style={{ fontSize: 13, fontWeight: 800, color: '#9aa7b4', marginTop: 4 }}>소유자로 묶인 기기(관리앱 비밀번호) {owners.length}대</div>}
+          {owners.length > 0 && <div data-dbreq-owners="1" style={{ fontSize: 13, fontWeight: 800, color: '#9aa7b4', marginTop: 4 }}>소유자로 묶인 기기(검수사 구글 계정) {owners.length}대</div>}
           {owners.map((o) => (
             <div key={'own' + o.uid} data-dbreq-owner={o.uid} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, border: '1px solid #324155', borderRadius: 10, padding: '4px 8px', fontSize: 12 }}>
               <span>{o.uid.slice(0, 10)}… · {fmt(o.at)}</span>

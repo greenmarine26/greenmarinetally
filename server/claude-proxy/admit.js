@@ -1,9 +1,10 @@
 // 대리 창구의 DB 출입증 길(/admit) — 출입증은 «소유자가 승인한 익명 uid» 에만 나온다(검수사 2026-12-15 08:26 «지금 사용자들과 제가 허락한 사용자만 접속할수 있게 막아주세요» · 08:28 «네» · 5.56 재검수 02c 설계 단순화).
 //   기기 번호·처음 채우기·스스로 묶기·신뢰 기기 값으로는 출입증이 나오지 않는다(기기 번호는 공개 값 · 열린 규칙에서 만든 묶음은 믿을 수 없다).
 //   op admit   — 앱이 보낸 Firebase 익명 로그인 ID 토큰을 창구가 직접 확인(RS256 · 앱이 말한 uid 를 믿지 않음) → db_allow/{uid} 한 칸만 읽어 그 앱 칸이 살아 있으면 허락.
-//                소유자 이름 표(관리앱 비밀번호 창구 /guard 가 준 표)를 같이 보내면 그 uid 를 소유자로 묶는다(만료 없음 · 모든 앱).
-//   op reqList — 소유자만(이름 표 필수). 사용 요청서(db_req/{앱}/{uid}) 목록에 «그 기기 번호의 30일 접속 기록 이름»을 붙여 준다(서버가 access_log 로 찾음) · 명단(SEED_NAMES)과 같은 요청 표시.
-//   op approve — 소유자만. 승인이면 db_allow/{uid} 에 그 앱 칸(콘앱은 승인+CONE_TTL_MS 만료 · 검수앱은 만료 없음) · 거부면 요청 칸 st:'no' · revoke 면 그 앱 칸을 거두고 전체 exp 를 남은 앱으로 다시 정하며 요청 칸은 'revoked'(다시 낼 수 있음) · unowner 면 소유자 묶음째 거둔다.
+//                5.57 — 그 ID 토큰이 «검수사 구글 계정»(OWNER_GOOGLE_EMAIL · email_verified · 구글 계정 로그인)이면 그 uid 를 소유자로 묶는다(만료 없음 · 모든 앱).
+//                관리앱 비밀번호 표(/guard 이름 표)로는 묶지 않는다(검수사 2026-12-15 17:03 «관리앱을 독립시켜서 저혼자만 사용할려고»).
+//   op reqList — 주인만(gid = 검수사 구글 계정 ID 토큰 필수 · 5.57). 사용 요청서(db_req/{앱}/{uid}) 목록에 «그 기기 번호의 30일 접속 기록 이름»을 붙여 준다(서버가 access_log 로 찾음) · 명단(SEED_NAMES)과 같은 요청 표시.
+//   op approve — 주인만(gid). 승인이면 db_allow/{uid} 에 그 앱 칸(콘앱은 승인+CONE_TTL_MS 만료 · 검수앱은 만료 없음) · 거부면 요청 칸 st:'no' · revoke 면 그 앱 칸을 거두고 전체 exp 를 남은 앱으로 다시 정하며 요청 칸은 'revoked'(다시 낼 수 있음) · unowner 면 소유자 묶음째 거둔다.
 //   반복 제한은 uid 기준(1분 RATE_PER_MIN 번). 서비스 계정 GET 은 /admit 에서 db_allow/{uid} 한 칸뿐 · admin_guard 는 읽지 않는다(이름 표는 창구 HMAC 으로 확인).
 //   실패 갈래 — 토큰 불량 401 · 잘못된 요청 400 · 권한 없음 403 · 요청 칸 없음 404 · 너무 잦음 429 · DB 실패·시간 초과 503 · 되읽기 불일치 500. 오류를 «막힘»으로 바꾸지 않는다.
 'use strict';
@@ -16,6 +17,10 @@ const REQ_APPS = ['tally', 'cone'];
 const ALLOW_NODE = 'db_allow';
 const REQ_NODE = 'db_req';
 const OWNER = '김성일';
+//  ★ 주인 구글 계정 — 주인 일(DB 출입 승인·거두기·소유자 묶기·관리자 지정·회수·퇴사·복구 코드)은 이 계정의 Firebase ID 토큰으로만(5.57 · 저장소 전체에서 이 상수 한 곳).
+const OWNER_GOOGLE_EMAIL = 'yjkim1313@gmail.com';
+const NEED_GOOGLE_WHY = '구글 로그인이 필요합니다 — 관리앱 입구의 «검수사 구글 계정으로 들어가기»로 들어오십시오.';
+const NOT_OWNER_GOOGLE_WHY = '이 구글 계정은 관리앱 주인 계정이 아닙니다.';
 //  ★ 검수사 명단 9명 — 자동으로 들어가지 않는다. 승인 화면에서 «명단 이름 + 30일 기록 이름이 같은 요청»을 눈에 띄게 표시만 한다(02c-4).
 const SEED_NAMES = ['김성일', '최장욱', '클로드2', '류청호', '이강익', '이형출', '최관식', '최원형', '클로드'];
 //  ★ 콘앱 승인 유효 시간(검수사 2026-12-15 11:28 «그리고 자동으로 18시간이 지나면 닫히게 해주세요») — 상수 하나. 앱 글(useReq.js CONE_TTL_HOURS)과 같은 값인지 연막이 본다.
@@ -54,10 +59,12 @@ function makeCertCache(fetchImpl) {
   let c = { at: 0, ttl: 0, certs: null };
   return async function getCerts(now) {
     if (c.certs && now - c.at < c.ttl) return c.certs;
-    const r = await fetchImpl(CERT_URL, { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) throw Object.assign(new Error('인증서 받기 실패 ' + r.status), { code: 503 });
+    //  5.57-b(B4) — 끊김·시간 초과·HTTP 오류는 모두 503 «구글 공개키를 받지 못했습니다»(토큰 불량 401 과 섞지 않는다)
+    let r;
+    try { r = await fetchImpl(CERT_URL, { signal: AbortSignal.timeout(8000) }); } catch (e) { throw Object.assign(new Error('구글 공개키를 받지 못했습니다 — ' + String((e && e.message) || e).slice(0, 80)), { code: 503 }); }
+    if (!r.ok) throw Object.assign(new Error('구글 공개키를 받지 못했습니다 — HTTP ' + r.status), { code: 503 });
     const m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
-    c = { at: now, ttl: Math.min(Number(m ? m[1] : 3600), 6 * 3600) * 1000, certs: await r.json() };
+    c = { at: now, ttl: Math.min(Number(m ? m[1] : 3600), 6 * 3600) * 1000, certs: await r.json().catch((e) => { throw Object.assign(new Error('구글 공개키를 받지 못했습니다 — 꼴이 틀림'), { code: 503 }); }) };
     return c.certs;
   };
 }
@@ -81,7 +88,15 @@ async function verifyIdToken(tok, getCerts, now) {
   try { key = new crypto.X509Certificate(pem).publicKey; } catch (e) { key = crypto.createPublicKey(pem); }   // 구글은 X.509 인증서 PEM — 시험은 공개 키 PEM
   const ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), key, Buffer.from(parts[2], 'base64url'));
   if (!ok) throw bad('서명');
-  return { uid: p.sub };
+  return { uid: p.sub, claims: p };
+}
+/** 5.57 — 확인을 마친 토큰 몸통이 주인 구글 계정인가('' = 주인 · 아니면 까닭) — email_verified · email == OWNER_GOOGLE_EMAIL · 구글 계정으로 이어진 로그인 */
+function ownerGoogleWhy(p) {
+  if (!p || p.email_verified !== true) return 'email_verified';
+  if (String(p.email || '').trim().toLowerCase() !== OWNER_GOOGLE_EMAIL) return 'email';
+  const ids = p.firebase && p.firebase.identities && p.firebase.identities['google.com'];
+  if (!Array.isArray(ids) || !ids.length) return 'google';
+  return '';
 }
 
 /** 출입증 판정 한 벌 — 그 앱 칸이 있고, 앱 만료·전체 만료가 지나지 않았으면 허락 */
@@ -121,7 +136,7 @@ function reqRow(app, uid, q, names) {
 }
 
 /**
- * 창구 손 만들기 — dep: { access, fetch, readToken, now?, getCerts? }
+ * 창구 손 만들기 — dep: { access, fetch, now?, getCerts? }(readToken 은 5.57 부터 쓰지 않는다 — 넘겨도 무시)
  * rest(method, path, opt) — 서비스 계정 토큰으로 RTDB REST. PUT·PATCH·POST 는 몸통이 꼭 있어야 한다(없으면 보내지 않는다 — Firebase 는 400).
  */
 function makeAdmit(dep) {
@@ -158,9 +173,18 @@ function makeAdmit(dep) {
     while (hits.size > rateKeys) hits.delete(hits.keys().next().value);
     return true;
   }
-  function ownerOf(b) {
-    for (const t of Array.isArray(b.tokens) ? b.tokens.slice(0, 8) : []) { if (dep.readToken(t) === OWNER) return OWNER; }
-    return '';
+  //  5.57 — 주인 확인은 gid(검수사 구글 계정 ID 토큰) 하나로. 비밀번호 이름 표(tokens)는 보지 않는다. 돌려줌 { ok, why }
+  async function verifyOwner(gid) {
+    if (!gid) return { ok: false, why: NEED_GOOGLE_WHY };
+    let v;
+    try { v = await verifyIdToken(gid, getCerts, now()); } catch (e) { return { ok: false, why: e && e.code === 503 ? String(e.message) : NEED_GOOGLE_WHY, code: e && e.code === 503 ? 503 : 403 }; }
+    const w = ownerGoogleWhy(v.claims);
+    return w ? { ok: false, why: w === 'email' || w === 'google' ? NOT_OWNER_GOOGLE_WHY : NEED_GOOGLE_WHY } : { ok: true, uid: v.uid };
+  }
+  async function ownerOf(b) {
+    const r = await verifyOwner(String(b.gid || ''));
+    if (!r.ok) throw Object.assign(new Error(r.why), { code: r.code === 503 ? 503 : 403 });   // B4 — 공개키를 못 받은 것은 503
+    return OWNER;
   }
   async function logNo(uid, app, v, why) {
     const day = kstDay(now());
@@ -210,11 +234,11 @@ function makeAdmit(dep) {
 
   async function admit(b) {
     const t = now();
-    const { uid } = await verifyIdToken(b.idToken, getCerts, t);
+    const { uid, claims } = await verifyIdToken(b.idToken, getCerts, t);
     const app = String(b.app || '');
     if (!APPS.includes(app)) throw Object.assign(new Error('앱 종류가 올바르지 않음'), { code: 400 });
     if (!rate(uid, t)) throw Object.assign(new Error('너무 잦은 요청 — 잠시 뒤 다시'), { code: 429 });
-    if (ownerOf(b)) {   // 관리앱 비밀번호로 받은 소유자 이름 표 — 이 uid 를 소유자로 묶는다(모든 앱 · 만료 없음)
+    if (!ownerGoogleWhy(claims)) {   // 5.57 — 이 토큰이 검수사 구글 계정이면 이 uid 를 소유자로 묶는다(모든 앱 · 만료 없음). 비밀번호 이름 표로는 묶지 않는다
       const body = { owner: true, n: OWNER, at: t, 'apps/tally': t, 'apps/cone': t, 'apps/somi': t, appExp: null, exp: null };
       await rest('PATCH', `${ALLOW_NODE}/${uid}`, { body });
       const back = await get(`${ALLOW_NODE}/${uid}`);
@@ -229,7 +253,7 @@ function makeAdmit(dep) {
   }
 
   async function reqList(b) {
-    if (!ownerOf(b)) throw Object.assign(new Error('권한 없음 — 관리앱에 비밀번호로 다시 들어가 주세요.'), { code: 403 });
+    await ownerOf(b);   // 5.57 — 주인 구글 토큰이 아니면 403(까닭 글)
     const tree = {};
     for (const app of REQ_APPS) tree[app] = (await get(`${REQ_NODE}/${app}`, { orderBy: '"at"', limitToLast: String(REQ_LIST_MAX) })) || {};
     const log = await get('access_log', { orderBy: '"$key"', startAt: JSON.stringify(kstDay(now() - LOG_DAYS * 86400e3)) });
@@ -252,7 +276,7 @@ function makeAdmit(dep) {
   }
 
   async function approve(b) {
-    if (!ownerOf(b)) throw Object.assign(new Error('권한 없음 — 관리앱에 비밀번호로 다시 들어가 주세요.'), { code: 403 });
+    await ownerOf(b);   // 5.57 — 주인 구글 토큰이 아니면 403(까닭 글)
     const app = String(b.app || ''), uid = String(b.uid || ''), act = String(b.act || 'ok');
     const t = now();
     if (act === 'unowner') {   // 소유자 묶음 거두기 — 그 uid 의 출입증째(02d-6) · 요청서 칸은 다시 낼 수 있게
@@ -291,7 +315,7 @@ function makeAdmit(dep) {
     return { ok: true, act, exp: g.exp };
   }
 
-  return { handle, admit, reqList, approve, rest };
+  return { handle, admit, reqList, approve, rest, verifyOwner };
 }
 
-module.exports = { NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+module.exports = { OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };

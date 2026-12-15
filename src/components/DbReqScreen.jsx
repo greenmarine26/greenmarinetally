@@ -1,12 +1,11 @@
 // 잠근 판(DB_GATE_ENFORCE)에서 출입증이 없는 검수앱 기기에 보이는 화면 — 사용 요청서(이름·하고 싶은 말)를 이 기기의 익명 uid 칸(db_req/tally/{uid})에 보낸다(5.56 02c · 1단계에서는 보이지 않는다).
-//   승인은 소유자가 관리앱 «출입»의 «DB 출입 요청»에서. 소유자는 맨 아래 «관리앱 비밀번호»로 이 기기를 바로 소유자로 묶는다(02d-6).
+//   승인은 소유자가 관리앱 «출입»의 «DB 출입 요청»에서. 검수사는 맨 아래 «검수사 구글 계정으로 들어가기»로 이 기기를 소유자로 묶는다(5.57 — 관리앱 비밀번호로는 묶지 않는다).
 //   승인되면 App 이 출입증을 다시 받아 화면이 걷힌다(1분마다 다시 묻기 · 많아야 30번).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { sendDbReq, readMyDbReq, dbPassReAdmitNow } from '../dbPass.js';
 import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
-import { guardVerify } from '../guardApi.js';
-import { OWNER_NAME } from '../adminGuard.js';
+const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
 
 export default function DbReqScreen({ name = '' }) {
   const [rec, setRec] = useState(undefined);
@@ -14,11 +13,9 @@ export default function DbReqScreen({ name = '' }) {
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [pwOpen, setPwOpen] = useState(false);
+  const [gOpen, setGOpen] = useState(false);
   const [stalled, setStalled] = useState(false);   // 30번 묻고 멈춤 → [다시 확인](02e-7)
   const [round, setRound] = useState(0);
-  const [pw, setPw] = useState('');
-  const [pwMsg, setPwMsg] = useState('');
   useEffect(() => {
     let n = 0, alive = true;
     const look = () => readMyDbReq('tally').then((v) => { if (alive) setRec(v || null); }, (e) => { if (alive) { setRec(null); setErr('내 요청 상태를 읽지 못했습니다 — ' + String((e && e.message) || e)); } });
@@ -33,14 +30,6 @@ export default function DbReqScreen({ name = '' }) {
     setBusy(false);
     if (!r.ok) { setErr(r.reason || '보내지 못했습니다.'); return; }
     setRec(r.rec);
-  };
-  //  소유자 묶기 — 관리앱 비밀번호가 맞으면 창구가 이름 표를 주고, guardVerify 가 출입증을 다시 청한다(소유자 표 → 이 uid 를 소유자로)
-  const ownerIn = async () => {
-    if (busy || !pw) return;
-    setBusy(true); setPwMsg('');
-    const r = await guardVerify(OWNER_NAME, pw).catch((e) => ({ ok: false, why: String((e && e.message) || e) }));
-    setBusy(false); setPw('');
-    setPwMsg(r.ok ? '확인했습니다. 출입증을 다시 받고 있습니다…' : (r.why || '비밀번호가 맞지 않습니다.'));
   };
   //  02e-7 — 만료된 승인(st ok · exp 지남)·거둔 칸은 «요청서 없음»으로 보고 요청서를 다시 쓰게 한다
   const live = rec && !(rec.st === 'revoked' || (rec.st === 'ok' && Number(rec.exp) > 0 && Number(rec.exp) <= Date.now())) ? rec : (rec === undefined ? undefined : null);
@@ -65,14 +54,8 @@ export default function DbReqScreen({ name = '' }) {
             <button type="button" data-dbreq-send="1" onClick={send} disabled={busy} style={{ minHeight: 56, borderRadius: 12, border: 0, background: '#f0c040', color: '#1a1400', fontSize: 18, fontWeight: 900 }}>{busy ? '보내는 중…' : '사용 요청하기'}</button>
           </div>
         )}
-        <button type="button" data-dbreq-pwtoggle="1" onClick={() => setPwOpen(!pwOpen)} style={{ marginTop: 18, background: 'transparent', border: 0, color: '#9aa7b4', fontSize: 13, textDecoration: 'underline' }}>관리앱 비밀번호</button>
-        {pwOpen && (
-          <div data-dbreq-pw="1" style={{ display: 'flex', gap: 8 }}>
-            <input type="password" data-dbreq-pwin="1" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" style={{ flex: 1, minHeight: 44, borderRadius: 10, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 16, padding: '0 10px' }} />
-            <button type="button" data-dbreq-pwgo="1" onClick={ownerIn} disabled={busy || !pw} style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, border: 0, background: '#3a4552', color: '#e8edf2', fontWeight: 800 }}>확인</button>
-          </div>
-        )}
-        {pwMsg && <div data-dbreq-pwmsg="1" role="status" style={{ fontSize: 13, color: '#c3ccd6', textAlign: 'center' }}>{pwMsg}</div>}
+        <button type="button" data-dbreq-gtoggle="1" onClick={() => setGOpen(!gOpen)} style={{ marginTop: 18, background: 'transparent', border: 0, color: '#9aa7b4', fontSize: 13, textDecoration: 'underline' }}>구글 계정으로 들어가기(검수사)</button>
+        {gOpen && <Suspense fallback={<div style={{ fontSize: 13, color: '#9aa7b4', textAlign: 'center' }}>구글 입구를 받고 있습니다…</div>}><GoogleOwnerBar /></Suspense>}
         {err && <div data-dbreq-err="1" role="status" style={{ ...box, border: '1px solid #ff6b6b', color: '#ff9a9a' }}>{err}</div>}
       </div>
     </div>

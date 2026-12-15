@@ -28,6 +28,7 @@ import {
   recoveryMadeAtText,                   // 2.77: 복구 코드를 언제 만든 것인지 알려 준다
 } from '../adminGuard.js';
 import { fbGetAdminGuard, fbUpdateAdminGuard, fbFetchVoyageBoxCounts, fbPoolTakeCrane } from '../firebase.js';   // 4.08-01: 선택 화면 «N대» — 본문 없이 키만 센다
+import { guardLastWhy } from '../guardApi.js';   // 5.57-b(B5): 창구가 거절한 까닭(«구글 로그인이 필요합니다» 등)을 실패 글에
 import { useBackHandler } from '../backHandler.js';
 
 //  ★ 4.16 — 제목 줄 판 이름 «TallyOne 4.16»(이름은 제목색 · 번호는 강조색, 글자 전체 = APP_VERSION). 로그인 화면 두 머리(PC·폰)가 같이 쓴다.
@@ -200,7 +201,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
       if (hadPw && confirm(`${gateName} 의 비밀번호와 신뢰 기기를 초기화할까요?\n\n초기화하면 다음에 ${gateName} 님이 이름을 고를 때 본인이 새 비밀번호를 정합니다.\n[취소] 를 누르면 이번만 열고 기존 비밀번호는 그대로 둡니다.`)) {
         const base = lockPath(guard, gateName);
         const ok = await fbUpdateAdminGuard({ [`${base}/pwHash`]: null, [`${base}/salt`]: null, [`${base}/devices`]: null });
-        if (!ok) { alert('초기화 저장 실패 — 네트워크를 확인하세요. 이번 접속만 열립니다.'); }
+        if (!ok) { alert(`초기화 저장 실패 — ${guardLastWhy() || '네트워크를 확인하세요.'} 이번 접속만 열립니다.`); }
         else { await refreshGuard(); alert(`✅ ${gateName} 비밀번호 초기화 완료`); }
       }
       setSessionPassFor(gateName);
