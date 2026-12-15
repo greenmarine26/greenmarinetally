@@ -1,0 +1,131 @@
+{
+  "rules": {
+    "admin_guard": {
+      ".read": false,
+      ".write": false
+    },
+    "db_allow": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "db_req": {
+      ".read": false,
+      ".write": false,
+      "$app": {
+        ".validate": "$app === 'tally' || $app === 'cone'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || data.child('st').val() !== 'ok' || (data.child('exp').exists() && data.child('exp').val() < now))",
+          ".validate": "newData.hasChildren(['app','at','st']) && newData.child('st').val() === 'wait'",
+          "app": {
+            ".validate": "newData.val() === $app"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() > now - 600000 && newData.val() <= now + 60000"
+          },
+          "st": {
+            ".validate": "newData.isString()"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/^[가-힣a-zA-Z0-9]{1,20}$/)"
+          },
+          "memo": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "dev": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{8,24}$/)"
+          },
+          "ver": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        ".indexOn": [
+          "at"
+        ]
+      }
+    },
+    "db_req_log": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$line": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && $line.matches(/^l[0-4]$/)",
+          ".validate": "newData.hasChildren(['t','app','at'])",
+          "t": {
+            ".validate": "newData.val() === 'req'"
+          },
+          "app": {
+            ".validate": "newData.val() === 'tally' || newData.val() === 'cone'"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().matches(/^[가-힣a-zA-Z0-9]{0,20}$/)"
+          },
+          "memo": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "haedongpaint": {
+      ".read": true,
+      ".write": true,
+      "products": {
+        ".indexOn": [
+          "barcode",
+          "brand",
+          "cat"
+        ]
+      },
+      "orders": {
+        ".indexOn": [
+          "date",
+          "staff",
+          "payment"
+        ]
+      },
+      "stockTx": {
+        ".indexOn": [
+          "barcode",
+          "date",
+          "type",
+          "staff"
+        ]
+      },
+      "suppliers": {
+        ".indexOn": [
+          "name",
+          "createdAt"
+        ]
+      },
+      "supplierTx": {
+        ".indexOn": [
+          "supplierId",
+          "type",
+          "date"
+        ]
+      },
+      "presence": {
+        "$device": {
+          ".validate": "newData.hasChildren(['staffName','lastSeen'])"
+        }
+      }
+    },
+    "$other": {
+      ".read": "auth != null && root.child('db_allow').child(auth.uid).child('apps').exists() && (!root.child('db_allow').child(auth.uid).child('exp').exists() || root.child('db_allow').child(auth.uid).child('exp').val() > now)",
+      ".write": "auth != null && root.child('db_allow').child(auth.uid).child('apps').exists() && (!root.child('db_allow').child(auth.uid).child('exp').exists() || root.child('db_allow').child(auth.uid).child('exp').val() > now)"
+    }
+  }
+}

@@ -18,7 +18,8 @@ import { getBayPairs } from '../twin.js';
 import { myReportEquipOf } from '../utils.js';   // 5.24-03: 그 조 등록 호기를 «내 호기»로(판정 한 벌)
 import { cleanReportBays, canEditReport, otherRunningWork, switchReasonOf, pauseSwitchReasonsFor, getPierFromBerth, equipNumbersForPier, reportShiftToShow, buildShiftReport, shiftReportContainers, isFerry1700Ship, ferryReportCuts, isHatchSkipShipInfo, hatchOpenableFor, hatchPanelDetailOf, formatHatchBays, getEquipNumber, setEquipNumber, buildGangShiftReport, crewCraneNo, shiftCutMs, shiftReportKey } from '../utils.js';   // 3.36: 시작보고 호기 = 앱 호기(한 벌)
 import { VoyageBlock, ferryPagesOf, ferryCutItem } from './Ferry1700Alert.jsx';   // 3.66: 주야간 작업보고도 17시 창과 같은 갱별 카드·계산 한 벌
-import { ref, onValue } from 'firebase/database';  // V9.57(I9): off 미사용 — 광역 해제 제거
+import { ref } from 'firebase/database';
+import { onValue } from '../dbOnValue.js';   // 5.56 P1 구독 한 벌  // V9.57(I9): off 미사용 — 광역 해제 제거
 import { db } from '../firebase.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인

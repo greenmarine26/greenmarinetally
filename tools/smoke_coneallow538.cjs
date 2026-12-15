@@ -46,6 +46,8 @@ async function run({ skip = false, cache = false, resp, dev = 'tt98jeqb7ued' }) 
   if (skip) w.localStorage.setItem('tallyAccessSkip', '1');
   if (cache) w.localStorage.setItem('coneAllowOk', dev);
   const calls = [];
+  //  5.56(ConeOne 3.11) — 문지기가 출입증(db-pass.js) 답을 먼저 기다린다. 여기서는 창구 «모름»을 바로 주어 종전 판정(자기 칸 읽기)을 그대로 잰다 — 창구 답이 이기는 경우는 smoke_dbpass556 이 잰다.
+  w.DbPass = { start: () => Promise.resolve({ state: 'error' }), recheck: () => Promise.resolve({ state: 'error' }), uid: () => '' };
   w.fetch = (u) => { calls.push(String(u)); if (resp === 'throw') return Promise.reject(new Error('Failed to fetch')); if (resp === 500) return Promise.resolve({ ok: false, status: 500 }); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(resp) }); };
   const warns = []; w.console.warn = (...a) => warns.push(a.join(' '));
   w.eval(qrLib);

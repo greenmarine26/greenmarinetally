@@ -80,6 +80,20 @@ export function useReqId(kind, id) {
   return '';
 }
 
+//  5.56 — 콘앱 막힌 화면 맨 위 안내(검수사 2026-12-15 11:33 «콘앱 사용자에게 일일 사용만 허락하고 막는 이유를 솔직하게 설명» · 글은 검수사 클로드가 준 그대로, 줄바꿈 유지).
+//    18시간은 CONE_TTL_HOURS 한 곳에서 읽는다 — 창구(server/claude-proxy/admit.js CONE_TTL_MS)와 같은 값인지 smoke_dbpass556 이 본다.
+//    만료로 다시 막힌 기기(창구 답 code 'expired')는 첫 줄만 «사용 승인 시간(18시간)이 지났습니다.»
+export const CONE_TTL_HOURS = 18;
+export function coneNoticeLines(expired) {
+  const h = `${CONE_TTL_HOURS}시간`;
+  return [
+    expired ? `사용 승인 시간(${h})이 지났습니다.` : '콘앱 사용 방식이 바뀌었습니다.',
+    '12월 14일 밤, 허락받지 않은 곳에서 앱 자료를 한꺼번에 대량으로 내려받아 하룻밤 사이 큰 요금이 나왔습니다. 현장 자료를 지키고 같은 일이 다시 생기지 않도록, 이제 콘앱은 신청서로 승인받은 분만 쓸 수 있습니다.',
+    `승인은 그날 근무 동안(${h})만 유효합니다. 다음 근무에 쓰시려면 신청서를 다시 보내 주세요.`,
+    '불편을 드려 죄송합니다. 아래 신청서를 보내 주시면 확인 후 열어 드리겠습니다.',
+  ];
+}
+
 /** 저장 자리 — use_req/tally/{이름} · use_req/cone/{기기}. 꼴이 아니면 '' */
 export function useReqPath(kind, id) {
   const v = useReqId(kind, id);

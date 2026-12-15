@@ -3495,7 +3495,8 @@ export function answerOne(query, ctx) {
    콘앱도 같은 번들(mir-core.js)로 이 함수를 쓴다 — 그래서 firebase SDK 없이 REST 로만 읽고 쓴다. */
 const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
 //  5.50: 클로드는 키 없이 대리 창구로만 부른다(검수사 2026-12-11 «키위치 바꾸기» — 키는 구글 클라우드 창구 안에만 · 출처·모델·하루 3달러를 창구가 지킴). mir_config.claudeProxy=true 일 때만 켠다.
-export const CLAUDE_PROXY_URL = 'https://claude-proxy-981192728666.asia-northeast3.run.app';
+export { CLAUDE_PROXY_URL } from './proxyUrl.js';   // 5.56: 주소는 proxyUrl.js 한 벌(콘앱 출입증 번들도 같이 쓴다)
+import { CLAUDE_PROXY_URL } from './proxyUrl.js';
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
 //  5.51: 제미나이도 키 없이 같은 창구로(검수사 2026-12-11 21:00 «마저 하시죠»). mir_config.geminiProxy=true 면 공용 키 자리에 «proxy» 표식 —
 //  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(AI 검색 키 창)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.

@@ -67,6 +67,17 @@
   <div id="txtrow"><input id="txt" placeholder="솜이에게 적기" enterkeyhint="send" autocomplete="off"><button id="send" type="button">보내기</button></div></div><div class="tail" id="tail"></div></div>
 <div id="log"><div class="hd">대화 기록<button id="logx" type="button">닫기</button></div><div class="ls" id="ls"></div></div>
 <script>
+// 5.56 DB 출입증 — 폰 솜이(검수사 개인 화면)도 익명 로그인 → 대리 창구 /admit(앱 somi · 검수앱 허락 목록으로 판정 — 소유자 기기 · 콘앱과 같은 로그인이라 앱 칸이 따로) → 이 페이지의 DB 요청에 토큰. db-pass.js 한 벌(build.sh 가 src/dbPass.js 를 묶음). 1단계 — 실패해도 화면은 그대로.
+(function () {
+  var dev = '';
+  try { dev = localStorage.getItem('tallyAccessDev') || ''; if (!dev) { dev = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('tallyAccessDev', dev); } } catch (e) { dev = ''; }
+  var sc = document.createElement('script'); sc.src = './db-pass.js?v=5.56';
+  sc.onload = function () { try { if (window.DbPass && dev) window.DbPass.start({ app: 'somi', dev: dev, v: 'somi' }); } catch (e) { console.warn('[폰 솜이 출입증] 출입증 받기 실패(화면은 그대로)', e); } };
+  sc.onerror = function () { console.warn('[폰 솜이 출입증] 출입증 부품을 받지 못했습니다(화면은 그대로)'); };
+  (document.head || document.documentElement).appendChild(sc);
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app/somi_phone/';

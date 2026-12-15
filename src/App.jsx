@@ -12,6 +12,8 @@ import {
 , fbSubscribeLaneRoutes, fbSubscribeMirLexicon, fbWriteMirLexicon, fbLogMirMiss } from './firebase.js';   // 3.0: 미르 자체 학습 사전·결산 기록
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
+import { DB_GATE_ENFORCE, dbPassState, onDbPass } from './dbPass.js';
+import DbReqScreen from './components/DbReqScreen.jsx';   // 5.56(02c) 잠근 판의 사용 요청서   // 5.56 DB 출입증(1단계는 DB_GATE_ENFORCE=false — 화면을 막지 않는다)
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
 import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
@@ -75,6 +77,8 @@ export default function App() {
   const [staffOffMap, setStaffOffMap] = useState({});   // 3.76: 접근 오프 명단(소유자는 걸러서 담는다)
   const [useReqTree, setUseReqTree] = useState({});      // 5.42: 사용 요청 목록 — 소유자일 때만 구독한다(헤더 👑 숫자)
   const [useReqErr, setUseReqErr] = useState('');        // 5.43: 그 구독이 실패하면 헤더 👑 에 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦)
+  const [dbPassSt, setDbPassSt] = useState(() => dbPassState().state);   // 5.56 DB 출입증 상태(2단계 잠금 판에서 막힌 기기를 자물쇠 화면으로)
+  useEffect(() => onDbPass((st) => setDbPassSt(st.state)), []);
   const [reqConeAllow, setReqConeAllow] = useState(null); // 5.43: 콘앱 요청이 대기 중일 때만 허가 목록을 한 번 읽어 이미 열린 기기의 요청을 숫자에서 뺀다(결함 ①)
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다
   const [deletedStaff, setDeletedStaff] = useState({});  // M5.74: 퇴사자 마커  // M5.62: 김성일이 추가한 동적 명단
@@ -764,6 +768,7 @@ export default function App() {
   //  ★ 3.76: 접근 오프 — 자물쇠 그림 하나만 전체를 덮는다(메뉴 없음). 온이 되면 이 줄이 통과돼 화면이 그대로 돌아온다.
   const lockedName = lockedNameOf(staffOffMap, inspector, deniedName);
   if (lockedName && !isOwnerName(lockedName)) return <AccessLockScreen name={lockedName} />;   // 5.42: 자물쇠 + «관리자에게 사용 요청하기»(로그인해 있다 덮인 사람도 같은 화면)
+  if (DB_GATE_ENFORCE && dbPassSt === 'blocked') return <DbReqScreen name={inspector || deniedName || ''} />;   // 5.56(02c): 잠근 판에서만 — 승인 안 된 uid 는 사용 요청서(uid 칸) · 1단계는 안 탄다
   if (!inspector || route.name === 'login' || needChoice) {
     //  2.64-01 (검수사 «페이지 스크롤이 생기면 불편합니다 맞춤처럼 한화면에 보였으면»):
     //    PC 는 화면 높이에 딱 맞춘다 — 겉은 절대 안 구르고(overflow-hidden), 화면이 짧으면

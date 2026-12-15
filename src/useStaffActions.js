@@ -9,6 +9,7 @@ import { getStaffRole, isTester, splitRole, STAFF_NAMES } from './staffList.js';
 import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeExecView, fbSetExecView, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
 import { getAdminNames, isAdminName, ADMIN_NAME, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
 import { kstIsoOf } from './meToday.js';   // 4.88: 파일 이름 시각은 KST 한 벌
+import { guardLastWhy } from './guardApi.js';   // 5.56(02f-4): 창구가 거절한 까닭(«관리앱 주인만») 을 화면에
 
 //  TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15) — 인원 관리 창과 «기타 › 인원 추가»가 같은 목록·같은 저장 꼴을 쓴다
 //   *"직급 직책 칸을 보여주시고 직책에 검수를 기본으로 넣어 주면 전 이름만 넣고 저장 누르면 되게끔"*
@@ -220,16 +221,8 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
       [`admins/${name}/grantedAt`]: Date.now(),
       [`admins/${name}/revoked`]: null,
     });
-    if (!ok) { tell(SAVE_FAIL); return; }
-    // 구버전(단일 관리자) 상태였다면 현재 관리자도 admins 목록으로 옮겨 적는다(마이그레이션)
-    if (!guardInfo?.admins && guardInfo?.pwHash) {
-      await fbUpdateAdminGuard({
-        [`admins/${ADMIN_NAME}/pwHash`]: guardInfo.pwHash,
-        [`admins/${ADMIN_NAME}/salt`]: guardInfo.salt,
-        [`admins/${ADMIN_NAME}/devices`]: guardInfo.devices || {},
-        [`admins/${ADMIN_NAME}/grantedBy`]: '(초기)',
-      });
-    }
+    if (!ok) { tell(guardLastWhy() || SAVE_FAIL); return; }
+    // 5.56(02f-2): 옛 꼴(단일 관리자) 옮기기는 창구가 실제 값으로 한다 — 앱은 가린 값(해시 'set')을 보내지 않는다
     const g = await fbGetAdminGuard(); setGuardInfo(g);
     tell(T.grantDone(name));
   };
@@ -241,7 +234,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
       `본인 권한을 내려놓습니다.\n이후 관리 기능을 쓸 수 없게 됩니다. 계속할까요?`)) return;
     if (name !== current && !window.confirm(T.revokeConfirm(name))) return;
     const ok = await fbUpdateAdminGuard({ [`admins/${name}`]: null });
-    if (!ok) { tell(SAVE_FAIL); return; }
+    if (!ok) { tell(guardLastWhy() || SAVE_FAIL); return; }
     const g = await fbGetAdminGuard(); setGuardInfo(g);
     tell(T.revokeDone(name));
   };
@@ -262,7 +255,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
       // 관리자였다면 권한 먼저 삭제 (소유자는 제외)
       if (wasAdmin) {
         const ok = await fbUpdateAdminGuard({ [`admins/${name}`]: null });
-        if (!ok) { tell('관리자 권한 삭제 실패 — 네트워크를 확인하세요. 퇴사 처리를 중단합니다.'); return; }
+        if (!ok) { tell(guardLastWhy() || '관리자 권한 삭제 실패 — 네트워크를 확인하세요. 퇴사 처리를 중단합니다.'); return; }
       }
       // Firebase 동적 명단에 있으면 삭제
       if (extraStaff[name]) await fbDeleteStaff(name);

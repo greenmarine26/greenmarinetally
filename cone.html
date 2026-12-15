@@ -612,9 +612,33 @@ body.tw-on{overflow:hidden;}
   var FB='https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ console.warn('[콘앱 허가] 저장소를 못 씁니다',e); } }
-  if(lsGet('tallyAccessSkip')==='1'){ window.__coneGate={state:'owner'}; return; }
   var dev=lsGet('tallyAccessDev');
   if(!dev){ dev=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); lsSet('tallyAccessDev',dev); }
+  // ── ★ ConeOne 3.11 (TallyOne 5.56) — DB 출입증(검수사 2026-12-15 08:26 «지금 사용자들과 제가 허락한 사용자만 접속할수 있게 막아주세요» · 08:28 «네»).
+  //    db-pass.js(검수앱 src/dbPass.js 를 build.sh 가 묶은 한 벌)를 받아 익명 로그인 → 대리 창구 /admit(판정은 창구 한 벌 — 소유자가 승인한 익명 uid 인가) → 이 페이지의 DB 요청에 토큰.
+  //    1단계(DbPass.enforce=false)는 문지기 판정이 종전 그대로(cone_allow 칸) — 창구 답으로 막지 않는다(02c-6). 잠근 판(enforce=true)부터 창구 답(승인된 uid 인가)이 문지기 판정이 된다.
+  //    소유자 기기도 출입증은 받는다. 창구 답을 기다리는 동안 화면을 막지 않는다.
+  function startPass(){
+    if(window.__dbPassP) return window.__dbPassP;
+    window.__dbPassP=new Promise(function(done){
+      var fin=false;
+      var end=function(v,why){ if(fin) return; fin=true; clearTimeout(tm); if(why) console.warn('[콘앱 출입증] '+why+'(1단계 — 콘앱은 그대로 씁니다)'); done(v); };
+      var tm=setTimeout(function(){ end(null,'출입증 부품을 10초 안에 받지 못했습니다'); },10000);
+      var go=function(){
+        if(fin) return;
+        if(!window.DbPass){ end(null,'출입증 부품이 비어 있습니다'); return; }
+        try{ fin=true; clearTimeout(tm); window.DbPass.start({app:'cone',dev:dev,v:window.__CONEV||''}).then(done,function(e){ console.warn('[콘앱 출입증] 출입증 받기 실패',e); done(null); }); }
+        catch(e){ console.warn('[콘앱 출입증] 출입증 받기 실패',e); done(null); }
+      };
+      if(window.DbPass) return go();
+      var sc=document.createElement('script'); sc.src='./db-pass.js?v='+encodeURIComponent(window.__CONEV||'');
+      sc.onload=go; sc.onerror=function(){ end(null,'출입증 부품을 받지 못했습니다'); };
+      (document.head||document.documentElement).appendChild(sc);
+    });
+    return window.__dbPassP;
+  }
+  var passP=startPass();
+  if(lsGet('tallyAccessSkip')==='1'){ window.__coneGate={state:'owner',dev:dev}; return; }
   var cached=lsGet('coneAllowOk')===dev;
   var G=window.__coneGate={state:cached?'ok':'check', dev:dev};
   var box=null;
@@ -664,18 +688,26 @@ body.tw-on{overflow:hidden;}
     });
   }
   function stopPoll(){ if(pollTm){ clearInterval(pollTm); pollTm=0; } }
+  function dbRec(q){   // 3.11: 잠근 판의 내 요청 칸(db_req/cone/{uid}) → 요청서 화면 모양
+    if(!q||typeof q!=='object') return null;
+    var ex=!!(window.DbPass&&window.DbPass.state&&window.DbPass.state().code==='expired');
+    if(q.st==='revoked' || (q.st==='ok' && ((Number(q.exp)>0 && Number(q.exp)<=Date.now()) || ex))) return null;   // 02e-7: 만료·거둔 승인 = 요청서 없음(요청서 칸·보내기 단추를 보인다)
+    return {promise:true,st:q.st==='ok'?'wait':q.st,at:q.at,memo:q.memo||''};
+  }   // 3.11: 잠근 판의 내 요청 칸(db_req/cone/{uid}) → 요청서 화면 모양
   function pollOnce(){
+    if(enforced()) return window.DbPass.recheck().then(function(st){ if(st&&st.state==='ok'){ applyEnforced(st); return null; }
+      return window.DbPass.myReq('cone').then(function(q){ if(G.state!=='blocked') return; RQ.rec=dbRec(q); renderReq(); }); }).catch(function(e){ console.warn('[콘앱 사용 요청] 상태 확인 실패(다음에 다시 봅니다)',e); });
     return net('cone_allow/'+encodeURIComponent(dev),{cache:'no-store'}).then(function(v){
       if(v && typeof v==='object'){ lsSet('coneAllowOk',dev); cached=true; hide(); return null; }
       return net(U.useReqPath('cone',dev),{cache:'no-store'}).then(function(r){ if(G.state!=='blocked') return; RQ.rec=(r&&typeof r==='object')?r:null; renderReq(); });
     }).catch(function(e){ console.warn('[콘앱 사용 요청] 상태 확인 실패(다음에 다시 봅니다)',e); });
   }
   function startPoll(){
-    stopPoll(); pollN=0;
+    stopPoll(); pollN=0; RQ.stalled=false;
     pollTm=setInterval(function(){
       if(G.state!=='blocked' || !U || U.useReqState(RQ.rec)!=='wait'){ stopPoll(); return; }
       if(document.visibilityState && document.visibilityState!=='visible') return;
-      if(++pollN>30){ stopPoll(); return; }
+      if(++pollN>30){ stopPoll(); RQ.stalled=true; renderReq(); return; }   // 02e-7: 30번 뒤 멈추면 [다시 확인] 단추
       pollOnce();
     },60000);
   }
@@ -689,7 +721,11 @@ body.tw-on{overflow:hidden;}
     }
     var T=U.USE_REQ_TEXT, H=U.useReqHead('cone'), view=U.useReqView(RQ.rec,RQ.again), on=RQ.promise&&!RQ.busy;
     if(box) box.setAttribute('data-req-view',view);
-    var h=LOCK_SVG+'<div data-lock-head="1" style="font-size:21px;font-weight:900;text-align:center;margin-top:12px;word-break:keep-all">'+esc(H.head)+'</div>'
+    var ex=!!(window.DbPass&&window.DbPass.state&&window.DbPass.state().code==='expired');   // 3.11: 18시간이 지나 다시 막힌 기기
+    var NL=(typeof enforced==='function'&&enforced()&&U.coneNoticeLines)?U.coneNoticeLines(ex):[];   // 3.11(02d-9): 안내 글은 잠근 판(enforced)에서만 — 1단계는 종전 화면 그대로
+    var h=(NL.length?'<div data-cone-notice="'+(ex?'expired':'1')+'" role="status" style="border-radius:12px;border:1px solid #f0c040;background:#2a2410;padding:12px 14px;font-size:15px;color:#f3e3b0;word-break:keep-all;line-height:1.6;margin-bottom:16px">'
+      +NL.map(function(l,k){ return '<div style="'+(k===0?'font-weight:900;color:#f0c040;':'margin-top:6px;')+'">'+esc(l)+'</div>'; }).join('')+'</div>':'')   // 3.11: 맨 위 안내(검수사 11:33 · 글은 useReq.js 한 벌)
+      +LOCK_SVG+'<div data-lock-head="1" style="font-size:21px;font-weight:900;text-align:center;margin-top:12px;word-break:keep-all">'+esc(H.head)+'</div>'
       +'<div style="font-size:14px;color:#c3ccd6;text-align:center;margin-top:8px">'+esc(H.sub)+'</div>';
     var cut=U.useReqCutNotice?U.useReqCutNotice(RQ.rec):null;   // 3.09(02b-3): 약속 위반 안내는 새 요청서를 보내 대기 중이거나 거부된 뒤에도 남는다
     if(view!=='check') h+=(cut?'<div data-usereq-cut="1" style="margin-top:20px;border-radius:12px;background:#161d25;border:1px solid #6b5514;padding:12px 14px;display:flex;flex-direction:column;gap:8px">'
@@ -712,7 +748,8 @@ body.tw-on{overflow:hidden;}
     } else if(view==='sent'){
       h+='<div data-usereq-sent="1" style="display:flex;flex-direction:column;gap:10px;margin-top:20px">'
         +'<div style="border-radius:12px;border:1px solid #3ddc84;background:#12301f;padding:14px;font-size:16px;font-weight:700;color:#3ddc84">'+esc(T.sent)+'</div>'
-        +'<div style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;color:#c3ccd6">'+esc(T.sentSub)+'</div>';
+        +'<div style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;color:#c3ccd6">'+esc(T.sentSub)+'</div>'
+        +(RQ.stalled?'<button id="coneReqRecheck" data-usereq-recheck="1" type="button" style="min-height:52px;border-radius:12px;border:1px solid #47607a;background:transparent;color:#e8edf2;font-size:16px;font-weight:800">다시 확인</button>':'');
       var nt=U.useReqNotifyNote?U.useReqNotifyNote(RQ.rec,RQ.why):null;   // 3.09: 결과 알림 한 줄(검수앱과 같은 판정)
       if(nt) h+='<div data-usereq-notify="'+(nt.on?'on':'off')+'" style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;font-weight:700;color:'+(nt.on?'#3ddc84':'#f0c040')+';word-break:keep-all">'+(nt.on?'🔔 ':'🔕 ')+esc(nt.text)
         +(nt.why?'<div data-usereq-notifywhy="1" style="font-size:12px;font-weight:400;color:#9aa7b4;margin-top:4px">'+esc(nt.why)+'</div>':'')+'</div>';
@@ -728,6 +765,8 @@ body.tw-on{overflow:hidden;}
     if(ck){ ck.checked=!!RQ.promise; ck.onchange=function(){ RQ.promise=!!ck.checked; RQ.err=''; if(mm) RQ.memo=mm.value; renderReq(); }; }
     if(mm){ mm.value=RQ.memo; mm.oninput=function(){ RQ.memo=mm.value; }; }
     if(sd) sd.onclick=function(){ if(mm) RQ.memo=mm.value; sendReq(); };
+    var rc=document.getElementById('coneReqRecheck');
+    if(rc) rc.onclick=function(){ RQ.stalled=false; renderReq(); pollOnce(); startPoll(); };
     if(ag) ag.onclick=function(){ RQ.again=true; RQ.promise=false; RQ.memo=''; RQ.err=''; renderReq(); };
   }
   function sendReq(){
@@ -737,6 +776,15 @@ body.tw-on{overflow:hidden;}
     var b0=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||''},Date.now());
     if(!b0.ok){ RQ.err=T.sendFail+' — '+b0.reason; renderReq(); return; }
     // 3.09: 알림 허락은 기다림 없이 이 누름 안에서 먼저 묻는다(이미 정해졌으면 묻지 않는다). 권한·토큰이 실패해도 요청은 보낸다.
+    if(enforced()){   // 3.11: 잠근 판 — 요청 칸은 이 기기의 익명 uid(db_req/cone/{uid}) · 기기 번호는 참고로 싣는다
+      RQ.busy=true; RQ.err=''; renderReq();
+      window.DbPass.sendReq({app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''}).then(function(r){
+        RQ.busy=false;
+        if(!r||!r.ok){ RQ.err=T.sendFail+' — '+((r&&r.reason)||'저장 실패'); renderReq(); return; }
+        RQ.rec=dbRec(r.rec); RQ.again=false; RQ.promise=false; RQ.memo=''; renderReq(); startPoll();
+      });
+      return;
+    }
     var permP=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
     RQ.busy=true; RQ.err=''; RQ.why=''; renderReq();
     var b=null;
@@ -773,6 +821,8 @@ body.tw-on{overflow:hidden;}
       if(G.state!=='blocked') return;
       if(!okLib){ RQ.lib='fail'; renderReq(); return; }
       RQ.lib='ok';
+      if(enforced()){ window.DbPass.myReq('cone').then(function(q){ if(G.state!=='blocked') return; RQ.rec=dbRec(q); renderReq(); if(U.useReqState(RQ.rec)==='wait') startPoll(); },
+        function(e){ console.warn('[콘앱 사용 요청] 내 요청 상태 읽기 실패',e); if(G.state!=='blocked') return; RQ.rec=null; RQ.readErr=U.USE_REQ_TEXT.readFail; renderReq(); }); return; }   // 3.11 잠근 판
       var p=U.useReqPath('cone',dev);
       if(!p){ RQ.rec=null; renderReq(); return; }
       net(p,{cache:'no-store'}).then(function(r){ if(G.state!=='blocked') return; RQ.rec=(r&&typeof r==='object')?r:null; renderReq(); if(U.useReqState(RQ.rec)==='wait') startPoll(); })
@@ -817,7 +867,20 @@ body.tw-on{overflow:hidden;}
     if(kind==='blocked'){ drawQr(); loadReq(); } else stopPoll();   // 3.08: 막힌 화면이면 사용 요청서를 채운다
   }
   function hide(){ G.state='ok'; stopPoll(); if(box){ box.remove(); box=null; document.documentElement.style.overflow=''; } }
+  // 3.11: 잠근 판(DbPass.enforce)에서만 창구 답이 문지기 판정 — «승인된 uid» 면 열고, 아니면 막힌 화면(사용 요청서). 1단계는 아래 종전 판정 그대로.
+  function enforced(){ return !!(window.DbPass&&window.DbPass.enforce); }
+  var round=0;
+  function applyEnforced(st){
+    if(!enforced()) return;
+    if(st && st.state==='ok'){ lsSet('coneAllowOk',dev); cached=true; if(G.state!=='ok') hide();
+      if(st.exp>0){ clearTimeout(G.expTm); var ms=st.exp-Date.now()+2000; if(ms<2147483000) G.expTm=setTimeout(function(){ if(G.state==='ok') check(); },Math.max(ms,1000)); } }   // 18시간 만료 시각에 한 번 더
+    else if(st && st.state==='blocked'){ lsSet('coneAllowOk',null); cached=false; if(G.state!=='blocked') show('blocked'); }
+  }
   function check(){
+    var r=++round;
+    var pp=(r===1)?passP:((window.DbPass&&window.DbPass.recheck)?window.DbPass.recheck():Promise.resolve(null));
+    pp.then(function(st){ if(r===round) applyEnforced(st); },function(e){ console.warn('[콘앱 출입증] 창구 답 읽기 실패',e); });
+    if(enforced()) return;   // 잠근 판 — 창구 답만 기다린다
     var ac=('AbortController' in window)?new AbortController():null, tm=0;
     var late=new Promise(function(_,rej){ tm=setTimeout(function(){ if(ac) ac.abort(); rej(new Error('8초 안에 답이 없습니다')); },8000); });
     Promise.race([fetch(FB+'/cone_allow/'+encodeURIComponent(dev)+'.json?_ck='+Date.now(),{cache:'no-store',signal:ac?ac.signal:undefined}), late])
@@ -828,14 +891,14 @@ body.tw-on{overflow:hidden;}
       })
       .catch(function(e){ clearTimeout(tm); console.warn('[콘앱 허가] 확인 실패',e); if(cached){ G.state='ok'; return; } show('neterr'); });
   }
-  G.check=check; G.qrUrl=qrUrl; G.req=function(){ return RQ; }; G.pollOnce=pollOnce;   // 3.08: 연막검사가 요청 상태를 본다
+  G.check=check; G.pass=function(){ return passP; }; G.qrUrl=qrUrl; G.req=function(){ return RQ; }; G.pollOnce=pollOnce;   // 3.08: 연막검사가 요청 상태를 본다
   if(!cached){ if(document.body) show('check'); else document.addEventListener('DOMContentLoaded',function(){ if(G.state==='check') show('check'); }); }
   check();
 })();
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.10</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.11</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1310,8 +1373,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.55';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.10';   // ★ 3.10 (TallyOne 5.45) 평택 양하분 입히기·미르 재료에 맞교환 줄(swapFix)을 같이 넘긴다 — 수석이 검수앱 상황판에서 누른 «MGN 확정»(목록 행 표식)·«맞교환 확정»(swapFix 짝)이 콘앱 미르 «양하 몇 대»에도 같은 수(검수앱 utils.ptkDischargeUnitsOf 한 벌). 검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다».
+window.__APPV='TallyOne 5.56';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.11';   // ★ 3.11 (TallyOne 5.56) DB 출입증 1단계 — 익명 로그인 → 대리 창구가 «소유자가 승인한 uid» 인지 본다 · 이 페이지의 DB 요청에 토큰(db-pass.js 한 벌). 1단계는 문지기 판정이 종전(cone_allow) 그대로 — 창구 답으로 막지 않는다. 막힌 화면 맨 위 안내(검수사 11:33 글). 검수사 2026-12-15 08:26·08:28.
+// (앞 판) window.__CONEV='ConeOne 3.10';   // ★ 3.10 (TallyOne 5.45) 평택 양하분 입히기·미르 재료에 맞교환 줄(swapFix)을 같이 넘긴다 — 수석이 검수앱 상황판에서 누른 «MGN 확정»(목록 행 표식)·«맞교환 확정»(swapFix 짝)이 콘앱 미르 «양하 몇 대»에도 같은 수(검수앱 utils.ptkDischargeUnitsOf 한 벌). 검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다».
 // (앞 판) window.__CONEV='ConeOne 3.09';   // ★ 3.09 (TallyOne 5.44) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(cone-sw.js 가 그리고 누르면 콘앱이 열린다 · 토큰은 cone-push.js) · 요청서를 보낼 때마다 보관 기록에 한 줄 · 약속 위반으로 다시 막힌 폰은 까닭과 그때의 요청서를 본다 — 검수사 2026-12-07 03:46 «요청서를 보낸다는 자체가 허락» · 03:49 «약속근거라 보관» · 03:51 «약속위반이라 막았다는 증거».
 // (앞 판) window.__CONEV='ConeOne 3.08';   // ★ 3.08 (TallyOne 5.42) 막힌 폰이 «관리자에게 사용 요청하기»(이 폰의 고유 코드 · 꾸준히 사용 약속 · 하고 싶은 말)를 보낸다 — 관리자가 승인하면 열리고, 거부하면 사유 안내와 [다시 요청서 쓰기]. 글·판정은 cone-usereq.js(검수앱 useReq.js 한 벌). 검수사 2026-12-06 17:46 «콘앱인력의 고유코드와 똑같이 꾸준히 사용약속같은것이 있어야 열어 줄수 있습니다».
 // (앞 판) window.__CONEV='ConeOne 3.07';   // ★ 3.07 (TallyOne 5.38) 허가된 기기만 콘앱을 쓴다 — 막힌 폰은 정중한 이용 안내와 QR·기기 번호, 소유자가 관리앱에서 허용(본문 맨 위 문지기). 검수사 2026-12-04 «제폰 큐알로만».

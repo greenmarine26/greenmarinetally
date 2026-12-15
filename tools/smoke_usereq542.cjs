@@ -296,6 +296,7 @@ const OWNER = '김성일';
     const cwarn = []; cw.console.warn = (...a) => cwarn.push(a.map(String).join(' '));
     cw.__CONEV = 'ConeOne 3.08';
     if (lib) cw.eval(libSrc);
+    if (!cw.DbPass) cw.DbPass = { start: () => Promise.resolve({ state: 'error' }), recheck: () => Promise.resolve({ state: 'error' }), uid: () => '' };   // 5.56: 출입증 창구 «모름» — 종전 판정(자기 칸 읽기)을 잰다
     cw.eval(gate);
     await wait(60);
     const q = (sel) => cw.document.querySelector(sel);

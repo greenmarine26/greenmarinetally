@@ -226,6 +226,23 @@ fi
 if ! grep -q "cone-push.js" public/cone.html || ! grep -q "window.ConePush" public/cone.html; then
   echo "⛔ cone.html 문지기가 cone-push.js·window.ConePush 를 부르지 않는다 — 콘앱 결과 알림이 끊긴다. 배포 금지"; exit 1
 fi
+# ★ TallyOne 5.56 (ConeOne 3.11): DB 출입증 한 벌 — src/dbPass.js(검수앱이 쓰는 그 파일)를 묶어 콘앱·폰 솜이가 쓴다(window.DbPass).
+#   익명 로그인(REST) → 대리 창구 /admit → 이 페이지의 DB REST 요청에 토큰. 판정은 창구 한 벌 — 손으로 cone.html 에 다시 적지 않는다.
+echo "[+] DB 출입증 번들 생성 (db-pass.js)..."
+node_modules/.bin/esbuild src/dbPass.entry.js --bundle --outfile=public/db-pass.js \
+  --format=iife --minify --target=es2017 --log-level=error \
+  --banner:js="// DB 출입증 한 벌(src/dbPass.js·dbPass.entry.js 를 build.sh 가 묶은 것 — 손으로 고치지 않는다). 콘앱·폰 솜이가 쓴다." \
+  || { echo "⛔ db-pass.js 번들 실패 — 콘앱·폰 솜이가 DB 출입증을 받지 못합니다. 배포 금지"; exit 1; }
+cp public/db-pass.js dist/ 2>/dev/null || true
+cp public/db-pass.js ./
+_DPKB=$(du -k public/db-pass.js | cut -f1)
+echo "✓ db-pass.js 생성·복사 (${_DPKB} KB)"
+if [ "$_DPKB" -gt 20 ]; then
+  echo "⛔ db-pass.js 가 20KB 를 넘었다 — dbPass.js 가 firebase·React·utils 를 끌어들였는지 확인하십시오. 배포 금지"; exit 1
+fi
+for _pg in public/cone.html public/somi.html; do
+  if ! grep -q "db-pass.js" "$_pg" || ! grep -q "DbPass.start" "$_pg"; then echo "⛔ $_pg 가 db-pass.js·DbPass.start 를 부르지 않는다 — 출입증이 빠진다. 배포 금지"; exit 1; fi
+done
 #  3.41: 답 고르기 한 벌(mirAnswer + chiefAnswers·cargoPlanCore)이 실려 747KB → 약 930KB. 베이사전(twin→shipStructure 1.2MB)·
 #    마감텔리(tallyReport)·PORT-MIS 매처는 검수앱이 ctx 로 실어 주고 번들에는 안 싣는다 — 이 선을 넘으면 그것이 딸려 온 것이다.
 if [ "$_MIRKB" -gt 1000 ]; then
@@ -1844,6 +1861,7 @@ fi
     node tools/smoke_usereq544.cjs "$(pwd)" || { echo "✗ 5.44 사용 요청 결과 알림·요청 기록·약속 위반으로 다시 막기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.44: 가짜 Notification·FCM 으로 허락·막음·미지원 세 갈래 · 승인·거부 저장 모양 · 보관 기록 · 처리한 요청 판 · 약속 위반 안내(검수앱·콘앱) · 5.43 다음 판 후보 다섯(jsdom · 메모리 DB)   # 5.43: 실자료 고정본(12-07 00:16) — 출입 두 쪽(검수앱 사람·콘앱 기기 칩·판·급할 때) · 퇴사자 판 · 활동 세 칸 · 비용 카드 · 기타 타일 여섯 · 5.42 결함 일곱 · 정답은 원자료에서 따로 센다(jsdom · 메모리 DB)
     node tools/smoke_ownerover555.cjs "$(pwd)" || { echo "✗ 5.55 관리앱 덮어 띄우기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.55: 실소스 작업 틀·관리앱을 메모리 DB 에 붙여 작업 화면 위 관리앱 — 👑·[✕ 작업으로]·뒤로가기 한 겹씩·두 번 누름·소유자 아닌 사람·인원 관리·AI 검색 키 자리(jsdom)
     node tools/smoke_mgnpick545.cjs "$(pwd)" || { echo "✗ 5.45 수석 상황판 MGN 확정·맞교환 확정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.45: 실자료 고정본 MCSN 647N 1040·1640 — 단추 전 395/남음 1 → MGN 확정·맞교환 확정 394/0 · 세관 MANIFESTED 393 · DISCHARGED 394 · OVER 2 · SHORT 1 · 풀기 = 단추 전 · 쓰기 문지기(권한·보관소 배·목록 밖·완료 컨·동시 누름·되읽기·시간 초과) · 알림 렌더
+    node tools/smoke_dbpass556.cjs "$(pwd)" || { echo "✗ 5.56 DB 출입증 1단계 연막검사 실패 — 배포 금지"; exit 1; }   # 5.56: 창구 admit.js(가짜 RTDB REST · ETag 412 · 토큰 RS256) · dbPass.js · 콘앱 문지기 jsdom · 연결 구조
     node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기
     node tools/smoke_food539.cjs "$(pwd)" || { echo "✗ 5.40 맛집 수첩 한눈에 보기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.40: 영업 상태·지역 묶음·대표 메뉴(고정본 50곳) · FoodPage jsdom 렌더(접힌 카드에 확인 기록 없음) — 번들 실패도 실패다(건너뜀 없음)
     node tools/smoke_food541.cjs "$(pwd)" || { echo "✗ 5.41 맛집 수첩 수정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.41: 수정 창(입력 꼴·값 숫자·이름 없는 줄 버림·영업시간 미리보기 = foodOpenState) · fbEditFoodSpot 을 메모리 DB 에 붙여 바뀐 칸만 update · FoodPage jsdom 에서 [✏ 수정] 눌러 저장 · 고치지 않은 49곳 화면 불변

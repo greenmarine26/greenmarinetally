@@ -3,8 +3,9 @@
 import { guardGet, guardPatch, guardRootKeys } from './guardApi.js';   // 5.52 비밀번호 창구
 import { initializeApp } from 'firebase/app';
 import {
-  getDatabase, ref, onValue, push, set, update, remove, get, off, goOffline, goOnline
+  getDatabase, ref, push, set, update, remove, get, off, goOffline, goOnline
 } from 'firebase/database';
+import { onValue } from './dbOnValue.js';   // 5.56 P1 — 거절된 구독은 출입증을 받은 뒤 다시 건다(1단계는 종전과 같음)
 import * as _fbdbNS from 'firebase/database';   // 5.26: runTransaction 은 이름으로 안 끌어온다 — 연막검사 가짜 SDK 들에 없는 이름이라 번들이 깨지지 않게(없으면 아래에서 막고 알린다)
 const runTransaction = (...a) => { const f = _fbdbNS.runTransaction; if (typeof f !== 'function') throw new Error('runTransaction 없음(시험용 SDK)'); return f(...a); };
 import { gateBayDictWrite } from './bayDictGuard.js';   // V9.05: 베이사전 쓰기 중앙 게이트

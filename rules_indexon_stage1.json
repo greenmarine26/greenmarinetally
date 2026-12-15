@@ -1,0 +1,65 @@
+{
+  "rules": {
+    "admin_guard": {
+      ".read": false,
+      ".write": false
+    },
+    "$other": {
+      ".read": true,
+      ".write": true
+    },
+    "db_req": {
+      ".read": true,
+      ".write": true,
+      "$app": {
+        ".indexOn": [
+          "at"
+        ]
+      }
+    },
+    "haedongpaint": {
+      ".read": true,
+      ".write": true,
+      "products": {
+        ".indexOn": [
+          "barcode",
+          "brand",
+          "cat"
+        ]
+      },
+      "orders": {
+        ".indexOn": [
+          "date",
+          "staff",
+          "payment"
+        ]
+      },
+      "stockTx": {
+        ".indexOn": [
+          "barcode",
+          "date",
+          "type",
+          "staff"
+        ]
+      },
+      "suppliers": {
+        ".indexOn": [
+          "name",
+          "createdAt"
+        ]
+      },
+      "supplierTx": {
+        ".indexOn": [
+          "supplierId",
+          "type",
+          "date"
+        ]
+      },
+      "presence": {
+        "$device": {
+          ".validate": "newData.hasChildren(['staffName','lastSeen'])"
+        }
+      }
+    }
+  }
+}

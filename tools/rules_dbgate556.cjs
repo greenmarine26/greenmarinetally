@@ -1,0 +1,95 @@
+// 5.56 잠금 규칙 초안(database.rules.json) 시험 — Firebase RTDB 에뮬레이터에서만 돈다(실 Firebase 규칙은 바꾸지 않는다). build.sh 에는 넣지 않는다(자바·에뮬레이터가 필요).
+//   실행 — npx firebase-tools emulators:exec --only database --project greenmarinetally "node tools/rules_dbgate556.cjs <repoRoot>"
+//   02e — 요청서 at 은 쓴 때 now-10분 < at ≤ now+1분(앱은 서버 시각 .sv 로 보낸다) · 1단계 배포용 rules_indexon_stage1.json(지금 규칙 + db_req at 색인)도 같이 시험.
+//   02d — 보관 기록은 uid 마다 고정 칸 l0~l4(덮어쓰기 · 줄 수 상한) · 거둔 칸(st revoked)은 다시 낼 수 있다 · 창구 목록 질의용 색인(at · owner).
+//   02c — 출입증은 «소유자가 승인한 익명 uid»(db_allow/{uid}, 창구만 씀). 막힌 기기는 자기 uid 칸(db_req/{앱}/{uid})만 만들고 고친다. 남의 칸 만들기·덮기 거부 · 크기 상한 · 만료 전후.
+const path = require('path');
+const fs = require('fs');
+const root = path.resolve(process.argv[2] || process.cwd());
+const HOST = process.env.FIREBASE_DATABASE_EMULATOR_HOST || '127.0.0.1:9000';
+const NS = 'greenmarinetally-default-rtdb';
+let n = 0, bad = 0;
+const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const tok = (uid) => { const now = Math.floor(Date.now() / 1000); return `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: uid, user_id: uid, aud: 'greenmarinetally', iss: 'https://securetoken.google.com/greenmarinetally', iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: 'anonymous', identities: {} } })}.`; };
+async function req(method, p, { uid, body, admin } = {}) {
+  const q = new URLSearchParams({ ns: NS });
+  if (uid) q.set('auth', tok(uid));
+  const r = await fetch(`http://${HOST}/${p}.json?${q}`, { method, headers: admin ? { Authorization: 'Bearer owner' } : {}, body: body === undefined ? undefined : JSON.stringify(body) });
+  await r.text();
+  return r.status;
+}
+(async () => {
+  const rules = fs.readFileSync(path.join(root, 'database.rules.json'), 'utf8');
+  const r0 = await fetch(`http://${HOST}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: rules });
+  ok(r0.status === 200, `초안 규칙 올림(에뮬레이터) — ${r0.status}`);
+  const now = Date.now();
+  await req('PUT', '', { admin: true, body: {
+    db_allow: { UA: { n: '이형출', at: 1, apps: { tally: 1 } }, UO: { owner: true, at: 1, apps: { tally: 1, cone: 1, somi: 1 } },
+      UC: { at: 1, apps: { cone: 1 }, appExp: { cone: now + 3600e3 }, exp: now + 3600e3 }, UE: { at: 1, apps: { cone: 1 }, appExp: { cone: now - 1000 }, exp: now - 1000 } },
+    db_req: { tally: { UX: { app: 'tally', at: 1, st: 'wait', name: '홍길동' }, UOK: { app: 'tally', at: 1, st: 'ok', name: '최장욱' }, UREV: { app: 'tally', at: 1, st: 'revoked', name: '최장욱' } },
+      cone: { UEX: { app: 'cone', at: 1, st: 'ok', exp: now - 1000 } } },
+    voyages: { X: { a: 1 } }, cone_allow: { somedev00001: { at: 1 } }, tally_allow: { x: 1 },
+    admin_guard: { pwHash: 'h' }, haedongpaint: { products: { p1: { barcode: '1' } } },
+  } });
+  const R = (app, extra = {}) => ({ app, at: Date.now(), st: 'wait', memo: '', ...extra });
+  console.log('[1] 토큰 없음');
+  ok(await req('GET', 'voyages') === 401 && await req('PUT', 'voyages/Y', { body: { a: 2 } }) === 401 && await req('GET', '') === 401, '토큰 없는 읽기·쓰기·맨 위 통째 읽기 거부');
+  ok(await req('GET', 'haedongpaint/products') === 200, '해동페인트는 그대로 열림');
+  console.log('[2] 승인된 uid');
+  ok(await req('GET', 'voyages', { uid: 'UA' }) === 200 && await req('PUT', 'voyages/Y', { uid: 'UA', body: { a: 2 } }) === 200, '검수앱 승인 uid 읽기·쓰기 허용(만료 없음)');
+  ok(await req('GET', 'voyages', { uid: 'UO' }) === 200, '소유자로 묶인 uid 허용');
+  ok(await req('GET', 'voyages', { uid: 'UC' }) === 200 && await req('PUT', 'voyages/C1', { uid: 'UC', body: { a: 1 } }) === 200, '콘앱 승인 — 18시간 만료 전 읽기·쓰기 허용');
+  ok(await req('GET', 'voyages', { uid: 'UE' }) === 401 && await req('PUT', 'voyages/C2', { uid: 'UE', body: { a: 1 } }) === 401, '콘앱 승인 — 만료 뒤 읽기·쓰기 거부(규칙이 now 와 견줌)');
+  ok(await req('PUT', 'db_allow/UB', { uid: 'UA', body: { apps: { tally: 1 } } }) === 401 && await req('PUT', 'db_allow/UA/apps/cone', { uid: 'UA', body: 1 }) === 401, '출입증은 앱이 못 쓴다(승인된 uid 도 · 창구만)');
+  ok(await req('GET', 'db_allow/UA', { uid: 'UA' }) === 200 && await req('GET', 'db_allow', { uid: 'UA' }) === 401, '자기 출입증만 읽는다');
+  ok(await req('GET', 'admin_guard', { uid: 'UO' }) === 401 && await req('GET', 'db_req', { uid: 'UO' }) === 401, 'admin_guard·요청 목록 통째는 닫힘(소유자는 창구로 본다)');
+  console.log('[3] 막힌 uid(UB — 출입증 없음)');
+  ok(await req('GET', 'voyages', { uid: 'UB' }) === 401 && await req('PUT', 'voyages/Z', { uid: 'UB', body: { a: 3 } }) === 401, '막힌 uid 읽기·쓰기 거부');
+  ok(await req('GET', 'cone_allow', { uid: 'UB' }) === 401 && await req('GET', 'tally_allow', { uid: 'UB' }) === 401, '옛 허락 목록도 막힌 uid 는 못 읽음');
+  ok(await req('GET', 'db_req/cone/UB', { uid: 'UB' }) === 200, '아직 없는 자기 요청 칸 읽기');
+  ok(await req('PUT', 'db_req/cone/UB', { uid: 'UB', body: R('cone', { dev: 'tt98jeqb7ued', memo: '내일도 씁니다' }) }) === 200, '새 칸 만들기 — 자기 uid 칸 허용');
+  ok(await req('PUT', 'db_req/tally/UB', { uid: 'UB', body: R('tally', { name: '박새사람' }) }) === 200, '검수앱 요청서도 자기 uid 칸');
+  ok(await req('PUT', 'db_req/cone/UZ', { uid: 'UB', body: R('cone') }) === 401, '새 칸 만들기 — 남의 uid 칸 거부');
+  ok(await req('PUT', 'db_req/tally/UX', { uid: 'UB', body: R('tally', { name: '홍길동' }) }) === 401, '남의 칸 덮기 거부');
+  ok(await req('GET', 'db_req/tally/UX', { uid: 'UB' }) === 401, '남의 칸 읽기 거부');
+  ok(await req('PUT', 'db_req/cone/UB', { uid: 'UB', body: { ...R('cone'), st: 'ok' } }) === 401, '스스로 승인(st:ok) 못 씀');
+  ok(await req('PUT', 'db_req/xx/UB', { uid: 'UB', body: R('xx') }) === 401 && await req('PUT', 'db_req/tally/UB', { uid: 'UB', body: R('cone') }) === 401, '앱 자리·칸 안 앱이 tally|cone 이고 같아야');
+  ok(await req('PUT', 'db_req/cone/UB', { uid: 'UB', body: R('cone', { memo: 'x'.repeat(201) }) }) === 401, '하고 싶은 말 200자 상한');
+  ok(await req('PUT', 'db_req/cone/UB', { uid: 'UB', body: R('cone', { junk: 'x'.repeat(5000) }) }) === 401, '목록 밖 칸(크기 부풀리기) 거부');
+  ok(await req('PUT', 'db_req/tally/UB', { uid: 'UB', body: R('tally', { name: 'a!b' }) }) === 401 && await req('PUT', 'db_req/cone/UB', { uid: 'UB', body: R('cone', { dev: 'BAD!' }) }) === 401, '이름·기기 번호 꼴');
+  ok(await req('PUT', 'db_req/tally/UOK', { uid: 'UOK', body: R('tally', { name: '최장욱' }) }) === 401, '승인된(만료 없는) 칸은 다시 덮지 못함');
+  ok(await req('PUT', 'db_req/cone/UEX', { uid: 'UEX', body: R('cone') }) === 200, '18시간이 지난 콘앱 승인 칸은 새 요청서로 덮을 수 있다');
+  ok(await req('PUT', 'db_req/tally/UREV', { uid: 'UREV', body: R('tally', { name: '최장욱' }) }) === 200, '거둔 칸(st revoked)은 새 요청서로 다시 낼 수 있다(02d-8)');
+  console.log('[4] 요청 기록 — 자기 uid 아래 고정 칸 다섯(l0~l4)만');
+  ok(await req('PUT', 'db_req_log/UB/l0', { uid: 'UB', body: { t: 'req', app: 'cone', at: 5, memo: '' } }) === 200 && await req('PUT', 'db_req_log/UB/l0', { uid: 'UB', body: { t: 'req', app: 'cone', at: 6, memo: '' } }) === 200, '고정 칸에 쓰고 덮어쓰기');
+  ok(await req('PUT', 'db_req_log/UB/l5', { uid: 'UB', body: { t: 'req', app: 'cone', at: 5 } }) === 401 && await req('POST', 'db_req_log/UB', { uid: 'UB', body: { t: 'req', app: 'cone', at: 5 } }) === 401, '다섯 칸 밖(l5 · 쌓기 POST) 거부 — 줄 수 상한(02d-4)');
+  ok(await req('PUT', 'db_req_log/UZ/l1', { uid: 'UB', body: { t: 'req', app: 'cone', at: 5 } }) === 401, '남의 uid 아래 거부');
+  ok(await req('PUT', 'db_req_log/UB/l2', { uid: 'UB', body: { t: 'req', app: 'cone', at: 5, big: 'x' } }) === 401, '목록 밖 칸 거부');
+  console.log('[4a] 요청서 at 범위(02e-5)');
+  ok(await req('PUT', 'db_req/cone/UAT', { uid: 'UAT', body: { app: 'cone', at: { '.sv': 'timestamp' }, st: 'wait', memo: '' } }) === 200, '서버 시각(.sv timestamp) — 허용');
+  ok(await req('PUT', 'db_req/cone/UAT', { uid: 'UAT', body: R('cone', { at: Date.now() - 11 * 60e3 }) }) === 401, '11분 전 at — 거부');
+  ok(await req('PUT', 'db_req/cone/UAT', { uid: 'UAT', body: R('cone', { at: Date.now() + 5 * 60e3 }) }) === 401, '5분 뒤 at — 거부');
+  ok(await req('PUT', 'db_req/cone/UAT', { uid: 'UAT', body: R('cone', { at: 9e15 }) }) === 401, '먼 앞날 at(목록 맨 위 차지) — 거부');
+  console.log('[4b] 창구 질의 색인(서비스 계정)');
+  {
+    const q1 = await fetch(`http://${HOST}/db_req/tally.json?ns=${NS}&orderBy=%22at%22&limitToLast=200`, { headers: { Authorization: 'Bearer owner' } });
+    await q1.text();
+    ok(q1.status === 200, `목록 질의(at 최근 200) — ${q1.status}`);
+  }
+  ok(await req('PATCH', 'haedongpaint/orders', { uid: 'UB', body: { o1: { date: 'x' } } }) === 200, '해동페인트는 막힌 uid 도 그대로');
+  console.log('[5] 1단계 배포용 rules_indexon_stage1.json — 지금처럼 열림 + at 색인');
+  {
+    const st1 = fs.readFileSync(path.join(root, 'rules_indexon_stage1.json'), 'utf8');
+    const r1 = await fetch(`http://${HOST}/.settings/rules.json?ns=${NS}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: st1 });
+    ok(r1.status === 200, `1단계 규칙 올림(에뮬레이터) — ${r1.status}`);
+    ok(await req('GET', 'voyages') === 200 && await req('PUT', 'voyages/S1', { body: { a: 1 } }) === 200 && await req('GET', 'haedongpaint/products') === 200, '토큰 없는 읽기·쓰기 — 지금처럼 열림(1단계는 막지 않음)');
+    ok(await req('GET', 'admin_guard') === 401, 'admin_guard 는 지금처럼 닫힘');
+    ok(await req('PUT', 'db_req/tally/UB', { body: { x: 1 } }) === 200 && await req('GET', 'db_req') === 200, 'db_req — 지금 $other 와 같이 열림(이름 붙은 칸이 $other 를 안 타도 뜻은 그대로)');
+    const q = await fetch(`http://${HOST}/db_req/tally.json?ns=${NS}&orderBy=%22at%22&limitToLast=200`, { headers: { Authorization: 'Bearer owner' } });
+    await q.text();
+    ok(q.status === 200, `창구 목록 질의(at 색인) — ${q.status}`);
+  }
+  console.log(`\n${bad ? '⛔' : '✅'} 잠금 규칙 초안 에뮬레이터 시험 ${n - bad}/${n}`);
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error('⛔ 실행 실패', e); process.exit(1); });

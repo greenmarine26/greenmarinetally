@@ -26,6 +26,7 @@ import useStaffActions from '../useStaffActions.js';   // 5.42: 막기·열기·
 import AiCostPanel from '../components/AiCostPanel.jsx';   // AI 비용 — 큰 숫자 카드 · [설명 보기] 뒤에 표·Console 맞대기
 import ConeAllowAsk from '../components/ConeAllowAsk.jsx';   // 5.38: 콘앱 막힌 화면 QR 을 소유자 폰으로 찍으면 맨 위에 뜨는 «이 폰을 열까요?» 카드
 import ConeDevList, { ConeChip, ConeDevSheet, useConeDevSave } from '../components/ConeDevList.jsx';   // 5.43: 콘앱 기기 칩·판·급할 때 막힌 기기
+import DbReqPanel from '../components/DbReqPanel.jsx';   // 5.56 DB 출입증 사용 요청
 import OwnerActivity from '../components/OwnerActivity.jsx';   // 5.43: «활동» 세 칸
 import OwnerEtc, { RetiredSheet } from '../components/OwnerEtc.jsx';   // 5.43: «기타» 타일 여섯 · 퇴사자 판
 import { C, BTN_LINE, BackLayer, GateNotice, Seg, Head } from '../components/ownerUi.jsx';
@@ -402,6 +403,7 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
       {tab === 'gate' && (
         <div data-owner-gate="1" ref={gateRef} className="flex flex-col" style={{ height: gateH || undefined, gap: 6 }}>
           <ConeAllowAsk by={inspector} />
+          <DbReqPanel />   {/* 5.56 DB 출입증 사용 요청(익명 uid) — 접힌 한 줄 · 창구로 목록·승인 */}
           <div data-gate-body="1" data-gate-side={gateSide} className="flex flex-col" style={{ flex: '1 1 auto', minHeight: 0, gap: 8, background: C.BG, color: C.FG, borderRadius: 12, padding: '6px 10px 8px' }}>
             <Seg name="gate" items={[['tally', `검수앱 사람${reqT.length ? ` · 요청 ${reqT.length}` : ''}`], ['cone', `콘앱 기기${reqC.length ? ` · 요청 ${reqC.length}` : ''}`]]} value={gateSide} onChange={(k) => { setGateSide(k); setGateNotice(null); }} />
             <GateNotice notice={gateNotice} onClose={() => setGateNotice(null)} />

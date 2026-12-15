@@ -1,6 +1,6 @@
 // 관리앱·이름 잠금 비밀번호 창구 손잡이 — DB admin_guard 는 닫혀 있고(5.52) 구글 클라우드 창구(/guard)만 읽고 쓴다. 해시·남의 기기 번호는 앱에 오지 않는다.
 //   비밀번호·복구 코드가 맞으면 창구가 이름 표(토큰, 12시간)를 주고, 바꾸기는 그 표나 이 기기가 그 사람의 신뢰 기기여야 한다(검수사 2026-12-11 23:38 «서버부터 하시죠»).
-import { CLAUDE_PROXY_URL } from './mir.js';
+import { CLAUDE_PROXY_URL } from './proxyUrl.js';   // 5.56: 주소 한 벌(mir.js 를 끌어들이지 않는다)
 
 const TOKEN_KEY = 'gm_guard_tokens_v1';
 const DEVICE_KEY = 'gm_admin_device_id_v1';   // adminGuard.getAdminDeviceId 와 같은 칸
@@ -39,8 +39,16 @@ export async function guardGet() {
 
 /** 비밀번호 확인 — 맞으면 표를 받아 둔다 */
 export async function guardVerify(name, pw) {
-  const j = await guardCall({ op: 'verify', name, pw });
-  if (j.ok && j.token) keepGuardToken(name, j.token);
+  const j = await guardCall({ op: 'verify', name, pw, cv: 556 });
+  if (j.ok && j.token) {
+    keepGuardToken(name, j.token);
+    //  5.56(검수사 13:54) — 바꾼 비밀번호로 이 신뢰 기기에서 처음 맞히면 창구가 기기 번호를 새로 준다 — 이 기기 칸을 새 번호로(옛 번호 칸은 창구가 «재입력 필요»로 두었다가 새 번호로 오면 지운다)
+    if (typeof j.newDevId === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(j.newDevId)) {
+      try { localStorage.setItem(DEVICE_KEY, j.newDevId); } catch (e) { console.warn('[비밀번호 창구] 새 기기 번호를 저장하지 못했습니다 — 다음에 비밀번호를 다시 묻습니다', e); }
+    }
+    //  5.56(02c-5) — 비밀번호로 표를 받으면 출입증을 다시 청한다(소유자 표면 창구가 이 기기 로그인을 소유자로 묶는다 · 1단계 무해)
+    import('./dbPass.js').then((m) => m.dbPassReAdmitNow()).catch((e) => console.warn('[출입증] 비밀번호 뒤 다시 청하기 실패', e && e.message));
+  }
   return { ok: !!j.ok, why: j.why || '' };
 }
 
@@ -51,11 +59,15 @@ export async function guardRecover(name, code) {
   return { ok: !!j.ok, why: j.why || (j.ok ? '' : '확인하지 못했습니다.') };
 }
 
+let _lastWhy = '';
+/** 5.56(02f-4) — 마지막 바꾸기가 거절된 까닭(창구 글 그대로 · 예 «이 일은 관리앱 주인(검수사)만 할 수 있습니다.») */
+export function guardLastWhy() { return _lastWhy; }
 /** 부분 바꾸기 — 가진 표 전부 + 지금 이름(이 기기가 그 사람 신뢰 기기면 창구가 인정) */
 export async function guardPatch(patch) {
   let who = '';
   try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
   const j = await guardCall({ op: 'patch', patch, tokens: Object.values(readTokens()), who });
+  _lastWhy = j.ok ? '' : String(j.why || '');
   if (!j.ok) console.error('[비밀번호 창구] 저장 거절:', j.why);
   return !!j.ok;
 }
@@ -65,4 +77,32 @@ export async function guardRootKeys() {
   const j = await guardCall({ op: 'keys' });
   if (!j.ok) throw new Error(j.why || '칸 목록 실패');
   return j.keys || [];
+}
+
+/** 5.56 DB 출입증 — 창구에 실어 보낼 이름 표들(비밀번호로 받은 것 · 소유자 표면 창구가 이 기기 로그인을 소유자로 묶는다) */
+export function guardAuthBits() {
+  let who = '';
+  try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
+  return { tokens: Object.values(readTokens()), who };
+}
+
+/**
+ * 5.56(02c) — 출입증 사용 요청 목록·승인을 창구로(소유자 이름 표 필수 · 관리앱 «출입»). op 'reqList' | 'approve'{app,uid,act:'ok'|'no'|'revoke'|'unowner'}
+ *   돌려줌 창구 답 그대로 { ok, rows?, owners?, why? } · 창구에 길이 없거나 응답이 없으면 { ok:false, why }
+ */
+export async function dbReqCall(op, extra = {}, timeoutMs = 20000) {
+  const hook = (typeof window !== 'undefined' && window.__GM_ADMIT_LOCAL__) || globalThis.__GM_ADMIT_LOCAL__;
+  const body = { op, tokens: guardAuthBits().tokens, ...extra };
+  if (typeof hook === 'function') return hook(body);
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  try {
+    const r = await fetch(`${CLAUDE_PROXY_URL}/admit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined });
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (j && typeof j.ok === 'boolean' && !j.type) return r.ok ? j : { ok: false, why: j.why || `HTTP ${r.status}` };
+    return { ok: false, why: `창구에 출입증 길이 아직 없습니다(HTTP ${r.status})` };
+  } catch (e) {
+    return { ok: false, why: '창구 응답 없음 — ' + String((e && e.message) || e) };
+  } finally { if (timer) clearTimeout(timer); }
 }

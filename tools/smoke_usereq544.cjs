@@ -457,6 +457,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
     if (!noN) cw.Notification = { permission: perm, requestPermission: () => { cAsked++; cw.Notification.permission = ans; return Promise.resolve(ans); } };
     cw.ConePush = { token: async () => tok || 'unsupported' };   // cone-push.js 가 하는 일(서비스워커 등록·FCM)을 흉내 — 받은 토큰을 돌려준다
     cw.__CONEV = 'ConeOne 3.09';
+    if (!cw.DbPass) cw.DbPass = { start: () => Promise.resolve({ state: 'error' }), recheck: () => Promise.resolve({ state: 'error' }), uid: () => '' };   // 5.56: 출입증 창구 «모름» — 종전 판정(자기 칸 읽기)을 잰다
     cw.eval(libSrc); cw.eval(gate);
     await wait(60);
     const q = (sel) => cw.document.querySelector(sel);

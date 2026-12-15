@@ -5,6 +5,9 @@ self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  //  ConeOne 3.11 (TallyOne 5.56): DB 출입증 토큰(auth=)은 한 시간마다 바뀐다 — 저장·꺼내기 열쇠에서는 빼고 본다(토큰마다 캐시가 쌓이거나 약신호 폴백이 빗나가지 않게)
+  const keyOf = (req) => { try { const u = new URL(req.url); if (!u.searchParams.has('auth')) return req; u.searchParams.delete('auth'); return new Request(u.toString()); } catch (err) { return req; } };
+  const ck = keyOf(e.request);
   e.respondWith(
     fetch(e.request).then((res) => {
       // 2.55-01 (진단 경 «cone-sw 캐시 증식»): 같은 오리진(또는 보관소) · 정상 응답(ok) · 버전 확인·조회용 고유 URL(?_ck= · ?u=)이 아닌 것만 저장한다.
@@ -19,12 +22,12 @@ self.addEventListener('fetch', (e) => {
           const copy = res.clone();
           caches.open(CACHE).then(async (c) => {
             if (/[?&]v=/.test(u.search)) { const ks = await c.keys(); for (const k of ks) { try { if (new URL(k.url).pathname === u.pathname && k.url !== u.href) await c.delete(k); } catch (err) { /* */ } } }
-            await c.put(e.request, copy);
+            await c.put(ck, copy);
           }).catch(() => {});
         }
       } catch (err) { /* URL 못 읽으면 저장 안 함 */ }
       return res;
-    }).catch(() => caches.match(e.request))
+    }).catch(() => caches.match(ck))
   );
 });
 

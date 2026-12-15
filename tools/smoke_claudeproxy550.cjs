@@ -9,7 +9,7 @@ const src = walk(path.join(root, 'src'));
 const hits = src.filter((p) => /api\.anthropic\.com|x-api-key/.test(code(fs.readFileSync(p, 'utf8'))));
 check('src 어디에도 클로드 직접 호출(api.anthropic.com · x-api-key)이 없다', hits.length === 0, hits.join(', '));
 const mir = fs.readFileSync(path.join(root, 'src/mir.js'), 'utf8');
-check('대리 창구 주소 한 벌(CLAUDE_PROXY_URL)', /export const CLAUDE_PROXY_URL = 'https:\/\/claude-proxy-[0-9]+\.asia-northeast3\.run\.app'/.test(mir));
+check('대리 창구 주소 한 벌(CLAUDE_PROXY_URL — 5.56부터 proxyUrl.js 한 곳 · mir.js 는 다시 내보내기만)', /export const CLAUDE_PROXY_URL = 'https:\/\/claude-proxy-[0-9]+\.asia-northeast3\.run\.app'/.test(fs.readFileSync(path.join(root, 'src/proxyUrl.js'), 'utf8')) && /export \{ CLAUDE_PROXY_URL \} from '\.\/proxyUrl\.js'/.test(mir) && !/export const CLAUDE_PROXY_URL/.test(mir));
 check('클로드는 mir_config.claudeProxy 표식으로만 켠다(DB 키를 읽지 않는다)', /claudeKey: j\.claudeProxy === true \? 'proxy' : ''/.test(mir) && !/String\(j\.claudeKey/.test(mir));
 check('사진 읽기도 대리 창구로', /fetch\(CLAUDE_PROXY_URL/.test(fs.readFileSync(path.join(root, 'src/gemini.js'), 'utf8')));
 for (const f of ['public/mir-core.js', 'public/cone.html']) {

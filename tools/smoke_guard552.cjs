@@ -16,7 +16,7 @@ check('비밀번호 대조를 앱에서 하지 않는다(창구 guardVerify)', /
 const vr = ag.slice(ag.indexOf('export async function verifyRecoveryCode'));
 check('복구 코드 대조도 창구(guardRecover)', /guardRecover\(/.test(vr.slice(0, 600)) && !/hashPassword\(/.test(vr.slice(0, 600)));
 const ga = fs.readFileSync(path.join(root, 'src/guardApi.js'), 'utf8');
-check('창구 주소는 CLAUDE_PROXY_URL 한 벌 + /guard', /import \{ CLAUDE_PROXY_URL \} from '\.\/mir\.js'/.test(ga) && /\$\{CLAUDE_PROXY_URL\}\/guard/.test(ga));
+check('창구 주소는 CLAUDE_PROXY_URL 한 벌 + /guard', /import \{ CLAUDE_PROXY_URL \} from '\.\/(?:mir|proxyUrl)\.js'/.test(ga) && /\$\{CLAUDE_PROXY_URL\}\/guard/.test(ga));
 check('창구 응답 시간 제한(멈춤 없음)', /AbortController/.test(ga) && /timeoutMs/.test(ga));
 if (bad) { console.log(`✗ 5.52 비밀번호 창구 연막 ${bad}건 실패`); process.exit(1); }
 console.log('✓ 5.52 비밀번호 창구 연막 통과');
