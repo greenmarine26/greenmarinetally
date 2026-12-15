@@ -3,6 +3,7 @@
 //   검수사 2026-12-15 17:03 «관리앱을 독립시켜서 저혼자만 사용할려고 했던건데» · 19:26 «두개를 동시에 합니다».
 import React, { useEffect, useState } from 'react';
 import { googleOwner, googleNow } from '../googleOwner.js';
+import { googleButtonLabel, markNotice, isStandalone } from '../googleOwnerCore.js';   // 5.57-02 — 단추 글·크롬 탭 안내는 판정 한 벌
 
 export default function GoogleOwnerBar({ compact = false }) {
   const [now, setNow] = useState(null);   // { google, email, owner }
@@ -35,9 +36,11 @@ export default function GoogleOwnerBar({ compact = false }) {
     <div data-google-owner="need" style={{ ...box, background: '#1a222c', border: '1px solid #f0c040', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <button type="button" data-google-in="1" onClick={go} disabled={st.busy}
         style={{ minHeight: 48, borderRadius: 10, border: 0, background: '#ffffff', color: '#1f1f1f', fontSize: 16, fontWeight: 900, opacity: st.busy ? 0.6 : 1 }}>
-        {st.busy ? '구글 계정 확인 중…' : 'G  검수사 구글 계정으로 들어가기'}
+        {st.busy ? '구글 계정 확인 중…' : `G  ${googleButtonLabel(isStandalone())}`}
       </button>
       <div style={{ fontSize: 12, color: '#9aa7b4' }}>출입 승인·관리자 지정·회수·퇴사·복구 코드는 구글 계정으로 들어온 뒤에만 됩니다. 관리앱 비밀번호만으로는 안 됩니다.</div>
+      {markNotice() ? <div data-google-mark="1" style={{ fontSize: 14, fontWeight: 800, color: '#f0c040' }}>{markNotice()}</div> : null}
+      {st.note ? <div data-google-note="1" role="status" style={{ fontSize: 13, color: '#c3ccd6' }}>{st.note}</div> : null}
       {st.why ? <div data-google-why="1" role="status" style={{ fontSize: 13, color: '#ff9a9a' }}>{st.why}</div> : null}
     </div>
   );

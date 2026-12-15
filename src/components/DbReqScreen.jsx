@@ -5,6 +5,7 @@ import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { sendDbReq, readMyDbReq, dbPassReAdmitNow } from '../dbPass.js';
 import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
+import { hasOwnerMark } from '../googleOwnerCore.js';   // 5.57-02 — 크롬 탭(?owner=google)이면 구글 입구를 맨 위에
 const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
 
 export default function DbReqScreen({ name = '' }) {
@@ -14,6 +15,7 @@ export default function DbReqScreen({ name = '' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [gOpen, setGOpen] = useState(false);
+  const markTop = hasOwnerMark();   // 5.57-02 — 홈 화면 앱의 «크롬에서 구글 계정으로 들어가기»로 열린 크롬 탭이면 구글 입구를 맨 위에(아래 입구는 숨김)
   const [stalled, setStalled] = useState(false);   // 30번 묻고 멈춤 → [다시 확인](02e-7)
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -37,6 +39,7 @@ export default function DbReqScreen({ name = '' }) {
   return (
     <div data-dbreq-screen="1" style={{ position: 'fixed', inset: 0, background: '#0f141a', color: '#eef4fb', overflowY: 'auto', padding: '36px 20px' }}>
       <div style={{ maxWidth: 420, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {markTop && <div data-dbreq-gtop="1"><Suspense fallback={<div style={{ fontSize: 13, color: '#9aa7b4', textAlign: 'center' }}>구글 입구를 받고 있습니다…</div>}><GoogleOwnerBar /></Suspense></div>}
         <div style={{ fontSize: 21, fontWeight: 900, textAlign: 'center' }}>이 기기는 아직 승인되지 않았습니다</div>
         <div style={{ fontSize: 14, color: '#c3ccd6', textAlign: 'center' }}>관리자에게 사용 요청서를 보내 주십시오. 승인되면 바로 열립니다.</div>
         {rec === undefined && <div style={{ fontSize: 14, color: '#9aa7b4', textAlign: 'center' }}>요청 상태를 확인하고 있습니다…</div>}
@@ -54,8 +57,8 @@ export default function DbReqScreen({ name = '' }) {
             <button type="button" data-dbreq-send="1" onClick={send} disabled={busy} style={{ minHeight: 56, borderRadius: 12, border: 0, background: '#f0c040', color: '#1a1400', fontSize: 18, fontWeight: 900 }}>{busy ? '보내는 중…' : '사용 요청하기'}</button>
           </div>
         )}
-        <button type="button" data-dbreq-gtoggle="1" onClick={() => setGOpen(!gOpen)} style={{ marginTop: 18, background: 'transparent', border: 0, color: '#9aa7b4', fontSize: 13, textDecoration: 'underline' }}>구글 계정으로 들어가기(검수사)</button>
-        {gOpen && <Suspense fallback={<div style={{ fontSize: 13, color: '#9aa7b4', textAlign: 'center' }}>구글 입구를 받고 있습니다…</div>}><GoogleOwnerBar /></Suspense>}
+        {!markTop && <button type="button" data-dbreq-gtoggle="1" onClick={() => setGOpen(!gOpen)} style={{ marginTop: 18, background: 'transparent', border: 0, color: '#9aa7b4', fontSize: 13, textDecoration: 'underline' }}>구글 계정으로 들어가기(검수사)</button>}
+        {!markTop && gOpen && <Suspense fallback={<div style={{ fontSize: 13, color: '#9aa7b4', textAlign: 'center' }}>구글 입구를 받고 있습니다…</div>}><GoogleOwnerBar /></Suspense>}
         {err && <div data-dbreq-err="1" role="status" style={{ ...box, border: '1px solid #ff6b6b', color: '#ff9a9a' }}>{err}</div>}
       </div>
     </div>

@@ -303,20 +303,25 @@ function fakeDb(tree0) {
         getRedirectResult: async () => { log.push('result'); if (o.resultErr) throw Object.assign(new Error('x'), { code: o.resultErr }); return o.result === undefined ? null : o.result; },
         credentialFromError: (e) => (e && e.code === 'auth/credential-already-in-use' ? 'GCRED' : null),
         reAdmit: async () => { log.push('readmit'); return o.admit || { state: 'ok', how: 'owner' }; },
+        openChrome: () => { log.push('chrome'); return o.chromeKind || 'android'; },
       };
       return { c: C.makeGoogleOwner(d), log, d, auth };
     };
     let x = mkC();
     let res = await x.c.signIn();
     ok(res.ok && x.log.join() === 'linkPopup,readmit' && res.email === OWNER_EMAIL, '브라우저 — 익명 uid 에 구글을 이어 붙인다(팝업) → 출입증 다시 청함 → 소유자');
+    //  5.57-02 — 홈 화면 앱은 redirect·link 를 부르지 않고 곧바로 폰 크롬에서 앱 주소를 연다(검수사 05:54 «바로 할수 있는걸로하세요»)
+    const AUTHCALLS = /linkPopup|signPopup|linkRedirect|signRedirect|result|cred:/;
     x = mkC({ standalone: true });
     res = await x.c.signIn();
-    ok(res.redirecting && x.log.join() === 'signRedirect' && x.d.storage.getItem(C.GOOGLE_FLAG), '홈 화면 앱(PWA) — 팝업 없이 redirect(5.57-01: 이어 붙이기 linkWithRedirect 가 아니라 signInWithRedirect) · 돌아올 표식을 남긴다');
-    x = mkC({ standalone: true, redirErr: 'auth/argument-error' });
-    ok(!/linkRedirect/.test(x.log.join()), '5.57-01 — 홈 화면 앱은 linkWithRedirect 를 부르지 않는다');
-    x = mkC({ standalone: true, popupErr: 'auth/unauthorized-domain' });
+    ok(res.chrome === true && x.log.join() === 'chrome' && !x.d.storage.getItem(C.GOOGLE_FLAG) && !x.c.state().busy, `5.57-02 홈 화면 앱 — 구글 손(팝업·redirect·link) 호출 0 · 크롬 열기 하나 · redirect 표식 없음 — ${x.log.join()}`);
+    ok(/크롬/.test(x.c.state().note || '') && !x.c.state().why, `  화면 안내 글(오류 아님) — «${x.c.state().note}»`);
+    x = mkC({ standalone: true, chromeKind: 'other' });
     res = await x.c.signIn();
-    ok(res.redirecting && x.log.join() === 'signRedirect', '5.57-01 — 이미 이어진 계정이든 아니든 홈 화면 앱은 signInWithRedirect 하나(그 구글 계정 uid 로 바로 · «이미 쓰인 계정» 갈래 없음)');
+    ok(res.chrome === true && !AUTHCALLS.test(x.log.join()) && /새 창/.test(x.c.state().note || ''), `5.57-02 아이폰·그 밖 — 새 창 + 안내 — «${x.c.state().note}»`);
+    x = mkC({ standalone: true, cur: gUser() });
+    res = await x.c.signIn();
+    ok(res.ok && x.log.join() === 'readmit', '5.57-02 홈 화면 앱이 이미 구글 사용자(크롬에서 들어간 뒤 다시 연 앱) — 창 없이 출입증만 다시');
     x = mkC({ popupErr: 'auth/popup-blocked' });
     res = await x.c.signIn();
     ok(res.redirecting && x.log.join() === 'linkPopup,signRedirect', '팝업이 막히면 redirect 로(signInWithRedirect)');
@@ -343,10 +348,14 @@ function fakeDb(tree0) {
     const st4 = mem(); st4.setItem(C.GOOGLE_FLAG, JSON.stringify({ at: Date.now() }));
     x = mkC({ storage: st4, result: null, standalone: true });
     res = await x.c.resume();
-    ok(res && !res.ok && /결과를 받지 못했습니다/.test(res.why) && /폰 크롬에서 앱 주소/.test(res.why), `5.57-01 홈 화면 앱에서 결과가 없으면 «폰 크롬에서 열어 들어가기» 안내 — «${res && res.why}»`);
-    x = mkC({ standalone: true, redirErr: 'auth/argument-error' });
-    res = await x.c.signIn();
-    ok(!res.ok && /argument-error/.test(res.why) && /폰 크롬에서 앱 주소/.test(res.why), `5.57-01 홈 화면 앱 redirect 가 실패하면 까닭 + 크롬 안내 — «${res.why}»`);
+    ok(!x.log.some((l) => AUTHCALLS.test(l)) && !st4.getItem(C.GOOGLE_FLAG), `5.57-02 홈 화면 앱에서 앞 판 redirect 표식이 남아 있어도 getRedirectResult 를 부르지 않고 표식만 지운다 — ${x.log.join()}`);
+    const iu = C.chromeIntentUrl();
+    ok(iu === 'intent://greenmarine26.github.io/greenmarinetally/?owner=google#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://greenmarine26.github.io/greenmarinetally/?owner=google') + ';end', `안드로이드 크롬 intent 주소 꼴 — ${iu}`);
+    ok(C.ownerChromeUrl() === 'https://greenmarine26.github.io/greenmarinetally/?owner=google', '아이폰·그 밖 — 같은 주소 https(표식 ?owner=google)');
+    ok(C.isAndroid({ navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918N) Chrome/131' } }) && !C.isAndroid({ navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)' } }), '안드로이드 판정(userAgent)');
+    ok(C.hasOwnerMark({ location: { search: '?owner=google' } }) && C.hasOwnerMark({ location: { search: '?a=1&owner=google' } }) && !C.hasOwnerMark({ location: { search: '' } }), '표식 ?owner=google 판정');
+    ok(C.googleButtonLabel(true) === '크롬에서 구글 계정으로 들어가기' && C.googleButtonLabel(false) === '검수사 구글 계정으로 들어가기', '단추 글 — 홈 화면 앱이면 «크롬에서 구글 계정으로 들어가기»');
+    ok(C.markNotice({ location: { search: '?owner=google' }, matchMedia: () => ({ matches: false }), navigator: {} }) === '여기서 눌러 들어간 뒤 홈 화면 앱을 닫았다 다시 여세요.' && C.markNotice({ location: { search: '' }, matchMedia: () => ({ matches: false }), navigator: {} }) === '' && C.markNotice({ location: { search: '?owner=google' }, matchMedia: () => ({ matches: true }), navigator: {} }) === '', '표식 있는 크롬 탭에서만 안내 한 줄(홈 화면 앱·표식 없음은 없음)');
     const st3 = mem(); st3.setItem(C.GOOGLE_FLAG, JSON.stringify({ at: Date.now() }));
     x = mkC({ storage: st3, resultErr: 'auth/credential-already-in-use' });
     res = await x.c.resume();
@@ -430,6 +439,12 @@ function fakeDb(tree0) {
   ok(/GoogleOwnerBar/.test(sc) && !/guardVerify\(OWNER_NAME/.test(sc), '잠근 판 요청서 화면 — 구글 계정 입구(비밀번호로 소유자 묶기 없음)');
   ok(!/firebase\/auth/.test(rd('src/dbPass.js')) && !/firebase\/auth/.test(rd('src/dbPass.entry.js')) && !/googleOwner/.test(rd('src/dbPass.entry.js')), '콘앱·솜이 번들(db-pass.js)은 구글 로그인 코드를 싣지 않는다');
   ok(/구글에서 나가기/.test(bar) && /googleOwner\.signOut\(\)/.test(bar) && /signOut\(a\)/.test(go) && /act: 'unowner'/.test(go), 'B2 관리앱 구글 줄 — «구글에서 나가기»(창구 unowner → signOut)');
+  {
+    const bar2 = rd('src/components/GoogleOwnerBar.jsx'), sc2 = rd('src/components/DbReqScreen.jsx'), go2 = rd('src/googleOwner.js');
+    ok(/googleButtonLabel\(/.test(bar2) && /markNotice\(/.test(bar2) && /data-google-note/.test(bar2) && !/'G  검수사 구글 계정으로 들어가기'/.test(bar2), '5.57-02 구글 줄 — 단추 글·표식 안내·안내 칸은 판정 한 벌(googleOwnerCore)');
+    ok(/hasOwnerMark\(/.test(sc2) && /data-dbreq-gtop/.test(sc2), '5.57-02 잠근 판 요청서 화면 — 표식이 있으면 구글 입구를 맨 위에');
+    ok(/openChrome:/.test(go2) && /chromeIntentUrl\(\)/.test(go2) && /ownerChromeUrl\(\)/.test(go2) && !/setTimeout\([^)]*signIn/.test(go2 + bar2 + sc2), '5.57-02 크롬 열기 손 — 안드로이드 intent · 그 밖 새 창 · 팝업 자동 띄우기 없음');
+  }
   const lp = rd('src/pages/LoginPage.jsx');
   const ou = lp.slice(lp.indexOf('const handleOwnerUnlock'), lp.indexOf('const handleRecovery'));
   ok(/guardLastWhy\(\)/.test(ou) && /import \{[^}]*guardLastWhy[^}]*\} from '\.\.\/guardApi\.js'/.test(lp), 'B5 LoginPage handleOwnerUnlock 실패 글에 창구 까닭(guardLastWhy)');
@@ -441,7 +456,7 @@ function fakeDb(tree0) {
     const fresh = esb.buildSync({ entryPoints: ['index.js'], absWorkingDir: cwd, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     ok(bun.slice(bun.indexOf('\n') + 1) === fresh, '배포 묶음 = 지금 소스(index·guard·admit)를 esbuild 로 묶은 것과 글자까지 같다(콘솔에 올릴 한 파일)');
   }
-  ok(/^export const APP_VERSION = 'TallyOne 5\.57-01'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57-01/m.test(rd('src/utils.js')), '판 TallyOne 5.57-01 · APP_NOTE «[관리]»');
+  ok(/^export const APP_VERSION = 'TallyOne 5\.57-02'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57-02/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 · APP_NOTE «[관리]»');
 
   ok(overlaps.length === 0, `B1 이 연막의 모든 창구 PATCH 몸통 — 조상·자손 경로 겹침 0 ${overlaps.slice(0, 3).join(' | ')}`);
   console.log(`\n${bad ? '⛔' : '✅'} 5.57 관리앱 독립(주인 구글 계정) 연막검사 ${n - bad}/${n}`);

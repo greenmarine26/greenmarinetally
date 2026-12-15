@@ -3,7 +3,7 @@ import { GoogleAuthProvider, signOut, linkWithPopup, signInWithPopup, signInWith
 import { tallyAuth } from './tallyAuth.js';   // dbPassSdk.js 를 끌어들이지 않는다(관리앱 화면 연막 스텁과 맞게)
 import { dbPassReAdmitNow, dbPassState } from './dbPass.js';
 import { dbReqCall } from './guardApi.js';   // B2 — 나갈 때 창구 unowner(구글 토큰이 살아 있을 때)
-import { makeGoogleOwner, isStandalone, hasGoogle } from './googleOwnerCore.js';
+import { makeGoogleOwner, isStandalone, hasGoogle, isAndroid, chromeIntentUrl, ownerChromeUrl } from './googleOwnerCore.js';
 
 const R = browserPopupRedirectResolver;   // initializeAuth 에는 싣지 않았다(익명 로그인만) — 쓰는 곳에서 넘긴다
 const store = (() => { try { return window.localStorage; } catch (e) { return { getItem: () => null, setItem: () => { throw new Error('저장소 없음'); }, removeItem: () => {} }; } })();
@@ -12,6 +12,12 @@ export const googleOwner = makeGoogleOwner({
   getAuth: async () => { const a = tallyAuth(); if (typeof a.authStateReady === 'function') await a.authStateReady(); return a; },
   provider: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; },
   standalone: () => isStandalone(window),
+  //  5.57-02 — 홈 화면 앱: 안드로이드는 intent 로 크롬을 바로 연다(사용자 누름 안에서 · 팝업 아님) · 그 밖은 새 창
+  openChrome: () => {
+    if (isAndroid(window)) { window.location.href = chromeIntentUrl(); return 'android'; }
+    window.open(ownerChromeUrl(), '_blank', 'noopener');
+    return 'other';
+  },
   storage: store,
   linkWithPopup: (u, p) => linkWithPopup(u, p, R),
   signInWithPopup: (a, p) => signInWithPopup(a, p, R),

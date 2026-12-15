@@ -34,14 +34,32 @@ export function isStandalone(win) {
   try { if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) return true; } catch (e) { /* 판정 못 하면 아래 */ }
   return !!(w.navigator && w.navigator.standalone === true);
 }
+//  5.57-02 — 홈 화면 앱에서는 구글 로그인을 하지 않고 곧바로 폰 크롬에서 앱 주소를 연다(검수사 2026-12-16 05:50 실기기 «결과를 받지 못했습니다» · 05:54 «바로 할수 있는걸로하세요»).
+//    크롬 탭과 홈 화면 앱은 같은 저장소를 쓴다 — 크롬에서 구글로 들어가면 홈 화면 앱을 다시 열 때 구글 사용자로 열린다. 표식 ?owner=google 로 크롬 탭임을 안다.
+export const OWNER_APP_HOSTPATH = 'greenmarine26.github.io/greenmarinetally/';
+export const OWNER_MARK = 'owner=google';
+export function ownerChromeUrl() { return `https://${OWNER_APP_HOSTPATH}?${OWNER_MARK}`; }
+/** 안드로이드 — 크롬으로 바로 여는 intent 주소(크롬이 없으면 fallback 주소를 기본 브라우저로) */
+export function chromeIntentUrl() { return `intent://${OWNER_APP_HOSTPATH}?${OWNER_MARK}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(ownerChromeUrl())};end`; }
+export function isAndroid(win) { const w = win || (typeof window !== 'undefined' ? window : null); return /Android/i.test(String((w && w.navigator && w.navigator.userAgent) || '')); }
+export function hasOwnerMark(win) { const w = win || (typeof window !== 'undefined' ? window : null); try { return new URLSearchParams(String((w && w.location && w.location.search) || '')).get('owner') === 'google'; } catch (e) { return false; } }
+/** 단추 글 — 홈 화면 앱이면 «크롬에서 구글 계정으로 들어가기» */
+export function googleButtonLabel(standalone) { return standalone ? '크롬에서 구글 계정으로 들어가기' : '검수사 구글 계정으로 들어가기'; }
+/** 표식을 달고 열린 크롬 탭(홈 화면 앱 아님)에서만 보이는 한 줄 */
+export function markNotice(win) { return hasOwnerMark(win) && !isStandalone(win) ? '여기서 눌러 들어간 뒤 홈 화면 앱을 닫았다 다시 여세요.' : ''; }
+const CHROME_NOTE = {
+  android: '폰 크롬에서 앱을 열었습니다. 크롬 화면 맨 위 «검수사 구글 계정으로 들어가기»를 눌러 들어간 뒤, 이 홈 화면 앱을 닫았다 다시 여십시오.',
+  other: '새 창에서 앱 주소를 열었습니다. 그 창(사파리·크롬)에서 «검수사 구글 계정으로 들어가기»를 눌러 들어간 뒤, 홈 화면 앱을 닫았다 다시 여십시오. 새 창이 안 열리면 브라우저에 greenmarine26.github.io/greenmarinetally 를 직접 쳐서 여십시오.',
+};
+
 export const hasGoogle = (u) => !!(u && !u.isAnonymous && (u.providerData || []).some((p) => p && p.providerId === 'google.com'));
 
 /**
- * d: { getAuth, provider(), standalone(), storage, unowner(uid), signOut(auth), linkWithPopup, signInWithPopup, signInWithRedirect, signInWithCredential, getRedirectResult, credentialFromError, reAdmit() → 출입증 상태 }
+ * d: { getAuth, provider(), standalone(), openChrome() → 'android'|'other', storage, unowner(uid), signOut(auth), linkWithPopup, signInWithPopup, signInWithRedirect, signInWithCredential, getRedirectResult, credentialFromError, reAdmit() → 출입증 상태 }
  * 돌려줌 { signIn, resume, state, on }
  */
 export function makeGoogleOwner(d) {
-  let st = { busy: false, ok: false, email: '', why: '' };
+  let st = { busy: false, ok: false, email: '', why: '', note: '' };
   const subs = new Set();
   const set = (p) => { st = { ...st, ...p }; for (const f of [...subs]) { try { f(st); } catch (e) { console.warn('[구글 입구] 구독 손 오류', e); } } return st; };
   const fail = (why0) => { const why = d.standalone() ? `${why0} ${CHROME_HINT}` : why0; set({ busy: false, ok: false, why }); return { ok: false, why }; };   // 5.57-01 — 홈 화면 앱이면 크롬 안내를 붙인다
@@ -53,7 +71,7 @@ export function makeGoogleOwner(d) {
     try { await user.getIdToken(true); } catch (e) { return fail(googleWhy(codeOf(e), e && e.message)); }
     let a;
     try { a = await d.reAdmit(); } catch (e) { a = { state: 'error', why: String((e && e.message) || e) }; }
-    if (a && a.state === 'ok' && a.how === 'owner') { set({ busy: false, ok: true, email, why: '' }); return { ok: true, email }; }
+    if (a && a.state === 'ok' && a.how === 'owner') { set({ busy: false, ok: true, email, why: '', note: '' }); return { ok: true, email }; }
     if (!a || a.state === 'error') return fail(`구글 계정(${email})으로 들어왔지만 출입증 창구에 묻지 못했습니다 — ${(a && a.why) || '응답 없음'}. 잠시 뒤 다시 눌러 주십시오.`);
     set({ email });
     return fail(`이 구글 계정(${email})은 관리앱 주인 계정이 아닙니다. 검수사 구글 계정으로 다시 들어가 주십시오.`);
@@ -85,8 +103,13 @@ export function makeGoogleOwner(d) {
     try { a = await d.getAuth(); } catch (e) { return fail(googleWhy(codeOf(e), e && e.message)); }
     const u = a.currentUser || null;
     if (hasGoogle(u)) return finish(u);
+    if (d.standalone()) {   // 5.57-02 — 홈 화면 앱: 구글 손(팝업·redirect·link)을 부르지 않고 크롬에서 연다
+      let kind = 'other';
+      try { kind = d.openChrome() === 'android' ? 'android' : 'other'; } catch (e) { return fail(`크롬을 열지 못했습니다 — ${String((e && e.message) || e)}`); }
+      set({ busy: false, why: '', note: CHROME_NOTE[kind] });
+      return { ok: false, chrome: true, kind };
+    }
     const prov = d.provider();
-    if (d.standalone()) return redirect(a, u, prov);
     try {
       const r = u ? await d.linkWithPopup(u, prov) : await d.signInWithPopup(a, prov);
       return finish(r.user);
@@ -105,6 +128,7 @@ export function makeGoogleOwner(d) {
     try { flag = d.storage.getItem(GOOGLE_FLAG); } catch (e) { flag = null; }
     if (!flag) return null;
     try { d.storage.removeItem(GOOGLE_FLAG); } catch (e) { console.warn('[구글 입구] 표식 지우기 실패', e); }
+    if (d.standalone()) return null;   // 5.57-02 — 홈 화면 앱에서는 redirect 결과를 묻지 않는다(앞 판 표식만 지운다)
     set({ busy: true, why: '' });
     let a;
     try { a = await d.getAuth(); } catch (e) { return fail(googleWhy(codeOf(e), e && e.message)); }

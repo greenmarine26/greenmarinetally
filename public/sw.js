@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.57-01';
-const NOTE = '[관리] 5.57-01 홈 화면 앱에서 구글 계정으로 들어가기가 실패하던 것을 고쳤습니다. 그래도 안 되면 폰 크롬에서 앱 주소를 열어 들어가 주십시오.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.57-02';
+const NOTE = '[관리] 5.57-02 홈 화면 앱에서는 «크롬에서 구글 계정으로 들어가기»를 누르면 폰 크롬이 열립니다. 크롬에서 들어간 뒤 홈 화면 앱을 다시 여세요.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
