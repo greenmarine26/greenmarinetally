@@ -2,10 +2,12 @@
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence } from 'firebase/auth';
 import { app } from './firebase.js';
 import { hasGoogle } from './googleOwnerCore.js';
+import { installKeyGuard, keepLeft } from './authKeep.js';   // 5.58-01 — 계정 확인 잠깐 오류에 사용자를 지우지 않게(로그인 손을 만들기 전에 건다)
 
 let _auth = null;
 /** 검수앱의 auth — 팝업·리다이렉트 손은 싣지 않는다(익명 로그인만 · 구글 입구는 쓸 때 resolver 를 넘긴다) */
 export function tallyAuth() {
+  if (!_auth) installKeyGuard();
   if (!_auth) _auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   return _auth;
 }
@@ -15,5 +17,5 @@ export async function ownerGoogleIdToken() {
   const a = tallyAuth();
   if (typeof a.authStateReady === 'function') await a.authStateReady();
   const u = a.currentUser;
-  return hasGoogle(u) ? u.getIdToken() : '';
+  return hasGoogle(u) && !keepLeft(u.uid) ? u.getIdToken() : '';   // 5.58-01 나간 계정을 다른 탭이 되돌려 놓았으면 쓰지 않는다
 }
