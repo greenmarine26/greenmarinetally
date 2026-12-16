@@ -456,7 +456,7 @@ function fakeDb(tree0) {
     const fresh = esb.buildSync({ entryPoints: ['index.js'], absWorkingDir: cwd, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     ok(bun.slice(bun.indexOf('\n') + 1) === fresh, '배포 묶음 = 지금 소스(index·guard·admit)를 esbuild 로 묶은 것과 글자까지 같다(콘솔에 올릴 한 파일)');
   }
-  ok(/^export const APP_VERSION = 'TallyOne 5\.57-02'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57-02/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 · APP_NOTE «[관리]»');
+  ok(/^export const APP_VERSION = 'TallyOne 5\.57-0[23]'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] 5\.57-0[23]/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 · APP_NOTE «[관리]»');
 
   ok(overlaps.length === 0, `B1 이 연막의 모든 창구 PATCH 몸통 — 조상·자손 경로 겹침 0 ${overlaps.slice(0, 3).join(' | ')}`);
   console.log(`\n${bad ? '⛔' : '✅'} 5.57 관리앱 독립(주인 구글 계정) 연막검사 ${n - bad}/${n}`);

@@ -682,7 +682,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/^window\.__CONEV='ConeOne 3\.11-01'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.57(-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
+  ok(/^window\.__CONEV='ConeOne 3\.11-0[12]'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.57(-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
   ok(/^export const APP_NOTE = '\[관리\] /m.test(rd('src/utils.js')), 'APP_NOTE «[관리]» — 소유자만 배너');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);
