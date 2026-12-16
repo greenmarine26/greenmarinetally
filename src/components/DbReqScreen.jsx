@@ -22,8 +22,11 @@ export default function DbReqScreen({ name = '' }) {
     let n = 0, alive = true;
     const look = () => readMyDbReq('tally').then((v) => { if (alive) setRec(v || null); }, (e) => { if (alive) { setRec(null); setErr('내 요청 상태를 읽지 못했습니다 — ' + String((e && e.message) || e)); } });
     look();
-    const tm = setInterval(() => { if (++n > 30) { clearInterval(tm); if (alive) setStalled(true); return; } dbPassReAdmitNow(); look(); }, 60000);
-    return () => { alive = false; clearInterval(tm); };
+    //  5.58 — 처음 10분은 15초마다(승인하면 바로 열리게 · 검수사 2026-12-16 15:54), 그 뒤 1분마다 30번까지(앞 판은 처음부터 1분마다 30번)
+    let tm = 0;
+    const tick = () => { if (++n > 70) { if (alive) setStalled(true); return; } dbPassReAdmitNow(); look(); tm = setTimeout(tick, n < 40 ? 15000 : 60000); };
+    tm = setTimeout(tick, 15000);
+    return () => { alive = false; clearTimeout(tm); };
   }, [round]);
   const send = async () => {
     if (busy) return;

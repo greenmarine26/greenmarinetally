@@ -639,7 +639,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     g = await runGate({ pass: { state: 'blocked', code: 'not_approved' }, resp: null, enforce: true, myReq: { app: 'cone', at: 1, st: 'wait' }, lib: um8.exports });
     await wait(60);
     ok(!!g.w.document.querySelector('[data-usereq-sent]') && !g.w.document.querySelector('[data-usereq-recheck]'), '대기 중 — 보낸 화면(아직 [다시 확인] 없음)');
-    ok(/if\(\+\+pollN>30\)\{ stopPoll\(\); RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ RQ\.stalled=false; renderReq\(\); pollOnce\(\); startPoll\(\); \}/.test(cone), '대기 확인 30번 멈춤 뒤 [다시 확인] 단추(누르면 다시 묻고 다시 30번)');
+    ok(/if\(\+\+pollN>(30|70)\)\{ (stopPoll\(\); )?RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ RQ\.stalled=false; renderReq\(\); pollOnce\(\); startPoll\(\); \}/.test(cone), '대기 확인 30번 멈춤 뒤 [다시 확인] 단추(누르면 다시 묻고 다시 30번)');
     const sc = rd('src/components/DbReqScreen.jsx');
     ok(/data-dbreq-recheck="1"/.test(sc) && /rec\.st === 'revoked' \|\| \(rec\.st === 'ok' && Number\(rec\.exp\) > 0 && Number\(rec\.exp\) <= Date\.now\(\)\)/.test(sc), '검수앱 잠근 판 요청서 화면도 같은 판정 · [다시 확인]');
   }
@@ -682,7 +682,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/^window\.__CONEV='ConeOne 3\.11-0[12]'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.57(-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
+  ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.12)'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.5[78](-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
   ok(/^export const APP_NOTE = '\[관리\] /m.test(rd('src/utils.js')), 'APP_NOTE «[관리]» — 소유자만 배너');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);

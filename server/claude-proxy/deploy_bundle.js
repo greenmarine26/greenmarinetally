@@ -1,4 +1,4 @@
-// 검수앱·콘앱 AI 대리 창구 + 비밀번호 창구(guard) + DB 출입증 창구(admit) — TallyOne 5.57 저장소 server/claude-proxy 를 esbuild 로 한 파일로 묶은 배포본(2026-12-15 · 주인 일은 검수사 구글 계정 ID 토큰으로만)
+// 검수앱·콘앱 AI 대리 창구 + 비밀번호 창구(guard) + DB 출입증 창구(admit) — TallyOne 5.58 저장소 server/claude-proxy 를 esbuild 로 한 파일로 묶은 배포본(2026-12-15 · 주인 일은 검수사 구글 계정 ID 토큰으로만)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -24,6 +24,7 @@ var require_admit = __commonJS({
     var LOG_DAYS = 30;
     var RATE_PER_MIN = 6;
     var RATE_KEYS = 2e4;
+    var SEEN_EVERY_MS = 5 * 6e4;
     var REQ_LIST_MAX = 200;
     var REQ_AT_PAST_MS = 6e5;
     var REQ_AT_SKEW_MS = 6e4;
@@ -267,7 +268,19 @@ var require_admit = __commonJS({
         }
         const rec = await get(`${ALLOW_NODE}/${uid}`);
         const d = passOk(rec, app, t);
-        if (d.ok) return { ok: true, admitted: true, uid, how: d.owner ? "owner" : "approved", exp: d.exp };
+        if (d.ok) {
+          if (!d.owner) {
+            const last = Number(rec && rec.seen && rec.seen[app] || 0);
+            if (t - last > SEEN_EVERY_MS) {
+              try {
+                await rest("PATCH", `${ALLOW_NODE}/${uid}/seen`, { body: { [app]: t } });
+              } catch (e) {
+                console.warn("[admit] seen 쓰기 실패", e && e.message);
+              }
+            }
+          }
+          return { ok: true, admitted: true, uid, how: d.owner ? "owner" : "approved", exp: d.exp };
+        }
         await logNo(uid, app, b.v, d.why);
         return { ok: true, admitted: false, uid, code: d.why, why: d.why === "expired" ? `사용 승인 시간(${CONE_TTL_MS / 36e5}시간)이 지났습니다. 신청서를 다시 보내 주십시오.` : "아직 승인되지 않은 기기입니다. 사용 요청서를 보내 주십시오." };
       }
@@ -285,8 +298,18 @@ var require_admit = __commonJS({
             if (!isUid(uid) || !q || typeof q !== "object") continue;
             if (!(Number(q.at) > 0) || Number(q.at) > t + REQ_AT_SKEW_MS) continue;
             const rec = allow[uid];
-            rows.push({ ...reqRow(app, uid, q, names), passed: !!(rec && rec.apps && rec.apps[app]), owner: !!(rec && rec.owner === true) });
+            rows.push({
+              ...reqRow(app, uid, q, names),
+              passed: !!(rec && rec.apps && rec.apps[app]),
+              owner: !!(rec && rec.owner === true),
+              seenAt: Number(rec && rec.seen && rec.seen[app] || 0)
+            });
           }
+        }
+        for (const r of rows) {
+          if (!r.dev) continue;
+          const prev = rows.filter((o) => o !== r && o.app === r.app && o.dev === r.dev && o.uid !== r.uid && (o.st === "ok" || o.st === "revoked") && o.at < r.at).map((o) => o.name || "(이름 없음)");
+          r.prevApproved = [...new Set(prev)];
         }
         rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
         const owners = Object.entries(allow).filter(([u, v]) => isUid(u) && v && v.owner === true).map(([u, v]) => ({ uid: u, at: Number(v.at) || 0 })).sort((x, y) => y.at - x.at).slice(0, 50);
@@ -333,7 +356,7 @@ var require_admit = __commonJS({
       }
       return { handle, admit, reqList, approve, rest, verifyOwner };
     }
-    module2.exports = { OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay: kstDay2, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay: kstDay2, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
   }
 });
 

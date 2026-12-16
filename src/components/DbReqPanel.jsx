@@ -1,7 +1,7 @@
 // 관리앱 «출입» 맨 위 — DB 출입증 사용 요청(익명 uid 칸) 목록과 승인·거부·거두기. 목록·처리는 대리 창구(op reqList·approve · 5.57 검수사 구글 계정 토큰 필수 — 없으면 창구 글 «구글 로그인이 필요합니다»가 그 자리에)로만(5.56 02c · 검수사 2026-12-15 «네»).
 //   요청서 이름 옆에 «그 기기 번호의 30일 접속 기록 이름»(창구가 access_log 로 찾아 붙임)을 나란히 — 같으면 ✓, 거기에 검수사 명단 이름이면 ★. 명단은 자동으로 들어가지 않는다(표시만).
 //   접힌 한 줄로 시작한다(«출입» 화면 구조는 그대로 · 펼칠 때만 창구에 묻는다). 실패는 그 자리에 글로 보인다.
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { dbReqCall } from '../guardApi.js';
 
 const APP_LABEL = { tally: '검수앱', cone: '콘앱' };
@@ -21,11 +21,19 @@ export default function DbReqPanel() {
     setRows(Array.isArray(j.rows) ? j.rows : []);
     setOwners(Array.isArray(j.owners) ? j.owners : []);
   };
+  //  5.58 — 승인한 뒤 10분 동안 30초마다 목록을 다시 읽어 «✅ 승인 뒤 들어옴»이 저절로 뜨게(검수사 2026-12-16 15:54 «열어줘도 … 되는지 안되는지 모름»)
+  const [watchUntil, setWatchUntil] = useState(0);
+  useEffect(() => {
+    if (!open || !watchUntil) return undefined;
+    const tm = setInterval(() => { if (Date.now() > watchUntil) { setWatchUntil(0); return; } load(); }, 30000);
+    return () => clearInterval(tm);
+  }, [open, watchUntil]);   // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (q, a) => {
     setErr(''); setBusy(q.uid + a);
     const j = await dbReqCall('approve', { app: q.app, uid: q.uid, act: a });
     setBusy('');
     if (!j || !j.ok) { setErr(`${a === 'ok' ? '승인' : a === 'no' ? '거부' : a === 'unowner' ? '소유자 묶음 거두기' : '거두기'}를 하지 못했습니다 — ${(j && j.why) || '창구 응답 없음'}`); return; }
+    if (a === 'ok') setWatchUntil(Date.now() + 10 * 60e3);
     await load();
   };
   const waitN = (rows || []).filter((q) => q.st === 'wait').length;
@@ -50,6 +58,10 @@ export default function DbReqPanel() {
               <div style={{ fontSize: 12, color: q.same ? '#3ddc84' : '#f0c040' }}>
                 기록 이름 {q.logNames && q.logNames.length ? q.logNames.join(' · ') : '없음'}{q.same ? ' ✓ 같음' : ''}{q.dev ? ` · 기기 ${q.dev}` : ''}
               </div>
+              {q.prevApproved && q.prevApproved.length ? <div data-dbreq-prev={q.uid} style={{ fontSize: 12, color: '#3ddc84' }}>🔁 전에 승인된 기기({q.prevApproved.join(' · ')}) — 같은 폰인데 출입 번호가 바뀌었습니다</div> : null}
+              {q.st === 'ok' && q.passed ? <div data-dbreq-seen={q.seenAt ? 'in' : 'wait'} style={{ fontSize: 13, fontWeight: 800, color: q.seenAt ? '#3ddc84' : '#f0c040' }}>
+                {q.seenAt ? `✅ 승인 뒤 들어옴 ${fmt(q.seenAt).slice(6)}` : `⏳ 승인됨 — 아직 안 들어옴${watchUntil ? ' (30초마다 다시 봅니다)' : ''} · 그 폰 화면이 켜져 있으면 15초 안에 열립니다`}
+              </div> : null}
               {q.memo ? <div style={{ fontSize: 12, color: '#c3ccd6' }}>💬 {q.memo}</div> : null}
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 {q.st === 'wait' && <button type="button" data-dbreq-ok={q.uid} disabled={!!busy} onClick={() => act(q, 'ok')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: 0, background: '#3ddc84', color: '#0d1318', fontWeight: 900 }}>승인</button>}

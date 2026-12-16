@@ -347,7 +347,7 @@ const OWNER = '김성일';
   ok(ca && ca.by === OWNER && ca.how === 'req' && getAt('use_req/cone/' + DEV) === null && $('[data-gate-conen]').getAttribute('data-gate-conen') === '22', '[승인] — 그 기기를 연다(cone_allow 칸 = 지금의 기기 열기와 같은 저장) · 기기 수 22대 · 요청 줄 사라짐', ca);
   await c.G.pollOnce(); await wait(40);
   ok(c.G.state === 'ok' && !c.box() && c.cw.localStorage.getItem('coneAllowOk') === DEV, '승인되면 대기 중인 콘앱이 스스로 확인해 열린다(화면이 보일 때 1분에 한 번 · [다시 확인]으로도)');
-  ok(/setInterval\([\s\S]{0,400}60000\)/.test(gate) && /pollN>30/.test(gate) && /visibilityState/.test(gate), '스스로 확인은 1분에 한 번 · 많아야 30번 · 화면이 보일 때만(과한 읽기 없음)');
+  ok(/setTimeout\(tick, ?pollN<40\?15000:60000\)/.test(gate) && /pollN>70/.test(gate) && /visibilityState/.test(gate), '스스로 확인은 처음 10분 15초마다·그 뒤 1분마다 · 많아야 70번 · 화면이 보일 때만(3.12 — 승인하면 바로 열리게)');
   c.d.window.close();
   //  요청서 부품을 못 받았을 때(아직 허가 없는 다른 폰)
   c = await runCone({ lib: false, dev: 'p3hd55twab12' });

@@ -28,6 +28,7 @@ const CONE_TTL_MS = 18 * 3600e3;
 const LOG_DAYS = 30;
 const RATE_PER_MIN = 6;
 const RATE_KEYS = 20000;        // 반복 제한 Map 의 uid 수 상한 — 넘으면 오래된 uid 부터 지운다(02d-4)
+const SEEN_EVERY_MS = 5 * 60e3;   // 5.58 승인 기기 «들어옴» 기록 간격
 const REQ_LIST_MAX = 200;
 const REQ_AT_PAST_MS = 600e3;   // 요청서 at — 규칙과 같은 범위(쓴 때 now-10분 < at ≤ now+1분 · 02e-5)
 const REQ_AT_SKEW_MS = 60e3;
@@ -247,7 +248,15 @@ function makeAdmit(dep) {
     }
     const rec = await get(`${ALLOW_NODE}/${uid}`);
     const d = passOk(rec, app, t);
-    if (d.ok) return { ok: true, admitted: true, uid, how: d.owner ? 'owner' : 'approved', exp: d.exp };
+    if (d.ok) {
+      //  5.58 — 승인된 기기가 실제로 들어온 때를 남긴다(관리앱 «출입» 목록 «✅ 승인 뒤 들어옴 HH:MM» · 검수사 2026-12-16 15:54 «열어줘도 사용이 바로 되는지 안되는지 모름»).
+      //    5분에 한 번만 쓴다 · 실패해도 출입은 막지 않는다(로그만).
+      if (!d.owner) {
+        const last = Number((rec && rec.seen && rec.seen[app]) || 0);
+        if (t - last > SEEN_EVERY_MS) { try { await rest('PATCH', `${ALLOW_NODE}/${uid}/seen`, { body: { [app]: t } }); } catch (e) { console.warn('[admit] seen 쓰기 실패', e && e.message); } }
+      }
+      return { ok: true, admitted: true, uid, how: d.owner ? 'owner' : 'approved', exp: d.exp };
+    }
     await logNo(uid, app, b.v, d.why);
     return { ok: true, admitted: false, uid, code: d.why, why: d.why === 'expired' ? `사용 승인 시간(${CONE_TTL_MS / 3600e3}시간)이 지났습니다. 신청서를 다시 보내 주십시오.` : '아직 승인되지 않은 기기입니다. 사용 요청서를 보내 주십시오.' };
   }
@@ -266,8 +275,15 @@ function makeAdmit(dep) {
         if (!isUid(uid) || !q || typeof q !== 'object') continue;
         if (!(Number(q.at) > 0) || Number(q.at) > t + REQ_AT_SKEW_MS) continue;   // 앞날 at(규칙 밖 값) 은 버린다
         const rec = allow[uid];
-        rows.push({ ...reqRow(app, uid, q, names), passed: !!(rec && rec.apps && rec.apps[app]), owner: !!(rec && rec.owner === true) });
+        rows.push({ ...reqRow(app, uid, q, names), passed: !!(rec && rec.apps && rec.apps[app]), owner: !!(rec && rec.owner === true),
+          seenAt: Number((rec && rec.seen && rec.seen[app]) || 0) });   // 5.58 승인 뒤 실제로 들어온 때(0 = 아직)
       }
+    }
+    //  5.58 — 같은 기기 번호로 전에 승인받은 다른 uid 의 이름(번호가 바뀐 같은 폰 · 이형출 2026-12-16 15:03)
+    for (const r of rows) {
+      if (!r.dev) continue;
+      const prev = rows.filter((o) => o !== r && o.app === r.app && o.dev === r.dev && o.uid !== r.uid && (o.st === 'ok' || o.st === 'revoked') && o.at < r.at).map((o) => o.name || '(이름 없음)');
+      r.prevApproved = [...new Set(prev)];
     }
     rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
     //  소유자로 묶인 uid(관리앱 비밀번호로 묶임) — 승인 화면에서 보고 거둘 수 있게(02d-6)
@@ -318,4 +334,4 @@ function makeAdmit(dep) {
   return { handle, admit, reqList, approve, rest, verifyOwner };
 }
 
-module.exports = { OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+module.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
