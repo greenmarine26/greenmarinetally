@@ -3,7 +3,7 @@
 //   [2] 창구 admit.js — 요청 목록·승인·거두기·소유자 묶음 거두기는 gid(주인 구글 토큰)로만 · 비밀번호 표만이면 «구글 로그인이 필요합니다»
 //   [3] 창구 guard.js — 관리자 지정·회수·소유자 칸·복구 코드는 주인 구글 토큰으로만 · 관리자·잠금 이름 비밀번호는 종전대로 · 클로드 표 거절
 //   [4] 낮은 틈 넷 — 옛 꼴 옮기기 pwAt · 객체 아닌 기기 칸 okAt · guardPatch 첫 줄 _lastWhy 비움 · 옛 꼴 소유자 신뢰 기기 지우기
-//   [5] 앱 googleOwnerCore — 홈 화면 앱은 redirect · 팝업 막힘이면 redirect · 이미 쓰인 계정은 그 계정으로 · 돌아온 결과 없음·주인 아님은 화면 글
+//   [5] 앱 googleOwnerCore — 설치한 앱도 팝업(막히면 까닭 글 + 크롬 보조 단추) · 브라우저 팝업 막힘이면 redirect · 이미 쓰인 계정은 그 계정으로 · 돌아온 결과 없음·주인 아님은 화면 글
 //   [6] 연결 구조(정적) — 주인 이메일 상수 한 곳 · index.js 가 guard 에 구글 확인 손을 넘김 · 앱이 gid 를 싣는다 · 입구 두 곳 · 배포 묶음 · 판·APP_NOTE
 const path = require('path');
 const fs = require('fs');
@@ -281,7 +281,7 @@ function fakeDb(tree0) {
     ok(r2.code === 503 && /구글 공개키를 받지 못했습니다/.test(r2.body.why), '인증서 HTTP 500 도 503 같은 글');
   }
 
-  console.log('[5] 앱 googleOwnerCore — 홈 화면 앱 redirect · 팝업 막힘 · 실패 글');
+  console.log('[5] 앱 googleOwnerCore — 설치한 앱 팝업 · 팝업 막힘 · 실패 글');
   {
     const esb = require(path.join(root, 'node_modules/esbuild'));
     const out = esb.buildSync({ entryPoints: [path.join(root, 'src/googleOwnerCore.js')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
@@ -294,8 +294,8 @@ function fakeDb(tree0) {
       const log = [];
       const auth = { currentUser: o.cur === undefined ? anon : o.cur };
       const d = {
-        getAuth: async () => auth, provider: () => ({ id: 'google' }), storage: o.storage || mem(), standalone: () => !!o.standalone,
-        linkWithPopup: async () => { log.push('linkPopup'); if (o.popupErr) throw Object.assign(new Error('x'), { code: o.popupErr }); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
+        getAuth: async () => auth, provider: () => ({ id: 'google' }), storage: o.storage || mem(), standalone: () => !!o.standalone, ios: () => !!o.ios,
+        linkWithPopup: async () => { log.push('linkPopup'); if (o.hang) await o.hang; if (o.popupErr) throw Object.assign(new Error('x'), { code: o.popupErr }); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
         signInWithPopup: async () => { log.push('signPopup'); auth.currentUser = gUser(o.email); return { user: auth.currentUser }; },
         linkWithRedirect: async () => { log.push('linkRedirect'); if (o.redirErr) throw Object.assign(new Error('x'), { code: o.redirErr }); },
         signInWithRedirect: async () => { log.push('signRedirect'); if (o.redirErr) throw Object.assign(new Error('x'), { code: o.redirErr }); },
@@ -310,15 +310,58 @@ function fakeDb(tree0) {
     let x = mkC();
     let res = await x.c.signIn();
     ok(res.ok && x.log.join() === 'linkPopup,readmit' && res.email === OWNER_EMAIL, '브라우저 — 익명 uid 에 구글을 이어 붙인다(팝업) → 출입증 다시 청함 → 소유자');
-    //  5.57-02 — 홈 화면 앱은 redirect·link 를 부르지 않고 곧바로 폰 크롬에서 앱 주소를 연다(검수사 05:54 «바로 할수 있는걸로하세요»)
+    //  5.58-03 — 설치한 앱(안드로이드·컴퓨터)도 브라우저처럼 그 자리에서 구글 창(검수사 2026-12-18 «피씨처럼 링크타고 들어 가면 됩니다») · redirect 는 설치한 앱에서 절대 부르지 않는다
     const AUTHCALLS = /linkPopup|signPopup|linkRedirect|signRedirect|result|cred:/;
     x = mkC({ standalone: true });
     res = await x.c.signIn();
-    ok(res.chrome === true && x.log.join() === 'chrome' && !x.d.storage.getItem(C.GOOGLE_FLAG) && !x.c.state().busy, `5.57-02 홈 화면 앱 — 구글 손(팝업·redirect·link) 호출 0 · 크롬 열기 하나 · redirect 표식 없음 — ${x.log.join()}`);
-    ok(/크롬/.test(x.c.state().note || '') && !x.c.state().why, `  화면 안내 글(오류 아님) — «${x.c.state().note}»`);
-    x = mkC({ standalone: true, chromeKind: 'other' });
+    ok(res.ok && x.log.join() === 'linkPopup,readmit' && res.email === OWNER_EMAIL && !x.c.state().chrome && !x.c.state().why, `5.58-03 설치한 앱 — 구글 창(팝업) 하나로 들어간다 · 크롬을 열지 않는다 — ${x.log.join()}`);
+    x = mkC({ standalone: true, cur: null });
     res = await x.c.signIn();
-    ok(res.chrome === true && !AUTHCALLS.test(x.log.join()) && /새 창/.test(x.c.state().note || ''), `5.57-02 아이폰·그 밖 — 새 창 + 안내 — «${x.c.state().note}»`);
+    ok(res.ok && x.log.join() === 'signPopup,readmit', '5.58-03 설치한 앱 · 익명 로그인 전 — signInWithPopup');
+    x = mkC({ standalone: true, popupErr: 'auth/credential-already-in-use' });
+    res = await x.c.signIn();
+    ok(res.ok && x.log.join() === 'linkPopup,cred:GCRED,readmit', '5.58-03 설치한 앱 · 컴퓨터에 이미 이어진 주인 계정 — 그 계정으로');
+    for (const code of ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/popup-closed-by-user', 'auth/network-request-failed']) {
+      x = mkC({ standalone: true, popupErr: code });
+      res = await x.c.signIn();
+      const s1 = x.c.state();
+      ok(!res.ok && !res.redirecting && x.log.join() === 'linkPopup' && !x.d.storage.getItem(C.GOOGLE_FLAG) && s1.chrome === true && !s1.busy && s1.why === `${C.googleWhy(code)} ${C.CHROME_HINT}` && !/로그인에 실패했습니다 \(/.test(s1.why), `5.58-03 설치한 앱 · ${code} — redirect·저절로 크롬 열기 없이 까닭 글 + 보조 단추 — «${s1.why}»`);
+    }
+    res = x.c.viaChrome();
+    ok(res.chrome === true && x.log.join() === 'linkPopup,chrome' && /크롬/.test(x.c.state().note) && !x.c.state().why && !x.c.state().busy, `5.58-03 보조 단추 — 크롬 열기 하나 · 안내 글 — «${x.c.state().note}»`);
+    {   // 결과가 안 돌아오는 창 — 기다리는 동안에도 보조 단추가 있고, 늦은 실패는 화면을 덮지 않고 늦은 성공은 받는다
+      let go1; const hang = new Promise((q) => { go1 = q; });
+      const o1 = { standalone: true, hang, popupErr: 'auth/cancelled-popup-request' };
+      x = mkC(o1);
+      const p1 = x.c.signIn(); await new Promise((q) => setTimeout(q, 5));
+      ok(x.c.state().busy && x.c.state().chrome === true && x.c.state().note === C.WAIT_NOTE, '5.58-03 구글 창이 열린 채 — 기다리는 동안에도 보조 단추와 안내');
+      x.c.viaChrome(); const n1 = x.c.state().note;
+      ok(!x.c.state().busy && /크롬/.test(n1), '  보조 단추를 누르면 기다림이 풀린다');
+      go1(); const r1 = await p1;
+      ok(r1.stale === true && !x.c.state().why && x.c.state().note === n1, '  밀려난 시도의 늦은 실패는 화면을 덮지 않는다');
+      let go2; const x2 = mkC({ standalone: true, hang: new Promise((q) => { go2 = q; }) });
+      const p2 = x2.c.signIn(); await new Promise((q) => setTimeout(q, 5)); x2.c.viaChrome(); go2(); const r2 = await p2;
+      ok(r2.ok && x2.c.state().ok === true && !x2.c.state().chrome && !x2.c.state().note, '  밀려난 시도의 늦은 성공은 받는다');
+      const b3 = mkC({ hang: new Promise(() => {}) }); b3.c.signIn(); await new Promise((q) => setTimeout(q, 5));
+      ok(b3.c.state().busy && !b3.c.state().chrome && !b3.c.state().note, '  브라우저 탭 — 기다리는 동안 보조 단추 없음');
+    }
+    for (const sa of [false, true]) {   // 주인 아닌 계정을 고른 뒤 — 다시 누르면 계정 고르는 창이 다시 뜬다
+      const o3 = { standalone: sa, admit: { state: 'ok', how: 'approved' }, email: 'someone@gmail.com' };
+      x = mkC(o3); await x.c.signIn();
+      const s3 = x.c.state();
+      o3.admit = { state: 'ok', how: 'owner' }; o3.email = OWNER_EMAIL;
+      res = await x.c.signIn();
+      ok(/주인 계정이 아닙니다/.test(s3.why) && !s3.chrome && res.ok && x.log.join() === 'linkPopup,readmit,signPopup,readmit', `주인 아닌 계정 뒤 다시 누름 — 계정 창이 다시 떠 주인 계정으로(${sa ? '설치한 앱' : '브라우저'}) — ${x.log.join()}`);
+    }
+    x = mkC({ standalone: true, ios: true, chromeKind: 'other' });
+    res = await x.c.signIn();
+    ok(res.chrome === true && !AUTHCALLS.test(x.log.join()) && x.log.join() === 'chrome' && /새 창/.test(x.c.state().note || ''), `아이폰 홈 화면 앱 — 종전대로 새 창 + 안내 — «${x.c.state().note}»`);
+    x = mkC({ ios: true });
+    res = await x.c.signIn();
+    ok(res.ok && x.log.join() === 'linkPopup,readmit', '아이폰 브라우저 탭 — 종전대로 팝업');
+    x = mkC({ popupErr: 'auth/popup-closed-by-user' });
+    res = await x.c.signIn();
+    ok(!res.ok && !x.c.state().chrome && res.why === C.googleWhy('auth/popup-closed-by-user'), '브라우저 탭 — 실패해도 크롬 보조 단추·안내 없음');
     x = mkC({ standalone: true, cur: gUser() });
     res = await x.c.signIn();
     ok(res.ok && x.log.join() === 'readmit', '5.57-02 홈 화면 앱이 이미 구글 사용자(크롬에서 들어간 뒤 다시 연 앱) — 창 없이 출입증만 다시');
@@ -354,7 +397,8 @@ function fakeDb(tree0) {
     ok(C.ownerChromeUrl() === 'https://greenmarine26.github.io/greenmarinetally/?owner=google', '아이폰·그 밖 — 같은 주소 https(표식 ?owner=google)');
     ok(C.isAndroid({ navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918N) Chrome/131' } }) && !C.isAndroid({ navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)' } }), '안드로이드 판정(userAgent)');
     ok(C.hasOwnerMark({ location: { search: '?owner=google' } }) && C.hasOwnerMark({ location: { search: '?a=1&owner=google' } }) && !C.hasOwnerMark({ location: { search: '' } }), '표식 ?owner=google 판정');
-    ok(C.googleButtonLabel(true) === '크롬에서 구글 계정으로 들어가기' && C.googleButtonLabel(false) === '검수사 구글 계정으로 들어가기', '단추 글 — 홈 화면 앱이면 «크롬에서 구글 계정으로 들어가기»');
+    ok(C.googleButtonLabel(true) === '새 창에서 구글 계정으로 들어가기' && C.googleButtonLabel(false) === '검수사 구글 계정으로 들어가기', '단추 글 — 아이폰 홈 화면 앱만 «새 창에서 …»');
+    ok(C.isIos({ navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)' } }) && C.isIos({ navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', maxTouchPoints: 5 } }) && !C.isIos({ navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', maxTouchPoints: 0 } }) && !C.isIos({ navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918N) Chrome/131', maxTouchPoints: 5 } }) && !C.isIos({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 10 } }), '아이폰·아이패드 판정');
     ok(C.markNotice({ location: { search: '?owner=google' }, matchMedia: () => ({ matches: false }), navigator: {} }) === '여기서 눌러 들어간 뒤 홈 화면 앱을 닫았다 다시 여세요.' && C.markNotice({ location: { search: '' }, matchMedia: () => ({ matches: false }), navigator: {} }) === '' && C.markNotice({ location: { search: '?owner=google' }, matchMedia: () => ({ matches: true }), navigator: {} }) === '', '표식 있는 크롬 탭에서만 안내 한 줄(홈 화면 앱·표식 없음은 없음)');
     const st3 = mem(); st3.setItem(C.GOOGLE_FLAG, JSON.stringify({ at: Date.now() }));
     x = mkC({ storage: st3, resultErr: 'auth/credential-already-in-use' });
@@ -445,6 +489,7 @@ function fakeDb(tree0) {
     ok(/hasOwnerMark\(/.test(sc2) && /data-dbreq-gtop/.test(sc2), '5.57-02 잠근 판 요청서 화면 — 표식이 있으면 구글 입구를 맨 위에');
     ok(/openChrome:/.test(go2) && /chromeIntentUrl\(\)/.test(go2) && /ownerChromeUrl\(\)/.test(go2) && !/setTimeout\([^)]*signIn/.test(go2 + bar2 + sc2), '5.57-02 크롬 열기 손 — 안드로이드 intent · 그 밖 새 창 · 팝업 자동 띄우기 없음');
   }
+  ok(/isStandalone\(\) && isIos\(\)/.test(bar) && /\{st\.chrome \? \(/.test(bar) && /data-google-chrome/.test(bar) && /onClick=\{\(\) => googleOwner\.viaChrome\(\)\}/.test(bar) && /ios: \(\) => isIos\(window\)/.test(go), '5.58-03 구글 줄 — 보조 단추는 판정 한 벌의 chrome 표시를 따른다 · 단추 글은 아이폰 홈 화면 앱만 다르다');
   const lp = rd('src/pages/LoginPage.jsx');
   const ou = lp.slice(lp.indexOf('const handleOwnerUnlock'), lp.indexOf('const handleRecovery'));
   ok(/guardLastWhy\(\)/.test(ou) && /import \{[^}]*guardLastWhy[^}]*\} from '\.\.\/guardApi\.js'/.test(lp), 'B5 LoginPage handleOwnerUnlock 실패 글에 창구 까닭(guardLastWhy)');
@@ -456,7 +501,7 @@ function fakeDb(tree0) {
     const fresh = esb.buildSync({ entryPoints: ['index.js'], absWorkingDir: cwd, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     ok(bun.slice(bun.indexOf('\n') + 1) === fresh, '배포 묶음 = 지금 소스(index·guard·admit)를 esbuild 로 묶은 것과 글자까지 같다(콘솔에 올릴 한 파일)');
   }
-  ok(/^export const APP_VERSION = 'TallyOne (5\.57-0[23]|5\.58(-\d\d)?)'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] (5\.57-0[23]|5\.58)/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 · APP_NOTE «[관리]»');
+  ok(/^export const APP_VERSION = 'TallyOne (5\.57-0[23]|5\.58(-\d\d)?)'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '\[관리\] (5\.57-0[23]|5\.58)/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 이후 · APP_NOTE «[관리]»');
 
   ok(overlaps.length === 0, `B1 이 연막의 모든 창구 PATCH 몸통 — 조상·자손 경로 겹침 0 ${overlaps.slice(0, 3).join(' | ')}`);
   console.log(`\n${bad ? '⛔' : '✅'} 5.57 관리앱 독립(주인 구글 계정) 연막검사 ${n - bad}/${n}`);

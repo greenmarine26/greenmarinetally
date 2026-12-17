@@ -4,7 +4,7 @@ import { tallyAuth } from './tallyAuth.js';   // dbPassSdk.js 를 끌어들이�
 import { dbPassReAdmitNow, dbPassState } from './dbPass.js';
 import { dbReqCall } from './guardApi.js';   // B2 — 나갈 때 창구 unowner(구글 토큰이 살아 있을 때)
 import { keepAllow, keepLeave } from './authKeep.js';   // 5.58-01 — 들어가기에 성공하면 그 uid 의 나간 표식만 지우고, 나가면 보관분을 버린다
-import { makeGoogleOwner, isStandalone, hasGoogle, isAndroid, chromeIntentUrl, ownerChromeUrl } from './googleOwnerCore.js';
+import { makeGoogleOwner, isStandalone, hasGoogle, isAndroid, isIos, chromeIntentUrl, ownerChromeUrl } from './googleOwnerCore.js';
 
 const R = browserPopupRedirectResolver;   // initializeAuth 에는 싣지 않았다(익명 로그인만) — 쓰는 곳에서 넘긴다
 const store = (() => { try { return window.localStorage; } catch (e) { return { getItem: () => null, setItem: () => { throw new Error('저장소 없음'); }, removeItem: () => {} }; } })();
@@ -16,7 +16,8 @@ export const googleOwner = makeGoogleOwner({
   getAuth: async () => { const a = tallyAuth(); if (typeof a.authStateReady === 'function') await a.authStateReady(); return a; },
   provider: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; },
   standalone: () => isStandalone(window),
-  //  5.57-02 — 홈 화면 앱: 안드로이드는 intent 로 크롬을 바로 연다(사용자 누름 안에서 · 팝업 아님) · 그 밖은 새 창
+  ios: () => isIos(window),
+  //  5.57-02 — 홈 화면 앱에서 크롬으로 열기(5.58-03 부터 보조 단추): 안드로이드는 intent 로 크롬을 바로 연다(사용자 누름 안에서 · 팝업 아님) · 그 밖은 새 창
   openChrome: () => {
     if (isAndroid(window)) { window.location.href = chromeIntentUrl(); return 'android'; }
     window.open(ownerChromeUrl(), '_blank', 'noopener');
