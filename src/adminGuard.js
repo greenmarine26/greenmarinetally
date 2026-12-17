@@ -5,7 +5,8 @@
 // 기기 식별: localStorage 'gm_admin_device_id_v1' (기기·브라우저별 1회 생성 UUID)
 // 세션 허용: 비신뢰 기기에서 비밀번호 통과 시 sessionStorage 'gm_admin_session_ok' (탭 닫으면 소멸)
 
-import { isChief, allStaffNames, isHiddenStaff } from './staffList.js';
+import { isChief, allStaffNames, isHiddenStaff, displayRole, isExecViewer } from './staffList.js';
+import { isSharedPc } from './sharedPc.js';   // 5.58-02: 공용 PC 는 누구의 신뢰 기기도 아니다
 import { guardVerify, guardRecover } from './guardApi.js';   // 5.52: 비밀번호·복구 코드 확인은 창구가(해시는 앱에 없다)
 
 export const OWNER_NAME = '김성일';          // V9.10: 소유자(개발·운영자) — 권한 회수 불가, 퇴사해도 유지
@@ -141,6 +142,11 @@ export function isGeneralLockName(guard, name) {
   return isPersonalLockName(n) && !isChief(n) && !isAdminName(guard, n);
 }
 
+/** 5.58-02: 공용 PC 에서 비밀번호 없이 이름만으로 들어가도 되는 사람 — 직책이 «검수»인 일반 검수원뿐(이사급 이상·실장·임원진 자격·수석·부수석·테스터·관리자·시험 계정은 비밀번호를 정한다) */
+export function isNameOnlyOnSharedPc(guard, name) {
+  return isGeneralLockName(guard, name) && displayRole(name) === '검수' && !isExecViewer(name);
+}
+
 /** V9.45: 잠금 대상 1명의 인증 정보 (관리자는 admins, 그 외는 locks) */
 export function lockEntry(guard, name) {
   const a = adminEntry(guard, name);
@@ -158,6 +164,7 @@ export function lockPath(guard, name) {
 
 /** 그 사람 기준으로 이 기기가 신뢰 기기인가 (V9.45: 관리자 → 잠금 대상 전체로 확대) */
 export function isTrustedDeviceFor(guard, name) {
+  if (isSharedPc()) return false;   // 5.58-02: 전에 신뢰 기기로 등록된 컴퓨터여도
   const e = lockEntry(guard, name);
   return !!(e && e.devices && e.devices[getAdminDeviceId()]);
 }
@@ -298,9 +305,11 @@ export function recoveryFileName(name) {
 
 /** 세션 통과 키를 관리자별로 — 다른 관리자 세션이 서로 열어주지 않게 */
 export function hasSessionPassFor(name) {
+  if (isSharedPc()) return false;   // 5.58-02: 공용 PC 는 이름을 고를 때마다 묻는다
   try { return sessionStorage.getItem(`${SESSION_KEY}:${name}`) === '1'; } catch { return false; }
 }
 
 export function setSessionPassFor(name) {
+  if (isSharedPc()) return;
   try { sessionStorage.setItem(`${SESSION_KEY}:${name}`, '1'); } catch { /* skip */ }
 }

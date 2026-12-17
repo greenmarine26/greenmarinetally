@@ -4,6 +4,9 @@
 // - 평택항 좌표 고정
 // - TTS 음성 출력
 
+import { loginStorage, isSharedPc } from './sharedPc.js';
+import { dropGuardTokens } from './guardApi.js';
+
 const PYEONGTAEK_LAT = 36.9826;
 const PYEONGTAEK_LON = 126.8244;
 
@@ -292,21 +295,22 @@ export function buildFarewellMessage(name, weather, workDurationMs) {
 // 로그인 시각 저장 (작업 시간 계산용)
 export function saveLoginTime(name) {
   try {
-    localStorage.setItem('gm_login_time', String(Date.now()));
-    localStorage.setItem('gm_login_inspector', name);
+    loginStorage().setItem('gm_login_time', String(Date.now()));
+    loginStorage().setItem('gm_login_inspector', name);
   } catch (e) { /* 로그인 시각을 기기에 못 남겨도 로그인은 그대로 */ }
 }
 
 export function getLoginTime() {
   try {
-    const t = localStorage.getItem('gm_login_time');
+    const t = loginStorage().getItem('gm_login_time');
     return t ? Number(t) : 0;
   } catch (e) { return 0; }
 }
 
 export function clearLoginTime() {
   try {
-    localStorage.removeItem('gm_login_time');
-    localStorage.removeItem('gm_login_inspector');
+    loginStorage().removeItem('gm_login_time');
+    loginStorage().removeItem('gm_login_inspector');
   } catch (e) { /* 기기 저장소를 못 지워도 로그아웃은 그대로 */ }
+  if (isSharedPc()) dropGuardTokens();   // 5.58-02: 로그아웃하면 다음 사람에게 앞 사람의 비밀번호 표가 남지 않게
 }

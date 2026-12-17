@@ -16,6 +16,7 @@
 import { canOpenChief, isHiddenStaff, isExecOnly } from './staffList.js';   // 5.54: 임원진은 늘 조회만
 import { isOwnerName } from './adminGuard.js';
 import { getMeToday, ymdKST } from './meToday.js';
+import { loginStorage } from './sharedPc.js';   // 5.58-02: 공용 PC 에서는 브라우저를 닫으면 잊는다
 import { isNoShiftShip, shiftAt, serverNow } from './workShift.js';   // 4.79: 주야 근무조 한 벌(순수 모듈)
 import { getEquipNumber, craneCrewOf, crewShiftKey, shipHasShifts } from './utils.js';   // 5.20: 관리자 작업 선박 — 호기 검수원 등록(craneCrew) 한 벌로 읽는다(utils 는 workChoice 를 부르지 않아 순환 없음)   // 4.38: mirWorkCtx — 내 호기(utils 는 workChoice 를 부르지 않아 순환 없음)
 
@@ -49,7 +50,7 @@ export function readWorkChoice(name) {
   const n = String(name || '').trim();
   if (!n) return null;
   try {
-    const v = JSON.parse(localStorage.getItem(WORK_CHOICE_KEY) || 'null');
+    const v = JSON.parse(loginStorage().getItem(WORK_CHOICE_KEY) || 'null');
     if (!v || v.name !== n || v.ymd !== ymdKST()) return null;
     if (v.mode !== 'work' && v.mode !== 'view' && v.mode !== 'admin') return null;   // 4.30-03: 'admin' = 관리자(제약 없이 수정·자료 등록, 작업량·호기에는 안 잡힌다)
     if (v.mode === 'work' && !v.voyageKey) return null;
@@ -64,12 +65,12 @@ export function saveWorkChoice(choice) {
   const off = choice.mode === 'view' && !!choice.offShift && !!choice.voyageKey;
   const bare = (choice.mode === 'view' || choice.mode === 'admin') && !off;
   const v = { name: String(choice.name), ymd: ymdKST(), mode: (choice.mode === 'view' || choice.mode === 'admin') ? choice.mode : 'work', voyageKey: bare ? '' : String(choice.voyageKey || ''), equip: bare ? '' : String(choice.equip || ''), shift: (choice.shift === 'day' || choice.shift === 'night') ? choice.shift : '', offShift: off, at: Date.now() };
-  try { localStorage.setItem(WORK_CHOICE_KEY, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 이번 세션은 App state 로 돈다 */ }
+  try { loginStorage().setItem(WORK_CHOICE_KEY, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 이번 세션은 App state 로 돈다 */ }
   return v;
 }
 
 export function clearWorkChoice() {
-  try { localStorage.removeItem(WORK_CHOICE_KEY); } catch (e) { /* localStorage 가 막힌 기기 — 읽기도 실패해 null 이라 지울 것이 없다 */ }
+  try { loginStorage().removeItem(WORK_CHOICE_KEY); } catch (e) { /* localStorage 가 막힌 기기 — 읽기도 실패해 null 이라 지울 것이 없다 */ }
 }
 
 /** 지금 이 기기의 오늘 본인이 «조회만» 으로 들어와 있는가 — 호기 저장·활동 기록 문지기가 부른다(로그인 화면에서는 false). */

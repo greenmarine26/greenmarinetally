@@ -1,5 +1,6 @@
 // 관리앱·이름 잠금 비밀번호 창구 손잡이 — DB admin_guard 는 닫혀 있고(5.52) 구글 클라우드 창구(/guard)만 읽고 쓴다. 해시·남의 기기 번호는 앱에 오지 않는다.
 //   비밀번호·복구 코드가 맞으면 창구가 이름 표(토큰, 12시간)를 주고, 바꾸기는 그 표나 이 기기가 그 사람의 신뢰 기기여야 한다(검수사 2026-12-11 23:38 «서버부터 하시죠»).
+import { loginStorage } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸(공용 PC 는 sessionStorage)
 import { CLAUDE_PROXY_URL } from './proxyUrl.js';   // 5.56: 주소 한 벌(mir.js 를 끌어들이지 않는다)
 
 const TOKEN_KEY = 'gm_guard_tokens_v1';
@@ -10,6 +11,10 @@ function readTokens() { try { return JSON.parse(sessionStorage.getItem(TOKEN_KEY
 export function keepGuardToken(name, token) {
   if (!name || !token) return;
   try { const t = readTokens(); t[name] = token; sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t)); } catch (e) { console.warn('[비밀번호 창구] 표를 못 남겼어요:', e && e.message); }
+}
+/** 5.58-02 — 공용 PC 에서 나가거나 다른 사람이 들어올 때, 그 이름 것만 남기고 비밀번호 표를 버린다 */
+export function dropGuardTokens(keepName = '') {
+  try { const t = readTokens()[keepName]; if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ [keepName]: t })); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) { console.warn('[비밀번호 창구] 표를 못 버렸어요:', e && e.message); }
 }
 
 export async function guardCall(body, timeoutMs = 20000) {
@@ -73,7 +78,7 @@ export function guardLastWhy() { return _lastWhy; }
 export async function guardPatch(patch) {
   _lastWhy = '';   // 5.57(틈 ③) — 첫 줄에서 비운다(창구 오류로 예외가 나도 지난 까닭이 남지 않게)
   let who = '';
-  try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
+  try { who = loginStorage().getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
   const j = await guardCall({ op: 'patch', patch, tokens: Object.values(readTokens()), who, gid: await gidNow() });
   _lastWhy = j.ok ? '' : String(j.why || '');
   if (!j.ok) console.error('[비밀번호 창구] 저장 거절:', j.why);
@@ -90,7 +95,7 @@ export async function guardRootKeys() {
 /** 5.56 DB 출입증 — 창구에 실어 보낼 이름 표들(비밀번호로 받은 것 · 소유자 표면 창구가 이 기기 로그인을 소유자로 묶는다) */
 export function guardAuthBits() {
   let who = '';
-  try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
+  try { who = loginStorage().getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
   return { tokens: Object.values(readTokens()), who };
 }
 

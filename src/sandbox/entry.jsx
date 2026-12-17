@@ -4,6 +4,7 @@ import './guard.js';   // ⛔ 맨 먼저 — 앱 코드보다 앞에서 쓰기 �
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { sbx } from './memfb.js';
+import { loginStorage } from '../sharedPc.js';   // 5.58-02: 공용 PC 는 로그인 이름을 sessionStorage 에 둔다 — 문(gate)이 같은 칸을 본다
 
 const W = window;
 const $ = (id) => document.getElementById(id);
@@ -36,7 +37,7 @@ W.__sbxNote = band;
 /** 문 — 테스터와 소유자만. 시험장 안에서 로그인한 이름을 직원 명단(메모리로 읽어 온 것)의 직급으로 가린다. */
 const OWNER = '김성일';
 function gate() {
-  let who = ''; try { who = String(localStorage.getItem('gm_login_inspector') || '').trim(); } catch (e) { who = ''; }
+  let who = ''; try { who = String(loginStorage().getItem('gm_login_inspector') || '').trim(); } catch (e) { who = ''; }
   if (!who || W.__sbxGateOk === who) return;
   const role = String(((sbx.getAt('staffList/' + who) || {}).role) || '');
   if (who === OWNER || /테스터/.test(role)) { W.__sbxGateOk = who; return; }
@@ -69,7 +70,7 @@ async function start() {
     band();
     const as0 = QS.get('as') || '';
     if (/^클로드\d*$/.test(as0)) { try { sessionStorage.setItem('gm_admin_session_ok:' + as0, '1'); } catch (e) { console.warn('[시험장] 테스터 통과 표식 실패', e); } }
-    try { localStorage.removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }
+    try { loginStorage().removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }
     await import('./boot.jsx');
     setInterval(() => { band(); gate(); }, 1000);
     return;
@@ -93,7 +94,7 @@ async function start() {
   //    (메모리 사본에만 적힌다 — 본 앱 저장소·실 DB 와 무관. 소유자·검수원 이름에는 쓰지 않는다. 문(gate)은 그대로 직급을 본다.)
   const as = new URLSearchParams(location.search).get('as') || '';
   if (/^클로드\d*$/.test(as)) { try { sessionStorage.setItem('gm_admin_session_ok:' + as, '1'); } catch (e) { console.warn('[시험장] 테스터 통과 표식 실패', e); } }
-  try { localStorage.removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }   // 메모리 사본에서만 지운다 — 시험장 안에서 다시 로그인한 이름으로 문을 연다
+  try { loginStorage().removeItem('gm_login_inspector'); } catch (e) { console.warn('[시험장] 로그인 기억 지우기 실패', e); }   // 메모리 사본에서만 지운다 — 시험장 안에서 다시 로그인한 이름으로 문을 연다
   await import('./boot.jsx');
   setInterval(() => { band(); gate(); }, 1000);
 }

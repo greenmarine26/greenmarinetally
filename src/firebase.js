@@ -5026,7 +5026,7 @@ export function fbSubscribeExecView(callback) {
   }, (e) => {
     // 조용히 실패하지 않는다 — 못 읽으면 빈 명단(임원진 없음 = 보는 범위가 넓어지지 않는다).
     console.error('[fbSubscribeExecView] 구독 실패', e);
-    callback({});
+    callback({}, true);   // 5.58-02: 둘째 값 = 못 받음(빈 명단을 «받음»으로 치지 않게)
   });
   return () => off(r, 'value', handler);
 }

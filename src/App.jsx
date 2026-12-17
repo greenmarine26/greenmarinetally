@@ -1,6 +1,6 @@
 // 그린마린 평택항 검수 — Master V1.1
 // TallyOne 1.0 (판2 팀K): 로그인 화면 강제 · 역할 게이트 · 해시 라우팅 수리(B-1/6/8/12)
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';   // 1.41: useMemo — 접근 판정
+import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';   // 1.41: useMemo — 접근 판정
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
 import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
@@ -12,10 +12,10 @@ import {
 , fbSubscribeLaneRoutes, fbSubscribeMirLexicon, fbWriteMirLexicon, fbLogMirMiss } from './firebase.js';   // 3.0: 미르 자체 학습 사전·결산 기록
 import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: 막힌 이름의 접속시도를 센다
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
-import { DB_GATE_ENFORCE, dbPassState, onDbPass } from './dbPass.js';
+import { DB_GATE_ENFORCE, dbPassState, onDbPass, dbPassReAdmitNow } from './dbPass.js';
 import DbReqScreen from './components/DbReqScreen.jsx';   // 5.56(02c) 잠근 판의 사용 요청서   // 5.56 DB 출입증(1단계는 DB_GATE_ENFORCE=false — 화면을 막지 않는다)
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
-import { isOwnerName, isTrustedDeviceFor, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
+import { isOwnerName, isTrustedDeviceFor, lockEntry, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
 import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
@@ -23,6 +23,8 @@ import { setActivityUser, logActivity, logView, activityUserName } from './activ
 import HomePage from './pages/HomePage.jsx';
 import VoyagePage from './pages/VoyagePage.jsx';
 import Ferry1700Alert from './components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 작업 중 검수원 폰
+import { isSharedPc, onSharedPc, dropSharedLogin } from './sharedPc.js';   // 5.58-02: 회사 공용 PC
+import { dropGuardTokens } from './guardApi.js';
 import { consumeUpdateResume } from './updateResume.js';   // 3.7-04: 업데이트 새로고침이면 로그인·화면을 되살린다
 import LoginPage from './pages/LoginPage.jsx';     // TallyOne 1.0: 로그인 전용 화면 (구 InspectorModal 승격)
 import Header from './components/Header.jsx';
@@ -79,6 +81,7 @@ export default function App() {
   const [useReqErr, setUseReqErr] = useState('');        // 5.43: 그 구독이 실패하면 헤더 👑 에 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦)
   const [dbPassSt, setDbPassSt] = useState(() => dbPassState().state);   // 5.56 DB 출입증 상태(2단계 잠금 판에서 막힌 기기를 자물쇠 화면으로)
   useEffect(() => onDbPass((st) => setDbPassSt(st.state)), []);
+  const sharedPc = useSyncExternalStore(onSharedPc, isSharedPc);   // 5.58-02: 회사 공용 PC 로 승인된 컴퓨터인가
   const [reqConeAllow, setReqConeAllow] = useState(null); // 5.43: 콘앱 요청이 대기 중일 때만 허가 목록을 한 번 읽어 이미 열린 기기의 요청을 숫자에서 뺀다(결함 ①)
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다
   const [deletedStaff, setDeletedStaff] = useState({});  // M5.74: 퇴사자 마커  // M5.62: 김성일이 추가한 동적 명단
@@ -196,7 +199,7 @@ export default function App() {
     //   K5 와 같은 이유로 **캐시 먼저**. 순서가 바뀌면 첫 렌더가 옛 명단으로 판정한다.
     const unsubDev = fbSubscribeDevAccess((m) => { setDevAccess(m); setDevAccessMap(m || {}); });
     //  5.54: 임원진 자격 명단 — 개발용과 같이 캐시 먼저(setExecView), 그다음 state(렌더 갱신은 devAccessMap 의존을 같이 탄다).
-    const unsubExec = fbSubscribeExecView((m) => { setExecView(m); setDevAccessMap((o) => ({ ...(o || {}), __exec: m || {} })); });
+    const unsubExec = fbSubscribeExecView((m, failed) => { setExecView(m, failed); setDevAccessMap((o) => ({ ...(o || {}), __exec: m || {} })); });
     //  3.76: 접근 온오프 — 캐시 먼저(setStaffOff), 그다음 state. 소유자는 어떤 값이 와도 막지 않는다(잠금 방지).
     const unsubOff = fbSubscribeStaffOff((m) => {
       const clean = {};
@@ -468,7 +471,7 @@ export default function App() {
   useChiefInputStamp(inspector);
   useAutoCloseVoyages({ voyagesAll, inspectors, inspector });
   //  5.20 관리자 투명 — 다른 검수원 화면에는 호기를 넣지 않은 소유자 줄을 뺀 명단을 넘긴다(workChoice.inspectorsSeenBy 한 벌).
-  const ownerDevice = useMemo(() => { try { return isTrustedDeviceFor(adminGuard, OWNER_NAME); } catch (e) { console.warn('[5.22-02] 소유자 기기 판정 실패', e); return false; } }, [adminGuard]);   // 5.22-02: 검수사 기기면 로그인 화면에 검수사 이름이 보인다
+  const ownerDevice = useMemo(() => { try { return isTrustedDeviceFor(adminGuard, OWNER_NAME); } catch (e) { console.warn('[5.22-02] 소유자 기기 판정 실패', e); return false; } }, [adminGuard, sharedPc]);   // 5.22-02: 검수사 기기면 로그인 화면에 검수사 이름이 보인다
   const inspectorsView = useMemo(() => inspectorsSeenBy(inspectors, inspector, ownerDevice), [inspectors, inspector, ownerDevice]);
 
   // TallyOne 1.3: 화면 열람 기록 — 라우트 변경마다 1건(30초 중복 생략은 activityLog가 처리).
@@ -533,6 +536,30 @@ export default function App() {
     };
   }, [inspector, forceLoginScreen]);
 
+  //  5.58-02 — 쓰는 도중 이 컴퓨터가 공용 PC 로 바뀌면 개인 기기일 때 열어 둔 로그인을 닫는다(비밀번호 없이 이어지지 않게). 처음부터 공용이면 아무 일도 안 한다.
+  const closeSharedLogin = (via) => {   // 공용 PC 의 앞 로그인 닫기(여기와 로그인 화면에서 이름을 새로 고를 때)
+    dropSharedLogin();
+    if (!inspector) return;
+    logActivity('logout', { via });
+    setActivityUser('');
+    fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));
+    setInspector(''); setActiveWorkChoice(null); setWorkChoice(null); prevChoiceRef.current = null; rechoiceRef.current = '';
+  };
+  //  공용 PC 에서 비밀번호가 있는 사람이 검수원 변경 화면(#/login)에 들어서면 그 순간 나간다 — 헤더 단추·주소·뒤로/앞으로 어느 길이든(뒤로 가도 앞 사람 화면이 열리지 않게).
+  //    들어설 때만 본다 — 로그인하는 동안에도 주소는 #/login 이라 이름이 바뀔 때 보면 스스로 나가 버린다. 비밀번호 정보를 못 읽었으면 있는 것으로 본다.
+  useEffect(() => {
+    if (onLoginRoute && inspector && isSharedPc() && (!adminGuard || lockEntry(adminGuard, inspector)?.pwHash)) closeSharedLogin('loginScreen');
+  }, [onLoginRoute]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const sharedWasRef = useRef(sharedPc);
+  useEffect(() => {
+    const was = sharedWasRef.current;
+    sharedWasRef.current = sharedPc;
+    if (!sharedPc || was || !inspector) return;
+    closeSharedLogin('sharedPc');
+    setAutoLogoutNotice('이 컴퓨터가 공용 PC로 등록되어 로그아웃했습니다. 이름을 다시 선택하세요.');
+    forceLoginScreen();
+  }, [sharedPc]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   //  ★ 3.76: 접근 오프 — 오프인 이름으로 로그인을 시도했던 사람은 온이 되면 자물쇠가 걷히고 로그인 화면으로 돌아온다.
   //    (로그인해 있던 사람은 로그아웃하지 않는다 — 오프 동안 자물쇠 화면이 덮고, 온이 되면 하던 화면이 그대로 보인다. 아래 early return 참조.)
   useEffect(() => {
@@ -594,6 +621,10 @@ export default function App() {
     lastInputRef.current = Date.now();     // V9.13: 로그인 순간부터 무조작 시간 다시 셈
     setAutoLogoutNotice('');
     _storage.set(SK.activeInspector, name);
+    if (isSharedPc()) {   // 5.58-02: 열어 준 사람(검수사) 비밀번호 표는 버리고, 창구에 «마지막 사용»을 남긴다 — 비밀번호 확인이나 앱 열기가 방금 물었으면 또 묻지 않는다(창구 제한 1분 6번)
+      dropGuardTokens(name);
+      setTimeout(() => { if (Date.now() - dbPassState().at > 60e3) dbPassReAdmitNow(); }, 3000);
+    }
     // TallyOne 1.3: 로그인 기록 — 검수원 선택 성공이 유일한 로그인 경로(자동 로그인 없음)
     setActivityUser(name);
     markSkipDevice(name);   // 4.69: 소유자·클로드 기기는 접속 기록 집계에서 뺀다
@@ -786,6 +817,7 @@ export default function App() {
           deletedStaff={deletedStaff}
           notice={autoLogoutNotice}
           onSelect={handleSelectInspector}
+          onSharedRepick={() => closeSharedLogin('repick')}   // 5.58-02: 공용 PC 에서만 부른다
           onCancel={inspector ? () => window.history.back() : null}
           choiceFor={needChoice ? inspector : ''}
           onCancelChoice={needChoice && prevChoiceRef.current ? () => { setActiveWorkChoice(prevChoiceRef.current); setWorkChoice(prevChoiceRef.current); prevChoiceRef.current = null; rechoiceRef.current = ''; } : null}   /* 캐시를 렌더보다 먼저 되돌린다 — 자식 효과(활동 기록)가 App 효과보다 먼저 돈다(감사 ⑩) */

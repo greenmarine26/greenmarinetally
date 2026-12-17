@@ -1,6 +1,7 @@
 // 공통 유틸리티 — V48 (2026.05.09 / M4.9e)
 import { getTallyFormat, opParent } from './data/tallyFormats.js';   // 3.52: 자식 선사 판정 한 벌(tallyFormats 는 utils 를 import 하지 않아 순환 없음)
 import { allStaffNames } from './staffList.js';
+import { storageFor } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸은 공용 PC 에서 sessionStorage 로(개인 기기는 그대로)
 import { isChiefDuty } from './equipHold.js';   // 5.44-03: 상황판 AI 칩에서 수석을 뺀다 — 수석 판정 한 벌(equipHold 는 workShift·staffList 만 불러 순환 없음)
 import { inspectorStatus } from './inspectorStatus.js';   // 5.09: 수석 접속 판정(presentChiefsOf)은 홈·상황판과 같은 한 벌
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌 — tallyReport 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다(모듈을 읽는 시점에 상대 값을 쓰는 곳 없음 — smoke_onebook487 이 두 순서로 읽어 본다)
@@ -42,7 +43,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.58-01'   // 5.58-01 출입 번호 유지 — 계정 확인의 잠깐 오류(503·429 등)를 «신호 없음»으로 바꿔 Firebase 가 로그인을 지우지 않게 하고, 익명 로그인 한 벌을 이 기기에 더 보관해(구글 계정은 보관 안 함) IndexedDB 만 비어도 같은 uid 로 되살린다(authKeep.js · 새로고침 없음). 새 uid 는 열쇠가 죽었을 때만 · «구글에서 나가기» 뒤에는 안 되살림 · 바뀌면 까닭 한 줄(승인 뒤 접속 기록) · «모름»이면 스스로 다섯 번까지 다시 물음. 검수사 2026-12-16 «문제는 업데이트 할때마다 재신청해야 되엇는데» · «그렇게 하지요». 연막 tools/smoke_uidkeep55801.cjs
+export const APP_VERSION = 'TallyOne 5.58-02'   // 5.58-02 회사 공용 PC 등록 — 승인 안 된 기기 화면의 «회사 공용 컴퓨터입니다»로 신청(요청 칸 memo 에 «[공용 PC]» 표식 · 서버·규칙 그대로)하고 관리앱에서 [공용 PC로 승인]. 공용 PC 는 비밀번호가 있는 이름을 고를 때마다 묻고 신뢰 기기를 쓰지도 등록하지도 않으며, 로그인 이름은 sessionStorage 에만 두어 브라우저를 닫으면 로그아웃(새로 고침은 유지). 관리앱 목록은 공용 PC 를 따로 묶고 주인 기기의 처리 끝난 줄을 뺐다. 판정 sharedPc.js 한 벌 · 개인 기기는 앞 판 그대로. 검수사 2026-12-17 «타기계(회사 공용)만 제 계정과 비번이 필요하게하고» · «공용피씨는 만들어 놓는게 좋습니다». 연막 tools/smoke_sharedpc55802.cjs
+// (앞 판) APP_VERSION = 'TallyOne 5.58-01'   // 5.58-01 출입 번호 유지 — 계정 확인의 잠깐 오류(503·429 등)를 «신호 없음»으로 바꿔 Firebase 가 로그인을 지우지 않게 하고, 익명 로그인 한 벌을 이 기기에 더 보관해(구글 계정은 보관 안 함) IndexedDB 만 비어도 같은 uid 로 되살린다(authKeep.js · 새로고침 없음). 새 uid 는 열쇠가 죽었을 때만 · «구글에서 나가기» 뒤에는 안 되살림 · 바뀌면 까닭 한 줄(승인 뒤 접속 기록) · «모름»이면 스스로 다섯 번까지 다시 물음. 검수사 2026-12-16 «문제는 업데이트 할때마다 재신청해야 되엇는데» · «그렇게 하지요». 연막 tools/smoke_uidkeep55801.cjs
 // (앞 판) APP_VERSION = 'TallyOne 5.58'   // 5.58 출입 승인 확인 — 관리앱 «출입» 목록에 «✅ 승인 뒤 들어옴 HH:MM / ⏳ 아직 안 들어옴»(창구 seen) · 승인 뒤 30초마다 새로 · 번호가 바뀐 같은 폰 «🔁 전에 승인된 기기» · 막힌 화면 처음 10분 15초마다 확인(콘앱 3.12 같음). 검수사 2026-12-16 15:53·15:54.
 // (앞 판) APP_VERSION = 'TallyOne 5.57-03'   // 5.57-03 콘앱(ConeOne 3.11-02) 주인 기기 401 — 콘앱 출입증이 같은 폰 검수앱 구글 로그인 열쇠를 이어 받고, 주인 기기도 막힌 화면을 건너뛰지 않는다. 검수사 2026-12-16 09:06.
 // (앞 판) APP_VERSION = 'TallyOne 5.57-02'   // 5.57-02 홈 화면 앱에서는 구글 로그인(redirect)을 하지 않고 «크롬에서 구글 계정으로 들어가기» 단추가 곧바로 폰 크롬에서 앱 주소(?owner=google)를 연다 — 안드로이드 intent(package=com.android.chrome · fallback 주소), 아이폰·그 밖은 새 창 + 안내. 표식 달린 크롬 탭에서는 구글 줄 맨 위에 «여기서 눌러 들어간 뒤 홈 화면 앱을 닫았다 다시 여세요» 한 줄(팝업 자동 띄우기 없음). 검수사 2026-12-16 05:50 실기기 «결과를 받지 못했습니다» · 05:54 «바로 할수 있는걸로하세요». 연막 smoke_owner557.
@@ -127,7 +129,7 @@ export const APP_VERSION = 'TallyOne 5.58-01'   // 5.58-01 출입 번호 유지 
 //  5.55 — 소유자 화면만 바뀐 판이라 «[관리]» 표지 — 소유자만 배너.
 //  5.56 — DB 출입증 1단계(소유자 관리 몫 · 화면 변화 없음)라 «[관리]» 표지 — 소유자만 배너.
 //  5.57 — 관리앱 독립(주인 일은 구글 계정) — 소유자 관리 몫이라 «[관리]» 표지(소유자만 배너).
-export const APP_NOTE = '[관리] 5.58-01 승인받은 폰이 업데이트 뒤 다시 신청하게 되던 것을 고쳤습니다.';
+export const APP_NOTE = '[관리] 5.58-02 회사 컴퓨터를 공용 PC로 승인할 수 있습니다. 공용 PC는 비밀번호를 매번 묻습니다.';
 // (앞 판) APP_NOTE = '[관리] 5.58 사용 요청을 보낸 폰은 승인되면 15초 안에 저절로 열립니다.';
 // (앞 판) APP_NOTE = '[관리] 5.57-03 주인 기기의 콘앱이 같은 폰 검수앱의 구글 로그인을 이어 받아 바로 열립니다.';
 // (앞 판) APP_NOTE = '[관리] 5.57-02 홈 화면 앱에서는 «크롬에서 구글 계정으로 들어가기»를 누르면 폰 크롬이 열립니다. 크롬에서 들어간 뒤 홈 화면 앱을 다시 여세요.';
@@ -777,9 +779,9 @@ export function resolveShipKey(id) {
 // V37 출력 필드 100% 호환 (App.jsx 무수정)
 
 export const _storage = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  remove: (k) => { try { localStorage.removeItem(k); return true; } catch { return false; } },
+  get: (k) => { try { return storageFor(k).getItem(k); } catch { return null; } },
+  set: (k, v) => { try { storageFor(k).setItem(k, v); return true; } catch { return false; } },
+  remove: (k) => { try { storageFor(k).removeItem(k); return true; } catch { return false; } },
 };
 
 export const SK = {

@@ -25,6 +25,7 @@ import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L 표기 45피
 import { fmtPos, normalizeBay, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel } from './utils.js';   // 3.60-10: 리퍼 판정 한 벌 · 4.15: «리퍼 몇 대» = 풀 리퍼 한 벌
 import { lookupUN } from './dgUnDict.js';
 import { getMirConfig, claudeOverDailyCap, CLAUDE_PROXY_URL, gemEndpoint } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
+import { loginStorage } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 기록 키 한 벌(한국 시각)
 import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
 
@@ -80,7 +81,7 @@ let _visionClaudeOffUntil = 0;
 const VISION_TRANSIENT = { transient: true };   // 4.68: 클로드 시도가 «일시 오류(시간 초과·과부하)» 로 끝났다는 표식 — 그러면 제미나이로 가지 않고 다시 부른다(동시 호출끼리 섞이지 않게 반환값으로 전한다)
 function _aiLogLine(kind, status, ms, model, tok) {   // 4.36-02: tok = {tokIn, tokOut} — 사진·PDF 비용을 종류별로 정확히 세려고 남긴다
   let who = '';
-  try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
+  try { who = loginStorage().getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
   const day = aiDayKey(Date.now());   // 4.86-02: 한국 시각 날짜 — mir.js _dayKey 와 한 벌
   try {
     fetch(`${FB_URL}/ai_call_log/${day}.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: tmoSignal(15000), body: JSON.stringify({ at: Date.now(), kind, who, status, ms, model, ...(tok ? { tokIn: tok.tokIn || 0, tokOut: tok.tokOut || 0 } : {}) }) })
@@ -208,7 +209,7 @@ export async function aiCall(kind, body, { timeoutMs = 30000, model = GEMINI_MOD
   } finally {
     if (timer) clearTimeout(timer);
     let who = '';
-    try { who = localStorage.getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
+    try { who = loginStorage().getItem('master_active_inspector_v1') || ''; } catch (e) { who = ''; }
     const day = aiDayKey(Date.now());   // 4.86-02: 한국 시각 날짜 — mir.js _dayKey 와 한 벌
     try {
       //  keepalive 를 안 단다 — keepalive + JSON 프리플라이트를 거부하는 브라우저가 있어 기록이 조용히 빠진다(감사 지적). mirModel._logCall 과 같은 모양.

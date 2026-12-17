@@ -16,6 +16,8 @@
 //    **추적 안 되는 새 파일을 안 되살린다**(그것은 stash@{0}^3 에 따로 있다). 라이브 번들에는 이미 박혀 있어
 //    화면은 멀쩡했지만 저장소 소스만 비어 다음 빌드가 깨졌다. 새 파일을 만든 판은 `git add` 를 먼저 한다.
 
+import { isSharedPc, sharedResumeName } from './sharedPc.js';
+
 const KEY = 'gm_update_resume';
 const TTL_MS = 60000;
 
@@ -36,6 +38,8 @@ export function consumeUpdateResume() {
   try {
     const raw = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
+    //  5.58-02: 공용 PC — 새로 고침이면 보던 화면 그대로, 브라우저를 닫았다 열었으면 로그인 화면(개인 기기는 앞 판 그대로 아래로)
+    if (isSharedPc()) { const n = sharedResumeName(); return n ? { inspector: n, hash: window.location.hash || '' } : null; }
     if (!raw) return null;
     const v = JSON.parse(raw);
     if (!v || !v.inspector) return null;

@@ -11,6 +11,8 @@ import { accessDeviceId } from './accessLog.js';
 import { guardAuthBits, setGoogleIdSource } from './guardApi.js';
 import { GOOGLE_FLAG } from './googleOwnerCore.js';   // 5.57 관리앱 구글 입구 — redirect 표식
 import { activityDayKey } from './activityLog.js';
+import { isSharedPc } from './sharedPc.js';
+import { startSharedLearn } from './sharedPcLearn.js';   // 5.58-02 공용 PC
 import { keyNote, keepRead, keepSave, keepDrop, keepPin, keepDead, keepLeft, keepPrev, keepNoteChange, keepFlushChange, REVIVE_APP, REVIVE_KEY } from './authKeep.js';   // 5.58-01 출입 번호 지키기
 
 function auth() { return tallyAuth(); }   // 5.57 — tallyAuth.js 한 벌(팝업·리다이렉트 손은 싣지 않는다 · 익명 로그인만)
@@ -155,5 +157,7 @@ export function startTallyDbPass(version) {
   onDbPass(retryWhenUnknown);   // 5.58-01 로그인·창구 잠깐 오류 — 서버가 나으면 스스로 들어온다
   onDbPass((st) => { if (st.state === 'ok') { keepSave(a.currentUser, true); keepFlushChange(putChange); } });   // 5.58-01 번호가 바뀐 까닭 — 승인된 뒤에야 규칙이 받는다
   setDbReAdmit(() => startDbPass(opts(), true));   // P1 — 구독이 거절되면 다시 받는다(받으면 firebase.js 가 구독을 다시 건다)
-  return startDbPass(opts()).catch((e) => { console.warn('[출입증] 출입증 받기 실패(1단계 — 앱은 그대로)', e); return null; });
+  startSharedLearn();   // 5.58-02 이 기기가 공용 PC 로 승인되었는지
+  //  공용 PC 는 6시간 기억을 쓰지 않고 열 때마다 창구에 묻는다 — 관리앱 «마지막 사용»이 맞고 거두면 다음에 열 때 바로 막힌다
+  return startDbPass(opts(), isSharedPc()).catch((e) => { console.warn('[출입증] 출입증 받기 실패(1단계 — 앱은 그대로)', e); return null; });
 }

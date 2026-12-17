@@ -53,7 +53,11 @@ export const STAFF_ROLES = Object.fromEntries(STAFF_LIST.map(s => [s.name, s.rol
 //   getStaffRole/isChief는 순수 함수 형태를 유지한다. 서버 값 우선, 코드 STAFF_ROLES는 폴백.
 let SERVER_ROLES = {};
 let SERVER_ADDED = {};   // TallyOne 1.74: 앱에서 추가한 시각 — 새 인원끼리의 순서에 쓴다
+let _rolesIn = false, _execIn = false;   // 5.58-02: 서버 명단을 받은 적이 있는가
+/** 직책 명단과 임원진 자격 명단을 둘 다 받았는가 — 공용 PC 는 그 전에 이름만으로 열지 않는다 */
+export function staffRolesReady() { return _rolesIn && _execIn; }
 export function setServerRoles(map) {
+  _rolesIn = true;
   const out = {}; const at = {};
   for (const [k, v] of Object.entries(map || {})) {
     const name = String((v && typeof v === 'object' && v.name) || k).trim();
@@ -232,7 +236,8 @@ export function canOpenChief(name, isOwner = false) {
 //   명단은 RTDB `exec_view`(dev_access 와 같은 꼴). 관리자만 고친다.
 let EXEC_VIEW = {};
 /** App 이 fbSubscribeExecView 로 받은 명단을 여기에 넣는다(setDevAccess 와 같은 방식). */
-export function setExecView(map) {
+export function setExecView(map, failed = false) {
+  _execIn = !failed;
   const out = {};
   for (const [k, v] of Object.entries(map || {})) {
     const name = String((v && typeof v === 'object' && v.name) || k).trim();

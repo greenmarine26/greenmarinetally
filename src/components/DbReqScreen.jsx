@@ -1,17 +1,27 @@
 // 잠근 판(DB_GATE_ENFORCE)에서 출입증이 없는 검수앱 기기에 보이는 화면 — 사용 요청서(이름·하고 싶은 말)를 이 기기의 익명 uid 칸(db_req/tally/{uid})에 보낸다(5.56 02c · 1단계에서는 보이지 않는다).
 //   승인은 소유자가 관리앱 «출입»의 «DB 출입 요청»에서. 검수사는 맨 아래 «검수사 구글 계정으로 들어가기»로 이 기기를 소유자로 묶는다(5.57 — 관리앱 비밀번호로는 묶지 않는다).
 //   승인되면 App 이 출입증을 다시 받아 화면이 걷힌다(1분마다 다시 묻기 · 많아야 30번).
-import React, { useEffect, useState, Suspense, lazy } from 'react';
-import { sendDbReq, readMyDbReq, dbPassReAdmitNow } from '../dbPass.js';
+import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
+import { sendDbReq, readMyDbReq, dbPassReAdmitNow, DB_REQ_NAME_RE } from '../dbPass.js';
 import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
+import { isSharedPc, sharedPcName, sharedReqOf, plainMemo, SHARED_MEMO } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청
+import { learnSharedPc } from '../sharedPcLearn.js';
 import { hasOwnerMark } from '../googleOwnerCore.js';   // 5.57-02 — 크롬 탭(?owner=google)이면 구글 입구를 맨 위에
 const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
 
 export default function DbReqScreen({ name = '' }) {
   const [rec, setRec] = useState(undefined);
-  const [nm, setNm] = useState(String(name || ''));
-  const [memo, setMemo] = useState('');
+  const [myName, setMyName] = useState(String(name || ''));
+  const [say, setSay] = useState('');
+  const [shared, setShared] = useState(() => isSharedPc());   // 5.58-02 «회사 공용 컴퓨터입니다» — 이미 공용 PC 였던 컴퓨터가 다시 막히면 체크된 채로
+  const [pcName, setPcName] = useState(() => (isSharedPc() ? sharedPcName() : ''));
+  const filledRef = useRef(false);
+  const fillRevoked = (v) => {   // 거둔 공용 PC — 몇 번째 열어도 체크와 컴퓨터 이름을 한 번 채워 둔다(그 뒤 사람이 바꾼 것은 건드리지 않는다)
+    const pc = v && v.st === 'revoked' && sharedReqOf(v);
+    if (pc && !filledRef.current) { setShared(true); setPcName(pc.name); }
+    if (v) filledRef.current = true;
+  };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [gOpen, setGOpen] = useState(false);
@@ -20,7 +30,7 @@ export default function DbReqScreen({ name = '' }) {
   const [round, setRound] = useState(0);
   useEffect(() => {
     let n = 0, alive = true;
-    const look = () => readMyDbReq('tally').then((v) => { if (alive) setRec(v || null); }, (e) => { if (alive) { setRec(null); setErr('내 요청 상태를 읽지 못했습니다 — ' + String((e && e.message) || e)); } });
+    const look = () => readMyDbReq('tally').then((v) => { learnSharedPc(v); if (alive) { fillRevoked(v); setRec(v || null); } }, (e) => { if (alive) { setRec(null); setErr('내 요청 상태를 읽지 못했습니다 — ' + String((e && e.message) || e)); } });
     look();
     //  5.58 — 처음 10분은 15초마다(승인하면 바로 열리게 · 검수사 2026-12-16 15:54), 그 뒤 1분마다 30번까지(앞 판은 처음부터 1분마다 30번)
     let tm = 0;
@@ -30,14 +40,19 @@ export default function DbReqScreen({ name = '' }) {
   }, [round]);
   const send = async () => {
     if (busy) return;
+    const nm = shared ? pcName.replace(/\s+/g, '') : myName, memo = shared ? SHARED_MEMO : plainMemo(say);
+    if (shared && !DB_REQ_NAME_RE.test(nm)) { setErr('컴퓨터 이름은 한글·영문·숫자 1~20자로 적어 주십시오.'); return; }
     setBusy(true); setErr('');
     const r = await sendDbReq({ app: 'tally', name: nm, memo, dev: accessDeviceId(), ver: APP_VERSION });
     setBusy(false);
     if (!r.ok) { setErr(r.reason || '보내지 못했습니다.'); return; }
+    learnSharedPc(r.rec);
     setRec(r.rec);
   };
   //  02e-7 — 만료된 승인(st ok · exp 지남)·거둔 칸은 «요청서 없음»으로 보고 요청서를 다시 쓰게 한다
   const live = rec && !(rec.st === 'revoked' || (rec.st === 'ok' && Number(rec.exp) > 0 && Number(rec.exp) <= Date.now())) ? rec : (rec === undefined ? undefined : null);
+  const inp = { minHeight: 48, borderRadius: 12, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 18, padding: '0 12px' };
+  const btn = { minHeight: 56, borderRadius: 12, border: 0, background: '#f0c040', color: '#1a1400', fontSize: 18, fontWeight: 900 };
   const box = { borderRadius: 12, background: '#161d25', padding: 14 };
   return (
     <div data-dbreq-screen="1" style={{ position: 'fixed', inset: 0, background: '#0f141a', color: '#eef4fb', overflowY: 'auto', padding: '36px 20px' }}>
@@ -53,11 +68,21 @@ export default function DbReqScreen({ name = '' }) {
         {stalled && <button type="button" data-dbreq-recheck="1" onClick={() => { setStalled(false); dbPassReAdmitNow(); setRound(round + 1); }} style={{ minHeight: 48, borderRadius: 12, border: '1px solid #47607a', background: 'transparent', color: '#e8edf2', fontSize: 16, fontWeight: 800 }}>다시 확인</button>}
         {live !== undefined && !(live && (live.st === 'wait' || live.st === 'ok')) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label style={{ ...box, display: 'flex', alignItems: 'center', gap: 10, border: `1px solid ${shared ? '#f0c040' : '#3a4552'}`, fontSize: 16, fontWeight: 800 }}>
+              <input type="checkbox" data-dbreq-shared="1" checked={shared} onChange={(e) => { setShared(e.target.checked); setErr(''); }} style={{ width: 20, height: 20 }} />회사 공용 컴퓨터입니다
+            </label>
+            {shared ? <>
+              <label style={{ fontSize: 13, color: '#9aa7b4' }}>컴퓨터 이름</label>
+              <input data-dbreq-pcname="1" value={pcName} maxLength={20} placeholder="예) 사무실2번PC" onChange={(e) => { setPcName(e.target.value); setErr(''); }} style={inp} />
+              <button type="button" data-dbreq-send="1" onClick={send} disabled={busy} style={btn}>{busy ? '보내는 중…' : '공용 PC로 신청하기'}</button>
+              <div style={{ fontSize: 13, color: '#9aa7b4', textAlign: 'center' }}>체크하지 않으면 지금처럼 개인 기기 신청입니다.</div>
+            </> : <>
             <label style={{ fontSize: 13, color: '#9aa7b4' }}>이름</label>
-            <input data-dbreq-name="1" value={nm} maxLength={20} onChange={(e) => setNm(e.target.value)} style={{ minHeight: 48, borderRadius: 12, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 18, padding: '0 12px' }} />
+            <input data-dbreq-name="1" value={myName} maxLength={20} onChange={(e) => setMyName(e.target.value)} style={inp} />
             <label style={{ fontSize: 13, color: '#9aa7b4' }}>하고 싶은 말 (안 적어도 됩니다)</label>
-            <textarea data-dbreq-memo="1" value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} style={{ height: 76, borderRadius: 12, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 16, padding: 10, resize: 'none' }} />
-            <button type="button" data-dbreq-send="1" onClick={send} disabled={busy} style={{ minHeight: 56, borderRadius: 12, border: 0, background: '#f0c040', color: '#1a1400', fontSize: 18, fontWeight: 900 }}>{busy ? '보내는 중…' : '사용 요청하기'}</button>
+            <textarea data-dbreq-memo="1" value={say} maxLength={200} onChange={(e) => setSay(e.target.value)} style={{ height: 76, borderRadius: 12, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 16, padding: 10, resize: 'none' }} />
+            <button type="button" data-dbreq-send="1" onClick={send} disabled={busy} style={btn}>{busy ? '보내는 중…' : '사용 요청하기'}</button>
+            </>}
           </div>
         )}
         {!markTop && <button type="button" data-dbreq-gtoggle="1" onClick={() => setGOpen(!gOpen)} style={{ marginTop: 18, background: 'transparent', border: 0, color: '#9aa7b4', fontSize: 13, textDecoration: 'underline' }}>구글 계정으로 들어가기(검수사)</button>}

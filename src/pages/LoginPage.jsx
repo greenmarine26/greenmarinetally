@@ -3,7 +3,7 @@
 //   비밀번호 게이트 3모드(setup/verify/owner)·잠금 판정 — 을 전부 흡수해 승격했다.
 //   InspectorModal.jsx는 삭제됨 (중복 두 벌 금지 — 이 파일이 유일한 로그인 진입점).
 //   앱 시작은 항상 이 화면(자동 로그인 없음). 로그인 성공 시 App이 역할별 해시로 보낸다.
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import WorkTimeline from '../components/WorkTimeline.jsx';   // 2.64: PC 로그인 하단 작업 타임라인(검수사 확정 자리)
 import { UserPlus, LogIn, ChevronLeft } from 'lucide-react';
 //  2.29-02: 로그인 화면 로고 — 검수사 «지금도 구버전 띄우셨네요».
@@ -13,7 +13,7 @@ import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.j
 import ShiftPick from '../components/ShiftPick.jsx';   // 4.79: 주간조/야간조 고르기
 import { shiftRequiredFor, resolveShift } from '../workChoice.js';
 import { shiftLabel, shiftWindowText, nowShift } from '../workShift.js';   // 4.72: 로그아웃 안 한 사람이 쥔 호기는 못 고르게
-import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff, isExecOnly } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
+import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff, isExecOnly, staffRolesReady } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
 import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   // 2.4x: 인원 0 경고 - 판정은 이 상수 한 벌(새로 안 만든다)
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
 import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
@@ -23,13 +23,14 @@ import {
   getAdminDeviceId, hashPassword, makeSalt, deviceLabel,
   getAdminNames, isTrustedDeviceFor, isOwnerName, OWNER_NAME,
   verifyPasswordFor, needsPasswordSetup, hasSessionPassFor, setSessionPassFor,
-  isLockedName, isGeneralLockName, lockEntry, lockPath, ownerCanUnlock,
+  isLockedName, isGeneralLockName, isNameOnlyOnSharedPc, lockEntry, lockPath, ownerCanUnlock,
   hasRecoveryCode, verifyRecoveryCode,   // 2.53: 복구 코드 — 소유자가 잠겼을 때의 유일한 길
   recoveryMadeAtText,                   // 2.77: 복구 코드를 언제 만든 것인지 알려 준다
 } from '../adminGuard.js';
 import { fbGetAdminGuard, fbUpdateAdminGuard, fbFetchVoyageBoxCounts, fbPoolTakeCrane } from '../firebase.js';   // 4.08-01: 선택 화면 «N대» — 본문 없이 키만 센다
 import { guardLastWhy } from '../guardApi.js';   // 5.57-b(B5): 창구가 거절한 까닭(«구글 로그인이 필요합니다» 등)을 실패 글에
 import { useBackHandler } from '../backHandler.js';
+import { isSharedPc, sharedPcName, onSharedPc } from '../sharedPc.js';   // 5.58-02: 회사 공용 PC
 
 //  ★ 4.16 — 제목 줄 판 이름 «TallyOne 4.16»(이름은 제목색 · 번호는 강조색, 글자 전체 = APP_VERSION). 로그인 화면 두 머리(PC·폰)가 같이 쓴다.
 function AppVerTitle() {
@@ -38,7 +39,7 @@ function AppVerTitle() {
   return <>{m[1]} <span className="text-act-soft">{m[2]}</span></>;
 }
 
-export default function LoginPage({ current = '', inspectors, extraStaff = {}, deletedStaff = {}, notice = '', onSelect, onCancel = null, voyages = {}, voyagesLoaded = true, pilotForecast = {}, choiceFor = '', onCancelChoice = null }) {   // 3.50 choiceFor — 이미 로그인한 사람이 «선박 변경» 으로 왔다: 이름 단계를 건너뛰고 선택 단계만   // 2.64: pilotForecast — 타임라인 도선 마커
+export default function LoginPage({ current = '', inspectors, extraStaff = {}, deletedStaff = {}, notice = '', onSelect, onCancel = null, voyages = {}, voyagesLoaded = true, pilotForecast = {}, choiceFor = '', onCancelChoice = null, onSharedRepick = null }) {   // 3.50 choiceFor — 이미 로그인한 사람이 «선박 변경» 으로 왔다: 이름 단계를 건너뛰고 선택 단계만   // 2.64: pilotForecast — 타임라인 도선 마커
   const [newName, setNewName] = useState('');
   // TallyOne 1.0: 목록에서 이름을 고르면 선택만 되고, 하단 [로그인] 버튼으로 확정한다.
   const [selected, setSelected] = useState('');
@@ -51,6 +52,8 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
   const [pw2, setPw2] = useState('');
   const [regDevice, setRegDevice] = useState(false);
   const [gateBusy, setGateBusy] = useState(false);
+  const shared = useSyncExternalStore(onSharedPc, isSharedPc);   // 5.58-02: 공용 PC — 비밀번호를 매번 묻고 신뢰 기기를 쓰지도 등록하지도 않는다
+  const pcName = useSyncExternalStore(onSharedPc, sharedPcName);
 
   useEffect(() => {
     let alive = true;
@@ -121,12 +124,30 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
     openChoice(name);
   };
 
+  //  5.58-02 — 공용 PC 에서 이름을 고름. 로그인 화면을 오래 켜 두는 컴퓨터라 비밀번호가 있는지를 고를 때 다시 읽는다(그새 정한 사람이 이름만으로 열리지 않게). 못 읽으면 열지 않는다.
+  const pickOnSharedPc = async (name) => {
+    if (gateBusy) return;
+    setGateBusy(true);
+    let g = null;
+    try { g = await fbGetAdminGuard(); } catch (e) { console.error('[guard] 조회 실패', e); } finally { setGateBusy(false); }
+    if (!g) { alert('비밀번호 정보를 읽지 못했습니다 — 네트워크를 확인하고 다시 해 주세요.'); return; }
+    setGuard(g);
+    //  창구에 비밀번호가 있으면 명단과 상관없이 묻는다. 없으면 일반 검수원만 이름으로, 그 밖은 정하게 한다 — 직책은 명단을 받아야 알므로 그 전에는 열지 않는다.
+    const hasPw = !!lockEntry(g, name)?.pwHash;
+    if (!hasPw && !staffRolesReady()) { alert('직원 명단을 아직 받지 못했습니다 — 잠시 뒤 다시 해 주세요.'); return; }
+    if (!hasPw && isNameOnlyOnSharedPc(g, name)) { commitSelect(name); return; }
+    setGateName(name);
+    setGateMode(hasPw ? 'verify' : 'setup');
+  };
+
   const handlePick = (name) => {
     // V9.45 계승: 로딩 검사를 맨 앞으로 — guard가 null인 사이에 잠금 대상을 고르면
     //   "미설정"으로 읽혀 남의 비밀번호 설정 화면이 뜨는 사고를 막는다.
     if (!guardLoaded) { alert('이름 보호 정보를 불러오는 중 — 잠시 후 다시 시도하세요.'); return; }
+    if (isSharedPc() && onSharedRepick) onSharedRepick();   // 5.58-02: 이름을 새로 고르는 순간 앞 사람은 나간다
     //  3.76: 접근 오프 — 비밀번호 창 앞에서 막는다(오프인 사람이 남의 잠금 화면을 보지 않게). 소유자는 막지 않는다.
     if (isStaffOff(name) && !isOwnerName(name)) { onSelect(name); return; }   // App 이 로그인 대신 자물쇠 화면을 띄운다
+    if (isSharedPc()) { pickOnSharedPc(name); return; }              // 5.58-02: 공용 PC 는 아래 무비번 길(세션 통과·신뢰 기기·검수사 기기)을 타지 않는다
     if (!isLockedName(guard, name)) { commitSelect(name); return; }  // 일반 검수원은 그대로
     if (hasSessionPassFor(name)) { commitSelect(name); return; }     // 이 탭에서 이미 비번 통과
     //  4.43: 검수사(소유자) 신뢰 기기에서는 다른 사람 이름이 비밀번호 없이 열린다 — 검수사 2026-10-22 «저는 비번 없이 사용자들 것으로 접속할수 있게 해주세여».
@@ -156,12 +177,13 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
       const ok = await fbUpdateAdminGuard({
         [`${base}/pwHash`]: pwHash,
         [`${base}/salt`]: salt,
-        [`${base}/devices/${devId}`]: { label: `${deviceLabel()} (1호)`, addedAt: Date.now() },
+        ...(isSharedPc() ? {} : { [`${base}/devices/${devId}`]: { label: `${deviceLabel()} (1호)`, addedAt: Date.now() } }),   // 5.58-02: 공용 PC 는 신뢰 기기로 등록하지 않는다
       });
       if (!ok) { alert('저장 실패 — 네트워크를 확인하세요.'); return; }
       setSessionPassFor(gateName);
       setGateMode(null); setPw1(''); setPw2('');
-      alert(`✅ ${gateName} 비밀번호 설정 완료 — 이 기기가 신뢰 기기 1호로 등록됐습니다.\n다른 기기에서는 비밀번호를 넣고 "기기 등록"을 체크하면 신뢰 기기(최대 ${MAX_TRUSTED_DEVICES}대)가 됩니다.\n\n잊었을 때는 ${OWNER_NAME}에게 초기화를 요청하세요.`);
+      alert(isSharedPc() ? `✅ ${gateName} 비밀번호 설정 완료 — 공용 PC 라 이 컴퓨터에서는 매번 비밀번호를 묻습니다.\n\n잊었을 때는 ${OWNER_NAME}에게 초기화를 요청하세요.`
+        : `✅ ${gateName} 비밀번호 설정 완료 — 이 기기가 신뢰 기기 1호로 등록됐습니다.\n다른 기기에서는 비밀번호를 넣고 "기기 등록"을 체크하면 신뢰 기기(최대 ${MAX_TRUSTED_DEVICES}대)가 됩니다.\n\n잊었을 때는 ${OWNER_NAME}에게 초기화를 요청하세요.`);
       await refreshGuard();
       commitSelect(gateName);
     } finally {
@@ -178,7 +200,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
       if (!pass) { alert('비밀번호가 틀립니다.'); setPw1(''); return; }
       setSessionPassFor(gateName);
       const devCount = Object.keys(lockEntry(guard, gateName)?.devices || {}).length;
-      if (regDevice && devCount < MAX_TRUSTED_DEVICES) {
+      if (regDevice && !isSharedPc() && devCount < MAX_TRUSTED_DEVICES) {
         const devId = getAdminDeviceId();
         await fbUpdateAdminGuard({ [`${lockPath(guard, gateName)}/devices/${devId}`]: { label: `${deviceLabel()} (${devCount + 1}호)`, addedAt: Date.now() } });
         await refreshGuard();
@@ -766,6 +788,13 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
             </div>
           )}
 
+        {/* 5.58-02: 이 컴퓨터가 회사 공용 PC 임을 알린다 — 개인 기기에는 없다 */}
+        {shared && (
+          <div data-shared-pc="1" className="mx-3.5 lg:mx-0 mb-3 text-sm2 font-bold text-dim-100 bg-ink-850 border border-line rounded-pill px-3 py-2 shrink-0">
+            🖥 공용 PC{pcName ? ` · ${pcName}` : ''}
+          </div>
+        )}
+
         {/* V9.13 계승: 자동 로그아웃 안내 */}
         {notice && (
           <div className="mb-3 text-xs2 text-amber-100 bg-amber-900/40 border border-amber-700/60 rounded-pill px-3 py-2 leading-relaxed">
@@ -903,7 +932,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         </button>
 
         {/* 검수원 변경으로 들어온 경우(이미 로그인됨) — 돌아가기 */}
-        {current && onCancel && (
+        {current && onCancel && !(shared && (!guard || lockEntry(guard, current)?.pwHash)) && (   /* 5.58-02: 공용 PC 에서 비밀번호가 있는 이름(못 읽었을 때 포함)은 비밀번호 없이 돌아가지 못한다 */
           <button onClick={onCancel} className="mt-3 w-full py-2 text-sm text-dim-300 hover:text-dim-100 flex items-center justify-center gap-1.5">
             <ChevronLeft className="w-4 h-4"/>{current} 그대로 돌아가기
           </button>
@@ -932,13 +961,15 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
             </div>
             {gateMode === 'setup' && (
               <div className="text-xxs text-dim-300 mb-2">
-                <b className="text-amber-300">{displayRole(gateName) || '보호 대상'}</b> 이름은 본인만 쓸 수 있습니다. 처음 한 번 비밀번호를 정하세요.
-                이 기기가 신뢰 기기 1호가 되고, 신뢰 기기(최대 {MAX_TRUSTED_DEVICES}대)에서는 다음부터 비밀번호 없이 선택됩니다.
+                <b className="text-amber-300">{displayRole(gateName) || '보호 대상'}</b> 이름은 본인만 쓸 수 있습니다. 처음 한 번 비밀번호를 정하세요.{' '}
+                {shared ? '공용 PC에서는 이름을 고를 때마다 비밀번호를 묻습니다.'
+                  : <>이 기기가 신뢰 기기 1호가 되고, 신뢰 기기(최대 {MAX_TRUSTED_DEVICES}대)에서는 다음부터 비밀번호 없이 선택됩니다.</>}
               </div>
             )}
             {gateMode === 'verify' && (
               <div className="text-xxs text-dim-300 mb-2">
-                이 기기는 <b className="text-amber-300">{gateName}</b> 님의 신뢰 기기가 아닙니다. 본인 비밀번호를 입력하세요.
+                {shared ? <>공용 PC입니다. <b className="text-amber-300">{gateName}</b> 님 본인 비밀번호를 입력하세요(매번 묻습니다).</>
+                  : <>이 기기는 <b className="text-amber-300">{gateName}</b> 님의 신뢰 기기가 아닙니다. 본인 비밀번호를 입력하세요.</>}
               </div>
             )}
             {gateMode === 'owner' && (
@@ -984,7 +1015,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
               />
             )}
             {/* V9.45 계승: 그 사람 기기 수 기준으로 신뢰 기기 등록 여부 노출 */}
-            {gateMode === 'verify' && Object.keys(lockEntry(guard, gateName)?.devices || {}).length < MAX_TRUSTED_DEVICES && (
+            {gateMode === 'verify' && !shared && Object.keys(lockEntry(guard, gateName)?.devices || {}).length < MAX_TRUSTED_DEVICES && (
               <label className="flex items-center gap-2 text-xxs text-dim-200 mb-2 select-none">
                 <input type="checkbox" checked={regDevice} onChange={e => setRegDevice(e.target.checked)}/>
                 이 기기를 신뢰 기기로 등록 ({Object.keys(lockEntry(guard, gateName)?.devices || {}).length}/{MAX_TRUSTED_DEVICES})

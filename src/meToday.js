@@ -12,6 +12,8 @@
 // ⚠ 날짜는 **KST 기준**(작업표준 §2-0). 기기 시간대가 달라도 평택 날짜로 끊는다.
 // ⚠ 저장 실패(사파리 프라이빗 등)는 조용히 넘긴다 — 편의값이라 없어도 앱은 돌아간다.
 
+import { loginStorage } from './sharedPc.js';   // 5.58-02: 공용 PC 에서는 브라우저를 닫으면 잊는다
+
 const KEY = 'tallyone_me_today';
 
 /** 평택(KST) 기준 오늘 YYYY-MM-DD. */
@@ -28,13 +30,13 @@ export function kstIsoOf(ts = Date.now()) {
 export function rememberMe(name) {
   const n = String(name || '').trim();
   if (!n) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ name: n, ymd: ymdKST() })); } catch (e) { /* 편의값 */ }
+  try { loginStorage().setItem(KEY, JSON.stringify({ name: n, ymd: ymdKST() })); } catch (e) { /* 편의값 */ }
 }
 
 /** 오늘 이 기기에서 로그인한 본인 이름. 날이 바뀌었거나 없으면 ''. */
 export function getMeToday() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const v = JSON.parse(loginStorage().getItem(KEY) || 'null');
     if (!v || !v.name) return '';
     if (v.ymd !== ymdKST()) return '';   // 날이 바뀌었다 — 오늘의 본인이 아니다
     return String(v.name);
