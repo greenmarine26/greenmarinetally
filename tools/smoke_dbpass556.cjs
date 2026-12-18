@@ -562,6 +562,27 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     ok(globalThis.__subs.length === 1, 'P1 — 출입증이 아직이면 다시 걸지 않는다(기다림)');
     un();
     ok(globalThis.__unsubs === 1, 'P1 — 풀기는 그대로 먹는다');
+    // 5.58-05 — 거절된 구독이 «허락됨» 신호만 기다리다 멈추지 않게(검수사 2026-12-18 18:36 «항차 불러오는 중»)
+    globalThis.__subs = []; globalThis.__unsubs = 0;
+    ok(JSON.stringify(om.exports.DENIED_RETRY_MS) === '[5000,10000,20000,40000,60000]', '5.58-05 — 다시 거는 간격 5·10·20·40·60초');
+    const un2 = om.exports.onValue('Q2', () => {});
+    globalThis.__subs[0].err({ code: 'PERMISSION_DENIED' });
+    ok(om.exports.deniedSubCount() === 1, '5.58-05 — 거절된 구독은 기다림 목록에 오른다');
+    ok(om.exports.retryDeniedSubs() === 1 && globalThis.__subs.length === 2 && om.exports.deniedSubCount() === 0, '5.58-05 — «데이터 새로고침»(retryDeniedSubs)은 거절된 구독을 지금 다시 건다');
+    globalThis.__subs[1].err({ code: 'PERMISSION_DENIED' });   // 다시 걸어도 또 거절 — 출입증은 이미 «ok» 라 신호가 다시 오지 않는 자리(옛 판은 여기서 영영 멈춤)
+    await wait(5300);
+    ok(globalThis.__subs.length === 2, '5.58-05 — 두 번째 거절은 10초를 기다린다(5초에는 아직)');
+    await wait(5000);
+    ok(globalThis.__subs.length === 3, `5.58-05 — 허락됨 신호가 안 와도 시간이 차면 다시 건다(${globalThis.__subs.length - 2}번)`);
+    globalThis.__subs[2].err({ code: 'PERMISSION_DENIED' });
+    un2();
+    ok(om.exports.deniedSubCount() === 0, '5.58-05 — 풀면 기다림도 거둔다');
+    await wait(10300);
+    ok(globalThis.__subs.length === 3, '5.58-05 — 푼 구독은 시간이 차도 다시 걸지 않는다');
+    const un3 = om.exports.onValue('Q3', () => {}, () => {});
+    globalThis.__subs[3].err(new Error('network'));
+    ok(om.exports.deniedSubCount() === 0, '5.58-05 — 거절이 아닌 오류는 종전대로(기다림 목록에 안 오름)');
+    un3();
     // P2
     P._resetDbPassForTest();
     P.setDbToken(idTok('OLDT', { exp: Math.floor(Date.now() / 1000) + 120 }));
@@ -651,7 +672,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(!/guardAllow|_writeAllowList|fbSetTallyAllow|tally_allow/.test(fb), '자동 묶기·허락 목록 창구 길은 없앴다(firebase.js 는 onValue 한 줄 말고 앞 판 그대로)');
   ok(/import DbReqPanel from '\.\.\/components\/DbReqPanel\.jsx'/.test(rd('src/pages/OwnerPage.jsx')) && /<ConeAllowAsk by=\{inspector\} \/>\n\s*<DbReqPanel \/>/.test(rd('src/pages/OwnerPage.jsx')), '관리앱 «출입» — 접힌 한 줄(DB 출입 요청) 추가만(화면 구조 그대로)');
   ok(/dbReqCall\('reqList'\)/.test(rd('src/components/DbReqPanel.jsx')) && /dbReqCall\('approve', \{ app: q\.app, uid: q\.uid, act: a \}\)/.test(rd('src/components/DbReqPanel.jsx')) && /기록 이름/.test(rd('src/components/DbReqPanel.jsx')), '승인 화면 — 창구로 목록·승인 · 기록 이름을 나란히');
-  ok(/import \{ onValue \} from '\.\/dbOnValue\.js'/.test(rd('src/firebase.js')) && /import \{ onValue \} from '\.\/dbOnValue\.js'/.test(rd('src/shipPolicies.js')) && /import \{ onValue \} from '\.\.\/dbOnValue\.js'/.test(rd('src/components/WorkReportModal.jsx')) && allSrc('src').filter((p) => /import \{[^}]*\bonValue\b[^}]*\} from 'firebase\/database'/.test(rd(p))).join() === path.join('src', 'dbOnValue.js'), 'P1 — 실시간 구독은 전부 dbOnValue 한 벌(거절되면 출입증 뒤 다시)');
+  ok(/import \{ onValue(, retryDeniedSubs)? \} from '\.\/dbOnValue\.js'/.test(rd('src/firebase.js')) && /import \{ onValue \} from '\.\/dbOnValue\.js'/.test(rd('src/shipPolicies.js')) && /import \{ onValue \} from '\.\.\/dbOnValue\.js'/.test(rd('src/components/WorkReportModal.jsx')) && allSrc('src').filter((p) => /import \{[^}]*\bonValue\b[^}]*\} from 'firebase\/database'/.test(rd(p))).join() === path.join('src', 'dbOnValue.js'), 'P1 — 실시간 구독은 전부 dbOnValue 한 벌(거절되면 출입증 뒤 다시)');
   {
     const ur = esb.buildSync({ entryPoints: [path.join(root, 'src/useReq.js')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
     const um = { exports: {} }; new Function('module', 'exports', 'require', ur.outputFiles[0].text)(um, um.exports, require);
@@ -683,7 +704,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
   ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.12)'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.5[78](-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
-  ok(/^export const APP_NOTE = '\[관리\] /m.test(rd('src/utils.js')), 'APP_NOTE «[관리]» — 소유자만 배너');
+  ok(/^export const APP_NOTE = '(\[관리\] |5\.58-05 )/m.test(rd('src/utils.js')), 'APP_NOTE — 출입증 판은 «[관리]»(소유자만 배너) · 5.58-05 멈춤 수리는 모두에게(검수원도 겪는다)');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

@@ -5,7 +5,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getDatabase, ref, push, set, update, remove, get, off, goOffline, goOnline
 } from 'firebase/database';
-import { onValue } from './dbOnValue.js';   // 5.56 P1 — 거절된 구독은 출입증을 받은 뒤 다시 건다(1단계는 종전과 같음)
+import { onValue, retryDeniedSubs } from './dbOnValue.js';   // 5.56 P1 — 거절된 구독은 출입증을 받은 뒤 다시 건다(1단계는 종전과 같음)
 import * as _fbdbNS from 'firebase/database';   // 5.26: runTransaction 은 이름으로 안 끌어온다 — 연막검사 가짜 SDK 들에 없는 이름이라 번들이 깨지지 않게(없으면 아래에서 막고 알린다)
 const runTransaction = (...a) => { const f = _fbdbNS.runTransaction; if (typeof f !== 'function') throw new Error('runTransaction 없음(시험용 SDK)'); return f(...a); };
 import { gateBayDictWrite } from './bayDictGuard.js';   // V9.05: 베이사전 쓰기 중앙 게이트
@@ -4294,7 +4294,9 @@ export async function fbReconnect() {
     try { goOnline(db); } catch { /* 무시 */ }
     online = await fbIsOnline(5000);
   }
-  return { at: Date.now(), online };
+  //  5.58-05 — 잠긴 규칙에서 거절로 끊긴 구독(항차 목록 등)은 연결만 다시 이어서는 돌아오지 않는다 — 지금 다시 건다
+  const resub = retryDeniedSubs();
+  return { at: Date.now(), online, resub };
 }
 
 // 2.09: 항로표(lane_info) — 수집기가 PCTC 「코드조회 › 서비스 Lane」 표를 하루 1회 올린다.
@@ -4726,7 +4728,7 @@ export function fbSubscribeShipBayDict(callback) {
   const handler = onValue(r, snap => {
     callback(snap.exists() ? snap.val() : {});
   });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 
 /**
@@ -4907,7 +4909,7 @@ export function fbSubscribeMatrixEditors(callback) {
     const list = Array.isArray(val) ? val : Object.values(val || {});
     callback(list.map(n => String(n).trim()).filter(Boolean));
   });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 
 /**
@@ -4983,7 +4985,7 @@ export function fbSubscribeDevAccess(callback) {
     console.error('[fbSubscribeDevAccess] 구독 실패', e);
     callback({});
   });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 
 /**
@@ -5028,7 +5030,7 @@ export function fbSubscribeExecView(callback) {
     console.error('[fbSubscribeExecView] 구독 실패', e);
     callback({}, true);   // 5.58-02: 둘째 값 = 못 받음(빈 명단을 «받음»으로 치지 않게)
   });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 
 /** 임원진 자격 부여/회수. **관리자만** 가능(서버의 admin_guard 를 다시 읽어 확인). */
@@ -5066,7 +5068,7 @@ export function fbSubscribeStaffOff(callback) {
     //   처음부터 못 받았으면 App 의 기본값(빈 명단 = 아무도 안 막음)이 그대로라 기존 사용을 깨지 않는다.
     console.error('[fbSubscribeStaffOff] 구독 실패 — 마지막으로 받은 명단을 유지한다', e);
   });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 /**
  * 접근 온오프. on=true → 접근 허용(노드 삭제) / on=false → 접근 차단.
@@ -5163,7 +5165,7 @@ export function fbFoodListen(cb) {
     const v = snap.val() || {};
     cb(Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_'))));
   }, () => cb({}));
-  return () => off(r, 'value', h);
+  return h;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(off 로는 풀리지 않았다)
 }
 
 export async function fbAddFoodSpot(spot, inspector) {
@@ -5324,7 +5326,7 @@ export async function fbGetSomiDone() {
 export function fbSubscribeMirLexicon(callback) {
   const r = ref(db, 'mir_lexicon');
   const handler = onValue(r, (snap) => { callback(snap.exists() ? (snap.val() || {}) : {}); });
-  return () => off(r, 'value', handler);
+  return handler;   // 5.58-05 — onValue 가 돌려준 «풀기» 그대로(종전 off(r,'value',handler) 는 handler 가 콜백이 아니라 풀리지 않았고, 거절된 구독은 화면을 떠난 뒤에도 다시 걸렸다)
 }
 export async function fbWriteMirLexicon(key, entry) {
   const k = String(key || '').replace(/[.#$/[\]]/g, '_').trim();
