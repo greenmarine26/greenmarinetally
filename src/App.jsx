@@ -80,7 +80,7 @@ export default function App() {
   const [useReqTree, setUseReqTree] = useState({});      // 5.42: 사용 요청 목록 — 소유자일 때만 구독한다(헤더 👑 숫자)
   const [useReqErr, setUseReqErr] = useState('');        // 5.43: 그 구독이 실패하면 헤더 👑 에 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦)
   const [dbPassSt, setDbPassSt] = useState(() => dbPassState().state);   // 5.56 DB 출입증 상태(2단계 잠금 판에서 막힌 기기를 자물쇠 화면으로)
-  useEffect(() => onDbPass((st) => setDbPassSt(st.state)), []);
+  useEffect(() => onDbPass((st) => setDbPassSt((p) => (p === 'blocked' && (st.state === 'login' || st.state === 'asking') ? p : st.state))), []);
   const sharedPc = useSyncExternalStore(onSharedPc, isSharedPc);   // 5.58-02: 회사 공용 PC 로 승인된 컴퓨터인가
   const [reqConeAllow, setReqConeAllow] = useState(null); // 5.43: 콘앱 요청이 대기 중일 때만 허가 목록을 한 번 읽어 이미 열린 기기의 요청을 숫자에서 뺀다(결함 ①)
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다

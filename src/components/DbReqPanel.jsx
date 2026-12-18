@@ -3,6 +3,7 @@
 //   접힌 한 줄로 시작한다(«출입» 화면 구조는 그대로 · 펼칠 때만 창구에 묻는다). 실패는 그 자리에 글로 보인다.
 import React, { useState, useEffect } from 'react';
 import { dbReqCall } from '../guardApi.js';
+import { isAutoReq, beforeOf } from '../dbReqAuto.js';   // 5.58-04 막힌 폰이 저절로 알린 줄인가(폰 화면과 한 벌)
 import { sharedReqOf } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청인가(이 기기 판정과 한 벌)
 
 const APP_LABEL = { tally: '검수앱', cone: '콘앱' };
@@ -42,7 +43,7 @@ export default function DbReqPanel() {
   const waitN = (rows || []).filter((q) => q.st === 'wait').length;
   //  5.58-02 — 승인된 공용 PC 는 따로 묶고, 주인으로 묶인 기기(검수사 본인)의 처리 끝난 줄은 뺀다(내 것을 내가 승인·거두는 일이 없게 · 주인은 들어온 때가 기록되지 않아 «아직 안 들어옴»이 틀린 말이 된다). 대기 중인 것은 누구 것이든 보인다.
   const pcs = (rows || []).filter((q) => sharedReqOf(q) && q.st === 'ok' && q.passed);
-  const list = (rows || []).filter((q) => !pcs.includes(q) && (q.st === 'wait' || !q.owner));
+  const list = (rows || []).filter((q) => !pcs.includes(q) && (q.st === 'wait' || !q.owner)).sort((a, b) => Number(b.st === 'wait') - Number(a.st === 'wait'));   // 5.58-04 기다리는 줄을 맨 위로(나머지 차례는 창구가 준 대로)
   return (
     <div data-dbreq="1" style={{ background: '#161d25', color: '#e8edf2', borderRadius: 12, padding: '6px 10px', flex: 'none' }}>
       <button type="button" data-dbreq-toggle="1" onClick={() => { const o = !open; setOpen(o); if (o) load(); }}
@@ -64,13 +65,15 @@ export default function DbReqPanel() {
               {!pc && <div style={{ fontSize: 12, color: q.same ? '#3ddc84' : '#f0c040' }}>
                 기록 이름 {q.logNames && q.logNames.length ? q.logNames.join(' · ') : '없음'}{q.same ? ' ✓ 같음' : ''}{q.dev ? ` · 기기 ${q.dev}` : ''}
               </div>}
-              {q.prevApproved && q.prevApproved.length ? <div data-dbreq-prev={q.uid} style={{ fontSize: 12, color: '#3ddc84' }}>🔁 전에 승인된 기기({q.prevApproved.join(' · ')}) — 같은 {pc ? '컴퓨터' : '폰'}인데 출입 번호가 바뀌었습니다</div> : null}
+              {q.prevApproved && q.prevApproved.length && !(q.st === 'wait' && isAutoReq(q) && (beforeOf(q, rows) || {}).st !== 'ok') ? <div data-dbreq-prev={q.uid} style={{ fontSize: 12, color: '#3ddc84' }}>🔁 전에 승인된 기기({q.prevApproved.join(' · ')}) — 같은 {pc ? '컴퓨터' : '폰'}인데 출입 번호가 바뀌었습니다</div> : null}
               {q.st === 'ok' && q.passed ? <div data-dbreq-seen={q.seenAt ? 'in' : 'wait'} style={{ fontSize: 13, fontWeight: 800, color: q.seenAt ? '#3ddc84' : '#f0c040' }}>
                 {q.seenAt ? `✅ 승인 뒤 들어옴 ${fmt(q.seenAt).slice(6)}` : `⏳ 승인됨 — 아직 안 들어옴${watchUntil ? ' (30초마다 다시 봅니다)' : ''} · 그 폰 화면이 켜져 있으면 15초 안에 열립니다`}
               </div> : null}
-              {q.memo && !pc ? <div style={{ fontSize: 12, color: '#c3ccd6' }}>💬 {q.memo}</div> : null}
+              {q.st === 'wait' && isAutoReq(q) ? <div data-dbreq-auto={q.uid} style={{ fontSize: 13, fontWeight: 800, color: '#f0c040' }}>⚡ 쓰던 폰이 막혀 앱이 저절로 알렸습니다(요청서 아님) — 본인에게 확인하고 여십시오</div> : null}
+              {q.st === 'wait' && isAutoReq(q) ? (() => { const b = beforeOf(q, rows); return b && b.st === 'ok' ? null : <div data-dbreq-before={q.uid} style={{ fontSize: 13, fontWeight: 800, color: '#ff9a9a' }}>{b ? `⚠ 이 폰의 앞 번호는 검수사님이 ${b.st === 'no' ? '거부' : '거두'}${b.st === 'no' ? '하신' : '신'} 것입니다(${fmt(b.at)} 요청)` : '⚠ 이 폰을 전에 승인한 기록이 없습니다'}</div>; })() : null}
+              {q.memo && !pc && !isAutoReq(q) ? <div style={{ fontSize: 12, color: '#c3ccd6' }}>💬 {q.memo}</div> : null}
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                {q.st === 'wait' && <button type="button" data-dbreq-ok={q.uid} disabled={!!busy} onClick={() => act(q, 'ok')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: 0, background: '#3ddc84', color: '#0d1318', fontWeight: 900 }}>{pc ? '공용 PC로 승인' : '승인'}</button>}
+                {q.st === 'wait' && <button type="button" data-dbreq-ok={q.uid} disabled={!!busy} onClick={() => act(q, 'ok')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: 0, background: '#3ddc84', color: '#0d1318', fontWeight: 900 }}>{pc ? '공용 PC로 승인' : isAutoReq(q) ? '긴급 승인' : '승인'}</button>}
                 {q.st === 'wait' && <button type="button" data-dbreq-no={q.uid} disabled={!!busy} onClick={() => act(q, 'no')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: '1px solid #ff6b6b', background: 'transparent', color: '#ff9a9a', fontWeight: 900 }}>거부</button>}
                 {q.passed && <button type="button" data-dbreq-revoke={q.uid} disabled={!!busy} onClick={() => act(q, 'revoke')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: '1px solid #47607a', background: 'transparent', color: '#c3ccd6' }}>거두기</button>}
               </div>

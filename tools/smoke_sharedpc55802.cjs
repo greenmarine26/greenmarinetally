@@ -155,6 +155,44 @@ async function bundle(root, out) {
     ok(!(await pg.evaluate(() => window.T.S.isSharedPc())), '공용 신청이 거부된 뒤 개인으로 승인되면 개인 기기다'); await R.ctx.close();
   }
 
+  console.log('[1-1] 5.58-04 쓰던 폰이 막히면 앱이 저절로 알린다');
+  {
+    const ME = (nm) => JSON.stringify({ name: nm, ymd: '2026-12-16' });   // 이틀 전 로그인한 흔적
+    const blocked = async (S, uid, set) => { const P = await device(S, { uid }); await P.ctx.addInitScript((v) => { for (const [k, x] of Object.entries(v)) if (localStorage.getItem(k) === null) localStorage.setItem(k, x); }, set); const pg = await P.open(); await sleep(400); return { P, pg }; };
+    const S = server(); let { P, pg } = await blocked(S, 'NEWUID', { tallyone_me_today: ME('이형출'), tallyAccessDev: 'uika75vosqcp' });
+    let q = P.req();
+    ok(q && q.st === 'wait' && q.name === '이형출' && q.dev === 'uika75vosqcp' && /^\[자동\]/.test(q.memo), '로그인한 적 있는 폰이 새 번호로 막힘 — 누른 것 없이 이름·기기 번호로 알린다', q);
+    ok(/이형출 님이 쓰시던 폰/.test(await pg.innerText('[data-dbreq-sent]')) && !(await pg.isVisible('[data-dbreq-send]')) && await pg.isVisible('[data-dbreq-edit]'), '  폰 화면 — 저절로 알렸다는 글 · 요청서 칸 없음'); await shot(pg, 'shot_1a_저절로.png');
+    ok(!S.at('db_allow/NEWUID'), '  저절로 열리지는 않는다(출입증 없음)');
+    const at0 = q.at; await pg.close(); pg = await P.open(); await sleep(400); ok(P.req().at === at0, '  다시 열어도 또 보내지 않는다');
+    await pg.click('[data-dbreq-edit]'); ok(await pg.inputValue('[data-dbreq-name]') === '이형출', '  [이름이 다르면 직접 쓰기] — 요청서 칸(이름이 채워져 있다)');
+    await pg.fill('[data-dbreq-name]', '장문영'); await pg.click('[data-dbreq-send]'); await sleep(300); ok(P.req().name === '장문영' && !/자동/.test(P.req().memo) && !(await pg.isVisible('[data-dbreq-send]')), '  직접 쓴 이름으로 바뀐다', P.req());
+    await approve(S, 'NEWUID'); await pg.evaluate(() => window.T.D.dbPassReAdmitNow()); await sleep(400); ok(!(await pg.isVisible('[data-dbreq-screen]')), '  검수사가 승인하면 열린다');
+    await approve(S, 'NEWUID', 'revoke'); await pg.close(); pg = await P.open(); await sleep(400); await pg.evaluate(() => window.T.D.dbPassReAdmitNow()); await sleep(500); ok(P.req().st === 'revoked' && await pg.isVisible('[data-dbreq-revoked]') && await pg.isVisible('[data-dbreq-send]'), '  검수사가 거둔 폰은 저절로 다시 알리지 않는다(요청서로만)'); await P.ctx.close();
+    for (const [what, set, prep] of [['로그인한 적 없는 폰', {}], ['공용 PC 였던 컴퓨터', { tallyone_me_today: ME('이형출'), gmSharedPc: JSON.stringify({ on: 1, name: 'PC1', uid: 'x' }) }], ['검수사 이름', { tallyone_me_today: ME(OWNER) }], ['클로드 이름', { tallyone_me_today: ME('클로드') }], ['깨진 로그인 흔적', { tallyone_me_today: '{깨짐' }], ['요청 칸을 못 읽음', { tallyone_me_today: ME('이형출') }, (x) => { x.down.req = true; }]]) {
+      const S2 = server(); if (prep) prep(S2); const r = await blocked(S2, 'U2', set);
+      ok(!r.P.req() && await r.pg.isVisible('[data-dbreq-send]') && !r.P.errs.length, `${what} — 저절로 보내지 않고 종전 요청서 화면`, [r.P.req(), r.P.errs]); await r.P.ctx.close();
+    }
+    {   // 검수사 기기 표식 — 마지막 로그인 이름이 남의 것이어도 보내지 않는다
+      const r = await blocked(server(), 'U4', { tallyone_me_today: ME('이형출'), tallyAccessSkip: '1' }); ok(!r.P.req(), '검수사 기기(접속 집계에서 빼는 기기) — 보내지 않는다'); await r.P.ctx.close();
+    }
+    {   // 15초마다 다시 묻는 사이 — 쓰던 글과 칸이 그대로
+      const S5 = server(); let r = await blocked(S5, 'U5', { tallyone_me_today: ME('이형출') }); await r.pg.click('[data-dbreq-edit]'); await r.pg.fill('[data-dbreq-name]', '장문영'); await r.pg.fill('[data-dbreq-memo]', '쓰는 중');
+      const S6 = server(); const z = await blocked(S6, 'U6', {}); await z.pg.fill('[data-dbreq-name]', '새사람'); const n6 = S6.admits;
+      const S7 = server(); S7.down.req = true; const y = await blocked(S7, 'U7', { tallyone_me_today: ME('이형출') }); await y.pg.check('[data-dbreq-shared]'); await y.pg.fill('[data-dbreq-pcname]', 'PC5'); S7.down.req = false;
+      await sleep(17000);
+      ok(await r.pg.isVisible('[data-dbreq-send]') && await r.pg.inputValue('[data-dbreq-name]') === '장문영' && await r.pg.inputValue('[data-dbreq-memo]') === '쓰는 중', '15초 뒤 다시 물어도 [직접 쓰기] 칸과 쓴 글이 남는다');
+      ok(S6.admits > n6 && await z.pg.inputValue('[data-dbreq-name]') === '새사람', '  처음 온 폰이 쓰던 글도 남는다(앞 판까지 15초마다 지워졌음)');
+      ok(!y.P.req() && await y.pg.isChecked('[data-dbreq-shared]') && await y.pg.inputValue('[data-dbreq-pcname]') === 'PC5', '  처음에 칸을 못 읽어 공용 PC 로 쓰는 중이면, 나중에 읽혀도 저절로 보내지 않는다', y.P.req());
+      await r.pg.click('[data-dbreq-send]'); await sleep(300); await approve(S5, 'U5'); await sleep(16000); ok(!(await r.pg.isVisible('[data-dbreq-screen]')), '  승인하면 켜 둔 화면이 15초 안에 저절로 열린다');
+      for (const x of [r, z, y]) await x.P.ctx.close();
+    }
+    {   // 거부된 폰
+      const S3 = server(); S3.tree.db_req.tally.U3 = { app: 'tally', at: 5, st: 'no', name: '이형출', memo: '' }; const r = await blocked(S3, 'U3', { tallyone_me_today: ME('이형출') });
+      ok(r.P.req().at === 5 && await r.pg.isVisible('[data-dbreq-no]'), '거부된 폰 — 저절로 다시 알리지 않는다'); await r.P.ctx.close();
+    }
+  }
+
   console.log('[2] 관리앱 «DB 출입 요청»');
   {
     const S = server(), t = Date.now(), J = S.tree.db_req, R = (app, uid, o) => { J[app] = J[app] || {}; J[app][uid] = { app, at: t - 60e3, st: 'wait', memo: '', dev: 'dev' + uid.toLowerCase().padEnd(8, '0'), ...o }; };
@@ -185,6 +223,20 @@ async function bundle(root, out) {
     ok(!/🖥/.test(await row('CONE1')) && await pg.innerText('[data-dbreq-ok="CONE1"]') === '승인', '콘앱 신청은 같은 글이 있어도 공용 PC 로 보지 않는다');
     ok(/출입 요청 4건/.test(await pg.innerText('[data-dbreq-toggle]')), '대기 건수(공용 신청 포함)', await pg.innerText('[data-dbreq-toggle]'));
     if (SHOTS) { const keep = JSON.parse(JSON.stringify(S.tree)); for (const u of ['PCFAKE', 'PCOWN', 'PCOFF', 'MINE3', 'HAND']) { delete J.tally[u]; } delete J.cone; const g = await P.open('?panel'); await g.click('[data-dbreq-toggle]'); await g.waitForSelector('[data-dbreq-row]'); await g.setViewportSize({ width: 420, height: 420 }); await shot(g, 'shot_2_관리앱목록.png'); await g.close(); S.tree.db_req = keep.db_req; }
+    {   // 이 폰의 앞일 — 승인 · 거둠 · 거부 · 없음
+      const put = (u, o) => S.put('db_req/tally/' + u, { app: 'tally', st: 'wait', name: '앞일', memo: '[자동] x', at: t - 30e3, ...o });
+      for (const [u, st] of [['BOK', 'ok'], ['BREV', 'revoked'], ['BNO', 'no']]) { put(u + '0', { st, memo: '', dev: 'phone' + u.toLowerCase(), at: t - 90e6 }); put(u, { dev: 'phone' + u.toLowerCase() }); } put('BNEW', { dev: 'phonebnew' });
+      await pg.click('[data-dbreq-toggle]'); await pg.click('[data-dbreq-toggle]'); await sleep(400); const [a, b, c, d] = [await row('BOK'), await row('BREV'), await row('BNO'), await row('BNEW')];
+      ok(/전에 승인된 기기/.test(a) && !/⚠/.test(a), '앞 번호를 승인해 둔 폰 — 🔁 전에 승인된 기기', a); ok(/⚠ 이 폰의 앞 번호는 검수사님이 거두신/.test(b) && !/전에 승인된/.test(b), '앞 번호를 거두신 폰 — ⚠ 로 알린다', b);
+      ok(/⚠ 이 폰의 앞 번호는 검수사님이 거부하신/.test(c), '앞 번호를 거부하신 폰 — ⚠', c); ok(/승인한 기록이 없습니다/.test(d), '처음 보는 폰 — ⚠ 전에 승인한 기록 없음', d);
+      for (const u of ['BOK', 'BOK0', 'BREV', 'BREV0', 'BNO', 'BNO0', 'BNEW']) S.put('db_req/tally/' + u, null);
+    }
+    {   // 5.58-04 저절로 알린 줄
+      S.put('db_req/tally/AUTO1', { app: 'tally', st: 'wait', name: '이형출', memo: '[자동] 쓰던 기기가 막혀 앱이 보냄', dev: 'uika75vosqcp', at: t - 90e3 }); await pg.click('[data-dbreq-toggle]'); await pg.click('[data-dbreq-toggle]'); await sleep(400);
+      ok(await pg.innerText('[data-dbreq-ok="AUTO1"]') === '긴급 승인' && await pg.isVisible('[data-dbreq-auto="AUTO1"]') && !/💬/.test(await row('AUTO1')), '저절로 알린 줄 — ⚡ 안내와 [긴급 승인]', await row('AUTO1'));
+      const order = await pg.evaluate(() => [...document.querySelectorAll('[data-dbreq-row]')].map((e) => !!e.querySelector('[data-dbreq-ok]'))); ok(order.indexOf(false) < 0 || !order.slice(order.indexOf(false)).includes(true), '기다리는 줄이 모두 처리 끝난 줄보다 위', order); await shot(pg, 'shot_2a_긴급승인.png');
+      await pg.click('[data-dbreq-ok="AUTO1"]'); await sleep(400); ok(S.at('db_req/tally/AUTO1').st === 'ok' && S.at('db_allow/AUTO1/apps/tally') && !(await pg.isVisible('[data-dbreq-auto="AUTO1"]')), '  누르면 출입증이 나온다(실제 창구)');
+    }
     await pg.click('[data-dbreq-ok="PCWAIT"]'); await sleep(400); ok(S.at('db_req/tally/PCWAIT').st === 'ok' && S.at('db_allow/PCWAIT/apps/tally') && /공용 PC 4대/.test(await pg.innerText('[data-dbreq-pcs]')), '[공용 PC로 승인] — 실제 창구가 받고 묶음으로 옮겨 간다');
     await pg.click('[data-dbreq-pcrow="PC1"] button'); await sleep(400); ok(!S.at('db_allow/PC1') && S.at('db_req/tally/PC1').st === 'revoked', '[거두기] — 출입증이 사라지고 다시 신청할 수 있다');
     await pg.click('[data-dbreq-pcrow="PCOWN"] button'); await sleep(400); ok(!S.at('db_allow/PCOWN') && !(await pg.$('[data-dbreq-err]')), '검수사 구글 계정으로 들어간 채인 공용 PC 도 [거두기]가 된다'); await P.ctx.close();

@@ -56,6 +56,8 @@ export function logDeniedAttempt(name) {
 
 // ── 소유자·클로드가 로그인한 기기는 «내 기기» — 이 브라우저는 앞으로 콘앱 실행을 기록하지 않고(같은 주소의 저장소를 콘앱도 읽는다),
 //    한 번 skip 줄을 남겨 이미 쌓인 이 기기 기록도 요약에서 뺀다. 로그인 지점(handleSelectInspector)이 이름을 넘긴다 ──
+/** 검수사·클로드 기기로 적힌 기기인가(5.58-04 막힌 폰 저절로 알리기에서 뺀다) */
+export function isSkipDevice() { try { return localStorage.getItem(SKIP_KEY) === '1'; } catch (e) { return false; } }
 export function markSkipDevice(name) {
   if (!ACCESS_SKIP_NAMES.includes(String(name || '').trim())) return;
   try {
