@@ -1487,7 +1487,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (modeFinished) return false;   // 1.8-18
     if (mode !== 'loading' || deckPromptDone || selectedGroup == null) return false;
     const groupRemain = remaining.filter(c => groupCenterOf(c.bay) === selectedGroup);
-    if (groupRemain.length === 0) return false;
+    //  ★ 5.59-01 (검수사 2026-12-20 «기본적으로 홀드 선적이 끝나면 해치 커버를 닫을까요 아니면 다른 베이로 옮길까요? 하고 나와야 합니다»)
+    //    — 종전엔 이 묶음에 남은 컨이 0이면(데크에 실을 화물이 없는 베이) 여기서 끝나 물음이 안 떴다. 데크 화물이 있든 없든 홀드 선적 끝 = 물음.
     const holdRemain = groupRemain.filter(c => parseInt(c.tier, 10) < 80).length;
     const deckDone = allContainers.filter(c => c._mode === mode && c._ptk && c._comp &&
       groupCenterOf(c.bay) === selectedGroup && parseInt(c.tier, 10) >= 80).length;
@@ -1515,7 +1516,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     // 1.76-05: `&& card` 를 뗐다 — 데크를 다 내리는 **그 순간** 큐가 비어 card 가 null 이 되고
     //   음성 안내도 같이 사라졌다. 홀드가 남아 있으면 커버 안내는 나와야 한다.
     if (deckDonePromptD) return 'deckD';
-    if (holdDonePrompt && card) return 'holdL';
+    if (holdDonePrompt) return 'holdL';   // 5.59-01: 데크에 실을 컨이 없어 카드가 비어도 묻는다
     if (!hatchAuto && !ownPause && mode === 'discharge' && holdWorkedD && !hatchCloseDone && !isHatchDoneSaved(selectedGroup, 'close') && !card) return 'holdCloseD';   // 3.49: 따라가기면 자동 판정
     return null;
   }, [deckDonePromptD, holdDonePrompt, holdWorkedD, hatchCloseDone, selectedGroup, mode, card, hatchAuto, ownPause, voyage]);   // 4.86-02: isHatchDoneSaved 가 voyage(보고·hatchDone)를 읽는다 — 빠져 있어 다른 기기의 닫음 보고 뒤에도 «닫을까요» 음성이 남았다
@@ -3169,6 +3170,16 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                   className="flex-1 py-3 rounded-pill bg-sky-700 hover:bg-sky-600 text-white font-bold text-sm">🔒 해치커버 클로즈</button>
                 <button onClick={() => setSelectedGroup(null)}
                   className="flex-1 py-3 rounded-pill bg-ink-800 hover:bg-ink-750 border border-line-strong text-dim-100 font-bold text-sm">다른 베이 홀드 이동</button>
+              </div>
+            </div>
+          ) : mode === 'loading' && holdDonePrompt ? (   // 5.59-01: 데크 화물 없는 베이의 홀드 선적 끝 — 카드가 비어도 닫기·이동을 묻는다(따라가기·중단·이미 닫음은 holdDonePrompt 가 거른다)
+            <div className="mt-3 space-y-2" data-hold-close-l="1">
+              <div className="text-xxs text-dim-300">홀드 선적이 끝났습니다. 해치커버를 닫을까요, 다른 베이로 옮길까요?</div>
+              <div className="flex gap-2 justify-center">
+                <button disabled={hatchBusy} onClick={async () => { if ((await sendHatchReport('close')) === false) return; setDeckPromptDone(true); markHatchDone(selectedGroup, 'close'); }}
+                  className="flex-1 py-3 rounded-pill bg-sky-700 hover:bg-sky-600 text-white font-bold text-sm">🔒 해치커버 클로즈</button>
+                <button onClick={() => { setSelectedGroup(null); setDeckPromptDone(false); }}
+                  className="flex-1 py-3 rounded-pill bg-ink-800 hover:bg-ink-750 border border-line-strong text-dim-100 font-bold text-sm">다른 베이로 이동</button>
               </div>
             </div>
           ) : (

@@ -906,7 +906,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-01</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1381,8 +1381,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.59';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.12';   // ★ 3.12 (TallyOne 5.58) 막힌 화면이 처음 10분은 15초마다 승인을 다시 본다(승인하면 바로 열리게 — 검수사 2026-12-16 15:54).
+window.__APPV='TallyOne 5.59-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.12-01';   // ★ 3.12-01 (TallyOne 5.59-01) 사용 기록(접속·선박)을 DB 출입증을 받은 뒤 보낸다 — 잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것(검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
+// (앞 판) window.__CONEV='ConeOne 3.12';   // ★ 3.12 (TallyOne 5.58) 막힌 화면이 처음 10분은 15초마다 승인을 다시 본다(승인하면 바로 열리게 — 검수사 2026-12-16 15:54).
 // (앞 판) window.__CONEV='ConeOne 3.11-02';   // ★ 3.11-02 (TallyOne 5.57-03) 주인 기기 콘앱 401 — 주인 기기도 출입증 판정을 따르고(막힌 화면을 건너뛰지 않음), 출입증은 같은 폰 검수앱의 구글 로그인 열쇠를 이어 받는다. 검수사 2026-12-16 09:06 폰 화면.
 // (앞 판) window.__CONEV='ConeOne 3.11-01';   // ★ 3.11-01 (TallyOne 5.56-01) DB 출입증 잠근 판 — 기능 변경 없이 스위치만(db-pass.js 의 DbPass.enforce=true). 막힌 폰은 창구 답으로 막힌 화면·사용 요청서
 // (앞 판) window.__CONEV='ConeOne 3.11';   // ★ 3.11 (TallyOne 5.56) DB 출입증 1단계 — 익명 로그인 → 대리 창구가 «소유자가 승인한 uid» 인지 본다 · 이 페이지의 DB 요청에 토큰(db-pass.js 한 벌). 1단계는 문지기 판정이 종전(cone_allow) 그대로 — 창구 답으로 막지 않는다. 막힌 화면 맨 위 안내(검수사 11:33 글). 검수사 2026-12-15 08:26·08:28.
@@ -1434,10 +1435,14 @@ const FB_BASE='https://greenmarinetally-default-rtdb.asia-southeast1.firebasedat
     if(localStorage.getItem('coneAccessDay')===day) return;
     var dev=localStorage.getItem('tallyAccessDev');
     if(!dev){ dev=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); localStorage.setItem('tallyAccessDev',dev); }
+    //  3.12-01: DB 출입증(3.11-01 잠금)을 받은 뒤에 적는다 — 종전엔 화면이 뜨자마자 토큰 없이 보내 잠긴 규칙에 막혀(401) 그날 사용 기록이 비었다(검수사 2026-12-21 «콘앱에서 … 당일치는 보이지 않습니다»).
+    var at0=Date.now();
+    (window.__dbPassP||Promise.resolve(null)).then(function(){
     var ac=new AbortController(), tm=setTimeout(function(){ ac.abort(); },8000);
-    fetch(FB_BASE+'/access_log/'+day+'.json',{method:'POST',signal:ac.signal,body:JSON.stringify({t:'cone',d:dev,at:Date.now(),v:window.__CONEV||''})})
+    fetch(FB_BASE+'/access_log/'+day+'.json',{method:'POST',signal:ac.signal,body:JSON.stringify({t:'cone',d:dev,at:at0,v:window.__CONEV||''})})
       .then(function(r){ clearTimeout(tm); if(r.ok) localStorage.setItem('coneAccessDay',day); else console.warn('[콘앱 접속기록] 기록 실패(무해) HTTP '+r.status); })
       .catch(function(e){ clearTimeout(tm); console.warn('[콘앱 접속기록] 기록 실패(무해)',e); });
+    });
   }catch(e){ console.warn('[콘앱 접속기록] 기록 실패(무해)',e); }
 })();
 
@@ -1456,10 +1461,12 @@ function coneLogVoyage(v){
     if(st.keys.indexOf(v.key)>=0) return;
     var dev=localStorage.getItem('tallyAccessDev');
     if(!dev){ dev=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); localStorage.setItem('tallyAccessDev',dev); }
+    (window.__dbPassP||Promise.resolve(null)).then(function(){   // 3.12-01: 출입증을 받은 뒤에(잠긴 규칙에 토큰 없이 막히지 않게)
     var ac=new AbortController(), tm=setTimeout(function(){ ac.abort(); },8000);
     fetch(FB_BASE+'/access_log/'+day+'.json',{method:'POST',signal:ac.signal,body:JSON.stringify({t:'coneVoy',d:dev,k:String(v.key),vsl:String(v.vsl||''),pier:String(v.pier||''),at:Date.now(),v:window.__CONEV||''})})
       .then(function(r){ clearTimeout(tm); if(r.ok){ st.keys.push(v.key); localStorage.setItem('coneVoyDay',JSON.stringify(st)); } else console.warn('[콘앱 선박 기록] 기록 실패(무해) HTTP '+r.status); })
       .catch(function(e){ clearTimeout(tm); console.warn('[콘앱 선박 기록] 기록 실패(무해)',e); });
+    });
   }catch(e){ console.warn('[콘앱 선박 기록] 기록 실패(무해)',e); }
 }
 
