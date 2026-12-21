@@ -103,6 +103,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   ok(tb.hours.join() === tallyHours.join(), '몇 시에 쓰나 — 24칸이 따로 센 값과 같다', tb.hours.join());
   ok(tb.ships.length === Object.keys(tallyShip).length && tb.ships.every((s) => s.n === tallyShip[s.vsl].size && s.names.join() === [...tallyShip[s.vsl]].sort((a, b) => a.localeCompare(b, 'ko')).join()), '선박별 인원(검수앱) — 그 배를 연 사람 수와 이름', tb.ships);
   const cg = B.activityBoard('cone', accRows, { days: days7, only: allowKeys });
+  { const cn = B.activityBoard('cone', accRows, { days: days7, only: new Set(['없는기기']) }), ca = B.activityBoard('cone', accRows, { days: days7 }); ok(cn.total > 0 && cn.total === ca.total, `5.59-02 열린 기기 목록과 겹치는 기기가 없으면 거르지 않는다(«7일 쓴 기기 0대» 막기) — ${cn.total}/${ca.total}`); }
   ok(cg.total === Object.keys(coneUse7).length && cg.people.length === Math.min(10, cg.total) && cg.people.every((p) => p.total === coneUse7[p.id]), `콘앱 누가 썼나 — 7일 쓴 사용 기기 ${Object.keys(coneUse7).length}대 중 많이 쓴 10대`, cg.people.map((p) => p.label + ' ' + p.total));
   ok(cg.ships.every((s) => s.n === coneShip[s.vsl].size) && cg.ships.length === Object.keys(coneShip).length, '선박별 인원(콘앱) — 그 배를 연 기기 수', cg.ships.slice(0, 4));
   //  5.42 결함 ①④⑥ — 판정

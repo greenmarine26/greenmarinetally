@@ -137,7 +137,11 @@ export function activityBoard(kind, rows, opt) {
     }
   }
   const only = Array.isArray(o.only) ? new Set(o.only) : o.only && typeof o.only.has === 'function' ? o.only : null;
-  const people = Object.values(who).filter((p) => !only || only.has(p.id)).sort((a, b) => b.total - a.total || a.id.localeCompare(b.id, 'ko'));
+  //  ★ 5.59-02 (검수사 2026-12-21 관리앱 «활동 › 콘앱» 화면 — «7일 쓴 기기 0대 · 7일 동안 기록이 없습니다» 인데 몇 시에·선박별 칸에는 기록이 있었다)
+  //    — 5.56 DB 출입증 뒤로 콘앱 기기는 cone_allow(옛 허가 목록) 밖에서 들어온다. 열린 기기 목록과 겹치는 기기가 하나도 없으면 거르지 않고 기록에 있는 기기를 다 보인다.
+  const _all = Object.values(who);
+  const _hit = only ? _all.some((p) => only.has(p.id)) : false;
+  const people = _all.filter((p) => !only || !_hit || only.has(p.id)).sort((a, b) => b.total - a.total || a.id.localeCompare(b.id, 'ko'));
   const max = kind === 'cone' ? (Number(o.max) || CONE_GRID_MAX) : people.length;
   const fresh = kind === 'cone' ? people.filter((p) => baseDay && firstDay[p.id] && firstDay[p.id] > baseDay && inDays.has(firstDay[p.id])).length : 0;
   const shipList = Object.values(ships).map((s) => ({
