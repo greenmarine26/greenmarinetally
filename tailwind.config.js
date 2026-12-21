@@ -17,6 +17,22 @@ export default {
   theme: {
     extend: {
       colors: {
+        // ★ 5.59 새 화면(«설정 → 화면 → 새 화면», 미르 결과-2 «한눈» 체계) — 옛 이름(ink·line·base)과 부딪치지 않게 t1 아래에만 둔다. 값은 src/styles/tokens.css 의 --t1-*.
+        t1: {
+          base: 'var(--t1-base)',
+          panel: { DEFAULT: 'var(--t1-panel)', 2: 'var(--t1-panel-2)', 3: 'var(--t1-panel-3)' },
+          line: { DEFAULT: 'var(--t1-line)', strong: 'var(--t1-line-strong)' },
+          scrim: 'var(--t1-scrim)',
+          ink: { DEFAULT: 'var(--t1-ink)', 2: 'var(--t1-ink-2)', 3: 'var(--t1-ink-3)', inverse: 'var(--t1-ink-inverse)' },
+          accent: { DEFAULT: 'var(--t1-accent)', hi: 'var(--t1-accent-hi)', soft: 'var(--t1-accent-soft)', on: 'var(--t1-accent-on)' },
+          dis: { DEFAULT: 'var(--t1-dis)', hi: 'var(--t1-dis-hi)', soft: 'var(--t1-dis-soft)', on: 'var(--t1-dis-on)' },
+          lod: { DEFAULT: 'var(--t1-lod)', hi: 'var(--t1-lod-hi)', soft: 'var(--t1-lod-soft)', on: 'var(--t1-lod-on)' },
+          ok: { DEFAULT: 'var(--t1-ok)', hi: 'var(--t1-ok-hi)', soft: 'var(--t1-ok-soft)', on: 'var(--t1-ok-on)' },
+          warn: { DEFAULT: 'var(--t1-warn)', hi: 'var(--t1-warn-hi)', soft: 'var(--t1-warn-soft)', on: 'var(--t1-warn-on)' },
+          danger: { DEFAULT: 'var(--t1-danger)', hi: 'var(--t1-danger-hi)', soft: 'var(--t1-danger-soft)', on: 'var(--t1-danger-on)' },
+          info: { DEFAULT: 'var(--t1-info)', hi: 'var(--t1-info-hi)', soft: 'var(--t1-info-soft)', on: 'var(--t1-info-on)' },
+          chief: { DEFAULT: 'var(--t1-chief)', hi: 'var(--t1-chief-hi)', soft: 'var(--t1-chief-soft)', on: 'var(--t1-chief-on)' },
+        },
         // 2.16 — 검수사 시안 V2(Tallyone-System-V2-Premium) 값으로 교체. 빈도까지 실측해서 맞췄다.
         //  ★ 2.40 — 색을 **hex 에서 CSS 변수로** 옮겼다 (검수사 «앱이 너무 어둡고 캄캄합니다»).
         //    실제 값은 `src/index.css` 의 :root / [data-bright="2|3|4"] 가 정한다.
@@ -52,6 +68,10 @@ export default {
       //      크게 모드에서 같은 비율로 커진다. 절대 길이(calc)라 자식에게 종전처럼 px 로 물려준다. 3xs~sm2 는 종전 그대로 단위 없는 비율.
       //    ⚠ 그림(FitBox 안 · 베이 격자)과 인쇄는 4.22-04 값에 고정된다 — index.css `.fs-keep` · `@media print`.
       fontSize: {
+        't1-xs': ['var(--t1-fs-xs)', { lineHeight: 'var(--t1-lh-xs)' }], 't1-sm': ['var(--t1-fs-sm)', { lineHeight: 'var(--t1-lh-sm)' }],
+        't1-md': ['var(--t1-fs-md)', { lineHeight: 'var(--t1-lh-md)' }], 't1-lg': ['var(--t1-fs-lg)', { lineHeight: 'var(--t1-lh-lg)' }],
+        't1-xl': ['var(--t1-fs-xl)', { lineHeight: 'var(--t1-lh-xl)' }], 't1-2xl': ['var(--t1-fs-2xl)', { lineHeight: 'var(--t1-lh-2xl)' }],
+        't1-3xl': ['var(--t1-fs-3xl)', { lineHeight: 'var(--t1-lh-3xl)' }], 't1-num': ['var(--t1-fs-num)', { lineHeight: 'var(--t1-lh-num)' }],
         '3xs': ['var(--fs-3xs)', { lineHeight:'1.2'  }],
         '2xs': ['var(--fs-2xs)', { lineHeight:'1.3'  }],
         'xxs': ['var(--fs-xxs)', { lineHeight:'1.4'  }],
@@ -66,11 +86,15 @@ export default {
         '3xl':  ['var(--fs-3xl)',  { lineHeight:'calc(var(--fs-3xl) * 1.2)'    }],   // 1.875rem / 2.25rem
         '4xl':  ['var(--fs-4xl)',  { lineHeight:'calc(var(--fs-4xl) * 10 / 9)' }],   // 2.25rem / 2.5rem
       },
-      borderRadius: { card:'20px', btn:'18px', sheet:'32px', pill:'14px' },   // 시안 V2: 카드 20px radius
-      height:       { row:'64px', row2:'62px', cta:'60px', fld:'56px' },
-      maxWidth:     { app:'1500px' },
-      boxShadow:    { card:'0 8px 32px rgba(0,0,0,0.28)' },   // 시안 V2
-      transitionDuration: { 160:'160ms' },
+      borderRadius: { card:'20px', btn:'18px', sheet:'32px', pill:'14px', 't1-xs':'var(--t1-r-xs)', 't1-chip':'var(--t1-r-chip)', 't1-field':'var(--t1-r-field)', 't1-btn':'var(--t1-r-btn)', 't1-card':'var(--t1-r-card)', 't1-sheet':'var(--t1-r-sheet)', 't1-pill':'var(--t1-r-pill)' },   // 시안 V2: 카드 20px radius
+      height:       { row:'64px', row2:'62px', cta:'60px', fld:'56px', 't1-tap':'var(--t1-tap)', 't1-tap-lg':'var(--t1-tap-lg)' },
+      minHeight:    { 't1-tap':'var(--t1-tap)', 't1-tap-lg':'var(--t1-tap-lg)' },
+      minWidth:     { 't1-tap':'var(--t1-tap)', 't1-tap-lg':'var(--t1-tap-lg)' },
+      fontFamily:   { t1:'var(--t1-font)' },
+      spacing:      { 't1-0':'var(--t1-s-0)', 't1-1':'var(--t1-s-1)', 't1-2':'var(--t1-s-2)', 't1-3':'var(--t1-s-3)', 't1-4':'var(--t1-s-4)', 't1-5':'var(--t1-s-5)', 't1-6':'var(--t1-s-6)', 't1-7':'var(--t1-s-7)', 't1-8':'var(--t1-s-8)', 't1-tap':'var(--t1-tap)', 't1-tap-lg':'var(--t1-tap-lg)' },
+      maxWidth:     { app:'1500px', 't1-app':'760px', 't1-wide':'1280px', 't1-modal':'520px', 't1-sheet':'640px' },
+      boxShadow:    { card:'0 8px 32px rgba(0,0,0,0.28)', 't1-card':'var(--t1-shadow-card)', 't1-sheet':'var(--t1-shadow-sheet)' },   // 시안 V2
+      transitionDuration: { 160:'160ms', t1:'160ms' },
     },
   },
   plugins: [

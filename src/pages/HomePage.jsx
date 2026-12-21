@@ -5,7 +5,7 @@ import ShipPolicyModal from '../components/ShipPolicyModal.jsx';   // 1.83: 실 
 import { fbSubscribeShipPolicies, policyComboLabel, DEFAULT_SHIP_POLICIES, matchShipPolicy, shipPolicyListOf } from '../shipPolicies.js';   // 1.83: 선박 실 정책 판 · 4.25: 상세에 그 배 정책 한 줄(matchShipPolicy)
 import { db as _fbdb } from '../firebase.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
-import { crewHeadOf } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
+import { crewHeadOf, getTextSize } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
 import { mfnNote, mfnInPtkOf, berthAltOf, mfnSwapSuspectsOf, bayCardSwapOf, planBayIndexOf, mgnSwapText, swapPlacesText, mgnLeftNote, mgnCountsOf, swapWord } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
 import { forecastLegendOf } from '../utils.js';   // 5.12: 자료 오기 전 «예상 N대»(예보 카드 별첨과 같은 수)
@@ -27,6 +27,9 @@ import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyO
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, isExecOnly, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
+import Home2 from '../home2/HomePage.jsx';   // 5.59 새 화면 홈(미르 결과-2) — «설정 → 화면 → 새 화면»을 켠 기기에서만
+import { voyageVm, meTodayVm } from '../home2/homeVm.js';
+import { isNewHomeOn, NEW_HOME_EVENT } from '../home2/newHomeSwitch.js';
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
 import { setHomeSheetClose } from '../backHandler.js';   // 4.25 2차: 폰 시트가 열려 있으면 뒤로가기(App 홈 가드)가 시트만 닫는다
 
@@ -635,7 +638,11 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
 
   const performDelete = async (action) => {
     if (!deleteTarget) return;
-    const { key } = deleteTarget;
+    await deleteVoyagePart(deleteTarget.key, action);
+    setDeleteTarget(null);
+  };
+  //  5.59: 새 화면 홈도 같은 삭제를 부른다(삭제 판정·잔재 정리 한 벌).
+  const deleteVoyagePart = async (key, action) => {
     // V9.05-03: 섹션 삭제 시 해당 voy 필드도 함께 제거 — 한쪽만 지웠는데 info.voy_d/voy_l이
     //   남아 목록·검색(599행 some)·수집기 재등록 판정이 유령 항차를 계속 보던 버그.
     //   RTDB update에 null을 주면 그 키가 삭제된다.
@@ -661,7 +668,6 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
       });
     }
     else if (action === 'all') await fbDeleteVoyage(key);
-    setDeleteTarget(null);
   };
   //  3.60-19 (진단 T11·감사): 삭제 실패(휴지통 복사 실패·조회만 등)가 화면에 닿게 — 종전엔 catch 가 없어 조용히 끝났다.
   const performDeleteSafe = async (action) => {
@@ -714,6 +720,13 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     const on = () => setWide(window.innerWidth >= 1024);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
+  }, []);
+  //  5.59 새 화면 스위치 — 이 기기에서 «설정 → 화면 → 새 화면»을 켰는지(기본 꺼짐).
+  const [newHome, setNewHome] = useState(isNewHomeOn);
+  useEffect(() => {
+    const on = () => setNewHome(isNewHomeOn());
+    window.addEventListener(NEW_HOME_EVENT, on);
+    return () => window.removeEventListener(NEW_HOME_EVENT, on);
   }, []);
   const [selKey, setSelKey] = useState('');       // 컴 — 오른쪽 상세에 편 배
   const [sheetKey, setSheetKey] = useState('');   // 폰 — 전체화면 시트로 연 배
@@ -1075,6 +1088,84 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     </>
   );
 
+  //  ★ 5.59 새 화면 홈 — 계산(목록·묶음·접속자·나 오늘)은 위 옛 홈 한 벌을 그대로 쓰고 그리기만 미르 결과-2 로 바꾼다.
+  //    옛 배 줄(ShipRow)은 숨겨 둔 채 그린다 — 출항 유지·자동 완료 기록(useEffect)이 그 안에 있어서 멈추면 콘앱·수석 화면이 어긋난다.
+  if (newHome) {
+    const _now = Date.now();
+    const _vms = [...list, ...waitList].map((v) => {
+      let sv;
+      try { sv = shipViewOf(v, pilotForecast); } catch (e) { console.warn('[5.59 새 화면] 배 자료 계산 실패', v.key, e); return null; }
+      const _units = (sec, st) => { try { return bayProgressOf(sec, st?.units, null).map((r) => ({ bay: r.bay, done: r.done, total: r.n })); } catch (e) { return []; } };
+      const _pol = matchShipPolicy(v.info?.vsl || '', shipPols);
+      return voyageVm(v, sv, {
+        now: _now,
+        hasData: !waitList.includes(v),
+        cancelD: sideCancelled(v.info, 'discharge'), cancelL: sideCancelled(v.info, 'loading'),
+        bayD: _units(v.discharge, sv.disStats), bayL: _units(v.loading, sv.loaStats),
+        modeDone: modeDoneOf(v), inspectorDone: isAllDone(v),
+        policy: _pol ? { code: _pol.code || '', label: policyComboLabel(_pol) || '' } : null,
+      });
+    }).filter(Boolean);
+    const _act = {}, _stb = {}, _chf = {};
+    for (const v of [...list, ...waitList]) {
+      const a = activeInspectors[v.key] || [];
+      if (a.length) _act[v.key] = a.map((x) => ({ name: x.name }));
+      const vis = (n) => isVisibleStaff(n, isOwnerName(inspector));
+      const sb = standbyNamesOf(inspectors, v.key, a.map((x) => x.name), vis); if (sb && sb.length) _stb[v.key] = sb;
+      const ch = chiefDeskNamesOf(inspectors, v.key, vis); if (ch && ch.length) _chf[v.key] = ch;
+    }
+    const _later = () => alert('이 단추는 다음 판에 새 화면으로 옮깁니다. 지금은 «설정 → 화면 → 새 화면»을 끄면 옛 화면에서 쓸 수 있습니다.');
+    const _refAgo = refreshedAt ? Math.max(0, Math.floor((_now - refreshedAt) / 60000)) : null;
+    return (
+      <div className="t1-root" data-t1-theme="dark" data-t1-text={getTextSize() === 2 ? 'large' : 'normal'} data-t1-set="a" data-home-root="1" data-home-layout="new">
+        <Home2
+          embedded
+          inspector={inspector}
+          canOpenChief={_chiefBtn}
+          isOwner={isOwnerName(inspector)}
+          viewOnly={_viewOnly}
+          now={_now}
+          voyages={_vms}
+          activeInspectors={_act} standbyNames={_stb} chiefNames={_chf}
+          pierFilter={pierFilter} currentPier={currentPier} gpsState={gpsState}
+          onPierFilterChange={setPierFilter} onMeasureGps={() => measureGps(true)}
+          heartbeat={{ state: hbView.state === 'ok' ? 'ok' : hbView.state === 'none' ? 'none' : 'down', ageMin: hbView.ageMin, cycleMin: hbView.cycleMin, version: hbView.version || '' }}
+          healthIssueCount={healthIssueCount}
+          onOpenAux={onOpenAux}
+          meToday={meTodayVm(_me, _now)}
+          refreshing={refreshing}
+          refreshedAtLabel={_refAgo == null ? '' : _refAgo === 0 ? '방금' : `${_refAgo}분 전`}
+          onRefreshData={onRefreshData}
+          onOpenVoyage={(key, mode) => onOpenVoyage(key, mode)}
+          onOpenChiefDashboard={onOpenChiefDashboard}
+          onCreateVoyage={async ({ mode, vsl: _vs, voy: _vy }) => {
+            const vs = String(_vs || '').trim().toUpperCase(), vy = String(_vy || '').trim().toUpperCase();
+            if (!vs || !vy || (mode !== 'discharge' && mode !== 'loading')) return;
+            const key = `${vs.replace(/\s+/g, '')}_${vy}`;
+            const info = { vsl: vs, voy: vy, mode, createdAt: Date.now(), createdBy: inspector || '' };
+            if (mode === 'discharge') info.voy_d = vy; else info.voy_l = vy;
+            try { await fbCreateVoyage(key, info); onOpenVoyage(key); }
+            catch (e) { console.error('[5.59 새 항차] 실패', e); alert(`새 항차를 만들지 못했습니다 — ${e && e.message ? e.message : e}`); }
+          }}
+          onSaveForecast={_later}
+          onRequestProcessNow={_later}
+          onEditShipPolicy={_later}
+          onComplete={async (key, mode) => {
+            try { await fbUpdateVoyageInfo(key, completeFieldsOf(mode, Date.now(), false)); }
+            catch (e) { console.error('[5.59 검수완료 표시] 실패:', key, e); alert('검수 완료 표시 중 오류가 발생했습니다.'); }
+          }}
+          onUndoComplete={(key, mode) => undoInspectorDone(key, mode)}
+          onDeleteVoyage={async (key, scope) => {
+            try { await deleteVoyagePart(key, scope); }
+            catch (e) { console.error('[5.59 삭제] 실패:', e); alert(`삭제하지 못했습니다 — ${e && e.message ? e.message : e}`); }
+          }}
+          shipPolicies={[]}
+          feedbackCount={fbUnanswered}
+        />
+        <div hidden data-home-effects="1">{[...list, ...waitList].map(rowOf)}</div>
+      </div>
+    );
+  }
   return (
     <div className={`home-stage px-3 ${wide ? 'pt-2' : 'pt-2 pb-4'}`} data-home-root="1" data-home-layout={wide ? 'pc' : 'phone'}>
       {/* V9.15 브랜드 배지 삭제 · V9.42 상단 3카드 삭제 · 3.54 «검색창을 없애고 미르로 대체» — 질문은 떠 있는 미르가 같은 답 엔진으로 받는다. */}

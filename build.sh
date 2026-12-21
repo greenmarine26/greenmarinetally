@@ -873,6 +873,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   # 5.00: 화면 고르기 세 안(1 어두운 고대비 · 2 밝은 간결 · 3 큰 글자 현장) — 컴·폰 주요 화면을 크로뮴에 그려 오류 0 · 12px 아래 글자 0 · 대비 AA(컨 번호 AAA) · 누르는 자리 44 · 크게 모드 · 단추 순서 불변을 잰다.
   #   검수사 2026-11-12 «시인성이 뛰어나야 하고 보기도 좋아야 합니다» · «1안 2안 3안이 있다면 다 넣었으면 합니다» · «최상품을 만들어 주세요».
   NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" || { echo "✗ 화면 고르기 세 안 연막검사 실패 — 배포 금지"; exit 1; }
+  # 5.59: 새 화면 홈(화면 개편 1판) — 스위치 켠 기기에서 실제 사본 17척을 12조합으로 그려 오류 0 · 옆 넘침 0 · 숫자 한 벌 · 스위치 끄면 옛 홈 그대로. 검수사 2026-12-21 «검수앱 화면 전면 개편».
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_newhome559.cjs . "$BUILT_CSS" || { echo "✗ 5.59 새 화면 홈 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
   node tools/smoke_conevoy30002.cjs || { echo "✗ 콘앱 3.00-02 항차 목록(양하·선적 번호 다른 배) 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-02: STMJ 2671E/2672W 꼴 · 못 읽은 것과 없는 것을 가른다
   node tools/smoke_conemir30003.cjs || { echo "✗ 콘앱 3.00-03 미르 단추 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-03: 아래 줄 오른쪽 끝 «🐱 미르»

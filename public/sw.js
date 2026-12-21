@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.58-05';
-const NOTE = '[관리] 5.58-05 폰을 다시 켰을 때 «항차 불러오는 중»에서 멈추던 것을 고쳤습니다. 잠시 뒤 저절로 다시 이어집니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.59';
+const NOTE = '[관리] 5.59 새 화면을 미리 써 볼 수 있습니다. 메뉴(⋮) › 화면 · 소리 · 글자 › «새 화면»을 누르면 항차 홈이 바뀝니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

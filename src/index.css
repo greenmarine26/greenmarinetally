@@ -1,3 +1,4 @@
+@import './styles/tokens.css';   /* 5.59 새 화면 «한눈» 값 — .t1-root 안에서만 쓴다 */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

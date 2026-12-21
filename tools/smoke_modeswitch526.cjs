@@ -66,7 +66,7 @@ const OWNER = '김성일';
   // ③ 소스 — 막던 자리 스물다섯이 한 벌을 부른다
   const comp = path.join(ROOT, 'src/components');
   let calls = 0, old = 0;
-  for (const f of fs.readdirSync(comp)) { const s = fs.readFileSync(path.join(comp, f), 'utf8'); calls += (s.match(/await askRecordSwitch\('/g) || []).length; old += (s.match(/alert\(recordGateText\(/g) || []).length; }
+  for (const f of fs.readdirSync(comp)) { if (!/\.jsx?$/.test(f)) continue; const s = fs.readFileSync(path.join(comp, f), 'utf8'); calls += (s.match(/await askRecordSwitch\('/g) || []).length; old += (s.match(/alert\(recordGateText\(/g) || []).length; }
   ok(calls === 26 && old === 0, `막던 자리 25곳(+누락 완료 확인창 앞 1)이 askRecordSwitch (부름 ${calls} · 옛 알림 ${old})`);
   const app = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
   ok(/<ModeSwitchSheet voyages=\{voyages\} inspector=\{inspector\} inspectors=\{inspectorsView\}\/>/.test(app) && /detail\.adminOnly && canSwitchHere\(\)/.test(app), 'App — 바꾸기 창 · 쓰는 자리 문지기 막힘도 같은 창');
