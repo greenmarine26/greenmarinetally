@@ -318,14 +318,18 @@ export function speakContainer(c, opts = {}) {
 // 검수 완료 — 짧고 빠르게
 // M5.20: priority='high'로 보호 — 진단/검색 등 다른 음성이 와도 끊기지 않음
 //  ★ 5.34 — 두 대 이상은 한 번에 이어 부른다. 전체 번호는 한 대에 3~4초라, 종전처럼 0.9초 간격으로 따로 부르면 뒤 컨이 앞 컨을 끊는다(감사).
+//  5.64: 완료 음성 끝에 한 번 붙는 말(키자리 «아래는 키자리입니다») — 화면(KeySlotNotice.KeySlotHost)이 넣는다. 없으면 종전 그대로.
+let _doneSuffix = null;
+export function setDoneSuffix(fn) { _doneSuffix = typeof fn === 'function' ? fn : null; }
+const _sfx = (cns) => { try { const t = _doneSuffix ? _doneSuffix(cns) : ''; return t ? `${CN_GAP}${t}` : ''; } catch (e) { return ''; } };
 export function speakDoneMany(cns) {
   const a = (cns || []).filter(Boolean);
   if (!a.length) return;
-  speak(`${a.map((x) => cnSpoken(x)).join(CN_GAP)}${CN_GAP}완료`, { rate: cnRate(), priority: 'high' });
+  speak(`${a.map((x) => cnSpoken(x)).join(CN_GAP)}${CN_GAP}완료${_sfx(a)}`, { rate: cnRate(), priority: 'high' });
 }
 export function speakDone(c) {
   if (!c) return;
-  speak(`${cnSpoken(c.cn || c.l4 || '')}${CN_GAP}완료`, { rate: cnRate(), priority: 'high' });
+  speak(`${cnSpoken(c.cn || c.l4 || '')}${CN_GAP}완료${_sfx([c.cn])}`, { rate: cnRate(), priority: 'high' });
 }
 
 

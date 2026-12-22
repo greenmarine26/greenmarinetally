@@ -62,6 +62,9 @@ import { computeTallyData } from '../tallyReport.js';   // 3.41: 마감텔리 �
 import { mirKnowledge } from '../data/mirKnowledge.js';
 import { mirSee } from '../mir.js';   // 2.47: 한 대를 보는 겹 — 못 보면 null 로 옛 미르에게 넘긴다   // 2.34: 검수 실무 기본 지식   // 2.33: 미르 말투 — 출구 한 겹
 // 4.89: 작업용 검색줄에는 미르 얼굴을 그리지 않는다(검수사 2026-11-12 19:41 «미르를 부르지 않고 … 미르는 모습을 보이지 않습니다») — MirFace import 를 뺐다
+import { KeyUnknownBox, useKeyInfo, keyBelowSayOnce, keyLoadStop, tellKeyBlocked } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { keyUnknownOf, keySlotInfoOf, keySlotAt, markKeyCells, KEY_UNKNOWN_SAY } from '../keySlots.js';
+import { KeyX } from './KeyX.jsx';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';   // 1.49: 브라우저 confirm() 은 화면을 얼린다 — 실측 2026-08-11
 import { runDeviceCmd, deviceCmdWaitsForSubmit } from '../utils.js';   // 2.40: 미르 조작(밝기·소리) 실행 단일 벌 · 4.23 2차: 글자는 전송 때만
 
@@ -263,6 +266,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
       //   _extra 플래그로 색만 강조. 리스트·토탈·집계에 일반 컨처럼 들어간다(평택분 인정).
       const extMap = sec.extras || {};
       Object.entries(extMap).forEach(([cn, e]) => {
+        if (_U && _U.keySus && _U.keySus.has(cn)) return;   // 5.64: 키자리 의심은 양하분이 아니다(다시 실어야 한다)
         if (!cn || merged[cn]) return;   // 이미 목록에 있으면(EDI/리스트) 중복 추가 안 함
         const label = e.size || '';
         // 신고 기본정보 → 일반 컨 필드로 매핑 (집계·표시가 그대로 활용)
@@ -463,6 +467,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
       g0.cns.push(c.cn);   // 4.23-01: 이 묶음에 센 컨 — 아래 «🅿 배치» 목록·조회 우선순위가 같은 명단을 쓴다(머리 «N대» 와 목록이 갈리지 않게)
       if (displaced) g0.displaced++;
     });
+    const _keyI = workFilter === 'loading' ? keySlotInfoOf(voyage) : null;   // 5.64
     const eat = (uni, big) => {
       Object.keys(uni).forEach(b => {
         const center = manualGroupCenterOf(b);
@@ -470,6 +475,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
         uni[b].forEach(sl => {
           const o = occ.get(`${parseInt(sl.bay, 10)}/${sl.row}/${sl.tier}`);
           if (o && o.done) return;   // 실물이 찬 칸은 남은 일이 아니다
+          if (_keyI && keySlotAt(_keyI, sl.bay, sl.row, sl.tier)) return;   // 5.64: 막힌 키자리는 빈 칸이 아니다
           const g = (map[center] ||= { center, bays: new Set(), count: 0, deck: 0, hold: 0, deck20: 0, deck40: 0, hold20: 0, hold40: 0 });
           g.bays.add(parseInt(sl.bay, 10)); g.count++;
           const isDeck = parseInt(sl.tier, 10) >= 80;
@@ -1101,6 +1107,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
       <ExtraContainerModal
         open={extraModalOpen}
         mode="discharge"
+        voyage={voyage}   /* 5.64: 키자리(자료에 없는 20피트 빈 컨)는 저장하지 않는다 */
         onClose={() => setExtraModalOpen(false)}
         onSave={async ({ cn, info }) => {
           // 1.56: 초과 컨도 완료 기록이다 — 갱 없이 기록 금지 + equip 동봉(유일하게 빠져 있던 쓰기 경로).
@@ -1113,11 +1120,12 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
   );
 }
 
-function announceContainer(c) {
+function announceContainer(c, tail = '') {   // 5.64: tail — 키자리 위 컨이면 끝에 한 번 «아래는 키자리입니다»
   const parts = [cnSpoken(c.cn || c.l4 || '')];   // 5.34: 전체를 부른다
   if (c.sl) parts.push(`실번호 ${spellKo(inspectionSealOf(c) || c.sl)}`);   // 4.49 감사(하-7): 읽어 주는 실도 큰 실(세관 값) — 화면 카드와 같은 값
   else parts.push('실번호 미입력');
   if (c._xray) parts.push('엑스레이');
+  if (tail) parts.push(tail);
   speak(parts.join(', '), { rate: cnRate() });   // 5.34-01
 }
 
@@ -1260,6 +1268,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   const lastSpokenRef = useRef(null);
 
   const parsed = useMemo(() => parseNaturalQuery(query), [query]);
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 키자리
   // TallyOne 2.41: 미르 — 선박 연락처(RTDB shipContacts). 물었을 때만 1회 GET하고 세션 캐시(GlobalSearchPage와 같은 방식).
   const [shipContacts, setShipContacts] = useState(undefined);   // undefined=아직 안 물음, null=읽는 중
   useEffect(() => {
@@ -1689,9 +1698,9 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
       return;
     }
     if (results.length === 0 && hasAnyCondition(parsed)) {
-      speak(`${describeQuery(parsed)} 없어요`);   // 2.33
+      speak(`${describeQuery(parsed)} 없어요${workFilter !== 'loading' && keyUnknownOf(voyage, query, parsed.digits) ? `. ${KEY_UNKNOWN_SAY}` : ''}`);   // 2.33 · 5.64: 자료에 없는 번호면 키자리 안내까지 한 번에
     } else if (results.length === 1) {
-      announceContainer(results[0]);
+      announceContainer(results[0], results[0]._mode === 'discharge' && !results[0]._comp ? keyBelowSayOnce(keyInfo, voyageKey, [results[0]]) : '');
     } else if (results.length <= 5) {
       speak(`${results.length}개 일치`);
     } else {
@@ -1899,6 +1908,8 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
           {!isListening && query.length >= 2 && results.length === 1 && !parsed.isStat && !localAnswer && <span className="text-emerald-400 font-bold">✓ 1개 일치</span>}
           {!isListening && query.length >= 2 && results.length > 1 && !parsed.isStat && !localAnswer && <span   /* 2.34-08: 즉답 있으면 숨김 */ className="text-amber-400 font-bold">⚠ {results.length}개 일치</span>}
           {isListening && <span className="text-red-300 font-bold">🎙 듣는 중...</span>}
+          {/* 5.64: 양하·선적·통과화물 어느 자료에도 없는 번호 — «일치 없음» 에 더해 빨간 안내(끝자리 같은 다른 컨이 나와도 전체 번호가 없으면) */}
+          {!isListening && query.length >= 4 && !parsed.isStat && hasAnyCondition(parsed) && <KeyUnknownBox voyage={voyage} q={query} digits={parsed.digits} mode={workFilter} className="mt-1.5" />}
           {/* 3.6: 온전한 컨번호를 쳤는데 못 찾았다 — 검산으로 «오타인지 진짜 없는 컨인지» 짚어 준다. */}
           {(() => {
             if (isListening || results.length !== 0) return null;
@@ -2238,7 +2249,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
             {/* TallyOne 1.53: 싱글로 하려는데 트윈이 되면 한 줄로 알린다(막지 않는다). */}
             {!dupL4 && main.length === 1 && <TwinPossibleHint c={main[0]} allContainers={allContainers} voyage={voyage}/>}
             {!dupL4 && main.length === 1 && (
-              <BigResultCard voyagePhotos={voyage?.photos || null} c={main[0]} allContainers={allContainers}
+              <BigResultCard voyage={voyage} voyagePhotos={voyage?.photos || null} c={main[0]} allContainers={allContainers}
                 voyageKey={voyageKey} inspector={inspector}
                 onOpen={() => onOpenContainer?.(main[0])}
                 /* 1.55-02: 번호 수정으로 다른 컨을 배정했으면 그 컨으로 재검색 — 카드가 갈아 끼워진다.
@@ -2252,7 +2263,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
             )}
             {!dupL4 && main.length === 0 && doneSolo.length === 1 && (
               /* TallyOne 1.53: 완료분도 위치·지나온 자리·버튼이 다 있는 정식 카드로 편다(요약 한 줄 금지). */
-              <BigResultCard voyagePhotos={voyage?.photos || null} c={doneSolo[0]} allContainers={allContainers}
+              <BigResultCard voyage={voyage} voyagePhotos={voyage?.photos || null} c={doneSolo[0]} allContainers={allContainers}
                 voyageKey={voyageKey} inspector={inspector}
                 onOpen={() => onOpenContainer?.(doneSolo[0])}
                 onReplace={(nc) => { if (nc?.cn) { setDraft(nc.cn); setQuery(nc.cn); } }}
@@ -2305,6 +2316,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
   //   `TwinSearch` 안에 선언된 지역 상수라 여기서는 보이지 않는다 — **완료 기록이 있는 컨을 고르는 순간
   //   ReferenceError 로 손이 멈춘다.** 실오류가 나면 카메라까지 멈추므로 그냥 두면 안 된다.
   //   같은 모양(`useConfirm` + `ConfirmModal`)으로 이 컴포넌트에도 한 벌 둔다.
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 키자리
   const [confirmState, askConfirm] = useConfirm();
   const askYN = (title, message, confirmLabel = '계속', danger = true) => new Promise(r => askConfirm({   // 4.26-02: danger — «이번 항차 계획에 없는 칸»(베이매트릭스엔 있음)은 붉지 않게
     title, message, confirmLabel, danger, onConfirm: () => r(true), onCancel: () => r(false),
@@ -2340,8 +2352,9 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
     const planView = pool.map(c => (c._bay_planned
       ? { ...c, _edi_bay: c._bay_planned, _edi_row: c._row_planned, _edi_tier: c._tier_planned }
       : c));
-    return buildSlotUniverse([...pool, ...planView], is20);
-  }, [pool]);
+    const uni = buildSlotUniverse([...pool, ...planView], is20);
+    return markKeyCells(uni, keyInfo, true);   // 5.64: 막힌 키자리도 «키»로 보인다(고를 수 없다)
+  }, [pool, keyInfo]);
   // 점유 — 그 칸에 지금 누가 있는가. 완료된 쪽이 이긴다(실물이 이름표를 이긴다).
   const slotOcc = useMemo(() => buildOccupancy(pool, c => !!c._comp), [pool]);
   // 칸의 상태는 **세 갈래**다.
@@ -2358,6 +2371,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
           cn: occ ? occ.cn : null,
           done: !!(occ && occ.done),
           named: !!(occ && !occ.done),
+          key: !!sl.key && !(occ && occ.done),   // 5.64: 실물이 실린 칸이 아니면 막힌 칸
         };
       });
     });
@@ -2523,6 +2537,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       };
       //  4.26-02: 물음 글은 utils.unknownSlotAskOf 한 벌(위치 지정 창과 같은 말) — 베이매트릭스에 있는 칸이면 «이번 항차 계획에 없는 칸»(붉지 않음).
       const _bd = bayDefOfShipCode(voyage?.info?.vsl || String(voyageKey || '').split('_')[0]);
+      if (keyLoadStop(keyInfo, [{ bay, row: rowP, tier: tierP }, backPos])) return;   // 5.64: 앞·뒤 어느 쪽이든 막힌 키자리면 저장하지 않는다(완료도 아직 안 찍었다 — 자리를 다시 고른다)
       for (const [lbl, b, r, t] of [['앞', bay, rowP, tierP], ['뒤', backPos.bay, backPos.row, backPos.tier]]) {
         if (_known(b, r, t)) continue;
         const _q = unknownSlotAskOf({ lbl, bay: b, row: r, tier: t, rowsText: _rowsTxt(b), bayDef: _bd });
@@ -2736,7 +2751,8 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
                 // TallyOne 1.55: 남은 자리 = **완료된 컨이 실제로 있는 칸을 뺀 수.**
                 //   종전엔 "이 컨이 완료됐나"로 셌다 — 계획 주인이 창고로 가 버리면 칸이 통째로 사라져
                 //   다 찬 베이에 「남은 N자리」가 뜨고, 반대로 4칸이 비어 있는데 「남은 0자리」로 잠겼다.
-                const remain = slotsByBay[b].filter(s => !s.done).length;
+                const keyN = slotsByBay[b].filter(s => s.key).length;   // 5.64: 키자리는 남은 자리로 안 센다
+                const remain = slotsByBay[b].filter(s => !s.done && !s.key).length;
                 const named = slotsByBay[b].filter(s => s.named).length;
                 return (
                   <button key={b} onClick={() => remain > 0 && setPickBay(b)} disabled={remain === 0}
@@ -2745,6 +2761,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
                     <div className="text-2xs font-bold text-dim-300">
                       {remain > 0 ? `남은 ${remain}자리` : '끝났습니다'}
                       {named > 0 && <span className="ml-1 text-sky-300">🏷{named}</span>}
+                      {keyN > 0 && <span className="ml-1 text-yellow-300">키 {keyN}</span>}
                     </div>
                   </button>
                 );
@@ -2757,7 +2774,12 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
                 <button onClick={() => { setPickBay(null); setBay(''); setRow(''); setTier(''); }} className="text-xxs text-dim-300 px-2 py-1 border border-line rounded">← 베이 다시 선택</button>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {(slotsByBay[pickBay] || []).map(sl => sl.done ? (
+                {(slotsByBay[pickBay] || []).map(sl => sl.key ? (   /* 5.64: 막힌 키자리 — 누르면 말만 보인다 */
+                  <button key={`${sl.row}-${sl.tier}`} onClick={tellKeyBlocked} data-key-slot={`${sl.bay}-${sl.row}-${sl.tier}`} title="키자리 — 막아 놓은 칸입니다"
+                    className="relative px-2.5 py-2 rounded-pill bg-white border-2 border-yellow-500 mono text-sm font-black text-ink-950 flex flex-col items-center leading-tight overflow-hidden">
+                    <span className="opacity-40">{sl.row}-{sl.tier}</span><KeyX size={13} />
+                  </button>
+                ) : sl.done ? (
                   /* done — 그 칸에 **완료된 컨이 실제로** 있다. 선택 불가. */
                   <span key={`${sl.row}-${sl.tier}`} title={sl.cn || ''}
                     className="px-2.5 py-2 rounded-pill bg-ink-900 border border-line mono text-sm font-bold text-dim-500 cursor-not-allowed">✓{sl.row}-{sl.tier}</span>
@@ -3043,6 +3065,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
     try {
       const _aPos = { bay: c1.bay, row: c1.row, tier: c1.tier };
       const _bPos = { bay: c2.bay, row: c2.row, tier: c2.tier };
+      if (c1._mode === 'loading' && keyLoadStop(keySlotInfoOf(voyage), [_aPos, _bPos])) return;   // 5.64: 막힌 키자리로는 맞바꾸지 않는다(앞 컨만 비워진 채 남지 않게 먼저 본다)
       // TallyOne 1.49: **앞 컨만 옮기고 뒤 컨을 그대로 둬서 한 칸을 두 대가 차지했다**
       //   (실측 2026-08-11: DWSU3001185 · DWSU3000276 둘 다 17-06-04).
       //   비우고 → 채우고 → 채운다. 중간 어느 시점에도 중복이 생기지 않는다.
@@ -3145,7 +3168,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
               ⚠ 앞 {l4(L1)}({fmtPos(L1)}) · 뒤 {l4(L2)}({fmtPos(L2)}) 는 한 트윈 칸이 아닙니다 — 맞교환 자리는 앱이 짐작한 칸입니다. 📍 위치 틀림 → 둘 다 로 실린 칸을 넣으세요.
             </div>
           ) : null}
-          <BigResultCard ref={frontRef} look="work" voyagePhotos={voyage?.photos || null} c={L1} allContainers={allContainers}
+          <BigResultCard ref={frontRef} look="work" voyage={voyage} voyagePhotos={voyage?.photos || null} c={L1} allContainers={allContainers}
             voyageKey={voyageKey} inspector={inspector}
             onOpen={() => onOpenContainer?.(c1)}
             onAfterComplete={handleAfterComplete}
@@ -3163,7 +3186,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
             </div>
           )}
           {twin && (
-            <BigResultCard ref={backRef} look="work" voyagePhotos={voyage?.photos || null} c={L2} allContainers={allContainers}
+            <BigResultCard ref={backRef} look="work" voyage={voyage} voyagePhotos={voyage?.photos || null} c={L2} allContainers={allContainers}
               voyageKey={voyageKey} inspector={inspector}
               onOpen={() => onOpenContainer?.(c2)}
               onAfterComplete={handleAfterComplete}
@@ -3305,12 +3328,14 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
         {box('앞', 'amber', q1, (v) => { setReplaced(false); setQ1(v); }, () => { setReplaced(false); setQ1(''); setC1(null); },
           <>
             {q1.length >= 2 && r1.length === 0 && <div className="mt-2 text-xxs text-red-400 text-center font-bold">⚠ 컨테이너 없음</div>}
+            <KeyUnknownBox voyage={voyage} q={q1} mode={workFilter} say className="mt-1.5" />{/* 5.64 */}
             {cand(r1, (x) => setC1(x))}
             {okLine(c1)}
           </>)}
         {box('뒤', 'cyan', q2, (v) => setQ2(v), () => { setQ2(''); setC2(null); },
           <>
             {q2.length >= 2 && r2.length === 0 && <div className="mt-2 text-xxs text-red-400 text-center font-bold">⚠ 컨테이너 없음</div>}
+            <KeyUnknownBox voyage={voyage} q={q2} mode={workFilter} say className="mt-1.5" />{/* 5.64 */}
             {cand(r2, (x) => setC2(x))}
             {okLine(c2)}
             {mate && (
@@ -3377,6 +3402,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
           {q1 && <button onClick={() => { setReplaced(false); setQ1(''); setC1(null); setC2(null); }} className="absolute right-2 top-1/2 -translate-y-1/2"><X className="w-5 h-5 text-dim-400"/></button>}
         </div>
         {q1.length >= 2 && r1.length === 0 && <div className="mt-2 text-xxs text-red-400 text-center font-bold">⚠ 컨테이너 없음</div>}
+        <KeyUnknownBox voyage={voyage} q={q1} mode={workFilter} say className="mt-1.5" />{/* 5.64 */}
         {r1.length > 1 && (
           <div className="mt-2 text-xxs text-amber-400 text-center">
             {r1.length}개 일치 — 정확히 입력 또는 선택:
@@ -3416,7 +3442,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
       )}
 
       {c1 && (
-        <BigResultCard voyagePhotos={voyage?.photos || null} c={c1} allContainers={allContainers}
+        <BigResultCard voyage={voyage} voyagePhotos={voyage?.photos || null} c={c1} allContainers={allContainers}
           voyageKey={voyageKey} inspector={inspector}
           onOpen={() => onOpenContainer?.(c1)}
           onAfterComplete={handleAfterComplete}
@@ -3439,7 +3465,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
       )}
 
       {c1 && c2 && (
-        <BigResultCard voyagePhotos={voyage?.photos || null} c={c2} allContainers={allContainers}
+        <BigResultCard voyage={voyage} voyagePhotos={voyage?.photos || null} c={c2} allContainers={allContainers}
           voyageKey={voyageKey} inspector={inspector}
           onOpen={() => onOpenContainer?.(c2)}
           onAfterComplete={handleAfterComplete}

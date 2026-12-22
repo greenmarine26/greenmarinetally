@@ -10,6 +10,7 @@ import { fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolve
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
+import { KeySuspectLine, useKeyInfo } from '../components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, swapPlacesText, mgnLeftNote, mgnCountsOf, mgnWord, mgnActionsOf, mgnSaveErrText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
@@ -2432,6 +2433,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voyage?.info?.imo, voyage?.info?.vsl, v.key]);
   //  ★ 5.44-01 — 맞바꿈 의심 판정 한 번(그림 겹치기 · «양하 남은» 줄의 MGN 후보 수가 같은 답).
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 보드 베이 그림의 비어 있는 키자리 «키»
   const swapBoard = useMemo(() => { try { return voyage ? mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()) : null; } catch (e) { console.warn('[5.44-01 맞바꿈 의심] 상황판 판정 실패 — 계획 자리 그대로 그립니다', e); return null; } }, [voyage, nowMin]);
   const boardContainers = useMemo(() => {
     const out = {};
@@ -2575,7 +2577,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
               </div>
               <BoardBayCell px={boardTitlePx(bays.length)}
                 fit={{ fill: wide, boundsRef: cardRef, maxH: wide ? null : fitMaxH, boost: zoom, onFit: reportFit(`b${b.mode}-${b.bay}`), force: groupFit }}
-                plan={{ containers: boardContainers[b.mode] || [], compMap: voyage?.[b.mode]?.completed || {},
+                plan={{ keyInfo, containers: boardContainers[b.mode] || [], compMap: voyage?.[b.mode]?.completed || {},
                   xrayMap: voyage?.[b.mode]?.xrayList || {}, mode: b.mode,
                   shipImo: voyage?.info?.imo, shipName: voyage?.info?.vsl, voyageInfo: voyage?.info, voyageKey: v.key,
                   onOpenContainer: (cc) => { if (onOpenContainer && cc?.cn) onOpenContainer(cc, b.mode); else onOpen(); },
@@ -2624,7 +2626,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
                 {c.bay && /\d/.test(String(c.bay)) && voyage ? (
                   <BoardBayCell px={boardTitlePx(boxes.length)}
                     fit={{ fill: wide, boundsRef: cardRef, maxH: wide ? null : fitMaxH, boost: zoom, onFit: reportFit(`c${c.no}`), force: groupFit }}
-                    plan={{ containers: boardContainers[c.mode || modeOfBoard] || [], compMap: voyage?.[c.mode || modeOfBoard]?.completed || {},
+                    plan={{ keyInfo, containers: boardContainers[c.mode || modeOfBoard] || [], compMap: voyage?.[c.mode || modeOfBoard]?.completed || {},
                       xrayMap: voyage?.[c.mode || modeOfBoard]?.xrayList || {}, mode: c.mode || modeOfBoard,
                       shipImo: voyage?.info?.imo, shipName: voyage?.info?.vsl, voyageInfo: voyage?.info, voyageKey: v.key,
                       onOpenContainer: (cc) => { if (onOpenContainer && cc?.cn) onOpenContainer(cc, c.mode || modeOfBoard); else onOpen(); },
@@ -2682,7 +2684,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
           <div className="text-sky-300 font-bold" data-shift-line={v.shift.n}>◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>
         )}
       </div>
-      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} voyageKey={v.key} actor={actor} canAct={canAct} className="text-2xs" />{/* 5.43-01 맞바꿈 의심 — 깜박이는 알림(utils.mfnSwapSuspectsOf 한 벌) · 5.45 수석·검수사 단추(MGN 확정·맞교환 확정·풀기) */}
+      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} voyageKey={v.key} actor={actor} canAct={canAct} className="text-2xs" /><KeySuspectLine voyage={voyage} where="chief" className="text-2xs" />{/* 5.64 키자리 의심 — 번호와 함께 */}{/* 5.43-01 맞바꿈 의심 — 깜박이는 알림(utils.mfnSwapSuspectsOf 한 벌) · 5.45 수석·검수사 단추(MGN 확정·맞교환 확정·풀기) */}
       {/*  3.20 — **터미널 대수는 화면에 안 쓴다.** 검수사 2026-09-06 «카토스(앱) 카운트는 놔두고 터미널 카운트는 이제 없어도 될듯합니다».
           1.0(L2) 의 이 줄은 «앱 숫자를 믿어도 되나»를 외부 합계 실적(disDone/disPlan)과 대조하려던 것이다.
           컨별 터미널 실적(termWork)이 완료로 들어오면 위 진행 막대가 곧 그 숫자라 대조가 두 벌이 된다.
@@ -3447,7 +3449,7 @@ export function PhoneShipCard({ nowMin = 0, v, workers = [], standby = [], chief
       {v.dis.total > 0 && <PhoneBar kind="discharge" stats={v.dis} />}
       {v.loa.total > 0 && <PhoneBar kind="loading" stats={v.loa} />}
       {v.dis.total === 0 && v.loa.total === 0 && <div className="text-xs text-dim-400 mt-1.5">평택분 자료 대기</div>}
-      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} className="text-xs mt-1.5" />{/* 5.43-01 */}
+      <SwapSuspectAlert voyage={voyage} nowMin={nowMin} className="text-xs mt-1.5" /><KeySuspectLine voyage={voyage} where="chief" className="text-xs mt-1.5" />{/* 5.43-01 */}
       {v.shift && v.shift.n > 0 && <div className="text-xs text-sky-300 font-bold mt-1">◆ 시프팅 {v.shift.n} — 내림 {v.shift.out}/{v.shift.n} · 실음 {v.shift.in}/{v.shift.n}{v.shift.fc > 0 && <span className="text-yellow-300"> · ◆ 예보 {v.shift.fc}</span>}</div>}
       <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-xs">
         <CrewHeadChip v={v} voyage={voyage} appCount={(workers || []).length + (standby || []).length + (chiefs || []).length} departed={departed} />

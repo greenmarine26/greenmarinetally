@@ -71,7 +71,7 @@ export default function VoyageSummaryCard({ voyage, mode, voyageKey = '', reefer
     //  ★ 4.16 (§7.8-① · Fable 판정 ①): 막대·대수 = **평택분**. 시프팅은 아래 «◆ 시프팅 N — 내림 x/N · 실음 y/N» 줄이 따로 센다(작업량 «279+95» 는 화면 막대에 안 섞는다).
     const _prog = progressOf(sec, mode, _shiftSet, undefined, voyage && voyage.keepOnboard);   // 4.48 감사(상 1): 본선 잔류 뺌
     const _base0 = _slotN > 0 ? Math.max(_slotN, _realN) : containers.length;
-    const _done0 = Object.keys(compMap).filter((cn) => !isShiftOffPtk(_shiftSet, recMap, mode, cn)).length;
+    const _done0 = Object.keys(compMap).filter((cn) => !(_dU && _dU.keySus && _dU.keySus.has(cn)) && !isShiftOffPtk(_shiftSet, recMap, mode, cn)).length;
     const total = _prog.listTotal > 0 ? _prog.ptk.total : _base0;
     const done = _prog.listTotal > 0 ? _prog.ptk.done : _done0;
     // 2.08-02 (검수사 «전에 한번 수정한건 같습니다. 리퍼 엠티 알림건» — OBWH 선적 실측: 엠티 리퍼 26대가

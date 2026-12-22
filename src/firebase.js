@@ -16,7 +16,8 @@ import {
 import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
-import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
+import { keyShipOf, keyExtraBlocked, foldKeySuspects, keyCellMaybe, keySlotInfoOf, keySlotAt, stripKeyPos, KEY_EXTRA_BLOCK_TEXT, KEY_LOAD_BLOCK_TEXT } from './keySlots.js';   // 5.64: 키자리 한 벌
+import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, rawEdiByCnOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
@@ -1284,11 +1285,12 @@ export async function fbSetXraySeal(voyageKey, cn, seal, eseal, by, sealerOpt) {
 //    못 읽으면 null — 종전 갈래(기록 자리 → 계획)로 간다(완료는 이미 저장됐고, 자리 기록만 종전과 같아진다).
 //    반환 { bay, row, tier, byCn, warn } | null — warn 은 3.13 `_assign_warn`(규격·풀엠티·항구가 다른 맞교환).
 //    3.13 원문 «속성 같으면 비운 자리로 자동 맞교환» · «다르면 ⚠ 로 보인다» — 다르면 앱이 자리를 정하지 않는다(4.23-01 2차, 부르는 쪽이 적지 않는다).
-async function _autoSwapPosOf(voyageKey, mode, cn, cns) {
+async function _autoSwapPosOf(voyageKey, mode, cn, cns, recFix = null) {   // 5.64 recFix: 키자리 자리를 걷어 낸 이 컨의 기록(화면이 본 것과 같게)
   try {
     const base = `voyages/${voyageKey}/${mode}`;
-    const [e, r, c, tw] = await Promise.all(['ediContainers', 'records', 'completed', 'termWork']
+    const [e, r0, c, tw] = await Promise.all(['ediContainers', 'records', 'completed', 'termWork']
       .map((k) => get(ref(db, `${base}/${k}`)).then((s) => s.val())));
+    const r = recFix ? { ...(r0 || {}), [cn]: recFix } : r0;
     if (!e || !e[cn]) return null;                                   // 계획이 없는 컨은 맞교환 대상이 아니다(applyAutoSwap 과 같은 조건)
     const comp = { ...(((foldCnChange({ [mode]: { ediContainers: e, records: r || {}, completed: c || {} } })[mode] || {}).completed) || {}) };   // 5.38-01 (02c): 화면과 같은 칸
     for (const x of (Array.isArray(cns) && cns.length ? cns : [cn])) delete comp[x];
@@ -1302,6 +1304,34 @@ async function _autoSwapPosOf(voyageKey, mode, cn, cns) {
   return null;
 }
 
+//  ★ 5.64 — 선적의 키자리는 막힌 칸이다(검수사 «선적플랜에 그곳을 막아 놓습니다»). 자리를 쓰는 함수가 쓰기 전에 부른다 — 화면과 같은 판정 한 벌(keySlots).
+//    표에 없는 배·칸이면 아무것도 읽지 않고 지나간다. 키자리 표의 칸이면 저장 직전 항차 자료로 판정하고, 못 읽으면 저장하지 않는다(모르는 채 적지 않는다).
+async function _keyVoyNow(voyageKey) {
+  const v = await _peekVal(ref(db, `voyages/${voyageKey}`));   // 항차 본문 구독이 켜져 있어 캐시에서 온다
+  if (!v) return null;
+  let o = { ...v, key: voyageKey };
+  try { o = dropStaleRawEdi(o) || o; } catch (e) { console.warn('[5.64 키자리] 다른 항차 EDI 걸러내기 실패', e); }   // 화면(_postVoyage)이 버리는 지난 항차 EDI 원문이 막힘을 풀지 않게
+  return o;
+}
+async function _keyInfoNow(voyageKey) { const o = await _keyVoyNow(voyageKey); return o ? keySlotInfoOf(o) : null; }
+async function _keyBlocked(voyageKey, mode, cells) {
+  if (mode !== 'loading') return () => false;
+  const maybe = cells.filter((c) => c && c.bay && keyCellMaybe(voyageKey, c.bay, c.row, c.tier));
+  if (!maybe.length) return () => false;
+  const info = await _keyInfoNow(voyageKey);
+  if (!info) throw new Error('이 배 자료를 읽지 못해 키자리인지 확인하지 못했습니다. 신호를 확인하고 다시 눌러 주세요.');
+  return (c) => !!(c && c.bay && keySlotAt(info, c.bay, c.row, c.tier));
+}
+async function _keyLoadGuard(voyageKey, mode, cells) {
+  const hit = await _keyBlocked(voyageKey, mode, cells);
+  if (cells.some(hit)) throw new Error(KEY_LOAD_BLOCK_TEXT);
+}
+
+//  자료를 못 읽어 실린 자리를 못 적었다 — 완료는 저장됐으니 자리만 다시 고르라고 알린다.
+function _posUnread(cn) {
+  console.warn('[5.64 키자리] 자료를 못 읽어 실린 자리를 적지 않습니다', cn);
+  _writeNotice(`${cn} 선적 완료는 저장됐습니다. 자료를 읽지 못해 실은 자리는 적지 못했습니다. 자리를 다시 골라 주세요.`);
+}
 function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
   if (mode !== 'loading' || !voyageKey || !cn) return;
   (async () => {
@@ -1310,7 +1340,22 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
       const [recSnap, ediSnap] = await Promise.all([
         get(recR), get(ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`)),
       ]);
-      const cur = recSnap.val() || {}, edi = ediSnap.val() || {};
+      let cur = recSnap.val() || {}; const edi = ediSnap.val() || {};
+      //  ★ 5.64 — 앱에서 키자리로 골라 둔 자리는 없는 것으로 본다(완료는 막지 않는다). 화면도 같은 손질(keySlots.foldKeyPos)로 그 자리를 안 보이므로 «보이는 자리 = 저장되는 자리» 그대로다.
+      let _keyHit = false;
+      if (keyCellMaybe(voyageKey, cur.bay_actual, cur.row_actual, cur.tier_actual) || keyCellMaybe(voyageKey, cur.bay_assign, cur.row_assign, cur.tier_assign) || keyCellMaybe(voyageKey, cur.bay, cur.row, cur.tier)) {
+        const ki = await _keyInfoNow(voyageKey);
+        if (!ki) { _posUnread(cn); return; }
+        const s = stripKeyPos(cur, ki);
+        if (s !== cur) { cur = s; _keyHit = true; }
+      }
+      let _base = _keyHit ? { bay: cur.bay !== undefined ? cur.bay : null, row: cur.row !== undefined ? cur.row : null, tier: cur.tier !== undefined ? cur.tier : null } : {};   // 옮긴 기록 자리도 키자리에서 처음 자리로
+      //  적을 자리가 없으면 키자리 기록만 걷고 자리 없이 완료로 둔다(마감 점검 «자리 없이 완료»가 알린다)
+      const _keyClear = async () => {
+        if (!_keyHit) return;
+        await update(recR, { ..._base, bay_actual: null, row_actual: null, tier_actual: null, actual_at: null, actual_by: null, bay_assign: null, row_assign: null, tier_assign: null, assign_at: null, assign_by: null });
+        _writeNotice(`${cn} 선적 완료. 적힌 자리가 키자리라 쓰지 않았습니다. 실은 자리를 다시 골라 주세요.`);
+      };
       // 2.94-06: **여기가 이름표 → 실물로 바뀌는 유일한 지점이다.**
       //   자리는 «검수원이 정해 준 자리»(`*_assign`)가 있으면 그것, 없으면 지정/계획 순.
       const hasAssign = cur.bay_assign !== undefined && cur.bay_assign !== null && cur.bay_assign !== '';
@@ -1325,17 +1370,35 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
       //    이 컨을 «다른 컨이 비운 계획 칸»에 그렸는데 [선적확인] 은 DB 의 기록 자리·계획 칸을 적었다 — 계획 칸에는 이미 다른 컨이 실려
       //    «한 칸에 두 대», 기록 자리가 비어 있으면(«자리 없음») 자리 없이 완료됐다(모의 작업 MCAP 2호기 2차 seq 23 — MRSU3244990).
       //    사람이 정한 자리(assign)·실자리(actual)가 있으면 종전 그대로다(그때는 화면도 그 자리를 그린다).
-      const auto = hasAssign ? null : await _autoSwapPosOf(voyageKey, mode, cn, cns);
+      let auto = hasAssign ? null : await _autoSwapPosOf(voyageKey, mode, cn, cns, _keyHit ? cur : null);
       //  ★ 4.23-01 2차 — **규격·풀엠티·항구가 다른 맞교환(`_assign_warn`)은 실자리로 적지 않는다.** 3.13 원문 «속성 같으면 비운 자리로
       //    자동 맞교환» — 다르면 앱이 자리를 정하지 않는다. 모의 작업 2차 시뮬(OBWH FBIU5779479 풀 리퍼 CNYYY)에서 엠티 CNYNT 계획 칸
       //    14-05-82 가 확인 한 번에 실자리로 저장됐다(마감텔리 14-04-82). 종전 갈래(기록 자리 → 계획)도 쓰지 않는다 — 계획 칸에는 이미
       //    남이 실려 있어 그 칸을 적으면 «한 칸에 두 대» 다. 자리 없이 완료로 두고 마감 점검 «📍 자리 없이 완료» 가 알린다.
       //    화면은 이 컨에서 [선적확인] 대신 위치 지정을 연다(GuidedWorkPanel·BigResultCard)·리스트·상세는 utils.loadingNoPosAsk 가 먼저 묻는다.
-      if (auto && auto.warn) { console.info('[4.23-01] 규격·풀엠티·항구가 다른 맞교환 — 실자리를 적지 않습니다', cn, auto.warn); return; }
-      const b = hasAssign ? cur.bay_assign  : auto ? auto.bay  : (cur.bay  !== undefined ? cur.bay  : (edi.bay  || ''));
-      const r = hasAssign ? cur.row_assign  : auto ? auto.row  : (cur.row  !== undefined ? cur.row  : (edi.row  || ''));
-      const t = hasAssign ? cur.tier_assign : auto ? auto.tier : (cur.tier !== undefined ? cur.tier : (edi.tier || ''));
-      if (!b || !r || !t) return;                       // 자리 없이 완료된 건은 손대지 않는다
+      if (auto && auto.warn) { console.info('[4.23-01] 규격·풀엠티·항구가 다른 맞교환 — 실자리를 적지 않습니다', cn, auto.warn); await _keyClear(); return; }
+      let b = hasAssign ? cur.bay_assign  : auto ? auto.bay  : (cur.bay  !== undefined ? cur.bay  : (edi.bay  || ''));
+      let r = hasAssign ? cur.row_assign  : auto ? auto.row  : (cur.row  !== undefined ? cur.row  : (edi.row  || ''));
+      let t = hasAssign ? cur.tier_assign : auto ? auto.tier : (cur.tier !== undefined ? cur.tier : (edi.tier || ''));
+      if (!b || !r || !t) { await _keyClear(); return; }   // 자리 없이 완료된 건은 손대지 않는다
+      //  ★ 5.64 (검수 중1) — **어디서 온 자리든 적기 직전 마지막 값을 여기 한 곳에서 본다**(정한 자리·자동 맞교환·기록 자리·계획 자리 — 수석이 확정 플랜으로 키자리에 옮긴 것까지).
+      //    막힌 키자리면 원래(EDI) 자리로 적고, 원래 자리가 없거나 이미 다른 컨이 실려 있으면 적지 않고 알린다. 선사 EDI 가 정말 그 칸에 계획했으면 막힌 칸이 아니라 종전대로다.
+      if (keyCellMaybe(voyageKey, b, r, t)) {
+        const o = await _keyVoyNow(voyageKey);
+        if (!o) { _posUnread(cn); return; }
+        const ki = keySlotInfoOf(o);
+        if (keySlotAt(ki, b, r, t)) {
+          _keyHit = true; auto = null;
+          const L = o.loading || {}, k7 = (p) => `${parseInt(p.bay, 10)}/${String(p.row).padStart(2, '0')}/${String(p.tier).padStart(2, '0')}`, taken = new Set();
+          for (const [x, w] of Object.entries(L.completed || {})) if (x !== cn && w && w.flag !== 'missing') { const p = _dbPosOf((L.records || {})[x], (L.ediContainers || {})[x]); if (p.bay) taken.add(k7(p)); }
+          const p = [{ bay: edi.bay_edi0, row: edi.row_edi0, tier: edi.tier_edi0 }, { bay: cur.bay_orig, row: cur.row_orig, tier: cur.tier_orig }, rawEdiByCnOf(L)[cn] || {}]
+            .find((x) => x.bay && x.row && x.tier && !keySlotAt(ki, x.bay, x.row, x.tier) && !taken.has(k7(x)));
+          const inKey = keySlotAt(ki, cur.bay, cur.row, cur.tier);
+          _base = p ? { bay: String(parseInt(p.bay, 10)), row: String(p.row).padStart(2, '0'), tier: String(p.tier).padStart(2, '0') } : inKey ? { bay: '', row: '', tier: '' } : _base;
+          if (!p) { await _keyClear(); return; }
+          b = _base.bay; r = _base.row; t = _base.tier;
+        }
+      }
       const bI = String(parseInt(b, 10));
       const oa = String(cur.bay_actual ?? '');
       // TallyOne 1.54: **창고에 있던 컨을 실었으면 그때가 실물이 움직인 순간이다 — 창고 → 배.**
@@ -1356,7 +1419,7 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
       const _mirror = auto ? {
         bay: bI, row: r, tier: t,
         ...(cur.bay_orig === undefined ? { bay_orig: cur.bay !== undefined ? cur.bay : (edi.bay || ''), row_orig: cur.row !== undefined ? cur.row : (edi.row || ''), tier_orig: cur.tier !== undefined ? cur.tier : (edi.tier || '') } : {}),
-      } : {};
+      } : _base;
       await update(recR, {
         bay_actual: bI, row_actual: r, tier_actual: t,
         actual_at: Date.now(), actual_by: by || '',
@@ -1365,7 +1428,8 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
         ..._mirror,
         moves: moves.slice(-40),
       });
-    } catch (err) { console.warn('[1.50] 실린 자리 기록 실패 — 선적확인은 이미 저장됐습니다', cn, err); }   // 경로 기록 실패가 선적확인을 막지 않는다(4.23-01 감사 하-8: 빈 catch 금지)
+      if (_keyHit) _writeNotice(`${cn} 선적 완료. 적힌 자리가 키자리라 쓰지 않고 원래 계획 자리 ${pos(b, r, t)} 로 적었습니다. 실은 자리가 다르면 자리를 다시 골라 주세요.`);
+    } catch (err) { console.warn('[1.50] 실린 자리 기록 실패 — 선적확인은 이미 저장됐습니다', cn, err); if (keyShipOf({ key: voyageKey })) _posUnread(cn); }   // 경로 기록 실패가 선적확인을 막지 않는다(4.23-01 감사 하-8: 빈 catch 금지)
   })();
 }
 
@@ -1375,6 +1439,10 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
 //   완료 기록에 갱이 없으면 갱별 대수를 나중에 되살릴 방법이 없다 — 그날 인건비가 걸린 값이다.
 //   `completed/{cn}` = `{ at, by, equip }`. 빈 값이면 키를 아예 안 넣는다(옛 기록과 모양을 같게 둔다).
 //   ⚠ `equip` 은 **맨 뒤 선택 인자**다 — 기존 호출부는 안 넘겨도 종전과 똑같이 동작한다.
+//  5.64 — 완료를 적었다는 알림(화면 안에서만). 듣는 곳은 KeySlotNotice.KeySlotHost 하나 — 완료하는 길이 몇 곳이든(카드·트윈·목록·상세·베이) 이 두 함수를 지난다.
+function _emitDone(voyageKey, mode, cns) {
+  try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('gm-container-done', { detail: { voyageKey, mode, cns } })); } catch (e) { console.warn('[5.64] 완료 알림 실패', e); }
+}
 export async function fbCompleteContainer(voyageKey, mode, cn, by, flag = 'normal', note = '', equip = '') {
   assertCanRecordWork('완료');
   if (!flag || flag === 'normal') equip = await askCraneBeforeComplete(voyageKey, mode, String(equip || '').trim(), cn);   // 4.85: 내 호기가 터미널이 그 베이에 준 호기와 다르면 한 번 묻는다
@@ -1399,6 +1467,7 @@ export async function fbCompleteContainer(voyageKey, mode, cn, by, flag = 'norma
     return { ok: false, already: true, prev };
   }
   if (sl.carry) Object.assign(rec, sl.carry);
+  if (flag !== 'missing') _emitDone(voyageKey, mode, [cn]);   // 5.64: 약한 신호에서 서버 확인을 기다리지 않고 «아래는 키자리» 띠를 띄운다
   await _ackOrQueue(set(r, rec), '완료');
   _markLoadedPos(voyageKey, mode, cn, by);   // 1.50: 실린 자리 확정 + 경로 마지막 점
   _tallyInspector(voyageKey, mode, by);   // V9.16: 개인 누적 실적 (비차단 — 실패해도 완료 처리는 무관)
@@ -1412,6 +1481,7 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   assertCanWork('자리 수정');
   assertCanRecordWork('완료');
   if (!voyageKey || !cn || !bay || !row || !tier) throw new Error('자리 또는 컨 번호가 비었습니다');
+  await _keyLoadGuard(voyageKey, 'loading', [{ bay, row, tier }]);   // 5.64: 키자리는 막힌 칸
   equip = await askCraneBeforeComplete(voyageKey, 'loading', String(equip || '').trim(), cn);
   const base = `voyages/${voyageKey}/loading`;
   const sl = await _slotOf(voyageKey, 'loading', cn);   // 5.38-01 (02c): 옛 번호 완료도 같은 칸
@@ -1574,6 +1644,7 @@ export async function fbCompleteContainersAtomic(voyageKey, mode, cns, by, equip
     const s = slots[all.indexOf(cn)] || {};
     patch[`voyages/${voyageKey}/${mode}/completed/${s.target || cn}`] = { ...(eq ? { by, at, equip: eq } : { by, at }), ...(s.carry || {}) };
   }
+  _emitDone(voyageKey, mode, list);   // 5.64: 트윈은 두 대를 한 번에
   await _ackOrQueue(update(ref(db), patch), '완료');
   for (const cn of list) _markLoadedPos(voyageKey, mode, cn, by, list);   // 1.50: 트윈 둘 다 경로 남김 · 4.23-01: 같이 실은 컨은 맞교환 계산에서 둘 다 «누르기 직전» 상태로
   for (const _ of list) _tallyInspector(voyageKey, mode, by);   // V9.16: 트윈도 대수만큼 누적
@@ -1699,6 +1770,12 @@ export async function fbApplyTermSnapshot(voyageKey, mode, by) {
 
 export async function fbAddExtraContainer(voyageKey, mode, cn, by, info = {}, equip = '') {
   assertCanRecordWork('초과 컨 추가');
+  //  ★ 5.64 — 키자리(자료에 없는 20피트 빈 컨)는 저장하지 않는다. 화면(ExtraContainerModal)과 같은 판정 한 벌(keySlots.keyExtraBlocked)을 저장 직전 항차 자료로 다시 본다.
+  if (mode !== 'loading' && keyShipOf({ key: voyageKey }) && keyExtraBlocked({ key: voyageKey }, mode, cn, info)) {
+    const vk = await _peekVal(ref(db, `voyages/${voyageKey}`));   // 배·규격·풀/공이 맞을 때만 읽는다 — 항차 본문 구독이 켜져 있어 캐시에서 온다
+    if (!vk) throw new Error('이 배 자료를 읽지 못해 키자리인지 확인하지 못했습니다. 신호를 확인하고 다시 눌러 주세요.');
+    if (keyExtraBlocked({ ...vk, key: voyageKey }, mode, cn, info)) throw new Error(KEY_EXTRA_BLOCK_TEXT);
+  }
   const at = Date.now();
   const eq = String(equip || '').trim();
   const rec = {
@@ -1843,6 +1920,7 @@ export async function fbUnassignContainer(voyageKey, mode, cn, by) {
 //   - 위치 변경 시에만 actual ≠ 계획 (현장 적치 다름)
 export async function fbSetActualPosition(voyageKey, mode, cn, actualBay, actualRow, actualTier, by) {
   assertCanWork('자리 수정');
+  await _keyLoadGuard(voyageKey, mode, [{ bay: actualBay, row: actualRow, tier: actualTier }]);   // 5.64: 키자리는 막힌 칸
   const r = ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`);
   // 1.56: 이력 없는 좌표 쓰기였다(독립 재검증 P1-5) — 다른 모든 위치 변경은 moves 를 남기는데
   //   이 직통 경로(상세 모달·베이 빈칸 클릭·수석 편집)만 안 남겨 "지나온 자리"가 끊겼다.
@@ -2080,6 +2158,7 @@ export async function fbSavePlanDraft(voyageKey, draft, by) {
 //   positions: { cn: {bay,row,tier} | {storage:true} }
 export async function fbCommitPlan(voyageKey, positions, by) {
   assertCanWork('선적 플랜 확정');
+  await _keyLoadGuard(voyageKey, PLAN_MODE, Object.values(positions || {}));   // 5.64: 키자리로 옮기는 플랜은 확정하지 않는다
   const base = `voyages/${voyageKey}/${PLAN_MODE}`;
   const snap = await get(ref(db, `${base}/ediContainers`));
   const edi = snap.val() || {};
@@ -2212,6 +2291,7 @@ function _dbPosOf(rec, edi) {
 //     양하는 계획=실물이라 종전 판정이 맞다.
 export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, newRow, newTier, by, opts = {}) {
   const isLoading = (mode === 'loading');
+  await _keyLoadGuard(voyageKey, mode, [{ bay: newBay, row: newRow, tier: newTier }]);   // 5.64: 키자리는 막힌 칸 — 아무것도 쓰기 전에
   // 검수사가 **교환/미배정을 직접 지시한** 경로인가. 지시가 있으면 시퀀스 여부를 되묻지 않는다
   //   (「⇅ 앞뒤 맞교환」은 이미 검수사가 앱 안 모달에서 확인을 누른 뒤에 온다).
   const explicitSwap = !!opts.swapWith || opts.displacedMode === 'swap';
@@ -2392,7 +2472,10 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
       }
       return true;
     };
-    if (explicitSwap && aOldBay && aOldRow && aOldTier) {
+    //  5.64: 밀려난 컨도 키자리로 보내지 않는다(잘못 적힌 자리에서 맞바꾼 경우) — 갈 데가 없는 것과 같다.
+    const _pD = { bay: recD.bay_orig !== undefined ? recD.bay_orig : (ediD.bay || ''), row: recD.row_orig !== undefined ? recD.row_orig : (ediD.row || ''), tier: recD.tier_orig !== undefined ? recD.tier_orig : (ediD.tier || '') };
+    const keyHit = await _keyBlocked(voyageKey, mode, [{ bay: aOldBay, row: aOldRow, tier: aOldTier }, _pD]);
+    if (explicitSwap && aOldBay && aOldRow && aOldTier && !keyHit({ bay: aOldBay, row: aOldRow, tier: aOldTier })) {
       // 명시적 자리 교환 — 옛 규칙 그대로 A 의 옛 자리로 보낸다(검수사가 지시한 교환).
       await _updatePositionFields(voyageKey, mode, displaced, aOldBay, aOldRow, aOldTier, by, { why: 'swap', byCn: cn, planOnly: true });
       displacedTo = { bay: aOldBay, row: aOldRow, tier: aOldTier };
@@ -2411,7 +2494,7 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
       const pt = recD.tier_orig !== undefined ? recD.tier_orig : (ediD.tier || '');
       // 계획 자리가 지금 A 가 들어가는 바로 그 칸이면 갈 데가 없는 것과 같다.
       const sameAsTarget = !!pb && String(parseInt(pb, 10)) === newBayIntD && pr === newRow && pt === newTier;
-      if (pb && pr && pt && !sameAsTarget && slotFree(pb, pr, pt)) {
+      if (pb && pr && pt && !sameAsTarget && slotFree(pb, pr, pt) && !keyHit(_pD)) {
         await _updatePositionFields(voyageKey, mode, displaced, pb, pr, pt, by, { why: 'displaced', byCn: cn, planOnly: true });
         displacedTo = { bay: pb, row: pr, tier: pt };
         displacedToOwnPlan = true;
@@ -2681,6 +2764,7 @@ function _postVoyage(k, v) {
   try { v = dropOtherPortRecords(v); } catch (e) { console.warn('[타항 리스트] 걸러내기 실패 —', k, e); }   // 5.31-02: 배 전체 리스트의 타항분(인천·광양·부산…)은 읽을 때 가린다 — KKLC 2611N «앱스스로 평택것만 추출해서 읽어와야»   // 4.84-01: 양하 덱플랜이 선적에 잘못 올라와 있어도 선적 화면에는 그리지 않는다
   try { v = foldCnChange(v); } catch (e) { console.warn('[컨번호 변경] 같은 칸 맞추기 실패 —', k, e); }   // 5.38-01: 번호 변경(prevCn)·번호 오타 짝(termCn)의 옛 번호 완료·리스트 행을 새 번호 칸으로(진행 숫자 280/280) — 보관 때 restoreStaleRawEdi 가 되돌린다
   try { v = foldBundleDone(v); } catch (e) { console.warn('[빈 FR 묶음] 대표번호 완료 따라가기 실패 —', k, e); }   // 5.47: EDI 대표번호 완료면 묶음 나머지도 완료로 보인다(DB 에 쓰지 않음)
+  try { v = foldKeySuspects(v); } catch (e) { console.warn('[5.64 키자리 의심] 가리기 실패 — 종전대로 셉니다:', k, e); }   // 5.64: 자료에 없는 20피트 빈 컨(키자리)을 내린 기록은 대수에서 가린다(메모리만 — DB·보관본은 그대로) · 리스트에 들어오면 저절로 정상 양하
   try { v = applyCatosPos(v); } catch (e) { console.warn('[터미널 자리] 반영 실패 —', k, e); }
   try { v = inferDischargePos(v); } catch (e) { console.warn('[양하 내린 칸 추정] 반영 실패 —', k, e); }   // 4.55-03: 양하 완료 순서로 먼저 나온 컨의 실제 칸 추정(메모리만) — 다음 줄 맞교환이 밀려난 컨을 보낸다
   try { v = applyAutoSwap(v); } catch (e) { console.warn('[자동 맞교환] 반영 실패 —', k, e); }   // 3.13: 밀려난 계획 컨 → 비운 자리
@@ -3434,7 +3518,10 @@ export async function fbGetArchiveVoyage(voyageKey) {
     if (k.startsWith('_')) continue;
     out[k] = v;
   }
-  return foldBundleDone(foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(out))))));   // 5.47: 묶음 대표번호 완료 따라가기도 같은 한 벌   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
+  const fold = (o) => {   // 5.64: 아래 한 벌 뒤에 키자리 의심도 가린다(마감텔리)
+    return foldBundleDone(foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(o))))));   // 5.47: 묶음 대표번호 완료 따라가기도 같은 한 벌   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
+  };
+  return foldKeySuspects(fold(out));
 }
 
 // ── TallyOne 1.6: 마감 텔리 생성 시각 기록 ──

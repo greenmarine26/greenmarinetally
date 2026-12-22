@@ -5,6 +5,8 @@
 import React, { useMemo, useState } from 'react';
 import { readSheetPhoto, matchSheetRuns, sheetCandidates, isoOk, sheetSlotOk } from '../sheetPhoto.js';
 import { fbSetActualPosition, fbCompleteContainer } from '../firebase.js';
+import { useKeyInfo } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { keySlotAt, KEY_LOAD_BLOCK_TEXT } from '../keySlots.js';
 import { getEquipNumber } from '../utils.js';
 import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
@@ -17,6 +19,7 @@ export default function SheetPhotoModal({ voyage, voyageKey, inspector, onClose 
   const [rows, setRows] = useState(null);
   const [done, setDone] = useState(null);
   const cands = useMemo(() => sheetCandidates(voyage), [voyage]);
+  const keyInfo = useKeyInfo(voyage);   // 5.64
   //  3.58-05: 이 배 베이사전에 없는 칸은 자동으로 넣지 않는다(사전 없으면 판정 안 함).
   const slotOk = (b, r, t) => { try { const d = ((typeof window !== 'undefined' && window.__fbShipBayDict) || {})[String((voyage && voyage.info && voyage.info.vsl) || '').toUpperCase()]; return sheetSlotOk(d ? (d.bayDef || d) : null, b, r, t); } catch (e) { return null; } };
   const rec = (voyage && voyage.loading && voyage.loading.records) || {};
@@ -61,6 +64,9 @@ export default function SheetPhotoModal({ voyage, voyageKey, inspector, onClose 
     if (noSlot.length) { setErr(`이 배에 없는 칸이에요: ${noSlot.join(', ')} — 칸 번호를 고쳐 주세요`); return; }
     const dupS = slots.filter((c, i, a) => a.indexOf(c) !== i);
     if (dupS.length) { setErr(`한 칸에 컨이 둘이에요: ${Array.from(new Set(dupS)).join(', ')} — 칸 번호를 고쳐 주세요`); return; }
+    //  5.64: 막힌 키자리에 적은 줄이 있으면 칸 번호를 고칠 때까지 저장하지 않는다(위 «없는 칸» 과 같은 길)
+    const ks = list.filter((r) => keySlotAt(keyInfo, r.bay, r.row, r.tier));
+    if (ks.length) { setErr(`${ks.map((r) => `${r.pick} ${r.bay}-${r.row}-${r.tier}`).join(', ')} — ${KEY_LOAD_BLOCK_TEXT} 칸 번호를 고쳐 주세요.`); return; }
     if (!window.confirm(`${list.length}대의 선적 자리를 기록할까요?\n(이미 같은 자리인 컨은 건너뜁니다)`)) return;
     setBusy('기록하는 중…'); setErr('');
     const by = inspector || ''; const equip = getEquipNumber ? (getEquipNumber() || '') : '';

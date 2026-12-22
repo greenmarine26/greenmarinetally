@@ -4,6 +4,7 @@ import { allStaffNames } from './staffList.js';
 import { storageFor } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸은 공용 PC 에서 sessionStorage 로(개인 기기는 그대로)
 import { isChiefDuty } from './equipHold.js';   // 5.44-03: 상황판 AI 칩에서 수석을 뺀다 — 수석 판정 한 벌(equipHold 는 workShift·staffList 만 불러 순환 없음)
 import { inspectorStatus } from './inspectorStatus.js';   // 5.09: 수석 접속 판정(presentChiefsOf)은 홈·상황판과 같은 한 벌
+import { keySuspectsOf, restoreKeySuspects } from './keySlots.js';   // 5.64: 키자리(자료에 없는 20피트 빈 컨) 판정 한 벌 — keySlots 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌 — tallyReport 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다(모듈을 읽는 시점에 상대 값을 쓰는 곳 없음 — smoke_onebook487 이 두 순서로 읽어 본다)
 import { trackCranes } from './craneTrack.js';
 import { listBaseKey as _lrBaseKey, newerListRev as _lrNewer } from './listRevision.js';   // 5.39: 앱 리스트 올리기 판 순서 — 합본과 같은 개정 서열(listRevision 은 import 가 없어 순환 없음)   // 5.21: 같은 시각 다른 호기 위치로 컨마다 호기를 따라가는 한 벌(순수 모듈 — utils 를 부르지 않는다)
@@ -43,7 +44,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
+// (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
+export const APP_VERSION = 'TallyOne 5.64'   // 5.64 키자리(연태 OBWH 홀드 싱글자리 열 칸 — 자료에 없는 20피트 빈 컨이 늘 실려 있는 칸) 신호 — 판정 한 벌 src/keySlots.js · 바로 위 컨이 카드·상세에 뜨거나 완료되면 «이 아래는 키자리» · 베이 그림 «키» · 자료에 없는 번호 빨간 안내 · 자료에 없는 20피트 공은 초과로 저장 안 함 · 터미널이 내린 것으로 오면 키자리 의심(대수·MFN·추가분 밖) · 선적에서는 막힌 칸(고를 수 없음 · 저장 안 함 · 선적 플랜 인쇄 X). 검수사 2026-12-22 «키자리에 있는컨이라 내려서는 안된다는 신호를 줘야 합니다» · «선사의 지시없이는 아무도 못내립니다». 연막 tools/smoke_keyslot564.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.62'   // 5.62 시작 보고를 마치면 그 모드 베이모드가 바로 열린다(남은 장이 하나면 저절로 · 여럿이면 장만 한 번) · 한쪽 단만 남았거나 양하 데크가 남은 장은 단을 묻지 않는다 · 커버가 이미 열린 장에서 데크를 마치면 홀드로. 검수사 2026-12-22 «양하든 선적이든 베이모드로 봅니다» · «올려도 된다고 해주세요»(피클(미르) 초안 · 뮤즈 · 제미나이 · 코파일럿 · 합침 클로드).
 // (앞 판) APP_VERSION = 'TallyOne 5.61'   // 5.61 작업 단순화 2 — 한 판을 세 곳에서(가 피클(미르) · 나 뮤즈 · 다 직원 클로드 · 합침 클로드). 중단 사유 한 번에 보고 · 호기 이동 뒤 머리 호기 바뀜 · 해치 장수 한 번만 · 마지막 컨 확인에 해치 보고 묶음 · 작업 시작 탭 끝 4자리 조회 · 주야간·인계서·마감 점검 카톡 보내기. 검수사 2026-12-22 «한번에 처리하되 일을 세군데에서 하면 되지 않을까요».
 // (앞 판) APP_VERSION = 'TallyOne 5.60'   // 5.60 작업 단순화 ① 양하 완료 물음에 [양하 완료하고 N호기 선적 시작] — 두 보고를 함께 기록하고 카톡 한 번(시험장 12번 → 5번) ② 양하 홀드 끝 물음에 [⚓ 이 홀드 바로 선적 (N대)] — 선적 모드·그 베이 홀드로 바로(검수사 2026-12-22 26번 홀드). 검수사 «화면 개편이라고 화면만 바뀌면 그건 의미가 좀 떨어집니다».
@@ -139,7 +141,8 @@ export const APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]�
 //  5.55 — 소유자 화면만 바뀐 판이라 «[관리]» 표지 — 소유자만 배너.
 //  5.56 — DB 출입증 1단계(소유자 관리 몫 · 화면 변화 없음)라 «[관리]» 표지 — 소유자만 배너.
 //  5.57 — 관리앱 독립(주인 일은 구글 계정) — 소유자 관리 몫이라 «[관리]» 표지(소유자만 배너).
-export const APP_NOTE = '[관리] 5.63 인원 관리가 다른 탭처럼 화면으로 열리고, 이름을 누르면 막기와 권한이 나옵니다. 퇴사한 사람은 기타 탭에서만 봅니다.';
+// (앞 판) APP_NOTE = '[관리] 5.63 인원 관리가 다른 탭처럼 화면으로 열리고, 이름을 누르면 막기와 권한이 나옵니다. 퇴사한 사람은 기타 탭에서만 봅니다.';
+export const APP_NOTE = '[관리] 5.64 연태배는 키자리 위 컨을 내릴 때 아래 컨을 내리지 말라고 알립니다. 선적에서는 키자리를 막아 자료에 없는 컨을 넣지 못합니다.';
 // (앞 판) APP_NOTE = '[관리] 5.62 작업 시작을 보고하면 베이모드가 바로 열립니다. 남은 베이가 여럿이면 베이만 한 번 고르고, 한쪽 단만 남았으면 단은 묻지 않습니다.';
 // (앞 판) APP_NOTE = '[관리] 5.61 중단 사유를 누르면 바로 보고되고, 마지막 컨 확인 때 해치 보고를 같이 합니다. 작업 시작 화면에서도 끝 4자리를 찾습니다.';
 // (앞 판) APP_NOTE = '[관리] 5.60 양하 완료 때 바로 선적 시작을 함께 보고합니다. 양하 홀드가 끝나면 그 홀드 선적으로 바로 갑니다.';
@@ -10725,7 +10728,7 @@ export function dropStaleRawEdi(voyage) {
 //  보관(archive) 처럼 항차를 DB 에 다시 쓰는 길은 이것으로 걸러낸 원문을 되돌려 놓고 표식을 지운다(자료를 잃지 않는다).
 export function restoreStaleRawEdi(voyage) {
   if (!voyage || typeof voyage !== 'object') return voyage;
-  let out = voyage;
+  let out = restoreKeySuspects(voyage);   // 5.64: 대수에서 가린 키자리 의심 완료 기록도 되돌린다(보관본은 RTDB 그대로)
   for (const mode of ['discharge', 'loading']) {
     const sec = out[mode]; const st = sec && sec._staleRawEdi;
     if (!st) continue;
@@ -11401,7 +11404,7 @@ export function progressOf(section, mode, shiftSet, ptkCns, keepOnboard) {
     const inBase = baseSet.has(cn), inShift = ss.has(cn);
     if (inBase) baseDone += 1;
     if (inShift) moves += 1;
-    if (!inBase && !inShift) extra += 1;
+    if (!inBase && !inShift && !(_U && _U.keySus && _U.keySus.size && _U.keySus.has(unitCnNorm(cn)))) extra += 1;   // 5.64: 키자리 의심은 무적·초과로도 세지 않는다
   }
   //  4.25: set = 평택분 분모 집합 그대로(숫자는 안 바뀐다) — 홈 상세 «베이별 진행» 이 이 집합을 베이로 나눈다(칸 합 = ptk.total · 두 벌 금지).
   return { listTotal: listCns.size, base: baseSet.size, baseDone, shiftN: ss.size, moves, extra,
@@ -11409,6 +11412,7 @@ export function progressOf(section, mode, shiftSet, ptkCns, keepOnboard) {
            ptk: { total: baseSet.size, done: baseDone }, shift: { total: ss.size, done: moves }, set: baseSet,
            mfnN: (_U && _U.basis !== 'edi' && _U.mfn) ? [..._U.mfn].filter((cn) => baseSet.has(cn)).length : 0,
            mfnExtraN: (_U && _U.basis !== 'edi' && _U.mfn && _U.mfn.size && _U.extra) ? [..._U.extra].filter((cn) => baseSet.has(cn)).length : 0,
+           keySusN: (_U && _U.keySus) ? _U.keySus.size : 0,   // 5.64: 키자리 의심 — 총계 밖(홈·상황판이 번호와 함께 따로 보인다)
            mgnConfN: (_U && _U.mgn) ? _U.mgn.size : 0 };   // 5.44-01 덧붙임 9: 총계에서 뺀 MGN 확정 수   // 4.59-01: MFN 문구에 섞이지 않게 추가분 대수도 싣는다   // 4.58: 총계 안의 MFN 대수 — 홈 카드 «(리스트 234 + MFN 44)»
 }
 
@@ -11479,8 +11483,8 @@ export function mfnItemsOf(voyage) {
   const it = m && typeof m === 'object' && m.items && typeof m.items === 'object' ? m.items : null;
   //  5.43-01 — mfnList 가 없어도 터미널이 내린 MFN(mfnTermItemsOf)은 MFN 이다. 수집기 목록이 있으면 그것이 먼저고, 터미널 판정은 빈 자리만 채운다.
   if (!it) return mfnTermItemsOf(voyage, {});
-  const out = {};
-  for (const [k, x] of Object.entries(it)) if (x && (MFN_RELOAD_COUNTS || !x.reload)) out[k] = x;
+  const out = {}, _ks = keySuspectsOf(voyage).suspects;   // 5.64: 키자리 의심은 MFN 이 아니다
+  for (const [k, x] of Object.entries(it)) if (x && (MFN_RELOAD_COUNTS || !x.reload) && !(_ks.size && _ks.has(unitCnNorm(x.cn || k)))) out[k] = x;
   //  ★ 4.59-05 (검수사 2026-10-31 19:55·19:57 터미널 컨테이너 정보조회 화면 — TRHU4332492 는 양하 NIKEN 642N · 양하항 KRPTK · 선내위치 44-08-86 · 선적 칸은 비어 있다) —
   //    MOVINS 파일은 이 컨을 «선적(LOA)» 으로 적어 mfnList 에서 빠졌지만 터미널 자료(EDI)엔 평택 양하 컨으로 있다. 메일 양하 리스트에 없고 터미널 EDI 엔 있으면 그 컨이 MFN 이다.
   //    mfnList 가 있는 배(수집기가 이동지시를 읽은 배)에서만, 리스트가 있을 때만 — 컨번호를 코드에 박지 않는 한 규칙이다. 가르는 곳은 이 함수 한 곳(소비처는 이 결과만 쓴다).
@@ -11556,7 +11560,9 @@ export function mfnTermItemsOf(voyage, base) {
   let keep = {};
   try { keep = keepOnboardOf(voyage) || {}; } catch (e) { console.warn('[5.43-01 터미널 MFN] 본선 잔류 지시 읽기 실패 — 지시 없이 판정합니다:', e); }
   const _planSet = new Set(planCns);
+  const _ks = keySuspectsOf(voyage).suspects;   // 5.64: 키자리 의심(자료에 없는 20피트 빈 컨)은 MFN 이 아니다 — 리스트에 들어오면 저절로 정상 양하
   for (const cn0 of [...doneCns, ...planCns]) {
+    if (_ks.size && _ks.has(unitCnNorm(cn0))) continue;
     const cn = unitCnNorm(cn0);   // 02d: 완료 키에 공백·소문자가 섞여도 한 컨(유닛 한 벌이 같은 다듬기로 추가분과 겹치지 않게 막는다)
     if (!_unitKey(cn) || out[cn] || shift.has(cn) || keep[cn] || keep[cn0]) continue;
     const r = recs[cn] || recs[cn0];
@@ -11660,6 +11666,7 @@ export function mgnActionsOf(p) {
 export function attachCatosPlanToSec(voyage) {
   if (!voyage || typeof voyage !== 'object' || !(voyage.catosPlan || voyage.info || voyage.swapFix) || !voyage.discharge || typeof voyage.discharge !== 'object') return voyage;
   try {
+    Object.defineProperty(voyage.discharge, '_voyAll', { value: voyage, enumerable: false, configurable: true, writable: true });   // 5.64: 키자리 의심 판정(keySlots)은 선적·시프팅 자료까지 보고 «자료에 없다» 고 한다 — 양하 묶음만 받는 진행 숫자도 같은 답
     Object.defineProperty(voyage.discharge, '_catosPlan', { value: voyage.catosPlan, enumerable: false, configurable: true, writable: true });
     Object.defineProperty(voyage.discharge, '_swapFix', { value: voyage.swapFix || null, enumerable: false, configurable: true, writable: true });   // 5.45: 진행 숫자도 맞교환 확정(swapFix 짝)을 MGN 으로
     if (voyage.info) Object.defineProperty(voyage.discharge, '_voyInfo', { value: voyage.info, enumerable: false, configurable: true, writable: true });   // 5.44-01 덧붙임 9: 출항 판정도 양하 묶음만 받는 진행 숫자에서
@@ -11713,8 +11720,9 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
   //  ★ 5.35-02 — 벌크 화물(XNX… 차량·잡화 — isBulkCargoUnit)은 컨테이너 양하분이 아니다. 검수사 2026-12-02 08:36 RZOR R133E «양하 평택 187 · 갑판 186 · 미지정 1대(해당 선사 EDI 추가 필요) · 실번호 의심 1건» —
   //    셋 다 전기버스 XNX26331001 한 대였다. 수석 마감텔리는 이것을 «Bulk» 줄로 따로 센다. 들어오는 자리(이 한 벌)에서 뺀다 — 홈 카드·미르·브리핑·실번호 점검·마감텔리 컨테이너 줄이 같은 수(186).
   //    벌크 목록은 bulk 로 돌려준다(마감텔리 Bulk 줄 tallyReport.tallyBulkOf · 검증 상자 안내).
+  const _keyS = keySuspectsOf(voyage), _isKey = (cn) => _keyS.suspects.size > 0 && _keyS.suspects.has(unitCnNorm(cn));   // 5.64: 키자리 의심(자료에 없는 20피트 빈 컨을 내림)은 양하분이 아니다 — 총계·추가분·MFN 어디에도 넣지 않는다(다시 실어야 한다 · 검수사 2026-12-22)
   const _bulkU = new Set(Object.entries(recs).filter(([cn, r]) => r && !ediKeyOf.has(cn) && isBulkCargoUnit(cn, r)).map(([cn]) => cn));   // 감사 하-1: EDI 자리표시 키 행도 cn 으로(ediKeyOf)
-  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge') && !_othP.has(cn) && !_bulkU.has(cn));
+  const rows = Object.entries(recs).filter(([cn, r]) => _unitKey(cn) && r && isListOriginRecord(r) && !isOppositeDirRecord(r, 'discharge') && !_othP.has(cn) && !_bulkU.has(cn) && !_isKey(cn));
   const cust = rows.filter(([, r]) => r._customs);
   const basis = cust.length ? 'customs' : (rows.length ? 'list' : 'edi');
   const extra = new Set();
@@ -11723,13 +11731,14 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
   //    20:08 «수정본이 오면 또 수정본 대로 맞아질것입니다. 자료가 맞춰서 올테니까요». 4.48 은 메일 한 통으로 317 → 315 를 만들었다(MAMP 641N). 이제 양하 EDI·리스트가 고쳐져 와야 수가 바뀐다.
   //    keepIn — 지시 컨 가운데 이 집합에 든 것(아직 안 내린 것). 세관 목록 밖이어도 «추가분(신고 대상)» 표식은 달지 않는다(메일이 설명한다) — 내렸으면(완료 기록) 종전대로 추가분.
   const keep = keepOnboardOf(voyage);
-  if (basis === 'edi') { const _ke = new Set([...ediPtk].filter((cn) => onPtk(cn) && keep[cn])); return { basis, set: new Set([...ediPtk].filter((cn) => onPtk(cn))), extra, listSet: new Set(), ediKeyOf, transit: new Set(), shiftSet: shSet, keepIn: _ke, mfn: new Set(), mfnItems: new Map(), bulk: _bulkU }; }   // 4.58: 목록 없는 배(basis 'edi')는 소비처가 U.set 을 안 보고 EDI POD 평택분을 직접 센다 — MFN 을 set 에 더하면 소비처마다 답이 갈려 더하지 않는다(MFN 목록 출력은 mfnList 를 직접 읽는다)
+  if (basis === 'edi') { const _ke = new Set([...ediPtk].filter((cn) => onPtk(cn) && keep[cn])); return { basis, keySus: _keyS.suspects, keyDoubt: _keyS.doubts, set: new Set([...ediPtk].filter((cn) => onPtk(cn) && !_isKey(cn))), extra, listSet: new Set(), ediKeyOf, transit: new Set(), shiftSet: shSet, keepIn: _ke, mfn: new Set(), mfnItems: new Map(), bulk: _bulkU }; }   // 4.58: 목록 없는 배(basis 'edi')는 소비처가 U.set 을 안 보고 EDI POD 평택분을 직접 센다 — MFN 을 set 에 더하면 소비처마다 답이 갈려 더하지 않는다(MFN 목록 출력은 mfnList 를 직접 읽는다)
   const picked = (r) => !!(r.pod_pick && r.pod && !isPyeongtaekPort(r.pod));   // 3.53: 평택 아닌 POD 를 고른 행
   const listSet = new Set((basis === 'customs' ? cust : rows).filter(([cn, r]) => !picked(r)).map(([cn]) => cn));
   const keepIn = new Set();
   const _mfnAll = new Set(Object.entries(mfnItemsOf(voyage)).map(([k, it]) => unitCnNorm((it && it.cn) || k)));   // 5.43-01 02d: 다듬은 번호로 — 완료 키가 « mrku…» 꼴이어도 MFN 컨을 추가분으로 한 번 더 세지 않는다   // 4.58: MFN 컨은 완료·실적이 생겨도 MFN 이다(추가분보다 먼저) — 터미널은 278대를 모두 내리므로 작업이 진행돼도 MFN 표시·대수가 줄면 안 된다
   const _doneCn = (cn) => { const w = comp[cn]; return !!(w && !(typeof w === 'object' && w.flag === 'missing')) || !!tw[cn]; };
   const add = (cn) => {
+    if (_isKey(cn)) return;   // 5.64
     if (!(_unitKey(cn) && !listSet.has(cn) && !_bulkU.has(cn) && !_mfnAll.has(unitCnNorm(cn)) && !(recs[cn] && picked(recs[cn])) && onPtk(cn))) return;   // 5.35-02 감사 상-1: 완료·실적이 생긴 벌크가 추가분으로 되살아나지 않게
     if (keep[cn] && !_doneCn(cn)) { keepIn.add(cn); return; }   // 4.48-03: 예정 — 세지만 추가분(신고 대상) 표식은 안 단다
     extra.add(cn);
@@ -11747,7 +11756,7 @@ export function ptkDischargeUnitsOf(voyage, shiftSet) {
     if (!it || !_unitKey(cn) || listSet.has(cn) || extra.has(cn) || keepIn.has(cn) || !onPtk(cn) || (recs[cn] && picked(recs[cn]))) continue;
     mfn.add(cn); mfnItems.set(cn, it);
   }
-  const R = { basis, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems, bulk: _bulkU, mgn: new Set(), mgnWhy: new Map() };
+  const R = { basis, keySus: _keyS.suspects, keyDoubt: _keyS.doubts, set: new Set([...[...listSet].filter(onPtk), ...extra, ...keepIn, ...mfn]), extra, listSet, ediKeyOf, transit, shiftSet: shSet, keepIn, mfn, mfnItems, bulk: _bulkU, mgn: new Set(), mgnWhy: new Map() };
   //  ★ 5.45 — 수석·검수사가 누른 확정(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다»). 출항 실적을 기다리지 않는다.
   //    ① records 표식(mgn_pick — MGN 확정·맞교환 확정) ② 맞교환 줄(swapFix — 앱 단추·수석·수집기 어느 쪽이 넣었든) 가운데 한쪽이 아직 안 내린 세관 목록 컨이고
   //    다른 쪽이 내린 목록 밖 컨(MFN·추가분)인 짝. 둘 다 그 목록 컨이 평택 양하분(총계)에 있고 완료·실적이 없을 때만 — 내렸거나(완료), POD 확정으로 평택분이 아니면 세지 않는다.
@@ -11816,10 +11825,11 @@ export function markDischargeUnit(c, U) {
   if (!c || !c.cn || !U || U.basis === 'edi') return c;
   const ex = U.extra.has(c.cn), tr = U.transit.has(c.cn);
   const mf = !!(U.mfn && U.mfn.has(c.cn));
+  const kd = !!((ex || mf) && U.keyDoubt && U.keyDoubt.has(unitCnNorm(c.cn)));   // 5.64: 규격·풀/공을 몰라 종전대로 센 컨 — «키자리인지 확인» 꼬리표
   if (!ex && !tr && !mf) return c;
   //  4.58: MFN 표식 — _mfn · 원래 도착항(_mfnDest · Baplie) · 중국행(_mfnChina) · 재적재(_mfnReload) · 이동지시 상태(_mfnHan DIS/LOA/RES)
   const it = mf ? (U.mfnItems && U.mfnItems.get(c.cn)) || {} : null;
-  return { ...c, ...(ex ? { _extraOfList: true, _extraBasis: U.basis } : {}), ...(tr ? { _ediTransit: true } : {}),
+  return { ...c, ...(kd ? { _keyDoubt: true } : {}), ...(ex ? { _extraOfList: true, _extraBasis: U.basis } : {}), ...(tr ? { _ediTransit: true } : {}),
            ...(mf ? { _mfn: true, _mfnDest: it.dest || '', _mfnReload: !!it.reload, _mfnHan: it.han || '', ...(mfnIsChinaDest(it.dest) ? { _mfnChina: true } : {}) } : {}) };
 }
 
@@ -11841,7 +11851,7 @@ function _mfnItemsCached(voyage) {
   const cp = catosPlanOfVoyage(voyage) || {};
   const deps = [d, d.records, d.completed, d.termWork, d.ediContainers, d.mfnList, d.termSeen, cp, cp.dis, voyage.restowList, voyage.keepOnboard, voyage.shiftManual,
     Object.keys(d.completed || {}).length, Object.keys(d.termWork || {}).length, Object.keys(d.records || {}).length,
-    _mfnMemoSig(cp.dis, (v) => String(v)), _mfnMemoSig(d.completed, (w) => (w && typeof w === 'object' ? `${w.src || ''}${w.flag || ''}${w.at || ''}` : String(w))), _mfnMemoSig(d.termSeen, () => '1')];
+    _mfnMemoSig(cp.dis, (v) => String(v)), _mfnMemoSig(d.completed, (w) => (w && typeof w === 'object' ? `${w.src || ''}${w.flag || ''}${w.at || ''}` : String(w))), _mfnMemoSig(d.termSeen, () => '1'), [...keySuspectsOf(voyage).suspects.keys()].sort().join(',')];   // 5.64: 키자리 의심이 바뀌면(선적 자료·규격이 늦게 옴) 다시 센다
   const hit = _mfnItemsMemo.get(voyage);
   if (hit && hit.deps.length === deps.length && hit.deps.every((x, i) => x === deps[i])) return hit.val;
   const val = mfnItemsOf(voyage);
@@ -12166,7 +12176,7 @@ export function applyDischargeUnits(rows, voyage, shiftSet) {
   const own = dSec.ediContainers && Object.keys(dSec.ediContainers).length ? dSec.ediContainers : null;
   const ss = new Set(shiftSet instanceof Set ? shiftSet : (Array.isArray(shiftSet) ? shiftSet : []));
   for (const x of list) if (isD(x) && x._shift) ss.add(x.cn);   // 4.20 감사: 콘앱이 «시프팅분» 으로 찍은 행도 한 벌 판정의 시프팅 집합으로
-  const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: own || Object.fromEntries(list.filter(isD).map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard, swapFix: (voyage && voyage.swapFix) || dSec._swapFix || null }, ss);   // 5.45: 맞교환 확정(swapFix 짝)도 MGN 으로 — 콘앱·미르 같은 답   // 4.48 감사(상 2): 본선 잔류를 같이 넘긴다(콘앱 미르가 317 로 셌다)
+  const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: own || Object.fromEntries(list.filter(isD).map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard, _keyVoy: voyage, swapFix: (voyage && voyage.swapFix) || dSec._swapFix || null }, ss);   // 5.45: 맞교환 확정(swapFix 짝)도 MGN 으로 — 콘앱·미르 같은 답   // 4.48 감사(상 2): 본선 잔류를 같이 넘긴다(콘앱 미르가 317 로 셌다)
   if (U.basis === 'edi') return { rows: list, U };
   const recs = dSec.records || {}, comp = dSec.completed || {};
   const off = (x) => !!(x && x._shift) || isShiftOffPtk(ss, recs, 'discharge', x.cn);

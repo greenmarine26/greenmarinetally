@@ -10,6 +10,9 @@ import { unknownSlotAskOf, bayDefOfShipCode } from '../utils.js';   // 4.26-02: 
 import { gradeSwap, confirmTextOf, GRADE_STYLE, bayGroupCenter, isSlotRelaxed } from '../swapGrade.js';   // 2.95: 완화는 엠티·시프팅만   // V9.53: 바꿔도 되는지 등급(판정 한 벌) · 1.48: 작업 구역 판정도 같은 벌
 import { rowOrderRank } from '../cargoPlanCore.js';   // 1.48: 자리 격자를 종이 베이플랜과 같은 열 순서로
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';   // 1.53: 브라우저 confirm() 은 렌더러를 통째로 멈춘다
+import { useKeyInfo, keyLoadStop, tellKeyBlocked } from './KeySlotNotice.jsx';   // 5.64: 키자리 — 선적에서는 막힌 칸(고를 수 없다)
+import { markKeyCells } from '../keySlots.js';
+import { KeyX } from './KeyX.jsx';
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
 export default function PositionEditModal({
@@ -58,7 +61,10 @@ export default function PositionEditModal({
   defaultAlsoComplete = false,
   // 4.26-02: 그 배 선박 약자(voyage.info.vsl) — 베이매트릭스로 «정말 없는 칸» 인지 가린다. 없으면 종전 물음 그대로.
   shipCode = '',
+  //  5.64: 항차 — 선적에서 비어 있는 키자리(자료에 없는 20피트 빈 컨이 실려 있는 칸)를 막힌 칸(X·«키»)으로 보이고, 고르거나 저장하지 못하게 한다. 없으면 종전 그대로.
+  voyage = null,
 }) {
+  const keyInfo = useKeyInfo(open && container && container._mode !== 'discharge' ? voyage : null);
   const [bay, setBay] = useState('');
   const [row, setRow] = useState('');
   const [tier, setTier] = useState('');
@@ -135,9 +141,10 @@ export default function PositionEditModal({
          `_ptk !== false` 가 시프팅(_shift) 행의 칸을 우주에서 버려, 재선적 칸뿐인 베이(B38 데크)는
          «남은 자리가 없습니다 — 직접 입력을 사용하세요» 로 떨어졌다. 큐·목록과 같은 규칙으로 넓힌다
          (_ptk || _shift — 1.76-05 원칙 «입력 쪽에서만 넓힌다»). */
-    return buildSlotUniverse([...src, ...planView],
+    const uni = buildSlotUniverse([...src, ...planView],
       c => c._mode === container._mode && (c._ptk !== false || c._shift) && is20(c) === targetIs20);
-  }, [open, container, slotSource, allContainers]);
+    return markKeyCells(uni, keyInfo, targetIs20);   // 5.64: 막힌 키자리도 «키»로 보인다(20피트 칸 목록 — 40피트는 짝수 베이라 덮는 칸만 막는다)
+  }, [open, container, slotSource, allContainers, keyInfo]);
 
   // 1.55: 지금 그 칸에 실제로 있는 컨 — 키는 `bay/row/tier`, 값은 `{ cn, done }`.
   //   같은 칸에 둘이 걸리면 완료된 쪽이 이긴다(실물이 이름표를 이긴다).
@@ -176,7 +183,7 @@ export default function PositionEditModal({
         const occ = occupancy.get(`${b}/${sl.row}/${sl.tier}`);
         const mine = !!(occ && occ.cn === container.cn);
         out.push({
-          bay: b, row: sl.row, tier: sl.tier,
+          bay: b, row: sl.row, tier: sl.tier, key: !!sl.key && !(occ && !mine && occ.done),   // 5.64: 실물이 실린 칸(done)이 아니면 막힌 칸
           cn: (occ && !mine) ? occ.cn : null,
           done: !!(occ && !mine && occ.done),
           named: !!(occ && !mine && !occ.done),
@@ -192,7 +199,7 @@ export default function PositionEditModal({
     allSlots.forEach(s => { (m[s.bay] = m[s.bay] || []).push(s); });
     return m;
   }, [allSlots]);
-  const remainingSlots = useMemo(() => allSlots.filter(s => !s.done), [allSlots]);
+  const remainingSlots = useMemo(() => allSlots.filter(s => !s.done && !s.key), [allSlots]);   // 5.64: «키» 는 고를 수 없다 — 아래에서 남은 자리로 안 센다
 
   // 1.48: 고를 베이가 하나뿐이면 묻지 않는다 — 베이 선택 단계를 통째로 건너뛴다.
   //   (16번 홀드처럼 그룹 안에서 홀드가 한 베이에만 있는 경우가 흔하다)
@@ -201,7 +208,7 @@ export default function PositionEditModal({
   useEffect(() => { if (!open) autoPickedRef.current = false; }, [open]);
   useEffect(() => {
     if (!open || pickBay || autoPickedRef.current) return;
-    const bays = Object.keys(slotsByBay).filter(b => slotsByBay[b].some(s => !s.done));
+    const bays = Object.keys(slotsByBay).filter(b => slotsByBay[b].some(s => !s.done && !s.key));
     if (bays.length === 1) { autoPickedRef.current = true; setPickBay(bays[0]); }
   }, [open, slotsByBay, pickBay]);
 
@@ -485,6 +492,8 @@ export default function PositionEditModal({
     try {
       const r = row ? String(row).padStart(2, '0') : '';
       const t = tier ? String(tier).padStart(2, '0') : '';
+      //  5.64: 막힌 키자리(앞 칸 · 트윈이면 뒤 짝 칸도)면 저장하지 않고 자리를 다시 고르게 한다.
+      if (!isUnassign && keyLoadStop(keyInfo, [{ bay, row: r, tier: t }, twinOn && partnerPick ? pairSlot : null])) { setStep('input'); return; }
       // 1.56: 이 배 자료에 없는 자리 확인 — TBJU2326007 19-08-06 분실 실사고의 그 경로(직접 입력).
       const _bb = String(parseInt(bay, 10));
       const _exists = (slotUniverse[_bb] || []).some(s => s.row === r && s.tier === t);
@@ -576,12 +585,13 @@ export default function PositionEditModal({
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {Object.keys(slotsByBay).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map(b => {
-                    const remain = slotsByBay[b].filter(s => !s.done).length;
+                    const keyN = slotsByBay[b].filter(s => s.key).length;   // 5.64
+                    const remain = slotsByBay[b].filter(s => !s.done && !s.key).length;
                     return (
                       <button key={b} onClick={() => remain > 0 && setPickBay(b)} disabled={remain === 0}
                         className={`py-2.5 rounded-pill border font-black ${remain > 0 ? 'bg-ink-800 hover:bg-amber-800 border-line-strong hover:border-amber-500 text-dim-100' : 'bg-ink-900 border-line text-dim-500'}`}>
                         <div className="mono text-base">B{b}</div>
-                        <div className="text-2xs font-bold text-dim-300">남은 {remain}자리</div>
+                        <div className="text-2xs font-bold text-dim-300">남은 {remain}자리{keyN > 0 ? ` · 키 ${keyN}` : ''}</div>
                       </button>
                     );
                   })}
@@ -609,7 +619,13 @@ export default function PositionEditModal({
                   {(() => {
                     const list = slotsByBay[pickBay] || [];
                     const tiers = [...new Set(list.map(s => s.tier))].sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
-                    const cell = (s) => s.self ? (
+                    const cell = (s) => s.key ? (   // 5.64: 막힌 키자리 — 누르면 말만 보인다
+                      <button key={`${s.bay}-${s.row}-${s.tier}`} onClick={tellKeyBlocked} data-key-slot={`${s.bay}-${s.row}-${s.tier}`}
+                        title="키자리 — 막아 놓은 칸입니다"
+                        className="relative px-2.5 py-2 rounded-pill bg-white border-2 border-yellow-500 mono text-sm font-black text-ink-950 flex flex-col items-center leading-tight overflow-hidden">
+                        <span className="opacity-40">{s.row}</span><KeyX size={13} />
+                      </button>
+                    ) : s.self ? (
                       // 1.49: 지금 이 컨이 있는 자리 — 자리는 그대로 두고 트윈만 걸고 싶을 때 여기를 누른다.
                       <button key={`${s.bay}-${s.row}-${s.tier}`} onClick={() => pickSlot(s)}
                         title="지금 이 컨이 있는 자리 — 그대로 두고 트윈만 걸 수 있습니다"

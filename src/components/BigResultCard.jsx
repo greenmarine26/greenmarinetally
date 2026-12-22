@@ -15,6 +15,7 @@ import { getBayPairs } from '../twin.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import ChoiceModal, { useChoice } from './ChoiceModal.jsx';   // TallyOne 1.53: 취소는 뜻이 둘 — 갈래를 고르게 한다.
 import PositionEditModal from './PositionEditModal.jsx';
+import { KeyBelowBox, KeyUnknownBox, useKeyInfo } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import RestoreOrigButton from './RestoreOrigButton.jsx';   // V9.51: 원래 자리로 되돌리기
 import { gradeSwap, confirmTextOf, GRADE_STYLE } from '../swapGrade.js';   // V9.53: 바꿔도 되는지 등급
 
@@ -35,7 +36,9 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
   // TallyOne 2.03: 항차 photos(데미지 사진 포함) — 있으면 이 컨의 데미지 기록·사진을 카드에 띄운다.
   voyagePhotos = null,
   // TallyOne 3.75: 트윈 앞 카드 — 위치 수정 모달이 트윈 지정을 처음부터 켜고, 뒤 컨 저장 결과를 트윈 화면에 알린다.
-  autoTwin = false, onTwinSaved = null }, ref) {
+  autoTwin = false, onTwinSaved = null,
+  voyage = null }, ref) {   // 5.64: 항차 — 키자리(바로 아래 컨·빈 칸 «키») 판정 재료
+  const keyInfo = useKeyInfo(voyage);
   // V9.50: onReplace — '컨테이너 번호 수정(다른 컨이 옴)'으로 **실제 온 컨**을 그 자리에 배정하면
   //   이 카드가 그 컨으로 바뀌어야 한다. 종전엔 배정만 되고 카드는 계획 컨 그대로여서
   //   화면상 아무 일도 안 일어난 것처럼 보였다(사용자 지적 2026-08-03: 트윈 뒤 카드가 안 바뀜).
@@ -202,6 +205,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
   const posModalEl = (<>
       <PositionEditModal
         open={!!posTarget}
+        voyage={voyage}   /* 5.64: 키자리 */
         container={posAlso ? { ...(posTarget || c), bay: '', row: '', tier: '' } : (posTarget || c)}   /* 4.23-01 2차: 규격 다른 맞교환 — 앱이 짐작한 칸을 미리 고르지 않는다 */
         allContainers={allContainers}
         onClose={() => { setPosTarget(null); setPosAlso(false); setPosDone(false); setPosNoTwin(false); }}
@@ -281,6 +285,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
           <button onClick={() => setDmgView(dmgList[0])} className="mb-1 text-xxs font-black text-orange-300">📷 사진 {dmgList.length}건 — 누르면 크게</button>
         )}
         {dmgViewEl}
+        <KeyBelowBox info={keyInfo} cns={[c]} mode={c._mode} className="mb-1.5" />
         {ls && ls.plan && (ls.kind === 'swap' || ls.kind === 'swapWarn') && (
           <div className={`text-2xs font-bold mb-1 ${ls.kind === 'swap' ? 'text-sky-300' : 'text-orange-300'}`}>
             {ls.kind === 'swap'
@@ -357,6 +362,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
         </div>
       )}
       {dmgViewEl}
+      <KeyBelowBox info={keyInfo} cns={[c]} mode={c._mode} className="mb-2" />
       <button onClick={onOpen} className="w-full text-left">
         {/* M3.86: 라벨/모드 배지만 한 줄에 (컨번호는 다음 줄에 크게) */}
         <div className="flex items-center gap-2 flex-wrap mb-2">
@@ -621,6 +627,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
               ))}
               {cnFixQuery.length >= 3 && cnFixMatches.length === 0 &&
                 <div className="text-xxs text-dim-400 text-center">남은 작업분에 일치하는 컨이 없습니다.</div>}
+              <KeyUnknownBox voyage={voyage} q={cnFixQuery} mode={c._mode} say />
             </>
           )}
           <button onClick={() => setCnFixOpen(false)} className="w-full text-xxs text-dim-300 py-1">닫기</button>

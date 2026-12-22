@@ -8,6 +8,7 @@
 // PORT 코드 매핑
 import { openPrintWindow } from './printHelper.js';
 import { ymdKST } from './meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
+import { foldKeySuspects } from './keySlots.js';   // 5.64
 import { formatBerth, isPyeongtaekPort, isReeferIso, pickCarrierOp, pickDischargePol, ptkDischargeUnitsOf, dischargeUnitBareRow } from './utils.js';   // 4.20 감사: 양하 대수는 평택 양하분 한 벌
 import { shipOpMapper } from './data/tallyFormats.js';
 import { tallySizeCol } from './tallyReport.js';   // 3.60-12 (진단 M5): 규격 칸 가르기 한 벌 — 마감텔리와 같은 함수
@@ -204,6 +205,7 @@ function buildBuckets(voyage, mode = 'settlement') {
   // 양하 + 선적 처리 — 실제 구조: voyage.discharge / voyage.loading 객체
   //   각 section = { ediContainers: {cn: c, ...}, records: {cn: r, ...}, ... }
   if (voyage) {
+    voyage = foldKeySuspects(voyage);   // 5.64: 키자리 의심은 작업 대수에 안 든다(구독 손질본이면 그대로)
     // 양하/선적 공통 처리 — LIST 기반 (records의 cn)
     //   결재용(settlement): records 전체 (LIST 컨테이너 = 평택 대상)
     //   작업용(actual): completed 또는 records 중 작업 완료된 것

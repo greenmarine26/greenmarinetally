@@ -16,6 +16,7 @@
 //  앱 대수(app)는 4.20 평택 양하분 한 벌(utils.ptkDischargeUnitsOf)의 set — 홈 카드·마감텔리와 같은 수다. 선적은 진행 숫자 한 벌(progressOf)의 평택분.
 //  터미널 수량은 번호를 모른다 — 차이를 묶음(·참고)으로 설명 못 하는 만큼은 «번호 없음» 으로 센다(후보일 뿐 확정 아님).
 import { mfnSwapSuspectsOf, isValidCn, isPyeongtaekPort, isListOriginRecord, isOppositeDirRecord, isShiftOffPtk, isVirtualCn, ptkDischargeUnitsOf, mfnReloadItemsOf, MFN_RELOAD_PENDING, shiftCnSetOf, voyageKeyOf, progressOf, qcRowsOf, keepOnboardOf, keepConfirmedOf, fmtShiftPos, mfnIsChinaDest, mfnChinaWarn, mfnDestKo, MFN_RELOAD_LABEL, isBulkCargoUnit, bundleRepsOf } from './utils.js';   // 5.49-01: bundleRepsOf — 빈 FR 묶음 대표번호 판정 한 벌
+import { keySuspectsOf, KEY_DOUBT_TAG } from './keySlots.js';   // 5.64: 키자리 한 벌
 import { shipOpMapper } from './data/tallyFormats.js';
 import { frBundlesOf, bundleExplainOf, bundleDocNote, bundleDocExpect, bundleDocSrc } from './tallyReport.js';   // 4.54: 빈 FR 묶음 — 터미널은 한 묶음을 1대로 센다(마감텔리 묶음 판정 한 벌)
 
@@ -103,8 +104,9 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
     if (r._customs) custSet.add(cn);
     if (r.iso_carrier !== undefined || (!r._customs && r._source) || r.pod_pick === 'mail') carSet.add(cn);
   }
-  const doneSet = new Set(Object.keys(comp).filter((cn) => unitKey(cn) && comp[cn] && !(typeof comp[cn] === 'object' && comp[cn].flag === 'missing')));
-  const termSet = new Set(Object.keys(tw).filter(unitKey));
+  const _KS = dis ? keySuspectsOf(voyage) : { suspects: new Map(), doubts: new Set() };   // 5.64: 키자리 의심은 어긋남·MFN·완료 수에 안 든다(번호는 R.keySus 로 따로)
+  const doneSet = new Set(Object.keys(comp).filter((cn) => unitKey(cn) && !_KS.suspects.has(cn) && comp[cn] && !(typeof comp[cn] === 'object' && comp[cn].flag === 'missing')));
+  const termSet = new Set(Object.keys(tw).filter((cn) => unitKey(cn) && !_KS.suspects.has(cn)));
   const ediPtkN = [...ediRow.values()].filter((x) => x.st === 'ptk').length;
   const planN = Number(dis ? info.planDis : info.planLod) || 0;
   //  본선현황 — 동방 호기 표(info.qcWork)의 이 방향 완료+잔여 합계(utils.qcRowsOf 한 벌 — 쉬는 호기는 뺀다)
@@ -216,6 +218,7 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
       ...(r.pod_pick && r.pod_pick !== 'mail' ? { pick: r.pod_pick_label || r.pod || '' } : {}),
       ...(keep[cn] ? { pick: `${keep[cn].pod} · 선사 지시 본선 잔류${keep[cn].mailAt ? ` (메일 ${keep[cn].mailAt})` : ''}`, keep: true } : {}),   // 4.48
       edi: eS, customs: inC, carrier: inR, done: inD, term: inT, pattern, inApp: inApp(cn),
+      ...(_KS.doubts.has(cn) ? { tag: KEY_DOUBT_TAG } : {}),   // 5.64: 규격·풀/공을 모름 — 종전대로 세고 꼬리표만
     };
     if (pickedOff) { ref.push(item); continue; }
     //  ★ 5.35-01 — 선사 리스트에만 있는 벌크 화물(RZOR XNX… 전기버스·잡화 — EDI·세관 적하목록에 없음)은 어긋남이 아니다. 수석 마감텔리는 컨테이너 줄이 아니라
@@ -260,11 +263,12 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
       edi: e ? e.st : 'none', customs: custSet.has(cn), carrier: carSet.has(cn), done: doneSet.has(cn), term: termSet.has(cn), pattern: '', inApp: false });
   }
 
+  const keySus = [..._KS.suspects.values()].map((x) => ({ cn: x.cn, iso: x.iso, fe: x.fe, inApp: false, done: true, pattern: '' }));   // 5.64
   if (termBasis) {
     gapRest = gap - bundleExplained;
     if (gapRest > 0 && outside.length) { sideExplained = Math.min(gapRest, outside.length); gapRest -= sideExplained; }   // 5.35-01: 수화물·벌크는 터미널 수량 밖
     if (gapRest !== 0) {
-      const all = [...gl.flatMap((x) => x.items), ...ref, ...refConf];
+      const all = [...gl.flatMap((x) => x.items), ...ref, ...refConf, ...keySus];
       explained = Math.min(Math.abs(gapRest), all.filter((x) => (gapRest < 0 ? !x.inApp : x.inApp)).length);
       unknown = Math.max(0, Math.abs(gapRest) - explained);
     }
@@ -276,7 +280,7 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
     const items = [...mfnU.mfn].sort().map((cn) => {
       const m = mfnU.mfnItems.get(cn) || {};
       const china = mfnIsChinaDest(m.dest);
-      const tag = [china ? mfnChinaWarn(m.dest) : (m.dest ? `원래 도착항 ${mfnDestKo(m.dest)}` : ''), m.reload ? MFN_RELOAD_PENDING : ''].filter(Boolean).join(' · ');
+      const tag = [china ? mfnChinaWarn(m.dest) : (m.dest ? `원래 도착항 ${mfnDestKo(m.dest)}` : ''), m.reload ? MFN_RELOAD_PENDING : '', _KS.doubts.has(cn) ? KEY_DOUBT_TAG : ''].filter(Boolean).join(' · ');
       return { cn, iso: m.iso || '', fe: m.fe || '', op: m.op || '', pol: m.pol || '', pod: m.dest || m.pod || '', bay: (m.fromTerm && m.bay) || '', row: (m.fromTerm && m.row) || '', tier: (m.fromTerm && m.tier) || '', tag, china, reload: !!m.reload,   // 5.43-01: 터미널이 내린 MFN 은 터미널 양하 계획 자리
                edi: 'none', customs: false, carrier: false, done: doneSet.has(cn), term: termSet.has(cn), pattern: '', inApp: true };
     });
@@ -286,5 +290,5 @@ export function reconcileSources(voyage, mode = 'discharge', opts = {}) {
   let swap = [];
   //  02d: 화면이 분 시계 시각(opts.nowMs)을 넘긴다 — 없으면 지금
   if (dis && mfnU) { try { swap = mfnSwapSuspectsOf(voyage, mfnU, opts.nowMs || Date.now()).pairs; } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 자료별 대조 판정 실패 — 표기 없이 둡니다:', e); swap = []; } }
-  return { mode: mk, sources, carrierPartial, mfn, swap, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, bundleView: bundleViewOf(bundles, reps), bundleRest, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
+  return { mode: mk, keySus, sources, carrierPartial, mfn, swap, started, app, term: { basis: termBasis, n: termN }, gap, gapRest, explained, unknown, bundles, bundleDiff, bundleExplained, bundleView: bundleViewOf(bundles, reps), bundleRest, doc, groups: gl, ref, refConf, bulk, outside, sideExplained, total };
 }

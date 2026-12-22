@@ -9,6 +9,8 @@ import { mirGotoRequest, mirGotoTake, mirGotoState, mirGotoFinish, MIR_GOTO_EVEN
 import { answerOneRaw } from '../mir.js';   // 3.41: 답 고르기 한 벌
 import { computeTallyData, sizeLenOf } from '../tallyReport.js';   // 3.41: 마감텔리 수치 창구 — 화면이 실어 준다
 import { speakContainer, parseSpokenDigits, pickSpeechAlternative, speak, speakLong, stopSpeak } from '../voice.js';   // 2.65: speakLong — 브리핑 낭독   // 1.84-01: 양하 탭 통합검색(음성·자동 읽기)
+import { KeySuspectLine, KeyUnknownBox, useKeyInfo, keyLoadStop } from '../components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { keySuspectsOf, KEY_DOUBT_TAG } from '../keySlots.js';
 import { voyageDoneAts, parseNaturalQuery, applyNLFilter, briefingVoiceLines, answerCraneCrew } from '../nlSearch.js';   // 3.8: answerCraneCrew — 호기별 검수원·작업량   // 2.65: briefingVoiceLines
 import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 «미르야» 하면 미르 시트를 부른다(호출어 없는 말은 검색 그대로)
 import { buildGangShift, gangBriefLines, answerGangShift } from '../chiefAnswers.js';   // 2.62: 조 단위 갱 배분 — 계산 한 벌
@@ -502,6 +504,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       voyage?.discharge?.raw?.edi?.sizeBytes, voyage?.loading?.raw?.edi?.sizeBytes, voyageKey, voyage?.swapFix, voyage?.keepOnboard, voyage?.shiftManual, restowDisSigOf(voyage)]);   // 4.82: 수동 시프팅 표기도 다시 · 4.53: 선사 지시 본선 잔류가 바뀌면(넣음·풀음) 선적 EDI 확정 판정도 다시
 
   //  ★ 4.83: 양하 EDI 에는 있고 양하 리스트에 없는 컨 중 아직 시프팅·MFN·본선 잔류가 아닌 것 — 선적 화면 «＋ 시프팅 추가» 가 후보로 안내한다.
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 비어 있는 키자리 «키» · 바로 위 컨
   const shiftCands = useMemo(() => shiftCandidatesOf(voyageKey, voyage),
     [shiftingConfirmed, voyage?.discharge?.ediContainers, voyage?.discharge?.records, voyageKey, voyage?.shiftManual]);
 
@@ -895,6 +898,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     //  감사 중2: 창을 연 사이 다른 호기가 이 칸에 넣었으면 막는다(한 칸 두 대)
     const taken = listOnlyCellTakenOf(allEdiContainers, B, R, T, c.cn, (x) => !!compMap[x.cn]);
     if (taken) { alert(`⛔ ${parseInt(B, 10)}-${R}-${T} 에는 이미 ${String(taken.cn)} 가 실려 있습니다${taken.actual_by ? ` (${taken.actual_by})` : ''}.\n다른 칸을 누르거나, 잘못 넣은 것이면 ${String(taken.cn)} 컨 상세에서 자리를 고치세요.`); return; }
+    if (keyLoadStop(keyInfo, { bay: B, row: R, tier: T })) return;   // 5.64: 막힌 키자리에는 넣지 않는다
     setListBusy(true);
     try {
       //  감사 중1·하1: 자리 + 완료 한 번의 update(firebase.fbPlaceAndCompleteLoading — 두 함수의 문지기 그대로 · 8초 뒤 기다림을 놓는다)
@@ -1099,6 +1103,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     //   completed에도 flag:'extra'로 기록되지만, 컨 목록에 없으면 집계에서 빠지므로 여기서 추가.
     const extrasMap = (mode === 'discharge' ? (sec.extras || {}) : {});
     Object.keys(extrasMap).forEach(cn => {
+      if (dischUnits && dischUnits.keySus && dischUnits.keySus.has(cn)) return;   // 5.64: 키자리 의심은 양하분이 아니다
       if (!merged[cn]) merged[cn] = { cn, _src: 'extra', pod: 'KRPTK', _extraNote: extrasMap[cn]?.note || '' };
     });
     //  ★ 4.20: 평택 양하분(유닛)인데 행이 없는 컨(완료 기록·터미널 실적만 있는 추가분)도 목록에 · 추가분·통과 표식(컨 상세가 «추가분 — 세관 목록에 없음(신고 대상)» 을 보인다).
@@ -1762,6 +1767,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           shiftingMap={shiftingMap}
           keepOnboard={voyage?.keepOnboard}   // 4.48 감사(상 3): 양하 평택분(머리·칸 수·별첨)에서 뺀다
           shiftStatus={shiftEvid.label}
+          keyInfo={mode === 'loading' ? keyInfo : null}   /* 5.64: 선적 플랜의 막힌 키자리 */
           onClose={_closePlanOv}
         />
       ) : (
@@ -1774,7 +1780,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             <button onClick={_closePlanOv}
               className="ml-auto px-3 py-1.5 rounded-btn bg-ink-750 text-dim-200 text-xs2 font-bold">닫기</button>
           </div>
-          <BayPlan
+          <BayPlan keyInfo={keyInfo}
             containers={bayDrawContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
             preGoneInfo={preGoneInfo}
             onOpenContainer={(c) => setDetailC(c)}
@@ -1823,6 +1829,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       {(() => {
         const lh = liveHoldOf(voyage, mode);
         if (!lh) return null;
+        const keyLeft = mode === 'discharge' ? [...keySuspectsOf(voyage).doubts].filter((cn) => lh.cns.includes(cn)) : [];   // 5.64: 규격을 몰라 아직 못 가린 컨
         return (
           <div className="w-full mb-2 px-3 py-2 rounded-pill border border-amber-500/70 bg-amber-950/40 text-left" data-live-hold={lh.n}>
             <div className="text-sm font-black text-amber-200">⚠ 터미널 완료 {lh.n}대 반영 보류{lh.whole ? ' — 터미널 자료 전체' : ''}</div>
@@ -1831,6 +1838,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 ? `터미널 ${lh.total}대 가운데 이 배 컨이 거의 없어 다른 기항 자료로 보고 쓰지 않았습니다. 수집기 쪽 기항 고르기를 확인해야 합니다.`
                 : `이 배 리스트·시프팅 목록·선박 EDI 어디에도 없는 컨이라 완료에 쓰지 않았습니다. 시프팅 대신 내려온 컨이면 시프팅 목록에서 맞바꿈으로 정리합니다(양하 리스트에는 넣지 않음).`}
             </div>
+            {mode === 'discharge' && !lh.whole && keyLeft.length > 0 && <div className="text-xs text-yellow-200 mt-1 font-black break-keep" data-key-doubt={keyLeft.join(',')}>🔑 {KEY_DOUBT_TAG} — 자료에 없는 20피트 빈 컨이면 키자리 컨입니다. 다시 실어야 합니다. {keyLeft.join(' ')}</div>}{/* 5.64 */}
             {lh.cns.length > 0 && <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{lh.cns.slice(0, 30).join(' ')}{lh.cns.length > 30 ? ` … 외 ${lh.cns.length - 30}대` : ''}</div>}
           </div>
         );
@@ -2144,6 +2152,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       )}
       {!_sideCanc && tab === 'list' && (
         <ListTab
+          voyageForKey={voyage}   /* 5.64: 키자리 — 없는 번호 안내·의심 줄(판정 한 벌에 항차를 그대로 넘긴다) */
           planLoad={mode === 'loading' ? (voyage?.catosPlan?.load || null) : null}   /* 5.23: 터미널 선적 예정(이름은 «예정»만) — 리스트와 대조 */
           mfnCns={mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null}
           bundleRestCns={bundleRestCns}   /* 5.49-04: 빈 FR 묶음 나머지 — 자료별 대조 판정 한 벌 */
@@ -2332,7 +2341,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 <button onClick={() => setLastSwapFix(null)} className="px-2 py-1 text-violet-200 text-xs font-black">✕</button>
               </div>
             )}
-            <BayPlan
+            <BayPlan keyInfo={keyInfo}
               containers={bayDrawContainers} compMap={compMap} xrayMap={xrayMap} restowMap={shiftingMap} mode={mode}
               preGoneInfo={preGoneInfo}
               onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}   // 2.89: 맞교환 상대 고르기 가로채기(SlotPicker 경유 포함)
@@ -2353,6 +2362,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 //  5.29-01: 세 검사는 placeGuardText 한 벌(빈 칸 넣기와 같은 문지기)
                 const _g = placeGuardText(pendingMove.cn, pendingMove.iso, bay, row, tier);
                 if (_g) { alert(_g); return; }
+                if (mode === 'loading' && keyLoadStop(keyInfo, { bay, row, tier })) return;   // 5.64: 막힌 키자리로는 옮기지 않는다
                 try {
                   await fbSetActualPosition(voyageKey, mode, pendingMove.cn,
                     String(bay).padStart(2,'0'),
@@ -2776,7 +2786,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
 }
 
 // === 리스트 탭 ===
-export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
+export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null, voyageForKey = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
   //  ★ 2.68: «3갱으로 기억해» — 이 탭에서 물어도 같은 한 벌로 이 항차에 저장한다(SearchPanel 과 동일).
   //    ⚠ 이 파일은 컴포넌트가 여럿이다 — `ask` 를 가진 **이 컴포넌트 안**에 둔다(2.50-01·2.66-01 교훈).
   const gangSetRef = useRef('');   // 2.01: briefCtx — 인라인 브리핑 재료
@@ -2991,6 +3001,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
        다음 컨으로 넘어갈 때마다 목록을 다시 찾아야 했다. 폰에는 이 칼럼이 없다(바텀시트로 간다). */
     <div className={detailPanel ? 'lg:flex lg:gap-5 lg:items-start' : ''}>
     <div className="space-y-3 lg:flex-1 lg:min-w-0">
+      {mode === 'discharge' && <KeySuspectLine voyage={voyageForKey} where="list" className="text-xs" />}{/* 5.64 */}
       <ValidationBox
         /* 3.51-02: 자료 점검 상자의 «선사별 누락·추가» 도 같은 선사를 본다 — 여기만 원본을 받아 SOC 로 섰다(감사 지적). */
         ediContainers={_vbList(_vbEdi)}
@@ -3058,6 +3069,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
         </button>
       </div>
 
+      <KeyUnknownBox voyage={voyageForKey} q={isSentenceQuery(search) ? '' : search} mode={mode} say={autoRead} />{/* 5.64: 어느 자료에도 없는 번호 */}
       {ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern }} />}   {/* 3.21: 선수·선미 유도 재료 */}
 
       <div className="flex gap-2 flex-wrap">

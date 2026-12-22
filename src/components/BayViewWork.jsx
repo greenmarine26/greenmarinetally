@@ -12,6 +12,7 @@ import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.j
 import { myShiftNow, canRecordWorkNow } from '../workChoice.js';   // 4.79: 호기 보유 키 = 항차+호기+조 — 내 조
 import SearchPanel from './SearchPanel.jsx';
 import BayPlan from './BayPlan.jsx';
+import { useKeyInfo } from './KeySlotNotice.jsx';   // 5.64
 import { FitBox } from './FitBox.jsx';
 import { bayViewOverlayOf, bayViewFollowOf, getEquipNumber, setEquipNumber, equipNumbersForPier, getPierFromBerth } from '../utils.js';
 import { getShipBayDictData } from '../shipStructure.js';
@@ -46,6 +47,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   onOpenContainer, onClose, onOpenReport = null, autoOpen = false, onAutoOpened = null, searchPanelProps = {}, listPlace = null }) {   // 5.29-01 listPlace — 리스트만 선적(선적 EDI 아직 없음): 아래 그림 빈 칸 ＋ · 그릴 베이가 없으면 사전 장 칩   // 4.63-02: onOpenReport — 베이뷰를 닫지 않고 작업 보고 창을 연다
   const sec = (voyage && voyage[mode]) || {};
   const info = (voyage && voyage.info) || {};
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 비어 있는 키자리 «키»
   //  5.62 — 시작 보고를 마치고 저절로 열린 베이뷰(autoOpen)면 고르기 화면을 건너뛰고 자동 가이드로. 지난번 이 배에서 따라가기·수동을 골랐거나 조회만이면 종전 고르기 화면.
   const [autoStart] = useState(() => {
     if (!autoOpen || !bayModeOkFor(mode) || !canRecordWorkNow() || !getEquipNumber()) return false;
@@ -396,7 +398,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
                — 원인은 FitBox 가 폭에만 맞춰(높이 상한 없음) 컴(넓은 칸)에서 2.5배까지 키워 밑이 잘린 것 하나다. 칸 바닥(bottomRef)까지의 높이에도 맞춘다(fill) — 그 장의 앞 20ft 베이·(40)뒤 20ft 베이가
                통째로 한눈에(트윈 = 두 베이 같이). 컴에서는 세로 쌓기와 가로 나란히 중 더 크게 그려지는 쪽(layoutPick)을 고른다. 폰은 세로. */
           <FitBox boost={zoom} fill boundsRef={bottomRef} center={!!bayMode}>
-            <BayPlan containers={gridContainers} compMap={overlay.compMap} xrayMap={xrayMap} xraySeals={xraySeals} restowMap={shiftingMap} mode={mode}
+            <BayPlan keyInfo={keyInfo} containers={gridContainers} compMap={overlay.compMap} xrayMap={xrayMap} xraySeals={xraySeals} restowMap={shiftingMap} mode={mode}
               preGoneInfo={preGoneInfo} onOpenContainer={bayMode ? onBayCellTap : onOpenContainer}
               shipImo={info.imo} shipName={info.vsl} voyageInfo={info} voyageKey={voyageKey} rfSkip={!!searchPanelProps.rfSkip}
               onlyBay={String(gridBay)} onlyLayout={isWide || bayMode ? layoutPick : 'col'} compactZoom={0.5} titleOut onTitles={setTitles} brightTier={bright} warnCells={gridWarn} listPlace={bayMode ? null : listPlace} />

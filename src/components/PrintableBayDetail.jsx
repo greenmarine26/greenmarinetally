@@ -14,6 +14,7 @@
 //   * 평택분만 (ptk): PTK 컨테이너 있는 베이만
 //   * 베이 지정 (single): 1개 베이 선택
 
+import { KeyX } from './KeyX.jsx';   // 5.64: 막힌 키자리 그림 한 벌
 import React, { useMemo, useState, useRef } from 'react';
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { resolveShipDisplayName } from './ShipIntroCard.jsx';   // 2.90-05: 선박 풀네임 정본 한 벌(X-RAY 머리와 같은 벌)
@@ -23,7 +24,7 @@ import { normalizeBay, isoToPdfLabel, getContainerColorKey, buildContainerColorM
 import { getShipBayDictData } from '../shipStructure.js';
 import { buildBayGrid, buildBayPagesFromSummary, buildPosMap, widenBayDefForDrawing } from '../cargoPlanCore.js';   // ★ 2.56: 격자·짝은 cargoPlanCore 한 벌
 import { extractShipMetaFromVoyage } from '../shipMatrixBuilder.js';   // ★ 2.56: 사전 조회 신원 4개 통일용
-import { BayBoxV2, CARGO_V2_CSS } from './PrintableCargoPlanV2.jsx';
+import { BayBoxV2, CARGO_V2_CSS, keyCellsOf } from './PrintableCargoPlanV2.jsx';
 import { enrichBayDef } from '../bayDictAutoEnrich.js';
 import { usePinchZoom } from '../usePinchZoom.js';   // 4.80: 핀치 확대 한 벌
 import { isUserOwnedBayDict, isPtk as _isPtkOne } from '../utils.js';   // TallyOne 1.11-01: 정본 판정 단일 소스   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
@@ -211,7 +212,7 @@ export function formatCellParts(c, cellW, pt, legacy = false) {
 }
 
 
-function BayDetailPage({ even, odd, bayMap, mode, voyageInfo, voyageKey, shipName, dictBay, dictBaysSummary = {}, dictBayDef = null, globalRowRange, globalTiers, dictShipMeta, colorMap = {}, isPrintTarget = true, uniformCell = null }) {
+function BayDetailPage({ even, odd, bayMap, mode, voyageInfo, voyageKey, shipName, dictBay, dictBaysSummary = {}, dictBayDef = null, globalRowRange, globalTiers, dictShipMeta, colorMap = {}, isPrintTarget = true, uniformCell = null, keyInfo = null }) {
   // allConts 먼저 계산 (STD_ROWS가 union용으로 사용)
   const allConts = [
     ...(even != null && bayMap[String(even)] || []),
@@ -386,8 +387,12 @@ function BayDetailPage({ even, odd, bayMap, mode, voyageInfo, voyageKey, shipNam
     return `POL : ${PTK}`;
   })();
 
+  //  5.64: 선적 베이 상세의 막힌 키자리 — 그 장의 홀수 베이 칸 중 컨이 없는 칸만 X·«키»
+  const _keyCells = mode === 'loading' && odd != null ? keyCellsOf(keyInfo, odd, (k) => { const [t0, r0] = k.split('-'); return !!cellMap[`${t0.padStart(2, '0')}-${r0}`]; }) : null;
   const renderCell = (t, r) => {
     const c = cellMap[`${t}-${r}`];
+    const _kn = !c && _keyCells ? _keyCells.get(`${parseInt(t, 10)}-${String(r).padStart(2, '0')}`) : null;
+    if (_kn) return <div key={`${t}-${r}`} className="bd-cell empty" data-key-slot={_kn} style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><KeyX size="11pt" /></div>;
     if (!c) return <div key={`${t}-${r}`} className="bd-cell empty"></div>;
     //  3.46-01: 폴백 격자는 균일 칸 폭이 없다 — 가장 좁은 배 기준으로 보수적으로 줄인다(잘리는 쪽보다 낫다).
     const p = formatCellParts(c, null, BD_FALLBACK_PT);
@@ -526,6 +531,7 @@ function BayDetailPage({ even, odd, bayMap, mode, voyageInfo, voyageKey, shipNam
             renderCellContent={mrRenderCellContent}
             cellExtra={mrCellExtra}
             fixedCellVar={uniformCell ? '--bdc-w' : null}
+            keyCells={_keyCells}
           />
         </div>
       ) : (
@@ -575,7 +581,8 @@ export default function PrintableBayDetail({
   containers: containersRaw, mode, voyageInfo, shipImo, shipName, voyageKey, globalRowRange, globalTiers, onClose,
   //  ★ 3.46 — X-RAY 대상과 세관봉인 실번호. 출력 허브는 컨 객체에 이미 _xray/_xraySealNo 를 얹어 보내고,
   //    베이플랜 쪽은 안 얹으므로 여기서 지도를 받아 **한 자리에서** 붙인다(두 벌로 만들지 않는다).
-  xrayMap, xraySeals
+  xrayMap, xraySeals,
+  keyInfo = null   // 5.64: 막힌 키자리(선적 쪽만)
 }) {
   // ── TallyOne 1.55: **베이 상세는 실적이다** ─────────────────────────────
   //   이 종이의 쓰임은 "베이별 슬롯 단위 컨테이너 위치 · 검수 현장용" 이다.
@@ -915,7 +922,7 @@ export default function PrintableBayDetail({
           filteredPages.map(p => {
             const dictBay = p.even != null ? dictBaysSummary[p.even] : dictBaysSummary[p.odd];
             return (
-              <BayDetailPage key={p.key}
+              <BayDetailPage key={p.key} keyInfo={keyInfo}
                 even={p.even} odd={p.odd}
                 bayMap={bayMap} mode={mode}
                 voyageInfo={voyageInfo} voyageKey={voyageKey}

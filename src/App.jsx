@@ -28,6 +28,7 @@ import { dropGuardTokens } from './guardApi.js';
 import { consumeUpdateResume } from './updateResume.js';   // 3.7-04: 업데이트 새로고침이면 로그인·화면을 되살린다
 import LoginPage from './pages/LoginPage.jsx';     // TallyOne 1.0: 로그인 전용 화면 (구 InspectorModal 승격)
 import Header from './components/Header.jsx';
+import { KeySlotHost } from './components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import ModeSwitchSheet from './components/ModeSwitchSheet.jsx';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { canSwitchHere, openModeSwitch } from './modeSwitch.js';
 import MirFab from './components/MirFab.jsx';   // 3.41: 떠 있는 미르 — 어느 화면에서든 모든 질문(검수사 2026-09-10)
@@ -848,6 +849,7 @@ export default function App() {
         </div>
       )}
       <UpdatePrompt inspector={inspector}/>
+      <KeySlotHost voyages={voyages}/>{/* 5.64: 키자리 — 완료 뒤 띠·선적 물음 창 하나 */}
       <ModeSwitchSheet voyages={voyages} inspector={inspector} inspectors={inspectorsView}/>
       {askShift && (
         <div className="fixed inset-0 z-[110] bg-black/85 flex items-center justify-center p-4" data-shift-ask="1">

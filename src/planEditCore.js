@@ -46,6 +46,7 @@ export function isMoveable(c, listSet, shiftSet) {
 //   base[cn] = 초벌 EDI 원본 좌표 (변경내역 기준점)
 //   opts.storageCns : 처음부터 임시창고에 있는 컨 (검수앱 bay_actual='__STG__')
 //   opts.lockedCns  : 이동 불가를 외부에서 직접 지정 (지정 시 isMoveable 판정보다 우선)
+//   opts.blockedOf  : 5.64 — 놓을 수 없는 칸이면 까닭 글, 아니면 '' (선적의 막힌 키자리 — 판정은 부르는 쪽 keySlots 한 벌)
 export function buildState(containers, listCns = [], shiftCns = [], opts = {}) {
   const norm = (x) => String(x).replace(/\s/g, '').toUpperCase();
   const listSet = new Set(listCns.map(norm));
@@ -75,7 +76,7 @@ export function buildState(containers, listCns = [], shiftCns = [], opts = {}) {
     const lock = lockSet ? lockSet.has(cn) : !isMoveable(c, listSet, shiftSet);
     if (lock) locked.add(cn);
   }
-  return { byCn, base, pos, locked, listSet, shiftSet, unplaced };
+  return { byCn, base, pos, locked, listSet, shiftSet, unplaced, ...(opts.blockedOf ? { blockedOf: opts.blockedOf } : {}) };
 }
 
 const keyOf = (p) => (p && !p.storage ? `${p.bay}-${p.row}-${p.tier}` : null);
@@ -114,6 +115,7 @@ export function placeAt(state, cn, bay, row, tier, opts = {}) {
   }
   const target = { bay: tgtBay, row: pad2(row), tier: pad2(tier) };
   const tk = keyOf(target);
+  if (state.blockedOf) { const why = state.blockedOf(target); if (why) return { ok: false, reason: why }; }   // 5.64
 
   // 목적 칸 점유자 확인
   let occupant = null;
@@ -125,6 +127,7 @@ export function placeAt(state, cn, bay, row, tier, opts = {}) {
   if (occupant) {
     if (state.locked.has(occupant)) return { ok: false, reason: `대상 칸 ${occupant} 통과 고정분 — 교환 불가` };
     const from = { ...state.pos[key] };
+    if (state.blockedOf && !from.storage) { const why = state.blockedOf(from); if (why) return { ok: false, reason: why }; }   // 5.64: 비우는 자리가 막힌 칸이면 상대를 보내지 않는다
     state.pos[occupant] = from.storage ? { storage: true } : { ...from };
     state.pos[key] = target;
     return { ok: true, swappedWith: occupant };
@@ -153,6 +156,7 @@ export function placeMany(state, moves) {
       return { ok: false, reason: `${cn} — 40/45피트는 홀수 베이 ${parseInt(t.bay, 10)}에 못 놓습니다`, moved: 0 };
     }
     const k = `${t.bay}-${t.row}-${t.tier}`;
+    if (state.blockedOf) { const why = state.blockedOf(t); if (why) return { ok: false, reason: why, moved: 0 }; }   // 5.64
     if (targets.has(k)) return { ok: false, reason: '선택분끼리 같은 칸으로 겹칩니다', moved: 0 };
     targets.set(k, cn);
   }

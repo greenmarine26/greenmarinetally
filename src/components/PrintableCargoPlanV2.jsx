@@ -7,6 +7,7 @@
 // 보존: 검수앱 고유 마크 (OOG/오픈탑='OT', Empty='E', Reefer 빈='RE'), POD 컬러
 // 미통합 (다음 패치 예정): 선사별 별첨, 화물 종류별 별첨, 선적 모드 POD 컬러 매핑
 // ============================================================
+import { KeyX } from './KeyX.jsx';   // 5.64: 막힌 키자리 그림 한 벌
 import React, { useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { sizeLenKnown } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
@@ -466,7 +467,20 @@ export const CARGO_V2_CSS = `
 // BayBox 단일 베이 렌더
 // M6.94.0: export하여 매트릭스 빌더에서도 재사용 (1개 베이 시각 미리보기)
 // ------------------------------------------------------------
-export function BayBoxV2({ data, count, colorMap = {}, gridCols, applyHatch = true, globalMaxTier, globalHatch, renderCellContent, cellExtra, fixedCellVar = null, podMode = false, podLen = 0, podMain = 0 }) {
+//  ★ 5.64 — 선적 플랜의 막힌 키자리(검수사 2026-12-23 «양하EDI에 양하대상에 그곳이 없을때에는 선적플랜에 그곳을 막아 놓습니다»). 연태배 선적 그림에서만 나온다 — 다른 배·양하 종이는 한 글자도 안 바뀐다.
+const _keyRT = (tier, row) => `${parseInt(tier, 10)}-${String(row == null ? '' : row).padStart(2, '0')}`;
+/** 상자(베이 열쇠 «07» · «(06)07» 또는 홀수 베이 번호) 안의 막힌 키자리 — 없으면 null. taken(«단-줄») 에 컨이 있으면 뺀다. */
+export function keyCellsOf(keyInfo, bayKey, taken = null) {
+  if (!keyInfo || !keyInfo.slots || !keyInfo.slots.length || bayKey == null) return null;
+  const odd = parseInt(String(bayKey).replace(/^\(\d+\)/, ''), 10);
+  const m = new Map();
+  for (const s of keyInfo.slots) { const k = _keyRT(s.tier, s.row); if (parseInt(s.bay, 10) === odd && !(taken && taken(k))) m.set(k, s.key); }
+  return m.size ? m : null;
+}
+function KeyCell({ name, big }) {
+  return <span className="cpv2-cell" data-key-slot={name} style={{ position: 'relative', background: '#fff' }}><KeyX center size={big ? '11pt' : '0.8em'} /></span>;
+}
+export function BayBoxV2({ data, count, colorMap = {}, gridCols, applyHatch = true, globalMaxTier, globalHatch, renderCellContent, cellExtra, fixedCellVar = null, podMode = false, podLen = 0, podMain = 0, keyCells = null }) {   // 5.64 keyCells: 선적의 막힌 키자리 «단-줄» 집합(Map «단-줄»→칸 이름) — 없으면 종전 그대로
   //  5.15: podMain > 0 이면 선적 «간단히» 칸으로 그린다 — podMain = 목적지 글자 수(항차에서 갈리는 가장 짧은 길이).
   const _podCellSimple = (cell, ci) => {
     if (!podMain || !podMode) return null;
@@ -610,6 +624,7 @@ export function BayBoxV2({ data, count, colorMap = {}, gridCols, applyHatch = tr
                 <div key={ri} className={`cpv2-tier-row${row.invisible ? ' cpv2-invisible-row' : ''}`}>
                   {row.cells.map((cell, ci) => {
                     if (!cell.active) return <span key={ci} className="cpv2-cell-empty"></span>;
+                    if (keyCells && !cell.mark && !cell.isShadow20 && keyCells.has(_keyRT(row.tier, cell.rowLbl))) return <KeyCell key={ci} name={keyCells.get(_keyRT(row.tier, cell.rowLbl))} big={!!renderCellContent} />;   // 5.64
                     if (renderCellContent) {
                       return (
                         <span key={ci} {...(cellExtra ? cellExtra(cell, row.tier) : {})}
@@ -758,6 +773,7 @@ export function BayBoxV2({ data, count, colorMap = {}, gridCols, applyHatch = tr
                 <div key={ri} className={`cpv2-tier-row${row.invisible ? ' cpv2-invisible-row' : ''}`}>
                   {row.cells.map((cell, ci) => {
                     if (!cell.active) return <span key={ci} className="cpv2-cell-empty"></span>;
+                    if (keyCells && !cell.mark && !cell.isShadow20 && keyCells.has(_keyRT(row.tier, cell.rowLbl))) return <KeyCell key={ci} name={keyCells.get(_keyRT(row.tier, cell.rowLbl))} big={!!renderCellContent} />;   // 5.64
                     if (renderCellContent) {
                       return (
                         <span key={ci} {...(cellExtra ? cellExtra(cell, row.tier) : {})}
@@ -940,6 +956,7 @@ export default function PrintableCargoPlanV2({
   shiftStatus = '',   // 4.13: 시프팅 상태 말(미확정·확정·불일치·예측) — 머리 «쉬프팅 5 미확정». 없으면 종전 그대로(utils.shiftEvidenceOf 가 정한다)
   pod: explicitPod,
   inspector = '',   // 4.32: 머리줄에 찍을 로그인한 사람 이름(없으면 빈칸)
+  keyInfo = null,   // 5.64: 막힌 키자리(keySlots.keySlotInfoOf) — 선적 플랜에만 X·«키»
   duo = null,   // ★ ConeOne 2.60 — 콘앱 첫 화면이 넘긴다 {mode, tabs:[{mode,label}], onPick}. 없으면(검수앱) 아무것도 안 그린다.
   onClose,
 }) {
@@ -1789,9 +1806,9 @@ export default function PrintableCargoPlanV2({
                 const pairData = renderDataMap[box.pairKey];
                 slots.push(
                   <div key={`box-${bi}`} className="cpv2-bay-box cpv2-trio-box">
-                    <BayBoxV2 data={topData} count={boxCounts[box.topKey]} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" applyHatch={false} globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
+                    <BayBoxV2 data={topData} count={boxCounts[box.topKey]} keyCells={mode === 'loading' ? keyCellsOf(keyInfo, box.topKey) : null} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" applyHatch={false} globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
                     <div className="cpv2-trio-divider"></div>
-                    <BayBoxV2 data={pairData} count={boxCounts[box.pairKey]} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" applyHatch={true} globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
+                    <BayBoxV2 data={pairData} count={boxCounts[box.pairKey]} keyCells={mode === 'loading' ? keyCellsOf(keyInfo, box.pairKey) : null} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" applyHatch={true} globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
                   </div>
                 );
               } else {
@@ -1799,7 +1816,7 @@ export default function PrintableCargoPlanV2({
                 slots.push(
                   <div key={`box-${bi}`} className="cpv2-bay-box cpv2-single-box">
                     <div className="cpv2-single-half">
-                      <BayBoxV2 data={sData} count={boxCounts[box.topKey]} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
+                      <BayBoxV2 data={sData} count={boxCounts[box.topKey]} keyCells={mode === 'loading' ? keyCellsOf(keyInfo, box.topKey) : null} colorMap={colorMap} podMode={podMode} podLen={podLen} podMain={podMode ? (_podLen0 || 3) : 0} gridCols={globalMaxCols} fixedCellVar="--cpw" globalMaxTier={globalMaxTier} globalHatch={globalHatch} />
                     </div>
                     {/*  ★ 3.27 — 여기에 별첨3 을 또 그리던 것을 걷었다.
                         2.56-03 주석은 «별첨3 을 빈 아래 반쪽으로 **옮긴다**» 였는데 3.7-03 이 «언제나 한 상자»로
@@ -1824,7 +1841,7 @@ export default function PrintableCargoPlanV2({
         <div className="cpv2-page-footer">{podMode
           ? `큰 글자=목적지(별첨1 앞 ${_podLen0 || 3}자) · 진한 칠=풀 · 옅은 칠=엠티(흑백은 진한 회색/중간 회색) · 사선=40피트 · 오른쪽 위 첨자=특수화물(R 리퍼 · DG 위험물 · FR 플랫랙 · OT 오픈탑 · TK 탱크 — 예 Rᴿ=그 항구행 리퍼)`
           : '칠한 칸=풀(하늘색=일반, 특수화물은 제 색·별첨2) · 안 칠한 칸=엠티 · 별첨1 ■ 색=선사 · 가운데 글자=종류(F 풀 · e 20ft엠티 · E 40ft엠티 · RF RE DG FR OT TK)'}
-          {podMode ? ' · 흐린 X=옆 40피트가 차지 · 글자 없는 옅은 회색=통과(남의 짐)' : ' · X=옆 40ft가 차지 · 회색=통과'}{shiftConfCount > 0 ? ' · ◆=쉬프팅' : ''}{shiftPredCount > 0 ? ' · ◇=예측(확정 아님)' : ''}{shiftKeepCount > 0 ? ' · 노란◆(흑백 ◈)=시프팅 예보(선사 지시 본선 잔류 · 확정 아님)' : ''}{urgentCount > 0 ? ' · ▲=긴급' : ''}{luggCount > 0 ? ' · 보라테두리=수화물' : ''}
+          {podMode ? ' · 흐린 X=옆 40피트가 차지 · 글자 없는 옅은 회색=통과(남의 짐)' : ' · X=옆 40ft가 차지 · 회색=통과'}{shiftConfCount > 0 ? ' · ◆=쉬프팅' : ''}{shiftPredCount > 0 ? ' · ◇=예측(확정 아님)' : ''}{shiftKeepCount > 0 ? ' · 노란◆(흑백 ◈)=시프팅 예보(선사 지시 본선 잔류 · 확정 아님)' : ''}{mode === 'loading' && keyInfo && keyInfo.slots && keyInfo.slots.length > 0 ? ' · X키=키자리(막아 놓은 칸)' : ''}{urgentCount > 0 ? ' · ▲=긴급' : ''}{luggCount > 0 ? ' · 보라테두리=수화물' : ''}
         </div>
       </div>
       </div>

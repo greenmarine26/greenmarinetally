@@ -20,6 +20,7 @@ import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LAB
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
+import { KeyBelowBox, KeyUnknownBox, useKeyInfo, keyBelowSayOnce } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import { speak, spellKo, cnSpoken, twinSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf, bayModeAutoTierOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
@@ -97,6 +98,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   // V8.09-17 (메모4)→V8.10: 해치커버 계산·보고를 하지 않는 선박들.
   //   TMPZ는 해치가 자동(유압식)이고, TNJP·RZOR·OBWH도 해치커버 계산 대상이 아니다(사용자 확정 2026-06-19).
   //   네 선박은 해치 대신 주야간 작업갯수를 기록한다(작업보고 WorkReportModal의 주야간 보고). vsl/vslFull 어디든 매칭되면 해치 프롬프트·계산·보고를 건너뛴다.
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 키자리
   const isHatchSkipShip = isHatchSkipShipInfo(voyage?.info);   // 1.56-06: 단일 소스(utils) — ATPR 추가(자동 해치, 검수사 확정 2026-08-12)
   //  3.40: 접안 현측은 utils 한 벌로 읽는다 — 수집기가 적는 한글('좌현'·'우현')과 앱이 적는 영문을
   //    같은 답으로 만든다(검수사 «선박이 좌현으로 고정됨 바꿔도 다시바뀜»). 모르는 값은 ''(접안?) 이다.
@@ -1701,7 +1703,8 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
 
   // 다음 컨테이너 음성 — 단, 선택 배너가 떠 있으면 말하지 않는다(choicePrompt 가드).
   useEffect(() => {
-    if (!card || !voiceOn || choicePrompt) return;
+    if (!card || choicePrompt) return;
+    if (!voiceOn) { if (mode === 'discharge') keyBelowSayOnce(keyInfo, voyageKey, [card.main, card.twin].filter(Boolean), true); return; }   // 5.64: 소리를 끈 화면에서 본 카드는 완료 때도 읽지 않는다
     const key = card.main.cn + (card.twin?.cn || '');
     if (lastSpokenRef.current === key) return;
     lastSpokenRef.current = key;
@@ -1710,6 +1713,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (card.main._xray || card.twin?._xray) parts.push('엑스레이');
     //  5.34-01 — 지금은 한 대, 다음 카드가 두 대면 한 번 알린다(검수사 «트윈작업으로 바뀔떄 ‹다음부터는 트윈 작업입니다›»). 트윈이 이어지는 동안에는 말하지 않는다.
     if (!card.twin && queue[1] && queue[1].twin) parts.push('다음부터는 트윈 작업입니다');
+    if (mode === 'discharge') { const _k = keyBelowSayOnce(keyInfo, voyageKey, [card.main, card.twin].filter(Boolean)); if (_k) parts.push(_k); }   // 5.64: 바로 아래가 키자리 — 한 번만
     speak(parts.join(', '), { rate: cnRate() });   // 5.34-01: 천천히
   }, [card, voiceOn, choicePrompt, rateStep]);
 
@@ -2227,6 +2231,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       {gwLookup.trim().length >= 3 && gwLookupHits.length === 0 && (
         <div className="text-xxs text-dim-400 text-center">일치하는 컨이 없습니다</div>
       )}
+      <KeyUnknownBox voyage={voyage} q={gwLookup} mode={mode} say={voiceOn} />{/* 5.64 */}
       {gwLookupHits.length > 1 && (
         <div className="text-xxs text-rose-300 font-bold bg-rose-950/40 border border-rose-800 rounded px-2 py-1 text-center">⚠️ 끝자리 같은 컨 {gwLookupHits.length}대 — 전체 번호·자리를 확인하고 고르세요</div>
       )}
@@ -2424,6 +2429,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return (
     <div data-gw-card={label} data-gw-cn={c.cn} data-gw-pos={_warn ? '' : _pos}
       className={`rounded-pill border-2 ${bayMini ? 'p-1.5' : _twinLab && !compact ? 'p-2.5' : 'p-3'} ${color === 'amber' ? 'border-amber-600 bg-amber-950/30' : 'border-cyan-600 bg-cyan-950/30'}`}>
+      <KeyBelowBox info={keyInfo} cns={[c]} mode={mode} className={bayMini ? 'mb-1' : 'mb-1.5'} />{/* 5.64: 바로 아래가 키자리 */}
       {/* ★ 4.27: 트윈 카드(앞·뒤)는 이름표를 컨번호 앞에 붙인다 — 한 줄을 줄여 카드 두 장과 [트윈 한 번에 …확인] 이 한 화면(검수사 2026-10-15 07:45 «자동이나 수동이나 한 화면에 나와야 합니다»). 단독·«자리 미정» 은 종전 줄. */}
       {!bayMini && (!_twinLab || _warn || compact) && (
       <div className="flex items-center justify-between text-2xs mb-1">
@@ -3057,6 +3063,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
               {fixQuery.length >= 3 && fixMatches.length === 0 && (
                 <div className="text-xxs text-dim-400 text-center py-1">남은 작업분에 그 번호가 없습니다</div>
               )}
+              <KeyUnknownBox voyage={voyage} q={fixQuery} mode={mode} say={voiceOn} />{/* 5.64 */}
               <button onClick={() => { setSlotMode(false); setFixQuery(''); setFixPick(null); }}
                 className="w-full text-2xs text-dim-400 py-1">계획대로 확인하는 방식으로 돌아가기</button>
             </div>
@@ -3105,6 +3112,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                 </button>
               ))}
               {fixQuery.length >= 3 && fixMatches.length === 0 && <div className="text-xxs text-dim-400 text-center">남은 작업분에 일치하는 컨이 없습니다.</div>}
+              <KeyUnknownBox voyage={voyage} q={fixQuery} mode={mode} say={voiceOn} />{/* 5.64 */}
               <button onClick={() => { setFixOpen(false); setFixQuery(''); setFixPick(null); }} className="w-full text-xxs text-dim-300 py-1">닫기</button>
             </div>
           ) : (
@@ -3133,6 +3141,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                         placeholder="실제 온 컨 끝 4자리 이상"
                         inputMode="numeric" autoComplete="off"
                         className="w-full bg-ink-800 border border-line rounded px-2 py-1.5 text-sm mono text-dim-100"/>
+                      <KeyUnknownBox voyage={voyage} q={s.q} mode={mode} say={voiceOn} />{/* 5.64 */}
                       {s.matches.map(c => (
                         <button key={c.cn} onClick={() => { s.setPick(c); s.setQ(''); }} disabled={busy}
                           className="w-full flex justify-between items-center bg-ink-800 hover:bg-amber-900 rounded px-2 py-1.5 text-xs">
@@ -3236,6 +3245,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       {posFor && (
         <PositionEditModal
           open={!!posFor}
+          voyage={voyage}   /* 5.64: 키자리 */
           container={loadingSlotOf(posFor).kind === 'swapWarn' ? { ...posFor, bay: '', row: '', tier: '' } : posFor}   // 4.26(감사·2차 시뮬 상-1): 빈칸 사본은 «자리 미정»(4.23-01 2차) 때만 — 일반 카드 [다른 칸] 은 지금 자리 그대로(빈칸이면 같은 베이 이동도 «다른 베이» 강한 물음 · «자리 없음 →» 문구가 됐다)
           allContainers={allContainers}
           slotSource={allContainers}

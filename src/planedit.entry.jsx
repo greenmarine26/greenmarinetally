@@ -26,7 +26,8 @@ import { extractShipInfo, getShipBayDictData } from './shipStructure.js';
 import { enrichBayDef } from './bayDictAutoEnrich.js';
 import { isUserOwnedBayDict, isPtk as _isPtkOne } from './utils.js';   // TallyOne 1.11-01: 정본 판정 단일 소스   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
 import { autoPairBays, generatePdfBays, buildPosMap, computeBayRenderData, defaultGetSelfMark } from './cargoPlanCore.js';
-import { BayBoxV2, CARGO_V2_CSS } from './components/PrintableCargoPlanV2.jsx';
+import { BayBoxV2, CARGO_V2_CSS, keyCellsOf } from './components/PrintableCargoPlanV2.jsx';
+import { keySlotInfoOf, keySlotAt, KEY_LOAD_BLOCK_TEXT } from './keySlots.js';   // 5.64: 선적 플랜의 막힌 키자리(검수앱과 같은 판정 한 벌)
 import PrintableCargoPlanV2 from './components/PrintableCargoPlanV2.jsx';
 import { SHIP_BAY_DICT_V2 } from './data/shipBayDict_v2.js';
 import * as P from './planEditCore.js';
@@ -234,6 +235,14 @@ function App() {
   const [userDict, setUserDict] = useState(() => { try { return Object.keys(JSON.parse(localStorage.getItem(USER_DICT_KEY) || '{}')); } catch (e) { return []; } });
   const [listCns, setListCns] = useState([]);
   const [shiftCns, setShiftCns] = useState([]);
+  const [disCns, setDisCns] = useState([]);   // 5.64: 양하 EDI 컨 — 키자리가 풀리는 근거
+  //  5.64: 막힌 키자리 — 받은 EDI 원래 자리로만 본다(편집해 옮긴 자리는 푸는 근거가 아니다). 연태배가 아니면 빈 목록이라 종전 그대로.
+  const keyInfo = useMemo(() => {
+    const map = (l) => Object.fromEntries(l.map((c) => [cnNorm(c.cn), c]));
+    return keySlotInfoOf({ info: { vsl: shipCode || '', vslFull: ship?.name || '', callsign: ship?.callsign || '', imo: ship?.imo || '' }, discharge: { ediContainers: map(disCns) }, loading: { ediContainers: map(containers) } });
+  }, [containers, disCns, ship, shipCode]);
+  const keyRef = useRef(keyInfo); keyRef.current = keyInfo;
+  const blockedOf = useCallback((p) => (p && keySlotAt(keyRef.current, p.bay, p.row, p.tier) ? KEY_LOAD_BLOCK_TEXT : ''), []);
   const [state, setState] = useState(null);
   const [tick, setTick] = useState(0);
   const [selIdx, setSelIdx] = useState(0);
@@ -259,7 +268,7 @@ function App() {
     const r = await parseBAPLIE(text);
     const cs = (r.containers || r || []).filter((c) => c && c.cn);
     if (!cs.length) { setMsg('EDI에서 컨테이너를 찾지 못했습니다.'); return; }
-    setRaw(text); setContainers(cs); setShip(extractShipInfo(text));
+    setRaw(text); setContainers(cs); setShip(extractShipInfo(text)); setDisCns([]);
     setMsg(`초벌 EDI ${cs.length}대 로드 — ${file.name}`);
   };
   const loadList = async (file) => {
@@ -272,6 +281,7 @@ function App() {
     const text = new TextDecoder('latin1').decode(await file.arrayBuffer());
     const r = await parseBAPLIE(text);
     const dis = new Map();
+    setDisCns((r.containers || r || []).filter((c) => c && c.cn));   // 5.64
     for (const c of (r.containers || r || [])) dis.set(cnNorm(c.cn), `${P.pad2(c.bay)}${P.pad2(c.row)}${P.pad2(c.tier)}`);
     const sh = [];
     for (const c of containers) {
@@ -483,7 +493,7 @@ function App() {
 
   const start = () => {
     if (!containers.length) { setMsg('초벌 EDI를 먼저 불러오세요.'); return; }
-    setState(P.buildState(containers, listCns, shiftCns));
+    setState(P.buildState(containers, listCns, shiftCns, { blockedOf }));
     setSelIdx(0); bump();
   };
 
@@ -658,7 +668,7 @@ function App() {
   };
   const resetAll = () => {
     if (!confirm(`변경 ${changes.length}건을 모두 버리고 초벌 EDI 상태로 되돌립니다. 계속할까요?`)) return;
-    setState(P.buildState(containers, listCns, shiftCns)); setSelected(new Set()); bump();
+    setState(P.buildState(containers, listCns, shiftCns, { blockedOf })); setSelected(new Set()); bump();
     setMsg('초벌 EDI 상태로 되돌림');
   };
 
@@ -821,7 +831,8 @@ function App() {
                   <div className="pe-boxbody">
                     {b.data
                       ? <BayBoxV2 data={b.data} colorMap={colorMap} gridCols={gridCols}
-                          applyHatch renderCellContent={makeContent(b)} cellExtra={makeExtra(b)} />
+                          applyHatch renderCellContent={makeContent(b)} cellExtra={makeExtra(b)}
+                          keyCells={keyCellsOf(keyInfo, b.odd, (k) => { const [t0, r0] = k.split('-'); return !!b.cellMap[`${P.pad2(t0)}-${r0}`]; })} />
                       : <div style={{ padding: 14, textAlign: 'center', color: '#94a3b8', fontSize: 12 }}>매트릭스 없음</div>}
                   </div>
                 </div>
@@ -896,6 +907,7 @@ function App() {
           shipName={ship?.name || dictData?.name}
           voyNo={ship?.voyage}
           mode="loading"
+          keyInfo={keyInfo}
           onClose={() => setPlanOpen(false)}
         />
       )}

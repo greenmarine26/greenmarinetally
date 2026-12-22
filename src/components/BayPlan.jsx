@@ -17,6 +17,9 @@ import { isoToLabel, bayCellTypeLabel, normalizeBay, isReeferContainer, reeferTe
 import { getShipBayDictData } from '../shipStructure.js';
 import { extractShipMetaFromVoyage } from '../shipMatrixBuilder.js';
 import { enrichBayDef } from '../bayDictAutoEnrich.js';
+import { keySlotAt } from '../keySlots.js';   // 5.64: 비어 있는 키자리 «키»
+import { tellKeyBlocked } from './KeySlotNotice.jsx';
+import { KeyX } from './KeyX.jsx';
 import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { isUserOwnedBayDict, isPtk as _isPtkOne, isPredShift, isKeepShift } from '../utils.js';
 import { listOnlyCellKeysOf, listOnlyCellKey, unplacedTargetBayOf } from '../utils.js';   // 5.29-01: 선적 EDI 오기 전(리스트만) 빈 칸 넣기 — 칸·베이 판정 한 벌   // TallyOne 1.11-01: 정본 판정 단일 소스   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
@@ -54,7 +57,9 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
   brightTier = null, warnCells = null,
   //  ★ 5.29-01 «리스트만» 선적(선적 EDI 가 아직 없음) — { onCell(page, row, tier) }. 있으면 사전 칸 중 빈 칸에 ＋ 단추가 서고, 🅿 배치(pendingMove) 후보 칸도 사전 칸으로 넓힌다.
   //    VoyagePage 가 utils.listOnlyUnplacedOf 로 «자리 없는 리스트 컨이 남았다»일 때만 넘긴다(실 EDI 배·양하는 null — 종전 그대로).
-  listPlace = null
+  listPlace = null,
+  //  5.64 — 비어 있는 키자리(keySlots.keySlotInfoOf 결과). 양하는 노란 «키», 선적은 막힌 칸(X·«키»)으로 그린다.
+  keyInfo = null
 }) {
   const [pageIdx, setPageIdx] = useState(0);
   const [allBaysMode, setAllBaysMode] = useState(true); // 기본 ON: 모든 베이 세로 스크롤
@@ -654,7 +659,7 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
               isMobile={isMobile} cellColor={cellColor} getOpColor={getOpColor} globalRowRange={globalRowRange} globalGridCols={globalGridCols}
               globalTiers={globalTiers} dictBaysSummary={dictBaysSummary} dictBayDef={dictBayDefObj} bayStructureMap={bayStructureMap}
               pendingMove={null} onEmptyCellClick={() => {}} selectionMode={false} selectedCns={selectedCns} mode={mode} compactCells hideTitle={titleOut}
-              brightTier={brightTier} warnCells={warnCells} listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys} />
+              brightTier={brightTier} warnCells={warnCells} keyInfo={keyInfo} listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys} />
           );
           //  row: BayPage 뿌리가 `min-w-full` 이라 flex 줄에서 장마다 줄 폭 전체로 늘어나 두 장이 2배 폭으로 겹쳤다(실렌더 1348×2=2700). 제 폭(max-content) 상자에 담는다.
           return onlyLayout === 'row' ? <div key={pg.title} className="shrink-0" style={{ width: 'max-content' }}>{page}</div> : page;
@@ -997,7 +1002,7 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
                   selectionMode={selectionMode}
                   selectedCns={selectedCns}
                   mode={mode}
-                  listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys}
+                  keyInfo={keyInfo} listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys}
                 />
               </div>
             ))}
@@ -1042,7 +1047,7 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
             selectionMode={selectionMode}
             selectedCns={selectedCns}
             mode={mode}
-            listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys}
+            keyInfo={keyInfo} listPlace={listCellKeys ? listPlace : null} listCellKeys={listCellKeys}
           />
         )}
       </div>
@@ -1094,7 +1099,8 @@ function BayPage({ hideTitle = false, gkWideCns = null, page, bayGroups, complet
   //  3.48 베이뷰 — 고른 단만 밝게 · 불일치 칸 테두리(BayPlan 이 onlyBay 갈래에서만 넘긴다)
   brightTier = null, warnCells = null,
   rfSkip = false,   // 3.72-02: 리퍼 체크 안 하는 배(머스크 계열) — 셀의 «NO TEMP» 를 안 띄운다
-  listPlace = null, listCellKeys = null   // 5.29-01: 리스트만 선적 — 사전 빈 칸 ＋(BayPlan 이 넘길 때만)
+  listPlace = null, listCellKeys = null,   // 5.29-01: 리스트만 선적 — 사전 빈 칸 ＋(BayPlan 이 넘길 때만)
+  keyInfo = null   // 5.64: 키자리
 }) {
   //  3.48: 단 흐리기 — 라벨·해치커버는 그대로 두고 칸만. 데크 = 80단 이상(BayPlan 전체가 쓰는 같은 기준).
   const _dimStyle = (tier) => (brightTier && ((parseInt(tier, 10) >= 80 ? 'deck' : 'hold') !== brightTier)) ? { opacity: 0.32 } : undefined;
@@ -1590,6 +1596,18 @@ function BayPage({ hideTitle = false, gkWideCns = null, page, bayGroups, complet
       : cellList0;
     const c = cellList[0] || null;
     const stackCount = cellList.length;  // 1이면 단일, 2+면 다중
+    //  5.64 — 비어 있는 키자리. 그 장의 홀수 베이(20피트 칸) 줄·단이 키자리면 «키». 실제로는 자료에 없는 20피트 빈 컨이 실려 있다(검수사 2026-12-22 «저희 앱에는 빈칸으로 놓고 있습니다»).
+    const _key = !c && keyInfo && page.oddBay ? keySlotAt(keyInfo, page.oddBay, row, tier) : null;
+    const _keyMark = _key ? <span className="font-black leading-none text-ink-950" style={{ fontSize: Math.max(10, Math.min(18, Math.round(Math.min(cellW, cellH) * 0.55))) }}>키</span> : null;
+    //  5.64 — 선적에서는 막힌 칸이다. 옮기는 중(📦+)·빈 칸 넣기(＋)보다 먼저 그린다 — 고를 수 없고 누르면 말만 보인다(검수사 2026-12-23 «선적플랜에 그곳을 막아 놓습니다»).
+    if (_key && mode === 'loading') {
+      return (
+        <button key={key} type="button" data-key-slot={_key.key} data-key-blocked="1" onClick={tellKeyBlocked} title="키자리 — 막아 놓은 칸입니다"
+          className="relative border-2 border-yellow-500 bg-white flex-shrink-0 flex items-center justify-center overflow-hidden" style={{ width: cellW, height: cellH }}>
+          <KeyX size={Math.max(10, Math.min(18, Math.round(Math.min(cellW, cellH) * 0.55)))} />
+        </button>
+      );
+    }
     if (!c && isXmark(row, tier)) {
       // M4.9f 5단계: 이동 모드에서도 X마크는 다른 컨이 점유 → 비활성 (클릭 무시)
       return (
@@ -1609,14 +1627,16 @@ function BayPage({ hideTitle = false, gkWideCns = null, page, bayGroups, complet
         ? slotAdjacencyError({ cn: pendingMove.cn, iso: pendingMove.iso }, _tbN, row, tier, effAll)
         : 'off';
       //  5.29-01: 리스트만 선적(listCellKeys)이면 «컨이 쓰는 단»이 하나도 없다 — 사전 칸이면 후보로 켠다(칸은 drawableKeysOf 한 벌).
-      if (isMoveActiveHere && !_phyErr && (occupiedTierSet.has(`${_tbN}-${tier}`) || (listCellKeys && listCellKeys.has(listOnlyCellKey(_tbN, row, tier))))) {
+      const _tbKey = mode === 'loading' && isMoveActiveHere && !!keySlotAt(keyInfo, _tbN, row, tier);   // 5.64: 40피트가 덮는 키자리도 옮길 곳이 아니다
+      if (isMoveActiveHere && !_phyErr && !_tbKey && (occupiedTierSet.has(`${_tbN}-${tier}`) || (listCellKeys && listCellKeys.has(listOnlyCellKey(_tbN, row, tier))))) {
         return (
           <button key={key}
             onClick={() => onEmptyCellClick?.(moveTargetBay, row, tier)}
             className="border-2 border-amber-400 bg-amber-500/20 hover:bg-amber-400/40 active:bg-amber-300/60 flex-shrink-0 flex items-center justify-center transition cursor-pointer"
             style={{ width: cellW, height: cellH }}
+            {...(_key ? { 'data-key-slot': _key.key } : {})}
             title={`${moveTargetBay}/${row}/${tier} 로 이동`}>
-            <span className="text-amber-200 font-black" style={{ fontSize: Math.max(10, fontSize) }}>📦+</span>
+            {_key ? <span className="bg-yellow-400 rounded px-0.5">{_keyMark}</span> : <span className="text-amber-200 font-black" style={{ fontSize: Math.max(10, fontSize) }}>📦+</span>}
           </button>
         );
       }
@@ -1631,6 +1651,10 @@ function BayPage({ hideTitle = false, gkWideCns = null, page, bayGroups, complet
             <span className="text-sky-200 font-black" style={{ fontSize: Math.max(10, fontSize) }}>＋</span>
           </button>
         );
+      }
+      if (_key) {
+        return <div key={key} data-key-slot={_key.key} title="키자리 — 자료에 없는 빈 컨이 실려 있습니다. 내리지 마세요."
+          className="border-2 border-yellow-600 bg-yellow-400 flex-shrink-0 flex items-center justify-center" style={{ width: cellW, height: cellH }}>{_keyMark}</div>;
       }
       // TallyOne 1.29: **컨이 떠난 자리를 '배에 없는 칸'처럼 어둡게 남기지 않는다.**
       //   검수사 지적 2026-08-08: *"비어 있다면 빈자리가 표시되어야 합니다. 그런데 검은색입니다.

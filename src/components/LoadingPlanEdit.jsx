@@ -14,6 +14,7 @@ import { computeShiftingMapCached } from '../utils.js';
 import BayGridEditor from './BayGridEditor.jsx';
 import PrintableCargoPlanV2 from './PrintableCargoPlanV2.jsx';
 import * as P from '../planEditCore.js';
+import { useKeyInfo } from './KeySlotNotice.jsx';   // 5.64: 막힌 키자리
 
 const pad2 = (v) => String(v ?? '').padStart(2, '0');
 const cnNorm = (s) => String(s || '').replace(/\s/g, '').toUpperCase();
@@ -28,6 +29,7 @@ function download(name, content, type = 'application/octet-stream') {
 }
 
 export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose }) {
+  const keyInfo = useKeyInfo(voyage);   // 5.64
   const [saving, setSaving] = useState(false);
   const [seq, setSeq] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
@@ -202,6 +204,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
         shipName={voyage?.info?.vsl}
         mode="loading"
         lockHint="통과 고정분"
+        keyInfo={keyInfo}
         saving={saving}
         saveLabel="초안 저장"
         onSave={saveDraft}
@@ -218,6 +221,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
           voyNo={voyage?.info?.voy_l || voyage?.info?.voy}
           voyageInfo={voyage?.info}
           mode="loading"
+          keyInfo={keyInfo}
           onClose={() => setPlanOpen(false)}
         />
       )}

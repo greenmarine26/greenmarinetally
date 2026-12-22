@@ -94,7 +94,11 @@ const bundle = process.argv[3];
     for (const k of keys) { const [b, t, r] = k.split('-'); if ([p.even, p.odd].includes(Number(b))) s.add(`${r}-${t}`); }
     wantPlus += s.size;
   }
-  ok(plus.length === wantPlus, `베이 탭 ＋ 칸 ${plus.length} = 사전 칸 ${wantPlus}(장 ${pages.length})`, txt().slice(0, 300));
+  //  5.64 — 연태배 키자리 열 칸은 막힌 칸이라 ＋ 가 서지 않는다(검수사 2026-12-23 «선적플랜에 그곳을 막아 놓습니다» · 이 항차 실제 선적 EDI 에도 그 열 칸 컨이 없다)
+  const blocked = new Set(qa('[data-key-blocked]').map((b) => b.getAttribute('data-key-slot'))).size;
+  ok(blocked === 10, `막힌 키자리 ${blocked}칸은 ＋ 대신 X·«키»`);
+  wantPlus -= 10;
+  ok(plus.length === wantPlus, `베이 탭 ＋ 칸 ${plus.length} = 사전 칸 − 막힌 열 칸 ${wantPlus}(장 ${pages.length})`, txt().slice(0, 300));
   ok(!!doc.querySelector('[data-list-place-note]') && /리스트 279대/.test(doc.querySelector('[data-list-place-note]').textContent), '베이 탭 머리 안내 한 줄');
 
   console.log('⑥ ＋ 칸 → 끝 4자리 → 자리 + 선적 완료');

@@ -12,7 +12,7 @@ import { getBayPairs } from '../twin.js';
 import PositionEditModal from './PositionEditModal.jsx';
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
-export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = null, inspector, allContainers = [], mode = 'loading', records = null, shiftCns = null, onClose, onDone }) {   // records·shiftCns — 통과분 문지기 재료(컨 상세 창과 같은 판정)
+export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = null, inspector, allContainers = [], mode = 'loading', records = null, shiftCns = null, onClose, onDone, voyage = null }) {   // records·shiftCns — 통과분 문지기 재료(컨 상세 창과 같은 판정)
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState(null);
   const cardPos = useMemo(() => (base ? effectivePos(base) : null), [base]);
@@ -67,6 +67,7 @@ export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = nu
         document.body)}
       <PositionEditModal
         open={!!picked}
+        voyage={voyage}   /* 5.64: 키자리 */
         container={picked ? { ...picked, bay: '', row: '', tier: '' } : base}
         allContainers={allContainers}
         onClose={() => setPicked(null)}

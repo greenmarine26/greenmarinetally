@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { engChange, ENG_INPUT_PROPS, NUM_INPUT_PROPS, DECIMAL_INPUT_PROPS } from '../inputUtils.js';
+import { keyExtraBlocked, KEY_EXTRA_BLOCK_TEXT } from '../keySlots.js';   // 5.64: 키자리(자료에 없는 20피트 빈 컨)는 저장하지 않는다
 import { isoCheckDigit, isoFixLastDigit } from '../utils.js';   // 3.6: 손으로 친 번호 검산(오타·초과분 구분)
 
 const SIZES = ['20', '40ST', '40HC', '45'];
@@ -28,7 +29,7 @@ function Field({ label, color, children }) {
   );
 }
 
-export default function ExtraContainerModal({ open, mode = 'discharge', onClose, onSave }) {
+export default function ExtraContainerModal({ open, mode = 'discharge', onClose, onSave, voyage = null }) {
   const [cn, setCn] = useState('');
   const [size, setSize] = useState('');
   const [fe, setFe] = useState('');
@@ -45,7 +46,8 @@ export default function ExtraContainerModal({ open, mode = 'discharge', onClose,
   //  3.6: ISO 6346 검산 — 막지는 않는다(규칙 안 지킨 번호도 드물게 온다). 알리기만 한다.
   const isoOk = isoCheckDigit(cnClean);          // true 맞음 · false 틀림 · null 형식 밖(아직 치는 중)
   const isoFix = isoOk === false ? isoFixLastDigit(cnClean) : '';
-  const canSave = cnClean.length >= 4 && size && fe && ctype && damage && !saving;
+  const keyBlock = cnClean.length >= 4 && !!size && !!fe && keyExtraBlocked(voyage, mode, cnClean, { size, fe });
+  const canSave = !keyBlock && cnClean.length >= 4 && size && fe && ctype && damage && !saving;
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -95,7 +97,7 @@ export default function ExtraContainerModal({ open, mode = 'discharge', onClose,
               <div className="mt-1 text-2xs text-red-300">
                 ⚠ 번호 검산이 안 맞습니다 — 한 글자 잘못 치신 것일 수 있어요.
                 {isoFix && <> 마지막 자리가 <b className="mono text-red-200">{isoFix.slice(-1)}</b> 이면 맞습니다(<span className="mono">{isoFix}</span>).</>}
-                <div className="text-dim-400 mt-0.5">실물이 이 번호가 맞으면 그대로 저장하셔도 됩니다.</div>
+                {!keyBlock && <div className="text-dim-400 mt-0.5">실물이 이 번호가 맞으면 그대로 저장하셔도 됩니다.</div>}
               </div>
             )}
           </div>
@@ -151,7 +153,8 @@ export default function ExtraContainerModal({ open, mode = 'discharge', onClose,
             }`}>
             {saving ? '저장 중…' : '초과 컨 기록'}
           </button>
-          {!canSave && !saving && <div className="text-2xs text-dim-400 text-center mt-1.5">번호·규격·적공·타입·데미지는 필수입니다.</div>}
+          {keyBlock && <div role="alert" data-key-extra="1" className="mt-2 rounded-pill border-2 border-red-500 bg-red-900 text-white px-2.5 py-2 text-sm font-black leading-snug break-keep">⛔ {KEY_EXTRA_BLOCK_TEXT}</div>}
+          {!canSave && !saving && !keyBlock && <div className="text-2xs text-dim-400 text-center mt-1.5">번호·규격·적공·타입·데미지는 필수입니다.</div>}
         </div>
       </div>
     </div>

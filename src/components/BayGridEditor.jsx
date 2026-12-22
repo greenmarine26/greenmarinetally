@@ -24,6 +24,8 @@ import { isUserOwnedBayDict } from '../utils.js';   // TallyOne 1.11-01: 정본 
 import { isoToLabel, buildContainerColorMap, getContainerColorKey, isPtk as _isPtkOne } from '../utils.js';   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
 import { autoPairBays, generatePdfBays, buildPosMap, computeBayRenderData, defaultGetSelfMark } from '../cargoPlanCore.js';
 import { BayBoxV2, CARGO_V2_CSS } from './PrintableCargoPlanV2.jsx';
+import { keySlotAt, KEY_LOAD_BLOCK_TEXT } from '../keySlots.js';   // 5.64: 선적의 막힌 키자리
+import { KeyX } from './KeyX.jsx';
 import * as P from '../planEditCore.js';
 
 // 칸 한 개의 크기(px). «1번 베이나 마지막 베이나 같아야 한다» — 검수사 확정 2026-08-13.
@@ -266,7 +268,11 @@ export default function BayGridEditor({
   headerExtra = null, sideExtra = null, onStateChange = null,
   onSwapFix = null,   // 2.89-01: 통과 고정분 맞교환 — (a, b, gate) 를 받아 swapFix 기록으로 처리(ChiefBayEdit)
   lockHint = '통과 고정분',
+  keyInfo = null,     // 5.64: 막힌 키자리(keySlots.keySlotInfoOf 결과 · 선적 화면만 넘긴다)
 }) {
+  const keyRef = useRef(keyInfo); keyRef.current = keyInfo;
+  const blockedOf = useCallback((p) => (p && keySlotAt(keyRef.current, p.bay, p.row, p.tier) ? KEY_LOAD_BLOCK_TEXT : ''), []);
+  const keyCellOf = (odd, row, tier) => (keyInfo && odd && num(odd) % 2 === 1 ? keySlotAt(keyInfo, odd, row, tier) : null);
   const [state, setState] = useState(null);
   const [tick, setTick] = useState(0);
   const [selIdx, setSelIdx] = useState(0);
@@ -283,7 +289,7 @@ export default function BayGridEditor({
   // 편집 상태는 최초 1회만 만든다 (편집 중 부모 갱신에 흔들리지 않게)
   useEffect(() => {
     if (state || !containers.length) return;
-    setState(P.buildState(containers, [], shiftCns, { storageCns, lockedCns }));
+    setState(P.buildState(containers, [], shiftCns, { storageCns, lockedCns, blockedOf }));
   }, [containers, state, storageCns, lockedCns, shiftCns]);
 
   useEffect(() => { if (state && onStateChange) onStateChange(state, tick); }, [state, tick, onStateChange]);
@@ -549,6 +555,7 @@ export default function BayGridEditor({
               if (!c.active || !c.rowLbl) continue;
               const key = `${P.pad2(r.tier)}-${c.rowLbl}`;
               if (occ.has(key) || blocked.has(key)) continue;
+              if (keyCellOf(odd, c.rowLbl, r.tier)) continue;   // 5.64: 막힌 키자리는 빈 자리가 아니다
               out.push({ page: pi, boxKey: k, label: keyLabel(k), even, odd,
                          sec: secName, row: c.rowLbl, tier: P.pad2(r.tier) });
             }
@@ -557,7 +564,7 @@ export default function BayGridEditor({
       }
     });
     return out;
-  }, [state, pages, mk, matrixBays, tick]);
+  }, [state, pages, mk, matrixBays, tick, keyInfo]);
 
   // 베이별로 묶어 목록에 낸다 — 자리 하나하나보다 "어느 베이에 몇 자리"가 먼저 보여야 한다
   const openByBox = useMemo(() => {
@@ -582,10 +589,10 @@ export default function BayGridEditor({
     let n = 0;
     for (const b of boxes) {
       const rows = [...(b.data?.deckRows || []), ...(b.data?.holdRows || [])];
-      for (const r of rows) for (const c of r.cells) if (c.active && !b.cellMap[`${P.pad2(r.tier)}-${c.rowLbl}`]) n++;
+      for (const r of rows) for (const c of r.cells) if (c.active && !b.cellMap[`${P.pad2(r.tier)}-${c.rowLbl}`] && !keyCellOf(b.odd, c.rowLbl, r.tier)) n++;
     }
     return n;
-  }, [boxes]);
+  }, [boxes, keyInfo]);
 
   const clearOver = useCallback(() => {
     document.querySelectorAll('.bge-edit .cpv2-cell.bge-over').forEach((el) => el.classList.remove('bge-over'));
@@ -772,7 +779,7 @@ export default function BayGridEditor({
   const resetAll = () => {
     if (!changes.length) return;
     if (!window.confirm(`변경 ${changes.length}건을 모두 버립니다. 계속할까요?`)) return;
-    setState(P.buildState(containers, [], shiftCns, { storageCns, lockedCns }));
+    setState(P.buildState(containers, [], shiftCns, { storageCns, lockedCns, blockedOf }));
     setSelected(new Set()); bump(); setMsg('원래 상태로 되돌림');
   };
 
@@ -836,6 +843,7 @@ export default function BayGridEditor({
           //     그 컨의 4줄 상세는 제 장인 (N)(N+1) 페어 박스에 «같은 탭 안에서» 나란히 있다.
           return <span className="bge-x-mark" aria-hidden="true" />;
         }
+        if (cell.active && keyCellOf(box.odd, cell.rowLbl, tier)) return <KeyX center size={15} />;   // 5.64: 막힌 키자리
       }
       return null;
     }
@@ -896,6 +904,13 @@ export default function BayGridEditor({
     if (!cell.active && akey) {
       return { className: 'cpv2-cell',
         onClick: (e) => { e.stopPropagation(); setMsg('이 자리는 이 배에 슬롯이 없습니다 (베이사전 기준)'); } };
+    }
+    //  5.64: 막힌 키자리 — 놓을 수 없고 누르면 까닭만 보인다
+    const kCell = !cn && cell.active && cell.rowLbl ? keyCellOf(box.odd, cell.rowLbl, tier) : null;
+    if (kCell) {
+      const tell = (e) => { e.preventDefault(); e.stopPropagation(); clearOver(); setMsg(KEY_LOAD_BLOCK_TEXT); };
+      return { 'data-key-slot': kCell.key, className: 'cpv2-cell', title: '키자리 — 막아 놓은 칸입니다', onClick: tell, onDrop: tell,
+        onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } };
     }
     const dropProps = cell.active && cell.rowLbl ? {
       onDragOver: (e) => {

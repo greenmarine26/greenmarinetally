@@ -11,10 +11,12 @@ import { isPyeongtaekPort, fullEdiMapOf, applySwapFix, swapFixList } from '../ut
 import { fbSetActualPosition, fbBatchMoveToStorage, STORAGE_BAY, fbAddSwapFix } from '../firebase.js';   // 2.89-01: 통과분 맞교환
 import BayGridEditor from './BayGridEditor.jsx';
 import * as P from '../planEditCore.js';
+import { useKeyInfo, keyLoadStop } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 
 const pad2 = (v) => String(v ?? '').padStart(2, '0');
 
 export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorkers = [], onClose }) {
+  const keyInfo = useKeyInfo(voyage);   // 5.64
   // V9.23-02: 탭 표시 기준을 편집 데이터 출처와 일치시킨다 (사용자 신고 STSE2658W — 선적 탭이 안 보임).
   //   V9.07-03에서 컨 목록을 fullEdiMapOf(raw EDI 우선)로 바꿨는데 탭 조건만 ediContainers로 남아,
   //   raw EDI만 있고 ediContainers가 빈 섹션은 자료가 있는데도 탭이 통째로 사라졌다.
@@ -97,6 +99,7 @@ export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorke
     if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
     const changes = P.diffChanges(state);
     if (!changes.length) return;
+    if (mode === 'loading' && keyLoadStop(keyInfo, changes.filter((c) => c.to !== P.STG).map((c) => ({ bay: c.to.slice(0, 2), row: c.to.slice(2, 4), tier: c.to.slice(4, 6) })))) return;   // 5.64: 막힌 키자리로 옮긴 것이 있으면 저장하지 않는다
     setSaving(true);
     try {
       const stg = [], cells = [];
@@ -112,7 +115,7 @@ export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorke
       console.error(e);
       alert('저장 실패: ' + (e?.message || e));
     } finally { setSaving(false); }
-  }, [inspector, voyageKey, mode]);
+  }, [inspector, voyageKey, mode, keyInfo]);
 
   const modeTabs = (
     <>
@@ -144,6 +147,7 @@ export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorke
       mode={mode}
       lockHint="통과화물"
       onSwapFix={swapFix}
+      keyInfo={mode === 'loading' ? keyInfo : null}   /* 5.64: 막힌 키자리 */
       saving={saving}
       saveLabel="저장"
       onSave={save}

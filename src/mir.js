@@ -802,7 +802,7 @@ export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = nul
         const dSec = (voyage && voyage.discharge) || {};
         const ownE = dSec.ediContainers && Object.keys(dSec.ediContainers).length ? dSec.ediContainers : null;
         const giv = Array.isArray(fallbackContainers) ? fallbackContainers.filter((x) => x && x.cn && (x._mode || 'discharge') === 'discharge') : [];
-        const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: ownE || Object.fromEntries(giv.map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard, swapFix: (voyage && voyage.swapFix) || dSec._swapFix || null }, ss);   // 5.45: 맞교환 확정도 MGN · 4.20 감사: 이 분모의 시프팅 집합으로 · 4.48 감사(상 2): 본선 잔류를 같이(잔여·무브수가 317 로 셌다)
+        const U = ptkDischargeUnitsOf({ discharge: { ...dSec, ediContainers: ownE || Object.fromEntries(giv.map((x) => [x.cn, x])) }, keepOnboard: voyage && voyage.keepOnboard, _keyVoy: voyage, swapFix: (voyage && voyage.swapFix) || dSec._swapFix || null }, ss);   // 5.45: 맞교환 확정도 MGN · 4.20 감사: 이 분모의 시프팅 집합으로 · 4.48 감사(상 2): 본선 잔류를 같이(잔여·무브수가 317 로 셌다)
         if (U.basis !== 'edi') listOf[m] = U.set;
       }
     } catch (e) { console.warn('[미르] 리스트 분모 세기 실패 — EDI 평택분으로 셉니다:', e); listOf[m] = null; }
@@ -5552,7 +5552,7 @@ export const FIELD_QA = [
   { id: 'dmg_seal_q', p: new RegExp(SL + '.{0,10}끊어진.{0,16}데미지'), kq: '씰 잘렸어 어떻게 해', add: '실 끊김은 데미지가 아니라 실 보고([📷 실오류 보고])로 남겨요.' },
 
   // ── 자료 불일치·현장 대처 ────────────────────────────────────────
-  { id: 'notinlist', ask: false, p: /리스트에\s*없는.{0,20}(?:나왔|내려|컨)|오버\s*랜드.{0,10}(?:처리|하나)/, a: '📖 리스트에 없는 컨이 내려왔을 때\n오버랜드(초과)예요. [작업 시작] 탭의 [➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)]에서 컨번호·규격·적공·타입·데미지를 넣으면 신고 대상(초과분)으로 남아요. 수석에게도 알려요. 컨번호를 미르에게 물으면 다른 배·통과화물인지 먼저 찾아 줘요 — 번호 검산이 안 맞으면 오타일 수도 있어요.' },
+  { id: 'notinlist', ask: false, p: /리스트에\s*없는.{0,20}(?:나왔|내려|컨)|오버\s*랜드.{0,10}(?:처리|하나)/, a: '📖 리스트에 없는 컨이 내려왔을 때\n오버랜드(초과)예요. [작업 시작] 탭의 [➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)]에서 컨번호·규격·적공·타입·데미지를 넣으면 신고 대상(초과분)으로 남아요. 수석에게도 알려요. 컨번호를 미르에게 물으면 다른 배·통과화물인지 먼저 찾아 줘요 — 번호 검산이 안 맞으면 오타일 수도 있어요. 연태배(OBWH)에서 자료에 없는 20피트 빈 컨이면 키자리 컨이에요. 저장되지 않으니 다시 실어 놓으세요. 선사 지시로 내리는 컨이면 리스트에 들어와요.' },
   { id: 'noshow', ask: false, p: /(?:선적\s*)?리스트에\s*있는데.{0,20}(?:안\s*들어|안\s*왔|없)/, a: '📖 리스트에 있는데 컨이 안 들어올 때\n아직 반입 전이거나, 캔슬(롤오버)됐거나, 다른 자리에 먼저 실렸을 수 있어요. 끝 4자리로 앱에서 찾아 완료·자리를 보고, 그래도 없으면 수석에게 알려요. 선사 캔슬 리스트가 오면 앱이 그 컨을 빼고 세요.' },
   { id: 'posdiff', ask: false, cn: true, p: /(?:플랜|베이\s*플랜).{0,20}(?:실제|다른\s*자리|한\s*칸\s*옆|위치).{0,16}(?:달라|다르|실려|실으면)|다른\s*자리에\s*실/, a: '📖 플랜과 다른 자리에 실렸을 때\n실린 자리 그대로 기록해요. 선적은 칸 번호는 계획대로 차고 컨번호만 바뀌는 경우가 대부분이라 [컨테이너 번호 수정 (다른 컨이 옴)]이 주 경로예요. 정말 계획에 없는 칸에 실렸으면 [📍 위치 틀림 / 위치 지정]으로 실제 칸을 골라요. 기록이 실물과 엇갈렸으면 [⇄ 컨 맞교환]. 양하는 카드와 다른 컨을 확인하면 완료만 찍고 자리는 EDI 그대로 둬요.' },
   { id: 'edi_vs_list', p: /(?:EDI|이디아이).{0,16}(?:리스트|양하\s*리스트).{0,16}(?:뭐가\s*맞|어느|안\s*맞)/i, a: '📖 EDI와 리스트가 다를 때\n기본은 리스트예요(검수사 2026-09-24 «언제든 기본은 리스트이다») — EDI는 자리·규격을 보완해요. 양하 평택분의 기본은 세관 목록이고, 목록에 없는데 실제 내린 컨은 추가분(신고 대상)으로 더해요. 앱은 양하·선적 리스트 탭 «데이터 검증» 상자에서 어긋나는 컨을 컨번호로 보여 줘요. 미르에게 «EDI 리스트 대조» 로 물어 보세요.' },

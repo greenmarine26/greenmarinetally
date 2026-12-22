@@ -20,6 +20,8 @@ import { isOwnerName } from '../adminGuard.js';   // 3.53: POD 확정은 수석�
 import { completedByLabel, EXTRA_OF_LIST_LABEL, sealCheckOf, sealConflictOf, MFN_LABEL, MFN_RELOAD_LABEL, mfnChinaWarn, mfnDestKo, mfnIsChinaDest } from '../utils.js';
 import { openMfnList } from '../mfnList.js';
 import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: MFN 배지·상자의 «MFN 목록 출력»
+import { KeyBelowBox, useKeyInfo, keyLoadStop } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { KEY_DOUBT_TAG } from '../keySlots.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 한 줄   // 4.49: sealCheckOf — 실오류·큰 실 판정 한 벌   // 4.20: 추가분 표식 글 · ★ 3.16: 완료자 표기 한 벌 — 업체 글자를 화면에 내지 않는다
 import { fbSetShiftManual, fbClearShiftManual } from '../firebase.js';   // 4.82: 수동 시프팅 표기 쓰기(문지기는 쓰기 함수 안)
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbUpdateRecordField, fbPickIso, fbClearPickIso, fbPickPod, fbClearPickPod, fbSetKeepOnboard, fbClearKeepOnboard, fbGetKeepOnboard, fbSetEmptySeal, fbReassignContainerPosition, fbSetActualPosition, fbClearActualPosition } from '../firebase.js';
@@ -77,6 +79,7 @@ const ISO_OPTIONS = [
 
 export default function ContainerDetailModal({ variant = 'modal', c, comp, isXray, xraySeal, xraySeals = null, mode, voyageKey, voyageInfo, inspector, onClose, sealMode, allContainers = [], workBay = null, workTier = null, onStartSwap = null, records = null, shiftCns = null, mfnList = null, mfnVoyage = null }) {   // 3.2-01: records·shiftCns — 통과분 문지기 재료(리스트 등재·시프팅은 작업분)
   const [editingSeal, setEditingSeal] = useState(false);
+  const keyInfo = useKeyInfo(mfnVoyage);   // 5.64: 키자리
   const [editingXSeal, setEditingXSeal] = useState(false);
   const [editingIso, setEditingIso] = useState(false);
   const [editingTmp, setEditingTmp] = useState(false);
@@ -87,6 +90,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
   //  4.58 — MFN: 양하 모드에서 수집기가 올린 mfnList 항목에 이 컨이 있으면 MFN 컨이다(목록에서 열어도·통합검색에서 열어도 같다). 목록 항목이 없고 표식(_mfn)만 있으면 표식으로.
   //  재감사 수리 — 머스크가 개정 리스트로 MFN 컨을 리스트에 넣으면 양하 유닛(U.mfn)에서 빠진다. 상자·배지도 «지금 앱이 계산한 U.mfn 에 든 컨만 MFN» 으로 본다(voyage 가 없거나 리스트 없는 항차 basis edi 일 때만 mfnList.items 그대로).
   const _mfnU = useMemo(() => { try { return mode === 'discharge' && mfnVoyage ? ptkDischargeUnitsOf(mfnVoyage) : null; } catch (e) { console.warn('[MFN] 양하 유닛 계산 실패 — 목록 항목 그대로 본다', e); return null; } }, [mfnVoyage, mode]);
+  const _keyDoubt = !!(c && (c._keyDoubt || (_mfnU && _mfnU.keyDoubt && _mfnU.keyDoubt.has(c.cn))));   // 5.64: 규격·풀/공을 몰라 종전대로 센 컨
   const _mfnItems = _mfnU && _mfnU.basis !== 'edi' ? _mfnU.mfnItems : null;
   const _mfnRaw = mode === 'discharge' && c && c.cn && mfnList && mfnList.items ? (_mfnItems ? (_mfnU.mfn.has(c.cn) ? mfnList.items[c.cn] : null) : (mfnList.items[c.cn] && (MFN_RELOAD_COUNTS || !mfnList.items[c.cn].reload) ? mfnList.items[c.cn] : null)) : null;   // 4.59-01: 재적재는 MFN 이 아니다
   //  ★ 5.44-01 — 표식(_mfn)이 없는 행으로 열려도(베이 그림·검색이 입항 Baplie 원문의 타항 행을 넘김 — 라이브 확인 09:25 MCSN 647N «MFN 상자가 없습니다 … POD 는 CNTXG») 양하 유닛 한 벌의 MFN 이면 그 항목으로 상자를 연다.
@@ -185,6 +189,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
       if (!ob || !ot) return false;
       return `${_p2(ob)}-${_p2(orr)}-${_p2(ot)}` === _tk;
     });
+    if (mode === 'loading' && keyLoadStop(keyInfo, { bay: b, row: r, tier: t })) return;   // 5.64: 막힌 키자리에는 적지 않는다
     const _doSave = async () => {
       await fbSetActualPosition(voyageKey, mode, c.cn, b, r, t, inspector);
       setEditingActualPos(false);
@@ -624,6 +629,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
           </button>
         </div>
 
+        <KeyBelowBox info={keyInfo} cns={[c]} mode={mode} className="mx-4 mt-2" />{/* 5.64: 바로 아래가 키자리 */}
         <div className="px-4 py-3 border-b border-line">
           {/* 5.00: 컨 번호는 맨 위 머리(CnText head)에 열한 자 모두 크게 — 여기서 두 번 쓰지 않는다. 컨번호 입력대기만 남긴다. */}
           {isBookingSlot(c) && (
@@ -739,14 +745,14 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
         {/* ★ 4.20 (검수사 2026-10-10 00:02 «그 추가분은 세관에 목록에 없지만 실제 양하된 컨테이너로 신고 대상입니다»): 평택 양하분 한 벌(utils.ptkDischargeUnitsOf)이 찍은 추가분 표식 — 글은 utils 상수 한 벌 */}
         {c._extraOfList && (
           <div className="mx-4 my-2 bg-amber-950/40 border border-amber-700/60 rounded-pill px-3 py-2 text-xxs font-black text-amber-200" data-extra-of-list="1">
-            ⚠ {EXTRA_OF_LIST_LABEL[c._extraBasis] || EXTRA_OF_LIST_LABEL.customs}
+            ⚠ {EXTRA_OF_LIST_LABEL[c._extraBasis] || EXTRA_OF_LIST_LABEL.customs}{_keyDoubt ? ` · ${KEY_DOUBT_TAG}` : ''}
           </div>
         )}
 
         {/* ★ 4.58 (검수사 2026-10-31 «MFN리스트를 만들고 앱에 컨 상세카드에 그걸 표기하기 바랍니다.» · «34대분은 주의 대상으로 다렌과 텐진이 목적지 였다는걸 표기 바랍니다»): MFN — 터미널엔 있고 메일 양하 리스트엔 없는 컨 */}
         {_mfnIt && (
           <div className="mx-4 my-2 bg-amber-950/40 border border-amber-700/60 rounded-pill px-3 py-2 text-xxs font-black text-amber-200 space-y-1" data-mfn-box="1">
-            <div>⚠ {MFN_LABEL}</div>
+            <div>⚠ {MFN_LABEL}{_keyDoubt ? ` · ${KEY_DOUBT_TAG}` : ''}</div>
             {_mfnChina && (
               <div className="bg-yellow-900/50 border border-yellow-600/60 rounded px-2 py-1 text-yellow-200" data-mfn-china="1">
                 {mfnChinaWarn(_mfnIt.dest)}. 확정되면 정상 양하로 돌립니다.
@@ -1826,10 +1832,11 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
       <ChoiceModal {...choiceState} />
 
       {/* M3.87: 위치 수정 모달 (선적 모드) */}
-      <SlotLookupModal open={slotLookupOpen} base={c} voyageKey={voyageKey} voyageInfo={voyageInfo} inspector={inspector} allContainers={allContainers} mode={mode} records={records} shiftCns={shiftCns}
+      <SlotLookupModal voyage={mfnVoyage} open={slotLookupOpen} base={c} voyageKey={voyageKey} voyageInfo={voyageInfo} inspector={inspector} allContainers={allContainers} mode={mode} records={records} shiftCns={shiftCns}
         onClose={() => setSlotLookupOpen(false)} onDone={() => { try { onClose?.(); } catch (e) { /* 닫기 실패는 화면만 */ } }} />
       <PositionEditModal
         open={showPosEdit}
+        voyage={mfnVoyage}   /* 5.64: 키자리 */
         container={{ ...c, _comp: comp, _mode: c._mode || mode }}
         shipCode={voyageInfo?.vsl || String(voyageKey || '').split('_')[0]}   /* 4.26-02: «자료에 없는 자리» 물음이 베이매트릭스를 본다 */
         allContainers={allContainers}

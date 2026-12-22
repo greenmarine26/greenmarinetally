@@ -20,6 +20,7 @@ import { buildRzorLoadingDeckPlan } from '../rzorDeckPredict.js';
 import { exportCheckerPlanXlsx } from '../rzorPlanExcel.js';
 import { exportCarrierPlanXlsx } from '../rzorPlanExcelCarrier.js';
 import PrintableBayDetail from './PrintableBayDetail.jsx';
+import { useKeyInfo } from './KeySlotNotice.jsx';   // 5.64: 막힌 키자리
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { keepShiftForecastOf, _foreLoloOf, EDI_EMPTY_FILL_KEYS, ediCoreEmpty, isoPickOog, isPyeongtaekPort, computeShiftingMapCached, restowDisSigOf, shiftingMapForDisplay, isShiftOffPtk, shiftEvidenceOf, shiftingListOf, fullEdiMapOf, tagForecastMarks, effectivePos, plausibleListWtKg, applySwapFix, swapFixList, dropFilledBookingSlots, pickCarrierOp, pickDischargePol, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, ediByUnitCn, isSlotEntry } from '../utils.js';
 
@@ -31,6 +32,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
   const [voucherDischVoy, setVoucherDischVoy] = useState(voyage?.discharge?.info?.voy || '');
   const [voucherBerth, setVoucherBerth] = useState(voyage?.info?.berth || voyage?.discharge?.info?.berth || '');
 
+  const keyInfo = useKeyInfo(voyage);   // 5.64: 막힌 키자리
   const chiefView = (() => { try { return canOpenChief(inspector, isOwnerName(inspector)) || isAdminUser(inspector); } catch (e) { return false; } })();   // 4.31: 수석 자료(VGM·작업 보고서·특수화물 별첨)를 볼 수 있는가
   const [mode, setMode] = useState(initialMode === 'loading' ? 'loading' : 'discharge');  // 'discharge' | 'loading'
   const [printSub, setPrintSub] = useState(autoAction === 'cargo' ? 'cargo-v2' : autoAction === 'detail' ? 'detail' : null);  // 'cargo' | 'detail' | null  (4.34: 자료 센터에서 바로 열면 처음부터 그 화면)
@@ -415,6 +417,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
           shiftingMap={shiftingMapDraw}
           keepOnboard={voyage?.keepOnboard}   // 4.48 감사(상 3): 양하 평택분에서 뺀다
           shiftStatus={shiftEvid.label}
+          keyInfo={mode === 'loading' ? keyInfo : null}   // 5.64: 선적 플랜의 막힌 키자리
           inspector={inspector}   // 4.32: 머리줄 «# ___ , 이름»
           onClose={closeSub}
         />
@@ -430,6 +433,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
           containers={detailContainers}
           xrayMap={sec.xrayList || {}}
           xraySeals={sec.xraySeals || {}}
+          keyInfo={mode === 'loading' ? keyInfo : null}   /* 5.64 */
           mode={mode}
           voyageInfo={voyageInfo}
           voyageKey={voyageKey}

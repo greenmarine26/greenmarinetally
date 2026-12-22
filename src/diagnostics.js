@@ -15,6 +15,7 @@
 import { bundleRepsOf, isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
 import { isoToLabel, isUnknownIso, isoConflictOf, isReeferContainer, isVirtualCn, isLuggageCn, isHoldTier, isPtkResolved, podConflictOf, isListOriginRecord } from './utils.js';   // 3.4: isHoldTier — 클래스 8 홀드 판정 한 벌
 import { reconcileSources, reconBundleText, reconTermNum, reconUnknownText, reconTermLabel } from './sourceRecon.js';   // 4.22: 자료별 대조 한 벌
+import { keySuspectText } from './keySlots.js';   // 5.64: 키자리
 import { frBundlesOf, bundleDocOffText } from './tallyReport.js';   // 4.55: 터미널 묶음 목록(서류)과 앱 목록이 어긋나는 곳을 따로 알린다(양하·선적 모두)
 
 // 평택 화물만 필터 (KRPTK 양하 또는 선적)
@@ -284,6 +285,8 @@ export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRec
   let _docOffTxt = '';   // 4.55 — 서류 기준 «터미널은 앱 − 서류 묶음 몫 이어야 한다» 와 실제가 다르면 그 문장(차이 0 이라 자료별 대조 줄이 안 서도 아래 bundle_doc 이 쓴다)
   if (voyage && mode === 'discharge') {
     const R = reconcileSources(voyage, mode, { nowMs, voyageKey, lug: _isLug, skip: (cn) => _isLug(cn) || _isThru(cn) || _isCanc(cn) || (mode === 'discharge' && _isShift(cn)) });
+    //  ★ 5.64 — 키자리 의심(자료에 없는 20피트 빈 컨을 내림). 대수·MFN·신고 어디에도 안 들고 번호만 알린다 — 다시 실어야 한다(검수사 2026-12-22).
+    if (R.keySus && R.keySus.length) alerts.push({ level: 'critical', code: 'key_suspect', msg: `🔑 ${keySuspectText(R.keySus.length)} · ${R.keySus.map((x) => x.cn).join(' · ')}`, voice: `키자리 의심 ${R.keySus.length}대, 다시 실어야 합니다`, count: R.keySus.length, details: R.keySus });
     _docOffTxt = (R.doc && R.doc.off) ? bundleDocOffText(R.doc, R.app, R.term.n) : '';
     (R.groups || []).forEach((g) => { if (g && g.code === 'MGN') (g.items || []).forEach((x) => { if (x && x.mgn) _mgnSet.add(String(x.cn || '').toUpperCase()); }); });
     //  ★ 4.54 — 앱 − 터미널 차이에서 «빈 FR 묶음»(터미널은 1대로 센다)이 설명하는 만큼은 어긋남이 아니다. gapOn 은 묶음으로 설명하고 남은 차이(gapRest)가 있을 때만 켠다.

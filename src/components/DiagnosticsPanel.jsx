@@ -311,6 +311,15 @@ function AlertDetails({ alert, onOpenContainer, reconShown, onOpenMfnList }) {
     );
   }
 
+  if (alert.code === 'key_suspect') {   // 5.64
+    return (
+      <div className="mt-2 pt-2 border-t border-line text-2xs space-y-0.5" data-key-suspect-list="1">
+        <div className="text-red-200">자료(EDI·리스트)에 없는 20피트 빈 컨을 내린 것으로 왔습니다. 키자리 컨이면 다시 실어 놓아야 합니다. 양하 총계·MFN·추가분에는 넣지 않습니다. 선사 지시로 내린 컨이면 리스트에 들어오는 대로 정상 양하가 됩니다.</div>
+        {(Array.isArray(d) ? d : []).map((x) => <div key={x.cn} className="mono">• <CnText className="text-dim-100" cn={x.cn}/> {x.iso ? `(${isoShown(x.iso)})` : ''} 공</div>)}
+      </div>
+    );
+  }
+
   if (alert.code === 'empty_seal_pending') {
     const isAttach = (Array.isArray(d) ? d[0]?.sealMode : null) === 'attach';
     return (

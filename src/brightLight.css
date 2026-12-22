@@ -484,6 +484,8 @@
 :root[data-bright="4"] .border-violet-700\/60{border-color:rgb(196 181 253 / 0.60)}
 :root[data-bright="4"] .border-violet-800{border-color:rgb(221 214 254)}
 :root[data-bright="4"] .border-violet-800\/40{border-color:rgb(221 214 254 / 0.40)}
+:root[data-bright="4"] .border-yellow-200{border-color:rgb(133 77 14)}
+:root[data-bright="4"] .border-yellow-300{border-color:rgb(161 98 7)}
 :root[data-bright="4"] .border-yellow-500{border-color:rgb(234 179 8)}
 :root[data-bright="4"] .border-yellow-500\/40{border-color:rgb(234 179 8 / 0.40)}
 :root[data-bright="4"] .border-yellow-600{border-color:rgb(250 204 21)}
