@@ -131,6 +131,10 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   // 4.47: 같은 호기 양하↔선적 바꿈 물음 — {equip, fromMode, toMode, verb}
   const [switchCtx, setSwitchCtx] = useState(null);
   const [switchBusy, setSwitchBusy] = useState(false);
+  //  ★ 5.60 — 양하 완료 물음에 «선적 시작» 을 같이(검수사 2026-12-22 «양하 완료 보고후 선적시작 보고를 해보세요 몇번의 과정을 거치는지» — 시험장 실측 12번)
+  const [doneNext, setDoneNext] = useState(null);   // { equip, manual } — 양하 완료 물음 화면
+  const [doneNextBusy, setDoneNextBusy] = useState(false);
+  const doneNextLock = React.useRef(false);
 
   // M3.74: confirm() → ConfirmModal
   const [confirmState, askConfirm] = useConfirm();
@@ -225,8 +229,8 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     if (pageMode === 'loading' || pageMode === 'discharge') setManualMode(pageMode);
     setManualAction(''); setManualReason('');
     //  4.47(감사 중2): 닫았다 다시 열면 묵은 바꿈 물음을 띄우지 않는다
-    setSwitchCtx(null);
-    setView((v) => (v === 'switch' ? 'main' : v));
+    setSwitchCtx(null); setDoneNext(null);   // 5.60: 양하 완료 물음도 같이 비운다
+    setView((v) => (v === 'switch' || v === 'doneNext' ? 'main' : v));
   }, [open]);
   //  3.36(감사 딸림): 창이 열려 있는 동안 **헤더에서** 호기를 바꿔도 따라간다 —
   //    안 그러면 두 값이 다시 갈라져 이 판이 없앤 어긋남이 되살아난다(`Header`·`GuidedWorkPanel`·`SearchPanel` 과 같은 알림을 듣는다).
@@ -533,10 +537,47 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     onClose();
   };
 
+  /*  ★ 5.60 (검수사 2026-12-22 «화면 개편이라고 화면만 바뀌면 그건 의미가 좀 떨어집니다. 작업이 심플하게 돌아 가야 합니다»)
+        양하 완료를 누르면 [양하 완료하고 N호기 선적 시작] 을 같이 묻는다 — 종전엔 완료 보고 → 창 닫힘 → 작업 보고 → 새 작업 시작 → 호기 → 선적 → 시작(+카톡 두 번).
+        두 보고는 종전처럼 따로 기록하고(타임시트·미르가 그대로 읽는다) 카톡은 한 글로 묶어 공유창을 한 번만 연다(4.47 바꿈 물음과 같은 꼴).
+        묻는 때 — 이 배에 선적 자료(선적 EDI·리스트·기록)가 있고 그 호기 선적이 아직 진행·중단 중이 아닐 때. 아니면 종전 확인창 그대로. */
+  const hasLoadingWork = (() => {
+    const L = voyage && voyage.loading;
+    if (!L || typeof L !== 'object') return false;
+    const has = (o) => !!o && typeof o === 'object' && Object.keys(o).some((k) => k && !String(k).startsWith('_'));
+    return has(L.ediContainers) || has(L.records) || has(L.completed);
+  })();
+  const runDoneNext = async (withStart) => {
+    const c = doneNext;
+    if (!c || doneNextBusy || doneNextLock.current) return;
+    doneNextLock.current = true;   // 같은 순간 두 번 눌러도 한 번만(state 는 다음 그림에서야 바뀐다)
+    setDoneNextBusy(true);
+    try {
+      const m1 = await doneCore(c.equip, 'discharge');
+      if (m1 == null) return;
+      //  누르는 순간 다시 본다 — 그 사이 다른 폰에서 이 호기 선적을 이미 시작했으면 시작을 두 번 쓰지 않는다
+      const lw = withStart ? (activeWork?.[c.equip]?.loading || null) : null;
+      const m2 = withStart && !(lw && (lw.status === 'running' || lw.status === 'paused')) ? await startCore(c.equip, 'loading') : '';
+      //  둘째가 실패하면 기록된 첫째만 보낸다
+      const msg = [m1, m2].filter((x) => x).join('\n\n');
+      if (msg) await shareText(msg, '검수 보고');
+      setDoneNext(null); setView('main'); onClose();
+    } catch (e) {
+      console.error('[5.60] 양하 완료·선적 시작 보고 실패', c, e);
+      alert('\u26a0 보고 저장 실패\n\n' + (e && e.message ? e.message : e));
+    } finally { setDoneNextBusy(false); doneNextLock.current = false; }
+  };
+
   const handleDone = async (equipNo, modeArg) => {
     const modeLabel = modeArg === 'discharge' ? '양하' : '선적';
     // M5.79: aw 없어도 완료 보고 가능 — 한 갱 먼저 작업 끝났을 때 시작 기록 없는 케이스
     const aw = activeWork[equipNo]?.[modeArg] || null;
+    const lw = activeWork?.[equipNo]?.loading || null;
+    if (modeArg === 'discharge' && hasLoadingWork && !(lw && (lw.status === 'running' || lw.status === 'paused'))) {
+      setDoneNext({ equip: equipNo, manual: !aw });
+      setView('doneNext');
+      return 'asked';
+    }
     askConfirm({
       title: '작업 완료 보고',
       message: `${equipNo} ${modeLabel}\n완료 보고하시겠습니까?${aw ? '' : '\n(시작 기록 없이 수동 완료)'}`,
@@ -875,6 +916,26 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
           );
         })()}
 
+        {view === 'doneNext' && doneNext && (   /* 5.60 양하 완료 물음 — 완료만 / 완료하고 선적 시작 / 취소 */
+          <div className="p-3 space-y-3" data-done-next="1">
+            <div className="bg-blue-950/40 border border-blue-700 rounded p-3">
+              <div className="font-bold text-blue-100 text-base">{doneNext.equip} 양하 완료 보고</div>
+              <div className="text-xs text-dim-300 mt-1">바로 선적을 시작하면 아래 큰 단추를 누르십시오. 두 보고가 함께 기록되고 카톡은 한 번에 보냅니다.{doneNext.manual ? ' (양하 시작 기록 없이 수동 완료)' : ''}</div>
+            </div>
+            <button type="button" disabled={doneNextBusy} onClick={() => runDoneNext(true)} data-done-next-start="1"
+              className="w-full py-4 bg-blue-700 hover:bg-blue-600 disabled:bg-ink-750 text-white rounded-pill font-black text-base">
+              양하 완료하고 {doneNext.equip} 선적 시작
+            </button>
+            <button type="button" disabled={doneNextBusy} onClick={() => runDoneNext(false)} data-done-next-only="1"
+              className="w-full py-3 bg-ink-700 hover:bg-ink-600 disabled:bg-ink-750 text-dim-100 border border-line-strong rounded-pill font-bold text-sm">
+              양하 완료 보고만
+            </button>
+            {doneNextBusy && <div className="text-xs text-amber-200 text-center">저장 중… 끝날 때까지 기다리십시오.</div>}
+            <button type="button" disabled={doneNextBusy} onClick={() => { if (doneNextBusy) return; setDoneNext(null); setView('main'); }} data-done-next-cancel="1"
+              className="w-full py-2.5 bg-ink-800 disabled:opacity-50 text-dim-200 rounded-pill font-bold text-sm">취소</button>
+          </div>
+        )}
+
         {/* 중단 화면 */}
         {view === 'pause' && (
           <div className="p-3 space-y-3">
@@ -1143,8 +1204,8 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                   const asked = await handleResume(manualEquip, manualMode);
                   setManualAction(''); if (asked !== 'asked') setView('main');   // 4.47: 바꿈 물음이 떴으면 그 화면을 둔다
                 } else if (manualAction === 'done') {
-                  await handleDone(manualEquip, manualMode);
-                  setManualAction(''); setView('main');
+                  const asked = await handleDone(manualEquip, manualMode);
+                  setManualAction(''); if (asked !== 'asked') setView('main');   // 5.60: 양하 완료 물음 화면이 떴으면 그 화면을 둔다
                 }
               }}
               className="w-full py-3 bg-indigo-700 hover:bg-indigo-600 disabled:bg-ink-750 disabled:text-dim-400 text-white rounded-pill font-bold flex items-center justify-center gap-2">

@@ -1305,7 +1305,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       setTimeout(() => {
         if (mirGotoState(g.seq) !== 'taken') return;
         mirGotoFinish(g.seq);
-        try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `미르가 ${g.bay}번 베이로 옮기지 못했어요 — 자동 가이드가 열리지 않았어요. [🤖 자동 가이드] 를 눌러 장 칩에서 고르세요.` } })); } catch (e) { /* 알릴 화면 없음 */ }
+        try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `${g.quiet ? '' : '미르가 '}${g.bay}번 베이로 옮기지 못했어요 — 자동 가이드가 열리지 않았어요. [🤖 자동 가이드] 를 눌러 장 칩에서 고르세요.` } })); } catch (e) { /* 알릴 화면 없음 */ }
       }, 6000);
     };
     take();

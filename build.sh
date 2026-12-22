@@ -428,6 +428,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules" node tools/smoke_dischargeinfer455.cjs || { echo "✗ 양하 내린 순서 칸 추정 연막검사 실패 — 배포 금지"; exit 1; }   # 4.55-03
   NODE_PATH="$PWD/node_modules" node tools/smoke_pbt456.cjs || { echo "✗ 속성(무작위 입력) 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 양하 칸 추정·양하 정확도·자동 맞교환 + 변이 점검
   node tools/smoke_cnfull534.mjs || { echo "✗ 컨번호 전체 표기·호출 연막검사 실패 — 배포 금지"; exit 1; }   # 5.34
+  node tools/smoke_simple560.cjs || { echo "✗ 5.60 작업 단순화 연막검사 실패 — 배포 금지"; exit 1; }   # 5.60 양하 완료하고 선적 시작 · 이 홀드 바로 선적
   node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   node tools/smoke_lugbulk53501.mjs || { echo "✗ 수화물·벌크 마감텔리 기준 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-01
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02

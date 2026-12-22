@@ -17,7 +17,7 @@ let _pending = null;
 export function mirGotoRequest(act, now = Date.now()) {
   const bay = parseInt(act && act.bay, 10);
   if (!act || !act.voyageKey || !Number.isFinite(bay)) return false;
-  _pending = { voyageKey: String(act.voyageKey), mode: act.mode === 'loading' ? 'loading' : 'discharge', bay, seq: now };
+  _pending = { voyageKey: String(act.voyageKey), mode: act.mode === 'loading' ? 'loading' : 'discharge', bay, seq: now, ...(act.quiet ? { quiet: true } : {}) };   // 5.60 quiet — 사람이 누른 단추(«미르가» 라 말하지 않는다)
   try { window.dispatchEvent(new CustomEvent(MIR_GOTO_EVENT, { detail: { ..._pending } })); } catch (e) { console.warn('[미르 이동] 알림 실패 — 화면이 열리면서 꺼내 갑니다:', e); }
   return true;
 }

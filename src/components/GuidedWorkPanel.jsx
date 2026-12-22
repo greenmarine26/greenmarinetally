@@ -23,7 +23,7 @@ import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠�
 import { speak, spellKo, cnSpoken, twinSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
-import { mirGotoFinished, mirGotoFinish, mirGotoTouch } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
+import { mirGotoFinished, mirGotoFinish, mirGotoTouch, mirGotoRequest } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
 import { isoOtHeightConflict, pickConfirmLineOf } from '../utils.js';   // 4.27-01: 오픈탑 높이 갈림 = 점검요망
 import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, berthSideGuessOf, equipNumbersForPier, seqFullConfirmText , isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
 import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
@@ -1132,7 +1132,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     const g = (localGoto && localGoto.seq && (!mirGoto || !mirGoto.seq || localGoto.seq > mirGoto.seq)) ? localGoto : mirGoto;
     const st = _gotoRef.current;
     if (!g || !g.seq || mirGotoFinished(g.seq)) return undefined;
-    const who = g.local ? '' : '미르가 ', went = g.local ? '' : '로 옮겼어요';   // 4.42: 단추로 고른 것은 «미르가 … 옮겼어요» 라고 하지 않는다
+    const who = (g.local || g.quiet) ? '' : '미르가 ', went = (g.local || g.quiet) ? '' : '로 옮겼어요';   // 5.60 quiet — 양하 홀드 끝 [이 홀드 바로 선적] 도 사람이 누른 것   // 4.42: 단추로 고른 것은 «미르가 … 옮겼어요» 라고 하지 않는다
     mirGotoTouch(g.seq);   // 자동 가이드가 맡았다(항차 화면의 «못 옮김» 시계가 본다)
     if (st.seq !== g.seq) { st.seq = g.seq; st.tries = 0; st.busy = false; st.lastG = undefined; st.lastT = undefined; }
     const again = () => { const t = setTimeout(() => _setGotoTick((n) => n + 1), 150); return () => clearTimeout(t); };
@@ -1479,6 +1479,35 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return shouldAskHatchClose(allContainers, selectedGroup, groupCenterOf);
   }, [mode, selectedGroup, allContainers, bayPairs, modeFinished, ownPause]);
 
+  /*  ★ 5.60 (검수사 2026-12-22 «오늘 26번 홀드 작업을 끝내고 바로 그홀드 선적이 들어갔습니다. 그떄도 바로 선적모드가 있었다면 좋았을것입니다.
+        양하모드에서 나가서 선적모드 누르고 다시 베이를 선택하고 홀드를 선택해야 선적이 이루어 집니다» · «화면 개편이라고 화면만 바뀌면 … 작업이 심플하게 돌아 가야 합니다»)
+      양하 홀드가 끝난 이 묶음에 **실을 선적 홀드 컨**(평택 선적·미완료·홀드 단)이 남아 있으면 그 수와 첫 베이. 0이면 단추를 안 보인다.
+      ★ 같은 날 검수사 «양하만 있을떄 … 선적이 있을떄 이 물음이 나오면 안됩니다» — 이 수가 1 이상이면 «해치커버를 닫을까요?»(화면·음성)를 묻지 않는다.
+        커버를 닫으면 그 홀드에 실을 수 없다. 수는 베이뷰 위 칸(compact)에서도 센다(물음을 막는 데 쓴다) · 옮기는 단추만 «기존 방식» 화면에서 보인다.
+      옮기는 길은 미르 [이동]과 한 벌(guideGoto.mirGotoRequest) — 항차 화면이 선적 모드로 바꾸고 자동 가이드가 그 베이 홀드를 연다(선적은 그 베이 홀드가 남았으면 홀드 먼저). */
+  const loadHoldHere = useMemo(() => {
+    if (mode !== 'discharge' || selectedGroup == null) return { n: 0, bay: null };
+    const xs = allContainers.filter((c) => c._mode === 'loading' && _isWork(c) && !c._comp && c.bay && c.tier
+      && parseInt(c.tier, 10) < 80 && groupCenterOf(c.bay) === selectedGroup);
+    if (!xs.length) return { n: 0, bay: null };
+    const cnt = new Map();
+    for (const c of xs) { const b = parseInt(c.bay, 10); if (Number.isFinite(b)) cnt.set(b, (cnt.get(b) || 0) + 1); }
+    const bay = [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
+    return { n: xs.length, bay };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, selectedGroup, allContainers, bayPairs, compact]);
+  //  이 묶음 홀드의 평택 양하가 전부 끝났는가(shouldAskHatchClose ① 과 같은 판정 — 선적 유무는 보지 않는다). 기존 방식 화면·작업 중단 아님·카드 없음일 때만 묻는다.
+  const loadNextD = useMemo(() => {
+    if (compact || ownPause || modeFinished || mode !== 'discharge' || selectedGroup == null || !loadHoldHere.n) return false;
+    const holdD = allContainers.filter((c) => c._mode === 'discharge' && c._ptk && c.bay && parseInt(c.tier, 10) < 80 && groupCenterOf(c.bay) === selectedGroup);
+    return holdD.length > 0 && holdD.every((c) => c._comp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compact, ownPause, modeFinished, mode, selectedGroup, loadHoldHere.n, allContainers, bayPairs]);
+  const goLoadHoldHere = () => {
+    if (compact || !loadHoldHere.n || loadHoldHere.bay == null) return;
+    mirGotoRequest({ voyageKey, mode: 'loading', bay: loadHoldHere.bay, quiet: true });   // 옮긴 뒤 알림 한 줄은 자동 가이드가 낸다(«선적 B26 홀드 — 26번 베이 카드부터»)
+  };
+
   // V7.94-08: 홀드 선적 완료 → 데크 진입 전 베이 선택 프롬프트 조건 (사용자 메모 ②)
   const holdDonePrompt = useMemo(() => {
     if (hatchAuto) return false;        // 3.49: 따라가기 — 자동 판정
@@ -1517,14 +1546,16 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //   음성 안내도 같이 사라졌다. 홀드가 남아 있으면 커버 안내는 나와야 한다.
     if (deckDonePromptD) return 'deckD';
     if (holdDonePrompt) return 'holdL';   // 5.59-01: 데크에 실을 컨이 없어 카드가 비어도 묻는다
-    if (!hatchAuto && !ownPause && mode === 'discharge' && holdWorkedD && !hatchCloseDone && !isHatchDoneSaved(selectedGroup, 'close') && !card) return 'holdCloseD';   // 3.49: 따라가기면 자동 판정
+    if (!hatchAuto && !ownPause && mode === 'discharge' && holdWorkedD && !hatchCloseDone && !isHatchDoneSaved(selectedGroup, 'close') && !card) return 'holdCloseD';
+    if (loadNextD && !card) return 'holdLoadD';   // 5.60: 홀드 양하 끝 + 이 홀드에 실을 선적 — 바로 선적을 묻는다(닫기는 묻지 않는다)   // 3.49: 따라가기면 자동 판정
     return null;
-  }, [deckDonePromptD, holdDonePrompt, holdWorkedD, hatchCloseDone, selectedGroup, mode, card, hatchAuto, ownPause, voyage]);   // 4.86-02: isHatchDoneSaved 가 voyage(보고·hatchDone)를 읽는다 — 빠져 있어 다른 기기의 닫음 보고 뒤에도 «닫을까요» 음성이 남았다
+  }, [deckDonePromptD, holdDonePrompt, holdWorkedD, hatchCloseDone, selectedGroup, mode, card, hatchAuto, ownPause, voyage, loadNextD]);   // 4.86-02: isHatchDoneSaved 가 voyage(보고·hatchDone)를 읽는다 — 빠져 있어 다른 기기의 닫음 보고 뒤에도 «닫을까요» 음성이 남았다
 
   const CHOICE_VOICE = {
     deckD: '데크 양하 완료. 해치커버를 열까요, 다른 데크로 갈까요.',
     holdL: '홀드 선적 완료. 해치커버를 닫을까요, 다른 베이 홀드로 갈까요.',
     holdCloseD: '홀드 작업 끝. 해치커버를 닫을까요.',
+    holdLoadD: '홀드 양하 끝. 이 홀드에 선적할 컨이 있습니다. 바로 선적할까요.',   // 5.60
   };
 
   // 선택지 음성 — 배너가 떠 있는 동안 읽고, 12초마다 1회 반복(무응답 대비). 선택/사라짐 시 정지.
@@ -3172,6 +3203,14 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                   className="flex-1 py-3 rounded-pill bg-ink-800 hover:bg-ink-750 border border-line-strong text-dim-100 font-bold text-sm">다른 베이 홀드 이동</button>
               </div>
             </div>
+          ) : loadNextD ? (   /* 5.60: 홀드 양하 끝 + 이 홀드에 실을 선적 — 닫기를 묻지 않고(닫기 물음은 shouldAskHatchClose ② 가 이미 막는다) 바로 선적을 묻는다 */
+            <div className="mt-3 space-y-2" data-hold-load-next="1">
+              <div className="text-xxs text-dim-300">홀드 양하가 끝났습니다. 이 홀드에 실을 선적 {loadHoldHere.n}대가 있어 해치커버를 닫지 않습니다.</div>
+              <button type="button" onClick={goLoadHoldHere} data-load-hold-here="1"
+                className="w-full py-3 rounded-pill bg-blue-700 hover:bg-blue-600 text-white font-bold text-sm">⚓ 이 홀드 바로 선적 ({loadHoldHere.n}대)</button>
+              <button onClick={() => setSelectedGroup(null)}
+                className="w-full py-3 rounded-pill bg-ink-800 hover:bg-ink-750 border border-line-strong text-dim-100 font-bold text-sm">다른 베이 홀드 이동</button>
+            </div>
           ) : mode === 'loading' && holdDonePrompt ? (   // 5.59-01: 데크 화물 없는 베이의 홀드 선적 끝 — 카드가 비어도 닫기·이동을 묻는다(따라가기·중단·이미 닫음은 holdDonePrompt 가 거른다)
             <div className="mt-3 space-y-2" data-hold-close-l="1">
               <div className="text-xxs text-dim-300">홀드 선적이 끝났습니다. 해치커버를 닫을까요, 다른 베이로 옮길까요?</div>
@@ -3183,7 +3222,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
               </div>
             </div>
           ) : (
-            <button onClick={() => setSelectedGroup(null)} className="mt-3 px-4 py-2 rounded bg-ink-800 hover:bg-ink-750 text-sm text-dim-100">다른 베이 선택</button>
+            <div className="mt-3 space-y-2">
+              <button onClick={() => setSelectedGroup(null)} className="px-4 py-2 rounded bg-ink-800 hover:bg-ink-750 text-sm text-dim-100">다른 베이 선택</button>
+            </div>
           )}
         </div>
       ) : (
