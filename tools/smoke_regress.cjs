@@ -2257,10 +2257,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await click([...d.querySelectorAll('button')].find((b) => b.textContent.replace(/\s+/g, ' ').trim() === g.t), 300);
         await until(() => btn(new RegExp(`^${equip} 그대로$`)) || /작업할 단을 선택하세요/.test(d.body.textContent));
         await click(btn(new RegExp(`^${equip} 그대로$`)), 250);   // «이 베이는 다른 갱이 작업했습니다» — 내 호기 그대로
-        await until(() => /작업할 단을 선택하세요/.test(d.body.textContent));
-        const tb = btn(tier === 'deck' ? /^🔵 데크 [1-9]/ : /^🟠 홀드 [1-9]/);
-        if (!tb) return { group: g, noTier: true };
-        await click(tb, 350);
+        await until(() => /작업할 단을 선택하세요/.test(d.body.textContent) || cards().length > 0);
+        if (/작업할 단을 선택하세요/.test(d.body.textContent)) {   // 5.62 — 한쪽 단만 남은 장은 단을 묻지 않고 바로 카드다
+          const tb = btn(tier === 'deck' ? /^🔵 데크 [1-9]/ : /^🟠 홀드 [1-9]/);
+          if (!tb) return { group: g, noTier: true };
+          await click(tb, 350);
+        }
         await until(() => cards().length > 0 || /그룹 (양하|선적) 완료!/.test(d.body.textContent));
         await sleep(150);
         return { group: g, cards: cards(), next: upcoming() };

@@ -29,6 +29,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   if (!/양하 순서 — 1호기/.test(txt())) fail('베이 고르는 화면에서 칩을 눌러도 «양하 순서 — 1호기» 창이 안 뜬다: ' + txt().slice(0, 200));
   if (!clickBy(/^B9·10·11|^B10/)) fail('10번 베이 묶음 버튼이 없다: ' + txt().slice(0, 200));
   await wait(300);
+  if (!/작업할 단을 선택/.test(txt())) { clickBy(/전 화면$/); await wait(400); }   // 5.62 — 데크가 남은 장은 바로 카드다. 단 고르는 화면은 [◀ 전 화면]으로
   t = txt();
   if (!/작업할 단을 선택/.test(t)) fail('단 고르는 화면으로 못 갔다: ' + t.slice(0, 160));
   if (!/양하 순서 — 1호기/.test(t)) fail('단 고르는 화면에서 열어 둔 «양하 순서» 창이 사라졌다');

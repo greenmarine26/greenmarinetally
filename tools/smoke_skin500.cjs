@@ -59,7 +59,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ['홈', 'home', {}, []],
     ['항차 양하', 'voyage', { voyKey: W.key, mode: 'discharge' }, ['^나중에$']],
     ['베이 화면', 'voyage', { voyKey: W.key, mode: 'discharge' }, ['^나중에$', 'TAB:베이']],
-    ['작업 카드(자동 가이드)', 'voyage', { voyKey: W.key, mode: 'discharge' }, ['^나중에$', 'TAB:작업 시작', '자동 가이드', '^B5', '데크', '^나중에$']],
+    ['작업 카드(자동 가이드)', 'voyage', { voyKey: W.key, mode: 'discharge' }, ['^나중에$', 'TAB:작업 시작', '자동 가이드', '^B5', '^나중에$']],   // 5.62 — 데크가 남은 장은 단을 묻지 않는다
     ['컨 상세', 'card', { voyKey: W.key, mode: 'discharge', cn: cardCn }, []],
     ['전역 검색', 'search', { q: cardCn.slice(-4) }, []],
     ['수석 상황판', 'chief', {}, []],

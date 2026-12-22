@@ -26,7 +26,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   clickBy(dom, doc, /4호기/); await wait(300);
   clickBy(dom, doc, /^우현 접안|^좌현 접안/); await wait(300);
   clickBy(dom, doc, /^B24/); await wait(300);
-  clickBy(dom, doc, /데크/); await wait(400);
+  if (/작업할 단을 선택하세요/.test(doc.body.textContent)) { clickBy(dom, doc, /데크/); await wait(400); }   // 5.62 — 데크만 남은 장은 단을 묻지 않는다
   const t1 = doc.body.textContent || '';
   if (t1.length < 200) fail('작업 화면이 안 열렸다 (' + t1.length + '자): ' + t1.slice(0, 80));
   //  5.10: 엠티 카드여도 자리 확인 칸은 스스로 열리지 않는다 — 검수원이 [📍 자리 확인 방식으로] 를 눌러야 열린다(검수사 2026-11-18 «맞게 오는데 수정칸이 열리면 오류를 유발시키는 것입니다»).

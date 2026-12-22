@@ -169,6 +169,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   //  ★ 3.48 «베이뷰 작업» — 작업 시작 방식. 검수사 «작업 시작시 기존모드로 할것인지 새로운 베이뷰 모드로 시작할건지 선택할수있게».
   //    'classic'(종전 그대로) | 'bayview'(전면 덮개). 폰에 기억하되 항차 화면을 열 때는 기존 방식으로 시작한다 — 덮개가 저절로 뜨면 화면을 가린다.
   const [workStyle, setWorkStyle] = useState('classic');
+  //  5.62 — 시작 보고를 마치면 그 모드 베이뷰를 저절로 연다(검수사 2026-12-22 «양하든 선적이든 베이모드로 봅니다» · «올려도 된다고 해주세요»). 값 = 저절로 연 모드. 닫거나 손으로 열면 비운다.
+  const [bvAuto, setBvAuto] = useState(null);
   const [moreTabs, setMoreTabs] = useState(false);   // 1.84: 통계·결과 접이 메뉴(표시 전용) — 4.00: 업로드는 독으로 꺼냈다
   const [xrayPrintNow, setXrayPrintNow] = useState(false);   // 4.33: 출력센터 «X-RAY 리스트» — 숨긴 X-RAY 탭이 출력 단추를 한 번 눌러 준다
   //  ★ 4.34 — 자료 센터가 «이 선박·모드로 이 일을 해라» 를 넘기면 항차 화면이 열리자마자 그 일을 한다(허브 메뉴·탭 찾기 건너뜀). 끝나면 자료 센터로 돌아간다.
@@ -2186,7 +2188,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       {!_sideCanc && tab === 'search' && !isLoloShip && (
         <div className="flex gap-1.5 mb-2" data-workstyle={workStyle}>
           <button onClick={() => setWorkStyle('classic')} className={`flex-1 py-2 rounded-pill text-xs2 font-black border ${workStyle === 'classic' ? 'bg-amber-700 border-amber-300 text-white' : 'bg-ink-900 border-line text-dim-200'}`}>기존 방식</button>
-          <button onClick={() => setWorkStyle('bayview')} className={`flex-1 py-2 rounded-pill text-xs2 font-black border break-keep ${workStyle === 'bayview' ? 'bg-violet-700 border-violet-300 text-white' : 'bg-ink-900 border-line text-violet-200'}`}>베이뷰 작업 — 위 자료 · 아래 베이</button>
+          <button onClick={() => { setBvAuto(null); setWorkStyle('bayview'); }} className={`flex-1 py-2 rounded-pill text-xs2 font-black border break-keep ${workStyle === 'bayview' ? 'bg-violet-700 border-violet-300 text-white' : 'bg-ink-900 border-line text-violet-200'}`}>베이뷰 작업 — 위 자료 · 아래 베이</button>
         </div>
       )}
       {/* ★ 3.58 — 선적 기록지 사진 넣기(검수사 2026-09-22 «이것을 넣을수 있게 앱을수정해야»). 시프팅 재선적처럼 새 자리가 기록지에만 있을 때. */}
@@ -2200,7 +2202,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         <BayViewWork key={`${voyageKey}|${mode}`} voyage={voyageUi} voyageKey={voyageKey} inspector={inspector} inspectors={inspectors} mode={mode}
           allEdiContainers={bayDrawContainers} xrayMap={xrayMap} xraySeals={xraySeals} shiftingMap={shiftingMap} preGoneInfo={preGoneInfo}
           onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}
-          onClose={() => setWorkStyle('classic')}
+          autoOpen={bvAuto === mode} onAutoOpened={() => setBvAuto(null)}   /* 5.62 */
+          onClose={() => { setBvAuto(null); setWorkStyle('classic'); }}
           onOpenReport={() => setShowWorkReport(true)}   /* 4.63-02: 베이뷰 안에서 작업 보고(자동 가이드를 끄지 않는다) */
           listPlace={mode === 'loading' ? listPlace : null}   /* 5.29-01: 리스트만 선적 — 아래 그림 빈 칸 ＋ · 그릴 베이가 없을 때 장 칩 */
           searchPanelProps={{
@@ -2428,6 +2431,11 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         pageMode={mode}   // 4.45-01: 호기의 진행 중 작업이 하나가 아니면 보고 모드·항차를 지금 보고 있는 작업으로
         inspector={inspector || ''}   // 4.46: 보고에 보낸 사람 이름 · 내가 보낸 보고 고치기
         onClose={() => setShowWorkReport(false)}
+        onStarted={(m) => {   // 5.62
+          if (isLoloShip || _sideCanc || !canRecordWorkNow() || (m !== 'loading' && m !== 'discharge')) return;
+          if (tab === 'search' && workStyle === 'bayview' && m === mode) return;   // 이미 그 모드 베이뷰 안이다 — 하던 화면 그대로
+          setBvAuto(m); setMode(m); setTab('search'); setWorkStyle('bayview');
+        }}
       />
 
       {/* V9.18: 선박 소개 · 이름 유래 — 하단 정보 구역 */}

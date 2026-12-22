@@ -157,8 +157,9 @@ module.exports = async function r39({ ROOT, TMP, ok, head, fx, stub }) {
     await S.click(await S.until(() => S.btn(/^🔵 데크 [1-9]/)), 400);
     const other = [...S.d.querySelectorAll('[data-gw-groups] [data-gw-group]')].find((b) => b.getAttribute('data-gw-group') === '10');
     await S.click(other || null, 400);
-    const toTier10 = await S.until(() => /B9·10·11 — 작업할 단을 선택하세요/.test(S.d.body.textContent.replace(/\s+/g, ' ')));
-    ok(`⑤ 장 칩 ${chipsG.length}개(픽스처 남은 장 ${centers.length}) · 지금 장 «${curTxt}» → 단 고르기 ${toTier} · 다른 장 B9·10·11 칩 → 그 장 단 고르기 ${!!toTier10}`,
+    //  5.62 — 다른 장 칩은 데크가 남았으면 단을 묻지 않고 그 장 데크 카드로 간다
+    const toTier10 = await S.until(() => { const b = S.d.querySelector('[data-gw-groups] [data-gw-group="10"]'); return !!b && /^B9·10·11 데크 ⇄$/.test(S.txt(b)) && !!S.d.querySelector('[data-gw-card]') && !/작업할 단을 선택하세요/.test(S.d.body.textContent); });
+    ok(`⑤ 장 칩 ${chipsG.length}개(픽스처 남은 장 ${centers.length}) · 지금 장 «${curTxt}» → 단 고르기 ${toTier} · 다른 장 B9·10·11 칩 → 그 장 데크 카드 ${!!toTier10}`,
       chipsG.length === centers.length && /^B5·6·7 데크 ⇄$/.test(curTxt) && toTier && !!toTier10 && !S.errs.length, JSON.stringify({ n: chipsG.length, centers, curTxt, toTier, toTier10: !!toTier10 }));
     S.close();
   }

@@ -513,8 +513,9 @@ const bundle = process.argv[3];
       const g22t = g22 ? txt(g22) : '';
       await click(g22, 700);
       const deck = [...doc.querySelectorAll('button')].find((b) => /^🔵 데크 [0-9]/.test(txt(b)));
-      const deckT = deck ? txt(deck) : '';
-      await click(deck, 900);
+      const ask = /작업할 단을 선택하세요/.test(doc.body.textContent);
+      const deckT = ask && deck ? txt(deck) : `🔵 ${(g22t.match(/데크 ?\d+/) || [''])[0]}개`;   // 5.62 — 한쪽 단만 남으면 단을 묻지 않는다: 대수는 장 단추에서 본다
+      if (ask) await click(deck, 900); else await new Promise((r) => setTimeout(r, 300));
       const cards = [...doc.querySelectorAll('button')].map((b) => b.textContent.replace(/\s+/g, '').replace(/^(앞|뒤)(?=[A-Z]{4}\d{7}$)/, '')).filter((x) => /^[A-Z]{4}\d{7}$/.test(x));
       return { g22t, deckT, cards, keepOnCard: cards.filter((x) => x === K1 || x === K2) };
     };

@@ -97,7 +97,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (c) pass++
       await openGuide();
       if (!clickBy(/^B9·10·11|^B10/)) return '';
       await wait(300);
-      if (!clickBy(/데크/)) return '';
+      if (/작업할 단을 선택하세요/.test(doc.body.textContent) && !clickBy(/데크/)) return '';   // 5.62 — 데크가 남은 양하 장은 바로 카드
       await wait(500);
       return firstPos(txt());
     };

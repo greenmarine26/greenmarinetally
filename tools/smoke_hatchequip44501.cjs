@@ -41,7 +41,7 @@ const KST = (s) => new Date(s + '+09:00').getTime();
     await wait(300);
     if (!pickGroup(bay)) return { err: 'B' + bay + ' 묶음 단추 없음: ' + txt().slice(0, 160) };
     await wait(300);
-    if (!clickBy(/^🔵 데크/)) return { err: '데크 단추 없음: ' + txt().slice(0, 160) };
+    if (/작업할 단을 선택하세요/.test(txt()) && !clickBy(/^🔵 데크/)) return { err: '데크 단추 없음: ' + txt().slice(0, 160) };
     await wait(400);
     return { banner: BANNER.test(txt()), t: txt() };
   };
@@ -81,7 +81,7 @@ const KST = (s) => new Date(s + '+09:00').getTime();
     if (reps[0]) o[String(reps[0].ts)] = { ...reps[0].report, ts: reps[0].ts };
     dom.window.__rerenderGuideSame('xtpg', T, o); await wait(300);
     //  카드 화면의 장 칩 줄로 다른 묶음(09(10)11) 데크에 갔다가 01 칩으로 돌아온다(칩 → 단 고르기 → 데크)
-    const viaChip = async (center) => { if (!clickSel(`[data-gw-group="${center}"]`)) return false; await wait(300); if (!clickBy(/^🔵 데크/)) return false; await wait(400); return true; };
+    const viaChip = async (center) => { if (!clickSel(`[data-gw-group="${center}"]`)) return false; await wait(300); if (/작업할 단을 선택하세요/.test(txt()) && !clickBy(/^🔵 데크/)) return false;   /* 5.62 — 한쪽 단만 남으면 바로 카드 */ await wait(400); return true; };
     ok(await viaChip(10), '장 칩으로 09(10)11 데크에 갔다');
     ok(await viaChip(1), '장 칩으로 01 데크에 돌아왔다');
     r = { banner: BANNER.test(txt()), t: txt() };

@@ -328,7 +328,8 @@ module.exports = async function r37({ ROOT, TMP, ok, head, fx, stub }) {
     const title = dlg ? (dlg.querySelector('.font-black') || {}).textContent : '';
     await S.click(bs[0], 400);   // ✕
     const eq1 = S.W.localStorage.getItem('gm_equip_no');
-    const tierScr = await S.until(() => /작업할 단을 선택하세요/.test(S.d.body.textContent) || !!S.btn(/^🔵 데크 [1-9]/));
+    const tierScr = await S.until(() => /작업할 단을 선택하세요/.test(S.d.body.textContent) || !!S.btn(/^🔵 데크 [1-9]/) || !!S.d.querySelector('[data-gw-card]'));   // 5.62 — 한쪽 단만 남으면 바로 카드
+    if (!/작업할 단을 선택하세요/.test(S.d.body.textContent) && !S.btn(/^베이 선택$/)) await S.click(S.btn(/전 화면$/), 300);
     //  다시 묶음 목록 → 같은 묶음 → 묻지 않는다
     await S.click(S.btn(/^베이$/) || S.btn(/^베이 선택$/), 300);
     await S.until(() => /작업할 베이를 선택하세요/.test(S.d.body.textContent));

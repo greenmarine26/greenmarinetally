@@ -140,6 +140,14 @@ export function bayModeTierOf(g, mode = 'discharge') {
   return null;
 }
 
+//  5.62 — 장을 새로 골랐을 때 단을 묻지 않고 바로 열 단. null 이면 종전처럼 단 고르기 화면(같은 해치 이웃 장 데크로 잠김 · 선적에서 두 단 다 남음).
+//    양하는 bayModeTierOf 그대로(데크가 남았으면 데크 — 홀드 단추는 어차피 잠겨 있다). 이웃 장 데크 잠금은 커버가 열린 것으로 잡혀도 풀지 않는다(검수사 2026-11-09 규칙 · 4.81-01).
+export function bayModeAutoTierOf(g, mode = 'discharge') {
+  if (!g) return null;
+  if (mode === 'loading' && g.hold > 0 && g.deck > 0) return null;
+  return bayModeTierOf(g, mode);
+}
+
 //  5.21-01: 베이모드 고정 장이 자동 가이드가 고른 장을 따라가야 하는가 — 따라갈 장(문자열) 또는 null(그대로).
 //    가이드가 장을 비우면(베이 목록 화면)·베이 없는 자리(-1·0)·같은 장이면 그대로 둔다. (검수사 2026-11-23 «베이모드 베이를 바꿨는데 컨테이너 카드만 바뀌고 베이는 그대로임»)
 export function bayModeFollowOf(fixedBay, guideBay) {

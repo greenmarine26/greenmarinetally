@@ -150,20 +150,17 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
     //  뒤로 → 10번 장
     const back = [...H.d.querySelectorAll('button')].find((b) => /^베이$/.test(H.txt(b)));
     await H.click(back, 400);
-    await openChooser(H, 10);
-    hb = holdBtn(H);
-    ok(`H2 양하 — 10번 장(자기 장 데크 16)의 홀드 단추도 잠기고 문구는 종전 그대로 — ${hb ? H.txt(hb) : '단추 없음'}`, !!hb && hb.disabled === true && /데크 16개 먼저 양하 — 커버 아래 \(자동\)/.test(H.txt(hb)) && !/같은 해치/.test(H.txt(hb)));
-    const deckB = [...H.d.querySelectorAll('button')].find((b) => /^🔵 데크 \d+개/.test(H.txt(b)));
-    ok('H2b 10번 장의 데크 단추는 열려 있다', !!deckB && deckB.disabled === false);
+    //  5.62 — 데크가 남은 장은 단을 묻지 않고 데크 카드로 간다(홀드 단추를 누를 자리가 아예 없다)
+    await openChooser(H, 10); await H.until(() => H.cards().length > 0);
+    ok('H2 양하 — 10번 장(자기 장 데크 16)은 단을 묻지 않고 데크 카드만 낸다(홀드로 가지 않는다)', !/작업할 단을 선택하세요/.test(H.d.body.textContent) && H.cards().length >= 1 && H.cards().every((c) => /-8\d$/.test(c.pos)), JSON.stringify(H.cards()));
     //  데크를 다 내린다(스텁 메모리)
     for (const cn of deckCns) vD.discharge.completed[cn] = { at: Date.now(), by: '연막' };
     H.W.__memdb.voyages[vD.key].discharge.completed = clone(vD.discharge.completed);
     await H.sync();
-    const back2 = [...H.d.querySelectorAll('button')].find((b) => /^베이$/.test(H.txt(b)));
+    const back2 = [...H.d.querySelectorAll('button')].find((b) => /^베이( 선택)?$/.test(H.txt(b)));
     if (back2) await H.click(back2, 400);
     await openChooser(H, 11);
-    hb = holdBtn(H);
-    ok(`H3 데크를 다 내린 뒤 11번 장 홀드 단추가 열린다 — ${hb ? H.txt(hb) : '단추 없음'}`, !!hb && hb.disabled === false && !/먼저 양하/.test(H.d.body.textContent), JSON.stringify({ t: hb && H.txt(hb), e: H.errs.slice(0, 3) }));
+    ok('H3 데크를 다 내린 뒤 11번 장은 단을 묻지 않고 홀드 단으로 간다 — 커버를 아직 안 열었으면 종전 해치 물음', !!H.btn(/^🟠 홀드 ⇄$/) && !!H.btn(/해치커버 오픈 → 홀드 진행/) && !/먼저 양하/.test(H.d.body.textContent), JSON.stringify({ c: H.cards(), e: H.errs.slice(0, 3) }));
     close(H);
   }
   {

@@ -31,7 +31,7 @@ import ReportEditRow from './ReportEditRow.jsx';   // 4.46: 내가 보낸 보고
 
 // 활성 작업 Firebase 경로: /activeWork/{voyageKey}/{equipNo} = { mode, startedAt, ... }
 
-export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '' }) {   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
+export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '', onStarted = null }) {   // 5.62: onStarted(모드) — 시작 보고가 끝났음(베이뷰 저절로 열기)   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
   // M5.79: view에 'manual' 추가 — 시작 안 눌러도 중단/재개/완료 직접 보고
   //  사유: (1) 전 작업을 이어받을 때 (다른 검수원이 시작한 작업) (2) 한 갱 먼저 작업 완료
   const [view, setView] = useState('main');  // main | start | pause | hatch | conbox | external | manual | daynight
@@ -443,6 +443,11 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     setView('switch');
     return true;
   };
+  //  5.62 — 시작 보고가 기록된 뒤 한 벌: 이 폰 호기가 비었으면 보고한 호기로 맞추고(3.36 과 같은 저장·알림) 항차 화면에 알려 베이뷰를 연다.
+  const started = (m, eq) => {
+    if (!getEquipNumber() && eq) { setEquipNumber(eq); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[5.62] 호기 변경 알림 실패', e); } }
+    if (onStarted) onStarted(m);
+  };
   const runSwitch = async (kind) => {
     const c = switchCtx;
     if (!c || switchBusy) return;
@@ -458,6 +463,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       const msg = [m1, m2].filter((x) => x).join('\n\n');
       if (msg) await shareText(msg, '검수 보고');
       setSwitchCtx(null); setView('main'); onClose();
+      if (m2 != null && c.verb !== 'resume') started(c.toMode, c.equip);   // 5.62
     } catch (e) {
       console.error('[4.47] 양하·선적 바꿈 보고 실패', c, e);
       alert('\u26a0 보고 저장 실패\n\n' + (e && e.message ? e.message : e));
@@ -472,6 +478,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     await shareText(message, '검수 보고');
     setView('main');
     onClose();
+    started(selectedMode, selectedEquip);
   };
 
   // 5.61 — 사유 칩 한 번으로 바로 보고(4번 → 2번). 직접 입력 길은 종전 [중단 보고] 단추 그대로
@@ -571,6 +578,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       const msg = [m1, m2].filter((x) => x).join('\n\n');
       if (msg) await shareText(msg, '검수 보고');
       setDoneNext(null); setView('main'); onClose();
+      if (withStart && m2 != null) started('loading', c.equip);   // 5.62
     } catch (e) {
       console.error('[5.60] 양하 완료·선적 시작 보고 실패', c, e);
       alert('\u26a0 보고 저장 실패\n\n' + (e && e.message ? e.message : e));

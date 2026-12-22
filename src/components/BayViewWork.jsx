@@ -18,7 +18,7 @@ import { getShipBayDictData } from '../shipStructure.js';
 import { buildBayPagesFromSummary, hatchEvenOf } from '../cargoPlanCore.js';
 import { useBackHandler } from '../backHandler.js';
 import { usePinchZoom } from '../usePinchZoom.js';   // 4.80: 베이 그림 칸 핀치 확대 — 베이플랜·베이 상세와 한 벌
-import { bayModeOkFor, bayPickRequest, bayModeCellsOf, bayModeStepOf, bayModeTierOf, bayModeFollowOf, bayModeHatchesOf } from '../bayMode.js';   // 4.80: 베이모드 양하 — 판정 한 벌
+import { bayModeOkFor, bayPickRequest, bayModeCellsOf, bayModeStepOf, bayModeTierOf, bayModeAutoTierOf, bayModeFollowOf, bayModeHatchesOf } from '../bayMode.js';   // 4.80: 베이모드 양하 — 판정 한 벌
 import useIsWide from '../useIsWide.js';   // 3.49: 넓은 화면(태블릿·컴)은 좌/우 분할 — 리스트 탭 2단과 같은 기준(1024px)
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
@@ -43,12 +43,18 @@ function hatchTitleOf(bay, pages) {
 }
 
 export default function BayViewWork({ voyage, voyageKey, inspector, inspectors = null, mode, allEdiContainers, xrayMap, xraySeals, shiftingMap, preGoneInfo = null,
-  onOpenContainer, onClose, onOpenReport = null, searchPanelProps = {}, listPlace = null }) {   // 5.29-01 listPlace — 리스트만 선적(선적 EDI 아직 없음): 아래 그림 빈 칸 ＋ · 그릴 베이가 없으면 사전 장 칩   // 4.63-02: onOpenReport — 베이뷰를 닫지 않고 작업 보고 창을 연다
+  onOpenContainer, onClose, onOpenReport = null, autoOpen = false, onAutoOpened = null, searchPanelProps = {}, listPlace = null }) {   // 5.29-01 listPlace — 리스트만 선적(선적 EDI 아직 없음): 아래 그림 빈 칸 ＋ · 그릴 베이가 없으면 사전 장 칩   // 4.63-02: onOpenReport — 베이뷰를 닫지 않고 작업 보고 창을 연다
   const sec = (voyage && voyage[mode]) || {};
   const info = (voyage && voyage.info) || {};
-  const [step, setStep] = useState('pick');                    // 'pick' | 'view'
+  //  5.62 — 시작 보고를 마치고 저절로 열린 베이뷰(autoOpen)면 고르기 화면을 건너뛰고 자동 가이드로. 지난번 이 배에서 따라가기·수동을 골랐거나 조회만이면 종전 고르기 화면.
+  const [autoStart] = useState(() => {
+    if (!autoOpen || !bayModeOkFor(mode) || !canRecordWorkNow() || !getEquipNumber()) return false;
+    const sv = readLast(voyageKey, mode);
+    return !(sv && (sv.follow || sv.guide === false));
+  });
+  const [step, setStep] = useState(autoStart ? 'view' : 'pick');                    // 'pick' | 'view'
   const [follow, setFollow] = useState(false);                 // 터미널 따라가기
-  const [preset, setPreset] = useState(null);                  // SearchPanel 에 넣는 초기값 {seq,bay,tier,guide,twin}
+  const [preset, setPreset] = useState(() => (autoStart ? { seq: 1, bay: null, tier: null, guide: true, twin: null } : null));                  // SearchPanel 에 넣는 초기값 {seq,bay,tier,guide,twin}
   const [live, setLive] = useState({ bay: null, tier: null, guide: false, twin: false, noWorkLeft: false });   // SearchPanel 이 올리는 지금 맥락
   const [titles, setTitles] = useState([]);
   const [ratio, setRatio] = useState(readRatio);
@@ -62,6 +68,9 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   //  5.17 베이모드 베이 옮기기 — 남은 컨이 있는 장 목록(자동 가이드가 알려 줌) · 목록 펼침
   const [bmBays, setBmBays] = useState([]);
   const onBmBays = useCallback((a) => setBmBays((o) => (JSON.stringify(o) === JSON.stringify(a) ? o : a)), []);
+  const [autoPick, setAutoPick] = useState(autoStart);   // 5.62 — 장이 정해지면 바로 베이모드(하나뿐이면 저절로, 여럿이면 한 번 고름). 한 번 쓰면 끝
+  const _guideSeen = useRef(false);
+  useEffect(() => { if (autoOpen && onAutoOpened) onAutoOpened(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps   // 5.62 — 한 번 쓰고 끝: 탭을 다녀와도 저절로 다시 켜지지 않는다
   const [bmList, setBmList] = useState(false);
   const [vh, setVh] = useState(() => (typeof window !== 'undefined' && window.innerHeight) || 800);
   useEffect(() => { const h = () => setVh(window.innerHeight || 800); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h); }, []);   // 4.80-01: 폰 베이모드 위 칸 높이 상한을 화면 높이로 계산
@@ -116,7 +125,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     const folBay = fol.bay != null ? fol.bay : (((fol.cranes || [])[0] || {}).bay ?? null);   // 3.49-02: 호기 비었고 일하는 호기 하나 → 그 자리(다음 렌더에서 fol 이 그 호기로 다시 잡힌다)
     setPreset({ seq: 1, bay: f ? folBay : (opts.bay === undefined ? null : opts.bay), tier: f ? (fol.tier || 'deck') : (opts.tier === undefined ? null : opts.tier), guide: f ? true : !!opts.guide, twin: opts.twin == null ? null : !!opts.twin });
     writeLast(voyageKey, mode, { follow: f, guide: f ? true : !!opts.guide, twin: !!opts.twin });
-    setShowConf(false);
+    setShowConf(false); setAutoPick(false);
     setStep('view');
   };
   const last = readLast(voyageKey, mode);
@@ -131,12 +140,15 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   const modeLabel = mode === 'loading' ? '선적' : '양하';
   //  4.80 베이모드 — 켜기: 지금 보는 베이를 고정하고 자동 가이드로(카드가 뜨는 자리) · 해제: 원래 화면(따라가기·칸 비율·배율·위 칸의 자동/수동·베이·단)으로.
   bayModeRef.current = bayMode;
-  const enterBayMode = () => {
-    if (gridBay == null || bayMode || !bayModeOkFor(mode)) return;
-    setBayMode({ bay: gridBay, saved: { follow, ratio, zoom, ctx: { bay: live.bay, tier: live.tier, guide: live.guide, twin: live.twin } } });
-    setFollow(false); setRatio(BM_RATIO); setZoom(1); setShowConf(false); setBayPick(null); setCardCns([]);
-    setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: gridBay, tier: live.tier || undefined, guide: true, twin: null }));
+  //    5.62: 켜는 길은 하나 — 🎯 단추 · 시작 보고 뒤 저절로 · 장을 한 번 고름. 단은 bayModeTierOf 한 벌, 판정이 없을 때만(잠김·목록에 없음) 보던 단.
+  const enterBayModeFor = (center) => {
+    if (center == null || bayMode || !bayModeOkFor(mode)) return;
+    const t = bayModeAutoTierOf(bmBays.find((x) => String(x.center) === String(center)) || null, mode);
+    setBayMode({ bay: center, saved: { follow, ratio, zoom, ctx: { bay: live.bay, tier: live.tier || (live.bay == null ? null : t), guide: live.guide, twin: live.twin } } });   // 단이 정해지기 전에 켰으면 정한 단으로 돌아간다
+    setFollow(false); setRatio(BM_RATIO); setZoom(1); setShowConf(false); setBayPick(null); setCardCns([]); setAutoPick(false);
+    setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: center, tier: t || live.tier || undefined, guide: true, twin: null }));
   };
+  const enterBayMode = () => enterBayModeFor(gridBay);
   const releaseBayMode = () => {
     const b = bayModeRef.current; if (!b) return;
     const sv = b.saved;
@@ -145,6 +157,14 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: sv.ctx.bay == null ? null : sv.ctx.bay, tier: sv.ctx.tier || null, guide: !!sv.ctx.guide, twin: sv.ctx.twin == null ? null : !!sv.ctx.twin }));
   };
   releaseRef.current = releaseBayMode;
+  //  5.62 — 시작 보고 뒤: 남은 장이 하나면 그 장으로, 여럿이면 위 칸에서 장을 고르는 순간 베이모드로. 고르기 화면(◀)으로 나가면 거둔다.
+  useEffect(() => {
+    if (!autoPick || bayMode) return;
+    if (live.guide) _guideSeen.current = true;
+    if (step !== 'view' || (_guideSeen.current && !live.guide)) { setAutoPick(false); return; }   // ◀ 로 나가거나 [수동]으로 바꾸면 거둔다
+    if (live.bay != null && bmBays.some((x) => String(x.center) === String(live.bay))) enterBayModeFor(live.bay);
+    else if (live.bay == null && bmHatches.length === 1) enterBayModeFor(Number((bmBays.find((x) => (mode === 'loading' ? x.hold : x.deck) > 0) || bmBays[0]).center));   // 한 그림에 장이 둘(짝 없는 장)이어도 하나로 본다
+  }, [autoPick, bayMode, step, live.bay, live.guide, bmBays]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  5.17: 베이모드를 켠 채 다른 장으로 — 해제했다 다시 켜지 않는다. 고정 장만 바꾸고 해제 때 돌아갈 원래 화면(saved)은 그대로 둔다.
   //    검수사 2026-11-20 «검수앱 자동모드 베이모드에서 베이이동시 선택 방법은?» → «넣어 주세요».
   const moveBayMode = (center) => {
@@ -294,7 +314,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     );
   }
 
-  const bayViewProps = { presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow, follow, bayPick: bayMode ? bayPick : null, onCardCns, onBays: bayMode ? onBmBays : null, mini: !!bayMode };   // 3.49 follow — 해치커버 자동 판정을 «묻지 않고 적기»로
+  const bayViewProps = { presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow, follow, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, mini: !!bayMode };   // 3.49 follow — 해치커버 자동 판정을 «묻지 않고 적기»로
   return (
     <div ref={boxRef} className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" data-bayview="view" data-bayview-wide={isWide ? '1' : '0'} style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 위·아래 막대 */}
       <div className="h-10 shrink-0 flex items-center gap-1.5 px-2 bg-ink-900 border-b border-line overflow-x-auto whitespace-nowrap">

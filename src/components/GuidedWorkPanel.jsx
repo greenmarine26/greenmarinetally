@@ -22,7 +22,7 @@ import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막�
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
 import { speak, spellKo, cnSpoken, twinSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
-import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
+import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf, bayModeAutoTierOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch, mirGotoRequest } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
 import { isoOtHeightConflict, pickConfirmLineOf } from '../utils.js';   // 4.27-01: 오픈탑 높이 갈림 = 점검요망
 import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, berthSideGuessOf, equipNumbersForPier, seqFullConfirmText , isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
@@ -1100,6 +1100,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   //  2.90: 물려받은 선택(workCtx)으로 마운트될 때는 지우지 않는다 — 마운트 직후 이 effect 가 한 번 돌아
   //    수동에서 고른 단(selectedTier)을 지우던 것이 «전환하면 재지정» 의 한 축이었다. 진짜 그룹 변경만 지운다.
   const _prevGroupRef = useRef(selectedGroup);
+  //  5.62 — 장을 새로 고른 그 순간에만 단을 정한다(한쪽 단만 남음 · 양하 데크 남음). 못 정하면 null = 종전 단 고르기 화면. [뒤로]로 단을 비운 뒤에는 다시 정하지 않는다.
+  const autoTierFor = (center) => {
+    if (center == null || hatchAuto || ownPause || modeFinished || !canRecordWorkNow()) return null;
+    const g = groups.find((x) => x.center === center);
+    return g ? bayModeAutoTierOf({ deck: g.deck, hold: g.hold, lock: mode === 'discharge' && !g.deck && !!holdDeckGateOf(center) }, mode) : null;
+  };
   //  3.48 베이뷰 — 덮개가 프리셋(workCtx.presetSeq)으로 베이·단을 **같이** 넣은 그룹 변경은 단을 지우지 않는다.
   //    감사 실측 — 따라가기 중 크레인이 (16)17 로 옮겨 가자 이 효과가 방금 넣은 단을 지워 위 칸이 «작업할 단을 선택하세요» 로 되돌아갔다(띠는 데크인데).
   const _prevPresetRef = useRef(workCtx ? (workCtx.presetSeq || 0) : 0);
@@ -1108,7 +1114,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     _prevGroupRef.current = selectedGroup;
     const byPreset = !!workCtx && (workCtx.presetSeq || 0) !== _prevPresetRef.current;
     _prevPresetRef.current = workCtx ? (workCtx.presetSeq || 0) : 0;
-    setDeckPromptDone(false); setHatchOpenDone(false); setHatchCloseDone(false); if (!byPreset) setSelectedTier(null); if (!prefPinRef.current) setStreamPref(null); setBayFirst(null); singleBaysRef.current = []; recentRef.current = [];
+    setDeckPromptDone(false); setHatchOpenDone(false); setHatchCloseDone(false); if (!byPreset) setSelectedTier(autoTierFor(selectedGroup)); if (!prefPinRef.current) setStreamPref(null); setBayFirst(null); singleBaysRef.current = []; recentRef.current = [];
   }, [selectedGroup]);
   useEffect(() => { _prevPresetRef.current = workCtx ? (workCtx.presetSeq || 0) : 0; }, [workCtx ? workCtx.presetSeq : 0]);   // 3.48: 단만 바뀐 프리셋도 기준을 맞춰 둔다(다음 «진짜» 그룹 변경이 프리셋으로 오해되지 않게)
   useEffect(() => { if (!prefPinRef.current) setStreamPref(null); recentRef.current = []; }, [selectedTier]);
@@ -1669,6 +1675,17 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     }, 30000);
     return () => clearTimeout(t);
   }, [pendingHatch]);
+
+  //  5.62 — 데크를 다 내렸는데 커버가 이미 열린 것으로 잡혀 물음(deckDonePromptD)이 안 뜨는 길: «데크에서 지금 할 컨이 없습니다» 에 멈추지 않고 홀드로(SWAL 2612N 2026-12-22 라이브 재현).
+  //    이웃 장 데크가 남았으면(holdDeckGateOf) 가지 않는다.
+  useEffect(() => {
+    if (mode !== 'discharge' || selectedGroup == null || selectedTier !== 'deck' || deckDonePromptD) return;
+    if (hatchAuto || ownPause || modeFinished || !canRecordWorkNow()) return;
+    const g = groups.find((x) => x.center === selectedGroup);
+    if (!g || g.deck > 0 || !g.hold || holdDeckGateOf(selectedGroup)) return;
+    const opened = hatchOpenDone || isHatchDoneSaved(selectedGroup, 'open') || termOpenedCover(allContainers, 'discharge', selectedGroup, groupCenterOf, lastHatchOf(selectedGroup));
+    if (opened) setSelectedTier('hold');
+  }, [mode, selectedGroup, selectedTier, groups, deckDonePromptD, hatchOpenDone, allContainers, voyage, hatchAuto, ownPause, modeFinished]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // 선택지 음성 — 배너가 떠 있는 동안 읽고, 12초마다 1회 반복(무응답 대비). 선택/사라짐 시 정지.
   const lastChoiceRef = useRef('');
