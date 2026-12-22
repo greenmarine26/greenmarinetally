@@ -62,7 +62,7 @@ const PREF_LABEL = { F: '풀', E: '엠티', RF: '리퍼', GEN: '일반', '40': '
 //   ④ 자리를 모르는 선적이 남아 있으면(리스트만 와서 bay 미상) 어디 실릴지 모르는 것 → 묻지 않는다.
 //   ⛔ 판정이 애매하면 **묻지 않는 쪽**으로 기운다 — 검수사 확정 «모를 때는 묻지 않는다».
 //      되물음은 성가심이지만, 실을 게 남았는데 닫는 것은 사고다.
-export function shouldAskHatchClose(allContainers, group, centerOf) {
+export function shouldAskHatchClose(allContainers, group, centerOf, assumeDoneCns = null) {   // 5.61 — assumeDoneCns: 지금 확인할 컨 한 장을 완료로 보고 미리 볼 때(기본 없음 = 기존 그대로)
   const list = Array.isArray(allContainers) ? allContainers : [];
   const isHold = (c) => parseInt(c.tier, 10) < 80;
   // ③ 인접 베이(±1)도 같은 커버로 본다 — 사전이 있으면 centerOf 가 이미 맞춘다.
@@ -74,7 +74,9 @@ export function shouldAskHatchClose(allContainers, group, centerOf) {
   };
   // ① 이 그룹 홀드의 평택 양하가 **전부** 끝났는가 (한 대라도 남으면 아직 아니다)
   const holdD = list.filter(c => c._mode === 'discharge' && c._ptk && here(c) && isHold(c));
-  if (!holdD.length || holdD.some(c => !c._comp)) return false;
+  // 5.61 — 마지막 홀드 컨의 확인 단추에 «해치커버 닫기» 를 묶을지 미리 볼 때 그 한 장은 완료로 본다(기본은 빈 집합 = 종전 판정 그대로)
+  const _assumedDone = assumeDoneCns instanceof Set ? assumeDoneCns : new Set(Array.isArray(assumeDoneCns) ? assumeDoneCns : []);
+  if (!holdD.length || holdD.some(c => !c._comp && !_assumedDone.has(c.cn))) return false;
   // 선적 자료를 아는가 — 자리 있는 선적 컨이 하나도 없으면 «모름»
   const loadPlaced = list.filter(c => c._mode === 'loading' && centerOf(c.bay) != null);
   if (!loadPlaced.length) return false;
@@ -162,6 +164,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   //    끄고 켤 수 있다 — 풀 선적은 계획대로 들어가므로(실측 89대 중 0대 어긋남) 종전 방식이 낫다.
   const [slotMode, setSlotMode] = useState(false);
   const [fixQuery, setFixQuery] = useState('');
+  const [gwLookup, setGwLookup] = useState('');   // 5.61 — ⑤ 작업 시작 탭 끝 4자리 조회 칸(«다른 컨» 말고도 아무 때나 찾는다)
   // V7.94-08: 트윈 수정 — 앞/뒤 두 컨 번호 동시 수정 (사용자 메모 ⑤)
   const [fixQuery2, setFixQuery2] = useState('');
   const [fixPickFront, setFixPickFront] = useState(null);
@@ -181,6 +184,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [hatchOpenDone, setHatchOpenDone] = useState(false);    // 양하: 데크 완료 → 오픈 프롬프트 처리됨(로컬 즉시반영)
   const [hatchCloseDone, setHatchCloseDone] = useState(false);  // 홀드 완료 → 클로즈 보고 발송됨(로컬 즉시반영)
   const [hatchBusy, setHatchBusy] = useState(false);
+  const [pendingHatch, setPendingHatch] = useState(null);       // 5.61 — 확인은 됐고 완료가 화면에 반영되기를 기다렸다가 보낼 해치 보고 { action, cns, group }
+  const pendingHatchRef = useRef(false);                        // 5.61 — 확인→보고 사이 두 번 눌림 방지
+  const hatchSendRef = useRef(false);                           // 5.61 — 보고를 보내는 동안 effect 가 다시 돌지 않게
   const [consecFix, setConsecFix] = useState(0);
   const keepAutoRef = useRef('');   // 5.32-02: «순서가 3번 연속 달랐습니다» 에 [자동 그대로] 라고 답한 베이·단 — 같은 베이·단에서는 다시 묻지 않는다
   const awayOkRef = useRef({ key: '', n: 0 });   // 5.32-02: 이 베이·단에서 «이 자리 화물이 아닙니다» 에 [그래도 넣는다] 라고 답한 횟수(양하항 같은 컨만)
@@ -876,26 +882,30 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   const [posMateCn, setPosMateCn] = useState(null);  // ★ 4.27: 한 대만 고쳐 실으면 남은 짝을 바로 다음 카드로
   const warnOf = (cd) => (mode === 'loading' && cd ? [cd.main, cd.twin].filter(Boolean).find((x) => loadingSlotOf(x).kind === 'swapWarn') || null : null);
   // 확인 (트윈은 둘 다 한 번에)
+  //  5.61 — 돌려주는 값: 확인을 실제로 찍었으면 true, 취소·차단·자리 지정으로 빠지면 false. 묶음 해치 보고(handleConfirmWithHatch)가 «확인이 된 뒤에만» 보고하도록 한다.
   const handleConfirm = async () => {
-    if (!card || busy) return;
-    if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
-    if (blockIfXrayMissing()) return;   // V8.09-06: XRAY 실번호 미입력 차단
+    if (!card || busy) return false;
+    if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return false;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
+    if (blockIfXrayMissing()) return false;   // V8.09-06: XRAY 실번호 미입력 차단
     //  ★ 4.23-01 2차: 규격·풀엠티·항구가 다른 맞교환이면 앱이 자리를 정하지 않는다 — 확인 대신 위치 지정을 연다(배정 후 바로 선적확인 켬).
     const _w = warnOf(card);
-    if (_w) { setPosFor(_w); return; }
+    if (_w) { setPosFor(_w); return false; }
     setBusy(true);
     try {
       // V8.71: 트윈 완료 2건을 멀티패스 한 번에 — 한 대만 먼저 선적되는 틈 제거.
       // TallyOne 1.55: **완료에 갱(호기)을 남긴다.** 검수사 원문 —
       //   *"장비를 바꿔서 해야 하는데 4호기로 다함. 이걸로 제출하면 2호기에서 작업한 인원은 그날 인건비를 받지 못함."*
       //   이 화면이 갱을 아는 유일한 곳이다(헤더와 localStorage 한 벌 공유). 안 넘기면 기록에 갱이 없다.
-      if (card.twin) await fbCompleteContainersAtomic(voyageKey, mode, [card.main.cn, card.twin.cn], inspector, (getEquipNumber() || equip));
-      else await fbCompleteContainer(voyageKey, mode, card.main.cn, inspector, 'normal', '', (getEquipNumber() || equip));
+      // 5.61 — 완료 함수의 결과를 본다: 이미 완료(ok:false)라 새로 찍지 못했으면 false 를 돌려 묶음 해치 보고를 막는다(기존 화면 동작·기록 고리는 그대로).
+      const _doneRes = card.twin
+        ? await fbCompleteContainersAtomic(voyageKey, mode, [card.main.cn, card.twin.cn], inspector, (getEquipNumber() || equip))
+        : await fbCompleteContainer(voyageKey, mode, card.main.cn, inspector, 'normal', '', (getEquipNumber() || equip));
       await markDischargeSlot(card.main, card.main); if (card.twin) await markDischargeSlot(card.twin, card.twin);   // 5.52-05 맞바꿈 자리에서 내렸으면 그 칸을 실제 자리로
       noteWorked(card.main);   // 1.57: 예측대로 친 것도 흐름 감지에 넣는다(감지 기준은 '실제로 무엇을 쳤나'다)
       setResumeCns([]); setSingleMode(false);   // 2.75: 한 장 넘겼으니 맨 앞 고정도 푼다
       setConsecFix(0);
       setFixOpen(false); setFixQuery('');
+      return !(_doneRes && _doneRes.ok === false);   // 5.61 — 새로 찍었으면 true, 이미 완료여서 못 찍었으면 false(해치 보고 없음)
     } finally { setBusy(false); }
   };
 
@@ -1041,6 +1051,19 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   });
   const fixMatches = useMemo(() => matchFor(fixQuery, [fixPickBack?.cn, card?.main?.cn]), [fixQuery, remaining, card, fixPickBack]);
   const fixMatches2 = useMemo(() => matchFor(fixQuery2, [fixPickFront?.cn, card?.twin?.cn]), [fixQuery2, remaining, card, fixPickFront]);
+
+  // 5.61 — ⑤ 작업 시작 탭 끝 4자리 조회. «다른 컨»(카드와 다른 컨 확인)으로만 찾던 것을 아무 때나 찾을 수 있게 한다.
+  //   같은 끝자리가 여러 대여도 전체 번호·자리를 모두 보여 주고, 고르면 컨 상세를 연다(자동 확정 금지 — 확인 단추를 대신 누르지 않는다).
+  const gwLookupHits = (() => {
+    const q = String(gwLookup || '').replace(/\s/g, '').toUpperCase();
+    if (q.length < 3) return [];
+    const hits0 = allContainers.filter((c) => c && c.cn && (c.cn.includes(q) || String(c.l4 || c.cn.slice(-4)).includes(q)));
+    const tail = q.length === 4 ? hits0.filter((c) => String(c.l4 || c.cn.slice(-4)) === q) : [];
+    const hits = tail.length ? tail : hits0;   // 네 자리면 끝 4자리가 꼭 맞는 컨만(가운데만 맞는 컨 제외) — 기존 matchFor 와 같은 규칙
+    const cardPos = card?.main?.pos || (card?.main ? `${card.main.bay}-${card.main.row}-${card.main.tier}` : '');
+    const rankOf = (c) => (c._comp ? 10 : 0) + (c._mode !== mode ? 4 : 0) + (`${parseInt(c.bay, 10)}-${c.row}-${c.tier}` === cardPos ? 0 : (inWorkTier(c) ? 1 : 2));
+    return hits.sort((a, b) => rankOf(a) - rankOf(b)).slice(0, 8);
+  })();
 
   // V7.94-08: 미배정(위치 빠진) 컨 — 수정으로 밀려난 컨테이너 추적 표시 (사용자 메모 ④)
   /*  ★ 2.98-08 — **큐에서 걸러낸 컨을 여기서 받는다** (검수사 확정 2026-08-31, STSE 2666W 실적용 시뮬).
@@ -1333,16 +1356,17 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
 
   //  4.10: **반환값** — true = 보고를 냈다 · false = 취소·실패(아무것도 저장하지 않는다) · 'skip' = 열 홀드가 없어 보고할 것이 없다(종전처럼 «처리됨» 표시는 한다).
   //    종전엔 값이 없어서 «그래도 보고/취소» 에서 취소를 눌러도 부르는 쪽이 «열렸다» 표시를 저장했다(보고는 없는데 hatchDone 만 남음).
-  const sendHatchReport = async (action) => {
+  const sendHatchReport = async (action, groupArg = null) => {   // 5.61 — groupArg: 묶음 단추가 확인 직전 베이를 붙잡아 넘긴다(기본은 지금 selectedGroup 그대로)
     if (hatchBusy) return false;
     setHatchBusy(true);
+    const _grp = groupArg != null ? groupArg : selectedGroup;   // 5.61 — 베이를 바꿔도 보고가 다른 베이로 가지 않는다
     try {
-      const bays = groupBaysOf(selectedGroup, true);  // V7.99-6: 홀드 평택분 베이만 (메모5)
+      const bays = groupBaysOf(_grp, true);  // V7.99-6: 홀드 평택분 베이만 (메모5)
       if (bays.length === 0) return 'skip';  // 열 홀드 없으면 보고 안 함 (finally에서 busy 해제)
       // 1.8-19: 데크에 화물이 얹혀 있으면 오픈은 물리적으로 불가능하다.
       //   자료가 틀렸을 수도 있으니 조용히 막지 않고, 무엇이 막고 있는지 보여 주고 묻는다.
       if (action === 'open') {
-        const blk = deckBlockers(selectedGroup);
+        const blk = deckBlockers(_grp);
         if (blk.length) {
           const where = [...new Set(blk.map((c) => `${c.bay}/${c.row}/${c.tier}`))].slice(0, 6).join('  ');
           const thru = blk.filter((c) => !c._ptk).length;
@@ -1557,6 +1581,94 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     holdCloseD: '홀드 작업 끝. 해치커버를 닫을까요.',
     holdLoadD: '홀드 양하 끝. 이 홀드에 선적할 컨이 있습니다. 바로 선적할까요.',   // 5.60
   };
+
+  // 5.61 — ③ 마지막 컨의 확인 단추에 해치 보고를 묶는다(«양하확인 · 해치커버 열기/닫기»). 한 번 누르면 확인 + 기존 sendHatchReport 그대로.
+  //   묶지 않는 길 — 따라가기(hatchAuto) · 작업 중단(ownPause) · 해치 없는 배(isHatchSkipShip) · 끝난 모드(modeFinished) · 이미 보고함.
+  //   데크: 이 카드를 확인하면 데크가 비고 열 홀드가 있을 때(deckDonePromptD 와 같은 문)만. 홀드: 이 카드를 확인하면 홀드 양하가 끝날 때만 — 이 홀드에 실을 선적이 있으면(5.60 loadNextD) 닫기를 묶지 않는다.
+  //   묶음 여부는 «이 카드가 그 묶음·그 단에 남은 전부» 일 때만 참 — 같은 단에 다른 컨이 남아 있으면 평범한 확인 단추 그대로다.
+  const hatchBundle = useMemo(() => {
+    if (mode !== 'discharge' || !card || selectedGroup == null || !selectedTier) return null;
+    if (hatchAuto || ownPause || isHatchSkipShip || modeFinished) return null;
+    const cardCns = [card.main?.cn, card.twin?.cn].filter(Boolean);
+    if (!cardCns.length || tierRemainConts.length !== cardCns.length) return null;
+    if (!cardCns.every((cn) => tierRemainConts.some((c) => c.cn === cn))) return null;
+    const groupRemain = remaining.filter((c) => groupCenterOf(c.bay) === selectedGroup);
+    const holdRemain = groupRemain.filter((c) => parseInt(c.tier, 10) < 80).length;
+    const deckRemain = groupRemain.filter((c) => parseInt(c.tier, 10) >= 80).length;
+    if (selectedTier === 'deck') {
+      if (deckRemain !== cardCns.length || holdRemain === 0) return null;   // 확인 뒤 데크가 비고 열 홀드가 있어야 연다
+      if (hatchOpenDone || isHatchDoneSaved(selectedGroup, 'open')) return null;   // 중복 보고 방지 — 이미 오픈 보고
+      if (termOpenedCover(allContainers, 'discharge', selectedGroup, groupCenterOf, lastHatchOf(selectedGroup))) return null;   // 터미널 기록에 이미 열림
+      if (bayModeDeckGateOf(remaining.filter((c) => !cardCns.includes(c.cn)), selectedGroup, groupCenterOf, (a, b) => sameBayGroup(a, b, bayPairs))) return null;   // 지금 내릴 이 컨은 빼고 본다(안 빼면 자기 데크에 막혀 늘 안 묶였다 — 시험장)   // 같은 해치 이웃 장 데크가 남음 — deckDonePromptD 와 같은 게이트
+      return 'open';
+    }
+    if (selectedTier === 'hold') {
+      if (holdRemain !== cardCns.length || deckRemain > 0) return null;   // 확인 뒤 홀드 양하가 끝날 때만
+      if (loadNextD || loadHoldHere.n > 0) return null;   // 이 홀드에 실을 선적이 있으면 닫지 않는다(5.60 loadNextD)
+      if (hatchCloseDone || isHatchDoneSaved(selectedGroup, 'close')) return null;   // 중복 보고 방지 — 이미 닫음 보고
+      if (!shouldAskHatchClose(allContainers, selectedGroup, groupCenterOf, new Set(cardCns))) return null;   // 확인 뒤 holdWorkedD(«닫을까요»)가 뜰 때만
+      return 'close';
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, card, selectedGroup, selectedTier, tierRemainConts, remaining, allContainers, bayPairs, voyage, hatchAuto, ownPause, isHatchSkipShip, modeFinished, hatchOpenDone, hatchCloseDone, loadNextD, loadHoldHere.n]);
+
+  // 5.61 — ③ 묶음 단추 처리: 확인(handleConfirm)이 성공(true)하면 pendingHatch 를 걸어 둔다.
+  //   확인 함수가 끝난 바로 그 순간의 allContainers·voyage 는 아직 완료를 모를 수 있다(부모가 Firebase 갱신을 받기 전) —
+  //   그 자료로 sendHatchReport 를 부르면 «커버 위에 화물이 남아 있다»는 거짓 경고가 뜨고 장수 계산도 옛 상태로 돈다.
+  //   그래서 아래 effect 가 «방금 확인한 컨이 _comp 로 반영된» 다음 렌더에서 sendHatchReport 를 부른다(확인 직전 베이 group 을 붙잡아 둠).
+  //   확인이 취소·차단·자리 지정·이미 완료(ok:false)로 false 면 pendingHatch 를 걸지 않으니 해치 보고는 절대 안 나간다.
+  //   해치 보고가 취소·실패(false)면 hatchOpenDone/hatchCloseDone·markHatchDone 을 쓰지 않는다 — 확인 직후의 «이 베이 데크 양하 완료!» / «닫을까요» 배너에서 다시 보낼 수 있다(재확인 길).
+  //   성공하면 로컬 표시와 hatchDone 이 남아 같은 해치를 다시 묻지 않는다(중복 보고 0). 두 번 눌림·늦은 탭은 busy·hatchBusy·pendingHatchRef 로 막는다.
+  //   한계 — 확인(완료) 기록 자체의 되돌리기는 기존 가이드 화면에 없다(기존 흐름 그대로). 해치 보고가 잘못 나갔다면 수석 대시보드/작업 보고 이력을 본다.
+  const handleConfirmWithHatch = async (action) => {
+    if (busy || hatchBusy || pendingHatchRef.current) return;
+    const cns = [card?.main?.cn, card?.twin?.cn].filter(Boolean);
+    const grp = selectedGroup;
+    const ok = await handleConfirm();
+    if (!ok) return;
+    pendingHatchRef.current = true;
+    setPendingHatch({ action, cns, group: grp });
+  };
+
+  const _selGrpRef = useRef(selectedGroup); _selGrpRef.current = selectedGroup;
+  // 5.61 — ③ pendingHatch — 확인한 컨들이 완료로 반영된 다음 렌더에서 기존 sendHatchReport 를 그대로 부른다.
+  useEffect(() => {
+    if (!pendingHatch || hatchSendRef.current) return;   // 보내는 중이면 다시 돌지 않는다(allContainers 가 또 바뀌어도)
+    const done = pendingHatch.cns.length > 0 && pendingHatch.cns.every((cn) => {
+      const c = allContainers.find((x) => x && x.cn === cn && x._mode === mode);
+      return !!(c && c._comp);
+    });
+    if (!done) return;   // 아직 실시간 갱신 전 — 다음 갱신에 다시 본다
+    hatchSendRef.current = true;
+    (async () => {
+      try {
+        const act = pendingHatch.action, grp = pendingHatch.group;
+        if (act === 'open' ? (hatchOpenDone || isHatchDoneSaved(grp, 'open')) : (hatchCloseDone || isHatchDoneSaved(grp, 'close'))) return;   // 중복 보고 가드
+        const res = await sendHatchReport(act, grp);
+        if (res === false) return;   // 취소·실패 — 표시하지 않고 배너에 다시 맡긴다
+        markHatchDone(grp, act);
+        if (_selGrpRef.current !== grp) return;   // 그 사이 다른 베이로 옮겼으면 새 베이의 물음·단은 건드리지 않는다
+        if (act === 'open') setHatchOpenDone(true); else setHatchCloseDone(true);
+        if (act === 'open') setSelectedTier('hold');   // 5.61(합침) — 묶음 단추로 열었어도 홀드로 바로 넘어간다
+      } finally {
+        hatchSendRef.current = false;
+        pendingHatchRef.current = false;
+        setPendingHatch(null);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingHatch, allContainers]);
+  // 5.61(합침) — 완료가 30초 안에 화면에 안 오면(망 끊김·모드 바꿈) 묶음 보고를 거둔다. 안 거두면 확인 단추가 조용히 먹통이 되고, 한참 뒤 뜬금없이 해치 보고가 나간다. 배너가 다시 묻는다.
+  useEffect(() => {
+    if (!pendingHatch) return undefined;
+    const t = setTimeout(() => {
+      if (hatchSendRef.current) return;
+      pendingHatchRef.current = false; setPendingHatch(null);
+      try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: '해치커버 보고는 아직 안 보냈습니다. 화면의 해치 물음에서 보내세요.' } })); } catch (e) { console.warn('[5.61] 해치 보고 보류 알림 실패', e); }
+    }, 30000);
+    return () => clearTimeout(t);
+  }, [pendingHatch]);
 
   // 선택지 음성 — 배너가 떠 있는 동안 읽고, 12초마다 1회 반복(무응답 대비). 선택/사라짐 시 정지.
   const lastChoiceRef = useRef('');
@@ -2087,12 +2199,42 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     );
   }
 
+  // 5.61 — ⑤ 작업 시작 탭(i.compact 아님) 끝 4자리 조회 칸. 입력칸·결과 줄 모두 터치 높이 48px 이상.
+  //   결과를 누르면 컨 상세만 연다(onOpenContainer) — 완료·수정을 자동으로 하지 않는다.
+  const lookupEl = (!compact) ? (
+    <div className="bg-ink-900 border border-line rounded-pill p-2 space-y-1.5" data-gw-lookup="1">
+      <div className="text-2xs font-bold text-dim-300">🔍 끝 4자리 조회 — 컨번호·자리 확인</div>
+      <input value={gwLookup} onChange={(e) => setGwLookup(e.target.value)}
+        placeholder="끝 4자리 또는 컨번호" inputMode="numeric" autoComplete="off"
+        className="w-full min-h-[48px] bg-ink-800 border border-line rounded px-3 text-base mono text-amber-100 text-center tracking-widest"/>
+      {gwLookup.trim().length >= 3 && gwLookupHits.length === 0 && (
+        <div className="text-xxs text-dim-400 text-center">일치하는 컨이 없습니다</div>
+      )}
+      {gwLookupHits.length > 1 && (
+        <div className="text-xxs text-rose-300 font-bold bg-rose-950/40 border border-rose-800 rounded px-2 py-1 text-center">⚠️ 끝자리 같은 컨 {gwLookupHits.length}대 — 전체 번호·자리를 확인하고 고르세요</div>
+      )}
+      {gwLookupHits.map((c) => (
+        <button key={`${c._mode || ''}/${c.cn}`} onClick={() => onOpenContainer?.(c)} disabled={busy} data-gw-lookup-row={c.cn}
+          className="w-full min-h-[48px] flex items-center justify-between gap-2 bg-ink-800 hover:bg-sky-900 rounded px-2 py-1.5 text-xs disabled:opacity-50">
+          <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
+          <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+          <span className="mono text-2xs text-dim-300">
+            {c._mode !== mode && <span className="mr-1 px-1 rounded bg-ink-750 text-dim-200 font-bold">{c._mode === 'loading' ? '선적' : '양하'}</span>}
+            {c._comp && <span className="mr-1 px-1 rounded bg-rose-800 text-rose-200 font-bold">완료</span>}
+            {c.bay ? `${parseInt(c.bay, 10)}-${c.row}-${c.tier}` : '자리 없음'}
+          </span>
+        </button>
+      ))}
+    </div>
+  ) : null;
+
   // ── 3단계: 베이 그룹 결정 ──
   if (selectedGroup == null) {
     return (
       <div className="space-y-2">
         {!compact && <SettingsBar/>}
         {!compact && orderOpen && orderSheet()}
+        {lookupEl}
         <div className="bg-ink-900 border border-line rounded-pill p-3 space-y-2">
           <div className="text-sm font-bold text-violet-300">작업할 베이를 선택하세요</div>
           {pickGroups.length === 0 && unassigned.length === 0 && <div className="text-xs text-dim-400 text-center py-4">남은 {mode === 'discharge' ? '양하' : '선적'} 작업이 없습니다.</div>}
@@ -2774,10 +2916,12 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
                 📍 실린 칸 지정 — {String(warnOf(card).cn)}
               </button>
             ) : (
-            <button onClick={handleConfirm} disabled={busy}
+            /* 5.61 — ③ 데크/홀드 마지막 컨이면 확인과 해치 보고를 한 단추로 묶는다(hatchBundle). 따라가기·중단·해치 없는 배·홀드에 실을 선적이 있으면 null → 종전 단추 그대로. */
+            <button onClick={() => (hatchBundle ? handleConfirmWithHatch(hatchBundle) : handleConfirm())} disabled={busy || hatchBusy}
+              data-gw-bundle={hatchBundle || undefined}
               className="gw-go w-full rounded-pill font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white flex items-center justify-center gap-2">
               {busy ? <Loader2 className="w-5 h-5 animate-spin"/> : <Check className="w-6 h-6"/>}
-              {card.twin ? `트윈 한 번에 ${mode === 'discharge' ? '양하' : '선적'}확인` : `${mode === 'discharge' ? '양하' : '선적'}확인`}
+              {card.twin ? `트윈 한 번에 ${mode === 'discharge' ? '양하' : '선적'}확인` : `${mode === 'discharge' ? '양하' : '선적'}확인`}{hatchBundle === 'open' ? ' · 해치커버 열기' : hatchBundle === 'close' ? ' · 해치커버 닫기' : ''}
             </button>
             )
           )}
@@ -3108,6 +3252,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       action={P.action}
       bottom={<>
         {forkEl}{P.ex}{posPickEl}{voiceRateEl}{/* 5.35: 소리·속도 단추를 변경 단추 줄 바로 아래로 — 끝까지 내리지 않아도 보인다(변경 단추가 아래 칸 맨 앞이라는 r43 기준은 그대로) */}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}
+        {lookupEl}{/* 5.61 — ⑤ 작업 시작 탭 끝 4자리 조회 칸 */}
         {manualEl}{P.pred}{orderEl}{heldEl}{bayFirstEl}{P.next}{unassignedEl}{chipsEl}
         {settingsEl}
         {modalsEl}
@@ -3126,6 +3271,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       ) : null}
       {bayFirstEl}
       {forkEl}
+      {lookupEl}{/* 5.61 — ⑤ 작업 시작 탭 끝 4자리 조회 칸(compact 베이뷰에서는 안 보인다) */}
       {/* 1.76-05: 종전 `deckDonePromptD && card` — 데크를 다 내린 **그 순간** 큐가 비어 card 가 null 이 되고
             아래 `!card` 분기(「이 베이 그룹 양하 완료!」)로 떨어져, 홀드가 남았는데도 오픈 배너에 도달할 수
             없었다. 실측 MAMP 631N — 34 데크를 09:16 에 끝내고 홀드는 11:10 에야 시작했다. */}
@@ -3165,7 +3311,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
             <div className="text-xxs text-dim-300">홀드를 하려면 해치커버를 열어야 합니다. 다음 작업을 선택하세요.</div>
           )}
           <div className="flex gap-2">
-            <button disabled={hatchBusy} onClick={async () => { if ((await sendHatchReport('open')) === false) return; setHatchOpenDone(true); markHatchDone(selectedGroup, 'open'); }}
+            <button disabled={hatchBusy} onClick={async () => { if ((await sendHatchReport('open')) === false) return; setHatchOpenDone(true); markHatchDone(selectedGroup, 'open'); setSelectedTier('hold'); /* 5.61 — ③ 고장 수정: 보고 뒤 «다른 베이 선택»에 머물지 않고 홀드로 넘어간다 */ }}
               className="flex-1 py-3 rounded-pill bg-amber-700 hover:bg-amber-600 text-white font-bold text-sm">🔓 해치커버 오픈 → 홀드 진행</button>
             <button onClick={() => setSelectedGroup(null)}
               className="flex-1 py-3 rounded-pill bg-ink-800 hover:bg-ink-750 border border-line-strong text-dim-100 font-bold text-sm">다른 데크로 이동</button>

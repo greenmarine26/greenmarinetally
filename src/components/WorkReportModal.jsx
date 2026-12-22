@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AlertTriangle, X, Play, Pause, CheckCircle2, Lock, Unlock, Box, Send, Truck, RefreshCw } from 'lucide-react';
 import {
   shareText,
+  buildFerry1700Message,   // 5.61 — 주야간 카톡은 17시 보고와 같은 글
   buildWorkStatusMessage,
   buildHatchMessage,
   buildConBoxMessage,
@@ -61,6 +62,8 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
 
   // 현재 보여줄 시프트(자동 또는 수동 고정) + 양하/선적 보고서.
   const dnActiveShift = dnShift || reportShiftToShow(Date.now());
+  // 5.61 — 교대 마감(17:00·05:30) 30분 안이면 첫 화면 맨 위에 주야간 보고 띠를 띄우기 위한 판정
+  const dnShiftSoon = (() => { const d = new Date(); const mins = d.getHours() * 60 + d.getMinutes(); return [17 * 60, 5 * 60 + 30].some((m) => mins - m >= -30 && mins - m < 30); })();   // 뒤쪽은 30분 미만 — 표가 다음 교대로 넘어가는 순간 띠도 내린다
   //  3.66: 종전 배 전체 표 — 갱별 계산이 실패했을 때만 쓴다. 창이 닫혀 있으면 세지 않는다(2차 감사 — 항차 화면에 늘 붙어 있어 틱마다 돌았다).
   const dnOn = !!open && view === 'daynight';
   //  ★ 4.62-04 — «작업 중단(장비고장·강풍·안개·기타)» 은 보고 글만 남기고 진행 중 표시를 안 만들어 재개 메뉴가 없었다(검수사 2026-11-01 18:47
@@ -110,6 +113,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   const [cmBusy, setCmBusy] = useState(false);   // 저장 중 중복 눌림 방지
   const [cmErr, setCmErr] = useState('');
   const [pauseTarget, setPauseTarget] = useState({ equip: '', mode: '' });
+  const pauseBusyRef = useRef(false);   // 5.61 — 사유 칩을 누르면 바로 보고하므로 같은 순간 두 번 눌러도 한 번만
   // M5.79 수동 보고용
   const [manualEquip, setManualEquip] = useState(myEquip || lastEquip || '1호기');
   useEffect(() => { if (open && myEquip) setManualEquip(myEquip); }, [open, myEquip]);   // 5.24-03: 수동 보고도 내 호기로 시작(고르면 바뀐다)
@@ -120,8 +124,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   const [hatchAction, setHatchAction] = useState('open');
   const [bayInput, setBayInput] = useState('');
   const [hatchEquip, setHatchEquip] = useState('');
-  const [hatchPanels, setHatchPanels] = useState(1);  // V8.31: 해치커버 장수 수동 선택(1~3장) — 자동계산 제거
-  const [hatchPanelsTouched, setHatchPanelsTouched] = useState(false);   // 4.10: 검수사가 장수 버튼을 직접 눌렀는가(안 눌렀으면 기본값 1 은 «고른 것» 이 아니다)
+  // 5.61 — 장수는 보고 직전 «장수 확인» 창에서 한 번만 묻는다(위 화면 장수 단추 제거 — 두 번 묻던 것)
   // 콘박스
   const [conBoxType, setConBoxType] = useState('20');
   const [conBoxCount, setConBoxCount] = useState(1);
@@ -196,13 +199,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     const out = [...byGroup.values()];
     return out.length ? out : null;
   }, [bayInput, voyage, selectedMode]);
-  //  센 값이 있으면 장수 버튼을 그 값으로 맞춰 둔다 — 검수사가 다르게 보면 눌러서 바꾼다.
-  useEffect(() => {
-    if (!hatchHint) return;
-    //  5.11: 선적 대상 장(neededDis 와 다른 몫)은 오픈 보고 미리 맞춤에만 넣는다 — 닫기는 양하 장만(확인 창이 마지막에 다시 보인다).
-    const sum = hatchHint.reduce((a, x) => a + ((hatchAction === 'open' ? x.needed : (x.neededDis ?? x.needed)) ?? x.openable), 0);   // 3.2-01: 열어야 할 장
-    if (sum >= 1 && sum <= 3) { setHatchPanels(sum); setHatchPanelsTouched(false); }
-  }, [hatchHint, hatchAction]);
+  //  5.61 — 위 화면 장수 단추를 없애서 여기서 미리 맞추던 것도 뺐다(장수는 보고 직전 «장수 확인» 창이 앱이 센 값으로 연다).
 
   //  3.36: 이 창은 항차 화면에서 **조건 없이 마운트**되므로 위 초기값은 첫 마운트 때 한 번만 잡힌다.
   //    그 뒤 헤더에서 호기를 바꾸면 시작 화면은 옛 값을 그대로 들고 있었다 — 열 때마다 지금 앱 호기로 맞춘다.
@@ -230,7 +227,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     setManualAction(''); setManualReason('');
     //  4.47(감사 중2): 닫았다 다시 열면 묵은 바꿈 물음을 띄우지 않는다
     setSwitchCtx(null); setDoneNext(null);   // 5.60: 양하 완료 물음도 같이 비운다
-    setView((v) => (v === 'switch' || v === 'doneNext' ? 'main' : v));
+    setView((v) => (v === 'switch' || v === 'doneNext' || v === 'cranemove' ? 'main' : v));
   }, [open]);
   //  3.36(감사 딸림): 창이 열려 있는 동안 **헤더에서** 호기를 바꿔도 따라간다 —
   //    안 그러면 두 값이 다시 갈라져 이 판이 없앤 어긋남이 되살아난다(`Header`·`GuidedWorkPanel`·`SearchPanel` 과 같은 알림을 듣는다).
@@ -477,14 +474,20 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     onClose();
   };
 
-  const handlePause = async (equipNo, modeArg) => {
-    if (!pauseReason.trim()) { alert('중단 사유를 입력하세요'); return; }
-    const message = await pauseCore(equipNo, modeArg, pauseReason);
-    if (message == null) return;
-    await shareText(message, '검수 보고');
-    setPauseReason('');
-    setView('main');
-    onClose();
+  // 5.61 — 사유 칩 한 번으로 바로 보고(4번 → 2번). 직접 입력 길은 종전 [중단 보고] 단추 그대로
+  const handlePause = async (equipNo, modeArg, reasonArg) => {
+    const reason = String(reasonArg ?? pauseReason).trim();
+    if (!reason) { alert('중단 사유를 입력하세요'); return; }
+    if (pauseBusyRef.current) return;   // 5.61 — 중복 보고 방지
+    pauseBusyRef.current = true;
+    try {
+      const message = await pauseCore(equipNo, modeArg, reason);
+      if (message == null) return;
+      await shareText(message, '검수 보고');
+      setPauseReason('');
+      setView('main');
+      onClose();
+    } finally { pauseBusyRef.current = false; }
   };
 
   // M5.76: 외부 요인 작업 중단 (작업 시작 안 한 상태에서도 보고 가능)
@@ -493,7 +496,8 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     if (!reason) return;
     const time = Date.now();
     const timeStr = new Date(time).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const message = `[작업 중단 보고]\n선박: ${vsl}\n항차: ${voy}\n시간: ${timeStr}\n사유: ${reason}`;
+    const equip = myEquip || getEquipNumber() || selectedEquip || '모름';   // 5.61 — «작업 중단(장비고장/강풍…)» 카톡 글에 호기를 넣는다(기록 type·꼴은 그대로)
+    const message = `[작업 중단 보고]\n선박: ${vsl}\n항차: ${voy}\n호기: ${equip}\n시간: ${timeStr}\n사유: ${reason}`;
     await fbAddWorkReport(voyageKey, { by: inspector || '',
       type: 'external_pause',
       reason,
@@ -521,6 +525,11 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       setCmErr('호기 이동 보고를 저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.');
       setCmBusy(false);
       return;
+    }
+    // 5.61 — 이동 보고 뒤 이 기기의 머리 호기를 새 호기로 바꾼다(종전엔 그대로 남아 다음 보고가 옛 호기로 나갔다)
+    if (kind === 'move' && cmTo && (cmEquip === myEquip || cmEquip === getEquipNumber())) {   // 남의 호기 이동을 대신 알린 것이면 내 기기 호기는 그대로 둔다
+      setEquipNumber(cmTo); setSelectedEquip(cmTo);
+      try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: cmTo })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 저장은 이미 됨 */ }
     }
     try { await shareText(r.message, '검수 보고'); } catch (e) { console.warn('[4.77] 호기 이동 카톡 공유 실패 — 보고는 저장됨', e); }
     setCmBusy(false);
@@ -614,9 +623,8 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     //   앱이 센 값과 다르게 고르면 창이 «앱이 센 장수는 N장» 을 알린다.
     const _md = equipModeOf(equip) === 'loading' ? 'loading' : 'discharge';
     const countDetail = hatchPanelDetailOf(voyage, _md, bays, getShipBayDictData(voyage?.info?.imo || '', voyage?.info?.vsl || ''), (b) => bayGroupCenter(b, bayPairsForHatch), hatchAction, { withLoad: true });   // 5.11: 확인 창 — 선적 대상 장(오픈일 때만)
-    const chosen = await askHatchCount({ action: hatchAction, bays, detail: countDetail, initial: hatchPanelsTouched ? hatchPanels : (countDetail.count > 0 ? countDetail.count : null) });
+    const chosen = await askHatchCount({ action: hatchAction, bays, detail: countDetail, initial: countDetail.count > 0 ? countDetail.count : null });   // 5.61 — 장수는 이 확인 창에서 한 번만(위 화면 장수 단추 제거)
     if (chosen == null) return;
-    setHatchPanels(chosen); setHatchPanelsTouched(false);   // 고른 값은 이번 보고에 쓰였다 — 다음 보고에서 «직접 누른 값» 으로 남겨 두지 않는다(이 창은 닫아도 상태가 남는다)
 
     const time = Date.now();
     const panelCount = chosen;  // V8.31: 자동계산 제거 → 4.10: 보고 직전 확인 창에서 검수사가 확인해 고른 장수
@@ -684,6 +692,25 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     onClose();
   };
 
+  //  5.61 — 주야간 작업보고 카톡 — 화면에 보이는 갱별 표(dnGang) 그대로 17시 보고와 같은 글(buildFerry1700Message)로 보낸다. 내 호기가 그 갱에 있으면 내 갱만.
+  //    갱별 계산이 안 된 때만 배 전체 표로 보내고 «배 전체»라고 밝힌다(배 전체 대수에 갱 이름을 붙이지 않는다). 기록은 새로 만들지 않는다.
+  const _dnNo = crewCraneNo(myEquip || getEquipNumber());
+  const dnShareText = (gang, shift, repD, repL) => {
+    if (gang && gang.rep) {
+      const mine = _dnNo && (gang.rep.gangs || []).some((g) => g.no === _dnNo);
+      return buildFerry1700Message({ vsl, voy: [...new Set([voyage?.info?.voy_d, voyage?.info?.voy_l].filter(Boolean))].join('/') || voy, rep: gang.rep, gangNos: mine ? [_dnNo] : null, recomputed: !!gang.recomputed });
+    }
+    const line = (label, rep) => {
+      if (!rep) return `${label}: 자료 없음`;
+      if (rep.excluded) return `${label}: ${rep.reason}`;
+      const row = (nm, o) => `${nm} F ${o.F} · E ${o.E}`;
+      return [`■ ${label} — ${rep.basis} ${rep.total.total}대 (완료 ${rep.doneTotal} · 잔여 ${rep.remainTotal})`,
+        row('20ft', rep.tbl.s20), row('40ft', rep.tbl.s40), row('45ft', rep.tbl.s45), `계 F ${rep.total.F} · E ${rep.total.E}`].join('\n');
+    };
+    return [`📍 ${vsl}\n📋 ${shift} 작업보고 — 배 전체`, line('양하', repD), line('선적', repL)].join('\n\n');
+  };
+  const handleDayNightShare = async () => { await shareText(dnShareText(dnGang, dnActiveShift, dnReportD, dnReportL), '주야간 작업보고'); };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 p-0 md:p-4" onClick={onClose}>
       <div className="bg-ink-900 border-2 border-line rounded-t-2xl md:rounded-card w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -700,6 +727,18 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
         {/* 메인 화면: 활성 작업 + 새 작업 시작 */}
         {view === 'main' && (
           <div className="p-3 space-y-3">
+            {/* 5.61 — 교대 마감 30분 안이면 주야간 보고 띠를 맨 위에(해치 제외 배만, [보내기] 1번) */}
+            {isHatchSkipShip && dnShiftSoon && (
+              <div className="bg-teal-950/50 border-2 border-teal-500 rounded-pill p-2 flex items-center gap-2" data-dn-shift-soon="1">
+                <div className="flex-1 text-sm font-bold text-teal-200">📋 주야간 보고 보낼 때입니다</div>
+                <button onClick={() => { setDnShift(null); setView('daynight'); }} className="min-h-[48px] px-4 bg-teal-600 hover:bg-teal-500 text-white rounded-pill font-bold text-sm">표 보고 보내기</button>
+              </div>
+            )}
+            {/* 5.61 — 교대 인계: 창을 닫고 인계서 초안을 여는 이벤트를 쏜다(SearchPanel 이 받는다) */}
+            <button onClick={() => { onClose(); try { window.dispatchEvent(new CustomEvent('gm-handover-open', { detail: { voyageKey } })); } catch (e) { /* 인계서 열기 알림 실패 — 창은 이미 닫힘 */ } }}
+              data-handover-open="1" className="w-full min-h-[48px] py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-slate-500">
+              📖 교대 인계
+            </button>
             {/* 활성 작업 카드 - 장비별 양하/선적 분리 */}
             {Object.keys(activeByEquip).length > 0 && (
               <div className="space-y-2">
@@ -775,7 +814,13 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
 
             {/* 추가 보고 (해치/콘박스) */}
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setView('hatch')}
+              <button onClick={() => { // 5.61 — 베이 칸을 **내 호기의** 마지막 해치 보고 베이로 미리 채운다(남의 갱 베이는 안 넣는다)
+                  if (!bayInput.trim()) {
+                    const last = Object.values(voyage?.reports || {}).filter((r) => r && r.type === 'hatch' && r.equip === defaultReportEquip && Array.isArray(r.bays) && r.bays.length).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+                    if (last) setBayInput(last.bays.join(', '));
+                  }
+                  setView('hatch');
+                }}
                 className="py-3 bg-cyan-700 hover:bg-cyan-600 text-white rounded-pill font-bold text-xs flex items-center justify-center gap-1">
                 <Unlock className="w-4 h-4"/> 해치커버
               </button>
@@ -804,7 +849,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
               <RefreshCw className="w-4 h-4"/> 🔧 수동 보고 (시작 안 누른 작업)
             </button>
             {/* 4.77: 호기 이동 — 철수·장비교체·다른 호기로 이동·복귀(검수사 2026-11-08 «작업보고 안에 두면 됩니다. 사유도 넣어 주셨으면») */}
-            <button onClick={() => { setCmKind(''); setCmEquip(''); setCmTo(''); setCmReason(''); setCmDetail(''); setView('cranemove'); }}
+            <button onClick={() => { setCmKind(''); setCmEquip(myEquip || ''); setCmTo(''); setCmReason('호기 이동'); setCmDetail(''); setView('cranemove'); }}   /* 5.61 — 내 호기를 미리 골라 두고 사유 기본값은 «호기 이동» */
               data-crane-move="1" className="w-full py-3 bg-amber-800 hover:bg-amber-700 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-amber-600">
               🏗 호기 이동 (철수 / 장비교체 / 이동 / 복귀)
             </button>
@@ -946,11 +991,12 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
               </div>
             </div>
             <div>
-              <div className="text-xs font-bold text-dim-200 mb-1">중단 사유 — 빠른 선택</div>
+              <div className="text-xs font-bold text-dim-200 mb-1">중단 사유 — 누르면 바로 보고합니다</div>
               <div className="grid grid-cols-2 gap-1.5 mb-2">
                 {[...pauseSwitchReasonsFor(pauseTarget.mode), '장비 고장', '강풍 대기', '안개 대기', '우천 대기', '화물 이상', '점심 식사'].map(r => (
-                  <button key={r} type="button" onClick={() => setPauseReason(r)}
-                    className={`py-2 rounded text-xs font-bold border ${pauseReason === r ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-200 border-line'}`}>{r}</button>
+                  // 5.61 — 사유 칩을 누르면 바로 보고한다([중단 보고]를 또 누르지 않는다). 단추 48px 이상
+                  <button key={r} type="button" onClick={() => { setPauseReason(r); handlePause(pauseTarget.equip, pauseTarget.mode, r); }}
+                    className={`min-h-[48px] py-2 rounded text-sm font-bold border ${pauseReason === r ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-200 border-line'}`}>{r}</button>
                 ))}
               </div>
               <input type="text" value={pauseReason} onChange={e => setPauseReason(e.target.value)}
@@ -969,7 +1015,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
           const nos = (equipNumbers || []).filter((x) => /^[1-4]호기$/.test(String(x)));   // 갱은 1~4호기만(5호기·105호기 램프 제외)
           const away = withdrawnCranesOf(voyage).map((w) => String(w.equip));
           const kinds = [['withdraw', '철수'], ['change', '장비교체'], ['move', '다른 호기로 이동'], ['return', '복귀']];
-          const reasons = ['장비고장', '장비교체', '작업 종료', '선적 전환', '야식 전', '직접 입력'];
+          const reasons = ['호기 이동', '장비고장', '장비교체', '작업 종료', '선적 전환', '야식 전', '직접 입력'];   // 5.61 — «호기 이동»을 맨 앞에(종전엔 이동에 맞는 사유가 없었다)
           const needTo = cmKind === 'move';
           const pickList = cmKind === 'return' ? (away.length ? away : nos) : nos;
           const okReason = cmKind === 'return' || (cmReason && (cmReason !== '직접 입력' || cmDetail.trim()));
@@ -985,7 +1031,13 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
               <div className="text-xs font-bold text-dim-200 mb-1">종류</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {kinds.map(([k, ko]) => (
-                  <button key={k} type="button" onClick={() => { setCmKind(k); setCmEquip(''); setCmTo(''); if (k === 'change') setCmReason('장비교체'); else if (cmReason === '장비교체') setCmReason(''); }}
+                  <button key={k} type="button" onClick={() => { setCmKind(k); setCmTo(''); // 5.61 — 철수·복귀는 내 호기를 미리 골라 둔 채로(복귀 목록에 내 호기가 없으면 비운다), 이동 사유 기본값 «호기 이동»
+                      const awayNos = withdrawnCranesOf(voyage).map((w) => String(w.equip));
+                      if (k === 'return') setCmEquip(awayNos.includes(myEquip) ? myEquip : (awayNos.length ? '' : (myEquip || '')));
+                      else if (!cmEquip && myEquip) setCmEquip(myEquip);
+                      if (k === 'move') setCmReason('호기 이동');
+                      else if (k === 'change') setCmReason('장비교체');
+                      else if (cmReason === '호기 이동' || cmReason === '장비교체') setCmReason(''); }}
                     className={`py-2.5 rounded text-xs font-bold border ${cmKind === k ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-200 border-line'}`}>{ko}</button>
                 ))}
               </div>
@@ -1275,18 +1327,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                 ))}
               </div>
             )}
-            {/* V8.31: 해치커버 장수 수동 선택(1~3장) — 2.88-01 부터 위 값으로 미리 맞춰 둔다 */}
-            <div>
-              <div className="text-xs font-bold text-dim-200 mb-1">장수 선택{hatchHint ? ' (앱이 센 값 — 다르면 눌러서 바꾸세요)' : ''}</div>
-              <div className="grid grid-cols-3 gap-2">
-                {[1, 2, 3].map(n => (
-                  <button key={n} onClick={() => { setHatchPanels(n); setHatchPanelsTouched(true); }}
-                    className={`py-3 rounded-pill font-bold ${hatchPanels === n ? 'bg-orange-600 text-white' : 'bg-ink-800 text-dim-300'}`}>
-                    {n}장
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* 5.61 — 장수 단추는 여기 두지 않는다. 보고 직전 «장수 확인» 창에서 한 번만 묻는다(두 번 묻던 것) */}
 
             <button onClick={handleHatch}
               className={`w-full py-3 rounded-pill font-bold text-white flex items-center justify-center gap-2 ${hatchAction === 'open' ? 'bg-emerald-700' : 'bg-blue-700'}`}>
@@ -1422,6 +1463,11 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                 )}
               </div>
             ))}
+            {/* 5.61 — 표 아래 [카톡으로 보내기] 1번(종전엔 보기만 하고 보낼 단추가 없었다) */}
+            <button onClick={handleDayNightShare} data-dn-share="1"
+              className="w-full min-h-[48px] py-3 bg-teal-700 hover:bg-teal-600 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-teal-500">
+              💬 카톡으로 보내기
+            </button>
             <div className="text-2xs text-dim-400 text-center">
               💡 적은 쪽(작업량/잔여)을 세는 게 빠릅니다. 어느 기준인지 표에 표기됩니다.{dnGang && dnGang.rep && dnGang.rep.perGang ? ' 갱별 규격표는 선내위치로 호기를 붙인 값이고, 호기 옆 숫자는 터미널이 주는 호기별 합계입니다.' : ''}
             </div>

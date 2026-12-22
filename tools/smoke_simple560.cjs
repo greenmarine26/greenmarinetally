@@ -11,7 +11,7 @@ ok(/modeArg === 'discharge' && hasLoadingWork && !\(lw && \(lw\.status === 'runn
 ok(/await doneCore\(c\.equip, 'discharge'\)[\s\S]{0,400}await startCore\(c\.equip, 'loading'\)/.test(W), '① 완료 기록 뒤 선적 시작 기록');
 ok(/\[m1, m2\]\.filter\(\(x\) => x\)\.join\('\\n\\n'\)[\s\S]{0,80}shareText\(msg, '검수 보고'\)/.test(W), '① 카톡 한 번(두 글 묶음)');
 ok(/data-done-next-start="1"/.test(W) && /data-done-next-only="1"/.test(W) && /data-done-next-cancel="1"/.test(W), '① 세 단추(완료하고 시작 · 완료만 · 취소)');
-ok(/setSwitchCtx\(null\); setDoneNext\(null\);/.test(W) && /v === 'doneNext' \? 'main'/.test(W), '① 다시 열면 묵은 물음을 지운다');
+ok(/setSwitchCtx\(null\); setDoneNext\(null\);/.test(W) && /v === 'doneNext'[^?\n]{0,40}\? 'main'/.test(W), '① 다시 열면 묵은 물음을 지운다');
 ok(/const asked = await handleDone\(manualEquip, manualMode\);[\s\S]{0,80}if \(asked !== 'asked'\) setView\('main'\)/.test(W), '① 수동 보고 완료도 물음 화면을 둔다');
 ok(/mirGotoRequest \}|mirGotoTouch, mirGotoRequest \}/.test(G), '② GuidedWorkPanel 이 mirGotoRequest 를 쓴다');
 ok(/c\._mode === 'loading' && _isWork\(c\) && !c\._comp[\s\S]{0,120}parseInt\(c\.tier, 10\) < 80 && groupCenterOf\(c\.bay\) === selectedGroup/.test(G), '② 같은 묶음 선적 홀드 미완료만 센다');
@@ -27,6 +27,6 @@ ok(/\(g\.local \|\| g\.quiet\) \? '' : '미르가 '/.test(G), '② 사람이 누
 ok(/act\.quiet \? \{ quiet: true \}/.test(T), '② guideGoto 가 quiet 를 넘긴다');
 ok(/APP_VERSION = 'TallyOne 5\.60'/.test(U), '판 5.60');
 const note = (U.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
-ok(/^\[관리\] 5\.60 /.test(note) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
+ok(/^\[관리\] 5\.\d\d(-\d\d)? /.test(note) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
 ok(/5\.60~ \*\*양하 완료하고 바로 선적 시작\*\*/.test(H) && /5\.60~ \*\*양하 홀드가 끝난 그 자리에서 바로 선적\*\*/.test(H), '매뉴얼 두 줄');
 console.log(bad ? `✗ ${bad}건 실패` : '✓ 전부 통과'); process.exit(bad ? 1 : 0);

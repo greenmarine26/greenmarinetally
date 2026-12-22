@@ -20,6 +20,10 @@ export TZ=Asia/Seoul
 
 set -e
 cd "$(dirname "$0")"
+#  5.61 — 빌드 머신(tools/build_machine.py). 여기부터는 머신이 아래 «#@» 자리표대로 갈라 돌린다: 묶기 → 검사(멈추지 않고 끝까지 · 걸린 것만 다시) → 마무리.
+#    부르는 법은 그대로 `bash build.sh`. 새 검사도 그대로 아래 «#@ 검사» 자리에 한 줄 넣는다. 검수사 2026-12-22 «빌드시스템을 만들고 그후에 빌드를 하세요».
+if [ -z "$GM_MACHINE" ]; then exec python3 tools/build_machine.py "$@"; fi
+#@ 묶기 — 판 맞춤
 
 #  ★ 3.60-06 (진단 M39): 연막검사 여러 곳이 src/firebase.js 를 메모리 스텁으로 잠시 갈아 끼운다.
 #    그 사이 끊기면(Ctrl-C·set -e) 스텁이 «진짜 소스»로 남아 다음 빌드가 스텁 Firebase 를 배포한다 — 빠져나갈 때 되돌린다.
@@ -140,6 +144,7 @@ else
   echo "⚠ APP_VERSION 추출 실패 — sw.js 수동 확인 필요"
 fi
 
+#@ 맞춤 끝
 echo "[1/6] 옛 빌드 산출물 / vite 캐시 제거..."
 rm -rf dist assets node_modules/.vite
 
@@ -341,6 +346,7 @@ for _c in vendor baydict; do
 done
 echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·vendor·baydict·css)"
 
+#@ 검사
 # V9.23-06: 렌더 연막검사 — 실제로 한 번 그려 본다.
 #   빌드 성공·번들 grep 통과에도 앱이 죽은 사고(hidden→issues TDZ)를 겪었다.
 echo "[+] 렌더 연막검사 (BayGridEditor)..."
@@ -429,6 +435,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules" node tools/smoke_pbt456.cjs || { echo "✗ 속성(무작위 입력) 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 양하 칸 추정·양하 정확도·자동 맞교환 + 변이 점검
   node tools/smoke_cnfull534.mjs || { echo "✗ 컨번호 전체 표기·호출 연막검사 실패 — 배포 금지"; exit 1; }   # 5.34
   node tools/smoke_simple560.cjs || { echo "✗ 5.60 작업 단순화 연막검사 실패 — 배포 금지"; exit 1; }   # 5.60 양하 완료하고 선적 시작 · 이 홀드 바로 선적
+  node tools/smoke_closing561.cjs || { echo "✗ 5.61 마감 점검 연막검사 실패 — 배포 금지"; exit 1; }
+  node tools/smoke_simple561.cjs || { echo "✗ 5.61 작업 단순화 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   node tools/smoke_lugbulk53501.mjs || { echo "✗ 수화물·벌크 마감텔리 기준 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-01
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02
@@ -638,7 +646,22 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   fi
   # 회귀 기준표 — tools/REGRESS_BASELINE.md · 검수사 2026-10-09 «찾은 것이 고정되지 않는 것이 문제»
   #   지난 감사 지적(R1~R11)을 실항차 픽스처·실소스로 잰다. 검사가 스스로 esbuild 로 묶는다 — 번들이 실패해도 종료코드 1 이라 배포 금지(«건너뜀» 없음).
-  node tools/smoke_regress.cjs "$PWD" || { echo "✗ 회귀 기준표 연막검사 실패 — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" 본문 || { echo "✗ 회귀 기준표 연막검사 실패(본문) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r33 || { echo "✗ 회귀 기준표 연막검사 실패(r33) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r34 || { echo "✗ 회귀 기준표 연막검사 실패(r34) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r35 || { echo "✗ 회귀 기준표 연막검사 실패(r35) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r36 || { echo "✗ 회귀 기준표 연막검사 실패(r36) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r37 || { echo "✗ 회귀 기준표 연막검사 실패(r37) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r38 || { echo "✗ 회귀 기준표 연막검사 실패(r38) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r39 || { echo "✗ 회귀 기준표 연막검사 실패(r39) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r40 || { echo "✗ 회귀 기준표 연막검사 실패(r40) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r41 || { echo "✗ 회귀 기준표 연막검사 실패(r41) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r42 || { echo "✗ 회귀 기준표 연막검사 실패(r42) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r43 || { echo "✗ 회귀 기준표 연막검사 실패(r43) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r44 || { echo "✗ 회귀 기준표 연막검사 실패(r44) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r45 || { echo "✗ 회귀 기준표 연막검사 실패(r45) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r46 || { echo "✗ 회귀 기준표 연막검사 실패(r46) — 배포 금지"; exit 1; }
+  node tools/smoke_regress.cjs "$PWD" r47 || { echo "✗ 회귀 기준표 연막검사 실패(r47) — 배포 금지"; exit 1; }
   # 3.44: 선사 RESTOW LIST 가 시프팅 정본이 되는가 — MCAT 635N 실서류 14행 + 실 BAPLIE 두 벌로 실소스를 돌린다.
   #   검수사 2026-09-11 «카토스에 있는 MCAT 시프팅 자료를 찾아서 검수앱과 맞춰주세요 2개 차이납니다» — 서류 14 vs 앱 추정 12.
   SMOKE_RSM=$(mktemp /dev/shm/hometmp/_rsm_XXXXXX.mjs)
@@ -873,7 +896,12 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   fi
   # 5.00: 화면 고르기 세 안(1 어두운 고대비 · 2 밝은 간결 · 3 큰 글자 현장) — 컴·폰 주요 화면을 크로뮴에 그려 오류 0 · 12px 아래 글자 0 · 대비 AA(컨 번호 AAA) · 누르는 자리 44 · 크게 모드 · 단추 순서 불변을 잰다.
   #   검수사 2026-11-12 «시인성이 뛰어나야 하고 보기도 좋아야 합니다» · «1안 2안 3안이 있다면 다 넣었으면 합니다» · «최상품을 만들어 주세요».
-  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" || { echo "✗ 화면 고르기 세 안 연막검사 실패 — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 1/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(1/6) — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 2/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(2/6) — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 3/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(3/6) — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 4/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(4/6) — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 5/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(5/6) — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 6/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(6/6) — 배포 금지"; exit 1; }
   # 5.59: 새 화면 홈(화면 개편 1판) — 스위치 켠 기기에서 실제 사본 17척을 12조합으로 그려 오류 0 · 옆 넘침 0 · 숫자 한 벌 · 스위치 끄면 옛 홈 그대로. 검수사 2026-12-21 «검수앱 화면 전면 개편».
   NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_newhome559.cjs . "$BUILT_CSS" || { echo "✗ 5.59 새 화면 홈 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
@@ -2135,6 +2163,7 @@ else
   echo "✗ 렌더 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; exit 1
 fi
 
+#@ 마무리
 # M6.94.5: 빌드된 JS 안에 APP_VERSION 문자열이 박혀있는지 검증.
 # 이전 실패 (M6.94.5 0건): vite 캐시 문제로 옛 코드가 번들에 들어감.
 # 매 빌드마다 src/utils.js의 APP_VERSION을 자동 추출해 빌드 산출물에서 grep.

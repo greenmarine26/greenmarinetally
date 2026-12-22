@@ -528,7 +528,7 @@ const bundle = process.argv[3];
       W.__renderVP(vW, VK); await wait(1500);
       await click(await until(() => [...doc.querySelectorAll('button[role="tab"]')].find((b) => /작업 시작/.test(b.textContent))), 1000);
       const head = (doc.body.textContent.replace(/\s+/g, ' ').match(/시작대기 ?\d+대/) || [''])[0];
-      const findInp = () => [...doc.querySelectorAll('input,textarea')].find((i) => /자유 질문|4자리/.test(i.getAttribute('placeholder') || ''));
+      const findInp = () => [...doc.querySelectorAll('input,textarea')].find((i) => /자유 질문|4자리/.test(i.getAttribute('placeholder') || '') && !i.closest('[data-gw-lookup]'));   // 5.61 가이드의 끝 4자리 조회 칸은 미르 칸이 아니다
       if (!findInp()) { const man = [...doc.querySelectorAll('button')].find((b) => /^✋/.test(txt(b))); if (man) await click(man, 800); }
       if (!findInp()) { await click([...doc.querySelectorAll('button')].find((b) => /^B[\d·]*22/.test(txt(b)) && /남은 컨/.test(txt(b))), 800); await click([...doc.querySelectorAll('button')].find((b) => /^🔵 데크/.test(txt(b))), 900); }
       const inp = findInp();

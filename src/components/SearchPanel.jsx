@@ -39,6 +39,7 @@ import { listOnlyUnplacedOf, listOnlyBaysOf } from '../utils.js';   // 5.29-01: 
 import { ListOnlyBayCard } from './ListPlaceModal.jsx';   // 5.29-01: 빈 베이 안내 카드
 import { buildBayPagesFromSummary } from '../cargoPlanCore.js';   // 3.49: 장 묶기(hatchEvenOf 가 받는 목록)
 import { recordHatchEvent } from '../hatchReport.js';   // 3.49: 따라가기 자동 기록
+import { shareText } from '../kakaoShare.js';   // 5.61 — ⑧ 인계서 카톡으로 보내기(기존 공유 한 벌 — navigator.share → 클립보드)
 import HatchAlertBanner from './HatchAlertBanner.jsx';   // 3.49: 비따라가기 알림
 import { fbSetInspectorActivity, fbAddExtraContainer, fbRemoveExtraContainer, fbReassignContainerPosition, fbCompleteContainersAtomic, fbUnassignContainer, fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbAddWorkReport, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';   // 2.41: fbGetSimple — 선박 연락처(shipContacts) 1회 GET
 import BigResultCard from './BigResultCard.jsx';
@@ -122,6 +123,21 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
   //   검수사가 질문하고 엔터를 쳐도 작업 시작 화면만 보였다(검수사 스크린샷 2026-08-19).
   const [askMode, setAskMode] = useState(false);
   useEffect(() => { if (String(relayQuery || '').trim()) setAskMode(true); }, [relayQuery]);  // 'discharge' | 'loading' | 'completed'
+  // 5.61 — ⑧ 작업 보고 창(뮤즈)이 쏘는 window 이벤트 gm-handover-open 을 받으면 인계서 초안을 바로 연다.
+  //   detail.voyageKey 가 이 항차와 다르면 무시한다. 위 «질문 답변» 칸(askMode)의 SingleSearch 에 «인계서» 질문으로 접수한다.
+  const [handoverOpen, setHandoverOpen] = useState(null);
+  useEffect(() => {
+    const onHandoverOpen = (e) => {
+      const vk = e?.detail?.voyageKey;
+      if (vk != null && voyageKey != null && String(vk) !== String(voyageKey)) return;   // 다른 항차 이벤트는 무시
+      setHandoverOpen((prev) => ({ seq: (prev?.seq || 0) + 1 }));
+      setAskMode(true);
+    };
+    window.addEventListener('gm-handover-open', onHandoverOpen);
+    return () => window.removeEventListener('gm-handover-open', onHandoverOpen);   // 5.61 — 마운트/언마운트 정리
+  }, [voyageKey]);
+  // 5.61 — 손으로 연 인계서 요청은 새 릴레이 질문이 오면 푼다(답변 칸이 새 질문을 묻도록).
+  useEffect(() => { if (String(relayQuery || '').trim()) setHandoverOpen(null); }, [relayQuery]);
   // V8.82: 상단 양하/선적 탭(VoyagePage mode)이 바뀌면 작업 모드도 따라간다 — 위·아래가 반대로 엇갈리던 혼선 제거.
   useEffect(() => {
     if ((mode === 'discharge' || mode === 'loading') && workFilter !== mode) setWorkFilter(mode);
@@ -623,7 +639,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
   useEffect(() => {
     if (!mirGoto || !mirGoto.seq || mirGotoFinished(mirGoto.seq)) return;
     if (mirGoto.mode && workFilter !== mirGoto.mode) { setWorkFilter(mirGoto.mode); return; }
-    setGuideMode(true); setAskMode(false);
+    setGuideMode(true); setAskMode(false); setHandoverOpen(null);   // 5.61 — 손으로 연 인계서 요청도 같이 닫는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mirGoto && mirGoto.seq, workFilter, _wctxKey]);
   //  3.48 베이뷰 — 지금 작업 맥락을 덮개에 올린다(아래 칸 그림·띠 글자가 이것을 본다). 값이 바뀔 때만.
@@ -693,9 +709,10 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
         <div className="bg-ink-900 border border-amber-700/40 rounded-pill p-2 space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs2 font-bold text-amber-300">💬 질문 답변</span>
-            <button onClick={() => setAskMode(false)} className="text-xs2 text-dim-300 px-2 py-1 rounded hover:bg-ink-750">✕ 닫고 작업으로</button>
+            <button onClick={() => { setAskMode(false); setHandoverOpen(null); }} className="text-xs2 text-dim-300 px-2 py-1 rounded hover:bg-ink-750">✕ 닫고 작업으로</button>
           </div>
-          <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={relayQuery} />
+          {/* 5.61 — ⑧ gm-handover-open 으로 열면 relayQuery 를 «인계서» 로 바꿔 초안 질문을 바로 접수한다 */}
+          <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
         </div>
       )}
 
@@ -1158,7 +1175,7 @@ function TwinPossibleHint({ c, allContainers, voyage }) {
 // 1.69-05: HH:MM 표기 — «질문 접수»·«다시 확인했습니다» 공용
 const _hm = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers, allContainersData = null, workFilter = 'discharge', onOpenContainer, portMisData = {}, pilotForecast = {}, diagAlerts = [], manualCtx = null, relayQuery = '', rfSkip = false, esealBrief = null }) {   // 1.98: rfSkip·esealBrief — 부모 prop인데 여기서 참조해 «rfSkip is not defined» 전체 크래시(검수사 실측)   // V7.92 / V7.99-10 manualCtx / 1.22 pilotForecast / 1.23 diagAlerts
+function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers, allContainersData = null, workFilter = 'discharge', onOpenContainer, portMisData = {}, pilotForecast = {}, diagAlerts = [], manualCtx = null, relayQuery = '', rfSkip = false, esealBrief = null, handoverOpenSeq = 0 }) {   // 1.98: rfSkip·esealBrief — 부모 prop인데 여기서 참조해 «rfSkip is not defined» 전체 크래시(검수사 실측)   // V7.92 / V7.99-10 manualCtx / 1.22 pilotForecast / 1.23 diagAlerts   // 5.61 — handoverOpenSeq: 작업 보고 창의 교대 인계 이벤트로 연 횟수
   const [query, setQuery] = useState('');
   // TallyOne 1.22: **문장은 다 쓴 뒤에 답한다** (검수사 메모 2026-08-07 —
   //   "숫자가 아닌 텍스트가 입력이 될때는 대기 하고 전송키로 전송을 누르면 질문에 답을 해주게").
@@ -1229,6 +1246,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [handoverNote, setHandoverNote] = useState('');     // V8.00: 인계 되묻기 — 검수사 직접 메모
   const [handoverFinalized, setHandoverFinalized] = useState(false); // V8.00: 메모 반영 완료
+  const [handoverSharing, setHandoverSharing] = useState(false);   // 5.61 — ⑧ 카톡으로 보내기 두 번 누름 방지
   const [aiAnswer, setAiAnswer] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -1256,6 +1274,16 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   useEffect(() => {
     if (!parsed.handoverQuery) { setHandoverFinalized(false); }
   }, [parsed.handoverQuery]);
+  const _hoSeqRef = useRef(0);
+  // 5.61 — ⑧ gm-handover-open 으로 열렸으면(handoverOpenSeq) 인계서 초안을 바로 연다.
+  //   맨 처음 열릴 때는 위 relayQuery 효과가 이미 «인계서» 를 접수한다 — 두 번 접수하지 않고, 다시 받은 이벤트는 «완성» 상태만 초안으로 돌린다.
+  useEffect(() => {
+    if (!handoverOpenSeq) return;
+    setHandoverFinalized(false);
+    //  같은 칸에서 다른 질문을 한 뒤 다시 눌러도 인계서를 연다(첫 마운트는 위 릴레이가 이미 물었다)
+    if (relayRef.current === '인계서' && !_hoSeqRef.current) { _hoSeqRef.current = handoverOpenSeq; return; }
+    _hoSeqRef.current = handoverOpenSeq; relayRef.current = '인계서'; askProgrammatic('인계서');
+  }, [handoverOpenSeq]);
   //  ★ V7.99-10 → 3.23: **지금 고른 베이·단인가** — 한 벌로 올린다.
   //    종전엔 `results` useMemo 안에 갇혀 «우선 정렬»에만 쓰였다. 3.23 이 큰 카드 판정에서도 같은 잣대를
   //    써야 해서 밖으로 뺀다(같은 판정이 두 벌이 되면 화면과 카드가 갈린다 — 규범 §4-4).
@@ -2102,6 +2130,20 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
         </div>
       )}
 
+      {/* 5.61 — ⑧ 인계서 완성 뒤 카톡(공유 시트)으로 바로 보낸다. 기존 shareText 한 벌 — 모바일 공유 → 클립보드 폴백. */}
+      {parsed.handoverQuery && localAnswer && handoverFinalized && chatMessages.length === 0 && (
+        <button onClick={async () => {
+            if (handoverSharing) return;
+            setHandoverSharing(true);
+            try { await shareText(String(localAnswer), '인계서'); }
+            catch (e) { console.warn('[5.61] 인계서 카톡 공유 실패', e); }
+            finally { setHandoverSharing(false); }
+          }} disabled={handoverSharing}
+          className="w-full min-h-[48px] py-3 rounded-pill font-black text-sm bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white">
+          {handoverSharing ? '보내는 중…' : '💬 카톡으로 보내기'}
+        </button>
+      )}
+
       {/* 통계 답변 카드 (단순 카운트) — 로컬 답변이 없을 때만 */}
       {parsed.isStat && hasAnyCondition(parsed) && query.length >= 2 && !aiAnswer && !localAnswer && chatMessages.length === 0 && (
         <div className="bg-gradient-to-br from-cyan-950 to-ink-900 border-2 border-cyan-600 rounded-btn p-4 text-center">
@@ -2220,7 +2262,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
               />
             )}
             {(dupL4 ? workHits : (main.length > 1 ? main.slice(0, 30) : [])).map(c => (
-              <SmallResultCard key={`${c._mode}/${c.cn}`} c={c} onOpen={() => onOpenContainer?.(c)} showPos={dupL4 || dupDone} />
+              <SmallResultCard key={`${c._mode}/${c.cn}`} c={c} onOpen={() => onOpenContainer?.(c)} showPos={dupL4 || dupDone || main.length > 1} />
             ))}
             {othersRest.length > 0 && results.length > 0 && (
               <div className="mt-1">
@@ -2554,7 +2596,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
               {rr.map(c => (
                 <button key={c.cn} onClick={() => setCSel(c)}
                   className="bg-ink-800 hover:bg-ink-750 px-2 py-0.5 rounded text-2xs mono text-dim-100">
-                  <CnText className="text-dim-100" cn={c.cn}/>{c._comp ? ' ⚠완료' : ''}
+                  <CnText className="text-dim-100" cn={c.cn}/>{c._comp ? ' ⚠완료' : ''}<span className="ml-1 text-3xs text-rose-300 font-black">{c.bay ? fmtPos(c) : '자리 없음'}</span>{/* 5.61 — ⑤ 같은 끝 4자리 여러 대: 전체 번호·자리를 보이고 고르게 한다 */}
                 </button>
               ))}
             </div>

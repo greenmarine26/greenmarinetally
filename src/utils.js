@@ -43,7 +43,8 @@ export function isSentenceQuery(v) {
 }
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
-export const APP_VERSION = 'TallyOne 5.60'   // 5.60 작업 단순화 ① 양하 완료 물음에 [양하 완료하고 N호기 선적 시작] — 두 보고를 함께 기록하고 카톡 한 번(시험장 12번 → 5번) ② 양하 홀드 끝 물음에 [⚓ 이 홀드 바로 선적 (N대)] — 선적 모드·그 베이 홀드로 바로(검수사 2026-12-22 26번 홀드). 검수사 «화면 개편이라고 화면만 바뀌면 그건 의미가 좀 떨어집니다».
+export const APP_VERSION = 'TallyOne 5.61'   // 5.61 작업 단순화 2 — 한 판을 세 곳에서(가 피클(미르) · 나 뮤즈 · 다 직원 클로드 · 합침 클로드). 중단 사유 한 번에 보고 · 호기 이동 뒤 머리 호기 바뀜 · 해치 장수 한 번만 · 마지막 컨 확인에 해치 보고 묶음 · 작업 시작 탭 끝 4자리 조회 · 주야간·인계서·마감 점검 카톡 보내기. 검수사 2026-12-22 «한번에 처리하되 일을 세군데에서 하면 되지 않을까요».
+// (앞 판) APP_VERSION = 'TallyOne 5.60'   // 5.60 작업 단순화 ① 양하 완료 물음에 [양하 완료하고 N호기 선적 시작] — 두 보고를 함께 기록하고 카톡 한 번(시험장 12번 → 5번) ② 양하 홀드 끝 물음에 [⚓ 이 홀드 바로 선적 (N대)] — 선적 모드·그 베이 홀드로 바로(검수사 2026-12-22 26번 홀드). 검수사 «화면 개편이라고 화면만 바뀌면 그건 의미가 좀 떨어집니다».
 // (앞 판) APP_VERSION = 'TallyOne 5.59-02'   // 5.59-02 관리앱 «활동 › 콘앱» 누가 썼나 — DB 출입증 뒤 콘앱 기기가 옛 허가 목록(cone_allow)에 없어 «7일 쓴 기기 0대»로 비던 것. 목록과 겹치는 기기가 없으면 기록에 있는 기기를 다 보인다(ownerBoard.activityBoard 한 벌). 검수사 2026-12-21 화면.
 // (앞 판) APP_VERSION = 'TallyOne 5.59-01'   // 5.59-01 ① 선적 자동 가이드 — 데크에 실을 화물이 없는 베이도 홀드 선적이 끝나면 «해치커버를 닫을까요, 다른 베이로 옮길까요?»를 묻는다(검수사 2026-12-20 «기본적으로 홀드 선적이 끝나면 해치 커버를 닫을까요 아니면 다른 베이로 옮길까요? 하고 나와야 합니다»). ② 콘앱 3.12-01 — 사용 기록을 DB 출입증을 받은 뒤 보낸다(잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것 · 검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
 // (앞 판) APP_VERSION = 'TallyOne 5.59'   // 5.59 새 화면(화면 개편 1판 · 홈) — «설정 → 화면 → 새 화면»을 켠 기기에서만 항차 홈을 미르 결과-2 «한눈» 화면으로 그린다(기본 꺼짐). 숫자·묶음·접속자는 옛 홈 계산 한 벌, 옛 배 줄은 숨겨 두어 출항 유지·자동 완료 기록이 그대로 돈다. 예보·지금 처리·실 정책 수정은 다음 판. 검수사 2026-12-21 «대화방 설치가 최우선 … 그리고 나서 큰 작업인 검수앱 화면 전면 개편» · «반드시 18시전에는».
@@ -136,7 +137,8 @@ export const APP_VERSION = 'TallyOne 5.60'   // 5.60 작업 단순화 ① 양하
 //  5.55 — 소유자 화면만 바뀐 판이라 «[관리]» 표지 — 소유자만 배너.
 //  5.56 — DB 출입증 1단계(소유자 관리 몫 · 화면 변화 없음)라 «[관리]» 표지 — 소유자만 배너.
 //  5.57 — 관리앱 독립(주인 일은 구글 계정) — 소유자 관리 몫이라 «[관리]» 표지(소유자만 배너).
-export const APP_NOTE = '[관리] 5.60 양하 완료 때 바로 선적 시작을 함께 보고합니다. 양하 홀드가 끝나면 그 홀드 선적으로 바로 갑니다.';
+export const APP_NOTE = '[관리] 5.61 중단 사유를 누르면 바로 보고되고, 마지막 컨 확인 때 해치 보고를 같이 합니다. 작업 시작 화면에서도 끝 4자리를 찾습니다.';
+// (앞 판) APP_NOTE = '[관리] 5.60 양하 완료 때 바로 선적 시작을 함께 보고합니다. 양하 홀드가 끝나면 그 홀드 선적으로 바로 갑니다.';
 // (앞 판) APP_NOTE = '[관리] 5.59-01 선적 때 데크에 실을 화물이 없는 베이도 홀드 선적이 끝나면 해치커버를 닫을지 묻습니다. 콘앱 사용 기록이 당일치도 쌓입니다.';
 // (앞 판) APP_NOTE = '[관리] 5.59 새 화면을 미리 써 볼 수 있습니다. 메뉴(⋮) › 화면 · 소리 · 글자 › «새 화면»을 누르면 항차 홈이 바뀝니다.';
 // (앞 판) APP_NOTE = '[관리] 5.58-05 폰을 다시 켰을 때 «항차 불러오는 중»에서 멈추던 것을 고쳤습니다. 잠시 뒤 저절로 다시 이어집니다.';
@@ -8645,20 +8647,34 @@ export function crewSegmentAt(segs, at) {
 
 //  ★ 5.24-03 작업 보고의 «내 호기» — 판정 한 벌. ① 지금 조(없으면 마지막 등록 조) craneCrew 에 이 검수원이 등록된 호기 ② 이 검수원이 마지막으로
 //    시작·재개 보고한 호기 ③ 폰 머리 호기. 부두 호기 목록(equipNumbers)에 없는 값은 버린다. 사건 SWAL 2611N 2026-11-25 21:45(4호기 등록·3호기로 잡힘).
+//  ★ 5.61 — 내가 «호기 이동»을 보고했으면 그 뒤 보고는 옮긴 호기다(시험장 실측 — 1→3호기 이동 뒤 해치 보고가 1호기로 나갔다).
+//    등록 조가 시작한 뒤·마지막 시작 보고 뒤의 «내 호기에서 떠난» 이동만 순서대로 따라간다. 남의 호기 이동을 대신 알린 것은 안 따라간다. 새 조 등록·새 시작 보고가 오면 그것이 이긴다.
 export function myReportEquipOf(voyage, inspector, equipNumbers, headerEquip) {
+  const list = Array.isArray(equipNumbers) ? equipNumbers : [];
+  const b = _myReportEquipBase(voyage, inspector, list, headerEquip);
+  let eq = b.equip;
+  const me = String(inspector || '').trim();
+  if (!me || !eq) return eq;
+  const moves = Object.entries((voyage && voyage.reports) || {})
+    .filter(([ts, r]) => r && r.type === 'crane_move' && r.kind === 'move' && String(r.by || '').trim() === me && Number(ts) > b.since)
+    .sort(([x], [y]) => Number(x) - Number(y));
+  for (const [, r] of moves) if (r.equip === eq && list.includes(r.to)) eq = r.to;
+  return eq;
+}
+function _myReportEquipBase(voyage, inspector, equipNumbers, headerEquip) {
   const list = Array.isArray(equipNumbers) ? equipNumbers : [];
   const me = String(inspector || '').trim();
   if (me) {
     const segs = crewSegments((voyage && voyage.info) || {});
     const sg = crewSegmentAt(segs, Date.now()) || (segs.length ? segs[segs.length - 1] : null);
     const hit = sg ? Object.entries(sg.cranes || {}).find(([, n]) => String(n || '').trim() === me) : null;
-    if (hit) { const k = `${parseInt(hit[0], 10)}호기`; if (list.includes(k)) return k; }
+    if (hit) { const k = `${parseInt(hit[0], 10)}호기`; if (list.includes(k)) return { equip: k, since: Number(sg.startMs) || 0 }; }
     const reps = Object.entries((voyage && voyage.reports) || {})
       .filter(([, r]) => r && String(r.by || '').trim() === me && /_(start|resume)$/.test(String(r.action || '')))
       .sort(([a], [b]) => Number(b) - Number(a));
-    if (reps.length && list.includes(reps[0][1].equip)) return reps[0][1].equip;
+    if (reps.length && list.includes(reps[0][1].equip)) return { equip: reps[0][1].equip, since: Number(reps[0][0]) || 0 };
   }
-  return list.includes(headerEquip) ? headerEquip : '';
+  return { equip: list.includes(headerEquip) ? headerEquip : '', since: Infinity };   // 머리 호기는 이동 보고 때 이미 바뀌어 있다
 }
 //  ★ 3.9: «그 시각·그 호기의 근무자» — 등록이 없으면 ''. X-RAY 봉인자·통계가 같은 답을 낸다.
 export function crewNameAt(info, at, equip) {

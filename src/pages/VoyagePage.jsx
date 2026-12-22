@@ -1313,6 +1313,22 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     return () => window.removeEventListener(MIR_GOTO_EVENT, take);
   }, [voyageKey, mirPlan]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  //  ★ 5.61 — 작업 보고 창 [📖 교대 인계](gm-handover-open): 받는 쪽(SearchPanel)은 «작업 시작» 탭·기존 방식에서만 떠 있다. 다른 탭이면 그 탭으로 옮기고 화면이 뜬 뒤 한 번 다시 알린다.
+  const _hoRef = useRef({});
+  _hoRef.current = { tab, workStyle };
+  useEffect(() => {
+    const on = (e) => {
+      const d = (e && e.detail) || {};
+      if (d.relay || (d.voyageKey && String(d.voyageKey) !== String(voyageKey))) return;
+      const c = _hoRef.current;
+      if (c.tab === 'search' && c.workStyle !== 'bayview') return;   // 이미 떠 있다 — SearchPanel 이 바로 받는다
+      setWorkStyle('classic'); setTab('search');
+      setTimeout(() => window.dispatchEvent(new CustomEvent('gm-handover-open', { detail: { voyageKey, relay: true } })), 400);
+    };
+    window.addEventListener('gm-handover-open', on);
+    return () => window.removeEventListener('gm-handover-open', on);
+  }, [voyageKey]);
+
   //  ★ 3.53 — 홈 카드 «⚠ 목적지 확인» 배지로 들어왔으면 **그 컨 상세를 바로 편다.**
   //    검수사 «둘중 한군데를 누르면 상세카드가 나오고 수정 할수 있게». 쪽지는 한 번만 읽힌다(podFocus).
   //  ⛔ **이 블록은 `containers` useMemo «아래»에 있어야 한다.** 의존 배열은 콜백과 달리 **렌더 중

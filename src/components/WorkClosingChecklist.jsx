@@ -2,9 +2,11 @@
 //   배 내리기 전 마지막 점검 — 미완 항목을 한 화면에 모아서 보여줌
 //   각 항목 클릭 시 모달 닫고 해당 탭/필터로 점프 (onJump 콜백)
 //   모두 0이면 큰 ✅ 화면 (마감 가능)
+//   5.61 — 이상 없으면 맨 위 «이상 없음 — 마감 점검 끝» 카드 + [카톡 보고] 한 단추(확인한 것을 한 줄씩 · DB 기록 없음) · 이상 있으면 그 항목을 위로 올리고 카드는 숨긴다
 import React, { useMemo } from 'react';
 import { X, AlertTriangle, CheckCircle2, ChevronRight, Snowflake, Camera, Shield, Hash, Construction } from 'lucide-react';   // TallyOne 1.55: 갱(호기) 보고 점검
 import { bundleKeyOf, bundleDocFor } from '../tallyReport.js';   // 4.54: 빈 FR 묶음은 «한 칸에 두 대» 사고가 아니다 — 묶음 판정 한 벌
+import { shareText } from '../kakaoShare.js';   // 5.61 — 마감 점검 끝 카톡 보고(기존 공유 함수 한 벌 · 기록은 안 남긴다)
 import { isReeferContainer, reeferTempSummary, isISO403, isISO403PhotoTaken, isPyeongtaekPort, dropFilledBookingSlots , applySpecialMarks, ptkDischargeUnitsOf, ediByUnitCn, loadedSlotClaims } from '../utils.js';   // 4.23-01: 한 칸에 두 대 판정 한 벌
 
 export default function WorkClosingChecklist({ open, voyage, mode, onClose, onJump, rfSkip = false }) {   // 3.72-02: rfSkip — 리퍼 체크 안 하는 배는 온도·사진 항목을 세지 않는다
@@ -240,6 +242,22 @@ export default function WorkClosingChecklist({ open, voyage, mode, onClose, onJu
   // 1.55: `info` 항목(이름표가 내려온 컨 · 갱별 대수)은 **알림**이지 미해결이 아니다 — 마감을 막지 않는다.
   const pending = items.filter(it => it.count > 0 && !it.info);
   const allClear = pending.length === 0;
+  //  5.61 — 이상 있는 항목(막는 항목)을 맨 위로, 그다음 알림(info) 중 셀 것이 있는 항목, 나머지는 원래 순서 그대로(계산은 안 바꾸고 보이는 차례만).
+  const _rank = (it) => (it.count > 0 && !it.info ? 0 : it.count > 0 ? 1 : 2);   // 5.61 — 0 이상 · 1 알림 · 2 이상 없음
+  const sortedItems = items.map((it, i) => [it, i]).sort((a, b) => (_rank(a[0]) - _rank(b[0])) || (a[1] - b[1])).map(([it]) => it);   // 5.61 — 같은 등급은 원래 차례(안정 정렬)
+  //  5.61 — 카톡 보고 글 — 배 이름은 props 에 없으니 voyage.info 에서 꺼낸다(EmptySealReport 와 같은 꼴).
+  const _vsl = voyage?.info?.vsl || '-';   // 5.61 — 배 이름
+  const _voy = mode === 'discharge' ? (voyage?.info?.voy_d || voyage?.info?.voy || '') : (voyage?.info?.voy_l || voyage?.info?.voy || '');   // 5.61 — 그 방향 항차
+  const closingMsg = [   // 5.61 — 무엇을 확인했는지 한 줄씩(항목 이름 + 설명 그대로)
+    `🏁 마감 점검 끝 — 이상 없음`,
+    `${_vsl}${_voy ? ` ${_voy}` : ''} · ${mode === 'discharge' ? '양하' : '선적'}`,
+    ...items.map(it => ((it.count > 0 || it.infoCount > 0) ? `ℹ ${it.label} — ${it.desc}`   // 알림(마감을 막지 않는 것)은 «이상 없음»으로 적지 않는다
+      : it.id === 'equipReport' ? `✅ ${it.label} — ${it.desc}`
+      : it.id === 'reefer' ? `✅ ${it.desc}` : `✅ ${it.label} 0대`)),
+  ].join('\n');
+  const shareClosing = async () => {   // 5.61 — 단추 한 번에 공유 창 한 번 · DB 쓰기 없음
+    try { await shareText(closingMsg, '마감 점검'); } catch (e) { console.warn('[5.61] 마감 점검 카톡 공유 실패', e); }   // 5.61 — 공유 실패는 화면을 막지 않는다
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-2 sm:p-4">
@@ -264,13 +282,19 @@ export default function WorkClosingChecklist({ open, voyage, mode, onClose, onJu
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {allClear ? (
             <>
-            <div className="bg-emerald-900/30 border-2 border-emerald-600 rounded-btn p-8 text-center">
+            {/* 5.61 — 맨 위 큰 카드 «이상 없음 — 마감 점검 끝» + [카톡 보고] 한 단추(이상 없을 때만 · allClear 안에서만 그린다) */}
+            <div data-closing-clear="1" className="bg-emerald-900/30 border-2 border-emerald-600 rounded-btn p-6 text-center">
               <div className="text-7xl mb-3">✅</div>
-              <div className="text-2xl font-black text-emerald-200 mb-2">마감 가능</div>
-              <div className="text-sm text-emerald-300/80 leading-relaxed">
+              <div className="text-2xl font-black text-emerald-200 mb-2">이상 없음 — 마감 점검 끝</div>
+              <div className="text-sm text-emerald-300/80 leading-relaxed mb-4">
                 모든 점검 항목이 완료되었습니다.<br/>
                 안전하게 작업을 마무리하세요.
               </div>
+              {/* 5.61 — 단추 높이 48px 이상(min-h-[48px] · py-3) · 누르면 공유 창만 연다 */}
+              <button data-closing-share="1" onClick={shareClosing}
+                className="w-full min-h-[48px] py-3 rounded-btn bg-yellow-400 text-black text-lg font-black active:scale-[0.98]">
+                💬 카톡 보고
+              </button>
             </div>
             {/* 1.55: 마감이 가능해도 갱별 대수·이름표 안내는 계속 보인다 — 인건비 근거는 눈으로 확인해야 한다. */}
             {items.filter(it => it.info && (it.count > 0 || it.id === 'equipReport')).map(it => (
@@ -285,7 +309,7 @@ export default function WorkClosingChecklist({ open, voyage, mode, onClose, onJu
                   {pending.length}개 항목 미해결 — 항목을 누르면 해당 화면으로 이동합니다.
                 </div>
               </div>
-              {items.map(it => (
+              {sortedItems.map(it => (   /* 5.61 — 이상 있는 항목이 위로 */
                 <ChecklistItem key={it.id} item={it} onJump={onJump} onClose={onClose}/>
               ))}
             </>

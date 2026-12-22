@@ -195,8 +195,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const fails = { err: [], tiny: [], low: [], cn: [], small: [], order: [], miss: [], wrap: [] };
   const base0 = {}, baseMiss = {}; let gradSeen = 0; let mirSeen = 0;
+  //  5.61 — 빌드 머신이 화면을 여섯 조각으로 나눠 같이 돌린다: 넷째 인자 «1/6»…«6/6»(화면 차례 나머지). 안 주면 종전처럼 전부. 조각이 빠지면 1/6 이 걸린다.
+  const [_pi, _pn] = (process.argv[3] || '1/1').split('/').map(Number);
+  if (!(_pn >= 1 && _pi >= 1 && _pi <= _pn)) { ok('조각 인자', false, process.argv[3]); process.exit(1); }
+  if (_pn > 1 && _pi === 1) { const bs = fs.readFileSync(path.join(ROOT, 'build.sh'), 'utf8'); const miss = [...Array(_pn)].map((_, i) => `${i + 1}/${_pn}`).filter((x) => !bs.includes(`smoke_skin500.cjs "$BUILT_CSS" ${x} `)); ok(`나눠 도는 조각 ${_pn}개가 build.sh 에 다 있다`, !miss.length, miss.join(',')); }
+  const MINE = SCREENS.filter((_, i) => i % _pn === _pi - 1), chiefN = MINE.filter((x) => x[1] === 'chief').length;
   for (const [w, h, tag] of [[1440, 900, '컴'], [390, 844, '폰']]) {
-    for (const [nm, scr, extra, acts] of SCREENS.filter((x) => !process.env.SKIN500_ONLY || process.env.SKIN500_ONLY.split(',').includes(x[0]))) {   // 단독 확인용 — 화면 몇 개만
+    for (const [nm, scr, extra, acts] of MINE.filter((x) => !process.env.SKIN500_ONLY || process.env.SKIN500_ONLY.split(',').includes(x[0]))) {   // 단독 확인용 — 화면 몇 개만
       //  안 고르기 전(종전 화면)의 단추 순서 — 기준
       if (!['display', 'intro', 'crash'].includes(scr)) { const r0 = await render(w, h, {}, scr, extra, acts); base0[`${tag}${nm}`] = r0.btns; baseMiss[`${tag}${nm}`] = r0.miss; }
       for (const [n, attrs] of Object.entries(SKINS)) {
@@ -224,8 +229,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('① 세 안 × 컴·폰 × 화면 31 — 그린 화면 오류 0', !fails.err.length, fails.err.slice(0, 4).join(' | '));
   ok('② 12px 아래 글자 0(그림 칸 제외)', !fails.tiny.length, fails.tiny.slice(0, 4).join(' | '));
   ok('② 두 글자 낱말(양하·선적)이 «양/하»로 꺾인 칸 0 — 수석 상황판 크게 포함(5.00-01)', !fails.wrap.length, fails.wrap.slice(0, 4).join(' | '));
-  ok(`③ 글자 대비 AA(4.5 · 큰 글자 3) 미달 0 — 그라데이션 클래스가 붙은 요소 ${gradSeen}곳(로그인 시작 단추·새 버전 띠·인사 창·보조기능·매뉴얼·검색 포함)도 정지색마다 잼`, !fails.low.length && gradSeen > 0, fails.low.slice(0, 4).join(' | '));
-  ok(`⑩ 수석 상황판 미르 칸(5.00-02 «이안에 넣으세요») — 세 안 × 컴·폰 ${mirSeen}곳 모두 탭 줄 안 넷째 칸에 서고(높이 44 이상·화면 안) 누르면 미르 시트를 부른다`, !(fails.mir || []).length && mirSeen >= 6, (fails.mir || []).slice(0, 3).join(' | '));
+  ok(`③ 글자 대비 AA(4.5 · 큰 글자 3) 미달 0 — 그라데이션 클래스가 붙은 요소 ${gradSeen}곳(로그인 시작 단추·새 버전 띠·인사 창·보조기능·매뉴얼·검색 포함)도 정지색마다 잼`, !fails.low.length && (_pn > 1 || gradSeen > 0), fails.low.slice(0, 4).join(' | '));
+  ok(`⑩ 수석 상황판 미르 칸(5.00-02 «이안에 넣으세요») — 세 안 × 컴·폰 ${mirSeen}곳 모두 탭 줄 안 넷째 칸에 서고(높이 44 이상·화면 안) 누르면 미르 시트를 부른다`, !(fails.mir || []).length && mirSeen >= Math.min(6, chiefN * 6), (fails.mir || []).slice(0, 3).join(' | '));
   ok('③ 컨 번호 대비 AAA(7) 미달 0', !fails.cn.length, fails.cn.slice(0, 4).join(' | '));
   ok('④ 누르는 자리 — 높이 44px · 너비 24px(WCAG 2.5.8) 미달 0(그림 칸 제외 · 실제로 넓힌 자리로 잰다)', !fails.small.length, fails.small.slice(0, 4).join(' | '));
   ok('⑥ 단추 순서·이름 — 세 안 모두 안 고르기 전과 같다', !fails.order.length, fails.order.slice(0, 4).join(' | '));

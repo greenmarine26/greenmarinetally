@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
+const PART = process.argv[3] || '';
+const PARTS = [...new Set([...fs.readFileSync(__filename, 'utf8').matchAll(/if \(want\('(r\d+)'\)\)/g)].map((m) => m[1]))];
+const want = (x) => !PART || PART === x;
 const TMP = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm/hometmp') ? '/dev/shm/hometmp' : require('os').tmpdir(), 'regress_'));
 let n = 0, bad = 0;
 const ok = (name, cond, detail = '') => { n += 1; if (cond) console.log(`  ✔ ${name}`); else { bad += 1; console.log(`  ✘ ${name}${detail ? ' — ' + detail : ''}`); } };
@@ -81,6 +84,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   global.window.XLSX = require(path.join(ROOT, 'node_modules/xlsx'));   // loadSheetJS 는 window.XLSX 가 있으면 그것을 쓴다(네트워크 없음)
   const XLSX = global.window.XLSX;
 
+  //  5.61 — 빌드 머신이 나눠 돌린다: 셋째 인자 «본문»(R1~R32) · «r33»…(딸린 파일 하나). 안 주면 종전처럼 전부.
+  본문: {
+    if (PART && PART !== '본문') break 본문;
+    //  나눠 부르는 줄이 빠지면 그 검사가 조용히 안 돈다 — build.sh 에 모두 있는지 여기서 본다
+    if (PART) { const bs = fs.readFileSync(path.join(ROOT, 'build.sh'), 'utf8'); const miss = PARTS.filter((x) => !bs.includes(`smoke_regress.cjs "$PWD" ${x} `)); ok(`나눠 도는 조각 ${PARTS.length}개가 build.sh 에 다 있다`, PARTS.length >= 15 && !miss.length, miss.join(',')); }
   // ── R1 ───────────────────────────────────────────────────────────────
   head('R1 갱별 보고 평택분 — records 빈 칸(«»)이 EDI 값을 덮지 않는다 (기록부 301 · 3.63)', '검수사 §7.6 갱별 보고 + §2.1 «EDI 는 내용물»');
   {
@@ -2781,60 +2789,62 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   }
 
+  }   // 본문 끝
   // ── R33 ───────────────────────────────────────────────────────────────
   //  4.23 — 글자 두 모드(보통·크게)와 머리띠 폰·컴 배치. 크로뮴으로 실제 그려 잰다 — 검사 본문은 tools/regress_r33_textmode.cjs 한 벌(단독 실행도 된다).
-  await require('./regress_r33_textmode.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r33')) await require('./regress_r33_textmode.cjs')({ ROOT, TMP, ok, head, fx, stub });
 
   // ── R34 ───────────────────────────────────────────────────────────────
   //  4.24 — 수석 상황판(컴·폰 배치 · 문 전수 · NaN · 위험 구역 · 조회만). 크로뮴으로 실제 그려 잰다 — 검사 본문은 tools/regress_r34_chief.cjs 한 벌(단독 실행도 된다).
-  await require('./regress_r34_chief.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r34')) await require('./regress_r34_chief.cjs')({ ROOT, TMP, ok, head, fx, stub });
 
   // ── R35 ───────────────────────────────────────────────────────────────
   //  4.25 — 홈(컴 두 칸 · 폰 줄 → 전체화면 시트 · 문 전수 · 숫자 한 벌 · 역할 · 위험 단추). 크로뮴으로 실제 그려 잰다 — 검사 본문은 tools/regress_r35_home.cjs 한 벌(단독 실행도 된다).
-  await require('./regress_r35_home.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r35')) await require('./regress_r35_home.cjs')({ ROOT, TMP, ok, head, fx, stub });
 
   // ── R36 ───────────────────────────────────────────────────────────────
   //  4.25-01 — 규격이 자료마다 다를 때 «확인 전에는 터미널(EDI) 규격» · L5U0·40OH 를 터미널처럼 45UT(OT). 본문은 tools/regress_r36_iso.cjs(단독 실행도 된다).
-  await require('./regress_r36_iso.cjs')({ ROOT, TMP, ok, head, fx });
+  if (want('r36')) await require('./regress_r36_iso.cjs')({ ROOT, TMP, ok, head, fx });
 
   // ── R37 ───────────────────────────────────────────────────────────────
   //  4.25-02 — 작업 화면 수리 묶음(트윈 «이 한 대만» · 가이드 밖 X-RAY 입력칸 · 탭을 옮겨도 가이드 기억 · 완료 칸 ⬇양하·⬆선적 · 묶음 «완료» 오판 · «다른 갱» 창 기본 = 내 갱 그대로).
   //    항차 화면(VoyagePage 실소스)을 jsdom 에서 검수원 손 그대로 누른다. 본문은 tools/regress_r37_work.cjs(단독 실행도 된다).
-  await require('./regress_r37_work.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r37')) await require('./regress_r37_work.cjs')({ ROOT, TMP, ok, head, fx, stub });
 
   // ── R38 ───────────────────────────────────────────────────────────────
   //  4.25-02 — 검수리스트 실번호 칸: 엠티는 엠티실(eseal)도 본다(TNJP 26367W). 본문은 tools/regress_r38_eseal.cjs(단독 실행도 된다).
-  await require('./regress_r38_eseal.cjs')({ ROOT, TMP, ok, head, fx });
+  if (want('r38')) await require('./regress_r38_eseal.cjs')({ ROOT, TMP, ok, head, fx });
 
   // ── R39 ─────────────────────────────────────────────────────────────
   //  4.26 — 작업 카드 개편(화면 개편 판 F): 자리 상자·칩 한 줄·실번호(검수리스트와 같은 값) · 예외 줄 · 트윈 앞만/뒤만/둘 다 다름 · 싱글로 한 대씩 · 다음 예정 줄 → 맨 앞 · 장 칩.
   //    항차 화면(VoyagePage 실소스)을 jsdom 에서 검수원 손 그대로 누른다(양하 OBWH 2763E · 선적 TNJP 26367W). 본문은 tools/regress_r39_card.cjs(단독 실행도 된다).
-  await require('./regress_r39_card.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r39')) await require('./regress_r39_card.cjs')({ ROOT, TMP, ok, head, fx, stub });
 
   // ── R40 ─────────────────────────────────────────────────────────────
   //  4.26-01 — PCTC 배 미르 «호기별 검수원·작업량» 은 컨별 실적이 없으면 본선현황 GC별 완료(합이 본선현황 완료와 맞을 때만)로 답한다(STMJ 2663E). 본문은 tools/regress_r40_gccrew.cjs(단독 실행도 된다).
-  await require('./regress_r40_gccrew.cjs')({ ROOT, TMP, ok, head, fx });
+  if (want('r40')) await require('./regress_r40_gccrew.cjs')({ ROOT, TMP, ok, head, fx });
 
   // ── R41 ─────────────────────────────────────────────────────────────
   //  4.26-02 — 작업 화면 나머지 수리(화면 개편 판 G): 수정 3연속은 묻는다 · 보류 줄 이 장/다른 장 · 실린 컨 보류 빠짐 · 묶음 이름 고정 · 베이매트릭스에 있는 칸 · 시퀀스 방침 바꿀 때 묻기 · 시프팅 행 베이 꼴.
   //    항차 화면(VoyagePage 실소스)을 jsdom 에서 검수원 손 그대로 누른다(OBWH 2763E·2764W · MCAP 639N · MCAP 사전). 본문은 tools/regress_r41_rest.cjs(단독 실행도 된다).
-  await require('./regress_r41_rest.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r41')) await require('./regress_r41_rest.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.26-04 — 선적 자동 가이드 «풀부터 / 엠티부터» 칩은 선적 판정(아래 칸 먼저)으로 «지금 할 수 있는 컨» 을 센다(STMJ 2664W 3호기 10-15 03:58 18홀드 — 칩이 안 떠 가이드가 막혔다). 본문은 tools/regress_r42_fork.cjs(단독 실행도 된다).
-  await require('./regress_r42_fork.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r42')) await require('./regress_r42_fork.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.27 — 작업 화면 한 화면 고정(기존 자동·기존 수동 트윈 — 맨 위 한 줄 · 위 칸 카드+확인 · 아래 칸 변경 단추 · 수동 [확인] 뒤에 카드). 실제 크로뮴·빌드 CSS. 본문은 tools/regress_r43_workframe.cjs(단독 실행도 된다).
-  await require('./regress_r43_workframe.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r43')) await require('./regress_r43_workframe.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.40 — 미르 [이동]: «N번 베이로 옮겨 드릴까요?» [이동]·[취소] → 자동 가이드가 그 베이가 든 장·단으로 가서 그 베이 카드부터(떠 있는 미르·탭 카드·홈 · 다른 갱 물음 · 데크 먼저 · 취소·«응»).
   //    항차 화면(VoyagePage)과 떠 있는 미르(MirFab) 실소스를 jsdom 에서 같이 누른다(ATPR 2646E 보관본 — 그 시각의 완료만). 본문은 tools/regress_r44_mirgoto.cjs(단독 실행도 된다).
-  await require('./regress_r44_mirgoto.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r44')) await require('./regress_r44_mirgoto.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.42 — 자동 가이드 «23번 / (24)25번» 나눠 고르기(베이 선택 칸 · 작업 중 장 칩 줄 → 그 베이 컨부터 · 다시 누르면 풂 · 사전 없는 배는 단추 없음). 본문은 tools/regress_r45_baysplit.cjs(단독 실행도 된다).
-  await require('./regress_r45_baysplit.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r45')) await require('./regress_r45_baysplit.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.42-01 — 선박 실 정책을 지정한 배는 선적 화면을 열어도 «선박 실 정책» 창이 다시 뜨지 않는다(정책 목록을 받은 뒤에만 판단) · 처음 오는 배만 묻는다. 본문은 tools/regress_r46_sealpolicy.cjs(단독 실행도 된다).
-  await require('./regress_r46_sealpolicy.cjs')({ ROOT, TMP, ok, head, fx, stub });
+  if (want('r46')) await require('./regress_r46_sealpolicy.cjs')({ ROOT, TMP, ok, head, fx, stub });
   //  4.52 — 오픈탑 표기 한 벌(20HT·40HT·25OT·연태 V코드 22V7·42V1 은 오픈탑 · 하이큐 오픈탑은 25UT · 흔한 표기로 보여 줌 · 같은 컨의 표기 차이를 «규격 다름» 으로 세지 않음). 본문은 tools/regress_r47_opentop.cjs(단독 실행도 된다).
-  await require('./regress_r47_opentop.cjs')({ ROOT, TMP, ok, head, fx });
+  if (want('r47')) await require('./regress_r47_opentop.cjs')({ ROOT, TMP, ok, head, fx });
 
   console.log(`\n회귀 기준표 연막검사 ${n - bad}/${n}`);
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* 임시 폴더 */ }
+  if (!n) { console.log(`✗ «${PART}» 조각에서 돈 검사가 0 — 이름을 확인하십시오`); process.exit(1); }
   if (bad) { console.log('✗ 실패 — 배포 금지'); process.exit(1); }
   process.exit(0);   // 5.26: 관리자 장면에서 열린 그 자리 바꾸기 창(150ms 확인 타이머)이 노드를 붙잡지 않게 — 검사는 위에서 끝났다
 })().catch((e) => { console.error('✗ 검사 중 오류:', e && e.stack || e); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (x) { /* */ } process.exit(1); });

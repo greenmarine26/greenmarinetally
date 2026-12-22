@@ -178,7 +178,7 @@ const sig = (q) => q.map((c) => c.main.cn + (c.twin ? '+' + c.twin.cn : '')).joi
       }
       const U2 = rd('src/utils.js'), G2 = rd('src/components/GuidedWorkPanel.jsx'), W2 = rd('src/components/WorkReportModal.jsx');
       ok('선적 대상 장은 확인 창 오픈(withLoad)에서만 — 배너·따라가기 자동 기록(hatchPanelCountOf)·닫기는 양하 장(neededDis)만(감사 지적)', /const _withLoad = !!\(opts && opts\.withLoad\) && String\(action \|\| ''\)\.toLowerCase\(\) === 'open';/.test(U2) && /needed: \(_withLoad \? r\.needed : \(r\.neededDis \?\? r\.needed\)\) \?\? r\.openable/.test(U2) && /return hatchPanelDetailOf\(voyage, mode, bays, dictEntry, groupCenterOf, action\)\.count;/.test(U2));
-      ok('확인 창 두 곳(자동 가이드·작업 보고)만 { withLoad: true } · 작업 보고 미리 맞춤은 닫기면 양하 장만', (G2.match(/groupCenterOf, action, \{ withLoad: true \}\)/g) || []).length === 1 && /hatchAction, \{ withLoad: true \}\)/.test(W2) && /hatchAction === 'open' \? x\.needed : \(x\.neededDis \?\? x\.needed\)/.test(W2));
+      ok('확인 창 두 곳(자동 가이드·작업 보고)만 { withLoad: true } · 작업 보고 미리 맞춤은 닫기면 양하 장만', (G2.match(/groupCenterOf, action, \{ withLoad: true \}\)/g) || []).length === 1 && /hatchAction, \{ withLoad: true \}\)/.test(W2) && /initial: countDetail\.count > 0 \? countDetail\.count : null/.test(W2));
       {
         let diffNoWin = 0, diffClose = 0;
         for (const k of ['KSKM_2621N', 'YKTD_2617E']) {

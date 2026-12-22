@@ -81,7 +81,7 @@ execSync(`npx esbuild src/mirCore.entry.js --bundle --platform=node --format=cjs
   await wait(60);
   const t1 = text();
   ok('rfSkip=true — «리퍼 실물 온도 미확인»·«를 아직 안 쟀습니다» 가 없다', !/리퍼 실물 온도 미확인/.test(t1) && !/를 아직 안 쟀습니다/.test(t1), t1.slice(0, 200));
-  ok('rfSkip=true — 이 항차는 남은 항목이 없어 «마감 가능» 화면이 된다(종전에는 리퍼 온도·사진 두 건이 마감을 막았다)', /마감 가능/.test(t1) && !/항목 미해결/.test(t1) && /항목 미해결/.test(t0), t1.slice(0, 120));
+  ok('rfSkip=true — 이 항차는 남은 항목이 없어 «마감 가능» 화면이 된다(종전에는 리퍼 온도·사진 두 건이 마감을 막았다)', /마감 점검 끝/.test(t1) && !/항목 미해결/.test(t1) && /항목 미해결/.test(t0), t1.slice(0, 120));
   //  다른 항목이 하나 남아 있으면(실자료에서 완료 기록 한 건을 뺀 변이) 리퍼 항목은 지워지지 않고 «리퍼 체크 안 함» 으로 자리만 남는다.
   const doneKeys = Object.keys(F.discharge.completed || {});
   ok('변이 준비 — 실 완료 기록이 있다(비우기 전)', doneKeys.length > 100, String(doneKeys.length));
@@ -108,7 +108,7 @@ execSync(`npx esbuild src/mirCore.entry.js --bundle --platform=node --format=cjs
   const tg1 = text();
   W.__toggle(voyTg, false); await wait(60);
   const tg2 = text();
-  ok('같은 화면에서 체크함 → 체크 안 함 → 체크함 — 마감 점검이 바뀐다(메모 의존에 rfSkip)', /리퍼 실물 온도 미확인/.test(tg0) && /마감 가능/.test(tg1) && !/리퍼 실물 온도 미확인/.test(tg1) && /리퍼 실물 온도 미확인/.test(tg2));
+  ok('같은 화면에서 체크함 → 체크 안 함 → 체크함 — 마감 점검이 바뀐다(메모 의존에 rfSkip)', /리퍼 실물 온도 미확인/.test(tg0) && /마감 점검 끝/.test(tg1) && !/리퍼 실물 온도 미확인/.test(tg1) && /리퍼 실물 온도 미확인/.test(tg2));
 
   console.log('■ ③b 항차 요약 카드(맨 위 빨간 점멸 칩) — 감사 지적: 이 칩이 1.86 이후 스위치를 안 읽었다');
   const voy = { info: { vsl: 'MAMP', voy: '636N', carrier: 'MSK' }, discharge: F.discharge };

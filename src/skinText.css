@@ -17,6 +17,7 @@
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-cyan-900\/40:not(:disabled) { background-image: linear-gradient(rgb(207 250 254 / 0.4), rgb(207 250 254 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-cyan-950:not(:disabled) { background-image: linear-gradient(rgb(8 51 68), rgb(8 51 68)); background-color: transparent; }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-cyan-950:not(:disabled) { background-image: linear-gradient(rgb(236 254 255), rgb(236 254 255)); background-color: transparent; }
+:root[data-skin] [class*="bg-gradient-to-"].from-cyan-950:not(:disabled).text-white, :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-cyan-950:not(:disabled).text-white { background-image: linear-gradient(rgb(8 51 68), rgb(8 51 68)); color: #fff; }   /* 흰 글자 꽉 찬 색 → cyan-950 */
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-emerald-700:not(:disabled) { background-image: linear-gradient(rgb(4 120 87), rgb(4 120 87)); background-color: transparent; }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-emerald-700:not(:disabled) { background-image: linear-gradient(rgb(110 231 183), rgb(110 231 183)); background-color: transparent; }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-emerald-900:not(:disabled) { background-image: linear-gradient(rgb(6 78 59), rgb(6 78 59)); background-color: transparent; }
