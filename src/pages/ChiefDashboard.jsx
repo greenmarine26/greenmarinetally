@@ -1318,7 +1318,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                 ? <EquipReportBoard board={equipBoard} capped={(allReports || []).length >= 300} />
                 : <div className="text-xs text-dim-400 text-center py-3">오늘 들어온 장비별 작업 보고가 아직 없습니다.</div>}
             </Fold>
-            {/* M3.5.6: 최근 작업 보고 (시간순) — 4.24: 머리의 [전체 삭제 (테스트용)] 는 👑 소유자 메뉴 › 위험 구역으로 옮겼다(D9) · 보고가 없어도 문은 남긴다 */}
+            {/* M3.5.6: 최근 작업 보고 (시간순) — 머리의 [전체 삭제 (테스트용)] 는 4.24 에 옮겼다가 5.43 에 없앴다(5.63 에 남은 안내 글도 뺌) · 보고가 없어도 문은 남긴다 */}
             <Fold id="reports" title={recentReports.length > 0 ? '📤 최근 작업 보고 (30건)' : '📤 최근 작업 보고 — 아직 없음'} open={!!openSecs.reports} onToggle={() => toggleSec('reports')}>
             {recentReports.length > 0 ? (
             <div className="bg-ink-900 border border-emerald-700/40 rounded-btn p-3 mt-3">
@@ -1326,8 +1326,6 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                 <Send className="w-4 h-4 text-emerald-400"/>
                 <div className="text-sm font-bold text-emerald-100">최근 작업 보고</div>
                 <span className="text-2xs text-dim-400">최근 30건</span>
-                <div className="flex-1"/>
-                <span className="text-2xs text-dim-400">전체 삭제(테스트용)는 👑 소유자 메뉴 › 위험 구역</span>
               </div>
               {/* TallyOne 1.0(L5): 삭제 결과 인라인 통지 */}
               <InlineNotice notice={repNotice} onClose={() => setRepNotice(null)} />

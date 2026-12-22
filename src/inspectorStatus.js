@@ -1,4 +1,4 @@
-// 검수원 로그인/작업중 상태 판정 유틸 (V7.94-14) — InspectorModal·StaffManagerModal·HomePage 공용
+// 검수원 로그인/작업중 상태 판정 유틸 (V7.94-14) — InspectorModal·OwnerStaff(관리앱 «인원 관리»)·HomePage 공용
 // 상태 3종: 'working'(로그인+최근 활동) / 'online'(로그인했지만 활동 끊김) / null(로그아웃 또는 이력 없음)
 // 하위호환: loggedIn 필드가 없는 과거 데이터는 활동 시각만으로 판정 (기존 동작 유지)
 

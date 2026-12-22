@@ -1,4 +1,4 @@
-// 관리앱 화면(#/owner) — 소유자 전용. 아래 탭 «출입 · 인원 관리 · 활동 · 비용 · 기타»(«인원 관리»는 쓰던 창을 위에 띄운다). 첫 화면 «출입»은 맨 위 [검수앱 사람 | 콘앱 기기] 전환 — 각 쪽에 그 앱의 사용 요청(승인·거부)·사용자(사용 기기) 칩·급할 때 직접 열기
+// 관리앱 화면(#/owner) — 소유자 전용. 아래 탭 «출입 · 인원 관리 · 활동 · 비용 · 기타». 첫 화면 «출입»은 맨 위 [검수앱 사람 | 콘앱 기기] 전환 — 각 쪽에 그 앱의 사용 요청(승인·거부)·사용자(사용 기기) 칩·급할 때 직접 열기
 //   4.63 — 수석 화면·검수 화면과 분리된 «👑 소유자 메뉴»(교대 시각 · 활동 로그 · AI 비용 · 인원 관리 · 위험 구역).
 //   5.42 — 검수사 2026-12-06 17:07 «제가 관리하는 인원관리 활동관리 접속기록등 차단.허용.막기.열기 한눈에 들어 오지 않습니다.» · 17:35 스크롤 없는 한 화면 ·
 //          17:46 «제가 막아논 사람들은 안보여줘도 됩니다. 사용자만 보여주시고» · 17:50 «요청화면에 승인 거부 버튼을 만들어주세요» · «급한일이 있을때 열어주어야 할 경우도 있을것입니다».
@@ -13,6 +13,8 @@
 //   5.55 — 검수사 2026-12-14 «인원관리를 그곳에서 빼서 관리앱안에 넣어 주시면 됩니다» — 헤더 ⋮ 메뉴의 [인원 관리]를 아래 탭 줄로 옮겼다. 작업 화면 위에 덮어 띄울 때(over)는
 //          [🚢 검수앱] 자리가 [✕ 작업으로]가 되고 앱 본문 여백(data-owner-fill)을 건드리지 않는다. 폰 뒤로가기는 맨 위 판 하나만 닫는다(backHandler.useBackLayer).
 //   읽기 — 첫 화면(검수앱 사람)은 요청 목록 구독 하나와 콘앱 허가 목록 한 번 읽기뿐. 접속 기록(30일)은 «콘앱 기기»·«활동»·«비용»을 처음 열 때 한 번, 활동 기록(7일)은 «활동»을 처음 열 때 한 번(구독 없음).
+//   5.63 — 검수사 2026-12-22 «네 다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다. 자꾸 따라 다니게 둘 필요는 없습니다.» —
+//          [인원 관리]도 다른 탭처럼 화면(OwnerStaff)이 바뀐다(종전 팝업 창 StaffManagerModal 삭제). 이름을 누르면 «출입»과 같은 사람 판. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다.
 import React, { useMemo, useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { fbGetActivityDays, fbCleanupActivityLog, fbGetAccessLog, fbCleanupAccessLog, fbSubscribeUseReqs, fbApproveUseReq, fbRejectUseReq, fbGetConeAllow, fbGetUseReqLog, fbCutUseReq, fbRetryUseReqLogFix } from '../firebase.js';
 import { isOwnerName, isAdminName } from '../adminGuard.js';
@@ -22,20 +24,19 @@ import { UseReqHistorySheet, BlockAskSheet } from '../components/UseReqHistory.j
 import { fmtConeDev } from '../coneAllow.js';
 import { coneDevBoard, ownerDayKeys, OWNER_LOG_DAYS, OWNER_ACT_DAYS, fmtDayMD } from '../ownerBoard.js';   // 5.43: 콘앱 기기·활동 집계 한 벌
 import { summarizeUsage, usageKindLabel, fmtBytes } from '../accessLog.js';   // 5.08 다운로드 사용량 요약(비용 탭 막대)
-import useStaffActions from '../useStaffActions.js';   // 5.42: 막기·열기·권한·퇴사·인원 저장 한 벌(인원 관리 창과 같이 쓴다)
+import useStaffActions from '../useStaffActions.js';   // 5.42: 막기·열기·권한·퇴사·인원 저장 한 벌
 import AiCostPanel from '../components/AiCostPanel.jsx';   // AI 비용 — 큰 숫자 카드 · [설명 보기] 뒤에 표·Console 맞대기
 import ConeAllowAsk from '../components/ConeAllowAsk.jsx';   // 5.38: 콘앱 막힌 화면 QR 을 소유자 폰으로 찍으면 맨 위에 뜨는 «이 폰을 열까요?» 카드
 import ConeDevList, { ConeChip, ConeDevSheet, useConeDevSave } from '../components/ConeDevList.jsx';   // 5.43: 콘앱 기기 칩·판·급할 때 막힌 기기
 import DbReqPanel from '../components/DbReqPanel.jsx';   // 5.56 DB 출입증 사용 요청
 import GoogleOwnerBar from '../components/GoogleOwnerBar.jsx';   // 5.57 관리앱 입구 — 주인 일은 검수사 구글 계정으로만
 import OwnerActivity from '../components/OwnerActivity.jsx';   // 5.43: «활동» 세 칸
-import OwnerEtc, { RetiredSheet } from '../components/OwnerEtc.jsx';   // 5.43: «기타» 타일 여섯 · 퇴사자 판
+import OwnerEtc from '../components/OwnerEtc.jsx';   // 5.43: «기타» 타일 · 퇴사자 판(5.63 부터 퇴사자는 여기서만)
+import OwnerStaff from '../components/OwnerStaff.jsx';   // 5.63: «인원 관리» 탭
 import { C, BTN_LINE, BackLayer, GateNotice, Seg, Head } from '../components/ownerUi.jsx';
 import { useBackLayer } from '../backHandler.js';
-import { lazyScreen } from '../lazyScreen.jsx';
-const StaffManagerModal = lazyScreen('인원 관리', () => import('../components/StaffManagerModal.jsx'));   // 4.89: 처음 열 때 받는다 · 5.55: App 에서 옮겨 옴
 
-const TABS = [['gate', '출입'], ['staff', '인원 관리'], ['act', '활동'], ['cost', '비용'], ['etc', '기타']];   // staff 는 탭이 아니라 창을 여는 문 — 보던 탭은 그대로 남는다
+const TABS = [['gate', '출입'], ['staff', '인원 관리'], ['act', '활동'], ['cost', '비용'], ['etc', '기타']];
 const okText = (m) => /^✅|주었습니다|거두었습니다/.test(String(m));
 
 export default function OwnerPage(props) {
@@ -79,8 +80,8 @@ function PermRow({ label, on, fixed, note, busy, onFlip }) {
   );
 }
 
-//  이름 칩을 누르면 아래에서 올라오는 판 — 큰 [막기]/[열기] · 권한 스위치 넷 · 퇴사 처리 · 접속 기록 지우기
-function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock = 열린 사람 [막기] — 승인받았던 사람이면 관리앱이 그때의 요청서를 먼저 보인다
+//  이름(«출입» 칩 · «인원 관리» 줄)을 누르면 아래에서 올라오는 판 — 큰 [막기]/[열기] · 권한 스위치 다섯 · 퇴사 처리 · 접속 기록 지우기
+function PersonSheet({ p, blocked, act, notice, onNotice, onClose, onBlock }) {   // 5.44 onBlock = 열린 사람 [막기] — 승인받았던 사람이면 관리앱이 그때의 요청서를 먼저 보인다
   useBackLayer(onClose);
   const n = p.name;
   const isAdm = isAdminName(act.guardInfo, n);
@@ -93,12 +94,16 @@ function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock 
   return (
     <div className="fixed inset-0 z-[46] flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.55)' }} data-gate-sheet={n} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="w-full max-w-3xl mx-auto flex flex-col" style={{ background: C.SHEET, color: C.FG, borderRadius: '18px 18px 0 0', borderTop: `4px solid ${line}`, padding: '14px 16px 18px', gap: 6, maxHeight: '92vh', overflowY: 'auto' }}>
-        <div className="flex items-center" style={{ gap: 8 }}>
+        {/* 5.63: 이름 줄과 알림은 판을 내려도 맨 위에 붙어 있다 — 아래쪽 단추를 눌러도 결과·실패가 보인다 */}
+        <div style={{ position: 'sticky', top: -14, zIndex: 1, background: C.SHEET, margin: '-14px 0 0', padding: '14px 0 2px', flex: 'none' }} data-gate-sheet-head="1">
+        <div className="flex items-center" style={{ gap: 8, marginBottom: notice ? 6 : 0 }}>
           <div className="flex-1 min-w-0">
             <div style={{ fontSize: 20, fontWeight: 900 }}>{n}</div>
             <div style={{ fontSize: 13, color: C.DIM }} data-gate-sheet-state={p.owner ? 'owner' : blocked ? 'blocked' : 'open'}>{p.inList ? displayRole(n) : '명단에 없음'} · {p.owner ? '소유자' : blocked ? '막힘' : '열림'}</div>
           </div>
           <button type="button" onClick={onClose} data-gate-sheet-close="1" style={BTN_LINE}>닫기</button>
+        </div>
+        <GateNotice notice={notice} onClose={() => onNotice(null)} />
         </div>
         {p.owner ? (
           <div style={{ fontSize: 14, color: C.DIM, padding: '8px 0' }} data-gate-owner-fixed="1">소유자는 늘 열려 있습니다. 막을 수 없습니다.</div>
@@ -116,8 +121,8 @@ function PersonSheet({ p, blocked, act, onClose, onBlock }) {   // 5.44 onBlock 
             <PermRow label="임원진" on={isExe} fixed={p.owner} note={p.owner ? '' : '조회·출력만 · 관리 화면 없음'} busy={act.execBusy === n} onFlip={() => act.handleToggleExec(n, !isExe)} />
             <PermRow label="테스터" on={isTst} fixed={p.owner || (!isTst && isChief(n))} note={!p.owner && !isTst && isChief(n) ? '수석 권한이 이미 있음' : ''} busy={act.testerBusy === n} onFlip={() => act.handleToggleTester(n)} />
             <div className="flex" style={{ gap: 8, paddingTop: 8, borderTop: `1px solid ${C.SEP}` }}>
-              <button type="button" onClick={() => act.handleDeleteStaff(n)} data-gate-retire="1"
-                style={{ flex: 1, minHeight: 44, borderRadius: 10, border: '1px solid #5a2a2d', background: 'transparent', color: '#ff9a9a', fontSize: 14 }}>퇴사 처리</button>
+              {!p.owner && <button type="button" onClick={() => act.handleDeleteStaff(n)} data-gate-retire="1"
+                style={{ flex: 1, minHeight: 44, borderRadius: 10, border: '1px solid #5a2a2d', background: 'transparent', color: '#ff9a9a', fontSize: 14 }}>퇴사 처리</button>}
               <button type="button" disabled={!online || p.owner} onClick={() => act.handleKickInspector(n)} data-gate-kick="1"
                 style={{ flex: 1, minHeight: 44, borderRadius: 10, border: `1px solid ${C.LINE}`, background: 'transparent', color: '#c3ccd6', fontSize: 14, opacity: !online || p.owner ? 0.4 : 1 }}>접속 기록 지우기</button>
             </div>
@@ -230,9 +235,7 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
   const [gateRef, gateH] = useFillHeight(tab === 'gate');
   const [gateNotice, setGateNotice] = useState(null);
   const notify = useCallback((m) => setGateNotice({ kind: okText(m) ? 'ok' : 'err', text: String(m) }), []);
-  const act = useStaffActions({ current: inspector, extraStaff, inspectors, words: 'gate', notify });
-  const [showStaff, setShowStaff] = useState(false);   // 5.55: 인원 관리 창
-  const closeStaff = () => { setShowStaff(false); act.reloadGuard(); };
+  const act = useStaffActions({ current: inspector, extraStaff, deletedStaff, inspectors, notify });
   const [reqTree, setReqTree] = useState({});
   const [reqErr, setReqErr] = useState('');
   useEffect(() => {
@@ -298,9 +301,8 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
   }, [tab, gateSide, loadAcc, loadActLog]);
 
   const [busyReq, setBusyReq] = useState('');
-  const [sel, setSel] = useState('');           // 판을 띄운 이름
+  const [sel, setSel] = useState('');           // 판을 띄운 이름 — 5.63: 탭을 옮기면 비운다(퇴사 처리한 사람을 «기타 › 퇴사자»에서 복구할 때 그 판이 저절로 다시 뜨지 않게)
   const [showOff, setShowOff] = useState(false);   // «급할 때» 막힌 사람 목록
-  const [showRet, setShowRet] = useState(false);   // 5.43: 퇴사자 판
   const [selDev, setSelDev] = useState('');        // 5.43: 콘앱 기기 판
   const [showHist, setShowHist] = useState(false);   // 5.44: «처리한 요청» 판
   const [blockAsk, setBlockAsk] = useState(null);     // 5.44: 다시 막기 판 { kind, id, line }
@@ -319,6 +321,10 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
   const board = useMemo(() => coneDevBoard(coneAllow || {}, acc.rows || []), [coneAllow, acc.rows]);
   const coneN = coneAllow ? board.allowed.length : null;
   const selDevO = selDev ? board.allowed.find((o) => o.dev === selDev) || null : null;
+  //  5.63: 사람 판·기기 판이 떠 있으면 알림은 판 안에만, 아니면 목록에(저장으로 판이 사라지면 결과가 목록에 남는다). 판을 새로 열거나 닫으면 지난 알림을 지운다.
+  const listNotice = selP || selDevO ? null : gateNotice;
+  const pickPerson = (n) => { setGateNotice(null); setSel(n); };
+  const pickDev = (d) => { setGateNotice(null); setSelDev(d); };
   const [dayTick, setDayTick] = useState(0);   // 5.44: [새로 고침]마다 날 창을 다시 잡는다 — 화면을 연 채 자정을 넘기면 어제까지의 창에 머물던 것(5.43 검수 ⑥)
   const actDays = useMemo(() => ownerDayKeys(OWNER_ACT_DAYS).slice().reverse(), [dayTick]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  02b-6 — 탭에 들어올 때와 날이 바뀐 것을 알았을 때도 날 창을 다시 잡는다(오늘 포함 그대로). 날이 바뀌면 이미 읽어 둔 접속·활동 기록도 새 창으로 다시 읽는다.
@@ -409,7 +415,7 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
           <DbReqPanel />   {/* 5.56 DB 출입증 사용 요청(익명 uid) — 접힌 한 줄 · 창구로 목록·승인 */}
           <div data-gate-body="1" data-gate-side={gateSide} className="flex flex-col" style={{ flex: '1 1 auto', minHeight: 0, gap: 8, background: C.BG, color: C.FG, borderRadius: 12, padding: '6px 10px 8px' }}>
             <Seg name="gate" items={[['tally', `검수앱 사람${reqT.length ? ` · 요청 ${reqT.length}` : ''}`], ['cone', `콘앱 기기${reqC.length ? ` · 요청 ${reqC.length}` : ''}`]]} value={gateSide} onChange={(k) => { setGateSide(k); setGateNotice(null); }} />
-            <GateNotice notice={gateNotice} onClose={() => setGateNotice(null)} />
+            <GateNotice notice={showOff || showConeOff ? null : listNotice} onClose={() => setGateNotice(null)} />
             <div className="flex items-baseline" style={{ gap: 8, padding: '0 2px', flex: 'none' }}>
               <div style={{ fontSize: 15, fontWeight: 900, color: C.Y }} data-gate-reqn={sideReqs.length} data-gate-reqall={reqs.length}>사용 요청 {sideReqs.length}건</div>
               <div style={{ fontSize: 12, color: C.DIM }}>{isT ? '약속한 사람만 · [승인] [거부]' : '콘앱 기기는 고유 코드로 뜹니다'}</div>
@@ -445,15 +451,13 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
               <>
                 <div className="flex items-baseline" style={{ gap: 8, padding: '4px 2px 0', flex: 'none' }}>
                   <div style={{ fontSize: 15, fontWeight: 900, color: C.G }} data-gate-openn={people.open.length}>사용자 {people.open.length}명</div>
-                  <div style={{ fontSize: 12, color: C.DIM }}>퇴사자는 빠졌습니다 · 이름을 누르면 막기 · 권한</div>
+                  <div style={{ fontSize: 12, color: C.DIM }}>이름을 누르면 막기 · 권한</div>
                 </div>
                 <RowFit tag="tally" count={people.open.length + ':' + gateH + ':' + sideReqs.length}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-gate-open="1">
-                    {people.open.map((p) => <NameChip key={p.name} p={p} blocked={false} onPick={setSel} />)}
+                    {people.open.map((p) => <NameChip key={p.name} p={p} blocked={false} onPick={pickPerson} />)}
                   </div>
                 </RowFit>
-                <button type="button" onClick={() => setShowRet(true)} data-gate-retired={retired.length}
-                  style={{ minHeight: 48, borderRadius: 10, border: `1px solid ${C.LINE}`, background: C.BOX, color: C.SUB, fontSize: 15, textAlign: 'left', padding: '0 14px', flex: 'none' }}>퇴사자 {retired.length}명 <span style={{ color: C.DIM, fontSize: 13 }}>— 눌러서 보기 · 복구</span></button>
                 <button type="button" onClick={() => setShowOff(true)} data-gate-urgent="1" className="w-full"
                   style={{ minHeight: 44, borderRadius: 10, border: `1px dashed ${C.LINE}`, background: 'transparent', color: C.DIM, fontSize: 14, flex: 'none' }}>급할 때 — 요청 없이 직접 열기 (막힌 사람 {people.blocked.length}명)</button>
               </>
@@ -466,7 +470,7 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
                 {acc.err && <div style={{ fontSize: 13, color: '#ff9a9a', flex: 'none' }} data-gate-accerr="1">접속 기록을 읽지 못해 쓴 날이 비어 있습니다 — {acc.err}</div>}
                 <RowFit tag="cone" count={board.allowed.length + ':' + gateH + ':' + sideReqs.length}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-gate-cone="1">
-                    {board.allowed.map((o) => <ConeChip key={o.dev} o={o} onPick={setSelDev} />)}
+                    {board.allowed.map((o) => <ConeChip key={o.dev} o={o} onPick={pickDev} />)}
                   </div>
                 </RowFit>
                 <button type="button" onClick={() => { setShowConeOff(true); setGateNotice(null); }} data-gate-coneurgent={coneAllow === null ? '' : board.blocked.length} className="w-full"
@@ -476,6 +480,8 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
           </div>
         </div>
       )}
+
+      {tab === 'staff' && <OwnerStaff people={people} act={act} over={over} notice={listNotice} onNotice={setGateNotice} onPick={pickPerson} />}
 
       {tab === 'act' && (
         <div data-owner-pane="act">
@@ -497,33 +503,29 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
             <div className="flex items-center" style={{ gap: 8 }}>
               <div className="flex-1 min-w-0">
                 <div style={{ fontSize: 18, fontWeight: 900, color: C.R }} data-gate-offn={people.blocked.length}>막힌 사람 {people.blocked.length}명</div>
-                <div style={{ fontSize: 12, color: C.DIM }}>급할 때만 씁니다 · 퇴사자는 빠졌습니다 · 이름을 누르면 [열기]가 나옵니다</div>
+                <div style={{ fontSize: 12, color: C.DIM }}>급할 때만 씁니다 · 이름을 누르면 [열기]가 나옵니다</div>
               </div>
               <button type="button" onClick={() => { setShowOff(false); setSel(''); }} data-gate-offclose="1" style={BTN_LINE}>닫기</button>
             </div>
-            <GateNotice notice={gateNotice} onClose={() => setGateNotice(null)} />
+            <GateNotice notice={listNotice} onClose={() => setGateNotice(null)} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-              {people.blocked.map((p) => <NameChip key={p.name} p={p} blocked onPick={setSel} />)}
+              {people.blocked.map((p) => <NameChip key={p.name} p={p} blocked onPick={pickPerson} />)}
             </div>
             {people.blocked.length === 0 && <div style={{ fontSize: 14, color: C.DIM }}>막힌 사람이 없습니다.</div>}
           </div>
         </div>
       </BackLayer>)}
       {showConeOff && <ConeDevList board={board} rowsErr={acc.err} notice={gateNotice} onNotice={setGateNotice} onClose={() => setShowConeOff(false)} save={cone.save} busy={cone.busy} ready={coneAllow !== null} allowErr={coneErr} onReload={loadCone} />}
-      {showRet && <RetiredSheet list={retired} act={act} notice={gateNotice} onNotice={setGateNotice} onClose={() => setShowRet(false)} />}
-      {selP && <PersonSheet p={selP} blocked={selBlocked} act={act} onClose={() => setSel('')} onBlock={(n) => askBlock('tally', n)} />}
-      {selDevO && <ConeDevSheet o={selDevO} blocked={false} busy={cone.busy} onSave={(dev) => askBlock('cone', dev)} onClose={() => setSelDev('')} />}
+      {selP && <PersonSheet p={selP} blocked={selBlocked} act={act} notice={blockAsk ? null : gateNotice} onNotice={setGateNotice} onClose={() => pickPerson('')} onBlock={(n) => askBlock('tally', n)} />}
+      {selDevO && <ConeDevSheet o={selDevO} blocked={false} busy={cone.busy} notice={blockAsk ? null : gateNotice} onNotice={setGateNotice} onSave={(dev) => askBlock('cone', dev)} onClose={() => pickDev('')} />}
       {showHist && <UseReqHistorySheet hist={hist} side={gateSide} err={reqLog.err} loading={reqLog.busy} onReload={loadLog} onClose={() => setShowHist(false)} />}
       {blockAsk && <BlockAskSheet kind={blockAsk.kind} id={blockAsk.id} line={blockAsk.line} busy={blockBusy} notice={gateNotice} onNotice={setGateNotice} onPick={doCut} onClose={() => setBlockAsk(null)} />}
-      {showStaff && (<BackLayer onClose={closeStaff}><React.Suspense fallback={null}>
-        <StaffManagerModal current={inspector} inspectors={inspectors} extraStaff={extraStaff} deletedStaff={deletedStaff} onClose={closeStaff} />
-      </React.Suspense></BackLayer>)}
 
-      {/* 아래 탭 줄 — 출입 · 인원 관리(창) · 활동 · 비용 · 기타 */}
+      {/* 아래 탭 줄 — 출입 · 인원 관리 · 활동 · 비용 · 기타 */}
       <div className="fixed inset-x-0 bottom-0 z-30 bg-ink-900 border-t border-line" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} data-owner-tabs="1">
         <div className="max-w-3xl mx-auto" style={{ display: 'grid', gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
           {TABS.map(([k, t]) => (
-            <button key={k} type="button" onClick={() => { if (k === 'staff') { setShowStaff(true); return; } setTab(k); setGateNotice(null); }} data-owner-tabbtn={k} aria-pressed={k === 'staff' ? undefined : tab === k} aria-haspopup={k === 'staff' ? 'dialog' : undefined}
+            <button key={k} type="button" onClick={() => { setTab(k); setSel(''); setGateNotice(null); }} data-owner-tabbtn={k} aria-pressed={tab === k}
               className={tab === k ? 'text-dim-100' : 'text-dim-400'}
               style={{ minHeight: 56, border: 0, borderTop: `3px solid ${tab === k ? 'currentColor' : 'transparent'}`, background: 'transparent', padding: 0, whiteSpace: 'nowrap', fontSize: 15, fontWeight: tab === k ? 900 : 400 }}>{t}</button>
           ))}

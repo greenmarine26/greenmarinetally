@@ -68,7 +68,7 @@ export function useReqHead(kind, name) {
   return { head: `${String(name || '').trim()} 님은 지금 검수앱을 쓸 수 없습니다`, sub: '관리자가 열어 주어야 쓸 수 있습니다' };
 }
 
-/** 요청서에 적는 이름 꼴 — 인원 추가(StaffManagerModal)와 같은 한글·영문·숫자 2~10자. RTDB 키로 못 쓰는 글자를 여기서 막는다 */
+/** 요청서에 적는 이름 꼴 — 인원 추가(useStaffActions.handleAddStaff)와 같은 한글·영문·숫자 2~10자. RTDB 키로 못 쓰는 글자를 여기서 막는다 */
 export function isUseReqName(s) {
   return /^[가-힣a-zA-Z0-9]{2,10}$/.test(String(s || ''));
 }
@@ -254,7 +254,7 @@ export function gatePeople(names, staffOff, opt) {
   if (owner) off.delete(owner);
   const list = [...new Set((Array.isArray(names) ? names : []).map((n) => String(n || '').trim()).filter(Boolean))].filter((n) => !hidden.has(n));
   const open = list.filter((n) => !off.has(n) && (n === owner || !deleted[n])).map((n) => ({ name: n, owner: n === owner, inList: true }));
-  //  5.43 — 퇴사자는 막힌 목록에서도 뺀다(명단 밖 이름 포함 · 5.42 검수 결함 ⑤). 퇴사자는 «퇴사자 N명» 판(retiredPeople)에만 나온다.
+  //  5.43 — 퇴사자는 막힌 목록에서도 뺀다(명단 밖 이름 포함 · 5.42 검수 결함 ⑤). 퇴사자는 관리앱 «기타 › 퇴사자»(retiredPeople)에만 나온다.
   const blocked = list.filter((n) => off.has(n) && !deleted[n]).map((n) => ({ name: n, owner: false, inList: true }));
   const known = new Set(list);
   for (const n of [...off].sort((a, b) => a.localeCompare(b, 'ko'))) if (!known.has(n) && !hidden.has(n) && !deleted[n]) blocked.push({ name: n, owner: false, inList: false });

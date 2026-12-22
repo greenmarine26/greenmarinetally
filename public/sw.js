@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.62';
-const NOTE = '[관리] 5.62 작업 시작을 보고하면 베이모드가 바로 열립니다. 남은 베이가 여럿이면 베이만 한 번 고르고, 한쪽 단만 남았으면 단은 묻지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.63';
+const NOTE = '[관리] 5.63 인원 관리가 다른 탭처럼 화면으로 열리고, 이름을 누르면 막기와 권한이 나옵니다. 퇴사한 사람은 기타 탭에서만 봅니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

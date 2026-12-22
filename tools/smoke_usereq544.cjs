@@ -546,7 +546,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(!$('[data-conedev-locked]') && !!$('[data-conedev-blocked]'), '① [다시 읽기]로 읽히면 목록이 돌아온다');
   click($('[data-conedev-close]')); await until(() => !$('[data-conedev-list]'));
   click($('[data-owner-segbtn="tally"]')); await wait(60);
-  click($('[data-gate-retired]')); await until(() => $('[data-owner-sheet="retired"]'));
+  click($('[data-owner-tabbtn="etc"]')); await until(() => $('[data-etc-tile="ret"]')); click($('[data-etc-tile="ret"]')); await until(() => $('[data-owner-sheet="retired"]'));   // 5.63: 퇴사자는 «기타» 타일에서만
   const inList = A.staff.allStaffNames().includes('고현석');
   ok(!inList && !getAt('staffList/고현석'), '③ 고현석은 명단(코드·서버) 밖 퇴사자다');
   click($('[data-retired-restore="고현석"]')); await until(() => getAt('staffList/고현석') && getAt('deletedStaff/고현석') === null);

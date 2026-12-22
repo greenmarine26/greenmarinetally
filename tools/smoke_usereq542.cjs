@@ -204,7 +204,7 @@ const OWNER = '김성일';
   click($('[data-gate-toggle]', sheet())); await until(() => cutSheet());
   click($('[data-cutask-pick="plain"]', cutSheet())); await until(() => getAt('staffOff/최관식') && !openNames().includes('최관식'));
   const so = getAt('staffOff/최관식');
-  ok(so && so.name === '최관식' && so.by === OWNER && !openNames().includes('최관식') && $('[data-gate-toggle]', sheet()).textContent === '열기', '[막기] — staffOff/최관식 {name, by, at}(인원 관리 창의 접근 끄기와 같은 저장) · 사용자 칸에서 빠진다', so);
+  ok(so && so.name === '최관식' && so.by === OWNER && !openNames().includes('최관식') && $('[data-gate-toggle]', sheet()).textContent === '열기', '[막기] — staffOff/최관식 {name, by, at}(«인원 관리»에서 막는 것과 같은 저장) · 사용자 칸에서 빠진다', so);
   ok(getAt('use_req/tally/최관식') === null && U.canWriteUseReq(getAt('use_req/tally/최관식')), '승인했던 사람을 다시 막으면 요청 칸이 비어 있어 다시 요청서를 쓸 수 있다');
   A.mountLock('최관식'); await until(() => $('[data-usereq-form]'));
   ok(!!$('[data-usereq-form]') && !$('[data-usereq-sent]') && !$('[data-usereq-no]'), '다시 막힌 최관식의 화면은 새 요청서다');
@@ -222,9 +222,9 @@ const OWNER = '김성일';
   A.staff.setServerRoles(getAt('staffList'));
   A.mountOwner({ inspector: OWNER, inspectors: {}, extraStaff: getAt('staffList'), deletedStaff: {} });
   await until(() => sw('테스터').getAttribute('aria-checked') === 'true' && sw('관리자').getAttribute('aria-checked') === 'true');
-  ok(getAt('dev_access/길태윤').grantedBy === OWNER && getAt('matrix_editors').join() === '김성일,길태윤' && getAt('staffList/길태윤').role === '테스터' && getAt('admin_guard/admins/길태윤').grantedBy === OWNER, '스위치 넷 — dev_access · matrix_editors · staffList role · admin_guard 에 인원 관리 창과 같은 값으로 저장된다');
+  ok(getAt('dev_access/길태윤').grantedBy === OWNER && getAt('matrix_editors').join() === '김성일,길태윤' && getAt('staffList/길태윤').role === '테스터' && getAt('admin_guard/admins/길태윤').grantedBy === OWNER, '스위치 넷 — dev_access · matrix_editors · staffList role · admin_guard 에 정해진 꼴로 저장된다');
   ok(['관리자', '개발용', '매트릭스', '테스터'].every((k) => sw(k).getAttribute('aria-checked') === 'true'), '저장 뒤 스위치 넷이 켜진 모양으로 바뀐다');
-  ok(confirms.length === 4 && confirms.every((c) => /길태윤/.test(c)), '권한마다 확인을 한 번씩 묻는다(인원 관리 창과 같은 확인)', confirms.length);
+  ok(confirms.length === 4 && confirms.every((c) => /길태윤/.test(c)), '권한마다 확인을 한 번씩 묻는다', confirms.length);
   click(sw('개발용')); await until(() => getAt('dev_access/길태윤') === null);
   click(sw('매트릭스')); await until(() => (getAt('matrix_editors') || []).join() === '김성일');
   click(sw('관리자')); await until(() => getAt('admin_guard/admins/길태윤') === null);
@@ -240,7 +240,7 @@ const OWNER = '김성일';
   click($('[data-gate-sheet-close]')); await until(() => !sheet());
   //  마지막 매트릭스 권한자·수석의 테스터 — 금지 규칙
   click($('[data-gate-chip="전우수"]')); await until(() => $('[data-gate-sheet="전우수"]'));
-  ok(sw('테스터').disabled && /수석 권한이 이미 있음/.test($('[data-gate-perm="테스터"]', sheet()).textContent), '수석검수(전우수)는 테스터 스위치가 잠겨 있다(인원 관리 창에서 단추를 숨기던 규칙)');
+  ok(sw('테스터').disabled && /수석 권한이 이미 있음/.test($('[data-gate-perm="테스터"]', sheet()).textContent), '수석검수(전우수)는 테스터 스위치가 잠겨 있다(옛 인원 관리 창에서 단추를 숨기던 규칙)');
   click($('[data-gate-sheet-close]')); await until(() => !sheet());
 
   // ── 급할 때 — 요청 없이 직접 열기 · 대기 중이던 요청도 빠진다
@@ -431,7 +431,7 @@ const OWNER = '김성일';
 
   // ───────────────────────── ⑥ 연결 구조 · 판 번호
   console.log('[11] 연결 구조 · 판 번호');
-  const app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), op = rd('src/pages/OwnerPage.jsx'), lk = rd('src/components/AccessLockScreen.jsx'), fb = noCmt(rd('src/firebase.js')), ur = rd('src/useReq.js'), sa = rd('src/useStaffActions.js'), md = rd('src/components/StaffManagerModal.jsx'), bs = rd('build.sh');
+  const app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), op = rd('src/pages/OwnerPage.jsx'), lk = rd('src/components/AccessLockScreen.jsx'), fb = noCmt(rd('src/firebase.js')), ur = rd('src/useReq.js'), sa = rd('src/useStaffActions.js'), md = rd('src/components/OwnerStaff.jsx') + rd('src/components/OwnerEtc.jsx'), bs = rd('build.sh');
   ok(/^\/\/ 사용 요청/.test(ur) && !/from '(react|\.\/firebase\.js|\.\/utils\.js)'/.test(ur), '판정 한 벌 파일(useReq.js) — 첫 줄 역할 주석 · React·firebase·utils 를 부르지 않는 순수 함수');
   ok(/if \(!isOwnerName\(inspector\)\) \{ setUseReqTree\(\{\}\); setUseReqErr\(''\); return undefined; \}\s*try \{ return fbSubscribeUseReqs\(inspector, \(t\) =>/.test(app) && /pendingUseReqCount\(useReqTree, \{ staffOff: staffOffMap, skip: \[inspector, \.\.\.HIDDEN_STAFF\], deleted: deletedStaff, coneAllow: reqConeAllow \|\| undefined \}\)/.test(app) && /ownerReqCount=\{ownerReqCount\}/.test(app) && /ownerReqErr=/.test(app), 'App — 요청 목록은 소유자일 때만 구독하고, 헤더 숫자는 같은 판정(pendingUseReqCount · 5.43 퇴사자·열린 기기 뺌)으로 센다 · 구독 실패는 헤더에 알린다');
   ok(/return <AccessLockScreen name=\{lockedName\} \/>/.test(app) && app.indexOf('<AccessLockScreen name={lockedName} />') < app.indexOf("if (!inspector || route.name === 'login' || needChoice)"), 'App — 막힌 사람(로그인 시도·로그인해 있다 덮인 사람)은 같은 막힌 화면 하나로 간다');
@@ -442,8 +442,8 @@ const OWNER = '김성일';
   const apFn = fb.slice(fb.indexOf('export async function fbApproveUseReq'), fb.indexOf('export async function fbRejectUseReq'));
   ok((sendFn.match(/_withTimeout\(/g) || []).length >= 4 && !/await (get|set|remove)\(/.test(sendFn) && !/await (get|set|remove)\(/.test(apFn) && !/await (get|set|remove)\(/.test(fb.slice(fb.indexOf('export async function fbRejectUseReq'))), '요청 저장·승인·거부의 읽기·쓰기는 전부 시간 제한(_withTimeout)을 건다');
   ok(/fbSetStaffOff\(by, id, false(, \{ viaReq: true \})?\)/.test(apFn) && /fbSetConeAllow\(by, id, true, 'req'\)/.test(apFn), '승인 = 지금의 접근 열기·기기 열기 저장을 그대로 부른다(저장 한 벌)');
-  ok(/import useStaffActions(?:, \{[^}]*\})? from '\.\.\/useStaffActions\.js'/.test(md) && /import useStaffActions from '\.\.\/useStaffActions\.js'/.test(op) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(md)) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(op)) && /fbSetStaffOff\(current, name, turnOff\)/.test(sa), '막기·권한 저장은 useStaffActions 한 벌 — 인원 관리 창과 «출입»이 같은 처리기를 쓴다(두 벌 없음)');
-  ok(/words: 'gate'/.test(op) && /SAY\[words\] \|\| SAY\.modal/.test(sa), '«출입»은 글만 다른 벌(gate)을 쓰고 인원 관리 창은 종전 글 그대로');
+  ok((op.match(/useStaffActions\(\{/g) || []).length === 1 && !/useStaffActions\(/.test(noCmt(md)) && /<OwnerStaff people=\{people\} act=\{act\}/.test(op) && /import useStaffActions from '\.\.\/useStaffActions\.js'/.test(op) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(md)) && !/fbSetStaffOff|fbSetDevAccess|fbSetMatrixEditors|fbSetStaffRole/.test(noCmt(op)) && /fbSetStaffOff\(current, name, turnOff\)/.test(sa), '막기·권한 저장은 useStaffActions 한 벌 — 관리앱이 한 번 불러 «출입»·«인원 관리»·«기타»가 같은 처리기를 쓴다(두 벌 없음)');
+  ok(!/words|SAY\b/.test(noCmt(op) + noCmt(sa)) && /^const T = \{$/m.test(sa) && !BAN.test(noCmt(sa).slice(noCmt(sa).indexOf('const T = {'), noCmt(sa).indexOf('\n};', noCmt(sa).indexOf('const T = {')))), '5.63 확인창 글은 한 벌 — 옛 창의 글(차단·부여·회수)이 남지 않았다');
   ok(Object.values(T).filter((s) => s.length >= 8).every((s) => !noCmt(lk).includes(s) && !noCmt(op).includes(s)), '막힌 화면·관리 화면 소스에 요청서 글을 다시 적지 않았다(useReq.js 한 곳)');
   ok(/esbuild src\/useReq\.js --bundle --outfile=public\/cone-usereq\.js[\s\S]{0,200}--global-name=TallyUseReq/.test(bs) && /node tools\/smoke_usereq542\.cjs/.test(bs), 'build.sh — 콘앱용 한 벌 번들을 만들고 이 연막검사를 돌린다');
   ok(/'use_req'/.test(rd('src/sandbox/memfb.js')) && ['fbSendUseReq', 'fbSubscribeMyUseReq', 'fbSubscribeUseReqs', 'fbApproveUseReq', 'fbRejectUseReq'].every((x) => new RegExp(`export const ${x} =`).test(rd('tools/fb_stub_search.js'))), '시험장 빈 자리에 use_req · firebase 스텁에 새 이름 다섯');

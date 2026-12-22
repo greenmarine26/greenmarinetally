@@ -116,7 +116,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('[3] 화면별 지연 조각 · sw 미리받기');
   ok(/lazyScreen\('수석 상황판', \(\) => import\('\.\/pages\/ChiefDashboard\.jsx'\)\)/.test(app) && !/^import ChiefDashboard /m.test(app), '수석 상황판은 처음 열 때 받는다(정적 import 0)');
   for (const p of ['OwnerPage', 'FoodPage', 'AuxPage', 'HealthPage', 'DataCenterPage', 'GlobalSearchPage']) ok(new RegExp(`import\\('\\./(?:pages|components)/${p}\\.jsx'\\)`).test(app) && !new RegExp(`^import ${p} `, 'm').test(app), `${p} 지연 받기`);
-  ok(/import\('\.\.\/components\/StaffManagerModal\.jsx'\)/.test(rd('src/pages/OwnerPage.jsx')) && !/^import StaffManagerModal /m.test(rd('src/pages/OwnerPage.jsx')) && !/StaffManagerModal/.test(app), 'StaffManagerModal 지연 받기(5.55 관리앱에서 연다)');
+  ok(/^import OwnerStaff from '\.\.\/components\/OwnerStaff\.jsx';/m.test(rd('src/pages/OwnerPage.jsx')) && !/OwnerStaff|StaffManagerModal/.test(app), '인원 관리(OwnerStaff)는 관리앱 조각 안에만 있다 — 첫 화면 본체가 부르지 않는다(5.63 · 종전 StaffManagerModal 지연 받기)');
   ok(/import\('\.\.\/components\/PrintHubModal\.jsx'\)/.test(rd('src/pages/VoyagePage.jsx')) && !/^import PrintHubModal /m.test(rd('src/pages/VoyagePage.jsx')), '출력 센터(PrintHubModal) 지연 받기');
   ok(/<React\.Suspense fallback=\{<LazyLoading \/>\}>/.test(app), '받는 동안 «불러오는 중» 자리');
   const ls = rd('src/lazyScreen.jsx');
@@ -126,7 +126,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const mainF = refs.find((f) => /^assets\/index-[\w-]+\.js$/.test(f));
   const DA = path.join(ROOT, 'dist', 'assets');
   const dist = fs.existsSync(DA) ? fs.readdirSync(DA) : [];
-  for (const c of ['ChiefDashboard', 'OwnerPage', 'FoodPage', 'AuxPage', 'HealthPage', 'DataCenterPage', 'GlobalSearchPage', 'StaffManagerModal', 'PrintHubModal']) {
+  for (const c of ['ChiefDashboard', 'OwnerPage', 'FoodPage', 'AuxPage', 'HealthPage', 'DataCenterPage', 'GlobalSearchPage', 'PrintHubModal']) {
     const f = dist.find((x) => new RegExp(`^${c}-[\\w-]+\\.js$`).test(x));
     ok(!!f && !refs.includes('assets/' + f), `${c} 가 따로 떨어진 조각이고 첫 화면이 미리 부르지 않는다`, f || '없음');
   }

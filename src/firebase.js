@@ -5122,7 +5122,7 @@ export async function fbRemoveAdminDevice(devId) {
 
 /**
  * M6.10: 전체 데이터 백업 — Firebase 전체 루트를 JSON으로 export
- *   사용: 관리자만 (StaffManagerModal에서 트리거)
+ *   사용: 관리자만 (관리앱 «기타 › 백업»에서 부른다)
  *   결과: voyages, inspectors, shipBayDict, shipPolicies 등 전체 데이터
  */
 export async function fbBackupAll() {

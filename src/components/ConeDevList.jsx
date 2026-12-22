@@ -50,10 +50,11 @@ export function ConeChip({ o, blocked, onPick }) {
 }
 
 //  기기 판 — 고유 코드 전체 · 30일 쓴 날 · 마지막 날 · 주로 연 배 · 큰 [막기](열린 기기) 또는 [열기](막힌 기기)
-export function ConeDevSheet({ o, blocked, busy, onSave, onClose }) {
+export function ConeDevSheet({ o, blocked, busy, notice = null, onNotice, onSave, onClose }) {
   const line = blocked ? C.R : C.G;
   return (
     <Sheet line={line} title={o.full} sub={`콘앱 기기 · ${blocked ? '막힘' : '열림'}`} onClose={onClose} tag={`cone:${o.dev}`}>
+      <GateNotice notice={notice} onClose={() => onNotice(null)} />{/* 5.63: 저장 결과·실패는 판 안에(뒤쪽 목록 알림은 부르는 쪽이 숨긴다) */}
       <div style={{ fontSize: 15, color: C.FG }} data-cone-sheet-days={o.days}>최근 30일 쓴 날 <b>{o.days}일</b>{o.last ? <> · 마지막 날 <b>{fmtDayMD(o.last)}</b></> : ' · 기록 없음'}</div>
       <div style={{ fontSize: 14, color: C.SUB }} data-cone-sheet-ships="1">주로 연 배 {o.ships && o.ships.length ? o.ships.map((x) => `${x.vsl}(${x.days}일)`).join(' · ') : '— 기록 없음'}</div>
       {!blocked && o.how ? <div style={{ fontSize: 12, color: C.DIM }}>연 길 — {coneAllowHowLabel(o.how)}{o.by ? ` · ${o.by}` : ''}</div> : null}
@@ -74,7 +75,8 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
   const [sel, setSel] = useState('');
   const devInNorm = normConeDevInput(devIn);
   const list = (board && board.blocked) || [];
-  const selO = sel ? list.find((x) => x.dev === sel) || null : null;
+  const selO = ready && sel ? list.find((x) => x.dev === sel) || null : null;
+  const pick = (dev) => { onNotice(null); setSel(dev); };
   return (
     <div className="fixed inset-0 z-[45] overflow-y-auto" style={{ background: C.BG, color: C.FG }} data-conedev-list="1">
       <div className="max-w-3xl mx-auto flex flex-col" style={{ padding: '16px 12px', gap: 10 }}>
@@ -85,7 +87,7 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
           </div>
           <button type="button" onClick={onClose} data-conedev-close="1" style={BTN_LINE}>닫기</button>
         </div>
-        <GateNotice notice={notice} onClose={() => onNotice(null)} />
+        <GateNotice notice={selO ? null : notice} onClose={() => onNotice(null)} />
         {!ready && (
           <div data-conedev-locked="1" style={{ borderRadius: 10, border: `1px solid ${C.R}`, background: C.RB, color: '#ff9a9a', padding: '10px 12px', fontSize: 14 }}>
             허가 목록을 아직 읽지 못해 어느 기기가 막혔는지 가릴 수 없습니다. 목록과 [열기]를 잠가 두었습니다.{allowErr ? ` — ${allowErr}` : ''}
@@ -105,12 +107,12 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
         </div>
         {ready && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-conedev-blocked="1">
-            {list.map((o) => <ConeChip key={o.dev} o={o} blocked onPick={setSel} />)}
+            {list.map((o) => <ConeChip key={o.dev} o={o} blocked onPick={pick} />)}
           </div>
         )}
         {ready && list.length === 0 && <div style={{ fontSize: 14, color: C.DIM }}>막힌 채 콘앱을 연 기기가 없습니다.</div>}
       </div>
-      {ready && selO && <ConeDevSheet o={selO} blocked busy={busy} onSave={async (dev) => { if (await save(dev, true, 'code')) setSel(''); }} onClose={() => setSel('')} />}
+      {selO && <ConeDevSheet o={selO} blocked busy={busy} notice={notice} onNotice={onNotice} onSave={async (dev) => { if (await save(dev, true, 'code')) setSel(''); }} onClose={() => pick('')} />}
     </div>
   );
 }

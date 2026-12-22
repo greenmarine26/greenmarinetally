@@ -89,7 +89,7 @@ globalThis.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(
 
   // ③ 배선 — 소스 문자열 확인(동작 증명 아님)
   const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-  const app = rd('src/App.jsx'), lg = rd('src/pages/LoginPage.jsx'), md = rd('src/components/StaffManagerModal.jsx'), fb = rd('src/firebase.js');
+  const app = rd('src/App.jsx'), lg = rd('src/pages/LoginPage.jsx'), md = rd('src/pages/OwnerPage.jsx'), st = rd('src/components/OwnerStaff.jsx'), fb = rd('src/firebase.js');
   const hs = app.indexOf('const handleSelectInspector = useCallback');
   ok(hs > 0 && /isStaffOff\(name\) && !isOwnerName\(name\)\) \{ (?:logDeniedAttempt\(name\); )?setDeniedName\(name\)/.test(app.slice(hs, hs + 700)), '로그인 확정의 단일 입구(handleSelectInspector)가 오프면 로그인 대신 자물쇠로 보낸다');
   ok((app.match(/staffOffMap\[inspector\]\) return;/g) || []).length >= 2, '덮인 동안 하트비트(작업중 기록)·열람 기록 효과가 쓰지 않는다');
@@ -98,7 +98,8 @@ globalThis.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(
   const hp = lg.indexOf('const handlePick = (name) =>');
   const seg = lg.slice(hp, hp + 900);
   ok(hp > 0 && seg.indexOf('isStaffOff(name)') > 0 && seg.indexOf('isStaffOff(name)') < seg.indexOf('commitSelect(name)'), '로그인 화면이 비밀번호 창·선택 확정보다 앞에서 오프를 걸러 App 으로 넘긴다');
-  ok(/!isOwnerName\(s\.name\) && s\.name !== current[\s\S]{0,400}handleToggleOff/.test(md), '인원관리 단추는 소유자·본인 행에 없다');
+  //  5.63: 인원 관리 창이 없어지고 «출입»·«인원 관리»가 사람 판(PersonSheet) 한 벌을 쓴다 — 관리앱은 소유자만 들어오므로 소유자 = 본인이다
+  ok(/\{p\.owner \? \([\s\S]{0,260}data-gate-owner-fixed[\s\S]{0,120}\) : \([\s\S]{0,200}handleToggleOff\(n\)/.test(md) && !/handleToggleOff|fbSetStaffOff/.test(st) && /onPick=\{pickPerson\}/.test(md.slice(md.indexOf('<OwnerStaff '), md.indexOf('<OwnerStaff ') + 200)), '사람 판의 [막기]는 소유자(본인)에게 없다 · 인원 관리 줄은 단추를 따로 두지 않고 같은 판을 연다');
   ok(/staffOff\//.test(fb) || /STAFF_OFF_NODE/.test(fb), '저장 노드 staffOff');
   ok(!/staffOff|StaffOff/.test(rd('public/cone.html')), '콘앱은 이 노드를 보지 않는다(공개 유지)');
   console.log(fail ? `\n✗ 접근 온오프 연막검사 ${fail}건 실패` : '\n✓ 접근 온오프 연막검사 통과');

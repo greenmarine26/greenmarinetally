@@ -142,22 +142,23 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   const openNames = () => $$('[data-gate-open] [data-gate-chip]').map((b) => b.textContent);
   ok($('[data-owner-seg="gate"]') && $$('[data-owner-segbtn]').map((b) => b.textContent.split(' · ')[0]).join() === '검수앱 사람,콘앱 기기' && $$('[data-owner-seg="gate"] button').every((b) => /minHeight|min-height/.test(b.getAttribute('style')) && /44px/.test(b.getAttribute('style'))), '맨 위 [검수앱 사람 | 콘앱 기기] 전환(44px)');
   ok(openNames().length === 7 && ansUsers.every((x) => openNames().includes(x)) && /사용자 7명/.test(gateText()) && $(`[data-gate-chip="${OWNER}"]`).getAttribute('data-gate-state') === 'owner', '사용자 7명 칩(소유자 금색) — 막힘·퇴사·숨김 계정 없음', openNames());
-  ok($('[data-gate-retired]').getAttribute('data-gate-retired') === '11' && /퇴사자 11명/.test(gateText()), '«퇴사자 11명» 줄');
+  ok(!$('[data-gate-retired]') && !/퇴사/.test(gateText()) && ansRetired.every((x) => !gateText().includes(x)), '5.63 «출입»에 퇴사자 줄·이름이 없다(«기타 › 퇴사자»에서만)');
   ok($('[data-gate-urgent]').textContent === '급할 때 — 요청 없이 직접 열기 (막힌 사람 20명)', '«급할 때 — 요청 없이 직접 열기 (막힌 사람 20명)» — 퇴사자를 뺐다', $('[data-gate-urgent]').textContent);
   ok($('[data-gate-reqn]').getAttribute('data-gate-reqn') === '2' && $('[data-gate-reqn]').getAttribute('data-gate-reqall') === '4' && $$('[data-gate-req]').map((x) => x.getAttribute('data-gate-req')).join() === 'tally/이종현,tally/송제욱', '검수앱 쪽에 검수앱 요청만 2건(두 쪽 합 4 — 이미 열린 기기·퇴사자 요청은 없다)');
   ok($('[data-gate-req="tally/송제욱"] [data-gate-req-dev]') && $('[data-gate-req="tally/송제욱"] [data-gate-req-dev]').textContent.includes('기기 ABCD') && !$('[data-gate-req="tally/이종현"] [data-gate-req-dev]'), '송제욱 요청 줄에 «기기 ABCD»(결함 ⑥)');
   ok(!/시도|\d+회/.test(gateText()) && !BAN.test(gateText()), '«출입»에 시도 횟수 글자가 없고 차단·허용·온·오프·부여·회수·해제가 없다', (gateText().match(BAN) || [''])[0]);
   ok(reads().filter((x) => /^access_log|^activity_log/.test(x)).length === 0 && reads().filter((x) => x === 'sub:use_req').length === 1 && reads().filter((x) => x === 'cone_allow').length === 1, '첫 화면(검수앱 사람)은 요청 목록 구독 하나·허가 목록 한 번뿐(읽는 양을 늘리지 않는다)', reads());
-  //  퇴사자 판
-  click($('[data-gate-retired]')); await until(() => $('[data-owner-sheet="retired"]'));
+  //  퇴사자 판 — 5.63: «기타» 타일에서 연다
+  await tabTo('etc'); click($('[data-etc-tile="ret"]')); await until(() => $('[data-owner-sheet="retired"]'));
   const retRows = () => $$('[data-retired]').map((x) => x.getAttribute('data-retired'));
   ok(retRows().join() === ansRetired.join() && /안용준\s*26-11-17/.test($('[data-retired="안용준"]').textContent) && /고현석\s*26-10-22/.test($('[data-retired="고현석"]').textContent) && $$('[data-retired-restore]').length === 11, '퇴사자 판 — 11명 퇴사한 날 순(안용준 26-11-17 · 고현석 26-10-22 포함) · 이름마다 [복구]', retRows());
   confirms.length = 0;
   click($('[data-retired-restore="안용준"]')); await until(() => getAt('deletedStaff/안용준') === null && /복구했습니다/.test(notice()));
-  ok(getAt('deletedStaff/안용준') === null && confirms.length === 1 && /안용준/.test(confirms[0]) && /복구했습니다/.test(notice()), '[복구] — 한 번 묻고 deletedStaff/안용준 을 지운다(인원 관리 창과 같은 저장) · 결과를 알린다');
+  ok(getAt('deletedStaff/안용준') === null && confirms.length === 1 && /안용준/.test(confirms[0]) && /복구했습니다/.test(notice()), '[복구] — 한 번 묻고 deletedStaff/안용준 을 지운다 · 결과를 알린다');
   ok(!BAN.test($('[data-owner-sheet="retired"]').textContent), '퇴사자 판 글에 금지 낱말이 없다');
   DB.setAt('deletedStaff/안용준', FIX.deletedStaff.안용준);   // 되돌림(아래 단계는 고정본 그대로 본다)
   click($('[data-owner-sheet="retired"] [data-owner-sheet-close]')); await until(() => !$('[data-owner-sheet="retired"]'));
+  await tabTo('gate');
   //  급할 때 — 막힌 사람
   click($('[data-gate-urgent]')); await until(() => $('[data-gate-offlist]'));
   const offChips = () => $$('[data-gate-offlist] [data-gate-chip]').map((b) => b.textContent);
@@ -295,7 +296,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   await tabTo('etc');
   const tiles = $$('[data-etc-tile]');
   ok(tiles.map((t) => t.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key' && /repeat\(2,/.test(tiles[0].parentElement.getAttribute('style')) && /퇴사자11명 · 복구/.test($('[data-etc-tile="ret"]').textContent), '타일 일곱(2열) — 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자(11명 · 복구) · 백업 · AI 검색 키(5.55)');
-  ok(!$('[data-danger-zone]') && !/위험 구역|모든 작업 보고 삭제|인원 관리/.test($('[data-owner-menu]').textContent), '위험 구역·모든 작업 보고 삭제·인원 관리 창 입구가 없다');
+  ok(!$('[data-danger-zone]') && !/위험 구역|모든 작업 보고 삭제|인원 관리/.test($('[data-owner-menu]').textContent), '위험 구역·모든 작업 보고 삭제·인원 관리 입구가 없다');
   //  교대 시각
   click($('[data-etc-tile="shift"]')); await until(() => $('[data-etc-shift] [data-shiftsnap]'));
   ok(/아직 읽은 기록이 없습니다/.test($('[data-etc-shift]').textContent) && !/외부 현황 사이트/.test($('[data-etc-shift]').textContent) && $('[data-shiftsnap-more]'), '교대 시각 판 — 긴 설명은 [설명 보기] 뒤(한 줄 대조·[승인]은 4.11 연막이 실자료로 잰다)');
@@ -306,7 +307,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   ok(/저장되는 값 과장\(수석검수\)/.test($('[data-owner-sheet="add"]').textContent), '이름·직급·직책 — 저장되는 값 미리보기');
   confirms.length = 0;
   click($('[data-etc-add-go]')); await until(() => getAt('staffList/홍길동'));
-  ok(getAt('staffList/홍길동').role === '과장(수석검수)' && confirms.length === 1 && /홍길동/.test(confirms[0]) && /명단에 넣었습니다/.test(notice()), '[추가] — staffList/홍길동 {role 과장(수석검수)}(인원 관리 창과 같은 저장)');
+  ok(getAt('staffList/홍길동').role === '과장(수석검수)' && confirms.length === 1 && /홍길동/.test(confirms[0]) && /명단에 넣었습니다/.test(notice()), '[추가] — staffList/홍길동 {role 과장(수석검수)}');
   click($('[data-etc-add-go]')); await wait(120);
   ok(/이미 명단에 있습니다|이름은/.test(notice()) || $('[data-etc-add-name]').value === '', '추가 뒤 칸이 비고, 같은 이름은 다시 넣지 않는다');
   DB.setAt('staffList/홍길동', null);
@@ -328,7 +329,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   click($('[data-owner-sheet="dev"] [data-owner-sheet-close]')); await until(() => !$('[data-owner-sheet="dev"]'));
   //  퇴사자 타일
   click($('[data-etc-tile="ret"]')); await until(() => $('[data-owner-sheet="retired"]'));
-  ok($$('[data-retired]').length === 11, '퇴사자 타일 — «출입»과 같은 퇴사자 판');
+  ok($$('[data-retired]').length === 11, '퇴사자 타일 — 퇴사자 11명');
   click($('[data-owner-sheet="retired"] [data-owner-sheet-close]')); await until(() => !$('[data-owner-sheet="retired"]'));
   //  백업
   click($('[data-etc-tile="bak"]')); await until(() => $('[data-owner-sheet="backup"]'));
@@ -353,11 +354,11 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
 
   // ───────────────────────── ⑦ 연결 구조 · 판 번호
   console.log('[8] 연결 구조 · 판 번호');
-  const op = rd('src/pages/OwnerPage.jsx'), app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), ob = rd('src/ownerBoard.js'), ur = rd('src/useReq.js'), fb = noCmt(rd('src/firebase.js')), sa = rd('src/useStaffActions.js'), md = rd('src/components/StaffManagerModal.jsx'), et = rd('src/components/OwnerEtc.jsx'), ac = rd('src/components/OwnerActivity.jsx'), bs = rd('build.sh');
+  const op = rd('src/pages/OwnerPage.jsx'), app = rd('src/App.jsx'), hd = rd('src/components/Header.jsx'), ob = rd('src/ownerBoard.js'), ur = rd('src/useReq.js'), fb = noCmt(rd('src/firebase.js')), sa = rd('src/useStaffActions.js'), md = rd('src/components/OwnerStaff.jsx'), et = rd('src/components/OwnerEtc.jsx'), ac = rd('src/components/OwnerActivity.jsx'), bs = rd('build.sh');
   ok(/^\/\/ 관리앱 집계 한 벌/.test(ob) && !/from '(react|\.\/firebase\.js)'/.test(ob) && /^\/\/ /.test(et) && /^\/\/ /.test(ac) && /^\/\/ /.test(rd('src/components/ownerUi.jsx')), '새 파일 첫 줄 한국어 역할 주석 · 집계 파일은 React·firebase 를 부르지 않는다');
   ok(!/fbClearAllReportsAllVoyages|data-danger-zone|askClearAllDanger|onOpenStaffManager/.test(noCmt(op) + noCmt(et)) && /export async function fbClearAllReportsAllVoyages/.test(fb), '관리앱에 위험 구역이 없다(firebase 함수는 남김)');
-  ok(!/onOpenStaffManager|showStaffManager|StaffManagerModal/.test(noCmt(app)) && !/onOpenStaffManager|GeminiKeyModal/.test(noCmt(hd)) && /lazyScreen\('인원 관리', \(\) => import\('\.\.\/components\/StaffManagerModal\.jsx'\)\)/.test(op) && /<StaffManagerModal current=\{inspector\}/.test(op), '5.55 [인원 관리]는 헤더 ⋮ 메뉴에서 빠지고 관리앱 아래 탭 줄에서 쓰던 창을 연다');
-  ok(/handleAddStaff\(newName, newRank, newDuty\)/.test(md) && !/fbAddStaff|fbBackupAll|hashPassword|buildRecoveryRecord/.test(noCmt(md)) && /fbAddStaff\(raw, role\)/.test(sa) && /fbBackupAll\(\)/.test(sa), '인원 추가·비밀번호·복구 코드·신뢰 기기·백업 처리기는 useStaffActions 한 벌 — 인원 관리 창과 «기타» 타일이 같이 쓴다');
+  ok(!/onOpenStaffManager|showStaffManager|StaffManagerModal/.test(noCmt(app)) && !/onOpenStaffManager|GeminiKeyModal/.test(noCmt(hd)) && /\{tab === 'staff' && <OwnerStaff people=\{people\}/.test(op) && !/StaffManagerModal/.test(noCmt(op)), '5.55 [인원 관리]는 헤더 ⋮ 메뉴에서 빠지고 관리앱 아래 탭 줄에 있다 · 5.63 창이 아니라 탭 화면(OwnerStaff)');
+  ok(/import \{ AddSheet \} from '\.\/OwnerEtc\.jsx'/.test(md) && /act\.handleAddStaff\(name, rank, duty\)/.test(et) && !/fbAddStaff|fbBackupAll|hashPassword|buildRecoveryRecord/.test(noCmt(md) + noCmt(et)) && /fbAddStaff\(raw, role\)/.test(sa) && /fbBackupAll\(\)/.test(sa), '인원 추가·비밀번호·복구 코드·신뢰 기기·백업 처리기는 useStaffActions 한 벌 — «인원 관리»의 [+ 인원 추가]와 «기타» 타일이 같은 판(AddSheet)을 쓴다');
   ok(/pendingUseReqs\(reqTree, \{ staffOff: act\.staffOff, skip: \[inspector, \.\.\.HIDDEN_STAFF\], roleOf: displayRole, deleted: deletedStaff, coneAllow: coneAllow \|\| undefined \}\)/.test(op) && /pendingUseReqCount\(useReqTree, \{ staffOff: staffOffMap, skip: \[inspector, \.\.\.HIDDEN_STAFF\], deleted: deletedStaff, coneAllow: reqConeAllow \|\| undefined \}\)/.test(app), '«출입»과 헤더 숫자가 같은 판정·같은 제외(퇴사자·열린 기기)로 센다');
   ok(!/onValue|onChild/.test(noCmt(op) + noCmt(ac)) && (op.match(/fbGetAccessLog\(/g) || []).length === 1 && (op.match(/fbGetActivityDays\(/g) || []).length === 1, '활동·접속 기록은 구독하지 않고 한 번씩만 읽는다');
   ok(!/denied|summarizeAccess|시도/.test(noCmt(ac)) && !/t === 'denied'|\.denied\b|deniedTotal/.test(noCmt(op)), '화면 어디에도 막힌 뒤 시도 횟수를 내지 않는다(기록 logDeniedAttempt 는 그대로)') ;

@@ -1,17 +1,19 @@
-// 인원 권한·접근·퇴사 저장 처리기 한 벌 — 인원 관리 창(StaffManagerModal)과 관리앱 «출입»·«기타» 화면(OwnerPage)이 같이 쓴다. 저장·확인 순서·금지 규칙은 한 벌이고, 확인창 글만 화면에 따라 두 벌(words)이다
-//   5.42 — 인원 관리 창 안에 있던 처리기(개발용·매트릭스·테스터·접근·관리자 권한·퇴사·복구·접속 기록 제거)를 뜻을 바꾸지 않고 여기로 옮겼다.
-//   words 'modal' = 인원 관리 창의 종전 글 그대로 · 'gate' = «출입» 화면 글(열림/막힘·[열기]/[막기] 로만 말한다 — 검수사 2026-12-06 17:07 «차단.허용.막기.열기 한눈에 들어 오지 않습니다»).
+// 인원 권한·접근·퇴사 저장 처리기 한 벌 — 관리앱 «출입»·«인원 관리»·«기타» 화면(OwnerPage)이 같이 쓴다. 저장·확인 순서·금지 규칙과 확인창 글이 여기 한 곳에 있다
+//   5.42 — 옛 인원 관리 창 안에 있던 처리기(개발용·매트릭스·테스터·접근·관리자 권한·퇴사·복구·접속 기록 제거)를 뜻을 바꾸지 않고 여기로 옮겼다.
+//   글은 열림/막힘·[열기]/[막기] 로만 말한다(검수사 2026-12-06 17:07 «차단.허용.막기.열기 한눈에 들어 오지 않습니다»).
 //   notify 를 주면 alert 대신 그 함수로 알린다(화면 안 알림 줄).
-//   5.43 — 관리앱 «기타» 타일(인원 추가·비밀번호·복구 코드·신뢰 기기·백업)이 인원 관리 창과 같은 처리기를 쓰도록 창 안에 있던 처리기 다섯도 뜻을 바꾸지 않고 여기로 옮겼다
+//   5.43 — 인원 추가·비밀번호·복구 코드·신뢰 기기·백업 처리기 다섯도 뜻을 바꾸지 않고 여기로 옮겼다
 //          (handleAddStaff·handleChangePw·handleMakeRecovery·handleRemoveDevice·downloadBackup). 검수사 2026-12-07 «인원 관리 창은 관리앱에서 걷어 내고 기능을 타일로 나눈다».
+//   5.63 — 인원 관리 창(StaffManagerModal)을 없애면서 그 창만 쓰던 글 한 벌(words 'modal')과 reloadGuard 를 걷었다. 저장·확인 순서는 그대로다.
 import React, { useState } from 'react';
-import { getStaffRole, isTester, splitRole, STAFF_NAMES } from './staffList.js';
+import { getStaffRole, isTester, splitRole, STAFF_NAMES, HIDDEN_STAFF } from './staffList.js';
+import { retiredPeople } from './useReq.js';
 import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeExecView, fbSetExecView, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
-import { getAdminNames, isAdminName, ADMIN_NAME, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
+import { isAdminName, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
 import { kstIsoOf } from './meToday.js';   // 4.88: 파일 이름 시각은 KST 한 벌
 import { guardLastWhy } from './guardApi.js';   // 5.56(02f-4): 창구가 거절한 까닭(«관리앱 주인만») 을 화면에
 
-//  TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15) — 인원 관리 창과 «기타 › 인원 추가»가 같은 목록·같은 저장 꼴을 쓴다
+//  TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15) — «인원 관리»의 [+ 인원 추가]와 «기타 › 인원 추가»가 같은 목록·같은 저장 꼴을 쓴다
 //   *"직급 직책 칸을 보여주시고 직책에 검수를 기본으로 넣어 주면 전 이름만 넣고 저장 누르면 되게끔"*
 export const STAFF_RANKS = ['대리', '과장', '차장', '부장', '실장', '이사', '상무이사', '대표이사', '회장'];
 export const STAFF_DUTIES = ['검수', '수석검수', '부수석', '실장', '테스터'];   // 1.79: 테스터 = 수석과 동일 권한 + 비번 잠금, 소유자 고유만 제외
@@ -32,69 +34,38 @@ export function shownStaffRole(rank, duty) {
 }
 
 const SAVE_FAIL = '저장 실패 — 네트워크를 확인하세요.';
-const SAY = {
-  modal: {
-    devOn: (name) => `개발용 접근 부여: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
-    devOff: (name) => `개발용 접근 회수: ${name}`,
-    devNotAdmin: '관리자만 개발용 접근을 주고 뺄 수 있습니다.',
-    execOn: (name) => `임원진 자격 부여: ${name}\n\n수석과 같은 범위를 볼 수 있고 출력할 수 있습니다.\n· 작업(완료·보고·호기)은 할 수 없습니다 — 늘 «조회만»으로 들어옵니다.\n· 인원 관리·관리앱·베이매트릭스 같은 관리 화면은 보이지 않습니다.\n· 직급과 비밀번호는 바뀌지 않습니다.`,
-    execOff: (name) => `임원진 자격 회수: ${name}`,
-    execNotAdmin: '관리자만 임원진 자격을 주고 뺄 수 있습니다.',
-    mxOn: (name) => `매트릭스 편집 권한 부여: ${name}\n\n베이 매트릭스(베이사전)를 만들고 고칠 수 있게 됩니다.\n· 매트릭스는 배 구조의 정본입니다 — 잘못 고치면 전 화면이 틀어집니다.`,
-    mxOff: (name) => `매트릭스 편집 권한 회수: ${name}`,
-    mxLast: '마지막 권한자는 회수할 수 없습니다(잠금 방지).',
-    mxNotAuth: '관리자 또는 기존 권한자만 매트릭스 권한을 주고 뺄 수 있습니다.',
-    testerOn: (name, cur, next) => `테스터 부여: ${name}\n\n직책이 «${cur || '검수'}» → «${next}» 로 바뀝니다.\n· 수석 대시보드·마감텔리까지 전 기능을 쓸 수 있습니다(소유자 고유만 제외).\n· 첫 로그인 때 본인 비밀번호(4자 이상)를 정하는 창이 뜹니다.`,
-    testerOff: (name, next) => `테스터 회수: ${name} — 직책이 «${next}» 로 돌아갑니다.`,
-    offConfirm: (name) => `접근 차단(오프): ${name}\n\n· 이 사람 화면은 자물쇠 그림만 보이고 아무것도 쓸 수 없습니다.\n· 지금 로그인해 있어도 바로 자물쇠로 덮입니다.\n· 직책·관리자 권한·기록은 그대로입니다. 온으로 돌리면 메뉴가 바로 정상으로 보입니다.`,
-    offNotAdmin: '관리자만 접근을 켜고 끌 수 있습니다.',
-    offOwner: `${OWNER_NAME} 님은 앱 소유자라 접근을 막을 수 없습니다.`,
-    offSelf: '본인은 끌 수 없습니다(잠금 방지).',
-    grantConfirm: (name) => `"${name}" 님에게 관리자 권한을 주시겠습니까?\n\n· 인원 관리 · 항차 삭제 · 기기 관리를 할 수 있게 됩니다.\n· 비밀번호는 본인이 첫 선택 때 직접 정합니다(내 비밀번호는 알려주지 않아도 됩니다).\n· 언제든 회수할 수 있고, 퇴사 처리하면 권한도 함께 사라집니다.`,
-    grantDone: (name) => `✅ "${name}" 관리자 권한 부여 완료.\n그 분이 검수원 선택에서 자기 이름을 고르면 비밀번호를 정하게 됩니다.`,
-    revokeOwner: `${OWNER_NAME} 님은 앱 소유자입니다.\n관리자 권한을 회수할 수 없습니다.`,
-    revokeLast: '마지막 관리자는 회수할 수 없습니다.\n먼저 다른 사람에게 권한을 준 뒤 회수하세요.',
-    revokeConfirm: (name) => `"${name}" 님의 관리자 권한을 회수하시겠습니까?`,
-    revokeDone: (name) => `"${name}" 관리자 권한을 회수했습니다.`,
-    delAdmin: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n\n⚠ 관리자 권한도 함께 삭제됩니다.\n(접속 차단 + 명단 숨김. 복구해도 권한은 다시 부여해야 합니다)`,
-    delPlain: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n(접속 차단 + 명단 숨김. 복구 가능)`,
-    devRemove: (label) => `신뢰 기기 해제: ${label}\n이 기기에서는 앞으로 관리자 선택 시 비밀번호가 필요합니다.`,
-    devRemoveFail: '해제 실패 — 네트워크를 확인하세요.',
-    devRemoved: '',
-  },
-  gate: {
-    devOn: (name) => `개발용 권한을 줍니다: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
-    devOff: (name) => `개발용 권한을 거둡니다: ${name}`,
-    devNotAdmin: '관리자만 개발용 권한을 주고 거둘 수 있습니다.',
-    execOn: (name) => `임원진 자격을 줍니다: ${name}\n\n수석과 같은 범위를 볼 수 있고 출력할 수 있습니다.\n· 작업(완료·보고·호기)은 할 수 없습니다 — 늘 «조회만»으로 들어옵니다.\n· 인원 관리·관리앱·베이매트릭스 같은 관리 화면은 보이지 않습니다.\n· 직급과 비밀번호는 바뀌지 않습니다.`,
-    execOff: (name) => `임원진 자격을 거둡니다: ${name}`,
-    execNotAdmin: '관리자만 임원진 자격을 주고 거둘 수 있습니다.',
-    mxOn: (name) => `매트릭스 편집 권한을 줍니다: ${name}\n\n베이 매트릭스(베이사전)를 만들고 고칠 수 있게 됩니다.\n· 매트릭스는 배 구조의 정본입니다 — 잘못 고치면 전 화면이 틀어집니다.`,
-    mxOff: (name) => `매트릭스 편집 권한을 거둡니다: ${name}`,
-    mxLast: '마지막 권한자의 권한은 거둘 수 없습니다(잠금 방지).',
-    mxNotAuth: '관리자 또는 기존 권한자만 매트릭스 권한을 주고 거둘 수 있습니다.',
-    testerOn: (name, cur, next) => `테스터 권한을 줍니다: ${name}\n\n직책이 «${cur || '검수'}» → «${next}» 로 바뀝니다.\n· 수석 대시보드·마감텔리까지 전 기능을 쓸 수 있습니다(소유자 고유만 제외).\n· 첫 로그인 때 본인 비밀번호(4자 이상)를 정하는 창이 뜹니다.`,
-    testerOff: (name, next) => `테스터 권한을 거둡니다: ${name} — 직책이 «${next}» 로 돌아갑니다.`,
-    offConfirm: (name) => `${name} 님을 막습니다.\n\n· 이 사람 화면은 자물쇠와 사용 요청서만 보이고 아무것도 쓸 수 없습니다.\n· 지금 로그인해 있어도 바로 자물쇠로 덮입니다.\n· 직책·관리자 권한·기록은 그대로입니다. 다시 열면 메뉴가 바로 정상으로 보입니다.`,
-    offNotAdmin: '관리자만 사람을 막고 열 수 있습니다.',
-    offOwner: `${OWNER_NAME} 님은 앱 소유자라 막을 수 없습니다.`,
-    offSelf: '본인은 막을 수 없습니다(잠금 방지).',
-    grantConfirm: (name) => `"${name}" 님에게 관리자 권한을 주시겠습니까?\n\n· 인원 관리 · 항차 삭제 · 기기 관리를 할 수 있게 됩니다.\n· 비밀번호는 본인이 첫 선택 때 직접 정합니다(내 비밀번호는 알려주지 않아도 됩니다).\n· 언제든 거둘 수 있고, 퇴사 처리하면 권한도 함께 사라집니다.`,
-    grantDone: (name) => `✅ "${name}" 님에게 관리자 권한을 주었습니다.\n그 분이 검수원 선택에서 자기 이름을 고르면 비밀번호를 정하게 됩니다.`,
-    revokeOwner: `${OWNER_NAME} 님은 앱 소유자입니다.\n관리자 권한을 거둘 수 없습니다.`,
-    revokeLast: '마지막 관리자의 권한은 거둘 수 없습니다.\n먼저 다른 사람에게 권한을 준 뒤 거두세요.',
-    revokeConfirm: (name) => `"${name}" 님의 관리자 권한을 거두시겠습니까?`,
-    revokeDone: (name) => `"${name}" 님의 관리자 권한을 거두었습니다.`,
-    delAdmin: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n\n⚠ 관리자 권한도 함께 삭제됩니다.\n(로그인 못 함 + 명단 숨김. 복구해도 권한은 다시 주어야 합니다)`,
-    delPlain: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n(로그인 못 함 + 명단 숨김. 복구 가능)`,
-    devRemove: (label) => `신뢰 기기에서 뺍니다: ${label}\n이 기기에서는 앞으로 관리자로 들어올 때 비밀번호를 묻습니다.`,
-    devRemoveFail: '빼지 못했습니다 — 네트워크를 확인하세요.',
-    devRemoved: '✅ 신뢰 기기에서 뺐습니다.',
-  },
+const DONE = (name, what, on) => `✅ ${name} 님${on ? '에게' : '의'} ${what}을 ${on ? '주었습니다' : '거두었습니다'}.`;
+const T = {
+  devOn: (name) => `개발용 권한을 줍니다: ${name}\n\n수석 대시보드 화면을 볼 수 있게 됩니다.\n· 직급은 바뀌지 않습니다.\n· 비밀번호 잠금은 걸리지 않습니다.\n· 마감 텔리 생성·복원·최종 저장은 여전히 수석만 가능합니다.`,
+  devOff: (name) => `개발용 권한을 거둡니다: ${name}`,
+  devNotAdmin: '관리자만 개발용 권한을 주고 거둘 수 있습니다.',
+  execOn: (name) => `임원진 자격을 줍니다: ${name}\n\n수석과 같은 범위를 볼 수 있고 출력할 수 있습니다.\n· 작업(완료·보고·호기)은 할 수 없습니다 — 늘 «조회만»으로 들어옵니다.\n· 인원 관리·관리앱·베이매트릭스 같은 관리 화면은 보이지 않습니다.\n· 직급과 비밀번호는 바뀌지 않습니다.`,
+  execOff: (name) => `임원진 자격을 거둡니다: ${name}`,
+  execNotAdmin: '관리자만 임원진 자격을 주고 거둘 수 있습니다.',
+  mxOn: (name) => `매트릭스 편집 권한을 줍니다: ${name}\n\n베이 매트릭스(베이사전)를 만들고 고칠 수 있게 됩니다.\n· 매트릭스는 배 구조의 정본입니다 — 잘못 고치면 전 화면이 틀어집니다.`,
+  mxOff: (name) => `매트릭스 편집 권한을 거둡니다: ${name}`,
+  mxLast: '마지막 권한자의 권한은 거둘 수 없습니다(잠금 방지).',
+  mxNotAuth: '관리자 또는 기존 권한자만 매트릭스 권한을 주고 거둘 수 있습니다.',
+  testerOn: (name, cur, next) => `테스터 권한을 줍니다: ${name}\n\n직책이 «${cur || '검수'}» → «${next}» 로 바뀝니다.\n· 수석 대시보드·마감텔리까지 전 기능을 쓸 수 있습니다(소유자 고유만 제외).\n· 첫 로그인 때 본인 비밀번호(4자 이상)를 정하는 창이 뜹니다.`,
+  testerOff: (name, next) => `테스터 권한을 거둡니다: ${name} — 직책이 «${next}» 로 돌아갑니다.`,
+  offConfirm: (name) => `${name} 님을 막습니다.\n\n· 이 사람 화면은 자물쇠와 사용 요청서만 보이고 아무것도 쓸 수 없습니다.\n· 지금 로그인해 있어도 바로 자물쇠로 덮입니다.\n· 직책·관리자 권한·기록은 그대로입니다. 다시 열면 메뉴가 바로 정상으로 보입니다.`,
+  offNotAdmin: '관리자만 사람을 막고 열 수 있습니다.',
+  offOwner: `${OWNER_NAME} 님은 앱 소유자라 막을 수 없습니다.`,
+  offSelf: '본인은 막을 수 없습니다(잠금 방지).',
+  grantConfirm: (name) => `"${name}" 님에게 관리자 권한을 주시겠습니까?\n\n· 인원 관리 · 항차 삭제 · 기기 관리를 할 수 있게 됩니다.\n· 비밀번호는 본인이 첫 선택 때 직접 정합니다(내 비밀번호는 알려주지 않아도 됩니다).\n· 언제든 거둘 수 있고, 퇴사 처리하면 권한도 함께 사라집니다.`,
+  grantDone: (name) => `✅ "${name}" 님에게 관리자 권한을 주었습니다.\n그 분이 검수원 선택에서 자기 이름을 고르면 비밀번호를 정하게 됩니다.`,
+  revokeOwner: `${OWNER_NAME} 님은 앱 소유자입니다.\n관리자 권한을 거둘 수 없습니다.`,
+  revokeLast: '마지막 관리자의 권한은 거둘 수 없습니다.\n먼저 다른 사람에게 권한을 준 뒤 거두세요.',
+  revokeConfirm: (name) => `"${name}" 님의 관리자 권한을 거두시겠습니까?`,
+  revokeDone: (name) => `"${name}" 님의 관리자 권한을 거두었습니다.`,
+  delAdmin: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n\n⚠ 관리자 권한도 함께 삭제됩니다.\n(로그인 못 함 + 명단 숨김. 복구해도 권한은 다시 주어야 합니다)`,
+  delPlain: (name) => `"${name}" — 퇴사 처리하시겠습니까?\n(로그인 못 함 + 명단 숨김. 복구 가능)`,
+  devRemove: (label) => `신뢰 기기에서 뺍니다: ${label}\n이 기기에서는 앞으로 관리자로 들어올 때 비밀번호를 묻습니다.`,
+  devRemoveFail: '빼지 못했습니다 — 네트워크를 확인하세요.',
+  devRemoved: '✅ 신뢰 기기에서 뺐습니다.',
 };
 
-export default function useStaffActions({ current, extraStaff = {}, inspectors = {}, words = 'modal', notify = null }) {
-  const T = SAY[words] || SAY.modal;
+export default function useStaffActions({ current, extraStaff = {}, deletedStaff = {}, inspectors = {}, notify = null }) {
   const tell = (m) => { if (typeof notify === 'function') notify(m); else window.alert(m); };
   const inspectorMap = Object.fromEntries(Object.values(inspectors || {}).filter(i => i && i.name).map(i => [i.name, i]));
 
@@ -122,7 +93,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
       tell(r.reason === 'not_admin'
         ? T.devNotAdmin
         : SAVE_FAIL);
-    }
+    } else tell(DONE(name, '개발용 권한', on));
   };
 
   // ── TallyOne 5.54: 임원진 자격 (검수사 2026-12-14 «실장이상 임원진에게 조회 또는 출력만») ──
@@ -137,6 +108,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     const r = await fbSetExecView(current, name, on);
     setExecBusy('');
     if (!r.ok) tell(r.reason === 'not_admin' ? T.execNotAdmin : r.reason === 'is_admin' ? `${name} 님은 관리자입니다 — 관리자 권한을 먼저 거둔 뒤 임원진을 켜 주세요.` : r.reason === 'owner' ? '소유자는 임원진으로 바꿀 수 없습니다.' : SAVE_FAIL);
+    else tell(DONE(name, '임원진 자격', on));
   };
 
   // ── TallyOne 1.80: 매트릭스 편집 권한 (검수사 확정 2026-08-17) ──────────────
@@ -161,7 +133,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
         : r.reason === 'empty_not_allowed'
           ? T.mxLast
           : SAVE_FAIL);
-    }
+    } else tell(DONE(name, '매트릭스 편집 권한', on));
   };
 
   // ── TallyOne 1.81: 기존 인원 테스터 부여/회수 (검수사 확정 2026-08-17) ────────
@@ -181,7 +153,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     setTesterBusy(name);
     const ok = await fbSetStaffRole(name, next);
     setTesterBusy('');
-    if (!ok) tell(SAVE_FAIL);
+    tell(ok ? DONE(name, '테스터 권한', on) : SAVE_FAIL);
   };
 
   // ── TallyOne 3.76: 접근 온오프 (검수사 지시 2026-10-03) ──────────────────────────
@@ -204,7 +176,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     } else if (r.reqLeft) {
       //  5.43: 열기·막기는 저장했는데 그 사람의 사용 요청 칸을 못 비웠다 — «성공»으로만 넘기지 않는다(5.42 검수 결함 ②)
       tell(`${name} 님 ${turnOff ? '막기' : '열기'}는 저장했지만 사용 요청 줄을 지우지 못했습니다. 네트워크를 확인하고 «출입»의 그 줄에서 [승인] 또는 [거부]를 다시 눌러 주십시오.`);
-    }
+    } else tell(turnOff ? `✅ ${name} 님을 막았습니다.` : `✅ ${name} 님을 열었습니다. 지금부터 쓸 수 있습니다.`);
     return r;
   };
 
@@ -212,7 +184,6 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
   //   왜: 관리자 이름이 소스에 박혀 있어 담당자가 바뀌면 재배포해야만 넘길 수 있었다.
   //   원칙 — 비밀번호는 관리자마다 따로. 권한을 줘도 내 비밀번호를 알려줄 필요가 없고,
   //   받은 사람이 첫 선택 때 자기 것을 정한다. 마지막 1명은 회수 불가(잠김 방지).
-  const adminNames = getAdminNames(guardInfo);
   const handleGrantAdmin = async (name) => {
     if (isAdminName(guardInfo, name)) return;
     if (!window.confirm(T.grantConfirm(name))) return;
@@ -264,6 +235,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
       // M5.74: 코드 명단도 deletedStaff 마커로 제외 (퇴사자 처리)
       await fbMarkDeletedStaff(name);
       if (wasAdmin) { const g = await fbGetAdminGuard(); setGuardInfo(g); }
+      tell(`✅ "${name}" 님을 퇴사 처리했습니다. «기타 › 퇴사자»에서 보고 복구합니다.`);
     } catch (e) {
       tell('삭제 실패: ' + e.message);
     }
@@ -289,25 +261,28 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
         tell(`"${name}" 님의 퇴사 표시는 지웠지만 명단에 다시 넣지 못했습니다 — ${e.message}. 지금은 사용자·막힌 사람 어디에도 나오지 않습니다. «기타 › 인원 추가»로 넣어 주십시오.`);
         return false;
       }
-      if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 명단에 없던 이름이라 직책 «검수»로 명단에 다시 넣었습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);
+      tell(`✅ "${name}" 님을 복구했습니다. 명단에 없던 이름이라 직책 «검수»로 명단에 다시 넣었습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);
       return true;
     }
-    if (words === 'gate') tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
+    tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
     return true;
   };
 
-  // ── M5.62 · 1.74: 인원 추가(인원 관리 창 «신규 직원 추가»와 같은 검사·같은 확인·같은 저장) — 저장했으면 true ──
+  // ── M5.62 · 1.74: 인원 추가(«인원 관리»·«기타»가 같은 검사·같은 확인·같은 저장) — 저장했으면 true ──
   const handleAddStaff = async (rawName, rank, duty) => {
     const raw = String(rawName || '').trim();
     if (!raw) return false;
     if (!/^[가-힣a-zA-Z0-9]{2,10}$/.test(raw)) { tell('이름은 한글/영문 2~10자만 가능합니다.'); return false; }
+    //  5.63: 퇴사 표시가 있는 이름은 넣어도 명단에 나오지 않는다 — 저장하지 않고 복구할 자리를 알린다(판정은 퇴사자 판과 같은 retiredPeople · 열쇠와 name 칸 둘 다 본다)
+    const gone = retiredPeople(deletedStaff, [], { hidden: HIDDEN_STAFF, owner: OWNER_NAME }).find((x) => x.name === raw || x.key === raw);
+    if (gone) { tell(`${gone.name} 님은 퇴사자입니다. «기타 › 퇴사자»에서 [복구]하십시오.`); return false; }
     const extraList = Object.values(extraStaff || {}).filter(x => x && x.name);
     if (STAFF_NAMES.includes(raw) || extraList.some(x => x.name === raw)) { tell(`"${raw}" — 이미 명단에 있습니다.`); return false; }
     const role = composeStaffRole(rank, duty);
     if (!window.confirm(`"${raw}" (${role}) — 신규 직원 추가하시겠습니까?\n(Firebase 영구 저장 — 전 직원 접속 가능)`)) return false;
     try {
       await fbAddStaff(raw, role);
-      if (words === 'gate') tell(`✅ "${raw}" (${role}) 를 명단에 넣었습니다.`);
+      tell(`✅ "${raw}" (${role}) 를 명단에 넣었습니다.`);
       return true;
     } catch (e) {
       tell('추가 실패: ' + e.message);
@@ -319,7 +294,7 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
   const handleRemoveDevice = async (devId, label) => {
     if (!window.confirm(T.devRemove(label || devId))) return false;
     const ok = await fbUpdateAdminGuard({ [`admins/${current}/devices/${devId}`]: null });
-    if (ok) { const g = await fbGetAdminGuard(); setGuardInfo(g); if (T.devRemoved) tell(T.devRemoved); return true; }
+    if (ok) { const g = await fbGetAdminGuard(); setGuardInfo(g); tell(T.devRemoved); return true; }
     tell(T.devRemoveFail);
     return false;
   };
@@ -400,15 +375,14 @@ export default function useStaffActions({ current, extraStaff = {}, inspectors =
     if (!window.confirm(`"${name}" 접속 기록을 제거하시겠습니까?\n(명단에는 남음, 다시 접속 가능)`)) return;
     try {
       await fbDeleteInspector(name);
+      tell(`✅ "${name}" 님의 접속 기록을 지웠습니다.`);
     } catch (e) {
       tell('제거 실패: ' + e.message);
     }
   };
 
-  //  5.55 — 관리앱 위에 뜬 인원 관리 창(제 벌의 처리기를 쓴다)이 관리자 권한·기기를 바꾸고 닫히면, 밑의 화면이 들고 있던 보호 정보를 다시 읽는다.
-  const reloadGuard = () => fbGetAdminGuard().then((g) => setGuardInfo(g)).catch((e) => console.warn('[인원] 관리자 보호 정보 다시 읽기 실패', e));
   return {
-    guardInfo, setGuardInfo, reloadGuard, adminNames, inspectorMap,
+    guardInfo, inspectorMap,
     devAccess, devBusy, handleToggleDev,
     execView, execBusy, handleToggleExec,
     matrixEditors, mxBusy, handleToggleMatrix,

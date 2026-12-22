@@ -197,7 +197,7 @@ export function isTester(name) {
 //     isChief 에 이 명단을 더하면 **비밀번호 잠금 대상까지 딸려 늘어난다.**
 //     검수사 확답: *"개발자용으로 들어온 인원은 (비밀번호) 없어도 됨."*
 //   → 직급 판정(isChief)은 그대로 두고, **화면 접근 판정만** canOpenChief 로 따로 세운다.
-//   명단은 RTDB `dev_access` 노드. 관리자만 고칠 수 있다(인원 관리 ⚙ 화면).
+//   명단은 RTDB `dev_access` 노드. 관리자만 고칠 수 있다(관리앱 «출입»·«인원 관리»의 사람 판).
 let DEV_ACCESS = {};
 /** App 이 fbSubscribeDevAccess 로 받은 명단을 여기에 넣는다. setServerRoles 와 같은 방식. */
 export function setDevAccess(map) {

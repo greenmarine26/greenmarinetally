@@ -110,7 +110,7 @@ const hp = rd('pages/HomePage.jsx'); const vp = rd('pages/VoyagePage.jsx');
 ok(hp.includes('{polEdit && !isExecOnly(inspector) && (') && hp.includes('onEditPolicy={isExecOnly(inspector) ? null :'), '홈 선박 실 정책 수정은 임원진에게 닫힘');
 ok(vp.includes('{!isExecOnly(inspector) && <VoyFixWidget') && vp.includes('if (isExecOnly(inspector)) return;') && vp.includes('&& !isExecOnly(inspector)) || isAdminUser(inspector)'), '항차 번호 정정·실 정책 묻기·RZOR 선적 입력은 임원진에게 닫힘');
 ok(vp.includes("{!_sideCanc && tab === 'data' && !isExecOnly(inspector) && (") && rd('components/Ferry1700Alert.jsx').includes('&& !isExecOnly(activeChoiceName())') && rd('components/Header.jsx').includes('{!isExecOnly(inspector) && ('), '업로드 탭·카페리 보고 수정·데미지 예약은 임원진에게 닫힘');
-ok(rd('pages/OwnerPage.jsx').includes('<PermRow label="임원진"') && rd('components/StaffManagerModal.jsx').includes("'임원회수' : '임원부여'"), '자격부여란(관리앱 «출입» 판 · 인원 관리 창)에 «임원진»');
+ok(rd('pages/OwnerPage.jsx').includes('<PermRow label="임원진"') && rd('components/OwnerStaff.jsx').includes('<Tag>임원진</Tag>') && /<OwnerStaff [^\n]*onPick=\{pickPerson\}/.test(rd('pages/OwnerPage.jsx')), '자격부여란(관리앱 «출입»·«인원 관리»가 같이 여는 사람 판)에 «임원진» · 인원 관리 줄에 표시');
 console.log(fail ? `✗ 5.54 임원진 연막검사 실패 ${fail}건` : '✓ 5.54 임원진 연막검사 통과');
 process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('✗ 연막검사 오류', e); process.exit(1); });

@@ -1,9 +1,9 @@
 // 관리앱 «기타» 탭 — 자주 안 쓰는 것 타일 일곱(2열): 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자 · 백업 · AI 검색 키. 누르면 각자 작은 판이 열린다
 //   5.43 — 검수사 2026-12-07 00:10 «기타는 위험구역은 없애 주세요» · 00:14 «시험자료삭제는 이제 없어도 됩니다. 클로드의 시험장이 대신 합니다.» ·
 //          23:56 «고현석 안용준은 퇴사자 입니다. 그런데 퇴사자 명단에도 안보입니다.» — 위험 구역(모든 작업 보고 삭제)은 관리앱에서 없앴고,
-//          인원 관리 창은 관리앱에서 걷어 내고 그 기능을 타일로 나눴다(처리기는 useStaffActions 한 벌 — 인원 관리 창과 같은 저장·같은 확인).
-//   5.55 — 검수사 2026-12-14 «AI 검색키도 뺴야 합니다.» — 헤더 ⋮ 메뉴·보조기능에 있던 AI 검색 키 창을 이 탭 타일로 옮겼다(창은 쓰던 GeminiKeyModal 그대로). 인원 관리 창은 아래 탭 줄에 있다(OwnerPage).
-//   화면 말은 열기·막기 / 켜기·끄기 / 빼기. 퇴사자 판은 «출입 › 퇴사자 N명»과 같은 부품(RetiredSheet)이다.
+//          인원 관리 창은 관리앱에서 걷어 내고 그 기능을 타일로 나눴다(처리기는 useStaffActions 한 벌).
+//   5.55 — 검수사 2026-12-14 «AI 검색키도 뺴야 합니다.» — 헤더 ⋮ 메뉴·보조기능에 있던 AI 검색 키 창을 이 탭 타일로 옮겼다(창은 쓰던 GeminiKeyModal 그대로). 인원 관리는 아래 탭 줄에 있다(OwnerStaff).
+//   화면 말은 열기·막기 / 켜기·끄기 / 빼기. 퇴사자는 5.63 부터 이 탭의 타일(RetiredSheet)에서만 보고 복구한다. 인원 추가 판(AddSheet)은 «인원 관리»의 [+ 인원 추가]와 같은 부품이다.
 import React, { useEffect, useState } from 'react';
 import { getAdminDeviceId, adminEntry, MAX_TRUSTED_DEVICES, hasRecoveryCode, isOwnerName } from '../adminGuard.js';
 import { ymdKST } from '../meToday.js';
@@ -37,7 +37,7 @@ const bigBtn = (tone) => ({ minHeight: 52, borderRadius: 12, border: `1px solid 
 const field = { minHeight: 44, borderRadius: 10, border: `1px solid ${C.LINE}`, background: C.BG, color: C.FG, padding: '0 10px', fontSize: 15, minWidth: 0 };
 
 /** 퇴사자 판 — 퇴사한 날 늦은 순 전부(명단 밖 이름 포함) · 이름마다 [복구] */
-export function RetiredSheet({ list, act, notice, onNotice, onClose }) {
+function RetiredSheet({ list, act, notice, onNotice, onClose }) {
   return (
     <Sheet title={`퇴사자 ${list.length}명`} sub="퇴사한 날 순 · 명단에서 지워진 이름도 여기 나옵니다 · 사용자·막힌 사람 어디에도 안 나옵니다" onClose={onClose} tag="retired">
       <GateNotice notice={notice} onClose={() => onNotice(null)} />
@@ -55,7 +55,7 @@ export function RetiredSheet({ list, act, notice, onNotice, onClose }) {
   );
 }
 
-function AddSheet({ act, notice, onNotice, onClose }) {
+export function AddSheet({ act, notice, onNotice, onClose }) {
   const [name, setName] = useState('');
   const [rank, setRank] = useState('');
   const [duty, setDuty] = useState('검수');

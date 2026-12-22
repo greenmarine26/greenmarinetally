@@ -118,7 +118,7 @@ console.log('③ KST 날짜 — KST 00:00~08:59 에 UTC 로 자르면 어제가 
   const _D = global.Date; let html = '';
   try { html = U.generateVgmListHTML([{ cn: 'TEMU1234567', wt: 20000 }], { vsl: 'TMPZ', voy: '2038E' }); } finally { Date.now = _now; global.Date = _D; }
   ok('VGM 리스트(KST 03:00 출력) 날짜가 2026-11-12', /2026-11-12/.test(html) && !/2026-11-11/.test(html));
-  const DISPLAY = ['src/inspectionList.js', 'src/components/PrintableCargoPlanV2.jsx', 'src/workingReport.js', 'src/printHelper.js', 'src/components/PrintableBayDetail.jsx', 'src/pages/ChiefDashboard.jsx', 'src/tallyExcel.js', 'src/components/EmptySealReport.jsx', 'src/components/CSVExport.jsx', 'src/components/SearchPanel.jsx', 'src/components/StaffManagerModal.jsx', 'src/stowageAutoParser.js', 'bulk_tally.html'];
+  const DISPLAY = ['src/inspectionList.js', 'src/components/PrintableCargoPlanV2.jsx', 'src/workingReport.js', 'src/printHelper.js', 'src/components/PrintableBayDetail.jsx', 'src/pages/ChiefDashboard.jsx', 'src/tallyExcel.js', 'src/components/EmptySealReport.jsx', 'src/components/CSVExport.jsx', 'src/components/SearchPanel.jsx', 'src/components/OwnerStaff.jsx', 'src/components/OwnerEtc.jsx', 'src/stowageAutoParser.js', 'bulk_tally.html'];
   const left = DISPLAY.filter((f) => /new Date\(\)\.toISOString\(\)\.slice\(0, ?1[06]\)|new Date\(d\.addedAt\)\.toISOString\(\)|\(\/\* @__PURE__ \*\/ new Date\(\)\)\.toISOString\(\)/.test(src(f)));
   ok(`화면·인쇄·파일 이름 ${DISPLAY.length}곳에 UTC 날짜 자르기가 남아 있지 않다`, !left.length, left.join());
   //  저장 키로 쓰이는 두 곳은 바꾸지 않았다(옛 값과 키가 갈린다) — 보고 목록

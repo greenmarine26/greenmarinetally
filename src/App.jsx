@@ -86,7 +86,7 @@ export default function App() {
   const [deniedName, setDeniedName] = useState('');       // 3.76: 오프인 이름으로 로그인을 시도한 사람 — 로그인은 시키지 않고 자물쇠 화면만 보인다
   const [deletedStaff, setDeletedStaff] = useState({});  // M5.74: 퇴사자 마커  // M5.62: 김성일이 추가한 동적 명단
   // V9.11: 관리자 가드 — 종전에는 `inspector === '김성일'` 하드코딩이라 V9.09에서 권한을 넘겨받은
-  //   관리자에게 헤더 ⚙(인원 관리) 버튼이 아예 안 보였다(인수인계가 실질적으로 반쪽).
+  //   관리자에게 헤더 ⚙(인원 관리 — 지금은 관리앱 아래 탭) 버튼이 아예 안 보였다(인수인계가 실질적으로 반쪽).
   const [adminGuard, setAdminGuard] = useState(null);
   const [devAccessMap, setDevAccessMap] = useState({});   // 1.41: 개발용 접근 명단(렌더 갱신용 — 판정 자체는 staffList 모듈 캐시)
   // V9.13: 무조작 자동 로그아웃 — 마지막 화면 조작 시각(ref: 리렌더 없이 갱신) + 안내 문구
@@ -971,8 +971,8 @@ export default function App() {
         {/* 4.63: 관리앱 (#/owner) — 소유자 전용. 수석·검수 화면과 분리(소유자 메뉴를 수석 대시보드에서 뺐다) */}
         {route.name === 'owner' && (
           <OwnerPage inspector={inspector} voyages={voyages} onGoHome={() => navigate('home')}
-            inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(명단은 인원 관리 창과 같은 inspectorsView) · 5.43 퇴사자 판 */
-            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}/>   /* 5.55: 인원 관리 창은 관리앱 아래 탭 줄에서만 연다(헤더 ⋮ 메뉴에서 뺐다) */
+            inspectors={inspectorsView} extraStaff={extraStaff} deletedStaff={deletedStaff}   /* 5.42: «출입» 사용자 칩·퇴사 처리(접속 표시는 inspectorsView) · 5.43 퇴사자 판 */
+            onGoChief={canOpenChief(inspector, isOwnerName(inspector)) ? () => navigate('chief') : null}/>   /* 5.55: 인원 관리는 관리앱 아래 탭 줄에만 있다(헤더 ⋮ 메뉴에서 뺐다 · 5.63 창이 아니라 탭 화면) */
         )}
         {/* TallyOne 1.0: 보조기능 화면 (#/aux — 구현은 팀M AuxPage) */}
         {route.name === 'aux' && (

@@ -1,5 +1,5 @@
 // 4.63 관리앱 화면 실제 렌더 연막검사 — 소유자는 메뉴 전부, 비소유자는 «소유자 전용» 안내만(위험 구역·패널 없음)
-//   5.43 — «기타»는 타일(위험 구역 없앰), «활동»은 세 칸, «비용»은 큰 숫자 카드로 바뀌어 그 모습을 센다. 5.55 — 아래 탭 줄에 «인원 관리»(쓰던 창), «기타»에 «AI 검색 키» 타일이 더해졌다.
+//   5.43 — «기타»는 타일(위험 구역 없앰), «활동»은 세 칸, «비용»은 큰 숫자 카드로 바뀌어 그 모습을 센다. 5.55 — 아래 탭 줄에 «인원 관리»(5.63 부터 창이 아니라 탭 화면), «기타»에 «AI 검색 키» 타일이 더해졌다.
 //   5.42 — 첫 화면이 «출입»이 되고 있던 메뉴는 아래 탭 «활동·비용·기타»로 자리를 옮겼다. 탭을 눌러 가며 교대 시각·활동 로그·AI 비용·인원 관리·위험 구역이 하나도 빠지지 않았는지 본다.
 const fs = require('fs');
 const bundle = process.argv[3];
@@ -22,7 +22,7 @@ const bundle = process.argv[3];
   const tab = async (name) => { const ok2 = click(new RegExp('^' + name + '$')); await wait(400); return ok2; };
   const tabs = [...doc.querySelectorAll('[data-owner-tabbtn]')].map((b) => b.textContent).join(' · ');
   let t = txt();
-  ok(/관리앱/.test(t) && doc.querySelector('[data-owner-gate]') && /사용 요청 0건/.test(t) && /사용자 \d+명/.test(t) && /검수앱 사람/.test(t) && /콘앱 기기/.test(t) && /퇴사자 \d+명/.test(t) && /급할 때 — 요청 없이 직접 열기/.test(t), '소유자(김성일) — 관리앱 첫 화면은 «출입»([검수앱 사람 | 콘앱 기기] · 사용 요청 · 사용자 · 퇴사자 · 급할 때)');
+  ok(/관리앱/.test(t) && doc.querySelector('[data-owner-gate]') && /사용 요청 0건/.test(t) && /사용자 \d+명/.test(t) && /검수앱 사람/.test(t) && /콘앱 기기/.test(t) && !/퇴사자/.test(t) && /급할 때 — 요청 없이 직접 열기/.test(t), '소유자(김성일) — 관리앱 첫 화면은 «출입»([검수앱 사람 | 콘앱 기기] · 사용 요청 · 사용자 · 급할 때) · 5.63 퇴사자는 여기 없다');
   ok(tabs === '출입 · 인원 관리 · 활동 · 비용 · 기타', '소유자 — 아래 탭 줄 «출입 · 인원 관리 · 활동 · 비용 · 기타»(5.55)');
   ok((await tab('기타')) && doc.querySelector('[data-owner-menu]') && !doc.querySelector('[data-danger-zone]'), '소유자 — «기타» 탭에 소유자 메뉴가 그려지고 위험 구역은 없다(5.43)');
   t = txt();
@@ -33,8 +33,8 @@ const bundle = process.argv[3];
   ok((await tab('출입')) && !!doc.querySelector('[data-owner-gate]'), '소유자 — «출입» 탭으로 돌아온다');
   click(/검수앱/); click(/수석앱/);
   ok(dom.window.__home === 1 && dom.window.__chief === 1, '소유자 — 검수앱·수석앱 단추가 부름을 한 번씩 낸다');
-  click(/^인원 관리$/); await wait(700);
-  ok(!!doc.querySelector('[data-staff-row]') && !!doc.querySelector('[data-owner-gate]'), '소유자 — [인원 관리]를 누르면 쓰던 인원 관리 창이 뜨고 보던 «출입» 탭은 그대로다(5.55)');
+  await tab('인원 관리'); t = txt();
+  ok(!!doc.querySelector('[data-owner-pane="staff"] [data-staff-row]') && !doc.querySelector('[data-owner-gate]') && !doc.querySelector('.fixed.inset-0') && /쓰는 사람 \d+/.test(t) && /막힌 사람 \d+/.test(t) && !/퇴사자/.test(t), '소유자 — [인원 관리]를 누르면 다른 탭처럼 화면이 바뀐다(팝업 창 없음 · 쓰는 사람·막힌 사람 두 칸 · 퇴사자 없음 — 5.63)');
   dom.window.__renderOwner({ inspector: '이현규' }); await wait(500);
   t = txt();
   ok(/소유자 전용/.test(t) && !doc.querySelector('[data-owner-menu]') && !doc.querySelector('[data-danger-zone]') && !doc.querySelector('[data-owner-gate]') && !doc.querySelector('[data-owner-tabs]') && !/모든 작업 보고 삭제|누가 썼나|클로드 AI|사용 요청|사용자 \d+명/.test(t), '비소유자(이현규) — «소유자 전용» 안내만, 메뉴·위험 구역·패널이 없다');
