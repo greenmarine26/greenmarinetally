@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.64';
-const NOTE = '[관리] 5.64 연태배는 키자리 위 컨을 내릴 때 아래 컨을 내리지 말라고 알립니다. 선적에서는 키자리를 막아 자료에 없는 컨을 넣지 못합니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.65';
+const NOTE = '[관리] 5.65 자료 탭의 한꺼번에 놓는 칸이 이름으로 모르는 TXT 파일도 내용을 읽어 EDI면 올립니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

@@ -1,4 +1,4 @@
-// 관리앱 집계 한 벌(순수 함수) — «출입» 콘앱 기기 칩·급할 때 막힌 기기, «활동» 누가 썼나·몇 시에 쓰나·선박별 인원·한 사람 기록, «비용» Firebase 받은 양 막대. 화면과 연막검사가 같이 쓴다
+// 관리앱 집계 한 벌(순수 함수) — «출입» 콘앱 기기 칩·급할 때 막힌 기기, «활동» 입력한 일·누가 썼나·몇 시에 쓰나·선박별 인원·한 사람 기록, «비용» Firebase 받은 양 막대. 화면과 연막검사가 같이 쓴다
 //   5.43 — 검수사 2026-12-07 00:10 «콘앱에서 많이 연배를 보여주는게 아니고 콘앱도 검수앱 사용자의 누가 썼나처럼 보여줘야 합니다.그리고 선박별인원을 표기 합니다.» ·
 //          23:56 «콘앱도 지금 관리처럼 해주시고». 읽기는 화면이 탭을 열 때 한 번(구독 없음) — 여기는 받은 줄을 세기만 한다.
 //   ⚠ React·firebase 를 부르지 않는다. 날 열쇠는 activity_log·access_log 와 같은 activityDayKey(YYMMDD).
@@ -86,6 +86,9 @@ export function coneDevBoard(allowMap, rows, opt) {
   return { allowed, blocked };
 }
 
+//  항차 → 배 이름(코드) — 지금 항차의 info 먼저, 없으면 항차 열쇠 앞부분
+const voyVslOf = (voyages, key) => String((voyages && voyages[key] && voyages[key].info && voyages[key].info.vsl) || String(key || '').split('_')[0] || '').trim();
+
 /**
  * 활동 한 쪽(검수앱 또는 콘앱)의 세 칸 — 누가 썼나(사람·기기 × 날 칸표) · 몇 시에 쓰나(24칸) · 선박별 인원.
  *   kind 'tally' — rows = activity_log 줄({who, at, type, route?, voyageKey?, day}). 칸 숫자 = 그날 남긴 기록 수(로그인·화면 열람·조회 — 그 사람이 그날 연 화면 수).
@@ -127,8 +130,7 @@ export function activityBoard(kind, rows, opt) {
     let vsl = '';
     if (kind === 'cone') { if (r.t === 'coneVoy') vsl = coneVslOf(r); }
     else if (r.type === 'view' && r.route === 'voyage' && r.voyageKey) {
-      const info = (o.voyages && o.voyages[r.voyageKey] && o.voyages[r.voyageKey].info) || null;
-      vsl = String((info && info.vsl) || String(r.voyageKey).split('_')[0] || '').trim();
+      vsl = voyVslOf(o.voyages, r.voyageKey);
     }
     if (vsl) {
       const s = ships[vsl] || (ships[vsl] = { vsl, ids: new Set(), pier: '' });
@@ -149,6 +151,77 @@ export function activityBoard(kind, rows, opt) {
     names: kind === 'cone' ? [] : [...s.ids].sort((a, b) => a.localeCompare(b, 'ko')),
   })).sort((a, b) => b.n - a.n || a.vsl.localeCompare(b.vsl));
   return { days: dayList, people: people.slice(0, max), total: people.length, hours, hourMax: Math.max(0, ...hours), ships: shipList, shipMax: Math.max(0, ...shipList.map((s) => s.n)), fresh };
+}
+
+export const INPUT_GAP_MS = 10 * 60000;   // 이어서 넣은 것으로 보는 사이 — 10분까지
+const histRows = (h) => (h && typeof h === 'object' ? Object.values(h).filter((x) => x && typeof x === 'object') : []);   // RTDB 는 배열을 객체로 돌려주기도 한다
+
+//  이력 한 줄이 무엇을 한 것인가 — '입력' · '지움' · '봉인자 바꿈' · ''(셀 것 없음).
+//    꼴은 firebase.js 가 남기는 그대로 — 실번호 from·to 글자 · 엠티실 { eseal, wrong, reseal } · XRAY { seal, eseal, sealer }.
+//    바뀐 번호 칸에 새 값이 하나라도 있으면 입력, 바뀐 칸이 모두 비면 지움. XRAY 는 번호가 그대로면 봉인자만 바뀐 것이다(그것도 같으면 뺀다 — 봉인자 등록 해제를 다시 누른 것).
+const NUM_KEYS = { XRAY: ['seal', 'eseal'], 엠티실: ['eseal', 'wrong', 'reseal'] };
+const txtOf = (x) => String(x == null ? '' : x).trim();
+function actOfHist(kind, h) {
+  const nums = (x) => (x && typeof x === 'object' ? (NUM_KEYS[kind] || []).map((k) => txtOf(x[k])) : [txtOf(x)]);
+  const a = nums(h.from), b = nums(h.to);
+  const chg = b.filter((x, i) => x !== (a[i] || ''));
+  if (chg.length) return chg.some(Boolean) ? '입력' : '지움';
+  if (kind !== 'XRAY') return b.some(Boolean) ? '입력' : '지움';
+  return txtOf(h.from && h.from.sealer) !== txtOf(h.to && h.to.sealer) ? '봉인자 바꿈' : '';
+}
+
+/**
+ * 5.65 입력한 일 — 지금 항차에 이미 적혀 있는 입력 이력을 «누가 · 언제 · 어느 배 · 무엇» 한 줄로 묶는다(새로 쓰는 기록 없음 · 컨번호와 실번호 값은 내보내지 않는다).
+ *   검수사 2026-12-23 «쉽게 말하면 송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요».
+ *   이력 셋 — discharge/xraySeals/{컨}/history(XRAY) · {모드}/records/{컨}/sl_history(실번호) · eseal_history(엠티실).
+ *   구독 손질(foldCnChange·dropOtherPortRecords)이 화면에서 가린 기록 줄(_cnFoldRows·_otherPortRows)도 사람이 넣은 것이라 같이 읽는다. 옛 번호 줄이 새 번호 줄로 옮겨져 같은 이력이 두 번이면 한 번만 센다.
+ *   지운 것은 «지움», 번호는 그대로인데 봉인자만 바뀐 XRAY 는 «봉인자 바꿈» 으로 입력과 다른 줄이다(actOfHist).
+ *   같은 사람·배·모드·종류·한 일을 사이 10분 안에 이어 넣은 것이 한 줄 — at 은 처음 시각, n 은 컨 수(같은 컨을 두 번 고쳐도 하나).
+ *   opt.days = 볼 날 열쇠 · opt.skip = 빼는 이름(activityBoard 와 같은 목록). 이름이 비었거나 시각이 없는 이력은 뺀다.
+ *   반환 — 최신이 위 [{ id, who, at, day, vsl, mode, kind, act, n, text }] · text 는 이름·시각을 뺀 «DXQD XRAY 입력 10대».
+ */
+export function inputBoard(voyages, opt) {
+  const o = opt || {};
+  const inDays = new Set((o.days || []).map(String));
+  const skip = new Set((o.skip || []).map((s) => String(s).trim()));
+  const runs = {};
+  for (const [vk, v] of Object.entries(voyages || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const vsl = voyVslOf(voyages, vk);
+    for (const mode of ['discharge', 'loading']) {
+      const sec = v[mode];
+      if (!sec || typeof sec !== 'object') continue;
+      const seen = new Set();   // 보이는 줄의 이력 — 가린 줄에 같은 것이 또 있으면 건너뛴다(보이는 줄끼리는 컨이 다르면 다른 입력이다)
+      const take = (kind, cn, hist, hidden) => {
+        for (const h of histRows(hist)) {
+          const who = String(h.by || '').trim(), at = Number(h.at) || 0;
+          if (!who || !at || skip.has(who) || !inDays.has(activityDayKey(at))) continue;
+          const act = actOfHist(kind, h);
+          if (!act) continue;
+          const same = JSON.stringify([kind, who, at, h.from, h.to]);
+          if (hidden && seen.has(same)) continue;
+          seen.add(same);
+          const k = JSON.stringify([who, vsl, mode, kind, act]);
+          (runs[k] || (runs[k] = { who, vsl, mode, kind, act, list: [] })).list.push({ at, cn: `${vk}|${cn}` });
+        }
+      };
+      if (mode === 'discharge') for (const [cn, x] of Object.entries(sec.xraySeals || {})) take('XRAY', cn, x && x.history);
+      for (const recs of [sec.records, sec._cnFoldRows, sec._otherPortRows]) {
+        for (const [cn, r] of Object.entries(recs || {})) { if (r) { take('실번호', cn, r.sl_history, recs !== sec.records); take('엠티실', cn, r.eseal_history, recs !== sec.records); } }
+      }
+    }
+  }
+  const out = [];
+  for (const { list, ...g } of Object.values(runs)) {
+    list.sort((a, b) => a.at - b.at);
+    let cur = null;
+    for (const e of list) {
+      if (!cur || e.at - cur.last > INPUT_GAP_MS) out.push(cur = { ...g, at: e.at, last: e.at, cns: new Set() });
+      cur.last = e.at; cur.cns.add(e.cn);
+    }
+  }
+  return out.map(({ cns, last, ...g }) => ({ ...g, id: [g.at, g.who, g.vsl, g.mode, g.kind, g.act].join('|'), day: activityDayKey(g.at), n: cns.size, text: `${g.vsl} ${g.kind} ${g.act}${cns.size > 1 ? ` ${cns.size}대` : ''}` }))
+    .sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
 }
 
 /** 콘앱 기기 한 대의 시간순 기록(늦은 것이 위) — «활동» 콘앱 칸표의 기기 코드를 누르면 뜨는 판 */

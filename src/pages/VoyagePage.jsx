@@ -111,6 +111,7 @@ import { exportSectionToCSV } from '../components/CSVExport.jsx';
 import { lazyScreen } from '../lazyScreen.jsx';   // 4.89 판 C: 출력 센터는 처음 열 때 받는다
 const PrintHubModal = lazyScreen('출력 센터', () => import('../components/PrintHubModal.jsx'));   // 4.89: 출력 센터(베이 상세 인쇄 포함)는 처음 열 때 받는다
 import { takePendingDo } from '../backHandler.js';
+import { isAscHead } from '../autoRegApi.js';   // 5.65: TXT 로 온 ASC 머리 판정 한 벌
 import { splitDroppedFiles, describeSplit } from '../dropRoute.js';   // 4.34: 등록 한 칸 — 놓은 파일을 세 칸으로 나눔   // 4.34: 자료 센터가 넘긴 «바로 할 일»
 import TestLabModal from '../components/TestLabModal.jsx';   // V9.25: 검증 모드 — 성일님 전용
 import ReeferMemoModal from '../components/ReeferMemoModal.jsx';
@@ -4036,22 +4037,28 @@ function LoloTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containe
 }
 
 // === 자료 탭 ===
-function OneDropBox({ mode, onEdi, onList, onXray }) {
+export function OneDropBox({ mode, onEdi, onList, onXray }) {
   const [over, setOver] = useState(false);
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');   // 5.65: 올리는 중에 또 놓은 것을 받지 않은 까닭
+  const busyRef = useRef(false);          // 5.65: 화면이 다시 그려지기 전에 또 놓아도 바로 안다
   const inRef = useRef(null);
   const go = async (fileList) => {
-    const sp = splitDroppedFiles(fileList, mode);
-    setRows(describeSplit(sp));
-    if (!sp.edi.length && !sp.list.length && !sp.xray.length) return;
-    setBusy(true);
+    const files = Array.from(fileList || []);   // 5.65: 나누는 동안 입력 칸이 비워져도 놓은 파일을 쥐고 있게 먼저 옮겨 담는다
+    if (!files.length) return;
+    //  5.65: 한 번에 하나씩 — 겹쳐 받으면 먼저 놓은 파일의 읽기가 느릴 때 차례가 뒤집혀 옛 자료가 새 자료를 덮는다
+    if (busyRef.current) { setNote(`앞에 놓은 파일을 올리는 중이라 방금 놓은 ${files.length}개는 받지 않았습니다. 끝난 뒤 다시 놓아 주세요.`); return; }
+    busyRef.current = true;
+    setNote(''); setRows([]); setBusy(true);
     try {
+      const sp = await splitDroppedFiles(files, mode);   // 5.65: 이름으로 못 가린 TXT 는 내용 첫머리를 읽는다
+      setRows(describeSplit(sp));
       //  EDI → 리스트 → X-RAY 차례로 — EDI 가 먼저 있어야 리스트가 컨에 붙는다. 각 핸들러가 자기 확인 창·상태줄을 그대로 쓴다.
       if (sp.edi.length) await onEdi(sp.edi);
       if (sp.list.length) await onList(sp.list);
       if (sp.xray.length) await onXray(sp.xray);
-    } finally { setBusy(false); }
+    } finally { busyRef.current = false; setBusy(false); }
   };
   return (
     <div className="mb-3" data-onedrop="1">
@@ -4064,7 +4071,8 @@ function OneDropBox({ mode, onEdi, onList, onXray }) {
         <span style={{ fontSize: 26 }}>🗂️</span>
         <span>{busy ? '올리는 중…' : '여기에 한꺼번에 놓으세요 (EDI · 세관 리스트 · X-RAY · 사진)'}</span>
       </label>
-      <div className="text-2xs text-dim-400 mt-1">파일 이름으로 EDI·리스트·X-RAY 칸에 나눠 올립니다. 못 읽는 파일은 건너뛰고 이유를 보여 드립니다.</div>
+      <div className="text-2xs text-dim-400 mt-1">파일 이름으로 EDI·리스트·X-RAY 칸에 나눠 올립니다. 이름으로 모르는 TXT 파일은 내용을 읽어 EDI면 EDI 칸에 올립니다. 그래도 모르는 파일은 건너뛰고 이유를 보여 드립니다.</div>
+      {note && <div className="mt-1 text-2xs text-amber-300 font-bold" data-onedrop-note="1">{note}</div>}
       {rows.length > 0 && (
         <div className="mt-1 text-2xs text-dim-200 space-y-0.5" data-onedrop-result="1">
           {rows.map((r, i) => <div key={i}>{r}</div>)}
@@ -4137,7 +4145,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       const allCns = {};
       const messages = [];
       for (const f of files) {
-        const isAsc = /\.asc$/i.test(f.name) || /^\$604/.test(f.text.slice(0, 10));
+        const isAsc = /\.asc$/i.test(f.name) || isAscHead(f.text.slice(0, 64));
         const r = isAsc ? parseAscFile(f.text) : parseBAPLIE(f.text);
         r.containers.forEach(c => {
           const podPtk = isPyeongtaekPort(c.pod);
@@ -4286,7 +4294,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
         // M5.11: 원본 보관 (BAPLIE/ASC 모두)
         rawEdiTexts.push(text);
         rawEdiFileNames.push(file.name);
-        const isAsc = /\.asc$/i.test(file.name) || /^\$604/.test(text.slice(0, 10));
+        const isAsc = /\.asc$/i.test(file.name) || isAscHead(text.slice(0, 64));   // 5.65: TXT 로 온 ASC 머리 — 한꺼번에 놓는 칸이 EDI 칸으로 보낸 것과 같은 판정(autoRegApi 한 벌)
         const r = isAsc ? parseAscFile(text) : parseBAPLIE(text);
         const total = r.containers.length;
         let _shipV = { bad: '', basis: '', note: '', keepName: false };   // 4.55-02: «다른 선박 EDI» 판정 결과 — 가드 뒤(알림 줄·저장 이름)에서도 쓴다
@@ -5219,7 +5227,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       />
 
       {/*  ★ 4.34 — 등록 한 칸. 검수사 «등록 한 칸 드롭» — 종류를 몰라도 한꺼번에 놓으면 파일 이름으로 EDI·리스트·X-RAY 칸에 나눠 **아래 세 칸이 쓰는 같은 핸들러**로 올린다(둘째 업로드 길을 만들지 않는다).
-          이름으로 못 읽는 파일은 건너뛰고 이유를 보여 준다. 조회만(쓰기 금지)이면 핸들러가 막는다. */}
+          이름으로 못 가린 TXT 는 내용 첫머리로 가르고(5.65), 그래도 모르는 파일은 건너뛰고 이유를 보여 준다. 조회만(쓰기 금지)이면 핸들러가 막는다. */}
       <OneDropBox mode={mode} onEdi={handleEdiUpload} onList={handleListUpload} onXray={handleXrayUpload}/>
 
       {/* 컴 화면은 세 칸을 나란히(폭이 넓다), 폰은 위에서 아래로 한 칸씩 — 배치가 다르다 */}

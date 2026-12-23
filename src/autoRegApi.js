@@ -11,6 +11,9 @@ import { opFromListFileName } from './data/tallyFormats.js';   // 3.60-21: 파�
 import { shipCodesWith } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 코드 목록 한 곳
 import { listRevisionDrops } from './listRevision.js';   // 3.61-02: 같은 기본이름 리스트는 새 판만(선적 합본과 같은 판정 한 벌)
 
+// 5.65: ASC 내용 머리(«$60…»)인가 — classifyTallyFile 과 자료 탭 EDI 칸(VoyagePage)이 같이 쓴다. 두 곳이 다르면 EDI 칸으로 보낸 ASC 를 거기서 못 읽는다.
+export const isAscHead = (head) => String(head || '').trimStart().startsWith('$60');
+
 // V9.57(G5): 파일 분류기 단일화 — mergeApi.classify와 이 _kind가 서로 달라(cdl 허용·.txt 지원·
 //   merged 지원) 같은 파일이 경로마다 다르게 처리됐다. 이제 이 함수 하나를 양쪽
 //   (buildAutoPayload·mergeApi.mergeFolder)이 임포트한다. 확장자가 아니라 내용(head) 기준 판정 유지.
@@ -24,7 +27,7 @@ export function classifyTallyFile(name, head) {
     // RZOR 등 EDI/ASC/매니페스트가 .txt로 오는 경우 — 내용 머리로 판정.
     const h = (head || '').trimStart();
     if (h.startsWith('UNB') || h.startsWith('UNH')) return 'edi';
-    if (h.startsWith('$60')) return 'asc';
+    if (isAscHead(h)) return 'asc';
     if (h.startsWith('00:IFCSUM')) return 'ifcsum';   // V8.33: LOLO(RZOR) 매니페스트 — 가상 EDI 재료
     // V9.57(G4): .txt + 00:BAPLIE(숫자코드)도 EDI로 — parseBAPLIE가 숫자형 라우팅을 내장하므로
     //   종전처럼 skip으로 버리지 않는다.
