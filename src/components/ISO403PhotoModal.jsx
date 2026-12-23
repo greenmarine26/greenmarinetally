@@ -37,7 +37,9 @@ async function compressPhoto(file) {
   });
 }
 
-export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, onClose, onSaved }) {
+//  5.67: spec — 같은 고르기·압축·미리보기 창을 다른 사진(BB 화물·FR 사진)에도 쓴다. 없으면 종전 풀 리퍼 사진 그대로.
+//    { title, guide, save(photo) → 저장 약속, photoOptional(사진 없이도 저장), saveLabel(photo) → 단추 글, extra(위에 그릴 칸) } · 지금 붙은 사진은 부르는 쪽이 c.iso403_photo_ts 로 넘긴다
+export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, onClose, onSaved, spec = null }) {
   const [photoBlob, setPhotoBlob] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');  // base64 압축 후 미리보기
   const [existingPhoto, setExistingPhoto] = useState(null);  // 기존 저장된 사진 데이터
@@ -88,7 +90,7 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
   };
 
   const handleSave = async () => {
-    if (!photoPreview) {
+    if (!photoPreview && !(spec && spec.photoOptional)) {
       setError('사진을 먼저 촬영하세요');
       return;
     }
@@ -99,8 +101,9 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
     setSaving(true);
     setError('');
     try {
-      const ts = await fbSaveISO403Photo(voyageKey, mode, c.cn, photoPreview, inspector);
+      const ts = spec ? await spec.save(photoPreview) : await fbSaveISO403Photo(voyageKey, mode, c.cn, photoPreview, inspector);
       console.log('[ISO403Photo] 저장 완료', ts);
+      setPhotoPreview(''); setPhotoBlob(null);   // 5.67: 다음에 열 때 앞 사진이 남아 있지 않게
       if (onSaved) onSaved(ts);
       onClose();
     } catch (e) {
@@ -135,7 +138,7 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
         <div className="sticky top-0 bg-blue-950 border-b border-blue-800 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-blue-300"/>
-            <span className="font-black text-blue-100">📷 풀 리퍼 사진 촬영</span>
+            <span className="font-black text-blue-100">📷 {spec ? spec.title : '풀 리퍼 사진 촬영'}</span>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-blue-900 rounded">
             <X className="w-5 h-5 text-blue-200"/>
@@ -161,6 +164,8 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
             </div>
           </div>
 
+          {spec && spec.extra}
+
           {/* 기존 사진 (있으면 표시) */}
           {hasExisting && !isReplacing && (
             <div className="space-y-2">
@@ -176,7 +181,7 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
                   <Loader className="w-8 h-8 animate-spin text-dim-400"/>
                 </div>
               ) : (
-                <img src={existingPhoto.data} alt="기존 ISO403 사진"
+                <img src={existingPhoto.data} alt={spec ? '붙어 있는 사진' : '기존 ISO403 사진'}
                   className="w-full rounded-pill border-2 border-emerald-700"/>
               )}
             </div>
@@ -216,23 +221,23 @@ export default function ISO403PhotoModal({ open, c, voyageKey, mode, inspector, 
 
           {/* 안내 */}
           <div className="text-xxs text-dim-300 leading-relaxed">
-            풀 리퍼는 온도 확인 사진 1장이 필수입니다. 촬영 후 저장 버튼을 누르면 항차에 기록됩니다.
+            {spec ? spec.guide : '풀 리퍼는 온도 확인 사진 1장이 필수입니다. 촬영 후 저장 버튼을 누르면 항차에 기록됩니다.'}
             {!inspector && <span className="block text-amber-400 mt-1">⚠️ 검수원을 먼저 선택하세요.</span>}
           </div>
         </div>
 
         {/* 하단 버튼 */}
         <div className="sticky bottom-0 bg-ink-900 border-t border-line p-3 flex gap-2" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>{/* 4.87-10: 아이폰 아래 막대에 단추가 가리지 않게(p-3 에 더한다) */}
-          {hasExisting && !isReplacing && (
+          {!spec && hasExisting && !isReplacing && (
             <button onClick={handleDelete} disabled={saving}
               className="px-3 py-3 bg-red-900 hover:bg-red-800 text-red-100 rounded-pill font-bold flex items-center gap-1 disabled:opacity-50">
               <Trash2 className="w-4 h-4"/>삭제
             </button>
           )}
-          <button onClick={handleSave} disabled={saving || !photoPreview || !inspector}
+          <button onClick={handleSave} disabled={saving || (!photoPreview && !(spec && spec.photoOptional)) || !inspector}
             className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-600 active:bg-emerald-800 text-white rounded-pill font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:bg-ink-750">
             {saving ? <Loader className="w-5 h-5 animate-spin"/> : <Save className="w-5 h-5"/>}
-            {saving ? '저장 중...' : '저장'}
+            {saving ? '저장 중...' : (spec && spec.saveLabel ? spec.saveLabel(!!photoPreview) : '저장')}
           </button>
         </div>
       </div>

@@ -162,6 +162,7 @@
 :root[data-bright="4"] .bg-orange-600{background-color:rgb(251 146 60)}
 :root[data-bright="4"] .bg-orange-700{background-color:rgb(253 186 116)}
 :root[data-bright="4"] .bg-orange-700\/60{background-color:rgb(253 186 116 / 0.60)}
+:root[data-bright="4"] .bg-orange-800{background-color:rgb(254 215 170)}
 :root[data-bright="4"] .bg-orange-900{background-color:rgb(255 237 213)}
 :root[data-bright="4"] .bg-orange-900\/20{background-color:rgb(255 237 213 / 0.20)}
 :root[data-bright="4"] .bg-orange-900\/40{background-color:rgb(255 237 213 / 0.40)}
@@ -578,6 +579,7 @@
 :root[data-bright="4"] .text-emerald-300{color:rgb(4 120 87)}
 :root[data-bright="4"] .text-emerald-300\/70{color:rgb(4 120 87 / 0.70)}
 :root[data-bright="4"] .text-emerald-300\/80{color:rgb(4 120 87 / 0.80)}
+:root[data-bright="4"] .text-emerald-300\/90{color:rgb(4 120 87 / 0.90)}
 :root[data-bright="4"] .text-emerald-400{color:rgb(5 150 105)}
 :root[data-bright="4"] .text-emerald-400\/70{color:rgb(5 150 105 / 0.70)}
 :root[data-bright="4"] .text-emerald-400\/80{color:rgb(5 150 105 / 0.80)}

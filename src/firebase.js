@@ -16,6 +16,7 @@ import {
 import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
+import { foldBbCargo, bbCnsOf, bbMarksOf, bbPlainRows } from './bbCargo.js';   // 5.67: BB 화물(엠티 FR 위 벌크) 한 벌
 import { keyShipOf, keyExtraBlocked, foldKeySuspects, keyCellMaybe, keySlotInfoOf, keySlotAt, stripKeyPos, KEY_EXTRA_BLOCK_TEXT, KEY_LOAD_BLOCK_TEXT } from './keySlots.js';   // 5.64: 키자리 한 벌
 import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, rawEdiByCnOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
@@ -694,7 +695,7 @@ async function _touchDataAt(voyageKey, mode) {
 
 export async function fbSaveEdiContainers(voyageKey, mode, containersObj) {
   assertCanWork('EDI 업로드');   // 3.60-19 (진단 M18 · 다수결 V4): 3.51 «조회만은 보기만» — 업로드도 정본 쓰기다. 호출부는 항차 업로드 화면·홈 예보 카드뿐(자동 경로 없음, 감사 확인).
-  await chunkedReplace(`voyages/${voyageKey}/${mode}/ediContainers`, containersObj);
+  await chunkedReplace(`voyages/${voyageKey}/${mode}/ediContainers`, bbPlainRows(containersObj));   // 5.67: 화면이 넘긴 줄(병합·신규만 추가)에 얹힌 BB 풀 표시는 걷고 원래 값만 적는다
   await _touchDataAt(voyageKey, mode);
 }
 
@@ -831,6 +832,7 @@ function _hasFieldWork(o) {
 
 export async function fbSaveListRecords(voyageKey, mode, recordsObj) {
   assertCanWork('리스트 업로드');   // 3.60-19 (진단 M18 · 다수결 V4): 3.51 «조회만은 보기만» — 업로드도 정본 쓰기다. 호출부는 항차 업로드 화면·홈 예보 카드뿐(자동 경로 없음, 감사 확인).
+  recordsObj = bbPlainRows(recordsObj);   // 5.67: 캔슬 리스트처럼 구독본 줄을 넘기는 길 — 얹힌 BB 풀 표시를 걷고 견준다
   const path = `voyages/${voyageKey}/${mode}/records`;
   let cur = {};
   try { cur = (await get(ref(db, path))).val() || {}; }
@@ -957,9 +959,13 @@ export async function fbSaveListRecords(voyageKey, mode, recordsObj) {
     out[cn] = m;
   }
   let kept = 0;
+  //  5.67: BB 화물로 등록한 FR 도 사람이 실물을 보고 남긴 흔적이다 — 새 리스트에서 빠져도 지우지 않는다(등록 자체는 bbFull 칸이라 여기서 안 덮인다).
+  let bbKeep = new Map();
+  try { bbKeep = bbMarksOf({ bbFull: (await get(ref(db, `voyages/${voyageKey}/${mode}/bbFull`))).val(), records: cur }); }
+  catch (e) { throw new Error(`BB 화물 등록을 못 읽어 저장을 멈췄어요(등록한 컨을 지우지 않으려고) — 원인 ${e?.message || e} · 잠시 뒤 다시 올려 주세요.`); }
   for (const [cn, ov] of Object.entries(cur)) {   // ③ 리스트에서 빠졌어도 검수 흔적이 있으면 남긴다
     if (out[cn]) continue;
-    if (_hasFieldWork(ov)) { out[cn] = { ...ov, _keptNotInList: true }; kept += 1; }
+    if (_hasFieldWork(ov) || bbKeep.has(cn)) { out[cn] = { ...ov, _keptNotInList: true }; kept += 1; }
   }
   if (kept) console.warn(`[리스트 저장] 새 리스트에 없지만 검수 흔적이 있어 남긴 컨 ${kept}대`);
   await chunkedReplace(path, out);
@@ -977,6 +983,7 @@ export async function fbSaveXrayList(voyageKey, xrayObj) {
 //   M4.2 fix: 청크 분할(50대씩 set+병렬 update) → race condition으로 데이터 손실 의심
 //             단일 set으로 변경 (Firebase 16MB 제한 내, 904대 ≈ 1MB라 안전)
 async function chunkedReplace(path, obj) {
+  obj = bbPlainRows(obj);   // 5.67: 줄을 통째로 갈아 쓰는 마지막 문 — 메모리에서 얹은 표시는 DB 로 나가지 않는다
   // V9.32-02: undefined 값이 하나라도 있으면 RTDB set()이 통째로 거부 → 업로드가 조용히 멈춤.
   //   JSON 왕복으로 undefined 필드를 제거(REST 경로의 JSON.stringify와 동일 의미론).
   try { obj = JSON.parse(JSON.stringify(obj)); } catch (e) { /* 순환 등 — 원본 유지 */ }
@@ -1541,6 +1548,7 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   if (eq) rec.equip = eq;
   if (sl.carry) Object.assign(rec, sl.carry);
   patch[`completed/${sl.target || cn}`] = rec;   // 5.38-01 (02c): 옛 번호 열쇠에 자동 기록만 있으면 그 칸에(두 기록 금지)
+  _emitDone(voyageKey, 'loading', [cn]);   // 5.67: 이 길로 실은 풀 FR 도 «사진이 필요합니다» 를 알린다
   await _ackOrQueue(update(ref(db, base), patch), '빈 칸 넣기(자리 + 선적 완료)');
   _tallyInspector(voyageKey, 'loading', by);
   logWork('완료', { voyageKey, mode: 'loading', cn });
@@ -2434,7 +2442,9 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
         //   · 'fullSeq'     — 풀·엠티 **둘 다** 자리를 지킨다.
         //   미정은 4.26-03 부터 위에서 'fullSeq' 로 채운다(검수사 «기본은 전체 시퀀스로 갑니다»).
         //   F/E 판정은 `isFullCn` 하나로 한다 — 빈 값(`fe:''`)은 풀이 아니므로 어느 갈래에서도 안 막힌다.
+        const _bbM = await _peekVal(ref(db, `voyages/${voyageKey}/${mode}/bbFull`));   // 5.67: BB 화물로 등록한 FR 은 저장 판정에서도 풀
         const feView = (x) => {
+          if (_bbM && _bbM[x] && _bbM[x].on === true) return { fe: 'F' };
           const r0 = recMap[x] || {}, e0 = ediMap[x] || {};
           return { fe: r0.fe !== undefined ? r0.fe : (e0.fe || '') };
         };
@@ -2823,6 +2833,7 @@ function _postVoyage(k, v) {
   try { v = applyCatosPos(v); } catch (e) { console.warn('[터미널 자리] 반영 실패 —', k, e); }
   try { v = inferDischargePos(v); } catch (e) { console.warn('[양하 내린 칸 추정] 반영 실패 —', k, e); }   // 4.55-03: 양하 완료 순서로 먼저 나온 컨의 실제 칸 추정(메모리만) — 다음 줄 맞교환이 밀려난 컨을 보낸다
   try { v = applyAutoSwap(v); } catch (e) { console.warn('[자동 맞교환] 반영 실패 —', k, e); }   // 3.13: 밀려난 계획 컨 → 비운 자리
+  try { v = foldBbCargo(v); } catch (e) { console.warn('[5.67 BB 화물] 풀 표시 얹기 실패 — 자료대로 엠티로 보입니다:', k, e); }   // 5.67: BB 화물로 등록한 FR 은 풀(메모리만 — 리스트·EDI 의 E 는 그대로) · 자리 맞교환(위)이 끝난 뒤에
   try { v = qcWorkLoloFix(v); } catch (e) { console.warn('[동방 3호기 LOLO 몫] 반영 실패 —', k, e); }   // 4.77: 동방 호기 표의 3호기(QC103)는 실 LOLO 물량만 — RORO(105) 몫이 섞여 나뉜 숫자를 바로잡는다
   try { v = attachCatosPlanToSec(v); } catch (e) { console.warn('[5.44-01 터미널 계획] 양하 묶음 잇기 실패 —', k, e); }   // 5.44-01: 진행 숫자(양하 묶음만 받음)도 터미널 계획에만 있는 양하 예정 MFN 을 센다 — 저장되지 않는 칸(utils.attachCatosPlanToSec)
   return v;
@@ -3576,7 +3587,7 @@ export async function fbGetArchiveVoyage(voyageKey) {
   const fold = (o) => {   // 5.64: 아래 한 벌 뒤에 키자리 의심도 가린다(마감텔리)
     return foldBundleDone(foldCnChange(dropOtherPortRecords(dropOtherVoyagePlan(dropStaleRawEdi(_fillRecordCn(o))))));   // 5.47: 묶음 대표번호 완료 따라가기도 같은 한 벌   // 5.38-01: 번호 변경 같은 칸(foldCnChange)도 같은 한 벌로   // 5.31-02: 타항 리스트 행도 같은 한 벌로 가린다   // 4.84-01: 항차가 다른 덱플랜도 여기서 가린다 · 3.58-05: 보관 항차도 같은 한 벌 · 4.37-02: 다른 항차 EDI 원문은 여기서도 걸러(마감텔리가 읽는다)
   };
-  return foldKeySuspects(fold(out));
+  return foldBbCargo(foldKeySuspects(fold(out)));   // 5.67: 마감텔리도 BB 등록 FR 은 풀
 }
 
 // ── TallyOne 1.6: 마감 텔리 생성 시각 기록 ──
@@ -4202,12 +4213,13 @@ export function photoMetaOf(item) {
   const { data, detailPhoto, ...meta } = item;
   return { ...meta, hasData: !!data, hasDetail: !!detailPhoto };
 }
-async function _writePhoto(voyageKey, ts, item) {
+async function _writePhoto(voyageKey, ts, item, extra = null) {   // 5.67: extra — 사진과 **같은 한 번**에 적을 다른 칸(전부 아니면 전무)
   //  감사 M-2(3.61): 본체·색인을 **한 번의 다중 경로 update** 로 — RTDB 는 전부 아니면 전무. 본체만 남고 색인이 빠지면
   //  재시도가 새 ts 로 사진을 두 번 넣고, 색인만 남으면 «사진을 찾지 못했습니다» 가 된다.
   await update(ref(db), {
     [`${PHOTO_ROOT}/${voyageKey}/${ts}`]: item,
     [`voyages/${voyageKey}/photoIndex/${ts}`]: photoMetaOf(item),
+    ...(extra || {}),
   });
 }
 // 그 항차 사진 본체 구독(항차를 연 폰만) — 옛 자리(voyages/{키}/photos)는 호출부가 `voyage.photos` 로 이미 갖고 있으므로 합친다.
@@ -4367,6 +4379,76 @@ export async function fbDeleteISO403Photo(voyageKey, mode, cn, photoTs) {
     });
   }
   logWork('규격 사진 지움', { voyageKey, mode, cn });
+}
+
+//  ★ 5.67 — BB 화물(엠티 FR 위에 벌크) 등록 · 되돌리기 · FR 사진. 저장 자리와 읽는 법은 src/bbCargo.js 머리말.
+//    실패 갈래 — ① 거절·오류: 던진다(창이 그대로 남고 까닭을 보인다) ② 8초 응답 없음: _ackOrQueue 가 «신호가 약해요» 를 알리고 놓는다(화면은 반영 · 연결되면 저장)
+//      ③ 두 기기가 겹침: 이미 등록된 컨의 기록자·시각은 덮지 않는다(사진만 더한다) ④ 이미 되돌린 것을 또 되돌림: 쓰지 않고 말한다 ⑤ 여러 대·사진은 한 번의 update 라 반쪽이 없다.
+const _frCns = (cns) => [...new Set((Array.isArray(cns) ? cns : [cns]).map((x) => String(x || '').trim().toUpperCase()).filter((x) => /^[A-Z]{4}\d{7}$/.test(x)))];
+const _frPhotoItem = (voyageKey, mode, ts, cns, data, by, kind) => ({ ts, data, type: kind === 'bb' ? 'bb' : 'fr', cn: cns[0], cns, by: by || '', voyageKey, mode });
+const _frPhotoMarks = (base, ts, cns, by, kind) => Object.fromEntries(cns.map((cn) => [`${base}/frPhoto/${cn}`, { ts, at: ts, by: by || '', kind: kind === 'bb' ? 'bb' : 'fr' }]));
+export async function fbSetBbFull(voyageKey, cns, by, photoData = '') {
+  assertCanRecordWork('BB 화물 등록');
+  const mode = 'loading', list = _frCns(cns);
+  if (!voyageKey || !list.length) throw new Error('등록할 FR 번호가 없습니다');
+  if (!String(by || '').trim()) throw new Error('검수원을 먼저 선택하세요');
+  const base = `voyages/${voyageKey}/${mode}`, now = Date.now();
+  const cur = (await _peekRead(ref(db, `${base}/bbFull`))) || {};   // 못 읽으면 모르는 채 적는다(막지 않는다)
+  const already = list.filter((cn) => cur[cn] && cur[cn].on === true), todo = list.filter((cn) => !already.includes(cn));
+  if (already.length) _writeNotice(`${already.map((cn) => `${cn} 는 이미 BB 화물로 등록돼 있어요${cur[cn].by ? `(${cur[cn].by} ${_hhmm(cur[cn].at)})` : ''}`).join(' · ')}`);
+  if (!todo.length && !photoData) return { ok: false, already: true, done: [] };
+  const group = _frCns([...list, ...already.flatMap((cn) => bbCnsOf(cur[cn])).filter((cn) => cur[cn] && cur[cn].on === true)]);   // 먼저 등록된 짝도 같은 묶음
+  const patch = {};
+  if (todo.length) for (const cn of group) patch[`${base}/bbFull/${cn}/cns`] = group;
+  for (const cn of todo) {
+    patch[`${base}/bbFull/${cn}/on`] = true;
+    patch[`${base}/bbFull/${cn}/at`] = now;
+    patch[`${base}/bbFull/${cn}/by`] = by;
+    patch[`${base}/bbFull/${cn}/hist/${now}`] = { act: 'on', at: now, by, ...(photoData ? { photoTs: now } : {}) };
+  }
+  if (photoData) await _ackOrQueue(_writePhoto(voyageKey, now, _frPhotoItem(voyageKey, mode, now, group, photoData, by, 'bb'), { ...patch, ..._frPhotoMarks(base, now, group, by, 'bb') }), 'BB 화물 등록');
+  else await _ackOrQueue(update(ref(db), patch), 'BB 화물 등록');
+  return { ok: true, done: todo, already: already.length > 0, photoTs: photoData ? now : 0 };
+}
+//  되돌리기 — 같은 화물로 묶인 FR 을 함께 엠티로. 벌크 사진 표식은 걷는다(다시 등록하면 사진이 다시 필요하다) · 사진 본체와 누가 언제 했는지는 남긴다.
+//    fallbackCns — 화면이 보여 준 묶음(기록을 못 읽었을 때만 쓴다).
+export async function fbClearBbFull(voyageKey, cn0, by, fallbackCns = []) {
+  assertCanRecordWork('BB 화물 등록 되돌리기');
+  const [cn] = _frCns(cn0);
+  if (!voyageKey || !cn) throw new Error('되돌릴 FR 번호가 없습니다');
+  if (!String(by || '').trim()) throw new Error('검수원을 먼저 선택하세요');
+  const base = `voyages/${voyageKey}/loading`, now = Date.now();
+  const [cur, ph] = await Promise.all([_peekRead(ref(db, `${base}/bbFull`)), _peekRead(ref(db, `${base}/frPhoto`))]);
+  let list;
+  if (cur === undefined) list = _frCns([cn, ...fallbackCns]);
+  else {
+    const M = cur || {};
+    //  컨번호가 바뀐 컨은 옛 번호 칸에 기록이 있다 — 화면이 준 묶음까지 보고 켜져 있는 칸만 끈다.
+    const own = !!(M[cn] && M[cn].on === true);
+    const hit = _frCns([cn, ...bbCnsOf(M[cn]), ...(own ? [] : fallbackCns)]).filter((x) => M[x] && M[x].on === true && (x === cn || bbCnsOf(M[x]).includes(cn) || !M[cn]));
+    list = hit;
+    if (!hit.length) { _writeNotice(`${cn} 는 이미 되돌려져 있어요`); return { ok: false, already: true, done: [] }; }
+  }
+  const patch = {};
+  for (const x of list) {
+    const p = ph && ph[x] && ph[x].kind === 'bb' ? ph[x] : null;
+    patch[`${base}/bbFull/${x}/on`] = false;
+    patch[`${base}/bbFull/${x}/off_at`] = now;
+    patch[`${base}/bbFull/${x}/off_by`] = by;
+    patch[`${base}/bbFull/${x}/hist/${now}`] = { act: 'off', at: now, by, ...(p && p.ts ? { photoTs: p.ts } : {}) };
+    if (p) patch[`${base}/frPhoto/${x}`] = null;
+  }
+  await _ackOrQueue(update(ref(db), patch), 'BB 화물 등록 되돌리기');
+  return { ok: true, done: list };
+}
+//  FR 사진 붙이기 — 확인 전이든 뒤든 언제나. cns 가 여럿이면(같은 화물의 FR) 사진 한 장을 함께 쓴다.
+export async function fbSaveFrPhoto(voyageKey, mode, cns, photoData, by, kind = 'fr') {
+  assertCanRecordWork('FR 사진');
+  const list = _frCns(cns);
+  if (!voyageKey || !list.length || !photoData) throw new Error('사진 또는 컨 번호가 없습니다');
+  const ts = Date.now(), base = `voyages/${voyageKey}/${mode}`;
+  await _ackOrQueue(_writePhoto(voyageKey, ts, _frPhotoItem(voyageKey, mode, ts, list, photoData, by, kind), _frPhotoMarks(base, ts, list, by, kind)), 'FR 사진');
+  return ts;
 }
 
 // M3.5.6-fix: 테스트 데이터 삭제 함수들 (수석검수만 사용)

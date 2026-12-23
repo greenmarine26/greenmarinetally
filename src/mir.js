@@ -46,8 +46,10 @@ import {
   inspectorAllDone,   // 4.55-01: «검수 완료» 판정 한 벌(홈·수석 보드·보관 보고·홀드 잔여 공용)
   dischargeAccuracyOf, isPctcVoyage,   // 4.56: 미르 «양하 정확도» — 출발항별 EDI 계획 대비 실제 양하 순서 일치율
   guideTwinOf, swapWarnWordOf, hatchReportTs,   // 4.38: hatchReportTs — 해치 보고의 사건 시각 한 벌(자동 기록은 eventTs) · 4.23-01 3차: 자동 가이드와 같은 트윈 묶기(맞교환 자리는 짝 짐작 안 함) · 규격 다른 맞교환은 «자리 미정»(화면과 같은 말)
-  degText,   // 5.13-01: 리퍼 온도 단위 한 벌
+  degText,   // 5.13-01: 리퍼 온도 단위 한 벌,
+  isFrPhotoMissing,   // 5.67: FR 사진 필요 판정 한 벌
 } from './utils.js';
+import { foldBbCargo } from './bbCargo.js';   // 5.67: 지난 항차 견주기에도 BB 등록 FR 은 풀
 import {
   TWIN_MAX_TOTAL_KG, TWIN_CAUTION_TOTAL_KG, twinWtOf, twinDiffLimit, buildTwinPairs, analyzeTwinPairs, parseNaturalQuery, applyNLFilter, generateLocalAnswer, generateBriefing, generateIntroAnswer,
   generateTimeAnswer, generateWakeAnswer, generatePilotAnswer, generateTwinCheckAnswer, generateHandover, generateFoodAnswer, answerAboutAlert,
@@ -1062,7 +1064,7 @@ export function answerDischargeAccuracy(voyage, ship, rows) {
 export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
   if (!E || !((E.dis || 0) + (E.lod || 0) > 0)) return null;
   const info = (voyage && voyage.info) || {};
-  const sides = []; const K = { rf20: 0, rf40: 0, dg: 0, xr: 0, fr: 0, ot: 0, tk: 0, oog: 0 };
+  const sides = []; const K = { rf20: 0, rf40: 0, dg: 0, xr: 0, fr: 0, ot: 0, tk: 0, oog: 0, frp: 0 };
   const SP = [];   // 4.39-02: 예상 실오류(주의 박스와 같은 판정 · 리스트로 센다)
   const noList = [];
   for (const [m, kr] of [['discharge', '양하'], ['loading', '선적']]) {
@@ -1078,7 +1080,7 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
     for (const cn of want) if (!seen.has(cn) && _rec[cn] && typeof _rec[cn] === 'object') { seen.add(cn); arr.push({ ..._rec[cn], cn, _mode: m, ...(_xl[cn] ? { _xray: true } : {}) }); }
     const B = briefCountsOf(arr);
     for (const c of B.rf) { if (sizeLenOf(c) === '20') K.rf20 += 1; else K.rf40 += 1; }   // 4.88: 규격 길이 한 벌
-    K.dg += B.dg.length; K.fr += B.fr.length; K.ot += B.ot.length; K.tk += B.tk.length; K.oog += B.oog.length;
+    K.dg += B.dg.length; K.fr += B.fr.length; K.frp += B.fr.filter(isFrPhotoMissing).length; K.ot += B.ot.length; K.tk += B.tk.length; K.oog += B.oog.length;
     if (m === 'discharge') K.xr += B.xr.length;
     for (const x of sealPredictOf(arr, (voyage && voyage[m] && voyage[m].records) || null, (voyage && voyage[m] && voyage[m].ediContainers) || null)) SP.push(x);
     const recs = voyage && voyage[m] && voyage[m].records;
@@ -1095,7 +1097,7 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
   if (opts.collecting) L.push('· 선적 자료 수집중이라(리스트만 왔고 EDI 는 아직) 무브·예상 시간은 아직 세지 않아요');
   else for (const x of workTimeLinesOf(E, opts.gangsHyp || 0)) L.push(x);
   const warn = [];
-  if (K.fr) warn.push(`FR 사진 ${K.fr}대`);
+  if (K.frp) warn.push(`FR 사진 ${K.frp}대`);   // 5.67: 사진이 필요한데 없는 것만(utils.needsFrPhoto 한 벌 — 엠티 FR 은 아니다)
   if (K.xr) warn.push(`XRAY 실 달기 ${K.xr}대`);
   if ((K.rf20 + K.rf40) && !opts.rfSkip) warn.push(`리퍼 온도 체크 ${K.rf20 + K.rf40}대`);
   if (SP.length) warn.push(`예상 실오류 ${SP.length}건(${SP.slice(0, 3).map((x) => `${x.cn} 「${x.seal}」`).join(', ')}${SP.length > 3 ? ' 등' : ''} — 실물 확인)`);   // 4.39-02 검수사 2026-10-20 «실오류 하나 있었는데 왜 안알려줬어?»   // 감사 B2 — 온도 세부(기준 없음·실물 미확인)는 두 앱 행의 온도 칸이 달라 여기서 세지 않는다(«리퍼» 조회·브리핑이 말한다)
@@ -4225,8 +4227,9 @@ export async function fetchPrevCmp(ctx) {
   if (prevKey) {
     //  보관 항차는 EDI 원문(raw)까지 들어 있어 크다 — 견주기에 쓰는 컨 행(ediContainers·records)만 받는다.
     const P = (md, part) => _getJson(`archive/${encodeURIComponent(prevKey)}/${md}/${part}`, 8000).catch((e) => { console.warn('[미르] 지난 항차 보관 자료 받기 실패:', md, part, e); return null; });
-    const [de, dr, le, lr] = await Promise.all([P('discharge', 'ediContainers'), P('discharge', 'records'), P('loading', 'ediContainers'), P('loading', 'records')]);
-    if (de || dr || le || lr) prevVoy = { discharge: { ediContainers: de || {}, records: dr || {} }, loading: { ediContainers: le || {}, records: lr || {} }, info: { vsl: S(inf.vsl) } };
+    const [de, dr, le, lr, bb] = await Promise.all([P('discharge', 'ediContainers'), P('discharge', 'records'), P('loading', 'ediContainers'), P('loading', 'records'), P('loading', 'bbFull')]);
+    if (de || dr || le || lr) prevVoy = { discharge: { ediContainers: de || {}, records: dr || {} }, loading: { ediContainers: le || {}, records: lr || {}, ...(bb ? { bbFull: bb } : {}) }, info: { vsl: S(inf.vsl) } };
+    prevVoy = foldBbCargo(prevVoy);   // 5.67: 지난 항차의 BB 등록 FR 도 풀
   }
   const val = { voys, prevKey, prevVoy };
   if (curK) _prevCache[curK] = { at: Date.now(), val };

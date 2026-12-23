@@ -441,6 +441,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_keyslot564.cjs || { echo "✗ 5.64 키자리 연막검사 실패 — 배포 금지"; exit 1; }   # 5.64 연태배 키자리 — 자료에 없는 20피트 빈 컨
   node tools/smoke_activity566.cjs || { echo "✗ 5.66 한 일·상황판 이름 연막검사 실패 — 배포 금지"; exit 1; }   # 5.66 관리앱 활동 «한 일»(출력·입력 기록) · 상황판 호기 이름(미르 등록)·맨 밑 줄 보고 이름
   node tools/smoke_ownact565.cjs || { echo "✗ 5.65 입력한 일·TXT 가르기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.65 관리앱 활동 «입력한 일» · 한꺼번에 놓는 칸이 TXT 내용으로 가르기
+  node tools/smoke_bb567.cjs || { echo "✗ 5.67 BB 화물·FR 사진 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67 엠티 FR 위 벌크 등록 = 풀 · 사진 필요 알림(막지 않음)
   node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   node tools/smoke_lugbulk53501.mjs || { echo "✗ 수화물·벌크 마감텔리 기준 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-01
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02

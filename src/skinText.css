@@ -83,6 +83,7 @@
 :root[data-skin="2"][data-bright="4"] .text-cyan-500 { color: rgb(21 94 117); }   /* 2.06 → cyan-800 */
 :root[data-skin="2"][data-bright="4"] .text-emerald-300\/70 { color: rgb(4 120 87); }   /* 2.82 → emerald-700 */
 :root[data-skin="2"][data-bright="4"] .text-emerald-300\/80 { color: rgb(4 120 87); }   /* 3.33 → emerald-700 */
+:root[data-skin="2"][data-bright="4"] .text-emerald-300\/90 { color: rgb(4 120 87); }   /* 3.94 → emerald-700 */
 :root[data-skin="2"][data-bright="4"] .text-emerald-400 { color: rgb(4 120 87); }   /* 3.20 → emerald-700 */
 :root[data-skin="2"][data-bright="4"] .text-emerald-400\/70 { color: rgb(4 120 87); }   /* 2.25 → emerald-700 */
 :root[data-skin="2"][data-bright="4"] .text-emerald-400\/80 { color: rgb(4 120 87); }   /* 2.54 → emerald-700 */

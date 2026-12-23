@@ -408,6 +408,7 @@ export function tagBundleDoc(containers, voyage) {
 }
 //  bdoc — bundleDocFor(항차, 컨 목록) 의 결과(서류가 이 방향에 닿을 때만 있다). 없으면 ptkContainers 가 찍은 _bdoc → 그것도 없으면 4.54 자리 규칙.
 export function bundleKeyOf(c, mode, bdoc) {
+  if (c && c._bbOn) return '';   // 5.67: 벌크를 올려 등록한 FR(BB 화물)은 빈 FR 묶음이 아니다 — 서류에 있어도 낱개
   if (bdoc) return (c && bdoc.byCn.get(String(c.cn || '').toUpperCase())) || '';
   if (c && c._bdoc !== undefined) return c._bdoc;   // 4.55: ptkContainers 가 서류 묶음 키(없으면 '' = 낱개)를 찍어 둔 컨
   if (!(c && c.fe === 'E' && (c.fr || isFlatRackIso(c.iso)))) return '';

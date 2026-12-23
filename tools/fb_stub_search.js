@@ -37,6 +37,7 @@ export const fbClearActualPosition = async () => true;
 export const fbClearAllActiveWork = async () => true;
 export const fbClearAllReports = async () => true;
 export const fbClearAllReportsAllVoyages = async () => true;
+export const fbClearBbFull = async () => true;
 export const fbClearBroadcast = async () => true;
 export const fbClearFeedback = async () => true;
 export const fbClearKeepOnboard = async () => true;   // 4.48
@@ -133,6 +134,7 @@ export const fbRzorSeqRemove = async () => true;
 export const fbSaveAiConsole = async (patch, by) => { window.__calls.push({ fn: 'saveAiConsole', patch, by }); window.__aiConsole = { ...(window.__aiConsole || {}), ...patch, at: Date.now(), by }; return window.__aiConsole; };   // 4.37
 export const fbSaveEdiContainers = async () => true;
 export const fbSaveEdiRaw = async () => true;
+export const fbSaveFrPhoto = async () => true;
 export const fbSaveISO403Photo = async () => true;
 export const fbSaveInspectCheck = async () => true;
 export const fbSaveListRecords = async () => true;
@@ -151,6 +153,7 @@ export const fbSeedFoodSpotsOnce = async () => true;
 export const fbSendUseReq = async (input) => { (window.__calls = window.__calls || []).push({ fn: 'sendUseReq', input }); return { ok: true, rec: { ...input, st: 'wait', at: 1 } }; };   // 5.42
 export const fbSetAckOrQueue = async (path, val) => { window.__calls.push({ fn: 'setPath', path, val }); return undefined; };   // 5.31-01: 작업 보고 창 진행 표시
 export const fbSetActualPosition = async () => true;
+export const fbSetBbFull = async () => true;
 export const fbSetBroadcast = async () => true;
 export const fbSetConeAllow = async () => true;
 export const fbSetCrewPool = async () => true;

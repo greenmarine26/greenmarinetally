@@ -27,6 +27,8 @@ import { fbSetShiftManual, fbClearShiftManual } from '../firebase.js';   // 4.82
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbUpdateRecordField, fbPickIso, fbClearPickIso, fbPickPod, fbClearPickPod, fbSetKeepOnboard, fbClearKeepOnboard, fbGetKeepOnboard, fbSetEmptySeal, fbReassignContainerPosition, fbSetActualPosition, fbClearActualPosition } from '../firebase.js';
 import PhotoReportModal from './PhotoReportModal.jsx';
 import ISO403PhotoModal from './ISO403PhotoModal.jsx';
+import BbFrBox from './BbFrBox.jsx';   // 5.67: BB 화물 등록 · FR 사진 필요
+import { bbLive } from '../bbCargo.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import ChoiceModal, { useChoice } from './ChoiceModal.jsx';   // TallyOne 1.53: 취소는 뜻이 둘 — 갈래를 고르게 한다.
 import PositionEditModal from './PositionEditModal.jsx';
@@ -77,7 +79,8 @@ const ISO_OPTIONS = [
   { iso: '45T1', label: '40HC 탱크',                  flags: { tk: true } },
 ];
 
-export default function ContainerDetailModal({ variant = 'modal', c, comp, isXray, xraySeal, xraySeals = null, mode, voyageKey, voyageInfo, inspector, onClose, sealMode, allContainers = [], workBay = null, workTier = null, onStartSwap = null, records = null, shiftCns = null, mfnList = null, mfnVoyage = null }) {   // 3.2-01: records·shiftCns — 통과분 문지기 재료(리스트 등재·시프팅은 작업분)
+export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, isXray, xraySeal, xraySeals = null, mode, voyageKey, voyageInfo, inspector, onClose, sealMode, allContainers = [], workBay = null, workTier = null, onStartSwap = null, records = null, shiftCns = null, mfnList = null, mfnVoyage = null }) {   // 3.2-01: records·shiftCns — 통과분 문지기 재료(리스트 등재·시프팅은 작업분)
+  const c = useMemo(() => bbLive(c0, mfnVoyage && mfnVoyage[mode]), [c0, mfnVoyage, mode]);   // 5.67: 열어 둔 채 BB 등록·되돌리기·FR 사진을 해도 풀·엠티와 사진 표시가 바로 맞는다
   const [editingSeal, setEditingSeal] = useState(false);
   const keyInfo = useKeyInfo(mfnVoyage);   // 5.64: 키자리
   const [editingXSeal, setEditingXSeal] = useState(false);
@@ -693,6 +696,9 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
               </div>
             </div>
           )}
+
+          {/* 5.67: BB 화물(엠티 FR 위 벌크) 등록·되돌리기 · «사진이 필요합니다»(막지 않음) — 통과화물에는 안 보인다 */}
+          {canCompleteContainer(c, mode, records, shiftCns) && <BbFrBox c={c} voyage={mfnVoyage} voyageKey={voyageKey} mode={mode} inspector={inspector} askConfirm={askConfirm}/>}
 
           {/* M4.9: ISO403 사진 의무 강조 박스 (미촬영 시) */}
           {needsISO403Photo && !iso403PhotoTaken && (

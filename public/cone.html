@@ -906,7 +906,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-01</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-02</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1381,8 +1381,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.66';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.12-01';   // ★ 3.12-01 (TallyOne 5.59-01) 사용 기록(접속·선박)을 DB 출입증을 받은 뒤 보낸다 — 잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것(검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
+window.__APPV='TallyOne 5.67';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.12-02';   // ★ 3.12-02 (TallyOne 5.67) BB 화물(엠티 FR 위 벌크)로 등록한 FR 을 콘앱도 풀로 읽는다 — loading/bbFull 한 칸만 더 받는다
+// (앞 판) window.__CONEV='ConeOne 3.12-01';   // ★ 3.12-01 (TallyOne 5.59-01) 사용 기록(접속·선박)을 DB 출입증을 받은 뒤 보낸다 — 잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것(검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
 // (앞 판) window.__CONEV='ConeOne 3.12';   // ★ 3.12 (TallyOne 5.58) 막힌 화면이 처음 10분은 15초마다 승인을 다시 본다(승인하면 바로 열리게 — 검수사 2026-12-16 15:54).
 // (앞 판) window.__CONEV='ConeOne 3.11-02';   // ★ 3.11-02 (TallyOne 5.57-03) 주인 기기 콘앱 401 — 주인 기기도 출입증 판정을 따르고(막힌 화면을 건너뛰지 않음), 출입증은 같은 폰 검수앱의 구글 로그인 열쇠를 이어 받는다. 검수사 2026-12-16 09:06 폰 화면.
 // (앞 판) window.__CONEV='ConeOne 3.11-01';   // ★ 3.11-01 (TallyOne 5.56-01) DB 출입증 잠근 판 — 기능 변경 없이 스위치만(db-pass.js 의 DbPass.enforce=true). 막힌 폰은 창구 답으로 막힌 화면·사용 요청서
@@ -1827,14 +1828,29 @@ async function ctEdiUnchanged(voyageKey, mode){
      두 번째 값(`list`)에 자리 없는 평택분 행을 같이 낸다 — 같은 JSON 을 두 번 받지 않는다(부두 약신호).
      첫 값은 종전 그대로라 부르는 쪽이 안 바뀐다. */
 const _ediReadFail = {discharge:false, loading:false};   // ★ 3.00-02: 고를 때 그 모드 EDI 를 못 받았나(신호) — 안내가 «EDI 없음»이라 하지 않게
+/* ★ 3.12-02 (TallyOne 5.67) — BB 화물(엠티로 실은 FR 위에 벌크)로 등록한 FR 은 풀이다. 자료(ediContainers·EDI 원문)의 E 는 그대로 두고 받은 행에만 얹는다.
+     저장 자리·규칙은 검수앱 src/bbCargo.js. 못 받으면 종전대로 엠티로 보이고 콘솔에 남긴다. */
+const _bbOn = {};   // 항차키 → 지금 등록된 컨번호 집합(선적)
+async function coneBbLoad(voyageKey, mode){
+  if(mode!=='loading') return;
+  try{ const r=await fbFetch(`voyages/${encodeURIComponent(voyageKey)}/loading/bbFull.json`);
+    if(!r || !r.ok) throw new Error('HTTP '+(r&&r.status));
+    const j=await r.json(); _bbOn[voyageKey]=new Set(Object.keys((j&&typeof j==='object')?j:{}).filter(function(k){ return j[k]&&j[k].on===true; }));
+  }catch(e){ console.warn('[콘 3.12-02] BB 화물 등록을 못 받음 — 자료의 풀·엠티 그대로 봅니다:', e); }
+}
+function coneBbRows(rows, voyageKey){
+  const on=_bbOn[voyageKey]; if(!on || !on.size) return rows;
+  return (rows||[]).map(function(r){ return r&&on.has(r.cn) ? Object.assign({}, r, {fe:'F'}, r.iso ? {iso:String(r.iso).replace(/^(\d{2})PE$/i,'$1P1')} : null) : r; });
+}
 async function fbFetchEdiContainers(voyageKey, mode, withList){
   let res;
   try{ res=await fbFetch(`voyages/${encodeURIComponent(voyageKey)}/${mode}/ediContainers.json`, { headers: { 'X-Firebase-ETag':'true' } }); }catch(e){ _ediReadFail[mode]=true; throw e; }   // 2.47: ETag 를 받아 둔다(ctEdiUnchanged 가 대조)
   if(!res.ok){ _ediReadFail[mode]=true; return null; }   // 3.00-02: 못 받은 것은 표시해 «EDI 없음»과 가른다 · 2.47(2차 시뮬 지적): 못 받은 것(null)과 «빈 리스트»([])는 다르다 — 부르는 쪽이 갈라 본다
   try{ const et = res.headers && res.headers.get ? res.headers.get('ETag') : null; if(et) _ediEtag[`${voyageKey}/${mode}`] = et; }catch(e){ console.warn('[콘 2.47] ETag 못 읽음 —', e); }
   const obj=await res.json();
+  await coneBbLoad(voyageKey, mode);   // 3.12-02
   if(!obj || typeof obj!=='object') return withList ? {ptk:null, list:[]} : null;
-  const rows=[], list=[];
+  let rows=[], list=[];
   for(const k in obj){
     const c=obj[k]||{};
     const r=_ediRowOf(c);
@@ -1844,6 +1860,7 @@ async function fbFetchEdiContainers(voyageKey, mode, withList){
     }
     rows.push(r);
   }
+  if(mode==='loading'){ rows=coneBbRows(rows, voyageKey); list=coneBbRows(list, voyageKey); }   // 3.12-02
   // 평택분만 — 검수앱 ediContainers는 전체(타지역 포함)라 여기서 걸러야 함.
   //   (이전: 이 경로엔 필터가 없어 작업 없는 타지역 베이까지 콘 계산에 들어가던 버그)
   //   양하(discharge) = POD가 평택, 선적(loading) = POL이 평택. parseEDI와 동일 기준.
@@ -2110,7 +2127,7 @@ async function selectVoyage(voyageKey){
             if(!(state.stow.ediRowsAll&&state.stow.ediRowsAll.length)){
               const d=parsePositions(t);
               // V8.98-09: 항구정보(POD/POL) 있는 raw만 채택 — 순수 베이플랜(POD 없음)은 ediContainers(평택 분류) 유지(V8.98-06 회귀 방지).
-              if(d&&d.rowsAll&&d.rowsAll.length && d.rowsAll.some(function(r){return r.pod||r.pol;})) state.stow.ediRowsAll=d.rowsAll;
+              if(d&&d.rowsAll&&d.rowsAll.length && d.rowsAll.some(function(r){return r.pod||r.pol;})) state.stow.ediRowsAll=coneBbRows(d.rowsAll, voyageKey);
             }
           }
         }catch(_){}

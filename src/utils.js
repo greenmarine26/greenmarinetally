@@ -5,6 +5,7 @@ import { storageFor } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸�
 import { isChiefDuty } from './equipHold.js';   // 5.44-03: 상황판 AI 칩에서 수석을 뺀다 — 수석 판정 한 벌(equipHold 는 workShift·staffList 만 불러 순환 없음)
 import { inspectorStatus } from './inspectorStatus.js';   // 5.09: 수석 접속 판정(presentChiefsOf)은 홈·상황판과 같은 한 벌
 import { keySuspectsOf, restoreKeySuspects } from './keySlots.js';   // 5.64: 키자리(자료에 없는 20피트 빈 컨) 판정 한 벌 — keySlots 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다
+import { bbRows, bbMarksOf, unfoldBbCargo } from './bbCargo.js';   // 5.67: BB 화물(엠티 FR 위 벌크) 한 벌 — 순환이라 서로 함수 안에서만 쓴다
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌 — tallyReport 도 utils 를 부르지만(순환) 서로 함수 안에서만 쓴다(모듈을 읽는 시점에 상대 값을 쓰는 곳 없음 — smoke_onebook487 이 두 순서로 읽어 본다)
 import { trackCranes } from './craneTrack.js';
 import { listBaseKey as _lrBaseKey, newerListRev as _lrNewer } from './listRevision.js';   // 5.39: 앱 리스트 올리기 판 순서 — 합본과 같은 개정 서열(listRevision 은 import 가 없어 순환 없음)   // 5.21: 같은 시각 다른 호기 위치로 컨마다 호기를 따라가는 한 벌(순수 모듈 — utils 를 부르지 않는다)
@@ -45,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — 미르·검색창으로 등록한 호기 검수원 이름이 로그인과 상관없이 바로 나온다(craneCrew 에 src·by) · 카드 맨 밑 줄에 보고 이름과 시각(«3호기 양하 시작 11:49» — reportTitleOf 한 벌) ② 관리앱 «활동» 맨 위 «한 일» — 출력·입력까지 사람이 한 일 전체(activity_log 의 work 줄 · 10분 안은 한 줄 · activityLog.logWork). 검수사 2026-12-23 «출력 작업은 표기가 안되나요?» · «3호기 2시간전은 뭘 의미 하는거죠».
+export const APP_VERSION = 'TallyOne 5.67'   // 5.67 BB 화물 — 선적 엠티 FR 상세의 «BB 화물 — 벌크 실림»으로 등록하면 그 FR 을 앱 전체에서 풀로 세고 되돌리면 엠티(판정 한 벌 src/bbCargo.js · 저장은 loading/bbFull — 리스트·EDI 의 E 값은 그대로) · 사진 없는 풀 FR 에 «사진이 필요합니다» 알림(utils.needsFrPhoto 한 벌 · 막지 않음). 검수사 2026-12-23 «선적후 벌크화물이 실리면 풀로 잡는게 맞습니다» · «막으면 안됩니다 … 사진이 필요하다는것만 알려주면됩니다».
+// (앞 판) APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — 미르·검색창으로 등록한 호기 검수원 이름이 로그인과 상관없이 바로 나온다(craneCrew 에 src·by) · 카드 맨 밑 줄에 보고 이름과 시각(«3호기 양하 시작 11:49» — reportTitleOf 한 벌) ② 관리앱 «활동» 맨 위 «한 일» — 출력·입력까지 사람이 한 일 전체(activity_log 의 work 줄 · 10분 안은 한 줄 · activityLog.logWork). 검수사 2026-12-23 «출력 작업은 표기가 안되나요?» · «3호기 2시간전은 뭘 의미 하는거죠».
 // (앞 판) APP_VERSION = 'TallyOne 5.65'   // 5.65 관리앱 «활동» 검수앱 쪽 맨 위 «입력한 일» — 지금 항차에 이미 있는 이력(XRAY·실번호·엠티실)을 «이름 시각 배 무엇 입력 N대» 한 줄로(ownerBoard.inputBoard 한 벌 · 새로 쓰는 기록 없음) · 이름 누른 기록 판에도 섞임. 자료 탭 «한꺼번에 놓으세요» 칸은 이름으로 못 가린 TXT 를 내용 첫머리로 가른다(dropRoute → autoRegApi.classifyTallyFile 한 벌). 검수사 2026-12-23 «송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요» · «여기로 읽으면 못읽고 EDI로 읽으니 읽혔습니다». 연막 tools/smoke_ownact565.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.64'   // 5.64 키자리(연태 OBWH 홀드 싱글자리 열 칸 — 자료에 없는 20피트 빈 컨이 늘 실려 있는 칸) 신호 — 판정 한 벌 src/keySlots.js · 바로 위 컨이 카드·상세에 뜨거나 완료되면 «이 아래는 키자리» · 베이 그림 «키» · 자료에 없는 번호 빨간 안내 · 자료에 없는 20피트 공은 초과로 저장 안 함 · 터미널이 내린 것으로 오면 키자리 의심(대수·MFN·추가분 밖) · 선적에서는 막힌 칸(고를 수 없음 · 저장 안 함 · 선적 플랜 인쇄 X). 검수사 2026-12-22 «키자리에 있는컨이라 내려서는 안된다는 신호를 줘야 합니다» · «선사의 지시없이는 아무도 못내립니다». 연막 tools/smoke_keyslot564.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.62'   // 5.62 시작 보고를 마치면 그 모드 베이모드가 바로 열린다(남은 장이 하나면 저절로 · 여럿이면 장만 한 번) · 한쪽 단만 남았거나 양하 데크가 남은 장은 단을 묻지 않는다 · 커버가 이미 열린 장에서 데크를 마치면 홀드로. 검수사 2026-12-22 «양하든 선적이든 베이모드로 봅니다» · «올려도 된다고 해주세요»(피클(미르) 초안 · 뮤즈 · 제미나이 · 코파일럿 · 합침 클로드).
@@ -145,8 +147,10 @@ export const APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — �
 //  5.57 — 관리앱 독립(주인 일은 구글 계정) — 소유자 관리 몫이라 «[관리]» 표지(소유자만 배너).
 // (앞 판) APP_NOTE = '[관리] 5.63 인원 관리가 다른 탭처럼 화면으로 열리고, 이름을 누르면 막기와 권한이 나옵니다. 퇴사한 사람은 기타 탭에서만 봅니다.';
 //  5.65 — 글은 자료 탭 고침만 적는다(관리앱 «입력한 일»은 소유자 전용이라 안 적음). 표지는 5.60~5.64 와 같은 «[관리]» — 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)이 이 표지를 요구한다.
+//  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
+export const APP_NOTE = '[관리] 5.67 빈 FR 에 벌크를 올리면 컨 상세에서 풀로 등록합니다. 사진이 없는 풀 FR 은 사진이 필요하다고 알려 줍니다.';
 //  5.66 — 수석 상황판 고침만 적는다(관리앱 «한 일»은 소유자 전용이라 안 적음). 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로.
-export const APP_NOTE = '[관리] 5.66 상황판에 미르로 등록한 검수원 이름이 바로 나옵니다. 카드 맨 아래 줄에는 무슨 보고였는지와 시각이 나옵니다.';
+// (앞 판) APP_NOTE = '[관리] 5.66 상황판에 미르로 등록한 검수원 이름이 바로 나옵니다. 카드 맨 아래 줄에는 무슨 보고였는지와 시각이 나옵니다.';
 // (앞 판) APP_NOTE = '[관리] 5.65 자료 탭의 한꺼번에 놓는 칸이 이름으로 모르는 TXT 파일도 내용을 읽어 EDI면 올립니다.';
 // (앞 판) APP_NOTE = '[관리] 5.64 연태배는 키자리 위 컨을 내릴 때 아래 컨을 내리지 말라고 알립니다. 선적에서는 키자리를 막아 자료에 없는 컨을 넣지 못합니다.';
 // (앞 판) APP_NOTE = '[관리] 5.62 작업 시작을 보고하면 베이모드가 바로 열립니다. 남은 베이가 여럿이면 베이만 한 번 고르고, 한쪽 단만 남았으면 단은 묻지 않습니다.';
@@ -1873,6 +1877,16 @@ export function isISO403PhotoTaken(c) {
   if (!c) return false;
   return !!(c.iso403_photo_url || c.iso403_photo_ts);
 }
+
+//  ★ 5.67 — FR 사진이 필요한 컨인가(한 벌 — 컨 상세 · 확인 직후 알림 · 마감 점검 · 미르가 이것만 부른다). 대상을 바꾸려면 여기만 고친다.
+//    풀 FR 과 BB 화물로 등록한 FR(fe 가 F 로 얹혀 있다)이 대상 · 벌크가 없는 엠티 FR(빈 FR 묶음 포함)과 번호 없는 자리는 아니다. 막는 데 쓰지 않는다 —
+//    검수사 2026-12-23 «막으면 안됩니다 양하처리후 사진을 찍을수도 있고 선적처리후 사진을 찍을 수도 있습니다. 다만 사진이 필요하다는것만 알려주면됩니다».
+export function needsFrPhoto(c) {
+  if (!c || !c.cn || isSlotEntry(c) || !isFlatRackContainer(c)) return false;
+  const fe = String(c.fe || '').toUpperCase();
+  return fe ? fe !== 'E' : !/^\d{2}PE$/.test(String(c.iso || '').toUpperCase().trim());   // F/E 를 모르면 풀(앱 표준) — 파서의 공컨 표식(42PE)만 엠티
+}
+export const isFrPhotoMissing = (c) => needsFrPhoto(c) && !c.fr_photo_ts;
 
 /** ★ 3.60-11 (진단 M10) — 베이플랜 칸의 규격 글자 한 벌.
  *  파서 tp 는 BAPLIE 에서 길이만 보고 적는다(22→«20'GP» · 45→«40'HC») — 그래서 22R1·2230·45R1·4530 리퍼와 OT·FR·TK 가 «GP/HC» 로 찍혔다.
@@ -5139,7 +5153,10 @@ export function bundleRepsOf(voyage, mode) {
     inEdi.add(String((c && c.cn) || k || '').trim().toUpperCase());
   }
   const out = [];
-  for (const g of bundleGroupsOf(voyage)) {
+  const bb = bbMarksOf(sec);   // 5.67: 벌크를 올린 FR 은 빈 FR 묶음이 아니다
+  for (const g0 of bundleGroupsOf(voyage)) {
+    const g = bb.size ? { ...g0, cns: g0.cns.filter((cn) => !bb.has(cn)) } : g0;
+    if (g.cns.length < 2) continue;
     const hit = g.cns.filter((cn) => inEdi.has(cn));
     if (hit.length !== 1) continue;
     out.push({ rep: hit[0], others: g.cns.filter((cn) => cn !== hit[0]), no: g.no });
@@ -10746,7 +10763,7 @@ export function ediMapFromRaw(sec) {
   }
   if (!best || !Object.keys(best).length) return null;
   //  5.38-01: 원문 EDI 는 선사 변경 전 번호를 들고 있다 — 저장본 EDI 칸·리스트의 prevCn 짝으로 새 번호로 잇는다(cnChangePairs 한 벌의 결과).
-  return applyCnChange(best, cnChangeOf(sec?.ediContainers, sec?.records));
+  return bbRows(applyCnChange(best, cnChangeOf(sec?.ediContainers, sec?.records)), sec);   // 5.67: BB 등록·FR 사진 표식은 원문을 다시 읽은 줄에도
 }
 
 // V9.07-03: 선박 전체 적부도용 컨 맵 — ediContainers엔 통과화물이 없다(수집기 등록 항차).
@@ -10789,7 +10806,8 @@ export function dropStaleRawEdi(voyage) {
 //  보관(archive) 처럼 항차를 DB 에 다시 쓰는 길은 이것으로 걸러낸 원문을 되돌려 놓고 표식을 지운다(자료를 잃지 않는다).
 export function restoreStaleRawEdi(voyage) {
   if (!voyage || typeof voyage !== 'object') return voyage;
-  let out = restoreKeySuspects(voyage);   // 5.64: 대수에서 가린 키자리 의심 완료 기록도 되돌린다(보관본은 RTDB 그대로)
+  let out = restoreKeySuspects(unfoldBbCargo(voyage));   // 5.67: 얹은 BB 풀 표시를 걷고(보관본의 E 값은 그대로 · bbFull 칸은 함께 보관)
+  // 5.64: 대수에서 가린 키자리 의심 완료 기록도 되돌린다(보관본은 RTDB 그대로)
   for (const mode of ['discharge', 'loading']) {
     const sec = out[mode]; const st = sec && sec._staleRawEdi;
     if (!st) continue;
@@ -13662,7 +13680,9 @@ export function applyAutoSwap(voyage) {
   const out = { ...voyage };
   const key = (b, r, t) => `${parseInt(b, 10)}_${String(r ?? '').padStart(2, '0')}_${String(t ?? '').padStart(2, '0')}`;
   const S = (v) => String(v ?? '').toUpperCase().trim();
-  const sameAttr = (a, b) => S(a.iso) === S(b.iso) && S(a.fe) === S(b.fe) && S(a.pod) === S(b.pod) && S(a.pol) === S(b.pol);
+  const feP = (x) => S(x._bbOn ? x._bbOn.fe0 : x.fe);   // 5.67: 자리 맞교환은 실을 때의 풀·엠티로 견준다(BB 등록은 실은 뒤 일)
+  const isoP = (x) => S(x._bbOn && x._bbOn.iso0 !== undefined ? x._bbOn.iso0 : x.iso);
+  const sameAttr = (a, b) => isoP(a) === isoP(b) && feP(a) === feP(b) && S(a.pod) === S(b.pod) && S(a.pol) === S(b.pol);
   for (const mode of ['discharge', 'loading']) {
     const sec = voyage[mode];
     if (!sec || typeof sec !== 'object' || !sec.ediContainers) continue;
