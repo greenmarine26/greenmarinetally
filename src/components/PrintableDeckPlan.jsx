@@ -337,7 +337,7 @@ export function deckPlanDate(info, override = '') {
   return override || (dm ? dm[1] : new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));
 }
 
-export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {}, termWork = {}, voyageInfo = {}, mode = 'discharge', onClose, onExcel, staticPreview = false, initialBw = null, dateOverride = '', inspector = '' }) {
+export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {}, termWork = {}, voyageInfo = {}, mode = 'discharge', onClose, onExcel, staticPreview = false, initialBw = null, dateOverride = '', inspector = '', onPrinted = null }) {
   const [bw, setBw] = useState(() => {
     if (initialBw != null) return !!initialBw;
     try { return localStorage.getItem('cpv2_bw') === '1'; } catch { return false; }
@@ -350,12 +350,12 @@ export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {},
   const model = useMemo(() => buildPrintModel({ plan, containers, xrayMap, termWork, vsl: info.vslFull || 'RIZHAO ORIENT', date, mode }),
     [plan, containers, xrayMap, termWork, info.vslFull, date, mode]);
   const btn = (bg, fg) => ({ padding: '6px 10px', background: bg, color: fg, border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12, fontWeight: 'bold' });
-  const doPrint = () => { setNotice(''); window.print(); };
-  const doPdf = () => { setNotice("인쇄 창에서 대상(프린터)을 «PDF로 저장» 으로 고르세요."); setTimeout(() => window.print(), 150); };
+  const doPrint = () => { setNotice(''); if (onPrinted) onPrinted('출력'); window.print(); };
+  const doPdf = () => { setNotice("인쇄 창에서 대상(프린터)을 «PDF로 저장» 으로 고르세요."); if (onPrinted) onPrinted('출력'); setTimeout(() => window.print(), 150); };
   const doExcel = async () => {
     if (!onExcel || busy) return;
     setBusy(true); setNotice('Excel 만드는 중…');
-    try { const name = await onExcel(); setNotice(name ? `저장: ${name}` : ''); }
+    try { const name = await onExcel(); setNotice(name ? `저장: ${name}` : ''); if (onPrinted) onPrinted('엑셀'); }
     catch (e) { console.error('[4.04] 덱플랜 Excel 실패', e); setNotice(`Excel 오류: ${(e && e.message) || e}`); }
     setBusy(false);
   };

@@ -959,6 +959,7 @@ export default function PrintableCargoPlanV2({
   keyInfo = null,   // 5.64: 막힌 키자리(keySlots.keySlotInfoOf) — 선적 플랜에만 X·«키»
   duo = null,   // ★ ConeOne 2.60 — 콘앱 첫 화면이 넘긴다 {mode, tabs:[{mode,label}], onPick}. 없으면(검수앱) 아무것도 안 그린다.
   onClose,
+  onPrinted = null,
 }) {
   // M6.94.26: mode별 항차 선택 (카고플랜1과 통일).
   //   선적 카고플랜인데 양하 항차(voy_d)가 표시되던 버그 fix.
@@ -1600,6 +1601,7 @@ export default function PrintableCargoPlanV2({
   //  4.88-01: 인쇄 창에서 PDF 로 저장할 때 파일 이름 — 배 약자_항차_카스피 이름(예 PCSZ_2634E_CARGO_DISCHARGING_PLAN). 인쇄가 끝나면 원래 제목으로 돌린다.
   const printFileTitle = [String(voyageInfo?.code || voyageInfo?.vsl || '').toUpperCase(), String(effVoyNo || '').replace(/[^A-Za-z0-9]/g, ''), mode === 'discharge' ? 'CARGO_DISCHARGING_PLAN' : 'STOWAGE_INSTRUCTION'].filter(Boolean).join('_');
   const printWithFileName = () => {
+    if (onPrinted) onPrinted('출력');   // 5.66 «한 일» — 이 부품은 콘앱도 쓰므로 기록 함수를 직접 부르지 않는다
     const prev = document.title;
     document.title = printFileTitle;
     const back = () => { document.title = prev; window.removeEventListener('afterprint', back); };

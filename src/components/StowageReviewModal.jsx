@@ -10,6 +10,7 @@
 //
 // NBTD/MCSC 등 기존 정밀 등록 선박은 절대 건들지 않음 (덮어쓰기 방지)
 
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect } from 'react';
 import { X, FileText, Loader2, CheckCircle2, AlertTriangle, Save, Eye } from 'lucide-react';
 import { ocrStowagePdf, stowageToBayDictEntry, resolveAiKey } from '../gemini.js';   // 3.43: 공용 키(검수사 부담) → 개인 키
@@ -133,6 +134,7 @@ export default function StowageReviewModal({ file, onClose, onRegistered, inspec
         console.warn('[M6.14] Firebase 저장 실패:', e);
       }
 
+      if (fbSaved || lsSaved) logWork(`${entry.code} 베이사전 올리기`, { voyageKey: '' });
       setSavedResult({ entry, lsSaved, fbSaved });
       setPhase('done');
       if (onRegistered) onRegistered(entry);

@@ -179,7 +179,7 @@ const has = (a, s) => String(a || '').includes(s);
   const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   T(/type === 'hold_event'\) return;/.test(rd('src/components/WorkClosingChecklist.jsx')), '마감 점검 — 호기가 일했다는 근거에서 보류 기록 제외');
   T(/r\.type !== 'hold_event'/.test(rd('src/pages/ChiefDashboard.jsx')) && /r\.type === 'hold_event'\) return/.test(rd('src/pages/ChiefDashboard.jsx')), '수석 최근 작업 보고(삭제 단추 있는 목록)·항차별 마지막 보고에서 제외');
-  T(/hold_event:'보류 기록'/.test(rd('src/pages/VoyagePage.jsx')), '항차 작업 보고 이력 목록에는 «보류 기록» 으로 보인다');
+  T(/REPORT_KIND_KO\[r\.type\]/.test(rd('src/pages/VoyagePage.jsx')) && /REPORT_KIND_KO = \{[^}]*hold_event: '보류 기록'/.test(rd('src/utils.js')),   /* 5.66: 이름표는 utils 한 벌 */ '항차 작업 보고 이력 목록에는 «보류 기록» 으로 보인다');
   T(/fbReleaseHold\(voyageKey, mode, cns, inspector, equip\)/.test(rd('src/components/GuidedWorkPanel.jsx')), '해제 단추가 푼 사람·호기를 함께 넘긴다');
 
   // ⑦ 미르 — 배 코드는 원문이 전부 대문자인 것만(소문자 영어 낱말 ball ≠ 베이사전 코드 BALL)

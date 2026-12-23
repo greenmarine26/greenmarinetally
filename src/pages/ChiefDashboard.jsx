@@ -1,3 +1,4 @@
+import { logWork, logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState, useEffect } from 'react';
 import { LegendHero, LegendRows, LegendFE, LegendCompactRow } from '../components/LegendMotion.jsx';   // 5.02: 별첨1·2 모션 그림 + 4척 한 줄 요약
 import ChiefIdleBoard from '../components/ChiefIdleBoard.jsx';   // 5.33: 상황판 대기 화면(예정 선박 자료 상태 · 미르 브리핑)
@@ -17,7 +18,7 @@ import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(�
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 상황판 «검수원 N명» — 로그인 현황판과 같은 한 벌(검수사 2026-12-04 04:30 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»)
-import { craneMoveStateOf, CRANE_MOVE_KO } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
+import { craneMoveStateOf, CRANE_MOVE_KO, reportFootText } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
 import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
 import { healthSummary, heartbeatState } from '../health.js';  // TallyOne 1.0(L1): 수집기 상태 배너 — HomePage 204행과 같은 판정 헬퍼
@@ -392,8 +393,10 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     const modeKo = item.mode === 'discharge' ? '양하' : '선적';
     if (kind === 'seal') {
       downloadText(`LOLO_실번호리스트_${item.vsl}_${modeKo}_${stamp}.txt`, buildActualSealListText(meta, rows));
+      logOutput('LOLO 실번호 리스트', { voyageKey: item.voyageKey, mode: item.mode }, '내려받기');
     } else {
       downloadText(`LOLO_검수리스트_${item.vsl}_${modeKo}_${stamp}.txt`, buildLoadingListText(meta, rows));
+      logOutput('LOLO 검수 리스트', { voyageKey: item.voyageKey, mode: item.mode }, '내려받기');
     }
   };
 
@@ -464,6 +467,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     a.href = url; a.download = `오답리포트_${stamp}.txt`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    logOutput('오답 리포트', { voyageKey: '' }, '내려받기');
     setExportedTs(all.map(f => f._key));   // V9.57(I6): 비우기 대상 = 방금 내보낸 것의 실제 DB 키
     setFbNotice({ kind: 'ok', text: `✅ 오답 ${all.length}건 내보냄 — 파일 다운로드 확인 후 [비우기]를 누르세요.` });  // TallyOne 1.0(L5)
   };
@@ -472,6 +476,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     if (exportedTs.length === 0) { setFbNotice({ kind: 'err', text: '먼저 내보내기를 하세요. 내보낸 건만 비웁니다.' }); return; }  // TallyOne 1.0(L5)
     try {
       const n = await fbClearFeedback(exportedTs);
+      logWork('오답 비우기', { voyageKey: '' });
       setExportedTs([]);
       setFbNotice({ kind: 'ok', text: `🧹 저금통 비움: ${n}건 삭제. 새 오답은 다시 쌓입니다.` });  // TallyOne 1.0(L5)
     } catch (e) {
@@ -572,7 +577,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     Object.values(inspectors || {}).forEach((i) => {
       if (!i?.name) return;
       const here = i.assignVoyage ? i.assignVoyage === key : i.lastVoyage === key;
-      out[i.name] = { loggedIn: !!inspectorStatus(i), here: here && !chiefDeskOf(i, key), no: (i.assignVoyage === key ? crewCraneNo(i.assignEquip) : 0) || 0 };   // 5.44-02: 호기 없는 수석은 호기 칸 이름 후보가 아니다
+      out[i.name] = { loggedIn: !!inspectorStatus(i), at: Number(i.assignAt) || 0, here: here && !chiefDeskOf(i, key), no: (i.assignVoyage === key ? crewCraneNo(i.assignEquip) : 0) || 0 };   // 5.44-02: 호기 없는 수석은 호기 칸 이름 후보가 아니다
     });
     return out;
   };
@@ -1523,6 +1528,7 @@ function SealVoyageCard({ sv, onOpenVoyage }) {
         sealTargets: sv.targets,
         sealMode: sv.policy.mode,
       });
+      logOutput('엠티실 보고서', { voyageKey: sv.voyageKey, mode: sv.mode }, '엑셀');
       setNotice({ kind: 'ok', text: `✅ 다운로드: ${result.filename}\n${result.rowCount}대` });
     } catch (e) {
       setNotice({ kind: 'err', text: '실패: ' + e.message });
@@ -1637,7 +1643,7 @@ function FeedbackRow({ feedback: f }) {
           <span className="text-3xs text-dim-500 mono">v{f.appVersion}</span>
         </div>
         <div className="flex gap-1 flex-shrink-0">
-          <button onClick={() => fbResolveFeedback(f._key || f.ts, !f.resolved)}
+          <button onClick={() => fbResolveFeedback(f._key || f.ts, !f.resolved).then(() => logWork('오답 처리', { voyageKey: '' }), (e) => console.warn('[오답 처리] 실패', e))}
             title={f.resolved ? '미해결로 되돌리기' : '해결됨 표시'}
             className="text-2xs px-1.5 py-0.5 rounded bg-emerald-900/40 hover:bg-emerald-800/60 text-emerald-300 border border-emerald-700/40">
             {f.resolved ? '↩' : '✓'}
@@ -1648,7 +1654,7 @@ function FeedbackRow({ feedback: f }) {
             confirmLabel: '삭제',
             cancelLabel: '취소',
             danger: true,
-            onConfirm: async () => { await fbDeleteFeedback(f._key || f.ts); },
+            onConfirm: async () => { await fbDeleteFeedback(f._key || f.ts); logWork('오답 지움', { voyageKey: '' }); },
           })}
             title="삭제"
             className="text-2xs px-1.5 py-0.5 rounded bg-red-900/40 hover:bg-red-800/60 text-red-300 border border-red-700/40">
@@ -1870,6 +1876,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
         return;
       }
       await fbDeleteVoyage(row.key, { archived: true });   // 3.60-19: 보관소 저장 뒤라 휴지통 복사는 건너뜀
+      logWork('완료 저장', { voyageKey: row.key, mode: '' });
       setNotice({ kind: 'ok', text: `✅ ${row.vsl} 완료 저장 — 보관소로 이동했습니다.` });  // TallyOne 1.0(L5): 성공도 화면에 명시
     } catch (e) {
       console.error('[수석 완료] 실패:', row.key, e);
@@ -1902,6 +1909,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
   // TallyOne 1.7: TALLYBOX가 연결돼 있으면 다운로드 대신 `{선박}\{항차}\` 에 바로 쓴다.
   //   연결 안 됐거나 미지원 브라우저면 종전대로 다운로드(폴백). 실패해도 다운로드로 떨어진다.
   const _saveOrDownload = async (row, kind, filename, text) => {
+    logOutput(kind === 'asc' ? '실선적 ASC' : '실선적 EDI', { voyageKey: row.key, mode: 'loading' }, '내려받기');
     const v = voyages[row.key];
     const info = (v && v.info) || {};
     try {
@@ -1946,6 +1954,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = `${got.meta.vsl}_${got.meta.voy}_EDIT.xlsx`;
+      logOutput('수정용 엑셀', { voyageKey: row.key, mode: 'loading' }, '내려받기');
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
@@ -1967,6 +1976,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
       if (errors.length && !window.confirm(`형식 경고 ${errors.length}건:\n` + errors.slice(0, 8).join('\n') + '\n\n그래도 EDI를 만들까요?')) return;
       const meta = _ediMeta(key, voyages[key] || {});
       downloadText(`${meta.vsl}_${meta.voy}_ACTUAL_BAPLIE_수정본.edi`, buildActualBaplie(rows, meta));
+      logOutput('수정본 EDI', { voyageKey: key, mode: 'loading' }, '내려받기');
       setNotice({ kind: 'ok', text: `✅ 수정본 EDI 생성 완료 — ${rows.length}대 (엑셀 기준)` });  // TallyOne 1.0(L5)
     } catch (err) {
       setNotice({ kind: 'err', text: '엑셀 읽기 실패: ' + (err && err.message || err) });  // TallyOne 1.0(L5)
@@ -2804,7 +2814,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
         {alerts?.damage > 0 && <span className="bg-amber-900/60 text-amber-200 px-1.5 rounded font-bold">⚠️ {alerts.damage}</span>}
         {alerts?.sealError > 0 && <span className="bg-red-900/60 text-red-200 px-1.5 rounded font-bold">🚨 {alerts.sealError}</span>}
         {lastReport && (
-          <span className="text-dim-400 mono">{repIcon} {lastReport.equip || ''} {timeAgo(lastReport.ts)}</span>
+          <span className="text-dim-400 whitespace-nowrap max-w-full overflow-hidden text-ellipsis" data-board-report={lastReport.type || ''} title={`마지막 작업 보고 — ${reportFootText(lastReport)}`}>{repIcon} {reportFootText(lastReport)}</span>
         )}
       </div>
       </div>
@@ -2827,10 +2837,11 @@ function BroadcastComposer({ inspector, owner = false }) {   // 2.05-07: owner �
   const send = async () => {
     const t = text.trim();
     if (!t) return;
-    await fbSetBroadcast(t, owner ? '개발자' : (inspector || '수석'));   // 2.05-07: 소유자 = 개발자 명의(이름 안 나감)
+    await fbSetBroadcast(t, owner ? '개발자' : (inspector || '수석'));
+    logWork('공지 올림', { voyageKey: '' });   // 2.05-07: 소유자 = 개발자 명의(이름 안 나감)
     setText('');
   };
-  const clear = async () => { await fbClearBroadcast(); };
+  const clear = async () => { await fbClearBroadcast(); logWork('공지 내림', { voyageKey: '' }); };
   const readNames = Object.keys(reads || {});
   return (
     <div className="bg-ink-900 border border-amber-700/40 rounded-btn p-3">
@@ -2964,6 +2975,7 @@ function ArchiveRestoreSection({ chief }) {
     setBusy(true);
     try {
       const ok = await fbRestoreVoyageFromArchive(key);
+      if (ok) logWork('항차 되살림', { voyageKey: key, mode: '' });
       setNotice(ok ? { kind: 'ok', text: `✅ ${key} 복원 완료 — 홈에서 확인하세요.` }
                    : { kind: 'err', text: '복원 실패 — 보관 기록이 없습니다.' });
       await load();
@@ -2974,7 +2986,7 @@ function ArchiveRestoreSection({ chief }) {
     if (!chief) { alert('🔒 정리는 수석검수사만 가능합니다.'); return; }
     if (!window.confirm('1년(365일) 지난 보관 항차를 영구 삭제합니다.\n복구할 수 없습니다. 계속할까요?')) return;
     setBusy(true);
-    try { const n = await fbCleanupArchive(365); setNotice({ kind: 'ok', text: `🧹 ${n}건 정리 완료` }); await load(); }
+    try { const n = await fbCleanupArchive(365); logWork('보관소 정리', { voyageKey: '' }); setNotice({ kind: 'ok', text: `🧹 ${n}건 정리 완료` }); await load(); }
     catch (e) { setNotice({ kind: 'err', text: '정리 실패: ' + (e?.message || e) }); }
     finally { setBusy(false); }
   };
@@ -3141,6 +3153,7 @@ function TallyExportSection({ voyages, chief, pfMap, archiveList, onArchiveChang
       } catch (e2) {
         setMsg(`⚠ 부속 서류 일부 실패: ${e2?.message || e2}`);
       }
+      logOutput('마감 텔리 엑셀', { voyageKey: row.key, mode: '' }, '내려받기');
       await fbMarkTallyMade(row.key);
       if (onArchiveChanged) onArchiveChanged();
       setMsg(`✅ ${where}${r.note ? ` · ${r.note}` : ''}${extras.length ? ` + 부속 ${extras.length}종(${extras.join(', ')})` : ' (선적분 없음 — 텔리만)'} — 발송 전 Final Work 총계 확인.`);

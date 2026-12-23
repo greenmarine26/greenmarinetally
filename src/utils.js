@@ -45,7 +45,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.65'   // 5.65 관리앱 «활동» 검수앱 쪽 맨 위 «입력한 일» — 지금 항차에 이미 있는 이력(XRAY·실번호·엠티실)을 «이름 시각 배 무엇 입력 N대» 한 줄로(ownerBoard.inputBoard 한 벌 · 새로 쓰는 기록 없음) · 이름 누른 기록 판에도 섞임. 자료 탭 «한꺼번에 놓으세요» 칸은 이름으로 못 가린 TXT 를 내용 첫머리로 가른다(dropRoute → autoRegApi.classifyTallyFile 한 벌). 검수사 2026-12-23 «송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요» · «여기로 읽으면 못읽고 EDI로 읽으니 읽혔습니다». 연막 tools/smoke_ownact565.cjs.
+export const APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — 미르·검색창으로 등록한 호기 검수원 이름이 로그인과 상관없이 바로 나온다(craneCrew 에 src·by) · 카드 맨 밑 줄에 보고 이름과 시각(«3호기 양하 시작 11:49» — reportTitleOf 한 벌) ② 관리앱 «활동» 맨 위 «한 일» — 출력·입력까지 사람이 한 일 전체(activity_log 의 work 줄 · 10분 안은 한 줄 · activityLog.logWork). 검수사 2026-12-23 «출력 작업은 표기가 안되나요?» · «3호기 2시간전은 뭘 의미 하는거죠».
+// (앞 판) APP_VERSION = 'TallyOne 5.65'   // 5.65 관리앱 «활동» 검수앱 쪽 맨 위 «입력한 일» — 지금 항차에 이미 있는 이력(XRAY·실번호·엠티실)을 «이름 시각 배 무엇 입력 N대» 한 줄로(ownerBoard.inputBoard 한 벌 · 새로 쓰는 기록 없음) · 이름 누른 기록 판에도 섞임. 자료 탭 «한꺼번에 놓으세요» 칸은 이름으로 못 가린 TXT 를 내용 첫머리로 가른다(dropRoute → autoRegApi.classifyTallyFile 한 벌). 검수사 2026-12-23 «송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요» · «여기로 읽으면 못읽고 EDI로 읽으니 읽혔습니다». 연막 tools/smoke_ownact565.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.64'   // 5.64 키자리(연태 OBWH 홀드 싱글자리 열 칸 — 자료에 없는 20피트 빈 컨이 늘 실려 있는 칸) 신호 — 판정 한 벌 src/keySlots.js · 바로 위 컨이 카드·상세에 뜨거나 완료되면 «이 아래는 키자리» · 베이 그림 «키» · 자료에 없는 번호 빨간 안내 · 자료에 없는 20피트 공은 초과로 저장 안 함 · 터미널이 내린 것으로 오면 키자리 의심(대수·MFN·추가분 밖) · 선적에서는 막힌 칸(고를 수 없음 · 저장 안 함 · 선적 플랜 인쇄 X). 검수사 2026-12-22 «키자리에 있는컨이라 내려서는 안된다는 신호를 줘야 합니다» · «선사의 지시없이는 아무도 못내립니다». 연막 tools/smoke_keyslot564.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.62'   // 5.62 시작 보고를 마치면 그 모드 베이모드가 바로 열린다(남은 장이 하나면 저절로 · 여럿이면 장만 한 번) · 한쪽 단만 남았거나 양하 데크가 남은 장은 단을 묻지 않는다 · 커버가 이미 열린 장에서 데크를 마치면 홀드로. 검수사 2026-12-22 «양하든 선적이든 베이모드로 봅니다» · «올려도 된다고 해주세요»(피클(미르) 초안 · 뮤즈 · 제미나이 · 코파일럿 · 합침 클로드).
 // (앞 판) APP_VERSION = 'TallyOne 5.61'   // 5.61 작업 단순화 2 — 한 판을 세 곳에서(가 피클(미르) · 나 뮤즈 · 다 직원 클로드 · 합침 클로드). 중단 사유 한 번에 보고 · 호기 이동 뒤 머리 호기 바뀜 · 해치 장수 한 번만 · 마지막 컨 확인에 해치 보고 묶음 · 작업 시작 탭 끝 4자리 조회 · 주야간·인계서·마감 점검 카톡 보내기. 검수사 2026-12-22 «한번에 처리하되 일을 세군데에서 하면 되지 않을까요».
@@ -144,7 +145,9 @@ export const APP_VERSION = 'TallyOne 5.65'   // 5.65 관리앱 «활동» 검수
 //  5.57 — 관리앱 독립(주인 일은 구글 계정) — 소유자 관리 몫이라 «[관리]» 표지(소유자만 배너).
 // (앞 판) APP_NOTE = '[관리] 5.63 인원 관리가 다른 탭처럼 화면으로 열리고, 이름을 누르면 막기와 권한이 나옵니다. 퇴사한 사람은 기타 탭에서만 봅니다.';
 //  5.65 — 글은 자료 탭 고침만 적는다(관리앱 «입력한 일»은 소유자 전용이라 안 적음). 표지는 5.60~5.64 와 같은 «[관리]» — 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)이 이 표지를 요구한다.
-export const APP_NOTE = '[관리] 5.65 자료 탭의 한꺼번에 놓는 칸이 이름으로 모르는 TXT 파일도 내용을 읽어 EDI면 올립니다.';
+//  5.66 — 수석 상황판 고침만 적는다(관리앱 «한 일»은 소유자 전용이라 안 적음). 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로.
+export const APP_NOTE = '[관리] 5.66 상황판에 미르로 등록한 검수원 이름이 바로 나옵니다. 카드 맨 아래 줄에는 무슨 보고였는지와 시각이 나옵니다.';
+// (앞 판) APP_NOTE = '[관리] 5.65 자료 탭의 한꺼번에 놓는 칸이 이름으로 모르는 TXT 파일도 내용을 읽어 EDI면 올립니다.';
 // (앞 판) APP_NOTE = '[관리] 5.64 연태배는 키자리 위 컨을 내릴 때 아래 컨을 내리지 말라고 알립니다. 선적에서는 키자리를 막아 자료에 없는 컨을 넣지 못합니다.';
 // (앞 판) APP_NOTE = '[관리] 5.62 작업 시작을 보고하면 베이모드가 바로 열립니다. 남은 베이가 여럿이면 베이만 한 번 고르고, 한쪽 단만 남았으면 단은 묻지 않습니다.';
 // (앞 판) APP_NOTE = '[관리] 5.61 중단 사유를 누르면 바로 보고되고, 마지막 컨 확인 때 해치 보고를 같이 합니다. 작업 시작 화면에서도 끝 4자리를 찾습니다.';
@@ -9314,21 +9317,49 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
     //  ★ 5.35-05 — 앱 밖에서 알려 준 등록(카톡·미르·따라가기)은 로그인하지 않았어도 이름을 올리고 «AI» 표기(c.nameAi).
     //    검수사 2026-12-02 11:34 «… 모두 한건 입니다» · 13:38 «이형출은 보이는데 이종부는 어디에 있나요? XRAY를 눌러보니 이종부가 한걸로» · 13:43 «2호기는 작업자 옆에 AI표기».
     //    그 등록이 14시간보다 오래되면(카페리 지난 날 · 감사 중-6) 올리지 않는다. 호기 단추로만 등록한 사람은 4.87-07 그대로 로그인해 있을 때만.
+    //  5.66 — 미르·검색창으로 등록한 사람은 앱 로그인과 상관없다: 다른 배에 로그인해 있어도 그 배를 고른 뒤(roster.at)에 등록했으면 올린다. 등록 뒤에 앱에서 배·호기를 옮겼으면 종전대로 앱이 이긴다.
+    const _mirAfterLogin = (r, rs) => rs.src === 'mir' && Number(r.at) > 0 && rs.at > Number(r.at);
+    //  그 뒤에 다른 호기로 다시 등록했으면 옛 호기에는 올리지 않는다
+    const _movedByMir = (nm, no, rs) => rs.src === 'mir' && [1, 2, 3, 4, 5].some((n) => { if (n === Number(no) || crewNameAt(info, _nowMs, `${n}호기`) !== nm) return false; const o = crewRegSrcAt(info, _nowMs, n, nm); return o.src === 'mir' && o.at > rs.at; });
     const _crewNm = (at) => {
       const nm = crewNameAt(info, at, `${c.no}호기`);
       if (!roster || !nm) return nm;
       const r = roster[nm];
       if (r && r.loggedIn === true && r.here !== false && !(r.no && Number(r.no) !== Number(c.no))) return nm;
-      const rs = crewRegSrcAt(info, at, c.no, nm);
+      let rs = crewRegSrcAt(info, at, c.no, nm);
+      if (!rs.src) { const rn = crewRegSrcAt(info, _nowMs, c.no, nm); if (rn.src === 'mir') rs = rn; }   // 5.66: 미르·검색창 등록만(카톡·따라가기는 종전 그대로) — 마지막 완료 뒤에 등록했으면 그 시각(at)엔 등록이 아직 없다 — 지금까지의 등록으로 본다
       const others = out.some((o) => o !== c && o.name === nm) || (workers || []).some((w) => w && w.name === nm);
-      if (/^(?:kakao|mir|follow)$/.test(rs.src) && (rs.at >= _nowMs - 14 * 3600000 || (c.lastAt >= rs.at && c.lastAt >= _nowMs - 2 * 3600000)) && !(r && r.loggedIn === true) && !others && crewNameAt(info, _nowMs, `${c.no}호기`) === nm)   /* 지금도 그 호기 사람일 때만(관리자로 떠남·교대 뒤 옛 이름 막기) */ { c.nameAi = true; return nm; }
+      if (/^(?:kakao|mir|follow)$/.test(rs.src) && (rs.at >= _nowMs - 14 * 3600000 || (c.lastAt >= rs.at && c.lastAt >= _nowMs - 2 * 3600000)) && !(r && r.loggedIn === true && !_mirAfterLogin(r, rs)) && !others && !_movedByMir(nm, c.no, rs) && crewNameAt(info, _nowMs, `${c.no}호기`) === nm)   /* 지금도 그 호기 사람일 때만(관리자로 떠남·교대 뒤 옛 이름 막기) */ { c.nameAi = true; return nm; }
       if (!c.nameGone) c.nameGone = nm;
       return '';
     };
     if (stale || _prevShiftName) { c.nameAi = false; c.name = _crewNm(stale ? _nowMs : c.lastAt); }
     else if (!c.name) { c.nameAi = false; c.name = _crewNm(c.lastAt || Date.now()); }
-    delete c.nameAt; delete c.posAt; delete c.ats;
+    //  5.66 — 마지막으로 이름이 찍힌 뒤에 미르·검색창으로 새 사람을 등록했으면 다음 완료를 기다리지 않고 바로 그 사람이다(앱에 붙어 일하는 사람 — nameAt 이 지금 — 은 그대로).
+    //    검수사 2026-12-23 «1호기 이종현 3호기 이형출을 넣었는데 상황판에 이름이 안들어 간 이유는?»
+    if (roster) {
+      const nw = crewNameAt(info, _nowMs, `${c.no}호기`), rn = nw && nw !== c.name ? crewRegSrcAt(info, _nowMs, c.no, nw) : null;
+      if (rn && rn.src === 'mir' && (!c.name || rn.at > (c.nameAt || 0))) {
+        const was = { name: c.name, nameAi: c.nameAi, nameGone: c.nameGone };
+        c.nameAi = false; c.name = _crewNm(_nowMs);
+        if (!c.name && was.name) Object.assign(c, was);
+      }
+    }
   }
+  //  5.66 — 미르로 등록한 사람 이름이 두 호기에 나오지 않게. 앱에 붙어 있는 호기 → 등록 뒤에 찍은 호기 → 가장 늦게 미르로 등록한 호기 순으로 하나만 남긴다(미르 등록이 없는 이름은 종전 그대로).
+  if (roster) {
+    for (const nm of new Set(out.map((c) => c.name).filter(Boolean))) {
+      const same = out.filter((c) => c.name === nm);
+      if (same.length < 2) continue;
+      const reg = same.map((c) => ({ c, r: crewNameAt(info, _nowMs, `${c.no}호기`) === nm ? crewRegSrcAt(info, _nowMs, c.no, nm) : { src: '', at: 0 } })).filter((x) => x.r.src === 'mir').sort((a, b) => b.r.at - a.r.at);
+      if (!reg.length) continue;
+      const lh = lastHuman[nm];
+      const win = same.find((c) => (workers || []).some((w) => w && w.name === nm && craneNoAfterSwap(info, crewCraneNo(w.equip), nowMs) === c.no))
+        || (lh && lh.at > reg[0].r.at && same.find((c) => c.no === lh.no)) || reg[0].c;
+      for (const c of same) if (c !== win) { c.name = ''; c.nameAi = false; c.nameGone = nm; }
+    }
+  }
+  for (const c of out) { delete c.nameAt; delete c.posAt; delete c.ats; }
   return out;
 }
 
@@ -9966,6 +9997,33 @@ export function cleanReportBays(v) {
   const out = [];
   for (const t of toks) for (const d of (t.match(/\d+/g) || [])) if (!out.includes(d)) out.push(d);
   return out;
+}
+
+//  5.66 — 작업 보고 이름 한 벌. 수석 상황판 카드 맨 밑 줄(검수사 2026-12-23 «그림 맨밑에 3호기 2시간전은 뭘 의미 하는거죠») · 관리앱 «한 일» · 이 항차 작업 보고 목록 · 카톡 글(kakaoShare)이 같이 쓴다.
+export const WORK_STATUS_KO = {
+  discharge_start: '양하 시작', discharge_pause: '양하 중단', discharge_resume: '양하 재개', discharge_done: '양하 완료',
+  loading_start: '선적 시작', loading_pause: '선적 중단', loading_resume: '선적 재개', loading_done: '선적 완료',
+};
+export const REPORT_KIND_KO = { work_status: '작업', hold_event: '보류 기록', crane_move: '호기 이동', hatch: '해치', conbox: '콘박스', daynight: '주야간', stop: '중단', damage: '데미지', seal_error: '실오류', external_pause: '작업 중단' };
+/** 보고 하나의 이름 — «양하 시작» · «해치 열기» · «호기 철수» · «보류 해제». 모르는 종류는 «작업 보고»(영문 글자를 내보내지 않는다) */
+export function reportTitleOf(r) {
+  const t = String((r && r.type) || '');
+  if (t === 'work_status') { const p = workStatusParts(r); return p ? WORK_STATUS_KO[`${p.mode}_${p.verb}`] : REPORT_KIND_KO.work_status; }
+  if (t === 'hatch') return `해치${r.action === 'open' ? ' 열기' : r.action === 'close' ? ' 닫기' : ''}`;
+  if (t === 'crane_move') return `호기 ${CRANE_MOVE_KO[r.kind] || '이동'}`;
+  if (t === 'hold_event') return r.action === 'release' ? '보류 해제' : '보류';
+  return REPORT_KIND_KO[t] || '작업 보고';
+}
+/** 상황판 카드 맨 밑 줄 글 — «3호기 양하 시작 11:49» · 오늘이 아니면 «3호기 양하 시작 12-22 23:10». 시각은 있었던 때(카톡은 말한 시각 · 자동 해치는 사건 시각) */
+export function reportFootText(r, nowMs = Date.now()) {
+  if (!r) return '';
+  const eq = String(r.equip || '').trim();
+  const name = eq ? reportTitleOf(r).replace(/^호기 /, '') : reportTitleOf(r);
+  const at = Number(r.saidAt) || hatchReportTs(r);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const d = new Date(at), n = new Date(nowMs);
+  const day = d.toDateString() === n.toDateString() ? '' : `${d.getFullYear() === n.getFullYear() ? '' : `${d.getFullYear()}-`}${p2(d.getMonth() + 1)}-${p2(d.getDate())} `;
+  return [/^\d+$/.test(eq) ? `${eq}호기` : eq, name, at ? `${day}${p2(d.getHours())}:${p2(d.getMinutes())}` : ''].filter(Boolean).join(' ');
 }
 
 /** 작업 상태 보고의 작업(양하·선적)과 동작(start·pause·resume·done). 옛 'load_start' 도 선적으로 읽는다. */

@@ -1836,6 +1836,7 @@ export default function ContainerDetailModal({ variant = 'modal', c, comp, isXra
         onClose={() => setSlotLookupOpen(false)} onDone={() => { try { onClose?.(); } catch (e) { /* 닫기 실패는 화면만 */ } }} />
       <PositionEditModal
         open={showPosEdit}
+        logTo={{ voyageKey, mode }}
         voyage={mfnVoyage}   /* 5.64: 키자리 */
         container={{ ...c, _comp: comp, _mode: c._mode || mode }}
         shipCode={voyageInfo?.vsl || String(voyageKey || '').split('_')[0]}   /* 4.26-02: «자료에 없는 자리» 물음이 베이매트릭스를 본다 */

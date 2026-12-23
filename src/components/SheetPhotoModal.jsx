@@ -2,6 +2,7 @@
 /* ★ TallyOne 3.58 (검수사 2026-09-22 «이것을 넣을수 있게 앱을수정해야»). 읽기·맞추기는 src/sheetPhoto.js 한 벌.
    저장은 검수원이 손으로 «실제 위치 지정 → 선적 완료» 한 것과 **같은 길**이다 — fbSetActualPosition → fbCompleteContainer(계획 자리 ediContainers 는 건드리지 않는다).
    새 저장 함수를 만들지 않는다. 조회만·호기 없음은 사진을 읽기 전에 기존 게이트(canWorkNow·getEquipNumber)로 먼저 막는다. 콘앱은 이 기록(records.*_actual·completed)을 읽어 그린다. */
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState } from 'react';
 import { readSheetPhoto, matchSheetRuns, sheetCandidates, isoOk, sheetSlotOk } from '../sheetPhoto.js';
 import { fbSetActualPosition, fbCompleteContainer } from '../firebase.js';
@@ -70,17 +71,20 @@ export default function SheetPhotoModal({ voyage, voyageKey, inspector, onClose 
     if (!window.confirm(`${list.length}대의 선적 자리를 기록할까요?\n(이미 같은 자리인 컨은 건너뜁니다)`)) return;
     setBusy('기록하는 중…'); setErr('');
     const by = inspector || ''; const equip = getEquipNumber ? (getEquipNumber() || '') : '';
+    const posOnly = [], doneNow = [];   // 5.66: 사진 한 장은 한 줄 — 새로 완료한 컨이 있으면 «완료», 모두 이미 완료된 컨이면 «자리 고침»
     let n = 0, skip = 0; const fail = []; const ok = new Set();
     for (const r of list) {
       const to = `${r.bay}-${r.row}-${r.tier}`;
       try {
         if (posOf(r.pick) === to && comp[r.pick]) { skip++; ok.add(r.pick); continue; }
-        await fbSetActualPosition(voyageKey, 'loading', r.pick, r.bay, r.row, r.tier, by);
-        if (!comp[r.pick]) await fbCompleteContainer(voyageKey, 'loading', r.pick, by, 'normal', '', equip);
+        await fbSetActualPosition(voyageKey, 'loading', r.pick, r.bay, r.row, r.tier, by, { quiet: true });
+        posOnly.push(r.pick);
+        if (!comp[r.pick]) { const cr = await fbCompleteContainer(voyageKey, 'loading', r.pick, by, 'normal', '', equip); if (cr && cr.ok) doneNow.push(r.pick); }
         n++; ok.add(r.pick);
       } catch (ex) { fail.push(`${r.pick}: ${ex && ex.message || ex}`); }
     }
     //  3.58-06: 기록한 줄은 «기록됨» 으로 잠그고 체크를 푼다 — 다시 눌러도 두 번 들어가지 않는다
+    if (!doneNow.length && posOnly.length) logWork('자리 고침', { voyageKey, mode: 'loading', cns: posOnly });
     setRows((rs) => rs.map((r) => (r.use && ok.has(r.pick) ? { ...r, use: false, saved: true } : r)));
     setBusy(''); setDone({ n, skip, fail });
   };

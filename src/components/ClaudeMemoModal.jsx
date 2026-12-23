@@ -3,6 +3,7 @@
 //   전송 실패 시 localStorage 큐(tallyone_claude_memo_queue)에 보관했다가 모달 열림·전송 성공 시 자동 재전송.
 //   props 전부 옵셔널 — Header는 route·version을 주지만 AuxPage는 inspector만 준다.
 //   빠진 정보는 window.location.hash 파싱(parseHash)과 utils.APP_VERSION으로 폴백해 무전달에도 동작한다.
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useMemo } from 'react';
 import { NotebookPen, X, Send, Trash2 } from 'lucide-react';
 import { fbAddClaudeMemo, fbGetClaudeMemos, fbDeleteClaudeMemo } from '../firebase.js';
@@ -164,6 +165,7 @@ export default function ClaudeMemoModal({ inspector, route, voyageKey, mode, app
     setSending(true);
     const memo = buildClaudeMemo({ text: t, inspector, route: hash, voyageKey: vKey, mode: curMode, appVersion: ver, kind });
     const r = await sendMemoOrQueue(memo);
+    if (r.result === 'sent' || r.result === 'queued') logWork('개발 메모', { voyageKey: vKey, mode: '' });
     if (r.result === 'sent') {
       setText('');
       // 방금 전송이 됐으니 밀린 큐도 이어서 시도
@@ -189,6 +191,7 @@ export default function ClaudeMemoModal({ inspector, route, voyageKey, mode, app
     if (!window.confirm(`이 메모를 삭제할까요?\n\n"${summarize(m.text, 40)}"`)) return;
     try {
       await fbDeleteClaudeMemo(m.key);
+      logWork('개발 메모 지움', { voyageKey: '' });
       setNotice({ tone: 'ok', msg: '메모를 삭제했습니다' });
       await refresh();
     } catch (e) {

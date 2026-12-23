@@ -1,6 +1,7 @@
 // 맛집 수첩 + 돌림판 페이지 — 평택항(포승) 주변 식당 공유·별점·한줄평·랜덤 추천 (V8.60).
 //   5.40 «한눈에 보기» — 카드 겉면은 그림·이름·대표 메뉴·영업 상태·전화만, 지역 묶음·음식 종류 묶음으로 본다. 판정은 foodSpots.js 한 벌.
 //   5.41 «수정» — 펼친 카드의 [✏ 수정](로그인한 검수원 누구나) · 추가 창과 수정 창은 입력 칸 한 벌(FoodSpotFields) · 저장은 바뀐 칸만(fbEditFoodSpot).
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronDown, Phone, Plus, Trash2, Star, Dices } from 'lucide-react';
 import { FOOD_SEEDS, FOOD_SEEDS_W2, FOOD_SEEDS_W3, mealSlotNow, SLOT_LABEL, filterBySlot, avgRating, pickWheelList, wheelTargetOf, nextRotation, mapUrlOf,
@@ -188,6 +189,7 @@ function FoodEditModal({ s, inspector, now, onClose }) {
     try {
       const done = await fbEditFoodSpot(s.id, r.patch);
       if (!done) { setMsg('저장하지 못했습니다. 이미 지워진 식당일 수 있습니다.'); setBusy(false); return; }
+      logWork('맛집 고침', { voyageKey: '' });
       speak('맛집 수정 완료');
       onClose();
     } catch (e) { setMsg('저장하지 못했습니다 — ' + String((e && e.message) || e)); setBusy(false); }
@@ -225,6 +227,7 @@ function SpotCard({ s, now, open, onToggle, inspector, canDelete, view, areaCoun
   const submit = async () => {
     if (!text.trim()) return;
     await fbCommentFoodSpot(s.id, inspector, text.trim());
+    logWork('맛집 한마디', { voyageKey: '' });
     setText(''); setWriting(false);
   };
   return (
@@ -387,6 +390,7 @@ export default function FoodPage({ inspector, onGoHome }) {
     const spot = foodSpotFromForm(form);   // 5.41: 값 «12,000»은 숫자로 · 이름 없는 메뉴 줄은 버림(수정 창과 한 벌)
     if (!spot.name) { alert('식당 이름을 입력하세요'); return; }
     await fbAddFoodSpot(spot, inspector);
+    logWork('맛집 등록', { voyageKey: '' });
     setForm(foodFormOf());
     setAddOpen(false);
     speak('맛집 등록 완료');

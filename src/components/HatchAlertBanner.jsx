@@ -1,6 +1,8 @@
 // 해치커버 자동 판정 알림 배너(3.49) — 따라가기가 아닐 때, 터미널 실적이 «커버를 열었다/닫았다»고 말하는데 검수원 보고가 없는 장을 알린다. [보고+카톡]·[보고만]·[무시].
 //   검수사 2026-09-15 «검수원 입력이 있으면 그건 우선 적용이고 입력이 없다면 따라가기 모드가 아닌 경우엔 알림을 보내야 합니다».
 //   판정은 utils.hatchEventsOf, 기록은 hatchReport.recordHatchEvent 한 벌. 새 사건이 뜨면 한 번 소리로 알린다(현장은 화면을 안 본다).
+import { reportTitleOf } from '../utils.js';
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { recordHatchEvent, fmtHm } from '../hatchReport.js';
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
@@ -60,6 +62,7 @@ export default function HatchAlertBanner({ events, voyageKey, vsl, voyOf = null,
         if (!listRef.current.some((x) => `${x.hatch}|${x.action}` === k)) { alert('그 사이 이 커버의 보고가 들어와 줄이 사라졌습니다. 같은 보고가 두 번 나가지 않게 이번에는 보고하지 않았습니다.'); return; }
       }
       await recordHatchEvent(voyageKey, e, { vsl, voy: voyOf ? voyOf(e.mode) : '', equip: (getEquipNumber() || equip), panelCount: pc, share, by: inspector || '' });
+      logWork(`${reportTitleOf({ type: 'hatch', action: e.action })} 보고`, { voyageKey, mode: e.mode || '' });   // 5.66: 자동 판정이지만 [보고]를 사람이 눌렀다
       setDismissed((s) => new Set([...s, k]));
       if (onRecorded) onRecorded(e);
     } catch (x) {

@@ -163,7 +163,7 @@ const names = (a) => a.map((f) => f.name).join('|');
     const props = { side: 'tally', onSide: () => {}, voyages: v, days, tally: { rows, err: '' }, cone: { rows: [], err: '' }, coneAllow: {}, skip: ['주인', '클로드'], onReload: () => {}, busy: false };
     w.__T.act(props); await until(() => $('[data-act-inputs]'));
     const act = $('#act'), txt = act.textContent, L = () => $$('[data-act-input]', act).map((e) => e.textContent);
-    ok('맨 위 칸 «입력한 일 · 7일 · 지금 항차 기준» — «누가 썼나»보다 먼저', txt.includes('입력한 일') && txt.includes('7일 · 지금 항차 기준') && txt.indexOf('입력한 일') < txt.indexOf('누가 썼나'), txt.slice(0, 200));
+    ok('맨 위 칸 «한 일 · 7일 · 출력과 입력»(5.66 이름 바뀜) — «누가 썼나»보다 먼저', txt.includes('한 일') && txt.includes('7일 · 출력과 입력') && txt.indexOf('한 일') < txt.indexOf('누가 썼나'), txt.slice(0, 200));
     ok('한 줄 «이름 시각 배 무엇 입력» · 최신이 위 · 숨김 이름 없음', L().join('/') === '이형출 09:00 SWAL 실번호 입력/송제욱 23:53 DXQD XRAY 입력 10대', L());
     ok('날짜가 갈리는 자리 — 오늘 줄에는 없고 12-22 앞에 하나', $$('[data-act-inputday]', act).map((e) => e.getAttribute('data-act-inputday')).join() === '261222' && !!($('[data-act-inputday]', act).compareDocumentPosition($$('[data-act-input]', act)[1]) & 4) && !!($('[data-act-inputday]', act).compareDocumentPosition($$('[data-act-input]', act)[0]) & 2));
     ok('화면에 컨번호·실번호 값이 없다', !act.innerHTML.includes('TSTU') && !act.innerHTML.includes(SECRET));
@@ -186,9 +186,9 @@ const names = (a) => a.map((f) => f.name).join('|');
     click($('[data-act-inputmore]')); await until(() => L().length === 13);
     ok('더보기를 누르면 다 보이고 [접기]로 되돌아간다', L().length === 13 && $('[data-act-inputmore]').textContent === '접기');
     w.__T.act({ ...props, voyages: { A_1: { info: { vsl: 'A' } } } }); await until(() => $('[data-act-inputempty]'));
-    ok('없으면 없다고 한 줄', $('[data-act-inputempty]').textContent === '7일 동안 입력한 일이 없습니다.');
-    w.__T.act({ ...props, side: 'cone', voyages: v }); await until(() => !$('#act').textContent.includes('입력한 일'));
-    ok('콘앱 쪽에는 없다', !$('#act').textContent.includes('입력한 일') && $('#act').textContent.includes('누가 썼나'));
+    ok('없으면 없다고 한 줄', $('[data-act-inputempty]').textContent === '7일 동안 한 일이 없습니다.');
+    w.__T.act({ ...props, side: 'cone', voyages: v }); await until(() => !$('#act').textContent.includes('한 일'));
+    ok('콘앱 쪽에는 없다', !$('#act').textContent.includes('한 일') && $('#act').textContent.includes('누가 썼나'));
   }
   {
     const calls = []; let open; const gate = new Promise((r) => { open = r; });

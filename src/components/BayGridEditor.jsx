@@ -265,7 +265,7 @@ export default function BayGridEditor({
   containers = [], storageCns = [], lockedCns = null, shiftCns = [],
   shipImo, shipName, mode = 'loading',
   saving = false, saveLabel = '저장', onSave, onClose,
-  headerExtra = null, sideExtra = null, onStateChange = null,
+  headerExtra = null, sideExtra = null, onStateChange = null, onPrinted = null,
   onSwapFix = null,   // 2.89-01: 통과 고정분 맞교환 — (a, b, gate) 를 받아 swapFix 기록으로 처리(ChiefBayEdit)
   lockHint = '통과 고정분',
   keyInfo = null,     // 5.64: 막힌 키자리(keySlots.keySlotInfoOf 결과 · 선적 화면만 넘긴다)
@@ -960,7 +960,7 @@ export default function BayGridEditor({
         </span>
         {headerExtra}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 5 }}>
-          <button className="bge-btn" onClick={() => window.print()} title="인쇄">🖨</button>
+          <button className="bge-btn" onClick={() => { if (onPrinted) onPrinted(); window.print(); }} title="인쇄">🖨</button>
           <button className="bge-btn r" onClick={resetAll} disabled={!changes.length} title="변경 되돌리기"><Undo2 size={13} /></button>
           <button className="bge-btn g" onClick={() => onSave?.(state)} disabled={!changes.length || saving}>
             <Save size={13} /> {saving ? '저장 중…' : `${saveLabel}${changes.length ? ` (${changes.length})` : ''}`}

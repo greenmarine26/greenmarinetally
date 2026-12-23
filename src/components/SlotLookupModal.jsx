@@ -71,6 +71,7 @@ export default function SlotLookupModal({ open, base, voyageKey, voyageInfo = nu
         container={picked ? { ...picked, bay: '', row: '', tier: '' } : base}
         allContainers={allContainers}
         onClose={() => setPicked(null)}
+        logTo={{ voyageKey, mode }}
         defaultAlsoComplete
         shipCode={(voyageInfo && voyageInfo.vsl) || String(voyageKey || '').split('_')[0]}
         defaultPos={cardPos}

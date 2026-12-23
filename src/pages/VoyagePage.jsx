@@ -94,7 +94,8 @@ import VoyFixWidget from '../components/VoyFixWidget.jsx'; // M6.46
 import { runDiagnostics, diagListRowCount } from '../diagnostics.js';
 import { reconcileSources } from '../sourceRecon.js';   // 5.49-04: 빈 FR 묶음 나머지(bundleRest) — 주의 박스를 닫았을 때
 import { consumePodFocus, setPodFocus } from '../podFocus.js';   // 3.53: 홈 카드 알림 → 그 컨 상세로
-import { logView, logQuerySettled } from '../activityLog.js';   // TallyOne 1.3: 활동 로그(열람·조회 기록)
+import { REPORT_KIND_KO } from '../utils.js';   // 5.66 보고 이름 한 벌
+import { logView, logQuerySettled, logWork, logOutput } from '../activityLog.js';   // TallyOne 1.3: 활동 로그(열람·조회 기록)
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { isDeckPlanWorkbook, parseDeckPlanWorkbook, deckCoordMap } from '../rzorPlan.js';   // 4.04-02: deckCoordMap — 목록에 «덱_줄_칸» 좌표
 import { buildRzorLoadingDeckPlan } from '../rzorDeckPredict.js';   // 3.67: RZOR 선적 자동 덱플랜
@@ -1770,6 +1771,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           shiftStatus={shiftEvid.label}
           keyInfo={mode === 'loading' ? keyInfo : null}   /* 5.64: 선적 플랜의 막힌 키자리 */
           onClose={_closePlanOv}
+          onPrinted={(how) => logOutput('PLAN', { voyageKey, mode }, how)}
         />
       ) : (
         <div className="fixed inset-0 z-[70] bg-ink-950 overflow-auto">
@@ -2978,7 +2980,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
   }, [containers, compMap, xrayMap, mode, _shCnL]);
 
   const handleExport = () => {
-    exportSectionToCSV(voyageKey, mode, containers, compMap, xrayMap, xraySeals, voyageInfo);   // 3.16: 완료자 표기 한 벌에 조 등록을 넘긴다(ListTab 이 이미 받는 props)
+    exportSectionToCSV(voyageKey, mode, containers, compMap, xrayMap, xraySeals, voyageInfo); logOutput('검수 보고서', { voyageKey, mode }, 'CSV');   // 3.16: 완료자 표기 한 벌에 조 등록을 넘긴다(ListTab 이 이미 받는 props)
   };
 
   //  3.51-02: 자료 점검 상자에 넘길 목록에 배별 선사 별칭을 씌운다(사본으로 — 원본 맵은 대조에 쓰인다).
@@ -3447,6 +3449,7 @@ function EsealRangeCard({ voyageKey, info, inspector, voyInfo }) {
     try {
       //  3.60-06: fbSetSimple 은 실패를 false 로 돌려준다 — 종전엔 그 값을 안 봐 실패해도 «저장됨»으로 닫혔다.
       if (!(await fbSetSimple(`voyages/${voyageKey}/loading/esealRanges`, { list, by: inspector || '', at: Date.now() }))) throw new Error('저장이 안 됐어요 — 신호를 확인하고 다시 눌러 주세요');
+      logWork('엠티실 구간 입력', { voyageKey, mode: 'loading' });
       setEdit(false);
     } catch (e) { alert('저장 실패: ' + (e?.message || e)); }
     setSaving(false);
@@ -3520,9 +3523,10 @@ function EsealRangeCard({ voyageKey, info, inspector, voyInfo }) {
                     const w = window.open('', '_blank', 'width=900,height=1200');
                     if (!w) { alert('팝업 차단을 해제해주세요'); return; }
                     w.document.write(esealSheetHTML(sheetArgs())); w.document.close();
+                    logOutput('씰체결 작업 리스트', { voyageKey, mode: 'loading' }, '인쇄');
                   }}
                   className="flex-1 py-2 rounded bg-teal-800/70 hover:bg-teal-700 text-teal-100 text-xs font-bold">🖨 씰체결 작업 리스트 인쇄</button>
-                <button onClick={async () => { try { await downloadEsealSheetXlsx(sheetArgs()); } catch (e) { alert('엑셀 만들기 실패: ' + (e?.message || e)); } }}
+                <button onClick={async () => { try { await downloadEsealSheetXlsx(sheetArgs()); logOutput('씰체결 작업 리스트', { voyageKey, mode: 'loading' }, '엑셀'); } catch (e) { alert('엑셀 만들기 실패: ' + (e?.message || e)); } }}
                   className="flex-1 py-2 rounded bg-teal-800/70 hover:bg-teal-700 text-teal-100 text-xs font-bold">📥 같은 양식 엑셀</button>
               </div>
             );
@@ -4173,6 +4177,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       //  ★ 5.39 — 다시 읽기도 들어오는 문이다(utils.ediGateForSave 한 벌 — 번호 변경 잇기 → 터미널 자료로 EDI 고침 → 검산 틀린 번호 뺌).
       const _eg = ediGateForSave(allCns, { records: sec.records || {}, completed: sec.completed || {}, plan: mode === 'loading' ? termPlanLoadOf(voyage) : null, mode, file: rawMeta.fileName || '' });
       await fbSaveEdiContainers(voyageKey, mode, _eg.map);
+      logWork('EDI 재처리', { voyageKey, mode });
       if (Object.keys(_eg.ckBad).length) await fbMergeCkBad(voyageKey, mode, _eg.ckBad);
       if (Object.keys(_eg.cancelSusp || {}).length) await fbMergeCancelSusp(voyageKey, mode, _eg.cancelSusp);
       setStatus(`✅ 재처리 완료 — ${messages.join(', ')}\n검수 입력 데이터(실번호 등)는 보존됨`
@@ -4265,6 +4270,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
         } catch (e) {
           console.warn('[M5.88] Firebase 베이사전 저장 실패:', e);
         }
+        if (saved || fbSaved) logWork('베이사전 올리기', { voyageKey, mode: '' });
         const verifiedMark = saved ? '✅' : '⚠️';
         const fbMark = fbSaved ? '☁' : '';
         results.push(
@@ -4611,6 +4617,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       }
     }
 
+    if (Object.keys(allCns).length) logWork('EDI 올리기', { voyageKey, mode });   // 5.66: 여기까지 왔으면 저장됐다(취소·실패는 위에서 돌아섰다)
     if (Object.keys(_ediCkBad).length) {
       try { await fbMergeCkBad(voyageKey, mode, _ediCkBad); }
       catch (e) { results.push(`⚠ 검산 틀림 기록을 못 적었어요 — ${e?.message || e}`); }
@@ -4840,6 +4847,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
                 // 3.67: 검수사 STOWAGE PLAN 은 선적 그림이다 — 양하 탭에서 올려도 loading 노드로 간다(선사 rzdf 를 소리 없이 덮지 않는다, 감사 지적).
                 const _tgtMode = plan0._fmt === 'checker' ? 'loading' : mode;
                 await fbSetStowagePlan(voyageKey, _tgtMode, plan0);
+                logWork('덱 플랜 올리기', { voyageKey, mode: _tgtMode });
                 results.push(`✅ 🗺 ${file.name}: ${_tgtMode === 'loading' ? '선적' : '양하'} 덱 플랜 ${plan0.decks.map(d => `${d.deck}${d.slots.length}`).join('/')} = ${plan0.total}대${_tgtMode !== mode ? ' (검수사 STOWAGE PLAN 은 선적 탭 그림이라 선적에 저장했습니다)' : ''}`);
                 continue;
               }
@@ -4970,6 +4978,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       if (!_cancelRemoved) { setStatus(results.join('\n') + '\n\n뺀 컨이 없어 리스트를 바꾸지 않았습니다.'); if (listRef.current) listRef.current.value = ''; return; }
       try {
         const _r = await fbSaveListRecords(voyageKey, mode, cnMap);
+        logWork('캔슬 리스트 올리기', { voyageKey, mode });
         setStatus(results.join('\n') + `\n\n전체 ${Object.keys(cnMap).length}대 (캔슬로 ${_cancelRemoved}대 뺌)` + (_r && _r.kept ? `\n⚠ 검수 흔적(메모·사진·규격 확정 등)이 있어 남긴 컨 ${_r.kept}대 — 상세 화면에서 확인하세요` : ''));
       } catch (e) {
         setStatus(`❌ 리스트 저장 실패 — ${e?.message || e}\n다시 시도하거나 이 메시지를 개발자에게 알려 주세요.`);
@@ -5065,6 +5074,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
     //   함수가 조용히 죽어 "처리 중"이 영영 남았다(OBWH 2702W 재현 확정).
     try {
       await fbSaveListRecords(voyageKey, mode, cnMap);
+      logWork('리스트 올리기', { voyageKey, mode });
       let _ax = '';
       try { _ax = await _afterListSave(); } catch (e) { _ax = `\n⚠ 리스트는 저장했지만 EDI 고침·검산 기록을 못 적었어요 — ${e?.message || e}`; }
       setStatus(results.join('\n') + `\n\n전체 ${Object.keys(cnMap).length}대 (신규 ${added})` + _ax);
@@ -5120,6 +5130,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       setStatus(_m); alert(_m + '\n\n검토 창은 그대로 두었어요 — 다시 [적용]을 누르면 됩니다.');
       return;
     }
+    logWork('리스트 올리기', { voyageKey, mode });
     const ignoredCount = resolution.unmatchedActions.filter(a => a.action === 'ignore').length;
     let _ax = '';
     try { _ax = conflictData.afterSave ? await conflictData.afterSave() : ''; }
@@ -5154,6 +5165,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       } catch (e) { console.warn('[X-RAY] 파일 파싱 실패 — 이 파일은 건너뜀:', file.name, e); }  // V9.57: 조용한 실패 금지
     }
     await fbSaveXrayList(voyageKey, cnObj);
+    logWork('XRAY 리스트 올리기', { voyageKey, mode: 'discharge' });
     setStatus(`✅ X-RAY: +${added}대 (전체 ${Object.keys(cnObj).length}대)`);
     if (xrayRef.current) xrayRef.current.value = '';
   };
@@ -5348,7 +5360,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
                 if (!window.confirm(`미매칭 X-RAY ${um.length}대를 리스트에서 삭제합니다.\n${um.join(', ')}\n\n(EDI/리스트에 없는 번호 — 이전 업로드 잔존/오타)\n진행할까요?`)) return;
                 const kept = {};
                 Object.entries(sec.xrayList || {}).forEach(([cn, v]) => { if (cnSet.has(cn)) kept[cn] = v; });
-                try { await fbSaveXrayList(voyageKey, kept); setStatus(`🧹 미매칭 X-RAY ${um.length}대 삭제 — 남은 ${Object.keys(kept).length}대`); }
+                try { await fbSaveXrayList(voyageKey, kept); logWork('미매칭 XRAY 지움', { voyageKey, mode: 'discharge', cns: um }); setStatus(`🧹 미매칭 X-RAY ${um.length}대 삭제 — 남은 ${Object.keys(kept).length}대`); }
                 catch (e) { setStatus(`❌ 미매칭 삭제 실패 — ${e && e.message ? e.message : e}`); }   // 3.60-19
               };
               return (
@@ -5392,6 +5404,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
               catch (e) { alert(`섹션을 만들지 못했습니다 — ${e && e.message ? e.message : e}`); return; }
               await fbUpdateVoyageInfo(voyageKey, patch);
               setOtherVoyInput('');
+              logWork('항차 추가', { voyageKey, mode: otherMode });
               setMode(otherMode);
             }}
             disabled={!otherVoyInput.trim()}
@@ -5480,7 +5493,7 @@ function WorkReportHistory({ voyageKey, voyage = null, inspector = '' }) {
           {list.slice(0, 50).map(r => (
             <div key={r.k} className="text-xs2 bg-ink-800/60 rounded px-2.5 py-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-dim-100">{({work_status:'작업',hold_event:'보류 기록',crane_move:'호기 이동',hatch:'해치',conbox:'콘박스',daynight:'주야간',stop:'중단'}[r.type]) || r.type || '보고'}{r.action ? ` · ${r.action}` : ''}{r.equip ? ` · ${String(r.equip).endsWith('호기') ? r.equip : `${r.equip}호기`}` : ''}</span>
+                <span className="font-bold text-dim-100">{REPORT_KIND_KO[r.type] || r.type || '보고'}{r.action ? ` · ${r.action}` : ''}{r.equip ? ` · ${String(r.equip).endsWith('호기') ? r.equip : `${r.equip}호기`}` : ''}</span>
                 <span className="text-dim-400 mono">{(r.ts || r.at) ? new Date(Number(r.saidAt) || r.ts || r.at).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</span>
               </div>
               {(r.text || r.message || r.summary) && (

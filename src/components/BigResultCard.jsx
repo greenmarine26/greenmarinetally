@@ -205,6 +205,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
   const posModalEl = (<>
       <PositionEditModal
         open={!!posTarget}
+        logTo={{ voyageKey, mode: c._mode }}
         voyage={voyage}   /* 5.64: 키자리 */
         container={posAlso ? { ...(posTarget || c), bay: '', row: '', tier: '' } : (posTarget || c)}   /* 4.23-01 2차: 규격 다른 맞교환 — 앱이 짐작한 칸을 미리 고르지 않는다 */
         allContainers={allContainers}

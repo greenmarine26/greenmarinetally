@@ -498,9 +498,10 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
       if (rs.offShift) { onSelect(choiceName, { mode: 'view', offShift: true, voyageKey: choiceVoyage, equip: '', shift: rs.shift }); return; }
       if (choiceEquip && blockBy(choiceEquip)) return;
       const _from = choiceEquip ? heldBy(choiceEquip) : '';
-      onSelect(choiceName, { mode: 'work', voyageKey: choiceVoyage, equip: choiceEquip, shift: rs.shift });
+      const pool = !!choiceEquip && poolNames.includes(choiceName);   // 5.66: 공동 담당이면 «호기 넘겨받기» 한 줄만 남긴다
+      onSelect(choiceName, { mode: 'work', voyageKey: choiceVoyage, equip: choiceEquip, shift: rs.shift }, { pool });
       //  5.16: 공동 담당이면 고른 호기를 넘겨받고 바뀐 시각을 남긴다(쥐고 있던 사람은 «교대 받음» 으로 호기를 놓는다).
-      if (choiceEquip && poolNames.includes(choiceName)) {
+      if (pool) {
         fbPoolTakeCrane(choiceVoyage, choiceEquip, choiceName, _from, poolNames)
           .catch((e) => { console.warn('[5.16] 공동 담당 넘겨받기 실패', choiceVoyage, choiceEquip, e); try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `${choiceEquip} 넘겨받기를 서버에 못 적었습니다 — 머리의 호기를 다시 눌러 주세요.` } })); } catch (x) { console.warn('[5.16] 알림 실패', x); } });
       }

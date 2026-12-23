@@ -1,3 +1,4 @@
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 // TallyOne 1.0 (K4): 미사용 아이콘 임포트 제거(Cloud·RefreshCw·Power) + 보조기능 아이콘 추가
 // TallyOne 1.1: 클로드에게 메모 아이콘(NotebookPen) 추가
@@ -141,6 +142,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
     window.dispatchEvent(new CustomEvent('equipChanged', { detail: num }));
     // 5.16: 호기 공동 담당이면 이 호기를 넘겨받았다고 적는다(바꾼 시각 · 앞사람에게 «교대 받음»).
     const pn = crewPoolNamesOf(info);
+    if (inspector && canRecordWorkNow() && !pn.includes(inspector)) logWork(num ? '호기 등록' : '호기 풀기', { voyageKey: route.voyageKey || '', mode: '' });   // 5.66 조회만·관리자가 화면 관점으로 고른 것은 등록이 아니다 · 공동 담당은 아래 넘겨받기가 남긴다
     if (route.name === 'voyage' && route.voyageKey && inspector && num && pn.includes(inspector) && canRecordWorkNow()) {
       const from = equipHolderOf(inspectors || {}, route.voyageKey, num, inspector, Date.now(), workChoice?.shift || '');
       fbPoolTakeCrane(route.voyageKey, num, inspector, from, pn).catch((e) => {
@@ -342,7 +344,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
               message: `${(info && info.vsl) || ''} ${workChoice.equip || ''} 등록에 «떠남» 표시만 붙입니다.\n지금까지 한 완료·보고·봉인자 이름은 그대로 남고, ${workChoice.equip || '그 호기'}는 비어 다른 검수원이 등록할 수 있습니다.`,
               confirmLabel: '🛠 관리자로', cancelLabel: '취소',
               onConfirm: async () => {
-                try { const n = await fbLeaveCraneAsAdmin(workChoice.voyageKey, workChoice.shiftKey, inspector); if (!n) alert('이 조에 내 호기 등록이 보이지 않습니다 — 이미 관리자로 돌아갔을 수 있습니다.'); }
+                try { const n = await fbLeaveCraneAsAdmin(workChoice.voyageKey, workChoice.shiftKey, inspector); if (n) logWork('호기 풀기', { voyageKey: workChoice.voyageKey, mode: '' }); if (!n) alert('이 조에 내 호기 등록이 보이지 않습니다 — 이미 관리자로 돌아갔을 수 있습니다.'); }
                 catch (e) { console.warn('[5.26] 관리자로 돌아가기 실패', e); alert(`관리자로 돌아가지 못했습니다 — ${(e && e.message) || e}`); }
               },
             })} title={`작업자(${workChoice.equip || ''}) — 누르면 관리자로`} aria-label="작업자 — 누르면 관리자로" data-mode-chip="work"

@@ -78,7 +78,13 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('⑥ X-RAY 봉인자 등록(register:true)만 관리자 문지기 · 이름 정정은 열림', /if \(sealerOpt && sealerOpt\.register === true\) assertCanRecordWork\('X-RAY 봉인자 등록'\)/.test(fnBody('fbSetXraySeal')));
     ok('⑥ 호기 이동·외부 중단 보고와 수화물 확정은 관리 기록 — 관리자에게 열림', /report\.type === 'crane_move' \|\| report\.type === 'external_pause'\)\) assertCanWork/.test(fnBody('fbAddWorkReport')) && !/assertCanRecordWork/.test(fnBody('fbSetLuggConfirm')));
     const gw = rd('src/components/GuidedWorkPanel.jsx');
-    ok('⑥ 자동 가이드 [수정] 길은 자리 맞바꿈 전에 막는다(감사 중1)', ['const handleFixPick = async', 'const handleTwinFixApply = async', 'const applyFixOne = async'].every((k) => { const i = gw.indexOf(k); return i > 0 && gw.slice(i, i + 400).includes('if (!canRecordWorkNow()'); }));   /* 5.26: «&& !(await askRecordSwitch(…))» 가 붙어도 같은 문지기 */
+    ok('⑥ 자동 가이드 [수정] 길은 자리 맞바꿈 전에 막는다(감사 중1)', ['const handleFixPick = async', 'const handleTwinFixApply = async'].every((k) => { const i = gw.indexOf(k); return i > 0 && gw.slice(i, i + 400).includes('if (!canRecordWorkNow()'); }));   /* 5.26: «&& !(await askRecordSwitch(…))» 가 붙어도 같은 문지기 */
+    //  5.66: applyFixOne 은 기록을 감싸기만 하고 일은 applyFixOneCore 가 한다 — 감싸는 쪽은 Core 말고 아무것도 부르지 않고, Core 의 첫 문장이 문지기다(지우거나 뒤로 옮기면 걸린다)
+    const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
+    const arrow = (name) => { const i = gw.indexOf(`  const ${name} = async (`); const h = gw.indexOf('=> {', i); return i > 0 && h > 0 ? strip(gw.slice(h + 4, gw.indexOf('\n  };\n', h))) : ''; };
+    const wrap = arrow('applyFixOne'), core = arrow('applyFixOneCore');
+    ok('⑥ applyFixOne — 감싸는 함수는 Core 만 부르고, Core 의 첫 문장이 관리자·조회만 문지기다', wrap === 'const moved = { voyageKey, mode, cns: [] }; return moveThenDone(moved, () => applyFixOneCore(actual, slot, opts, moved));'
+      && /^if \(!canRecordWorkNow\(\) && !\(await askRecordSwitch\('완료'\)\)\) return false;/.test(core) && (gw.match(/applyFixOneCore\(/g) || []).length === 1, `${wrap} ▸ ${core.slice(0, 120)}`);
     const open = ['fbSetVoyageCraneCrew', 'fbSetVoyageWorkStart'];
     const shut = open.filter((k) => /assertCanRecordWork\(/.test(fnBody(k)));
     ok('⑥ 관리 기록(조 등록·시작 시각)은 막지 않는다(3.51-01)', shut.length === 0, shut.join(','));

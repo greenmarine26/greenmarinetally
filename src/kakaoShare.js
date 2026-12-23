@@ -1,6 +1,6 @@
 // 작업 보고 카톡 공유 헬퍼 (M3.5.6-fix)
 // Web Share API + 사진 위에 자막 합성
-import { formatHatchBays, shiftSideShown } from './utils.js';   // 2.98-12: 해치 보고 베이 표기 «17 (18)19» 한 벌
+import { formatHatchBays, shiftSideShown, WORK_STATUS_KO } from './utils.js';   // 2.98-12: 해치 보고 베이 표기 «17 (18)19» 한 벌
 
 // 텍스트 메시지 공유
 export async function shareText(message, title = '검수 보고') {
@@ -342,20 +342,11 @@ async function composePhotoWithCaption(photoBlob, message) {
 
 // 메시지 빌더 - 모두 장비 맨 앞
 export function buildWorkStatusMessage({ vsl, voy, action, time, reason, equip }) {
-  const labels = {
-    discharge_start: '🟢 양하 시작',
-    discharge_pause: '⏸ 양하 중단',
-    discharge_done: '✅ 양하 완료',
-    loading_start: '🟢 선적 시작',
-    loading_pause: '⏸ 선적 중단',
-    loading_done: '✅ 선적 완료',
-    discharge_resume: '▶ 양하 재개',   // 5.35-01: 카톡 기록 가져오기 재개 줄(원문 대신 이 문구)
-    loading_resume: '▶ 선적 재개',
-  };
+  const icon = { start: '🟢', pause: '⏸', done: '✅', resume: '▶' }[String(action || '').split('_')[1]];   // 5.35-01: resume 는 카톡 기록 가져오기 재개 줄(원문 대신 이 문구)
   const lines = [];
   if (equip) lines.push(`🏗 ${equip}`);
   lines.push(`📍 ${vsl || ''} ${voy || ''}`.trim());
-  lines.push(`${labels[action] || action}`);
+  lines.push(WORK_STATUS_KO[action] ? `${icon} ${WORK_STATUS_KO[action]}` : `${action}`);   // 5.66: 이름은 utils.WORK_STATUS_KO 한 벌
   lines.push(`시각: ${formatTime(time)}`);
   if (reason) lines.push(`사유: ${reason}`);
   return lines.join('\n');

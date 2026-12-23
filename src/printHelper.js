@@ -42,6 +42,7 @@ window.__doExport = function() {
     const date = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);   // 4.88: 새 창에 넣는 글 코드라 import 를 못 한다 — meToday.ymdKST 와 같은 식(KST)
     const title = (document.title || '출력물').replace(/[^가-힣a-zA-Z0-9_]/g, '_').slice(0, 30);
     XLSX.writeFile(wb, title + '_' + date + '.xlsx');
+    try { if (window.__onExcelSaved) window.__onExcelSaved(); } catch (e2) { /* 부른 화면이 닫혔다 — 파일은 이미 받았다 */ }
   } catch (e) {
     alert('엑셀 다운로드 실패: ' + e.message);
   }
@@ -67,11 +68,12 @@ export function injectPrintToolbar(w) {
 }
 
 // 새 창 열기 + toolbar 자동 주입
-export function openPrintWindow(html, title = '출력') {
+export function openPrintWindow(html, title = '출력', onExcel = null) {   // 5.66 onExcel — 새 창에서 «엑셀 다운로드» 로 파일을 받은 뒤 부른다
   const w = window.open('', '_blank', 'width=900,height=1200');
   if (!w) { alert('팝업이 차단되었습니다. 팝업 허용 후 다시 시도하세요.'); return null; }
   w.document.write(html);
   w.document.close();
+  if (onExcel) w.__onExcelSaved = onExcel;
   setTimeout(() => {
     injectPrintToolbar(w);
     try { w.focus(); } catch (e) { /* 인쇄 창 포커스 실패는 무해 */ }

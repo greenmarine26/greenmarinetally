@@ -6,6 +6,7 @@
 
 // ============ 매핑 테이블 ============
 // PORT 코드 매핑
+import { logOutput } from './activityLog.js';   // 5.66 «한 일»
 import { openPrintWindow } from './printHelper.js';
 import { ymdKST } from './meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { foldKeySuspects } from './keySlots.js';   // 5.64
@@ -528,5 +529,6 @@ export default generateVoucherHTML;
 export function openWorkingReportPrint(voyage, info = {}, mode = 'settlement', overrides = {}) {
   // M5.661: printHelper 사용 — toolbar 3가지 옵션 (인쇄/PDF/엑셀)
   const html = generateVoucherHTML(voyage, mode, overrides);
-  openPrintWindow(html, 'FINAL_WORKING_REPORT');
+  const name = `FINAL WORKING REPORT ${mode === 'settlement' ? '결재용' : '작업용'}`, d = { voyageKey: overrides.voyageKey, mode: '' };
+  if (openPrintWindow(html, 'FINAL_WORKING_REPORT', () => logOutput(name, d, '엑셀'))) logOutput(name, d);
 }

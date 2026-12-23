@@ -13,6 +13,7 @@
 //   ② 그 버튼이 일반 검수사에게도 보였다.
 // 이 화면은 수석 대시보드(권한 화면) 안에 있고, 목록은 **보관소(정본) 하나만** 읽는다.
 
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useMemo } from 'react';
 import { X, Search, Plus, Lock, Wrench, Trash2, StickyNote } from 'lucide-react';
 import ShipMatrixBuilderModal from './ShipMatrixBuilderModal.jsx';
@@ -144,6 +145,7 @@ export default function BayMatrixManagerModal({ onClose, voyages = null, shipLib
     if (!okSave) { setMsg(`${code} 비고를 저장하지 못했습니다 — 권한·신호를 확인하세요.`); return; }
     //  전역 사전에도 즉시 반영해 목록이 바로 바뀐다(구독이 오기 전에도).
     try { if (window.__fbShipBayDict?.[code]) window.__fbShipBayDict[code].note = noteText.slice(0, 300); } catch (e) { /* 창 없음 */ }
+    logWork(`${code} 베이사전 비고`, { voyageKey: '' });
     setMsg(`${code} 비고를 저장했습니다.`); setNoteOpen(null); setTick(t => t + 1);
   };
 
@@ -159,6 +161,7 @@ export default function BayMatrixManagerModal({ onClose, voyages = null, shipLib
       else failed.push(c);
     }
     setBusy(false); setSel(new Set()); setTick(t => t + 1);
+    if (done) logWork(on ? '베이사전 보조로 옮김' : '베이사전 메인으로 옮김', { voyageKey: '' });
     setMsg(failed.length ? `${done}척 ${on ? '보조로' : '메인으로'} · 실패 ${failed.join(', ')}`
       : `${done}척을 ${on ? '보조 보관함으로 옮겼습니다 — 입항하면 자동으로 돌아옵니다.' : '메인 목록으로 되돌렸습니다.'}`);
   };
@@ -178,6 +181,7 @@ export default function BayMatrixManagerModal({ onClose, voyages = null, shipLib
     let done = 0, failed = [];
     for (const c of codes) { const r = await fbTrashShipBayDict(c, inspector); if (r) { done++; try { delete window.__fbShipBayDict[c]; } catch (e) { /* 창 없음 */ } } else failed.push(c); }
     setBusy(false); setSel(new Set()); setTick(t => t + 1);
+    if (done) logWork('베이사전 휴지통으로', { voyageKey: '' });
     setMsg(failed.length ? `${done}척 옮김 · 실패 ${failed.join(', ')}` : `${done}척을 휴지통으로 옮겼습니다. 휴지통에 둔 배는 전체 동기화·자동 등록으로 되살아나지 않습니다. 되돌리려면 개발자에게 말씀하세요.`);
   };
 

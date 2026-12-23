@@ -19,10 +19,12 @@ import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 
 import { keyShipOf, keyExtraBlocked, foldKeySuspects, keyCellMaybe, keySlotInfoOf, keySlotAt, stripKeyPos, KEY_EXTRA_BLOCK_TEXT, KEY_LOAD_BLOCK_TEXT } from './keySlots.js';   // 5.64: 키자리 한 벌
 import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, rawEdiByCnOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
+import { logWork, logSeal } from './activityLog.js';   // 5.66 «한 일» — 사람이 눌러야만 도는 쓰기 함수는 저장된 뒤 여기서 한 줄(화면마다 부르면 빠진다). 자동도 쓰는 함수(항차 정보·항차 지움·EDI 칸 등)는 누른 화면에서 부른다
 import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';   // TallyOne 1.3: 활동 로그 버킷 키(단일 소스)
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
 import { USE_REQ_NODE, USE_REQ_LOG_NODE, useReqPath, useReqRawPath, useReqState, buildUseReq, rejectUseReq, approveUseReq, isPushTok, useReqCarryCut, useReqLogPath, useReqLogLine, useReqDone, buildUseReqCut, useReqCutRow } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수) · 5.43 useReqRawPath(꼴 다른 열쇠)
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
+import { reportTitleOf } from './utils.js';   // 5.66 보고 이름 한 벌
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK, SOMI_REQ_NODE, SOMI_DONE_NODE } from './utils.js';   // 5.46 SOMI_*: 미르→솜이 부탁 노드
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
@@ -310,6 +312,7 @@ export async function fbSetVoyageGangs(voyageKey, n, by, shiftKey = '') {
     ? { [`gangsShift/${shiftKey}`]: g, gangsAt: Date.now(), gangsBy: by || '' }
     : { gangs: g, gangsAt: Date.now(), gangsBy: by || '' };
   await update(ref(db, `voyages/${voyageKey}/info`), patch);
+  logWork('갱 수 등록', { voyageKey, mode: '' });
   return g;
 }
 
@@ -342,6 +345,7 @@ export async function fbSetVoyageWorkStart(voyageKey, ms, by, cranes = null, opt
     patch[`gangsShift/${shiftGangKey(currentShift(ms))}`] = list.length;
   }
   await update(ref(db, `voyages/${voyageKey}/info`), patch);
+  logWork('작업 시작 시각 등록', { voyageKey, mode: '' });
   return list.length ? list.map((c) => `${c.no}호기 ${fmt(c.ms).slice(11)}`).join(' · ') : fmt(ms);
 }
 
@@ -376,6 +380,7 @@ export async function fbMirCraneShipMove(plan, by) {
   }
   if (!Object.keys(patch).length) return null;
   await _ackOrQueue(update(ref(db), patch), '미르 호기 이동');
+  logWork('호기 이동', { voyageKey: plan.targetKey, mode: '' });
   return patch;
 }
 
@@ -429,6 +434,7 @@ export async function fbClaimCraneAsAdmin(voyageKey, shiftKey, no, name, otherVo
     return { name: me, at: Date.now() };
   }, { applyLocally: false }), '호기 등록');   // 5.26 재감사 중B: 서버가 받아들인 뒤에만 화면이 작업자로 바뀐다(먼저 바뀌어 하던 일이 기록된 뒤 되돌려지는 틈 없음)
   if (!r || !r.committed) throw new Error(other ? `${k}는 이 조에 ${other} 님이 등록돼 있습니다` : '호기 등록이 서버에 반영되지 않았습니다');
+  logWork('호기 등록', { voyageKey, mode: '' });
   try { if (getEquipNumber() !== k) { setEquipNumber(k); window.dispatchEvent(new CustomEvent('equipChanged', { detail: k })); } } catch (e) { console.warn('[5.26] 기기 호기 맞춤 실패', e); }   // 재감사 중B: 다른 배 정리보다 먼저
   for (const ok of (otherVoyageKeys || [])) {
     if (!ok || ok === voyageKey) continue;
@@ -443,9 +449,11 @@ export async function fbSetVoyageCraneCrew(voyageKey, shiftKey, crew) {
   const list = (Array.isArray(crew) ? crew : []).filter((c) => c && c.no >= 1 && c.no <= 9 && String(c.name || '').trim());
   if (!list.length) return null;
   const now = Date.now();
+  const by = String(_storage.get(SK.activeInspector) || '').trim();
   const patch = {};
-  list.forEach((c) => { patch[`craneCrew/${shiftKey}/${c.no}호기`] = { name: String(c.name).trim(), at: now }; });
+  list.forEach((c) => { patch[`craneCrew/${shiftKey}/${c.no}호기`] = { name: String(c.name).trim(), at: now, by, src: 'mir' }; });   // 5.66: 출처 — 종전엔 없어서 호기 단추 등록과 구별이 안 되고, 로그인 안 한 사람은 상황판에서 이름이 숨었다(검수사 2026-12-23 «1호기 이종현 3호기 이형출을 넣었는데»). fbSetCrewTimed 와 같은 꼴
   await update(ref(db, `voyages/${voyageKey}/info`), patch);
+  logWork('호기 등록', { voyageKey, mode: '' });
   //  4.56-04 (검수사 2026-10-30 «04:00정도에 미르에게 1호기 2호기로 바뀌었답니다 이야기 했는데 4호기로 계속작업됨»)
   //    조 등록은 명단만 적고 기기의 작업 호기(gm_equip_no)는 안 바꿔서, 완료가 옛 호기로 계속 찍혔다.
   //    지금 조 등록에 내 이름이 정확히 한 호기에만 있으면 헤더·완료·보고가 쓰는 그 호기로 맞춘다(같은 이름이 둘이면 건드리지 않는다).
@@ -489,6 +497,7 @@ export async function fbSetCrewTimed(voyageKey, plan, by) {
   for (const k of plan.drop || []) patch[`${I}/crewPoolLog/${k}`] = null;
   if (!Object.keys(patch).length) return null;
   await _ackOrQueue(update(ref(db), patch), '미르 교대 기록');
+  logWork('호기 교대 등록', { voyageKey, mode: '' });
   return (plan.items || []).length;
 }
 
@@ -499,10 +508,11 @@ export async function fbSetCrewTimed(voyageKey, plan, by) {
 export async function fbSetCrewPool(voyageKey, pool) {
   assertNotExec('호기 검수원 등록');   // 5.54
   if (!voyageKey || !pool) return null;
-  if (pool.clear) { await update(ref(db, `voyages/${voyageKey}/info`), { crewPool: null }); return ''; }
+  if (pool.clear) { await update(ref(db, `voyages/${voyageKey}/info`), { crewPool: null }); logWork('호기 공동 담당 풀기', { voyageKey, mode: '' }); return ''; }
   const names = [...new Set((Array.isArray(pool.names) ? pool.names : []).map((x) => String(x || '').trim()).filter(Boolean))];
   if (names.length < 2) return null;
   await update(ref(db, `voyages/${voyageKey}/info`), { crewPool: { names, at: Date.now() } });
+  logWork('호기 공동 담당 등록', { voyageKey, mode: '' });
   return names.join(' · ');
 }
 //  ★ 5.16 공동 담당 넘겨받기 — 공동 담당끼리는 호기를 막지 않는다. 그 호기를 누르면 바로 내 것이 되고, 쥐고 있던 사람은 «교대 받음» 표시로 호기를 놓는다(4.85 와 같은 표시).
@@ -539,6 +549,7 @@ export async function fbPoolTakeCrane(voyageKey, equip, me, holder = '', names =
   patch[`inspectors/${me}/assignEquip`] = eq;
   patch[`inspectors/${me}/assignAt`] = now;
   await update(ref(db), patch);
+  logWork('호기 넘겨받기', { voyageKey, mode: '' });
   return eq;
 }
 
@@ -570,6 +581,7 @@ export async function fbRelieveCrane(voyageKey, shiftKey, equipNo, from, me, why
   patch[`inspectors/${me}/assignEquip`] = eq;
   patch[`inspectors/${me}/assignAt`] = now;
   await update(ref(db), patch);
+  logWork('호기 교대', { voyageKey, mode: '' });
   if (getEquipNumber() !== eq) { setEquipNumber(eq); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
   return eq;
 }
@@ -585,6 +597,7 @@ export async function fbSetWorkOrder(voyageKey, equip, order, by) {
   //  5.31 선적 순서 — 기본(도착항 묶음)은 칸을 두지 않는다 · ★ 5.32 선적 로우 방향·부류 조건(loadRowFrom·loadPrefs)도 같은 칸 규칙 — workOrder.workOrderRecord 한 벌
   const rec = workOrderRecord(order, Date.now(), by);
   await update(ref(db, `voyages/${voyageKey}/info`), { [`workOrder/${key}`]: rec });
+  logWork('작업 순서 고침', { voyageKey, mode: '' });
   return rec;
 }
 
@@ -607,6 +620,7 @@ export async function fbHoldContainers(voyageKey, mode, cns, reason, by, equip =
   }
   _putHoldEvent(patch, voyageKey, mode, 'hold', list, { reason: String(reason || '').slice(0, 60), by, equip, at });   // 4.78: 보류 기록 보관 — 같은 쓰기에 실어 보낸다(보류만 되고 기록이 빠지는 일이 없게)
   await update(ref(db), patch);
+  logWork('보류', { voyageKey, mode, cns: list });
 }
 
 //  ★ TallyOne 4.78 — **보류 기록 보관.** 보류 목록(held)은 항차를 보관할 때 비워져 나중에 «언제·왜·누가 보류했나» 를 알 수 없었다.
@@ -644,6 +658,7 @@ export async function fbReleaseHold(voyageKey, mode, cns, by = '', equip = '') {
   }
   _putHoldEvent(patch, voyageKey, mode, 'release', list, { reason: held && held.reason, by, equip: equip || (held && held.equip), heldAt: held && held.at, heldBy: held && held.by });
   await update(ref(db), patch);
+  logWork('보류 해제', { voyageKey, mode, cns: list });
 }
 
 //  «아직» — 되묻기를 뒤로 민다. 지금 완료 대수를 기준점으로 다시 잡아 그만큼 더 지나야 또 묻는다.
@@ -711,6 +726,7 @@ export async function fbMarkMadeDone(voyageKey, mode, cns, at, by) {
   const back = (await get(ref(db, path))).val() || {};
   const miss = Object.keys(patch).filter((c) => !back[c]);
   if (miss.length) throw new Error(`제작컨 완료가 저장되지 않았어요 — ${miss.join(', ')}`);
+  logWork('제작컨 수기 확인', { voyageKey, mode, cns: Object.keys(patch) });
   return Object.keys(patch).length;
 }
 
@@ -977,6 +993,7 @@ export async function fbToggleXray(voyageKey, cn) {
   const snap = await get(r);
   if (snap.exists()) await remove(r);
   else await set(r, { at: Date.now() });
+  logWork(snap.exists() ? 'XRAY 대상 지움' : 'XRAY 대상 표시', { voyageKey, mode: 'discharge', cn });
 }
 
 /** 여러 대를 한 번에 (사진 판독 결과 반영 · '전부 리스트대로' 일괄 적용) */
@@ -995,6 +1012,7 @@ export async function fbSetReeferTempBulk(voyageKey, mode, rows, by) {
   }
   if (!Object.keys(patch).length) return 0;
   await update(ref(db), patch);
+  logWork('리퍼 온도 입력', { voyageKey, mode, cns: rows.map((it) => it && it.cn) });
   return rows.length;
 }
 
@@ -1027,13 +1045,15 @@ export async function fbUpdateRecordSeal(voyageKey, mode, cn, newSl, by) {
   if (oldSl === newSl) return;
 
   const history = Array.isArray(cur.sl_history) ? [...cur.sl_history] : [];
-  history.push({ from: oldSl, to: newSl, by: by || '', at: Date.now() });
+  const h = { from: oldSl, to: newSl, by: by || '', at: Date.now() };
+  history.push(h);
 
   await update(r, {
     sl: newSl,
     sl_orig: orig, // 한 번 정해지면 안 바뀜
     sl_history: history,
   });
+  logSeal('실번호', voyageKey, mode, cn, h);
 }
 
 // 임의 필드 수정 (ISO/F/E/리퍼/FR/온도 등) — 원본 보관 + 이력
@@ -1042,6 +1062,8 @@ export async function fbUpdateRecordSeal(voyageKey, mode, cn, newSl, by) {
 // 사용 예: fbUpdateRecordField(voyageKey, mode, cn, 'iso', '46P3', by)
 //   → records/{cn}/iso = '46P3' + iso_orig + edits.iso 이력
 //   → ediContainers/{cn}/iso = '46P3' (화면 즉시 반영)
+//  5.66 «한 일» 이름 — 고친 칸을 사람 말로. rf 는 온도·규격을 고칠 때 따라 바뀌는 칸이라 따로 남기지 않는다.
+const FIELD_KO = { iso: '규격', fr: '규격', ot: '규격', tk: '규격', tmp: '온도', tmp_missing: '온도', rfdry: '리퍼 드라이 표시', mkcon: '제작컨 표시', rf: '' };
 export async function fbUpdateRecordField(voyageKey, mode, cn, field, newValue, by) {
   assertCanWork('자료 수정');
   const r = ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`);
@@ -1066,6 +1088,8 @@ export async function fbUpdateRecordField(voyageKey, mode, cn, field, newValue, 
     [origField]: orig,
     edits: { ...edits, [field]: fieldHistory },
   });
+  const _ko = FIELD_KO[field] === undefined ? '칸' : FIELD_KO[field];
+  if (_ko) logWork(`${_ko} 고침`, { voyageKey, mode, cn });
 
   // M3.5.4-fix3: ediContainers도 동시 업데이트 (화면 즉시 반영)
   // M4.1: ediContainers에 cn이 없으면 records 데이터로 새로 생성 (ISO 변경 화면 미반영 fix)
@@ -1115,6 +1139,7 @@ export async function fbPickIso(voyageKey, mode, cn, srcKey, isoValue, label, by
   const flags = { rf: isReeferIso(up), fr: isFlatRackIso(up), ot: isOpenTopIso(up), tk: isTankIso(up) };
   const pick = { iso_pick: String(srcKey), iso_pick_label: String(label || '').toUpperCase(), iso_picked_by: by || '', iso_picked_at: Date.now() };
   await update(ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`), { ...pick, ...flags });
+  logWork('규격 고침', { voyageKey, mode, cn });
   //  EDI 노드에는 **표식만** 남긴다 — 화면이 EDI 를 먼저 읽는 자리가 있어서다(fbUpdateRecordField 와 같은 이유).
   //  ⛔ 표시(rf/fr/ot/tk)는 EDI 노드에 쓰지 않는다. 그 노드의 표시는 «EDI 가 뭐라 했나» 이고,
   //     거기에 확정값을 덮으면 **되돌릴 근거가 사라진다** — 감사 실측: 리퍼를 드라이로 확정했다가
@@ -1133,6 +1158,7 @@ export async function fbClearPickIso(voyageKey, mode, cn) {
   if (!voyageKey || !cn) return;
   const cleared = { iso_pick: null, iso_pick_label: null, iso_picked_by: null, iso_picked_at: null };
   await update(ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`), cleared);
+  logWork('규격 확정 풀기', { voyageKey, mode, cn });
   const ediRef = ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`);
   if ((await get(ediRef)).exists()) await update(ediRef, cleared);
 }
@@ -1166,6 +1192,7 @@ export async function fbPickPod(voyageKey, mode, cn, srcKey, podValue, by) {
     pod_picked_at: Date.now(),
   };
   await update(recRef, pick);
+  logWork('양하항 고침', { voyageKey, mode, cn });
   const ediRef = ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`);
   if ((await get(ediRef)).exists()) {
     await update(ediRef, {
@@ -1196,6 +1223,7 @@ export async function fbClearPickPod(voyageKey, mode, cn, by) {
     cleared.pod_orig = null;
   }
   await update(recRef, cleared);
+  logWork('양하항 확정 풀기', { voyageKey, mode, cn });
   const ediRef = ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`);
   if ((await get(ediRef)).exists()) {
     await update(ediRef, { pod_pick: null, pod_pick_label: null, pod_picked_by: null, pod_picked_at: null });
@@ -1247,12 +1275,13 @@ export async function fbSetXraySeal(voyageKey, cn, seal, eseal, by, sealerOpt) {
 
   const now = Date.now();
   const history = Array.isArray(cur.history) ? [...cur.history] : [];
-  history.push({
+  const h = {
     from: { seal: oldSeal, eseal: oldEseal, sealer: oldSealer },
     to: { seal, eseal, sealer: nextSealer },
     by: by || '',
     at: now,
-  });
+  };
+  history.push(h);
 
   await set(r, {
     seal: seal || '',
@@ -1263,6 +1292,7 @@ export async function fbSetXraySeal(voyageKey, cn, seal, eseal, by, sealerOpt) {
     eseal_orig: esealOrig,
     history,
   });
+  logSeal('XRAY', voyageKey, 'discharge', cn, h);
 }
 
 // 검수 완료 (양하/선적 공통)
@@ -1471,6 +1501,7 @@ export async function fbCompleteContainer(voyageKey, mode, cn, by, flag = 'norma
   await _ackOrQueue(set(r, rec), '완료');
   _markLoadedPos(voyageKey, mode, cn, by);   // 1.50: 실린 자리 확정 + 경로 마지막 점
   _tallyInspector(voyageKey, mode, by);   // V9.16: 개인 누적 실적 (비차단 — 실패해도 완료 처리는 무관)
+  logWork(flag === 'missing' ? '누락 완료' : '완료', { voyageKey, mode, cn });
   return { ok: true };
 }
 //  ★ 5.29-01 리스트만 선적(선적 EDI 오기 전) 빈 칸 넣기 — **자리와 선적 완료를 한 번의 멀티패스 update 로**(둘 다 되거나 둘 다 안 되거나).
@@ -1512,6 +1543,7 @@ export async function fbPlaceAndCompleteLoading(voyageKey, cn, bay, row, tier, b
   patch[`completed/${sl.target || cn}`] = rec;   // 5.38-01 (02c): 옛 번호 열쇠에 자동 기록만 있으면 그 칸에(두 기록 금지)
   await _ackOrQueue(update(ref(db, base), patch), '빈 칸 넣기(자리 + 선적 완료)');
   _tallyInspector(voyageKey, 'loading', by);
+  logWork('완료', { voyageKey, mode: 'loading', cn });
   return { ok: true };
 }
 //  ★ 4.86-02 (정밀 검토 2026-11-10): 완료·보고 쓰기의 서버 확인을 끝없이 기다리지 않는다.
@@ -1648,6 +1680,7 @@ export async function fbCompleteContainersAtomic(voyageKey, mode, cns, by, equip
   await _ackOrQueue(update(ref(db), patch), '완료');
   for (const cn of list) _markLoadedPos(voyageKey, mode, cn, by, list);   // 1.50: 트윈 둘 다 경로 남김 · 4.23-01: 같이 실은 컨은 맞교환 계산에서 둘 다 «누르기 직전» 상태로
   for (const _ of list) _tallyInspector(voyageKey, mode, by);   // V9.16: 트윈도 대수만큼 누적
+  logWork('완료', { voyageKey, mode, cns: list });
   return { ok: true, done: list, skipped: already };
 }
 // V7.99-16 / V8.04: 초과 컨(신고 리스트에 없는데 내려진 것) 기록.
@@ -1671,6 +1704,7 @@ export async function fbApplyTermWork(voyageKey, mode) {
   const patch = {};
   for (const [cn, rec] of entries) patch[`${base}/completed/${cn}`] = rec;
   await update(ref(db), patch);
+  logWork('터미널 실적 반영', { voyageKey, mode, cns: entries.map((e) => e[0]) });
   return { ok: true, applied: entries.length };
 }
 
@@ -1762,6 +1796,7 @@ export async function fbApplyTermSnapshot(voyageKey, mode, by) {
   const patch = {};
   for (const [cn, rec] of entries) patch[`${base}/completed/${cn}`] = rec;
   await update(ref(db), patch);
+  logWork('터미널 실적 반영', { voyageKey, mode, cns: entries.map((e) => e[0]) });
   return { ok: true, applied: entries.length, basis };
 }
 
@@ -1798,6 +1833,7 @@ export async function fbAddExtraContainer(voyageKey, mode, cn, by, info = {}, eq
   }
   await set(cr, rec);
   await set(ref(db, `voyages/${voyageKey}/${mode}/extras/${cn}`), rec);
+  logWork('추가컨 넣기', { voyageKey, mode, cn });
 }
 // 2.06-04 (검수사 «있기는 하되 내릴지는 모르는 미정상태 카톡이나 메시지가 오면 그때 확정하는 상태로»):
 //   덱 전용 수화물(EDI·리스트에 없음)의 양하 확정 플래그. records 가 아니라 앱 자체 노드에 두는 이유 —
@@ -1805,16 +1841,19 @@ export async function fbAddExtraContainer(voyageKey, mode, cn, by, info = {}, eq
 export async function fbSetLuggConfirm(voyageKey, mode, cn, by) {
   assertCanWork('수화물 확인');   // 5.12 감사 중3: 카톡 통보를 받아 총계에 넣는 자료 확정 — 관리자에게 열어 둔다(취소와 짝)
   await set(ref(db, `voyages/${voyageKey}/${mode}/luggConfirm/${cn}`), { by: by || '', at: Date.now() });
+  logWork('수화물 확인', { voyageKey, mode, cn });
 }
 export async function fbCancelLuggConfirm(voyageKey, mode, cn) {
   assertCanWork('수화물 확인 취소');
   await remove(ref(db, `voyages/${voyageKey}/${mode}/luggConfirm/${cn}`));
+  logWork('수화물 확인 취소', { voyageKey, mode, cn });
 }
 // V8.04: 잘못 기록한 초과 컨 취소(삭제) — completed·extras 양쪽에서 제거.
 export async function fbRemoveExtraContainer(voyageKey, mode, cn) {
   assertCanWork('초과 컨 삭제');
   await remove(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`));
   await remove(ref(db, `voyages/${voyageKey}/${mode}/extras/${cn}`));
+  logWork('추가컨 빼기', { voyageKey, mode, cn });
 }
 // TallyOne 1.53-02: **취소에는 뜻이 둘이다.** (검수사 확정 2026-08-12)
 //   원문 — *"트윈으로 두 대를 들었으면, 앞 컨 기록이 틀렸다고 뒤 컨이 배에서 내려오지는 않는다. 실물은 실려 있다."*
@@ -1850,6 +1889,7 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
       // 실물은 배에 있다 — 완료는 그대로 두고 자리만 비워 '자리 미지정' 목록에 띄운다. 실체 위치는 지운다.
       //   ⚠ 임시창고(`__STG__`)는 '자리 없음'을 뜻하는 정상 상태라 _updatePositionFields 가 손대지 않는다.
       await _updatePositionFields(voyageKey, mode, cn, '', '', '', by, { why: 'wrongSlot', force: true });
+      logWork('자리 취소', { voyageKey, mode, cn });
       return { ok: true, reason, keptCompleted: true, unassigned: true, restored: false };
     }
 
@@ -1869,6 +1909,7 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
       if (_after.known && _after.keys.length) return { ok: false, reason, error: `완료 취소가 다 되지 않았어요 — 아직 완료로 남은 기록(${_after.keys.join('·')})이 있습니다. 다시 해 주세요` };
     }
     _removed = true;
+    logWork('완료 취소', { voyageKey, mode, cn });
     // V8.80: 취소 = 위치도 원계획(bay_orig)으로 원복 (사용자 확정 2026-07-08 — 원복돼야 수정 여부를 알 수 있다).
     //   원자리에 다른 컨이 있으면 미배정으로 두고 알림용 정보 반환.
     if (!rec || rec.bay_orig === undefined) { await logInPlace('cancel'); return { ok: true, reason, restored: false, noOrig: true }; }
@@ -1911,6 +1952,7 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
 // V8.80: 수동 배정 확인 — 컨을 미배정으로 (수동 작업은 계획 위치에 묶이지 않는다. 사용자 확정 2026-07-08).
 export async function fbUnassignContainer(voyageKey, mode, cn, by) {
   await _updatePositionFields(voyageKey, mode, cn, '', '', '', by, { why: 'unassign' });
+  logWork('자리 비움', { voyageKey, mode, cn });
 }
 
 // M4.9d-fix: 선적 실체 위치 저장 (사용자 도메인: 선적 EDI는 계획만, 선적확인 시 실체 발생)
@@ -1918,7 +1960,7 @@ export async function fbUnassignContainer(voyageKey, mode, cn, by) {
 //   - 실체 위치 c.bay_actual/row_actual/tier_actual에 별도 저장
 //   - 수정 안 하면 actual = 계획 (정상 흐름)
 //   - 위치 변경 시에만 actual ≠ 계획 (현장 적치 다름)
-export async function fbSetActualPosition(voyageKey, mode, cn, actualBay, actualRow, actualTier, by) {
+export async function fbSetActualPosition(voyageKey, mode, cn, actualBay, actualRow, actualTier, by, opts = {}) {   // 5.66 opts.quiet — 완료에 딸린 자동 자리 기록이면 «한 일» 을 따로 남기지 않는다
   assertCanWork('자리 수정');
   await _keyLoadGuard(voyageKey, mode, [{ bay: actualBay, row: actualRow, tier: actualTier }]);   // 5.64: 키자리는 막힌 칸
   const r = ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`);
@@ -1951,6 +1993,7 @@ export async function fbSetActualPosition(voyageKey, mode, cn, actualBay, actual
     //  3.60-08 (감사 지적): 이력을 못 읽었으면 moves 를 한 줄짜리로 덮지 않는다 — 지나온 자리가 지워진다.
     ...(_mvOk ? { moves: [..._mv, { at: Date.now(), by: by || '', why: 'actual', from: _from, to: _to, byCn: '' }] } : {}),
   });
+  if (!opts.quiet) logWork('자리 고침', { voyageKey, mode, cn });
 }
 // 실체 위치 삭제 (수정 취소)
 export async function fbClearActualPosition(voyageKey, mode, cn, by) {
@@ -1975,6 +2018,7 @@ export async function fbClearActualPosition(voyageKey, mode, cn, by) {
     actual_by: null,
     moves: [..._mv, { at: Date.now(), by: by || '', why: 'cancel', from: _from, to: '', byCn: '' }],
   });
+  logWork('자리 되돌림', { voyageKey, mode, cn });
 }
 
 // M5.1 I: 보관함 처리 — bay_actual='__STG__' 로 마킹
@@ -1987,12 +2031,14 @@ export async function fbAddSwapFix(voyageKey, a, b, by) {
   assertCanWork('맞교환 등록');
   const r = push(ref(db, `voyages/${voyageKey}/swapFix`));
   await set(r, { a: String(a).toUpperCase(), b: String(b).toUpperCase(), at: Date.now(), by: by || '' });
+  logWork('맞바꿈', { voyageKey, mode: '', cns: [a, b] });
   return r.key;
 }
 export async function fbRemoveSwapFix(voyageKey, id) {
   assertCanWork('맞교환 해제');
   if (!id) return;
   await remove(ref(db, `voyages/${voyageKey}/swapFix/${id}`));
+  logWork('맞바꿈 풀기', { voyageKey, mode: '' });
 }
 
 //  ★ 5.45 — 맞바꿈을 수석 상황판에서 닫는 쓰기 넷(검수사 2026-12-07 16:31 «어차피 수석의 결정이 필요 합니다» · 17:00 «세관 신고자료에 MGN1 MFN2 남아야 합니다»).
@@ -2032,6 +2078,7 @@ export async function fbSetMgnPick(voyageKey, cn, opts = {}, by) {
   await _withTimeout(update(ref(db, recPath), val), 'MGN 확정 저장');
   const back = (await _withTimeout(get(ref(db, recPath)), 'MGN 확정 되읽기')).val();
   if (!back || back.mgn_pick !== 'chief' || Number(back.mgn_picked_at) !== val.mgn_picked_at) throw _unverified('MGN 확정을 저장했는데 되읽은 값이 다릅니다 — 서버에 닿지 않았을 수 있습니다. 다시 눌러 주십시오.');
+  logWork('MGN 확정', { voyageKey, mode: 'discharge', cn: c });
   return { ok: true, cn: c, ...val };
 }
 export async function fbClearMgnPick(voyageKey, cn, by) {
@@ -2047,6 +2094,7 @@ export async function fbClearMgnPick(voyageKey, cn, by) {
   await _withTimeout(update(ref(db, recPath), clear), 'MGN 확정 풀기');
   const back = (await _withTimeout(get(ref(db, recPath)), 'MGN 확정 풀기 되읽기')).val();
   if (!back || back.mgn_pick) throw _unverified('MGN 확정을 풀었는데 되읽은 값에 표식이 남아 있습니다 — 다시 눌러 주십시오.');
+  logWork('MGN 확정 풀기', { voyageKey, mode: 'discharge', cn: c });
   return { ok: true, cn: c };
 }
 export async function fbConfirmSwapPair(voyageKey, mgnCn, mfnCn, by) {
@@ -2084,6 +2132,7 @@ export async function fbConfirmSwapPair(voyageKey, mgnCn, mfnCn, by) {
   const back = (await _withTimeout(get(ref(db, recPath)), '맞교환 확정 되읽기')).val();
   const sb = (await _withTimeout(get(ref(db, `voyages/${voyageKey}/swapFix/${id}`)), '맞교환 줄 되읽기')).val();
   if (!back || back.mgn_pick !== 'swap' || Number(back.mgn_picked_at) !== at || !sb || String(sb.a).toUpperCase() !== (same ? String(same[1].a).toUpperCase() : c)) throw _unverified('맞교환 확정을 저장했는데 되읽은 값이 다릅니다 — 서버에 닿지 않았을 수 있습니다. 다시 눌러 주십시오.');
+  logWork('맞바꿈', { voyageKey, mode: 'discharge', cns: [c, m] });
   return { ok: true, id, cn: c, mfn: m };
 }
 export async function fbUndoSwapPair(voyageKey, mgnCn, id, by) {
@@ -2102,6 +2151,7 @@ export async function fbUndoSwapPair(voyageKey, mgnCn, id, by) {
   const sb = (await _withTimeout(get(ref(db, sfPath)), '맞교환 풀기 되읽기')).val();
   const rb = rec ? (await _withTimeout(get(ref(db, recPath)), '맞교환 풀기 목록 행 되읽기')).val() : null;
   if (sb || (rb && rb.mgn_pick === 'swap')) throw _unverified('맞교환을 풀었는데 되읽은 값이 남아 있습니다 — 다시 눌러 주십시오.');
+  logWork('맞바꿈 풀기', { voyageKey, mode: 'discharge' });
   return { ok: true, id, cn: c };
 }
 
@@ -2109,7 +2159,7 @@ export const STORAGE_BAY = '__STG__';
 // 경로(moves)에 적는 창고 표기 — 좌표가 아니라 장소 이름이다. 화면 문구는 utils.js 가 읽는다.
 export const STORAGE_TXT = '창고';
 
-export async function fbBatchMoveToStorage(voyageKey, mode, cns, by) {
+export async function fbBatchMoveToStorage(voyageKey, mode, cns, by, opts = {}) {
   assertCanWork('자리 일괄 이동');
   const updates = {};
   const now = Date.now();
@@ -2122,6 +2172,7 @@ export async function fbBatchMoveToStorage(voyageKey, mode, cns, by) {
     updates[`${path}/actual_by`] = by || '';
   });
   await update(ref(db), updates);
+  if (!opts.quiet) logWork('창고로 옮김', { voyageKey, mode, cns });
 }
 
 // TallyOne 1.54: **계획 자리를 남에게 내준 컨은 몸만 창고로 간다.** (검수사 확정 2026-08-12)
@@ -2149,6 +2200,7 @@ export async function fbSavePlanDraft(voyageKey, draft, by) {
   assertCanWork('선적 플랜 저장');
   const path = `voyages/${voyageKey}/${PLAN_MODE}/planDraft`;
   await set(ref(db, path), { ...draft, _at: Date.now(), _by: by || '' });
+  logWork('플랜 임시 저장', { voyageKey, mode: PLAN_MODE });
 }
 
 // V9.57(G14): fbClearPlanDraft 삭제 — 저장소 전체 grep 참조 0 확인.
@@ -2201,6 +2253,7 @@ export async function fbCommitPlan(voyageKey, positions, by) {
   }
   updates[`${base}/planDraft`] = null;   // 확정 후 초안 비움
   await update(ref(db), updates);
+  logWork('플랜 확정', { voyageKey, mode: PLAN_MODE, cns: hist.map((x) => x.cn) });
   return { committed: hist.length, storage: stored };
 }
 
@@ -2223,7 +2276,7 @@ export async function fbRestorePlanFromEdi(voyageKey) {
     updates[`${base}/ediContainers/${cn}/plan_unassigned`] = null;
     n++;
   }
-  if (n) await update(ref(db), updates);
+  if (n) { await update(ref(db), updates); logWork('플랜 되돌리기', { voyageKey, mode: PLAN_MODE, n }); }
   return n;
 }
 
@@ -2517,6 +2570,8 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
   await _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTier, by,
     { why: opts.actualWork ? 'actual' : 'move', byCn: displaced || '' });
 
+  //  5.66: 자리를 비우는 부름(두 컨을 맞바꾸려고 잠깐 비우는 것 포함)은 남기지 않는다 — 뒤이어 새 자리를 줄 때 남는다
+  if (newBay && !opts.quiet) logWork(explicitSwap && displaced ? '맞바꿈' : '자리 바꿈', { voyageKey, mode, cns: explicitSwap ? [cn, displaced] : [cn] });
   return {
     ok: true, displaced, displacedWasCompleted,
     displacedTo,                                       // 1.53-02: 밀려난 컨이 간 자리 (null = 미배정·창고)
@@ -3687,9 +3742,10 @@ export async function fbClearFeedback(tsList = null) {
 //   - reseal: 리씰한 새 실번호 (verify 모드만, 다시 부착한 경우)
 //   - eseal_at, eseal_by, eseal_mode
 // V9.22-02: 덱 플랜 빈자리 지정 (선적 현장 배치)
-export async function fbAssignDeckSlot(voyageKey, mode, slotKey, val) {
+export async function fbAssignDeckSlot(voyageKey, mode, slotKey, val, opts = {}) {
   assertCanWork('덱 슬롯 지정');
   await set(ref(db, `voyages/${voyageKey}/${mode}/stowagePlan/assign/${slotKey}`), val);
+  if (!opts.quiet) logWork(val ? '덱 자리 지정' : '덱 자리 풀기', { voyageKey, mode, cn: val && val.cn });
 }
 
 // ★ 5.37 — RZOR 선적 입력(수석 엑셀 LOAD.xlsm 흡수 · src/rzorLoad.js). 입력 한 줄 = 엑셀 Lseq 한 줄.
@@ -3706,6 +3762,7 @@ export async function fbRzorSeqAdd(voyageKey, entries, by) {
                 fe: String(e.fe || ''), code: Number(e.code) || 0, gr: e.gr ? 1 : 0, by: String(by || ''), at: at + i };
   });
   await update(ref(db, `voyages/${voyageKey}/loading/rzorSeq`), upd);
+  logWork('선적 입력', { voyageKey, mode: 'loading', n: entries.length });
   return Object.keys(upd);
 }
 export async function fbRzorSeqRemove(voyageKey, ids) {
@@ -3714,11 +3771,13 @@ export async function fbRzorSeqRemove(voyageKey, ids) {
   for (const id of (ids || [])) if (id) upd[id] = null;
   if (!Object.keys(upd).length) return;
   await update(ref(db, `voyages/${voyageKey}/loading/rzorSeq`), upd);
+  logWork('선적 입력 지움', { voyageKey, mode: 'loading', n: Object.keys(upd).length });
 }
 export async function fbRzorListSet(voyageKey, map, meta) {
   assertCanWork('LOADING LIST 올리기');
   if (!voyageKey || !map || !Object.keys(map).length) throw new Error('LOADING LIST 에 컨이 없습니다');
   await set(ref(db, `voyages/${voyageKey}/loading/rzorList`), { _at: Date.now(), _file: String((meta && meta.file) || ''), _by: String((meta && meta.by) || ''), rows: map });
+  logWork('LOADING LIST 올리기', { voyageKey, mode: 'loading' });
 }
 
 // V9.22: RZOR 덱 스토우지 플랜 저장 (선사 rzdf 플랜 파싱분)
@@ -3746,12 +3805,14 @@ export async function fbSetEmptySeal(voyageKey, mode, cn, fields, by, sealMode) 
   const eseal_orig = cur.eseal_orig != null ? cur.eseal_orig : oldEseal;
 
   const history = Array.isArray(cur.eseal_history) ? [...cur.eseal_history] : [];
+  let h = null;
   if (oldEseal !== eseal || oldWrong !== eseal_wrong || oldReseal !== reseal) {
-    history.push({
+    h = {
       from: { eseal: oldEseal, wrong: oldWrong, reseal: oldReseal },
       to: { eseal, wrong: eseal_wrong, reseal },
       by: by || '', at: Date.now(), mode: sealMode,
-    });
+    };
+    history.push(h);
   }
 
   await update(r, {
@@ -3762,6 +3823,7 @@ export async function fbSetEmptySeal(voyageKey, mode, cn, fields, by, sealMode) 
     eseal_mode: sealMode || '',
     eseal_history: history,
   });
+  logSeal('엠티실', voyageKey, mode, cn, h);
 
   // ediContainers에도 즉시 반영
   const ediRef = ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`);
@@ -3855,6 +3917,11 @@ export async function fbAddReportsAt(base, items) {
 }
 
 let _lastReportTs = 0;   // 3.49: 같은 밀리초에 두 보고가 오면 경로 키가 겹쳐 앞 것이 덮였다(감사 실측: 자동 기록 9건 → 경로 2개). 키는 늘 앞 것보다 크게.
+//  5.66 «한 일» — 보고 하나. 이름은 utils.reportTitleOf 한 벌(작업 상태 이름에는 양하·선적이 들어 있어 모드를 또 적지 않는다). 자동 기록(auto)은 사람이 한 것이 아니라 남기지 않는다.
+function _logReport(voyageKey, report) {
+  if (!report || report.auto) return;
+  logWork(`${reportTitleOf(report)} 보고`, { voyageKey, mode: report.type === 'work_status' ? '' : (report.mode || ''), cn: report.cn });
+}
 export async function fbAddWorkReport(voyageKey, report) {
   if (report && (report.type === 'crane_move' || report.type === 'external_pause')) assertCanWork('작업 보고'); else assertCanRecordWork('작업 보고');   // 5.12: 호기 이동·외부 중단 보고는 관리 기록(3.51-01 조 등록과 같은 성격) — 관리자에게 열어 둔다
   const ts = Math.max(Date.now(), _lastReportTs + 1); _lastReportTs = ts;
@@ -3868,6 +3935,7 @@ export async function fbAddWorkReport(voyageKey, report) {
     ts,
     created_at: new Date(ts).toISOString(),
   }), '작업 보고');
+  _logReport(voyageKey, report);
   return ts;
 }
 
@@ -3905,6 +3973,7 @@ export async function fbApplyMirWorkWrites(voyageKey, writes, activeWorkNow = {}
     }
   }
   await _ackOrQueue(update(ref(db), patch), '미르 작업보고');
+  for (const w of writes) _logReport(voyageKey, w.report);
   return undo;
 }
 //  «보고 취소» — 방금 이 기기에서 미르가 적은 것을 되돌린다. 보고는 지운 보고(reports_deleted)로 옮기고,
@@ -3932,6 +4001,7 @@ export async function fbUndoMirWorkWrites(undo, me) {
     if (same(cur.exists() ? cur.val() : null, h.wrote)) patch[`voyages/${vk}/info/hatchDone/${h.c}`] = h.prev;
   }
   if (Object.keys(patch).length) await _withTimeout(update(ref(db), patch), '미르 보고 취소');
+  if (n) logWork('보고 지움', { voyageKey: vk, mode: '' });
   return { n, kept };
 }
 
@@ -3979,6 +4049,7 @@ export async function fbSetKeepOnboard(voyageKey, cn, opts = {}, by) {
   await _withTimeout(set(ref(db, path), val), '본선 잔류 저장');
   const back = (await _withTimeout(get(ref(db, path)), '본선 잔류 되읽기')).val();
   if (!back || back.pod !== p) { const e = new Error('저장했는데 되읽은 값이 다릅니다 — 다시 눌러 주십시오.'); e.unverified = true; throw e; }
+  logWork('본선 잔류 표시', { voyageKey, mode: 'discharge', cn: c });
   return val;
 }
 //  컨 상세가 열 때 그 컨의 지시를 읽는다(어느 화면에서 열어도 같은 값 — 베이뷰 칸처럼 행에 표식이 없는 입구도). 읽기 실패는 던진다(부르는 쪽이 알린다).
@@ -3997,6 +4068,7 @@ export async function fbClearKeepOnboard(voyageKey, cn, by) {
   await _withTimeout(update(ref(db, path), { cn: c, cleared: true, clearedBy: String(by || '').trim(), clearedAt: Date.now() }), '본선 잔류 풀기');
   const back = (await _withTimeout(get(ref(db, path)), '본선 잔류 풀기 되읽기')).val();
   if (!back || !back.cleared) { const e = new Error('풀었는데 되읽은 값이 다릅니다 — 다시 눌러 주십시오.'); e.unverified = true; throw e; }
+  logWork('본선 잔류 풀기', { voyageKey, mode: 'discharge', cn: c });
 }
 //  ★ 4.82 — 검수사 수동 시프팅 표기 쓰기 — `voyages/{항차}/shiftManual/{컨}` = { cn, from:'0100782', to:'0020104', by, at, note? }.
 //    검수사 2026-11-09 «OBWH 리스트에 없는 컨 10-07-82는 시프팅 대상임» · «시프팅 표기 바랍니다». 문지기는 쓰는 자리(수석·검수사만 · 조회만 차단).
@@ -4017,6 +4089,7 @@ export async function fbSetShiftManual(voyageKey, cn, opts = {}, by) {
   await _withTimeout(set(ref(db, path), val), '수동 시프팅 저장');
   const back = (await _withTimeout(get(ref(db, path)), '수동 시프팅 되읽기')).val();
   if (!back || back.to !== to || back.from !== from || back.cleared) { const e = new Error('저장했는데 되읽은 값이 다릅니다 — 다시 눌러 주십시오.'); e.unverified = true; throw e; }
+  logWork('시프팅 표시', { voyageKey, mode: '', cn: c });
   return val;
 }
 export async function fbGetShiftManual(voyageKey, cn) {
@@ -4033,6 +4106,7 @@ export async function fbClearShiftManual(voyageKey, cn, by) {
   await _withTimeout(update(ref(db, path), { cleared: true, clearedBy: String(by || '').trim(), clearedAt: Date.now() }), '수동 시프팅 풀기');
   const back = (await _withTimeout(get(ref(db, path)), '수동 시프팅 풀기 되읽기')).val();
   if (!back || !back.cleared) { const e = new Error('풀었는데 되읽은 값이 다릅니다 — 다시 눌러 주십시오.'); e.unverified = true; throw e; }
+  logWork('시프팅 표시 풀기', { voyageKey, mode: '', cn: c });
 }
 export async function fbEditWorkReport(voyageKey, ts, next, me) {
   assertCanWork('보고 고치기');
@@ -4053,6 +4127,7 @@ export async function fbEditWorkReport(voyageKey, ts, next, me) {
     throw x;
   }
   if (n !== (Array.isArray(next.edits) ? next.edits.length : 0)) { const x = new Error('고친 기록을 되읽지 못했습니다 — 목록을 다시 보십시오.'); x.unverified = true; throw x; }
+  logWork('보고 고침', { voyageKey, mode: '' });
   return next;
 }
 //  지운 보고는 흔적 없이 사라지지 않는다 — `voyages/{항차}/reports_deleted/{ts}` 에 «누가·언제» 와 함께 옮기고, 되읽기가 확인될 때만 원래 자리를 지운다.
@@ -4069,6 +4144,7 @@ export async function fbDeleteMyWorkReport(voyageKey, ts, me) {
   if (!back.exists()) throw new Error('지운 보고를 옮겨 두지 못해 지우지 않았습니다 — 연결을 확인하고 다시 해 주세요.');
   try { await _withTimeout(remove(ref(db, path)), '원래 자리 지우기'); }
   catch (e) { const x = new Error(`지운 보고로 옮겼지만 원래 자리를 못 지웠습니다 — [지우기]를 다시 누르십시오. (${e && e.message ? e.message : e})`); x.partial = true; throw x; }
+  logWork('보고 지움', { voyageKey, mode: '' });
   return cur;
 }
 //  진행 중인 작업 줄 한 칸(activeWork/{항차}/{호기}/{작업})을 남은 보고가 말하는 상태(utils.activeWorkStateFromReports)에 맞춘다.
@@ -4201,6 +4277,7 @@ export async function fbAddPendingDamage(cn, entry) {
   const C = String(cn || '').toUpperCase().replace(/\s/g, '');
   const ts = Date.now();
   await set(ref(db, `pendingDamage/${C}/${ts}`), { ts, cn: C, status: 'waiting', type: 'damage', ...entry });
+  logWork('데미지 예약', { voyageKey: '', cn: C });
   return ts;
 }
 export async function fbGetPendingDamage() {
@@ -4210,6 +4287,7 @@ export async function fbGetPendingDamage() {
 export async function fbDeletePendingDamage(cn, ts) {
   const C = String(cn || '').toUpperCase().replace(/\s/g, '');
   await set(ref(db, `pendingDamage/${C}/${ts}`), null);
+  logWork('데미지 예약 지움', { voyageKey: '', cn: C });
 }
 //  ⚠ 3.51: 여기에는 문지기를 두지 않는다 — 사람이 누르는 것이 아니라 **항차를 열면 도는 자동 반영**이다(VoyagePage 예약 데미지 승격).
 //    막으면 조회만이 배를 보기만 해도 던지고, 그 마운트 동안 재시도도 없어 예약이 영영 안 붙는다(감사 실측).
@@ -4262,6 +4340,7 @@ export async function fbSaveISO403Photo(voyageKey, mode, cn, photoData, by) {
       iso403_photo_by: by || '',
     });
   }
+  logWork('규격 사진', { voyageKey, mode, cn });
   return ts;
 }
 
@@ -4287,6 +4366,7 @@ export async function fbDeleteISO403Photo(voyageKey, mode, cn, photoTs) {
       iso403_photo_by: null,
     });
   }
+  logWork('규격 사진 지움', { voyageKey, mode, cn });
 }
 
 // M3.5.6-fix: 테스트 데이터 삭제 함수들 (수석검수만 사용)
@@ -4294,6 +4374,7 @@ export async function fbDeleteISO403Photo(voyageKey, mode, cn, photoTs) {
 export async function fbDeleteWorkReport(voyageKey, ts) {
   assertCanWork('보고 삭제');
   await set(ref(db, `voyages/${voyageKey}/reports/${ts}`), null);
+  logWork('보고 지움', { voyageKey, mode: '' });
 }
 
 // V9.57(G14): fbDeletePhotoReport(단일 사진 삭제) 삭제 — 저장소 전체 grep 참조 0 확인.
@@ -4348,6 +4429,7 @@ export async function fbSaveInspectCheck(entries, by) {
   }
   if (!Object.keys(up).length) throw new Error('저장할 줄이 없습니다');
   await update(ref(db, 'inspect_checklist'), up);
+  logWork('검수예정 목록 올리기', { voyageKey: '' });
   return Object.keys(up).length;
 }
 
@@ -5263,6 +5345,7 @@ export async function fbAddFoodSpot(spot, inspector) {
 
 export async function fbDeleteFoodSpot(id) {
   await remove(ref(db, `foodSpots/${id}`));
+  logWork('맛집 지움', { voyageKey: '' });
 }
 
 // 5.41: 식당 고치기(검수원 누구나) — 바뀐 칸만 update(PATCH). 별점·한줄평·등록자·ts·checkedAt·status 는 건드리지 않는다.
@@ -5280,6 +5363,7 @@ export async function fbEditFoodSpot(id, patch) {
 export async function fbRateFoodSpot(id, inspector, score) {
   if (!inspector) return;
   await set(ref(db, `foodSpots/${id}/ratings/${inspector}`), score);
+  logWork('맛집 별점', { voyageKey: '' });
 }
 
 export async function fbCommentFoodSpot(id, inspector, text) {
@@ -5353,6 +5437,7 @@ export async function fbBulkCancelComplete(voyageKey, mode, { resetActuals = fal
   updates[`voyages/${voyageKey}/info/${mode === 'loading' ? 'loadingDone' : 'dischargeDone'}`] = null;
   updates[`voyages/${voyageKey}/info/${mode === 'loading' ? 'loadingDoneAt' : 'dischargeDoneAt'}`] = null;
   await update(ref(db), updates);
+  logWork('완료 일괄 취소', { voyageKey, mode, n: canceled });
   return { canceled, actualsReset };
 }
 
@@ -5463,6 +5548,11 @@ export async function fbPushActivity(dayKey, payload) {
   const r = push(ref(db, `activity_log/${dayKey}`));
   await set(r, payload);
   return r.key;
+}
+
+// 5.66 한 일 한 줄 — 자리(id)를 정해 통째로 쓴다. 같은 줄을 두 번 보내도 한 줄이다(activityLog.logWork 가 부른다 · 재시도 포함).
+export async function fbSetActivityRow(dayKey, id, row) {
+  await _withTimeout(set(ref(db, `activity_log/${dayKey}/${id}`), row), '한 일 기록');
 }
 
 // 최근 N일 버킷 병합 조회 — at 역순(최신 먼저). 소유자 뷰어(ChiefDashboard 활동 로그)용.

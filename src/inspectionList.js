@@ -7,6 +7,7 @@
 //   - 색상: 흰 바탕 한 벌(3.70-02 규격색 없음 — 검수사 «바탕색은 없애 주세요») · X-RAY 대상 줄만 노랑(#ffe066)
 //   - 시트1=전체, 시트2=특수화물 별첨
 
+import { logOutput } from './activityLog.js';   // 5.66 «한 일»
 import { shipOpMapper } from './data/tallyFormats.js';
 import { ymdKST } from './meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { tallySizeCol } from './tallyReport.js';   // 4.85-02: 마감텔리 규격 칸 한 벌
@@ -1076,6 +1077,7 @@ export function openXrayListPrint(rows, head, perPage = 20) {
   if (!w) { alert('팝업 차단을 해제해주세요'); return; }
   w.document.write(generateXrayListHTML(rows, head, perPage));
   w.document.close();
+  logOutput('X-RAY 리스트', { voyageKey: head.voyageKey, mode: 'discharge' });
   /*  ★ 2.41 — **진짜 엑셀(.xlsx)** 로 내보낸다.
       검수사 확정 *«진짜 엑셀로 받아져야 합니다. 양식이 중요 하니까요»* · *«폰트는 굴림체 10입니다»*
       종전 CSV 는 글자만 담는 텍스트라 폰트도 서식도 못 실었다 — 이름만 「엑셀」이었다.
@@ -1085,6 +1087,7 @@ export function openXrayListPrint(rows, head, perPage = 20) {
     try {
       const { generateXrayExcel } = await import('./tallyExcel.js');
       await generateXrayExcel(rows, head);
+      logOutput('X-RAY 리스트', { voyageKey: head.voyageKey, mode: 'discharge' }, '엑셀');
     } catch (e) {
       //  조용히 실패하지 않는다(3금지 ③) — 눌렀는데 아무 일도 안 나면 검수사는 앱을 의심한다.
       try { w.alert('엑셀을 만들지 못했습니다 — ' + (e && e.message ? e.message : e)); }
@@ -1093,11 +1096,12 @@ export function openXrayListPrint(rows, head, perPage = 20) {
   };
 }
 
-export function openVgmListPrint(containers, voyageInfo) {
+export function openVgmListPrint(containers, voyageInfo, voyageKey) {
   const w = window.open('', '_blank', 'width=900,height=1200');
   if (!w) { alert('팝업 차단을 해제해주세요'); return; }
   w.document.write(generateVgmListHTML(containers, voyageInfo));
   w.document.close();
+  logOutput('VGM 리스트', { voyageKey, mode: 'loading' });
 }
 
 export function openInspectionListPrint(containers, mode, voyageInfo, shiftingList = [], opts = {}) {
@@ -1110,6 +1114,8 @@ export function openInspectionListPrint(containers, mode, voyageInfo, shiftingLi
   }
   w.document.write(html);
   w.document.close();
+  const outName = opts.submit ? '검수 리스트 (제출용)' : '검수 리스트';
+  logOutput(outName, { voyageKey: opts.voyageKey, mode });
   installInspectionSplit(w, splits);   // 3.62: 인쇄 창 위 장 나누기 단추
   // M6.71: 엑셀 export 함수 새 창에 주입
   const sortedConts = [...containers].sort(inspSortCmp);   // 3.60: 종이와 같은 순서(종전 비교식은 객체끼리 빼서 NaN — 사실상 정렬이 안 됐다)
@@ -1169,6 +1175,7 @@ export function openInspectionListPrint(containers, mode, voyageInfo, shiftingLi
     a.click();
     w.document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    logOutput(outName, { voyageKey: opts.voyageKey, mode }, '엑셀');
   };
   // 자동 인쇄 시 사용자가 당황할 수 있어 자동 호출 X. 직접 Ctrl+P
 }

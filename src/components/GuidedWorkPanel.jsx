@@ -2,6 +2,7 @@
 // 흐름: 장비(호기) 결정 → 접안 방향(좌/우현, 확인 후 저장) → 베이 그룹 결정 → 예측 카드
 // 설정 칩(장비·접안·베이)은 항상 표시 — 탭하면 해당 단계로 돌아가 변경 (접안 변경은 재확인)
 // 수정 3연속 = 플랜대로 진행되지 않음 → 4.26-02 부터는 말없이 수동으로 넘기지 않고 묻는다(자동 그대로 · 순서 바꾸기 · 수동)
+import { logWork, moveThenDone } from '../activityLog.js';   // 5.66 «한 일»
 import CnText from './CnText.jsx';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { sizeLenKnown } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
@@ -311,6 +312,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  3.40: 검수사가 고른 것은 `berthSidePick` 에도 적는다 — 수집기는 `berthSide` 만 덮으므로
     //    이 칸이 있어야 «바꿔도 다시 바뀌는» 일이 안 난다(utils.berthSideOf 가 이것을 먼저 본다).
     fbUpdateVoyageInfo(voyageKey, { berthSide: side, berthSidePick: side })
+      .then(() => logWork('접안 방향 고침', { voyageKey, mode: '' }))
       .catch(e => { console.warn('[V9.57] 접안 방향 저장 실패', e); alert('접안 방향 저장에 실패했습니다. 네트워크 확인 후 다시 선택해 주세요.'); });
   };
   //  ★ 4.09: 양하 순서 조건 저장 — 로우 방향·부류 조건 모두 항차 info.workOrder/{호기} 한 칸에 적는다(PATCH, 다른 호기는 그대로).
@@ -364,6 +366,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (!ok) return;
     //  3.40: 검수사가 고른 칸도 같이 비운다 — 하나만 비우면 그 값이 남아 «다시 묻기» 가 안 된다.
     fbUpdateVoyageInfo(voyageKey, { berthSide: '', berthSidePick: '' })
+      .then(() => logWork('접안 방향 고침', { voyageKey, mode: '' }))
       .catch(e => { console.warn('[V9.57] 접안 방향 초기화 실패', e); alert('접안 방향 초기화에 실패했습니다. 네트워크 확인 후 다시 시도해 주세요.'); });  // V9.57(I8)
     setSelectedGroup(null);
   };
@@ -1764,14 +1767,18 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (!_seat && (slot._comp || await fbPeekCompleted(voyageKey, mode, slot.cn))) { console.info('[4.42-04] 칸 주인이 이미 완료 — 자리를 새로 적지 않습니다(한 칸 두 대 방지)', slot.cn, actual.cn); return; }
     const _ep = effectivePos(actual);
     if (!_seat && String(parseInt(_ep.bay, 10)) === String(parseInt(slot.bay, 10)) && String(_ep.row) === String(slot.row) && String(_ep.tier) === String(slot.tier)) return;   // 이미 그 칸이다
-    try { await fbSetActualPosition(voyageKey, mode, actual.cn, String(parseInt(slot.bay, 10)), String(slot.row), String(slot.tier), inspector); }
+    try { await fbSetActualPosition(voyageKey, mode, actual.cn, String(parseInt(slot.bay, 10)), String(slot.row), String(slot.tier), inspector, { quiet: true }); }   // 5.66: 완료 뒤 앱이 따라 적는 자리 — «완료» 한 줄로 끝
     catch (e) {
       if (e && e.viewOnly) throw e;
       console.warn('[4.42-04] 양하 실제 내린 자리 기록 실패 — 완료는 계속합니다', actual.cn, `${slot.bay}-${slot.row}-${slot.tier}`, e);
     }
   };
 
-  const applyFixOne = async (actual, slot, opts = null) => {   // 4.25-02 opts.swap === false — 맞바꿈 안 함(트윈 한 대만에서 풀·엠티가 섞인 칸)
+  const applyFixOne = async (actual, slot, opts = null) => {
+    const moved = { voyageKey, mode, cns: [] };   // 5.66: 이 누름으로 옮긴 컨 — 완료되면 «완료» 한 줄, 안 되면 옮긴 것을 남긴다
+    return moveThenDone(moved, () => applyFixOneCore(actual, slot, opts, moved));
+  };
+  const applyFixOneCore = async (actual, slot, opts, moved) => {   // 4.25-02 opts.swap === false — 맞바꿈 안 함(트윈 한 대만에서 풀·엠티가 섞인 칸)
     if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return false;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 5.12 감사 중1: 관리자·조회만은 자리 맞바꿈부터 쓰지 않는다(완료 없이 자리만 바뀌는 반쪽 쓰기 방지)
     if (mode === 'loading') {
       //  ★ 2.80-01 (검수사 실사용 보고 2026-08-28 21:0x) — **밀려난 계획 컨은 창고가 아니라 «온 컨의 옛 자리»로 간다.**
@@ -1789,8 +1796,9 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       const canSwap = slotMode && !(opts && opts.swap === false) && !!actual.bay && !!actual.row && !!actual.tier
         && String(actual.bay_actual ?? '') !== '__STG__' && !feMix;
       const r = await reassignAsk(actual.cn, slot.bay, slot.row, slot.tier,
-        canSwap ? { swapWith: slot.cn, actualWork: true } : (slotMode ? { actualWork: true } : undefined));   // 4.26-03(2차 시뮬 하-1): 자리 확인에서 풀·엠티가 달라 안 맞바꿔도 이동 사유는 «실제 실린 자리(actual)» 그대로
+        canSwap ? { swapWith: slot.cn, actualWork: true, quiet: true } : (slotMode ? { actualWork: true, quiet: true } : { quiet: true }));   // 4.26-03(2차 시뮬 하-1): 자리 확인에서 풀·엠티가 달라 안 맞바꿔도 이동 사유는 «실제 실린 자리(actual)» 그대로
       if (!r) return false;
+      moved.cns.push(actual.cn);
     }
     if (!canRecordWorkNow() && !(await askRecordSwitch('완료'))) return false;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */   // 3.51: 조회만은 보기만
     const _cr = await fbCompleteContainer(voyageKey, mode, actual.cn, inspector, 'normal', '', (getEquipNumber() || equip));
@@ -1988,7 +1996,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     //  선적 엇갈림 — 고른 컨(카드의 다른 쪽 컨)이 이 칸에 실렸으니 남은 이 칸 계획 컨은 비워진 저쪽 칸으로 옮겨 둔다(회색 [도 확인] 길과 같은 두 번째 재배정, 완료는 안 함).
     //    안 옮기면 계획 칸을 내줘 «자리 없음» 으로 가 «다음 카드에 남습니다» 를 못 지켰다(재감사 하 — 엠티 1037 · 풀 9509). 못 옮기면 종전대로 🅿 배치 목록에 남는다.
     if (mode === 'loading' && tangled && rest && mate.bay && mate.row && mate.tier) {
-      try { await reassignAsk(rest.cn, mate.bay, mate.row, mate.tier, undefined, `${String(rest.cn)} 를 비워진 칸(${parseInt(mate.bay, 10)}-${mate.row}-${mate.tier})으로 옮기지 못했습니다 — 🅿 자리 없음 목록에 남습니다.\n고른 ${String(pick.cn)} 는 이미 선적확인됐습니다.`); } catch (e) { console.warn('[4.25-02] 엇갈림 남은 컨 옮기기 실패 — 자리 없음 목록에 남는다', e); }
+      try { await reassignAsk(rest.cn, mate.bay, mate.row, mate.tier, { quiet: true }, `${String(rest.cn)} 를 비워진 칸(${parseInt(mate.bay, 10)}-${mate.row}-${mate.tier})으로 옮기지 못했습니다 — 🅿 자리 없음 목록에 남습니다.\n고른 ${String(pick.cn)} 는 이미 선적확인됐습니다.`); } catch (e) { console.warn('[4.25-02] 엇갈림 남은 컨 옮기기 실패 — 자리 없음 목록에 남는다', e); }
     }
     afterFix();
     if (rest && rest.cn && rest.cn !== pick.cn) setResumeCns([rest.cn]);
@@ -2052,18 +2060,25 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     // V8.71: 원자화 — 재배정(위치)을 앞·뒤 모두 끝낸 뒤에만 완료를 찍는다.
     //   (구: 앞 재배정+완료 → 뒤 재배정+완료 순서라, 뒤가 중간에 실패하면 앞 한 대만 선적된 채 멈춤 — 현장 보고 2026-07-08.)
     try {
+      const moved = { voyageKey, mode, cns: [] };
+      const all = await moveThenDone(moved, async () => {   // 5.66: 자리 + 완료가 한 줄
       if (mode === 'loading') {
         // 1.54: 시퀀스 항차면 여기서 되묻는다. 취소되면 **선적확인을 찍지 않고** 멈춘다
         //   (자리는 안 들어갔는데 완료만 찍히는 것이 가장 나쁘다 — 그림과 기록이 갈린다).
-        if (pf && !(await reassignAsk(pf.cn, card.main.bay, card.main.row, card.main.tier))) { setBusy(false); return; }
+        if (pf && !(await reassignAsk(pf.cn, card.main.bay, card.main.row, card.main.tier, { quiet: true }))) return false;
+        if (pf) moved.cns.push(pf.cn);
         //  4.26-03(감사 하-2): 앞 컨을 이미 넣었으면 뒤 컨 물음 취소·실패를 말없이 넘기지 않는다(전체 시퀀스가 기본이 되어 답 없는 항차에서도 뜬다).
         const _half = pf ? `앞 컨 ${pf.cn} 은(는) ${parseInt(card.main.bay, 10)}-${card.main.row}-${card.main.tier} 에 넣었습니다.\n뒤 컨 ${pb ? pb.cn : ''} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.` : '';
-        if (pb && !(await reassignAsk(pb.cn, card.twin.bay, card.twin.row, card.twin.tier, undefined, _half, _half))) { setBusy(false); return; }
+        if (pb && !(await reassignAsk(pb.cn, card.twin.bay, card.twin.row, card.twin.tier, { quiet: true }, _half, _half))) return false;
+        if (pb) moved.cns.push(pb.cn);
       }
       await fbCompleteContainersAtomic(voyageKey, mode,
         [frontCn, backCn], inspector, (getEquipNumber() || equip));   // 1.55: 갱(호기)
       if (pf) await markDischargeSlot(pf, card.main);   // 4.42-04: 완료가 찍힌 뒤에 적는다
       if (pb) await markDischargeSlot(pb, card.twin);
+      return true;
+      });
+      if (!all) { setBusy(false); return; }
     } catch (e) {
       if (e && e.viewOnly) { alert(e.message); setBusy(false); return; }   // 3.51: 조회만은 보기만
       alert(`수정 적용 중 오류 — 선적확인은 찍지 않았습니다. 다시 시도하세요.\n(${e?.message || e})`);
@@ -3251,6 +3266,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
           slotSource={allContainers}
           bayPairs={bayPairs}
           workBay={posFor.bay || null}
+          logTo={{ voyageKey, mode }}
           defaultAlsoComplete
           defaultPartner={posTwin || null} autoTwin={!!posTwin}   /* ★ 4.27 위치 틀림 «둘 다» — 앞 칸을 고르면 뒤는 짝 칸으로(수동 트윈 앞 카드와 같은 3.75 길) */
           shipCode={voyage?.info?.vsl || String(voyageKey || '').split('_')[0]}   /* 4.26-02: «자료에 없는 자리» 물음이 베이매트릭스를 본다 */

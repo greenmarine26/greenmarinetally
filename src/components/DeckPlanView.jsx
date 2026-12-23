@@ -1,6 +1,7 @@
 // V9.22: RZOR 덱 스토우지 플랜 뷰 — RORO/LOLO 혼용선용 덱플랜(차량은 램프로 실어 좌표가 없고 갠트리 적재분만 셀로 보인다) (선사 rzdf 플랜 자동 파싱분)
 //   덱 칩 선택 → 그림. 4.04: 그림은 출력 허브 «카고플랜»(PrintableDeckPlan)과 같은 종이 그림(선사 STOWAGE PLAN · 마감텔리 STOWAGE PLAN)이다 — 서명란·범례줄만 빠진다.
 //   셀 클릭 → 컨 상세(기존 모달) · 예측 칸 = 선적 · 빈자리 = 끝자리 조회(종전 동작 그대로).
+import { logOutput, moveThenDone } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { fbAssignDeckSlot, fbCompleteContainer } from '../firebase.js';
@@ -94,9 +95,9 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
     if (!voyageKey || !cn) return false;
     if (!canRecordWorkNow() && !(await askRecordSwitch('선적 완료'))) return false;   /* 5.26: 검수사 관리자면 그 자리 호기 창 */
     if (!getEquipNumber()) { alert(equipGateText()); return false; }
-    await fbAssignDeckSlot(voyageKey, mode, slotKey, { cn, by: inspector || '', at: Date.now() });
+    await fbAssignDeckSlot(voyageKey, mode, slotKey, { cn, by: inspector || '', at: Date.now() }, { quiet: true });
     let r;
-    try { r = await fbCompleteContainer(voyageKey, mode, cn, inspector, 'normal', '', getEquipNumber()); }
+    try { r = await moveThenDone({ voyageKey, mode, cns: [cn], what: '덱 자리 지정' }, async () => await fbCompleteContainer(voyageKey, mode, cn, inspector, 'normal', '', getEquipNumber())); }   // 5.66: 한 번 누르면 «완료» 한 줄
     catch (e) {   // 3.70: 자리는 이미 확정됐다 — 반쪽 상태를 그대로 말한다(감사 지적 — 그 컨은 후보에서 잠겨 조회창으로는 다시 못 한다)
       const x = new Error(`자리는 확정됐고 완료 기록만 실패했습니다(${(e && e.message) || e}) — 컨 상세에서 [완료]를 다시 눌러 주세요.`);
       x.viewOnly = !!(e && e.viewOnly);
@@ -160,7 +161,7 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
           <button onClick={async () => {
               if (exporting === '작성 중') return;
               setExporting('작성 중');
-              try { const name = await onExport(plan); setExporting(name ? `저장: ${name}` : ''); }
+              try { const name = await onExport(plan); setExporting(name ? `저장: ${name}` : ''); logOutput('STOWAGE PLAN', { voyageKey, mode }, '엑셀'); }
               catch (e) { console.error('[3.67] STOWAGE PLAN 엑셀 실패', e); setExporting(`오류: ${e?.message || e}`); }
             }}
             className="px-2 py-1 rounded text-xxs font-black border bg-ink-800 border-cyan-700/60 text-cyan-200">

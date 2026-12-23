@@ -1,5 +1,6 @@
 // 새 선박 엠티 실 정책 등록 모달 (M3.5.5)
 // EDI 업로드 후 매칭 안되는 새 선박이면 자동 트리거
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState } from 'react';
 import { X, Ship, Lock, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { fbSaveShipPolicy } from '../shipPolicies.js';
@@ -76,6 +77,7 @@ export default function ShipPolicyModal({ open, vsl, code, onClose, onSaved, ins
       };
 
       await fbSaveShipPolicy(db, vsl, policy, inspector);
+      logWork(`${vsl} 실 정책 고침`, { voyageKey: '' });
       if (onSaved) onSaved(policy);
       onClose();
     } catch (e) {

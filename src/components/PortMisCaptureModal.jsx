@@ -2,6 +2,7 @@
 // M5.82: PORT-MIS 엑셀 업로드 옵션 추가 (캡처보다 100% 정확 + 비용 0)
 // M5.82 hotfix: [평택 전체 교체] 옵션 추가 — 옛 데이터 자동 삭제
 // M5.84: 현재 Firebase에 저장된 PORT-MIS 데이터 직접 보기 + 일괄 정리 + 개별 삭제
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect } from 'react';
 import { X, Camera, Loader2, CheckCircle2, AlertTriangle, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { ocrPortMisCapture } from '../mixerUpload.js';
@@ -121,6 +122,7 @@ export default function PortMisCaptureModal({ onClose }) {
       const r = replaceAll
         ? await fbReplacePortMisBatch(ships, { port: detectedPort })
         : await fbSavePortMisBatch(ships);
+      logWork('PORT-MIS 올리기', { voyageKey: '' });
       setSaveResult({ ...r, detectedPort });
       setStep('done');
     } catch (err) {

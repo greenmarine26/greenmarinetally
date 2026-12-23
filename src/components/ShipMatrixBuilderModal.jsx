@@ -5,6 +5,7 @@
 //   - 사용자 저장 후 AI 절대 수정 금지 (M6.94.0)
 //   - 베이 복사 기능 (같은 사이즈 베이 일괄 적용)
 
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { toEnglishUpper as toEngU, ENG_INPUT_PROPS, NUM_INPUT_PROPS } from '../inputUtils.js';
 import { hasHatchCovers, lookupHatchCovers } from '../data/hatchCovers.js';
@@ -699,6 +700,7 @@ export default function ShipMatrixBuilderModal({ voyage, containers, onClose, on
         updatedAt: stamp,
         _inspector: currentInspector,
       }).then(r => {
+        if (r) logWork(`${entry.code} 베이 고침`, { voyageKey: '' });
         if (r) setSavingMsg(s => s + ' · ☁ 보관소에 저장됨 (폰·엣지·다른 기기에서도 같이 보입니다)');
         else fbIsTrashedShipBayDict(entry.code).then(t => setSavingMsg(s => s + (t   // 3.8-01 감사: 원인이 휴지통인데 «인터넷 확인»이라고 거짓말하던 것
           ? ` · ⛔ ${entry.code} 는 휴지통에 있는 배라 보관소에 올리지 않았습니다 — 되살리려면 개발자에게 말씀하세요(휴지통에서 꺼내야 저장됩니다).`
@@ -751,7 +753,7 @@ export default function ShipMatrixBuilderModal({ voyage, containers, onClose, on
       }
     }
     let fbOk = false;
-    try { fbOk = await fbDeleteShipBayDict(code); } catch (e) { console.error(e); }
+    try { fbOk = await fbDeleteShipBayDict(code); if (fbOk) logWork(`${code} 베이사전 지움`, { voyageKey: '' }); } catch (e) { console.error(e); }
     setSavingMsg(`🗑 ${code} 삭제 완료 — 이 기기 ${localCount}건${fbOk ? ' · ☁ Firebase에서도 삭제' : ' · ⚠ Firebase 삭제 실패'}. 새로 등록하려면 EDI/PDF를 다시 올리세요.`);
     setDone(true);
     if (onSaved) onSaved(null);
@@ -813,6 +815,7 @@ export default function ShipMatrixBuilderModal({ voyage, containers, onClose, on
     setBulkSyncMsg(`동기화 중... (0/${total})`);
     try {
       const res = await fbBatchSaveShipBayDict(payload);
+      logWork('베이사전 한꺼번에 올리기', { voyageKey: '' });
       setBulkSyncMsg(
         `✅ 동기화 완료 — 성공 ${res.saved}개${res.failed ? `, 실패 ${res.failed}개` : ''}` +
         `${res.trashed ? ` (휴지통에 있는 배 ${res.trashed}척은 되살리지 않았습니다)` : ''}` +   // 3.8-01

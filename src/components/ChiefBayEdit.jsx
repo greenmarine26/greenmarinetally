@@ -6,6 +6,7 @@
 //     빈 슬롯 표시·이동, 자리 맞교환, 여러 대 동시 이동, 클릭 토글 선택, 격자 기하 고정.
 //   저장 경로는 종전 그대로: 실체위치 fbSetActualPosition / 임시창고 fbBatchMoveToStorage.
 //   → 검수사 화면·실선적 EDI 근거(records.bay_actual)의 의미는 바뀌지 않는다.
+import { logWork, logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState, useCallback } from 'react';
 import { isPyeongtaekPort, fullEdiMapOf, applySwapFix, swapFixList } from '../utils.js';
 import { fbSetActualPosition, fbBatchMoveToStorage, STORAGE_BAY, fbAddSwapFix } from '../firebase.js';   // 2.89-01: 통과분 맞교환
@@ -101,20 +102,21 @@ export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorke
     if (!changes.length) return;
     if (mode === 'loading' && keyLoadStop(keyInfo, changes.filter((c) => c.to !== P.STG).map((c) => ({ bay: c.to.slice(0, 2), row: c.to.slice(2, 4), tier: c.to.slice(4, 6) })))) return;   // 5.64: 막힌 키자리로 옮긴 것이 있으면 저장하지 않는다
     setSaving(true);
+    const moved = [];   // 5.66: 저장 한 번은 한 줄 — 중간에 실패해도 저장된 것까지
+    const stg = [], cells = [];
     try {
-      const stg = [], cells = [];
       for (const c of changes) {
         if (c.to === P.STG) stg.push(c.cn);
         else cells.push([c.cn, { bay: c.to.slice(0, 2), row: c.to.slice(2, 4), tier: c.to.slice(4, 6) }]);
       }
-      if (stg.length) await fbBatchMoveToStorage(voyageKey, mode, stg, inspector);
-      for (const [cn, p] of cells) await fbSetActualPosition(voyageKey, mode, cn, p.bay, p.row, p.tier, inspector);
+      if (stg.length) { await fbBatchMoveToStorage(voyageKey, mode, stg, inspector, { quiet: true }); moved.push(...stg); }
+      for (const [cn, p] of cells) { await fbSetActualPosition(voyageKey, mode, cn, p.bay, p.row, p.tier, inspector, { quiet: true }); moved.push(cn); }
       alert(`저장 완료 — ${changes.length}건 반영. 검수사 화면에 표시됩니다.`);
       setSeq((n) => n + 1);   // 새 기준으로 편집기 재시작
     } catch (e) {
       console.error(e);
       alert('저장 실패: ' + (e?.message || e));
-    } finally { setSaving(false); }
+    } finally { setSaving(false); if (moved.length) logWork(cells.length ? '자리 고침' : '창고로 옮김', { voyageKey, mode, cns: moved }); }
   }, [inspector, voyageKey, mode, keyInfo]);
 
   const modeTabs = (
@@ -148,6 +150,7 @@ export default function ChiefBayEdit({ voyage, voyageKey, inspector, activeWorke
       lockHint="통과화물"
       onSwapFix={swapFix}
       keyInfo={mode === 'loading' ? keyInfo : null}   /* 5.64: 막힌 키자리 */
+      onPrinted={() => logOutput('베이상세 편집', { voyageKey, mode }, '인쇄')}
       saving={saving}
       saveLabel="저장"
       onSave={save}

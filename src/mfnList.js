@@ -7,6 +7,7 @@
 //   앱은 읽기만 한다. 양하 유닛 한 벌(utils.ptkDischargeUnitsOf)이 같은 items 를 평택 양하분에 합친다(U.mfn) — 이 파일은 «출력» 만 맡는다.
 // 양식 — 마감텔리 SHIFTING 시트 머리·표(NO · CON'T NO · TYPE · F/E · W/T · OPR · POL · POD …)와 Act. Cntr-Seal 하단(규격별 집계 · 서명줄)을 따른다. 엑셀은 tallyExcel.generateMfnExcel.
 // ⚠ 이 파일의 HTML 은 템플릿 문자열이다 — 안에 백틱을 쓰지 않는다(reeferList.js 와 같다).
+import { logOutput } from './activityLog.js';   // 5.66 «한 일»
 import { ptkDischargeUnitsOf, mfnItemsOf, mfnReloadItemsOf, MFN_RELOAD_COUNTS, MFN_RELOAD_PENDING, mfnDestKo, mfnIsChinaDest, MFN_LABEL, isoToLabel, fmtPos } from './utils.js';
 import { tallySizeCol } from './tallyReport.js';
 import { canOpenChief } from './staffList.js';
@@ -292,12 +293,14 @@ export function openMfnListPrint(rows, head = {}, form = 'chief', toggle = false
     try {
       const { generateMfnExcel } = await import('./tallyExcel.js');
       await generateMfnExcel(rows, head, { form: cur });
+      logOutput('MFN 목록', { voyageKey: head.voyageKey, mode: 'discharge' }, '엑셀');
     } catch (e) {
       try { w.alert('엑셀을 만들지 못했습니다 — ' + (e && e.message ? e.message : e)); }
       catch (e2) { alert('엑셀을 만들지 못했습니다 — ' + (e && e.message ? e.message : e)); }
     }
   };
   draw();
+  logOutput('MFN 목록', { voyageKey: head.voyageKey, mode: 'discharge' });
 }
 
 /** 세 진입점(컨 상세 · 주의 박스 · 출력 센터)이 부르는 한 벌 — 수석(mfnChiefView)은 마감텔리 양식(일반 양식으로 창 안 전환 가능), 그 밖은 일반 한 장. */
@@ -305,7 +308,7 @@ export function openMfnList(mfnList, voyageKey, voyageInfo, inspector, voyage) {
   //  basis==='edi'(양하 리스트 없는 항차)에서 mfnList 가 올라와도 컨 상세 MFN 배지·출력은 뜬다(의도) — 대수 합산(U.mfn)은 그 항차에서 안 하지만 터미널이 준 MFN 목록 자체는 세관 신고에 쓸 수 있는 자료라 가리지 않는다. 이때 머리 수는 수집기 스냅샷으로 간다.
   const { rows, head } = mfnPackOf(mfnList, voyageKey, voyageInfo, voyage);
   const chief = mfnChiefView(inspector);
-  openMfnListPrint(rows, head, chief ? 'chief' : 'field', chief);
+  openMfnListPrint(rows, { ...head, voyageKey }, chief ? 'chief' : 'field', chief);
 }
 
 export { mfnItemsOf };

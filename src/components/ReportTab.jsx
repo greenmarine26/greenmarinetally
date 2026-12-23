@@ -1,3 +1,4 @@
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState } from 'react';
 import { completedByLabel, sealCheckOf } from '../utils.js';   // 4.49: sealCheckOf — 실오류 판정 한 벌   // ★ 3.16: 완료자 표기 한 벌
 import { CheckCircle2, Clock, Download, ArrowDown, ArrowUp, AlertOctagon, FileWarning, Copy } from 'lucide-react';
@@ -81,11 +82,13 @@ export default function ReportTab({ voyageKey, mode, voyageInfo, containers, com
 
   const handleExportFull = () => {
     exportSectionToCSV(voyageKey, mode, containers, compMap, xrayMap, xraySeals, voyageInfo);
+    logOutput('검수 보고서', { voyageKey, mode }, 'CSV');
   };
 
   const handleExportErrors = () => {
     // V9.57(I7): mode별 항차(voy_d/voy_l)를 CSV에 넘긴다 — legacy info.voy 고정 해소
     exportSealErrorsToCSV(voyageKey, mode, voyageInfo, containers, xraySeals, voy);
+    logOutput('실오류 신고', { voyageKey, mode }, 'CSV');
   };
 
   const handleCopyErrorReport = () => {

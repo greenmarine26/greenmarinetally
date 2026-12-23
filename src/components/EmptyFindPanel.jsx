@@ -1,4 +1,5 @@
 // 수석 대시보드 «🔎 머스크 엠티 찾기» — 머스크 선적 항차마다 PCTC EDI 엠티·머스크 BAPLIE 엠티를 맞대 보이고 임시 리스트를 만들게 한다
+import { logWork, logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useRef } from 'react';
 import { maerskEmptyCards, emptyCsv, STATUS_LABEL } from '../emptyFind.js';
 import { fbRequestEmptyMake, fbSubscribeProcessDone } from '../firebase.js';
@@ -32,7 +33,7 @@ function EmptyFindCard({ c, inspector, canMake }) {
   const tone = c.status === 'official' ? 'text-emerald-300' : (c.status === 'temp_ok' || c.status === 'temp_made') ? 'text-amber-300' : 'text-red-300';
   const make = async () => {
     setErr(''); setDone(null);
-    try { await fbRequestEmptyMake(c.vk, inspector || ''); setWaiting(true); } catch (e) { setErr(String(e?.message || e)); }
+    try { await fbRequestEmptyMake(c.vk, inspector || ''); logWork('엠티 리스트 만들기 요청', { voyageKey: c.vk, mode: 'loading' }); setWaiting(true); } catch (e) { setErr(String(e?.message || e)); }
   };
   const specs = Object.entries(c.bySpec).sort();
   return (
@@ -64,9 +65,9 @@ function EmptyFindCard({ c, inspector, canMake }) {
         )}
         {c.rows.length > 0 && (
           <button className="px-3 rounded-btn border border-line text-xs" style={{ minHeight: 44 }}
-            onClick={() => downloadText(`${c.vsl}-${c.voy} 엠티 찾기.csv`, emptyCsv(c))}>CSV</button>
+            onClick={() => { downloadText(`${c.vsl}-${c.voy} 엠티 찾기.csv`, emptyCsv(c)); logOutput('엠티 찾기', { voyageKey: c.vk, mode: 'loading' }, 'CSV'); }}>CSV</button>
         )}
-        <button className="px-3 rounded-btn border border-line text-xs" style={{ minHeight: 44 }} onClick={() => window.print()}>인쇄</button>
+        <button className="px-3 rounded-btn border border-line text-xs" style={{ minHeight: 44 }} onClick={() => { logOutput('엠티 찾기', { voyageKey: c.vk, mode: 'loading' }, '인쇄'); window.print(); }}>인쇄</button>
       </div>
       {done && <div className={`text-xs mt-1 ${done.ok === false ? 'text-red-300' : 'text-emerald-300'}`}>{done.msg || (done.ok === false ? '실패' : '완료')}</div>}
       {err && <div className="text-xs mt-1 text-red-300">{err}</div>}

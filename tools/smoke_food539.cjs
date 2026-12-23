@@ -136,7 +136,8 @@ const NOW = at(2026, 12, 5, 13, 2);   // 고정본을 뜬 시각(토요일 13:02
   const res = await esb.build({
     entryPoints: [path.join(root, 'tools/smoke_food539_entry.jsx')], bundle: true, platform: 'browser', format: 'iife', write: false, logLevel: 'error',
     loader: { '.js': 'jsx', '.jsx': 'jsx', '.png': 'dataurl', '.json': 'json' }, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },
-    plugins: [{ name: 'fbstub', setup(b) { b.onResolve({ filter: /(^|\/)firebase\.js$/ }, (a) => (/[\\/]src[\\/]pages$/.test(a.resolveDir) ? { path: stub } : null)); } }],
+    //  5.66: 화면이 «한 일»(activityLog.js)을 부른다 — 그 안의 동적 import('./firebase.js') 도 대역으로
+    plugins: [{ name: 'fbstub', setup(b) { b.onResolve({ filter: /(^|\/)firebase\.js$/ }, (a) => (/[\\/]src[\\/]pages$/.test(a.resolveDir) || /[\\/]src[\\/]activityLog\.js$/.test(a.importer) ? { path: stub } : null)); } }],
   });
   const bundle = res.outputFiles[0].text;
   const oi = process.argv.indexOf('--bundle-out'); if (oi > 0 && process.argv[oi + 1]) fs.writeFileSync(process.argv[oi + 1], bundle);

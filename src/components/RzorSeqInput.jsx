@@ -1,6 +1,7 @@
 // 5.37: RZOR 선적 입력(수석) — 수석이 쓰던 엑셀 LOAD.xlsm 을 검수앱 LOLO 탭으로 옮긴 입력 상자. 판정은 src/rzorLoad.js 한 벌.
 //   검수사 2026-12-03 20:51 «지금 수석들이 사용하는것입니다» · «그걸 이용하여 우리 검수앱에 흡수하는 방안을 검토바랍니다» · «새로운 앱을 만드는게 아닙니다».
 //   순서는 엑셀과 같다 — 끝자리 → 컨 고르기(20+20 이면 둘째도) → 덱·칸·줄 → 온샤시/그라운드 → [넣기]. 넣은 줄은 STOWAGE PLAN 그림·엑셀이 된다.
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useRef, useState } from 'react';
 import { fbRzorSeqAdd, fbRzorSeqRemove, fbRzorListSet } from '../firebase.js';
 import { loadSheetJS } from '../utils.js';
@@ -111,6 +112,7 @@ export default function RzorSeqInput({ voyageKey, seqNode, listNode, containers 
       const wb = buildRzorSeqWorkbook(XLSX, { list, vsl, voy, date });
       const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       downloadXlsxBytes(bytes, `SEQUENCE_${String(voy || 'RZOR').replace(/[^A-Za-z0-9_-]/g, '')}.xlsx`);
+      logOutput('시퀀스 시트', { voyageKey, mode: 'loading' }, '엑셀');
     } catch (e) { setMsg(`시퀀스 시트를 만들지 못했습니다 — ${(e && e.message) || e}`); }
   };
 

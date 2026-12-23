@@ -108,6 +108,7 @@ export const fbPickPod = async () => true;
 export const fbPlaceAndCompleteLoading = async () => true;
 export const fbPoolTakeCrane = async () => true;
 export const fbPromotePendingDamage = async () => true;
+export const fbPushAccess = async () => true;
 export const fbRateFoodSpot = async () => true;
 export const fbReassignContainerPosition = async (vk, mode, cn, b, r, t, by, opts) => { window.__calls.push({ fn: 'reassign', cn, to: `${b}-${r}-${t}`, opts: opts || null }); return { ok: true }; };
 export const fbReconnect = async () => true;

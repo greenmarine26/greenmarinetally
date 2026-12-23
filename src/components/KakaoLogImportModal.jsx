@@ -8,11 +8,13 @@
 //
 // ⚠ 지어내지 않는다. 붙여넣은 글에 있는 것만 담고, 이미 앱에 있는 건 회색으로 빼 둔다.
 //   추가는 사람이 눌러야 들어간다.
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useMemo } from 'react';
 import { X, ClipboardPaste, Check, Loader2, Trash2, AlertTriangle } from 'lucide-react';
 import { parseKakaoWorkLog, diffAgainstReports } from '../kakaoWorkLog.js';
 import { bayGroupCenter } from '../swapGrade.js';
 import { getBayPairs } from '../twin.js';
+import { WORK_STATUS_KO } from '../utils.js';
 import { fbAddReportsAt, fbDeleteReport } from '../firebase.js';
 import { buildWorkStatusMessage, buildHatchMessage } from '../kakaoShare.js';   // 5.35-01: 기록 글은 앱이 만든 문구로(카톡 원문을 남기지 않는다)
 
@@ -20,8 +22,7 @@ const HHMM = (ms) => new Date(ms).toLocaleString('ko-KR',
   { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 
 const ACT_KO = {
-  discharge_start: '양하 시작', discharge_done: '양하 완료',
-  loading_start: '선적 시작', loading_done: '선적 완료',
+  ...WORK_STATUS_KO,   // 5.66: 이름 한 벌(utils)
   pause: '중단', resume: '재개',
 };
 
@@ -87,6 +88,7 @@ export default function KakaoLogImportModal({ voyage, voyageKey, base, onClose, 
         ? { ts: r.ts, type: 'hatch', action: r.action, bays: r.bays, panelCount: r.panelCount ?? null, equip: r.equip || '', message: buildHatchMessage({ vsl: _vsl, voy: _voy, bays: r.bays, action: r.action, time: r.ts, equip: r.equip || '', panelCount: r.panelCount }), _replaceKey: r.replaces || undefined }
         : { ts: r.ts, type: 'work_status', action: r.action, mode: r.mode || '', equip: r.equip || '', message: buildWorkStatusMessage({ vsl: _vsl, voy: _voy, action: _act(r), time: r.ts, equip: r.equip || '' }), _replaceKey: r.replaces || undefined }));
       const { added, skipped, replaced } = await fbAddReportsAt(base, items);
+      if (added) logWork('카톡 기록 보강', { voyageKey: String(base).split('/').pop(), mode: '' });
       setMsg(`✅ ${added}건 기록에 반영${replaced ? ` (그중 ${replaced}건은 앱 기록을 카톡 시각으로 바꿈)` : ''}${skipped ? ` · ${skipped}건 건너뜀(이미 있음)` : ''} — 마감 텔리를 다시 만들면 타임시트에 반영됩니다.`);
       setPicked(new Set());
       if (onDone) onDone();
@@ -99,6 +101,7 @@ export default function KakaoLogImportModal({ voyage, voyageKey, base, onClose, 
     setBusy(true); setMsg('');
     try {
       await fbDeleteReport(base, k);
+      logWork('보고 지움', { voyageKey: String(base).split('/').pop(), mode: '' });
       setGone((g) => new Set(g).add(k));
       setConfirmKey(null);
       setMsg('🗑 지웠습니다 — 마감 텔리를 다시 만들면 타임시트에서 빠집니다.');

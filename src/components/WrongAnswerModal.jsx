@@ -1,6 +1,7 @@
 // 답변 오답 신고 모달 (M3.4)
 // 검수원이 잘못된 답변을 보고 → 메모 작성 → Firebase 저장
 // 수석 대시보드에서 모아서 다음 버전 개선에 활용
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState } from 'react';
 import { X, AlertTriangle, Send, Loader2 } from 'lucide-react';
 import { fbReportWrongAnswer } from '../firebase.js';
@@ -46,6 +47,7 @@ export default function WrongAnswerModal({ open, onClose, query, answerType, ans
         userNote: (note || '').slice(0, 500),
         appVersion: APP_VERSION,
       });
+      logWork('오답 신고', { voyageKey: voyageKey || '', mode: '' });
       setDone(true);
       setTimeout(() => {
         setDone(false);

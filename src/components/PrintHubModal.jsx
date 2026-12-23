@@ -2,6 +2,7 @@
 // 양하/선적 탭 × 항목별 (검수 리스트 / 카고플랜 / 베이 상세) 출력
 //   - 평택분만 (양하 mode = 평택 양하 대상, 선적 mode = 평택 선적 대상)
 //   - 컨테이너는 이미 mode별로 분리되어 voyage.discharge / voyage.loading에 있음
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37: RZOR 수석 선적 입력
 import { X, ArrowDown, ArrowUp, Printer } from 'lucide-react';
@@ -38,6 +39,10 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
   const [printSub, setPrintSub] = useState(autoAction === 'cargo' ? 'cargo-v2' : autoAction === 'detail' ? 'detail' : null);  // 'cargo' | 'detail' | null  (4.34: 자료 센터에서 바로 열면 처음부터 그 화면)
   //  4.34: 바로 연 화면을 닫으면 허브 메뉴가 아니라 부른 곳(자료 센터)으로 돌아간다.
   const closeSub = () => { if (autoAction) onClose(); else setPrintSub(null); };
+  //  5.66 «한 일» — 이 화면 위에 뜨는 두 타일(PLAN · 베이 상세)은 열린 때 남긴다(자료 센터에서 바로 연 것도). 미리보기 안의 인쇄·엑셀 단추는 onPrinted 로 온다.
+  const outName = printSub === 'cargo-v2' ? 'PLAN' : printSub === 'detail' ? '베이 상세' : '';
+  const logTile = (how = '출력') => logOutput(outName, { voyageKey, mode }, how);
+  useEffect(() => { if (outName) logTile(); }, [outName]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // M5.30-fix: 카고플랜/베이상세는 전체 컨테이너 (평택+통과), 검수리스트는 평택만
   //   원인: 카고플랜은 선박 적부도라 모든 화물 표시 필요. 평택 필터 X
@@ -340,10 +345,10 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
       let _marks = null;
       try { _marks = inspectionMarksOf(voyage, mode); } catch (e) { console.warn('[4.75 제출용] 작업 표기를 만들지 못했습니다 —', e); alert('작업 표기를 만들지 못해 제출용을 열지 못했습니다.'); return; }
       if (!_marks || !Object.keys(_marks.byCn).length) { alert('앱으로 직접 입력한 호기가 없어 체크할 컨이 없습니다. 제출용을 열지 않습니다.'); return; }
-      openInspectionListPrint(ptkContainers, mode, voyageInfo, [], { appendix: false, submit: true, marks: _marks, noReefer: rfSkip });
+      openInspectionListPrint(ptkContainers, mode, voyageInfo, [], { appendix: false, submit: true, marks: _marks, noReefer: rfSkip });   // 5.66: 배는 지금 연 배(activityLog 의 logView 자리)로 남는다 — 이 창은 항차 화면에서만 열린다
       return;
     }
-    openInspectionListPrint(ptkContainers, mode, voyageInfo, _shiftList, { appendix: chiefView, noReefer: rfSkip });   // 4.31: 특수화물 별첨은 수석에게만
+    openInspectionListPrint(ptkContainers, mode, voyageInfo, _shiftList, { appendix: chiefView, noReefer: rfSkip, voyageKey });   // 4.31: 특수화물 별첨은 수석에게만
   };
 
   //  ★ 4.34 — 자료 센터에서 «검수 리스트» 를 고르면 허브 메뉴 없이 곧바로 인쇄 창을 열고 허브를 닫는다(한 번만).
@@ -399,6 +404,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
             mode={mode}
             inspector={inspector}
             onExcel={_onExcel}
+            onPrinted={logTile}
             onClose={closeSub}
           />
         </ErrorBoundary>
@@ -419,6 +425,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
           shiftStatus={shiftEvid.label}
           keyInfo={mode === 'loading' ? keyInfo : null}   // 5.64: 선적 플랜의 막힌 키자리
           inspector={inspector}   // 4.32: 머리줄 «# ___ , 이름»
+          onPrinted={logTile}
           onClose={closeSub}
         />
       </ErrorBoundary>
@@ -441,6 +448,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
           shipName={shipName}
           globalRowRange={globalRowRange}
           globalTiers={globalTiers}
+          onPrinted={logTile}
           onClose={closeSub}
         />
       </ErrorBoundary>
@@ -576,6 +584,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
                       name: voyageInfo.vslName || voyageInfo.vsl || String(voyageKey || '').split('_')[0],
                       voy: voyageInfo.voy || String(voyageKey || '').split('_').slice(1).join('_'),
                       modeLabel: mode === 'loading' ? '선적' : '양하',
+                      onOutput: (how) => logOutput('리퍼 온도 리스트', { voyageKey, mode }, how),
                       date: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10),
                     });
                   }}
@@ -614,7 +623,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
                 <button
                   onClick={() => {
                     if (!ptkContainers.length) { alert('선적 컨테이너가 없습니다'); return; }
-                    openVgmListPrint(ptkContainers, voyageInfo);
+                    openVgmListPrint(ptkContainers, voyageInfo, voyageKey);
                   }}
                   className="print-tile"
                 >
@@ -672,7 +681,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 onClick={() => openWorkingReportPrint(voyage, voyage?.info || {}, 'settlement', {
-                  dischVoy: voucherDischVoy, loadVoy: voucherLoadVoy, berth: voucherBerth
+                  dischVoy: voucherDischVoy, loadVoy: voucherLoadVoy, berth: voucherBerth, voyageKey
                 })}
                 className="pop-btn pop-amber" style={{ flexDirection: 'column', gap: 0, minHeight: 56 }}
               >
@@ -681,7 +690,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
               </button>
               <button
                 onClick={() => openWorkingReportPrint(voyage, voyage?.info || {}, 'actual', {
-                  dischVoy: voucherDischVoy, loadVoy: voucherLoadVoy, berth: voucherBerth
+                  dischVoy: voucherDischVoy, loadVoy: voucherLoadVoy, berth: voucherBerth, voyageKey
                 })}
                 className="pop-btn pop-blue" style={{ flexDirection: 'column', gap: 0, minHeight: 56 }}
               >

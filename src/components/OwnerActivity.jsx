@@ -1,4 +1,5 @@
-// 관리앱 «활동» 탭 — [검수앱 | 콘앱] 전환 · 각 쪽 같은 세 칸(누가 썼나 · 몇 시에 쓰나 · 선박별 인원) · 검수앱 쪽 맨 위 «입력한 일» · 이름(기기 코드)을 누르면 그 사람(기기) 시간순 기록 판
+// 관리앱 «활동» 탭 — [검수앱 | 콘앱] 전환 · 각 쪽 같은 세 칸(누가 썼나 · 몇 시에 쓰나 · 선박별 인원) · 검수앱 쪽 맨 위 «한 일» · 이름(기기 코드)을 누르면 그 사람(기기) 시간순 기록 판
+//   5.66 — «한 일»: 출력까지 앱에서 사람이 한 일 전체(activityLog.logWork 가 남긴 줄 + 5.65 이력을 inputBoard 가 한 목록으로) · [전체 | 입력 | 출력]. 검수사 2026-12-23 «출력 작업은 표기가 안되나요?».
 //   5.65 — «입력한 일»: 관리앱이 이미 들고 있는 지금 항차(voyages)의 입력 이력을 ownerBoard.inputBoard 한 벌로 묶어 보인다(읽기·쓰기 없음). 검수사 2026-12-23 «송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요».
 //   5.43 — 검수사 2026-12-07 00:10 «활동에서 막힌뒤 들오려고 한사람은 없어도 됩니다. 콘앱에서 많이 연배를 보여주는게 아니고 콘앱도 검수앱 사용자의 누가 썼나처럼 보여줘야 합니다.그리고 선박별인원을 표기 합니다.»
 //          00:11 «바뀐뒤 들러올려고 하는사람은 이제 요청서로 대신합니다.» — 막힌 뒤 시도 칸·콘앱 많이 연 배 막대는 없앴다(기록은 뒤에서 그대로 쌓인다 · 시도 횟수는 화면 어디에도 내지 않는다).
@@ -15,7 +16,7 @@ const _ACT_ROUTE_KO = { home: '홈', chief: '수석 대시보드', owner: '관�
 const _ACT_TAB_KO = { list: '검수', search: '작업 시작', bay: '베이', lolo: 'LOLO', stats: '통계', report: '결과', data: '자료' };   // 2.03-01: 자연어 → 실제 탭 이름
 export function formatActivityLine(r, voyages) {
   if (!r) return '?';
-  if (r.type === 'input') return r.text;   // 5.65: 입력한 일 — 글은 ownerBoard.inputBoard 가 만든다
+  if (r.type === 'input') return r.text;   // 한 일 — 글은 ownerBoard.inputBoard 가 만든다
   if (r.type === 'login') return '로그인';
   if (r.type === 'logout') return r.via === 'idle' ? '자동 로그아웃' : '로그아웃';
   if (r.type === 'view') {
@@ -37,7 +38,7 @@ export function formatActivityLine(r, voyages) {
 // 타입별 색 — 열람은 무채색, 조회·질문은 눈에 띄게(뭘 찾으러 왔는지가 핵심 데이터)
 const _ACT_COLOR = { input: C.SHIP, login: '#6ee7b7', logout: '#fcd34d', view: C.SUB, lookup: '#67e8f9', nls: '#d8b4fe' };
 
-//  입력한 일(5.65) — «송제욱 23:53 DXQD XRAY 입력 10대» 한 줄씩 · 최신이 위 · 오늘이 아닌 날은 날짜 줄로 가른다 · 많으면 열 줄만 보이고 [더보기]
+//  한 일(5.65 입력 · 5.66 출력까지) — «송제욱 23:53 DXQD XRAY 입력 10대» 한 줄씩 · 최신이 위 · 오늘이 아닌 날은 날짜 줄로 가른다 · 많으면 열 줄만 보이고 [더보기]
 const INPUT_FOLD = 10;
 function InputLines({ rows, today, empty, onPick }) {
   const [all, setAll] = useState(false);
@@ -120,8 +121,8 @@ function ShipBars({ b, kind }) {
 //  한 사람(검수앱) 시간순 기록 판 — 지금까지의 활동 로그 타임라인을 그 사람으로 거른 것(7일 · 최신순 · 300건 + 더보기)
 function TallyPersonLog({ name, rows, inputs, voyages, from, onClose }) {
   const [limit, setLimit] = useState(300);
-  //  5.65: 입력한 일도 같은 줄로 섞는다(시간 순 · 색은 열람과 다르게)
-  const mine = useMemo(() => [...(rows || []).filter((r) => r.who === name), ...(inputs || []).filter((r) => r.who === name).map((r) => ({ ...r, type: 'input' }))]
+  //  한 일도 같은 줄로 섞는다(시간 순 · 색은 열람과 다르게)
+  const mine = useMemo(() => [...(rows || []).filter((r) => r.who === name && r.type !== 'work'), ...(inputs || []).filter((r) => r.who === name).map((r) => ({ ...r, type: 'input' }))]
     .sort((a, b) => (b.at || 0) - (a.at || 0)), [rows, inputs, name]);
   const sum = useMemo(() => tallyPersonSum(rows, name, { doneOf: (n) => {
     let k = 0;
@@ -179,7 +180,8 @@ function ConeDevLog({ dev, rows, days, onClose }) {
 export default function OwnerActivity({ side, onSide, voyages, days, tally, cone, coneAllow, skip, onReload, busy }) {
   const [pick, setPick] = useState('');
   const tb = useMemo(() => activityBoard('tally', tally.rows || [], { days, skip, voyages }), [tally.rows, days, skip, voyages]);
-  const inputs = useMemo(() => inputBoard(voyages, { days, skip }), [voyages, days, skip]);   // 5.65: 입력한 일 — 활동 기록 읽기와 따로(기록을 못 읽어도 보인다)
+  const inputs = useMemo(() => inputBoard(voyages, { days, skip, rows: tally.rows }), [voyages, days, skip, tally.rows]);   // 한 일 — 기록을 못 읽어도 지금 항차 이력(5.65)은 보인다
+  const [only3, setOnly3] = useState('all');   // 전체 · 입력 · 출력
   const only = useMemo(() => new Set(Object.keys(coneAllow || {}).filter((k) => coneAllow[k] && typeof coneAllow[k] === 'object')), [coneAllow]);
   const cb = useMemo(() => activityBoard('cone', cone.rows || [], { days, only, max: CONE_GRID_MAX }), [cone.rows, days, only]);
   const isT = side === 'tally';
@@ -194,9 +196,10 @@ export default function OwnerActivity({ side, onSide, voyages, days, tally, cone
       </div>
       {isT && (
         <>
-          <Head title="입력한 일" sub="7일 · 지금 항차 기준" />
-          <div style={box}><InputLines rows={inputs} today={String(days[days.length - 1] || '')} onPick={setPick}
-            empty={Object.keys(voyages || {}).length ? '7일 동안 입력한 일이 없습니다.' : '지금 항차를 아직 받지 못했습니다.'} /></div>
+          <Head title="한 일" sub="7일 · 출력과 입력" />
+          <Seg name="act-only" items={[['all', '전체'], ['in', '입력'], ['out', '출력']]} value={only3} onChange={setOnly3} />
+          <div style={box}><InputLines key={only3} rows={only3 === 'all' ? inputs : inputs.filter((r) => r.out === (only3 === 'out'))} today={String(days[days.length - 1] || '')} onPick={setPick}
+            empty={tally.rows === null && !tally.err ? '읽는 중…' : Object.keys(voyages || {}).length ? '7일 동안 한 일이 없습니다.' : '지금 항차를 아직 받지 못했습니다.'} /></div>
         </>
       )}
       {src.err && <div style={{ fontSize: 13, color: '#ff9a9a' }} data-act-err="1">{isT ? '활동 기록' : '콘앱 접속 기록'}을 읽지 못했습니다 — {src.err}</div>}

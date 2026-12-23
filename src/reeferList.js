@@ -180,6 +180,7 @@ export function openReeferListPrint(rows, head = {}) {
   const o = { by: false, at: false, hi: true };
   w.document.write(generateReeferListHTML(rows, head, o));
   w.document.close();
+  if (head.onOutput) head.onOutput('출력');   // 5.66 «한 일» — 부른 화면이 남긴다(이 파일은 서버 쪽 부품을 끌어들이지 않는다)
   const redraw = () => {
     o.by = !!w.document.getElementById('rfBy')?.checked;
     o.at = !!w.document.getElementById('rfAt')?.checked;
@@ -193,6 +194,7 @@ export function openReeferListPrint(rows, head = {}) {
     try {
       const { generateReeferExcel } = await import('./tallyExcel.js');
       await generateReeferExcel(rows, head, { by: o.by, at: o.at, hi: o.hi });
+      if (head.onOutput) head.onOutput('엑셀');
     } catch (e) {
       //  조용히 실패하지 않는다 — 눌렀는데 아무 일도 안 나면 검수사는 앱을 의심한다.
       try { w.alert('엑셀을 만들지 못했습니다 — ' + (e && e.message ? e.message : e)); }

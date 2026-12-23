@@ -1,3 +1,4 @@
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Plus, ArrowDown, ArrowUp, Trash2, Users, CheckCircle } from 'lucide-react';
 import { fbGetMyArchivedToday, fbSubscribeLaneInfo, fbSubscribeFeedback, fbCreateVoyage, fbDeleteVoyage, fbDeleteSection, fbSubscribePierCoords, fbUpdateVoyageInfo, fbArchiveVoyageBeforeDelete , fbRequestProcessNow, fbSubscribeProcessDone, fbSaveSectionData} from '../firebase.js';   // 1.42: 예보가 선적칸을 만든다
@@ -620,6 +621,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     if (showCreate === 'discharge') info.voy_d = upVoy;
     else if (showCreate === 'loading') info.voy_l = upVoy;
     await fbCreateVoyage(key, info);
+    logWork('항차 등록', { voyageKey: key, mode: showCreate });
     setVsl(''); setVoy(''); setShowCreate(null);
     onOpenVoyage(key);
   };
@@ -668,6 +670,8 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
       });
     }
     else if (action === 'all') await fbDeleteVoyage(key);
+    else return;
+    logWork('항차 지움', { voyageKey: key, mode: action === 'all' ? '' : action });
   };
   //  3.60-19 (진단 T11·감사): 삭제 실패(휴지통 복사 실패·조회만 등)가 화면에 닿게 — 종전엔 catch 가 없어 조용히 끝났다.
   const performDeleteSafe = async (action) => {
@@ -689,6 +693,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
     const { key, mode } = completeTarget;
     try {
       await fbUpdateVoyageInfo(key, completeFieldsOf(mode, Date.now(), false));   // 5.03 건1: 자동 완료와 같은 함수 한 벌
+      logWork('검수 완료', { voyageKey: key, mode });
     } catch (e) {
       console.error('[검수완료 표시] 실패:', key, e);
       alert('검수 완료 표시 중 오류가 발생했습니다.');
@@ -703,6 +708,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
         ? { dischargeDone: false, dischargeDoneAt: null, dischargeDoneCancelled: true }
         : { loadingDone: false, loadingDoneAt: null, loadingDoneCancelled: true };
       await fbUpdateVoyageInfo(key, f);
+      logWork('검수 완료 취소', { voyageKey: key, mode });
     } catch (e) { console.error('[검수완료 취소] 실패:', key, e); }
   };
   // 보유 모드 전부 완료 여부 (구 inspectorDone 데이터 하위호환)
@@ -1144,14 +1150,14 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
             const key = `${vs.replace(/\s+/g, '')}_${vy}`;
             const info = { vsl: vs, voy: vy, mode, createdAt: Date.now(), createdBy: inspector || '' };
             if (mode === 'discharge') info.voy_d = vy; else info.voy_l = vy;
-            try { await fbCreateVoyage(key, info); onOpenVoyage(key); }
+            try { await fbCreateVoyage(key, info); logWork('항차 등록', { voyageKey: key, mode }); onOpenVoyage(key); }
             catch (e) { console.error('[5.59 새 항차] 실패', e); alert(`새 항차를 만들지 못했습니다 — ${e && e.message ? e.message : e}`); }
           }}
           onSaveForecast={_later}
           onRequestProcessNow={_later}
           onEditShipPolicy={_later}
           onComplete={async (key, mode) => {
-            try { await fbUpdateVoyageInfo(key, completeFieldsOf(mode, Date.now(), false)); }
+            try { await fbUpdateVoyageInfo(key, completeFieldsOf(mode, Date.now(), false)); logWork('검수 완료', { voyageKey: key, mode }); }
             catch (e) { console.error('[5.59 검수완료 표시] 실패:', key, e); alert('검수 완료 표시 중 오류가 발생했습니다.'); }
           }}
           onUndoComplete={(key, mode) => undoInspectorDone(key, mode)}
@@ -1301,6 +1307,7 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
             ...(fcImage ? { image: fcImage, imageAt: Date.now() } : {}),
             raw: fcText, at: Date.now(), by: inspector || '',
           } });
+          logWork('예보 입력', { voyageKey: match.key, mode: _sec });
           setShowForecast(false); setFcText(''); setFcImage('');
         };
         return (
@@ -2346,6 +2353,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
                     const _res = {};
                     for (const _v of _voys) {
                       const k = await fbRequestProcessNow(_vsl, _v, inspector || '');
+                      logWork('지금 처리하기', { voyageKey: voyage.key, mode: '' });
                       const off = fbSubscribeProcessDone(k, (r) => {
                         if (!r) return;
                         _res[_v] = r;

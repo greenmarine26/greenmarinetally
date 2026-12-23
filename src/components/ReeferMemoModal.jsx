@@ -13,6 +13,7 @@
 //
 // 저장은 records/{cn}.rfSet · rfAct (firebase.js fbSetReeferTemp*).
 //   텔리 RF condition report 의 Setting(F열) · Actual(G열) 이 이 값을 읽는다.
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useMemo, useRef } from 'react';
 import { X, Camera, Check, Snowflake, Loader2 } from 'lucide-react';
 import { fbSetReeferTempBulk, fbSaveReeferOcrLog } from '../firebase.js';
@@ -229,6 +230,7 @@ export default function ReeferMemoModal({ containers, voyageKey, mode, inspector
       voy: voyageInfo?.voy || String(voyageKey || '').split('_').slice(1).join('_'),
       modeLabel: mode === 'loading' ? '선적' : '양하',
       date: kst,
+      onOutput: (how) => logOutput('리퍼 온도 리스트', { voyageKey, mode }, how),   // 5.66 «한 일»
     });
   };
 

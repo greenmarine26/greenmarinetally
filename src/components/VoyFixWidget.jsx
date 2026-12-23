@@ -3,6 +3,7 @@
 //   - 비어있거나 잘못된 경우(예: 양하/선적 voy 결합 "618N620S") 정정 가능
 //   - 양하/선적 EDI 있는지에 따라 입력 필드 활성화
 //   - 자동 추측 금지 — 사용자가 입력한 값만 신뢰
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, AlertTriangle, Save } from 'lucide-react';
 import { fbUpdateVoyageInfo } from '../firebase.js';
@@ -50,6 +51,7 @@ export default function VoyFixWidget({ voyage, voyageKey }) {
       }
       if (Object.keys(patch).length > 0) {
         await fbUpdateVoyageInfo(voyageKey, patch);
+        logWork('항차 번호 고침', { voyageKey, mode: '' });
         setSavedMsg('✅ 저장 완료');
         setTimeout(() => setSavedMsg(''), 3000);
       } else {

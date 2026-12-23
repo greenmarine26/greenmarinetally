@@ -1,4 +1,5 @@
 // 현재 GPS 위치를 PCTC·PNCT 부두 좌표로 등록하는 모달 — 3.54: 홈 화면의 부두 위치 카드에서 수석 대시보드로 옮겼다(기능은 그대로)
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect } from 'react';
 import { X, MapPin, Loader2, Anchor } from 'lucide-react';
 import { fbSavePierCoord } from '../firebase.js';
@@ -33,6 +34,7 @@ export default function PierRegisterModal({ inspector = '', onClose }) {
     if (!saved) { setNote({ msg: '저장 실패', error: true }); return; }
     try {
       await fbSavePierCoord(code, saved);
+      logWork('부두 좌표 등록', { voyageKey: '' });
       setNote({ msg: `✅ ${code} 등록 완료 — 모든 검수원에게 공유됐습니다`, error: false });
     } catch (e) {
       setNote({ msg: `⚠️ 이 기기에는 저장됐지만 공유에 실패했습니다 — ${e && e.message ? e.message : '연결 확인'}`, error: true });

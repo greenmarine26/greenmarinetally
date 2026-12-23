@@ -1,6 +1,7 @@
 // M3.87: 컨테이너 위치 변경 모달 (선적 모드 전용)
 //   - bay/row/tier 직접 입력 + 충돌 검사 + 풀/엠티 차별 확인
 //   - 빈 입력 = 미배정 (선적대상으로 분류)
+import { logWork, moveThenDone } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { sizeLenKnown } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { X, AlertTriangle, MapPin } from 'lucide-react';
@@ -28,6 +29,7 @@ export default function PositionEditModal({
   //   "트윈 지정" 토글이 나타나고, 뒤 컨은 검수사가 직접 입력·선택한다 (출발지 기준 자동 추측 폐지).
   bayPairs = null,           // { '21': '23', ... } — 짝꿍 베이 매핑
   onSavePartner = null,      // async (cn, bay, row, tier, opts) => { ok }   // 1.54: opts 추가(위와 같은 이유)
+  logTo = null,              // 5.66 { voyageKey, mode } — 이 창의 저장 한 번을 «한 일» 한 줄로(자리만이면 «자리 바꿈», 이어 완료하면 «완료»)
   onCompleteBoth = null,     // async (cns[]) => void — 배정 후 선적확인
   workBay = null,            // V7.94-20: 현재 작업 중인 베이 — 미배정 컨 재배정 시 자동 선택 (전체 베이 재선택 불필요)
   workTier = null,           // V7.94-24: 작업 중인 단 — 'hold' | 'deck'. 있으면 그 단의 빈자리만 표시 (홀드 작업 중엔 홀드 자리만)
@@ -205,6 +207,7 @@ export default function PositionEditModal({
   //   (16번 홀드처럼 그룹 안에서 홀드가 한 베이에만 있는 경우가 흔하다)
   //   ⚠ 열 때 한 번만 — 「← 베이 다시 선택」을 눌렀는데 곧바로 도로 들어가면 그 버튼이 죽는다.
   const autoPickedRef = useRef(false);
+  const movedRef = useRef([]);   // 5.66: 이번 저장에서 실제로 옮긴 컨(기록용)
   useEffect(() => { if (!open) autoPickedRef.current = false; }, [open]);
   useEffect(() => {
     if (!open || pickBay || autoPickedRef.current) return;
@@ -432,11 +435,12 @@ export default function PositionEditModal({
   //   (앞 컨은 이미 들어갔으므로 앞부터 다시 하면 안 된다).
   // 1.56: 트윈이 반만 저장되는 것을 막는다(독립 재검증 P1-4) — 뒤 컨이 실패·취소되면 앞 컨을 원자리로 되돌린다.
   //   되돌릴 원자리가 없으면(원래 미배정) 사실을 숨기지 않고 붉게 알린다.
+  const logMoved = () => { const cns = movedRef.current; movedRef.current = []; if (cns.length) logWork(isUnassign ? '자리 비움' : '자리 바꿈', { ...(logTo || {}), cns }); };
   const _rollbackFront = async (origPos) => {
     try {
       if (origPos && origPos.bay && origPos.row && origPos.tier) {
-        const rb = await onSave(origPos.bay, origPos.row, origPos.tier, { seqConfirmed: true });
-        if (rb && rb.ok !== false) return '앞 컨은 원래 자리로 되돌렸습니다.';
+        const rb = await onSave(origPos.bay, origPos.row, origPos.tier, { seqConfirmed: true, quiet: true });
+        if (rb && rb.ok !== false) { movedRef.current = movedRef.current.filter((x) => x !== container.cn); return '앞 컨은 원래 자리로 되돌렸습니다.'; }
       }
     } catch { /* 아래 경고 문구로 흡수 */ }
     return '⚠ 앞 컨은 이미 새 자리에 저장된 상태입니다 — 앞 컨 자리를 확인하세요.';
@@ -446,7 +450,7 @@ export default function PositionEditModal({
     try {
       // V8.70: 트윈 지정 — 검수사가 고른 뒤 컨을 짝꿍 자리(실재 검증됨)로 배정.
       if (twinOn && partnerPick && pairSlot && onSavePartner) {
-        const r2 = await onSavePartner(partnerPick.cn, pairSlot.bay, pairSlot.row, pairSlot.tier, opts);
+        const r2 = await onSavePartner(partnerPick.cn, pairSlot.bay, pairSlot.row, pairSlot.tier, { ...(opts || {}), quiet: true });
         if (r2 && r2.ok === false && r2.needConfirm === 'seqFull') {
           setStep('input');
           askConfirm({
@@ -455,17 +459,18 @@ export default function PositionEditModal({
             confirmLabel: '그래도 넣는다',
             danger: true,
             onConfirm: () => { finishPartner({ ...(opts || {}), seqConfirmed: true }, origPos); },
-            onCancel: async () => { const m = await _rollbackFront(origPos); setErrMsg(`뒤 컨 배정을 취소했습니다 — 트윈이 반만 저장되지 않게 멈췄습니다. ${m}`); setStep('input'); },
+            onCancel: async () => { const m = await _rollbackFront(origPos); logMoved(); setErrMsg(`뒤 컨 배정을 취소했습니다 — 트윈이 반만 저장되지 않게 멈췄습니다. ${m}`); setStep('input'); },
           });
           return;
         }
         if (r2 && r2.ok === false) {
           // 1.56: 종전엔 여기서 그냥 지나가 **완료까지 두 대가 찍혔다** — 뒤 배정 실패가 조용히 삼켜졌다.
-          const m = await _rollbackFront(origPos);
+          const m = await _rollbackFront(origPos); logMoved();
           setErrMsg(`뒤 컨 자리 배정 실패 — 선적확인은 찍지 않았습니다. ${m}\n${r2?.error || ''}`);
           setStep('input');
           return;
         }
+        movedRef.current.push(partnerPick.cn);
         const n2 = noticeOf(r2);
         if (n2) alert(n2);
         //  3.75: 뒤 컨이 새 자리에 들어갔다 — 트윈 화면의 뒤 카드가 옛 컨·옛 자리를 들고 있지 않게 알린다.
@@ -477,11 +482,13 @@ export default function PositionEditModal({
       if (alsoComplete && !isUnassign && !isCompleted && onCompleteBoth) {
         const cns = [container.cn];
         if (twinOn && partnerPick) cns.push(partnerPick.cn);
-        await onCompleteBoth(cns);
+        const moved = { ...(logTo || {}), cns: movedRef.current, hold: true };   // 5.66: 완료가 실패하면 아래에서 앞 컨을 되돌린다 — 되돌린 뒤 실제로 남은 자리만 남긴다
+        try { await moveThenDone(moved, () => onCompleteBoth(cns)); } finally { movedRef.current = moved.cns; }
       }
+      logMoved();
       onClose();
     } catch (e) {
-      const m = await _rollbackFront(origPos);
+      const m = await _rollbackFront(origPos); logMoved();
       setErrMsg(`${e?.message || String(e)}\n${m}`);
       setStep('input');
     }
@@ -511,7 +518,8 @@ export default function PositionEditModal({
         });
         return;
       }
-      const result = await onSave(bay, r, t, opts);
+      movedRef.current = [];
+      const result = await onSave(bay, r, t, { ...(opts || {}), quiet: true });
       // 1.54: 시퀀스 항차 — firebase 가 **아무것도 쓰지 않고** 되물으라고 돌아섰다.
       //   안 받으면 조용한 실패다 — 시퀀스 항차에서 자리 지정이 통째로 먹통이 된다.
       //   ⛔ 네이티브 confirm() 을 쓰지 않는다(뜨는 순간 앱이 통째로 멈춘다 — 실측 30분 정지).
@@ -528,6 +536,7 @@ export default function PositionEditModal({
         return;
       }
       if (!result?.ok) { setErrMsg('저장 실패'); setStep('input'); return; }
+      movedRef.current = [container.cn];
       const n1 = noticeOf(result);
       if (n1) alert(n1);
     } catch (e) {

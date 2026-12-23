@@ -7,6 +7,7 @@
 //   records.bay_actual  실체 위치 — 이 화면이 절대 건드리지 않는다
 //
 // 이동 가능 = 작업대상(평택 선적화물 + 쉬프팅). 통과 고정분은 잠금. (사용자 확정 2026-07-25)
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { isoToLabel, loadSheetJS, fullEdiMapOf, isPtk as _isPtkOne } from '../utils.js';   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
 import { fbSavePlanDraft, fbCommitPlan, fbRestorePlanFromEdi } from '../firebase.js';
@@ -153,6 +154,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
       mode: 'loading', exportedAt: new Date().toISOString(),
       summary: P.summarize(live), changes: P.diffChanges(live),
     }, null, 2), 'application/json');
+    logOutput('확정플랜 변경내역', { voyageKey, mode: 'loading' }, 'JSON');
   };
   const expXlsx = async () => {
     if (!live) return;
@@ -165,6 +167,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), '변경표');
     XLSX.writeFile(wb, `${voyage?.info?.voy_l || voyageKey}_확정플랜_변경표.xlsx`);
+    logOutput('확정플랜 변경표', { voyageKey, mode: 'loading' }, '엑셀');
   };
 
   // 헤더는 핵심 2개만 — 부가 기능은 옆 패널로 (버튼이 많으면 헤더가 가로로 넘쳐 클릭이 막힌다)
@@ -194,6 +197,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
       <BayGridEditor
         key={`plan-${seq}`}
         title="📐 컨펌용 플랜편집"
+        onPrinted={() => logOutput('컨펌용 플랜편집', { voyageKey, mode: 'loading' }, '인쇄')}
         subtitle={`${voyage?.info?.vsl || voyageKey} · 일항사 협의용`}
         voyageInfo={voyage?.info?.voy_l || voyage?.info?.voy || ''}
         containers={containers}
@@ -223,6 +227,7 @@ export default function LoadingPlanEdit({ voyage, voyageKey, inspector, onClose 
           mode="loading"
           keyInfo={keyInfo}
           onClose={() => setPlanOpen(false)}
+          onPrinted={(how) => logOutput('PLAN', { voyageKey, mode: 'loading' }, how)}
         />
       )}
     </>

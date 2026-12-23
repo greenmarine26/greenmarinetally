@@ -51,7 +51,7 @@ import RestoreOrigButton from './RestoreOrigButton.jsx';   // V9.51
 import HelpModal from './HelpModal.jsx';
 import ExtraContainerModal from './ExtraContainerModal.jsx';
 import WrongAnswerModal from './WrongAnswerModal.jsx';
-import { logQuerySettled } from '../activityLog.js';   // TallyOne 1.3: 조회 활동 기록(음성 포함)
+import { logQuerySettled, logOutput, moveThenDone } from '../activityLog.js';   // TallyOne 1.3: 조회 활동 기록(음성 포함)
 import GuidedWorkPanel from './GuidedWorkPanel.jsx';   // V7.94: 자동 가이드 모드
 import { mirTone } from '../mir.js';
 import { craneMoveReportsOf } from '../craneMove.js';
@@ -777,6 +777,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
               a.href = url; a.download = `초과분리스트_${ymdKST()}.csv`;   // 4.88: 한국(KST) 날짜 — UTC 로 자르면 KST 00:00~08:59 에 어제 날짜가 찍혔다
               document.body.appendChild(a); a.click(); document.body.removeChild(a);
               URL.revokeObjectURL(url);
+              logOutput('초과분 내보내기', { voyageKey, mode: 'discharge' }, 'CSV');
             }}
               className="text-2xs px-2 py-0.5 rounded border border-amber-600 bg-amber-900/40 text-amber-200 hover:bg-amber-800/60 font-bold">
               📥 초과분 내보내기 (CSV)
@@ -2498,12 +2499,12 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
   //   ⛔ 네이티브 confirm() 은 뜨는 순간 앱이 통째로 멈춘다(실측 30분 정지). 1.53 에서 전부 걷어냈다.
   //   실패(취소 포함)면 null 을 돌려준다 — 부르는 쪽이 선적확인을 찍지 않고 멈춘다.
   const _seqAsk = async (cn, b, r, t, halfNote = '') => {   // 4.26-03(감사 하-2): halfNote — 앞 컨은 이미 넣었는데 뒤 컨이 취소·실패하면 그 사실을 말한다
-    let res = await fbReassignContainerPosition(voyageKey, 'loading', cn, b, r, t, inspector, { actualWork: true });
+    let res = await fbReassignContainerPosition(voyageKey, 'loading', cn, b, r, t, inspector, { actualWork: true, quiet: true });
     if (res && res.ok === false && res.needConfirm === 'seqFull') {
       const ok = await askYN('시퀀스 자리입니다', seqFullConfirmText(res), '그래도 넣는다');
       if (!ok) { if (halfNote) alert(halfNote); return null; }
       res = await fbReassignContainerPosition(voyageKey, 'loading', cn, b, r, t, inspector,
-        { actualWork: true, seqConfirmed: true });
+        { actualWork: true, seqConfirmed: true, quiet: true });
     }
     if (!res || res.ok === false) {
       alert(`${cn} 자리를 배정하지 못했습니다 — 선적확인은 찍지 않았습니다.${halfNote ? `\n${halfNote}` : ''}`);
@@ -2569,11 +2570,15 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       //    시퀀스 여부는 항차 속성 `info.seqFull` 이고, firebase 가 그것으로 판정한다.)
       //   시퀀스 항차면 함수가 **아무것도 쓰지 않고** `needConfirm:'seqFull'` 로 돌아선다 —
       //   안 받으면 조용한 실패다(선적확인만 찍히고 자리는 그대로).
+      const moved = { voyageKey, mode: 'loading', cns: [] };
+      await moveThenDone(moved, async () => {   // 5.66: 자리 둘 + 완료가 한 줄 — 완료까지 못 가면 옮긴 자리를 남긴다
       const r1 = await _seqAsk(c1.cn, bay, rowP, tierP);
       if (!r1) return;
+      moved.cns.push(c1.cn);
       const r2 = await _seqAsk(c2.cn, backPos.bay, backPos.row, backPos.tier,
         `앞 컨 ${c1.cn} 은(는) ${parseInt(bay, 10)}-${rowP}-${tierP} 에 넣었습니다.\n뒤 컨 ${c2.cn} 은(는) 넣지 않았고 선적확인은 두 대 모두 찍지 않았습니다.\n뒤 컨 자리를 다시 정하거나, 앞 컨을 조회 → 큰 카드 «📍 위치 지정» 으로 되돌리세요.`);
       if (!r2) return;
+      moved.cns.push(c2.cn);
       {   //  3.2-01: 통과분 문지기
         const _tr = [c1, c2].filter(c => !canCompleteContainer(c, 'loading'));
         if (_tr.length) { alert(`평택 선적 대상이 아닙니다 — 통과화물 ${_tr.map(c => `${c.cn}(${c.pol || '?'})`).join(', ')}은 선적확인할 수 없습니다.`); return; }
@@ -2581,6 +2586,7 @@ function ManualTwinLoad({ voyage, voyageKey, inspector, allContainers, onOpenCon
       await fbCompleteContainersAtomic(voyageKey, 'loading', [c1.cn, c2.cn], inspector, _eqNow);   // 1.55: 갱(호기)
       speakDoneMany([c1.cn, c2.cn]);   // 5.34: 한 번에 이어 부른다
       resetAll();
+      });
     } catch (e) { alert(`처리 실패 — 선적확인은 찍지 않았습니다. 다시 시도하세요.\n${e?.message || e}`); }
     finally { setBusy(false); }
   };

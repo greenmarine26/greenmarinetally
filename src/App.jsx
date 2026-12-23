@@ -19,7 +19,7 @@ import { isOwnerName, isTrustedDeviceFor, lockEntry, OWNER_NAME } from './adminG
 import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
-import { setActivityUser, logActivity, logView, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
+import { setActivityUser, logActivity, logView, logWork, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
 import HomePage from './pages/HomePage.jsx';
 import VoyagePage from './pages/VoyagePage.jsx';
 import Ferry1700Alert from './components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 작업 중 검수원 폰
@@ -591,7 +591,7 @@ export default function App() {
   //   사용자 결정: 자동 폐기보다 라이브러리로 영구 보관이 더 가치 있음
   //   같은 선박 새 PDF 등록 시 이전 자동 삭제 (덮어쓰기) 정책은 유지 — fbUploadStowagePdf 내부 로직
 
-  const handleSelectInspector = useCallback(async (name, choice = null) => {
+  const handleSelectInspector = useCallback(async (name, choice = null, opts = null) => {   // 5.66 opts.pool — 공동 담당은 부른 쪽이 «호기 넘겨받기» 로 남긴다
     //  3.76: 접근 오프 — 로그인 확정의 단일 입구에서 한 번 더 막는다(화면이 놓쳐도·업데이트 재개여도 여기서 걸린다).
     if (isStaffOff(name) && !isOwnerName(name)) { logDeniedAttempt(name); setDeniedName(name); return; }   // 로그인을 시키지 않는다 — 자물쇠 화면만 뜬다
     //  3.50: choice = { mode:'work', voyageKey, equip } | { mode:'view' } — LoginPage 선택 단계가 준다. 없으면(업데이트 재개 등) 오늘 기억한 것.
@@ -607,7 +607,9 @@ export default function App() {
     //  3.51: 조회만을 골라도 **호기를 지우지 않는다** — 화면을 그 호기 관점으로 보기 위한 것이다(검수사 «장비 지정등을 사용하게 해야만»). 기록은 쓰기 문지기가 막는다.
     if (ch.equip) { setEquipNumber(ch.equip); window.dispatchEvent(new CustomEvent('equipChanged', { detail: ch.equip })); }
     fbSetInspectorChoice(name, ch).catch((e) => console.warn('[3.50] 작업자/조회 선택 기록 실패', e));
+    const _logEquip = () => { if (choice && ch.mode === 'work' && ch.equip && !(opts && opts.pool)) logWork('호기 등록', { voyageKey: ch.voyageKey || '', mode: '' }); };   // 5.66: 선택 화면에서 호기를 고른 것(기억으로 되돌아온 것은 아니다)
     if (rechoice) {
+      _logEquip();
       //  로그인 기록·로그인 시각·인사·#/chief 이동을 다시 하지 않는다. 일반 검수원이 다른 선박을 골랐으면 그 선박으로, 그 밖은 보던 자리 그대로.
       const cur = parseHash(window.location.hash);   // 선택 화면이 떠 있는 동안 주소는 그대로다
       if (!isFreeRoamer(name) && ownVoyageOf(ch) && !(cur.name === 'voyage' && cur.voyageKey === ch.voyageKey)) {
@@ -630,6 +632,7 @@ export default function App() {
     setActivityUser(name);
     markSkipDevice(name);   // 4.69: 소유자·클로드 기기는 접속 기록 집계에서 뺀다
     logActivity('login', { via: 'select' });
+    _logEquip();
     await fbSetInspector(name);
     // M3.6: 로그인 시각 저장
     saveLoginTime(name);

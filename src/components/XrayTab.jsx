@@ -23,6 +23,7 @@
 //       *«앱에서 컨번호를 조회하면 실번호와 XRAY번호를 둘다 볼수 있기 때문»* ← 미리 넣는 진짜 이유
 //
 //   ⛔ 앱 전반의 X-RAY 표시 판정은 건드리지 않았다(검수사 확정). 화물구분은 여기서만 쓴다.
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer, Search as SearchIcon, X } from 'lucide-react';
 import { getPartnerName, setPartnerName, getPartnerName2, setPartnerName2, partnerChoices } from '../workerPrint.jsx';   // 4.32: 짝 이름 한 벌(카고플랜 질문 창과 같은 값)
@@ -232,6 +233,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
     try {
       await fbUpdateVoyageInfo(voyageKey, { [mrnField]: String(v || '').trim().toUpperCase(),
         [`${mrnField}By`]: inspector || '', [`${mrnField}At`]: Date.now() });
+      logWork('MRN 입력', { voyageKey, mode });
       setMrnEdit(null);
     } catch (e) {
       alert('MRN 을 저장하지 못했습니다 — ' + (e && e.message ? e.message : e) + '\n다시 시도해 주십시오.');
@@ -522,7 +524,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
                같은 종이가 두 가지로 쓰이므로, 어느 쪽인지 **종이 자신이 말해야** 한다.
                미완본을 사무실에 잘못 내는 것을 막는 유일한 장치다.
                ⚠ 인쇄 파일(inspectionList.js)은 손대지 않는다 — 그 머리는 이미 head.sub 를 그린다. */
-          { ...head, sub: `전체 ${rows.length}대`
+          { ...head, voyageKey, sub: `전체 ${rows.length}대`
             + (kindFilter ? ` 중 ${kindFilter} ${shown.length}대`
                           : (() => { const d = KINDS.map(k => counts[k.k] ? `${k.k} ${counts[k.k]}` : '')
                                        .filter(Boolean).join(' · ');

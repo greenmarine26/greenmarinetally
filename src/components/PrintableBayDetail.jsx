@@ -577,7 +577,7 @@ function BayDetailPage({ even, odd, bayMap, mode, voyageInfo, voyageKey, shipNam
 
 const IS_TOUCH_DEVICE = typeof window !== 'undefined' && (('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0));
 
-export default function PrintableBayDetail({
+export default function PrintableBayDetail({ onPrinted = null,
   containers: containersRaw, mode, voyageInfo, shipImo, shipName, voyageKey, globalRowRange, globalTiers, onClose,
   //  ★ 3.46 — X-RAY 대상과 세관봉인 실번호. 출력 허브는 컨 객체에 이미 _xray/_xraySealNo 를 얹어 보내고,
   //    베이플랜 쪽은 안 얹으므로 여기서 지도를 받아 **한 자리에서** 붙인다(두 벌로 만들지 않는다).
@@ -821,8 +821,8 @@ export default function PrintableBayDetail({
           <div className="text-base font-bold text-slate-100 min-w-0">📋 베이 상세 미리보기 (전체 {filteredPages.length}베이 · 인쇄 {printCount})</div>
           <div className="flex gap-2">
             <div className="flex gap-2 print:hidden">
-            <button onClick={() => { if (printCount === 0) { alert('인쇄할 베이가 없습니다. 출력 모드(전체/평택분/베이 지정)를 확인하세요.'); return; } window.print(); }} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded whitespace-nowrap">🖨 인쇄</button>
-            <button onClick={() => { if (printCount === 0) { alert('인쇄할 베이가 없습니다. 출력 모드를 확인하세요.'); return; } alert('인쇄 창에서 "PDF로 저장" 선택하세요'); setTimeout(() => window.print(), 100); }} className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-3 rounded whitespace-nowrap">📄 PDF</button>
+            <button onClick={() => { if (printCount === 0) { alert('인쇄할 베이가 없습니다. 출력 모드(전체/평택분/베이 지정)를 확인하세요.'); return; } if (onPrinted) onPrinted('출력'); window.print(); }} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded whitespace-nowrap">🖨 인쇄</button>
+            <button onClick={() => { if (printCount === 0) { alert('인쇄할 베이가 없습니다. 출력 모드를 확인하세요.'); return; } alert('인쇄 창에서 "PDF로 저장" 선택하세요'); if (onPrinted) onPrinted('출력'); setTimeout(() => window.print(), 100); }} className="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-3 rounded whitespace-nowrap">📄 PDF</button>
             <button onClick={async () => {
               if (typeof window.XLSX === 'undefined') {
                 const s = document.createElement('script');
@@ -840,6 +840,7 @@ export default function PrintableBayDetail({
                 });
                 const d = ymdKST();   // 4.88: 한국(KST) 날짜 — UTC 로 자르면 KST 00:00~08:59 에 어제 날짜가 찍혔다
                 window.XLSX.writeFile(wb, document.title + '_' + d + '.xlsx');
+                if (onPrinted) onPrinted('엑셀');
               } catch (e) { alert('엑셀 실패: ' + e.message); }
             }} className="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded whitespace-nowrap">📊 엑셀</button>
           </div>

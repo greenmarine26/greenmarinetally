@@ -1,3 +1,4 @@
+import { logOutput } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useMemo, useState } from 'react';
 import { ShieldCheck, AlertTriangle, Printer, FileDown, X } from 'lucide-react';
 import { fmtPos, isPyeongtaekPort, loadSheetJS, isVirtualCn, isSlotEntry, isPtkResolved, fmtShiftPos, fmtShiftTime, fmtShiftAct } from '../utils.js';   // 3.53: POD 확정 반영 한 벌
@@ -36,6 +37,7 @@ function ShiftingModal({ list, voyageKey, onClose }) {
     const w = window.open('', '_blank');
     if (!w) { alert('팝업이 차단되었습니다. 팝업 허용 후 다시 눌러주세요.'); return; }
     w.document.write(html); w.document.close();
+    logOutput('쉬프팅 목록', { voyageKey, mode: '' });
   };
   const saveXlsx = async () => {
     try {
@@ -48,6 +50,7 @@ function ShiftingModal({ list, voyageKey, onClose }) {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '쉬프팅');
       XLSX.writeFile(wb, `쉬프팅_${voyageKey || 'list'}.xlsx`);
+      logOutput('쉬프팅 목록', { voyageKey, mode: '' }, '엑셀');
     } catch (e) { alert('엑셀 저장 실패: ' + (e?.message || e)); }
   };
   return (

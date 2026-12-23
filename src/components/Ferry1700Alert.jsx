@@ -13,6 +13,7 @@
 //     «멈춘상태에서 그대로 보고 할건지 수정보고 할건지를 정하고 수정보고한다고 하면 각 셀에 수정기능을 넣어주면 됩니다 합산은 자동계산으로» · «제가 만든표에 실시간으로 보여주면 됩니다».
 //     창은 마감 5분 전(16:55 · 05:25)에 뜨고(utils.ferryShiftDue) 정각에 그 값에서 멈춘다. 멈춘 뒤 [그대로 보고]·[수정 보고]. 표는 검수사 양식(20·40·45·T × F·E·T).
 //     고친 칸은 info.shiftReports/{열쇠}/edit 에 따로 적는다(앱이 센 보고는 그대로) — 화면·카톡·보관은 utils.applyShiftEdit 한 벌로 얹어 본다.
+import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildGangShiftReport, ferryShiftDue, ferryReportCuts, crewCraneNo, getEquipNumber, applyShiftEdit, shiftSideCells, shiftCellsTotal, shiftSideShown } from '../utils.js';
 import { canWorkNow, activeChoiceName } from '../workChoice.js';
@@ -405,7 +406,7 @@ function Ferry1700AlertInner({ voyages, audience = 'inspector', voyageKey = '', 
     if (!Object.keys(patch).length) { setEdit(null); await share(it.rep); return; }   // 고친 칸이 없다 — 지금 보이는 그대로 보고
     patch[`shiftReports/${it.cutKey}/edit/by`] = by0; patch[`shiftReports/${it.cutKey}/edit/at`] = at0;
     setEditBusy(true); setEditErr('');
-    try { await fbUpdateVoyageInfo(it.key, patch); }
+    try { await fbUpdateVoyageInfo(it.key, patch); logWork('주야간 보고 고침', { voyageKey: it.key, mode: '' }); }
     catch (e) { console.warn('[5.21] 수정 보고 저장 실패', it.key, it.cutKey, e); setEditBusy(false); setEditErr('수정한 표를 저장하지 못했습니다. 신호를 확인하고 다시 눌러 주세요 — 아직 보고되지 않았습니다.'); return; }
     setEditBusy(false); setEdit(null);
     //  먼저 저장돼 있던 다른 사람의 수정 위에 내 것을 얹어 보낸다
