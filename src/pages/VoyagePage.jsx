@@ -17,7 +17,8 @@ import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 �
 import { buildGangShift, gangBriefLines, answerGangShift } from '../chiefAnswers.js';   // 2.62: 조 단위 갱 배분 — 계산 한 벌
 import GangStrip from '../components/GangStrip.jsx';   // 2.63: 카고플랜 조감 스트립   // 1.85-05: 질문한 탭에서 바로 답(인라인 즉답 카드) · 2.01: 브리핑·실번호 점검도 그 자리에서
 import { departAtOf } from '../badgeRule.js';   // 5.17-01: 출항 임박 배너 — 홈과 같은 출항 시각 한 벌
-import { matchPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)   // 4.55-02: shipIdentityOf — EDI 올리기가 선박 사전 콜사인을 같이 본다
+import { NO_PORTMIS, portMisFitOf, portMisMissText, portMisMissHow } from '../portMisCore.js';   // 5.69: 이 항차 신고인가 · 까닭 글(판정 한 벌)
+import { matchPortMis, lookPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)   // 4.55-02: shipIdentityOf — EDI 올리기가 선박 사전 콜사인을 같이 본다
 import { getBayPairs } from '../twin.js';   // 2.01: 인라인 브리핑의 트윈 무게 예견
 import { mirSee } from '../mir.js';   // 2.50-01: 미르가 순서를 부른다 — 못 보면 null 로 옛 미르에게 넘긴다
 import { mirTone } from '../mir.js';   // ★ 2.57: 말투 출구 겹 — 세 화면 중 여기만 없어 같은 답이 딱딱하게 나왔다(SearchPanel:27 과 같은 방식)
@@ -123,7 +124,7 @@ import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: �
 import KakaoLiveBox from '../components/KakaoLiveBox.jsx';
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-01: 카톡 글은 소유자·클로드만   // 5.29: 수집기가 읽은 카톡 방 글
 
-export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, portMisData = {}, pilotForecast = {}, onGoHome, onModeChange, initModeOverride = null,
+export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, portMisData = NO_PORTMIS, pilotForecast = {}, onGoHome, onModeChange, initModeOverride = null,
   /* ★ 2.87 (검수사 지시 2026-08-29) — «홈화면에서 물었으면 홈화면에서 보여주고 닫아도 홈화면이어야 합니다».
        홈 미르가 «플랜 보여줘» 하면 App 이 **주소를 바꾸지 않고** 홈 위에 이 화면을 덮어 띄운다.
        그때 mirPlan={what,bay} 이 들어온다 — 플랜만 보이면 되므로 그 화면의 자동 팝업은 재운다. */
@@ -2495,10 +2496,11 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         //    ⚠ 아래 평택 우선/폴백(M5.90)과 표시 문구는 **그대로 둔다** — 이번 판은 «찾는 법» 만 바꾼다.
         let matchedBy = '';
         let matchedKey = '';
-        let pm = matchPortMis(portMisData, { ...(voyage?.info || {}),
+        const pmLook = lookPortMis(portMisData, { ...(voyage?.info || {}),
           //  베이매트릭스 신원을 매처에 그대로 넘긴다(매처도 스스로 찾지만, 화면이 이미 푼 값이 있으면 그것이 빠르다).
           callsign: dictCallsign || voyage?.info?.callsign || '',
           vslFull: voyage?.info?.vslFull || dictData?.name || '' });
+        let pm = pmLook.rec;   // 5.69: 이 항차 작업 예정과 맞는 신고만 — 없으면 null 이고 까닭은 pmLook
         if (pm) {
           matchedKey = Object.keys(portMisData || {}).find((k) => portMisData[k] === pm) || '';
           matchedBy = 'dict-identity';
@@ -2519,6 +2521,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             const pyeongtaekEntry = Object.entries(portMisData).find(([k, p]) => {
               if (!p || k === matchedKey) return false;
               if (!isPyeongtaek(p)) return false;
+              if (portMisFitOf(p, voyage?.info) !== 'ok') return false;   // 5.69: 평택 신고를 다시 찾는 자리도 지난·다음 기항 것은 쓰지 않는다(판정 한 벌)
               const pcs = (p.callsign || '').toUpperCase();
               const pn = String(p.vesselName || '').toUpperCase().replace(/\s+/g, '');
               // 콜사인 매칭
@@ -2581,7 +2584,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 <span className="text-sky-300 font-bold text-xs">⚓ 도선 예보 (평택도선사회)</span>
                 {_pfMatch.nextArr && <span className="text-dim-100 ml-2">입항 <b className="text-emerald-300">{fmtPf(_pfMatch.nextArr)}</b>{_pfMatch.nextArrBerth ? ` (${_pfMatch.nextArrBerth})` : ''}</span>}
                 {_pfMatch.nextDep && <span className="text-dim-100 ml-2">출항 <b className="text-amber-300">{fmtPf(_pfMatch.nextDep)}</b>{_pfMatch.nextDepBerth ? ` (${_pfMatch.nextDepBerth})` : ''}</span>}
-                <div className="text-2xs text-dim-400 mt-0.5">평택 PORT-MIS 미등록 — 베이사전 신원(콜사인 {String(dictCallsign || '?')})으로 도선사이트와 매칭 · 확정에 가까움</div>
+                <div className="text-2xs text-dim-400 mt-0.5">평택 {portMisMissText(pmLook)} — 베이사전 신원(콜사인 {String(dictCallsign || '?')})으로 도선사이트와 매칭 · 확정에 가까움</div>
               </div>
             );
           }
@@ -2592,9 +2595,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           const _cardNm = String(voyage?.info?.vslFull || dictData?.name || '').replace(/[\t\u3000]/g, ' ').replace(/\s+/g, ' ').trim();
           return (
             <div className="mb-3 bg-orange-950/40 border border-orange-700/50 rounded-pill px-3 py-2 text-xs">
-              <span className="text-orange-300 font-bold">평택 PORT-MIS에 이 배 신고가 없습니다</span>
+              <span className="text-orange-300 font-bold">평택 {portMisMissText(pmLook)}</span>
               <span className="text-dim-200 ml-2">선박명: <b>{_cardNm || vsl}</b>{_cardNm ? ` (${vsl})` : ''} · 콜사인: <b>{dictCallsign || '없음'}</b></span>
-              <div className="text-dim-400 text-2xs mt-0.5">PORT-MIS 자동 등록(하루 1회)이나 엑셀 업로드가 들어오면 자동으로 다시 매칭됩니다</div>
+              <div className="text-dim-400 text-2xs mt-0.5">{portMisMissHow(pmLook)}</div>
             </div>
           );
         }
@@ -3630,7 +3633,7 @@ function InlineAnswerCard({ ask, setAsk, containers: rawContainers, xrayMap = nu
         _utterAt: (ask && ask.at) || 0,   // 3.68 [mirThread]: 접수 표 — 같은 접수를 다시 그려도 «응» 이 같은 제안으로 풀린다
         limited: true,   // 이 카드가 못 싣는 재료(연락처·날씨·인계 메모)가 필요한 갈래는 null → 종전대로 «▶ 작업 시작 탭» 릴레이
         isChief: !!(briefCtx && briefCtx.isChief),   // 수석 통계 게이트(«마감 텔리 안 나간 거»)를 카드도 지난다
-        portMisData: briefCtx?.portMisData || {}, pilotForecast: briefCtx?.pilotForecast || {}, inspector: briefCtx?.inspector || '', matchPortMis,
+        portMisData: briefCtx?.portMisData || {}, pilotForecast: briefCtx?.pilotForecast || {}, inspector: briefCtx?.inspector || '', matchPortMis, lookPortMis,
         voyage: briefCtx?.voyage || null, voyageKey: briefCtx?.voyageKey || '', info: briefCtx?.info || null, mode,
         containers: _cs, compMap: briefCtx?.comp || null, shiftMap: briefCtx?.shiftMap || null, bayPairs: briefCtx?.pairs || null,
         rfSkip: !!briefCtx?.rfSkip, esealBrief: mode === 'loading' ? (briefCtx?.eseal || null) : null, photos: briefCtx?.photos || null,

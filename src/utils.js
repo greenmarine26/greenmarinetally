@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.68'   // 5.68 미르에게 «누가 · 몇 시 몇 분 · 몇 호기 · 무엇을(사유)» — 시각(spokenClock)·이름(reportWords)·호기 이동 말(craneMoveParse) 한 벌을 모든 보고가 쓴다 · 있었던 때 saidAt · 철수 구간 한 벌(craneLeftSpansOf)과 동방 짐작 호기(pnctCraneEyeOf)로 상황판·검수원 수·홈·속도가 같은 답 · 시각 바로잡기(fix·fixOf). 사건 ATPR 2657W 2026-12-24 04:21. 연막 mirreport568.
+export const APP_VERSION = 'TallyOne 5.69'   // 5.69 PORT-MIS 신고는 그 항차 작업 예정(planDate 시작 12시간 전 ~ 끝 24시간 뒤)과 맞을 때만 붙는다 — 판정 한 벌 portMisCore.portMisFitOf · 왜 없는지는 lookPortMis(신고가 아예 없음 / 지난·다음 기항 것만 있음) · 없으면 null(지난 것이라도 돌려주던 길을 없앴다) · 항차에 적힌 선석(info.berth)도 지난 기항 신고의 것이면 안 보인다(shownBerthOf 한 벌 — 홈·로그인·수석·미르·콘앱) · 신고도착은 오늘이 아니면 날짜까지. 실측 2026-12-24 RZOR R143E·TMPZ 2044E·XTPG 555E·DXQD 2649W·SWSR 2613N. 연막 portmisfit569 · conebright31203.
+// (앞 판) APP_VERSION = 'TallyOne 5.68'   // 5.68 미르에게 «누가 · 몇 시 몇 분 · 몇 호기 · 무엇을(사유)» — 시각(spokenClock)·이름(reportWords)·호기 이동 말(craneMoveParse) 한 벌을 모든 보고가 쓴다 · 있었던 때 saidAt · 철수 구간 한 벌(craneLeftSpansOf)과 동방 짐작 호기(pnctCraneEyeOf)로 상황판·검수원 수·홈·속도가 같은 답 · 시각 바로잡기(fix·fixOf). 사건 ATPR 2657W 2026-12-24 04:21. 연막 mirreport568.
 // (앞 판) APP_VERSION = 'TallyOne 5.67-01'   // 5.67-01 ① 트윈 «⇅ 앞뒤 맞교환» 한 벌(firebase.fbSwapTwinPositions — 자동 가이드·트윈 탭 · 두 컨만 한 번에) ② 보고의 내 호기 — 조 등록보다 늦게 고른 호기가 이긴다(setEquipNumber who · equipPickOf · 판정 한 벌 myCraneOf) · 첫 화면 [N호기 선적 중단]. 사건 ATPR 2657W 2026-12-24. 연막 twinswap56701 · reportequip56701.
 // (앞 판) APP_VERSION = 'TallyOne 5.67'   // 5.67 BB 화물 — 선적 엠티 FR 상세의 «BB 화물 — 벌크 실림»으로 등록하면 그 FR 을 앱 전체에서 풀로 세고 되돌리면 엠티(판정 한 벌 src/bbCargo.js · 저장은 loading/bbFull — 리스트·EDI 의 E 값은 그대로) · 사진 없는 풀 FR 에 «사진이 필요합니다» 알림(utils.needsFrPhoto 한 벌 · 막지 않음). 검수사 2026-12-23 «선적후 벌크화물이 실리면 풀로 잡는게 맞습니다» · «막으면 안됩니다 … 사진이 필요하다는것만 알려주면됩니다».
 // (앞 판) APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — 미르·검색창으로 등록한 호기 검수원 이름이 로그인과 상관없이 바로 나온다(craneCrew 에 src·by) · 카드 맨 밑 줄에 보고 이름과 시각(«3호기 양하 시작 11:49» — reportTitleOf 한 벌) ② 관리앱 «활동» 맨 위 «한 일» — 출력·입력까지 사람이 한 일 전체(activity_log 의 work 줄 · 10분 안은 한 줄 · activityLog.logWork). 검수사 2026-12-23 «출력 작업은 표기가 안되나요?» · «3호기 2시간전은 뭘 의미 하는거죠».
@@ -152,7 +153,8 @@ export const APP_VERSION = 'TallyOne 5.68'   // 5.68 미르에게 «누가 · �
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.68 미르에게 누가 몇 시 몇 분에 무엇을 했는지 말하면 그 이름과 시각으로 적습니다. 호기 철수와 장비교체, 중단 사유, 검수원 교대가 모두 됩니다.';
+export const APP_NOTE = '5.69 지난 기항의 PORT-MIS 신고가 이번 항차에 붙지 않습니다. 이번 신고가 아직 없으면 선석과 신고 번호가 빈칸으로 나오고, 신고가 올라오면 저절로 채워집니다.';
+// (앞 판) APP_NOTE = '5.68 미르에게 누가 몇 시 몇 분에 무엇을 했는지 말하면 그 이름과 시각으로 적습니다. 호기 철수와 장비교체, 중단 사유, 검수원 교대가 모두 됩니다.';
 // (앞 판) APP_NOTE = '[관리] 5.67-01 앞뒤 맞교환을 누르면 트윈 카드 그대로 두 컨 자리만 바뀝니다. 작업 중에 호기를 바꾸면 그 뒤 보고가 바꾼 호기로 나갑니다.';
 // (앞 판) APP_NOTE = '[관리] 5.67 빈 FR 에 벌크를 올리면 컨 상세에서 풀로 등록합니다. 사진이 없는 풀 FR 은 사진이 필요하다고 알려 줍니다.';
 //  5.66 — 수석 상황판 고침만 적는다(관리앱 «한 일»은 소유자 전용이라 안 적음). 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로.

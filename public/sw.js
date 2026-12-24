@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.68';
-const NOTE = '5.68 미르에게 누가 몇 시 몇 분에 무엇을 했는지 말하면 그 이름과 시각으로 적습니다. 호기 철수와 장비교체, 중단 사유, 검수원 교대가 모두 됩니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.69';
+const NOTE = '5.69 지난 기항의 PORT-MIS 신고가 이번 항차에 붙지 않습니다. 이번 신고가 아직 없으면 선석과 신고 번호가 빈칸으로 나오고, 신고가 올라오면 저절로 채워집니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

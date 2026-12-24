@@ -120,7 +120,7 @@ const norm = (s) => String(s == null ? '(null)' : s).replace(/\s+/g, ' ').trim()
       const vk = FX2.voyageKey, v = FX2.voyage, info = v.info;
       const cs = M.toMirContainers(Object.values((v.discharge || {}).ediContainers || {}), 'discharge');
       const pm = { [String(info.callsign || 'ZZKB').toUpperCase()]: { callsign: String(info.callsign || 'ZZKB').toUpperCase(), vesselName: info.vslFull || 'KOBE TRADER', port: '평택', eta: '2099-09-10 07:30', etd: '2099-09-10 21:00', berth: '동부두 8번선석', nextPort: 'HAIPHONG', updatedAt: Date.now() } };
-      const infoPm = { ...info, callsign: String(info.callsign || 'ZZKB').toUpperCase() };
+      const infoPm = { ...info, callsign: String(info.callsign || 'ZZKB').toUpperCase(), planDate: '2099-09-10 08:00 ~ 2099-09-10 20:00' };   // 5.69: 신고는 그 항차 작업 예정과 맞을 때만 붙는다 — 작업 예정도 같은 날로
       const tally = { app: 'tally', countFallback: true, voyageKey: vk, voyage: { ...v, info: infoPm }, info: infoPm, mode: 'discharge', containers: cs, compMap: {}, diagAlerts: [], pilotForecast: {}, portMisData: pm, matchPortMis: M.matchPortMis, _trace: {} };
       const coneVoyage = { info: infoPm, reports: {}, discharge: { completed: {}, records: {}, xrayList: {}, xraySeals: {}, held: {}, luggConfirm: {} }, loading: { completed: {}, records: {}, held: {} } };
       const cone = { app: 'cone', containers: cs, cone: { rows: [], dischRows: [], stowRows: [] }, execDevice: true, shiftN: 0, mode: 'discharge', modeLabel: '양하', info: infoPm, compMap: {}, shiftMap: null, voyage: coneVoyage, vsl: infoPm.vsl || '', vslFull: infoPm.vslFull || '', pier: '', pilotForecast: {}, portMisData: pm, voyageKey: vk, records: { discharge: {}, loading: {} }, _trace: {} };

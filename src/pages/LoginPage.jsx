@@ -16,6 +16,8 @@ import { shiftLabel, shiftWindowText, nowShift } from '../workShift.js';   // 4.
 import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff, isExecOnly, staffRolesReady } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
 import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   // 2.4x: 인원 0 경고 - 판정은 이 상수 한 벌(새로 안 만든다)
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
+import { NO_PORTMIS } from '../portMisCore.js';
+import { shownInfo } from '../portMisMatch.js';   // 5.69: 선석을 보여도 되는가(판정 한 벌)
 import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
 import { isFreeRoamer, readWorkChoice, isAdminUser, reshiftChoice } from '../workChoice.js';   // 3.50: 로그인 뒤 «작업자 / 조회만» 선택   // 2.67: 끝 시각 — 타임라인 작업 구간   // 2.10: PC 좌측 현황판 · 2.4x: 수량 배지(20FT·리퍼)
 import {
@@ -39,7 +41,7 @@ function AppVerTitle() {
   return <>{m[1]} <span className="text-act-soft">{m[2]}</span></>;
 }
 
-export default function LoginPage({ current = '', inspectors, extraStaff = {}, deletedStaff = {}, notice = '', onSelect, onCancel = null, voyages = {}, voyagesLoaded = true, pilotForecast = {}, choiceFor = '', onCancelChoice = null, onSharedRepick = null }) {   // 3.50 choiceFor — 이미 로그인한 사람이 «선박 변경» 으로 왔다: 이름 단계를 건너뛰고 선택 단계만   // 2.64: pilotForecast — 타임라인 도선 마커
+export default function LoginPage({ current = '', inspectors, extraStaff = {}, deletedStaff = {}, notice = '', onSelect, onCancel = null, voyages = {}, voyagesLoaded = true, portMisData = NO_PORTMIS, pilotForecast = {}, choiceFor = '', onCancelChoice = null, onSharedRepick = null }) {   // 3.50 choiceFor — 이미 로그인한 사람이 «선박 변경» 으로 왔다: 이름 단계를 건너뛰고 선택 단계만   // 2.64: pilotForecast — 타임라인 도선 마커
   const [newName, setNewName] = useState('');
   // TallyOne 1.0: 목록에서 이름을 고르면 선택만 되고, 하단 [로그인] 버튼으로 확정한다.
   const [selected, setSelected] = useState('');
@@ -405,7 +407,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         }
         const xray = Object.keys(v?.discharge?.xrayList || {}).length;   // XRAY는 양하 전용
         //  2.82-01: boxes — 그 배의 컨 수. 목록에 안 보이는 나머지의 «일감»을 아래 한 줄로 말한다.
-        ships.push({ vsl: v?.info?.vsl || v.key, berth: v?.info?.berth || '', rank, ms, msEnd, over: msEnd > 0 && !planIsLive(ms, msEnd, now) ? 1 : 0, key: v.key, c20, mty, mtyRf, rf, xray, boxes: vBoxes });
+        ships.push({ vsl: v?.info?.vsl || v.key, rank, ms, msEnd, over: msEnd > 0 && !planIsLive(ms, msEnd, now) ? 1 : 0, key: v.key, c20, mty, mtyRf, rf, xray, boxes: vBoxes });
       }
     }
     //  4.51: 홈 목록과 같은 순서 규칙 한 벌(utils.planIsLive · planEndCompare) — ① 같은 줄(rank)에서 계획 끝이 이미 지난 배(over)는 안 끝난 배들 뒤로(홈 «끝난 배» 등급),
@@ -422,6 +424,12 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
              soon: ships.filter(s => s.rank === 3),
              upcoming: ships.filter(s => s.rank === 9) };
   }, [voyages]);
+  //  5.69: 선석은 따로 — 신고 자료가 새로 와도 현황판(board)과 컨 수를 다시 세지 않고 선석만 다시 가린다(판정 portMisCore.shownBerthOf 한 벌).
+  const berthByKey = React.useMemo(() => {
+    const out = {};
+    for (const [k, v] of Object.entries(voyages || {})) if (v && v.info && v.info.berth) out[(v && v.key) || k] = shownInfo(portMisData, v.info).berth || '';
+    return out;
+  }, [voyages, portMisData]);
   //  2.82: 화면에 실제로 그릴 목록 — 오늘·내일이 6대에 못 미치면 차순으로 채운다.
   //    ⚠ 6대 이상이면 종전 그대로(채우지 않는다). 타임라인에는 넘기지 않는다 — 48시간 창이라 안 들어간다.
   //  2.82-01: 화면 목록 = 작업중·당일·명일 + **모레**. 그래도 6대에 못 미치면 차순으로 채운다.
@@ -562,7 +570,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                         <span className="font-black text-base truncate">{inf.vsl || sh.vsl || sh.key} <span className="font-bold text-sm opacity-80">{voyTxt}</span></span>
                         <span className={`text-xxs font-bold px-1.5 py-0.5 rounded ${sh.rank === 0 ? 'bg-emerald-700 text-white' : 'bg-ink-800 text-dim-300'}`}>{rankLabel(sh.rank, sh.ms)}</span>
                       </div>
-                      <div className="text-xxs opacity-80">{pierOf(sh.key) || '부두 미상'}{inf.berth ? ` · ${inf.berth}` : ''}{boxesOf(sh) ? ` · ${boxesOf(sh)}대` : ''}{sh.ms ? ` · ${hhmm(sh.ms)}` : ''}</div>
+                      <div className="text-xxs opacity-80">{pierOf(sh.key) || '부두 미상'}{berthByKey[sh.key] ? ` · ${berthByKey[sh.key]}` : ''}{boxesOf(sh) ? ` · ${boxesOf(sh)}대` : ''}{sh.ms ? ` · ${hhmm(sh.ms)}` : ''}</div>
                     </button>
                   );
                 })}
@@ -671,7 +679,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                     </div>
                     <div className="flex-1 min-w-0 flex flex-col justify-center gap-1 py-0.5">
                       <div className={`text-xs2 font-bold truncate ${isWorking ? 'text-act-hi' : 'text-dim-300'}`}>
-                        {isWorking ? `작업중${berthNo(sp.berth) ? ` · ${berthNo(sp.berth)}` : ''}` : `${dayLabel(sp.ms)} ${hhmm(sp.ms)}`}
+                        {isWorking ? `작업중${berthNo(berthByKey[sp.key]) ? ` · ${berthNo(berthByKey[sp.key])}` : ''}` : `${dayLabel(sp.ms)} ${hhmm(sp.ms)}`}
                       </div>
                       {/* ① 2.4x (검수사 확정): 수량 배지 -- 0이면 안 그린다(빈 배지가 줄을 늘린다) */}
                       <div className="flex flex-wrap gap-1">
@@ -782,7 +790,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                     : sp.rank === 1 ? 'bg-st-dis/15 text-st-disHi border-st-dis/35'
                     : 'bg-ink-850 text-dim-300 border-line-faint'}`}>
                     {sp.vsl}<span className="text-3xs font-semibold opacity-75 ml-1">
-                      {sp.rank === 0 ? (berthNo(sp.berth) || '작업중') : (sp.rank === 1 ? hhmm(sp.ms) : '내일')}</span>
+                      {sp.rank === 0 ? (berthNo(berthByKey[sp.key]) || '작업중') : (sp.rank === 1 ? hhmm(sp.ms) : '내일')}</span>
                   </span>
                 ))}
               </div>

@@ -115,7 +115,7 @@ ok(/const _canDraw = \(c\) => !!\(c\.bay && \/\\d\/\.test\(String\(c\.bay\)\) &&
 ok(/openBtn\(_termOnly && boxes\.length === 0 \? 0 : more\)/.test(CD), '수석: 표가 호기 칸을 대신하면 «+N칸 더» 단추가 서지 않는다(펼칠 것이 없다)');
 ok(/termBlock \? null : <div className="text-2xs text-dim-500">호기별 실적이 아직 없습니다/.test(CD), '수석: 표가 없을 때만 종전 안내 한 줄이 남는다');
 ok(/boxes = _appStale \? \[\] : _termOnly \? shown\.filter\(\(c\) => !\(c\.qc && !_canDraw\(c\)\)\) : shown/.test(CD), '수석: 표가 뜰 때 동방 «완료 기록이 와야 그림이 뜹니다» 칸(같은 숫자)만 걷고 나머지는 그대로');
-ok(/termBoardHtml/.test(rd('src/components/TermBoardPanel.jsx')) && /termBoardHtml\(CT\.tb, Date\.now\(\)\)|M\.termBoardHtml\(CT\.tb/.test(CONE), '수석과 콘앱이 같은 termBoardHtml 을 부른다');
+ok(/termBoardHtml/.test(rd('src/components/TermBoardPanel.jsx')) && /termBoardHtml\(CT\.tb, Date\.now\(\)\)|M\.termBoardHtml\(CT\.tb|M\.termBoardHtml\(ctTbShown\(M\), Date\.now\(\)\)/.test(CONE), '수석과 콘앱이 같은 termBoardHtml 을 부른다(5.69: 콘앱은 선석만 가린 CT.tb 를 넘긴다)');
 ok(/export \{ termBoardOf, termBoardHtml, ensureTermBoardCss \} from '\.\/termBoard\.js'/.test(ENTRY), '미르 번들(mir-core)이 표 함수를 내보낸다 — 콘앱은 이것을 쓴다');
 ok(/const _tb = TW\.wait \? '' : ctTermBoardHtml\(\);/.test(CONE) && /\$\{_tb\}<\/div>`;/.test(CONE), '콘앱 실시간 화면: 안내 아래에 표가 붙는다(자료 받는 중에는 안 붙는다)');
 ok(/\$\{ctTermBoardHtml\(\)\}`;/.test(CONE), '콘앱 콘 타이밍 카드 빈 칸에도 같은 표가 붙는다');

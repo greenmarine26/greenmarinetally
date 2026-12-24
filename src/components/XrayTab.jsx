@@ -27,13 +27,14 @@ import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer, Search as SearchIcon, X } from 'lucide-react';
 import { getPartnerName, setPartnerName, getPartnerName2, setPartnerName2, partnerChoices } from '../workerPrint.jsx';   // 4.32: 짝 이름 한 벌(카고플랜 질문 창과 같은 값)
-import { sortByDischargePlan, xraySealerOf, xraySealCheckOf } from '../utils.js';   // 4.88: X-RAY 실 점검 한 벌 · 2.39: 봉인자 판정은 공용 한 벌
+import { sortByDischargePlan, xraySealerOf, xraySealCheckOf, inspectorAllDone } from '../utils.js';   // 4.88: X-RAY 실 점검 한 벌 · 2.39: 봉인자 판정은 공용 한 벌
 import { isoShown } from '../utils.js';   // 4.20-01: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { fbSetXraySeal, fbUpdateVoyageInfo, fbSubscribeInspectCheck, fbSaveInspectCheck } from '../firebase.js';
 import { parseInspectCheckRows, matchInspectCheck, inspectStatusText } from '../inspectCheck.js';
 import { canWorkNow, activeChoiceName } from '../workChoice.js';
 import { isExecOnly } from '../staffList.js';   // 5.54 임원진은 MRN 을 고치지 않는다   // 3.59: 세관 검수예정 목록
-import { matchPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)                     // 2.39: 표에서 바로 봉인번호·봉인자 저장
+import { NO_PORTMIS, portMisMissText, portMisMissHow, portMisCarrierOf } from '../portMisCore.js';   // 5.69: 이 항차 신고가 없는 까닭 글 한 벌 · 신고 번호의 선사 부호
+import { lookPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)                     // 2.39: 표에서 바로 봉인번호·봉인자 저장
 import { resolveShipDisplayName } from './ShipIntroCard.jsx';   // 2.26-01: 선박 풀네임은 정본 한 벌로
 import { openXrayListPrint } from '../inspectionList.js';        // 2.26-02: 인쇄는 검수리스트·VGM 과 같은 벌(별도 문서)
 import { deckCoordMap } from '../rzorPlan.js';                   // 4.04-01: RZOR 선내위치 = 덱플랜 좌표 «덱_줄_칸»
@@ -58,7 +59,7 @@ const pos = (c) => (c && c.bay && c.row && c.tier
 const posOf = (r) => (r && r.deckPos) || pos(r);
 
 export default function XrayTab({ voyage, voyageKey, mode, containers = [], inspector = '',
-                                  xrayMap = {}, xraySeals = {}, compMap = {}, portMisData = {},
+                                  xrayMap = {}, xraySeals = {}, compMap = {}, portMisData = NO_PORTMIS,
                                   autoPrint = false, onPrinted = null }) {   // 4.33: autoPrint — 출력센터 «X-RAY 리스트» 가 이 탭을 숨겨 올려 [출력] 단추를 한 번 눌러 준다(인쇄 계산은 이 탭 한 벌)
   const [kindFilter, setKindFilter] = useState('');
   const [q, setQ] = useState('');
@@ -113,6 +114,8 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
          항차/항공편명 · 운항선사 · 입항일자 · 양륙항 · 선박명 · 선박 호출부호  (+ MRN)
        2.26 첫 판은 제목 한 줄과 MRN 만 찍어 **넷을 빠뜨렸다**(운항선사·입항일자·양륙항·호출부호).
        게다가 선박명을 `info.vsl`(코드 `OBWH`)로 써서 기존 풀네임 `OCEAN BLUE WHALE` 과 달랐다. */
+  //  끝난 배 — 검수 완료 · 실제 출항 · 터미널 출항 가운데 하나라도. 까닭 글에서 번호를 감출 때만 쓴다(신고 판정에는 안 쓴다).
+  const shipDone = inspectorAllDone(voyage) || !!info.atdActual || /^(departed|done)$/i.test(String(info.terminalStatus || '').trim());
   const head = useMemo(() => {
     //  ★ 2.78 (검수사 «포트미스 호출 자료를 베이메트릭스 자료로 호출 바랍니다»):
     //    종전엔 **콜사인 하나로만** 찾았다 — 그런데 EDI 는 콜사인을 잘 안 준다(실측 16항차 중 1개).
@@ -120,7 +123,8 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
     //    평택 PORT-MIS 미등록» 이라고 **잘못 단정한** 경위다 — 실물은 있다(D7EE · 평택 · mrnOut).
     //    ⇒ 베이매트릭스 신원(콜사인·IMO·풀네임·코드)으로 찾는 공용 매처 한 벌을 쓴다.
     const code = String(info.vsl || '').toUpperCase();   // 2.78: 사전·표시용 선박코드
-    const pm = matchPortMis(portMisData, info);
+    const _look = lookPortMis(portMisData, info);   // 5.69: 이 항차 작업 예정과 맞는 신고만(rec) · 없으면 까닭(near — 지난·다음 기항 신고)
+    const pm = _look.rec;
     //  2.71: PORT-MIS 가 준 MRN 은 **레그를 지킨다** — 양하 서류에 출항 번호(E)를 찍으면 안 된다.
     //    실측 PCSZ 는 mrnIn 이 비고 mrnOut(26SNKO2809E)만 있어 양하 서류에 출항 번호가 나가고 있었다.
     const _legOK = (v) => {
@@ -150,10 +154,15 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
          특히 «레그 불일치»는 **값이 눈앞에 있는데 버린 것**이라 그 값을 보여 준다(버리되 숨기지 않는다). */
     const _other = pm && (mode === 'loading' ? pm.mrnIn : pm.mrnOut);
     const _dropped = String(_pmLeg || _pmTop || _other || '').trim().toUpperCase();
+    //  5.69: 어긋난 신고(지난·다음 기항)의 이 서류 쪽 번호 — 일정이 밀려 자기 신고가 빠진 것일 수 있어 까닭 글에 보이기만 한다. 서류 칸(mrn)에는 넣지 않는다.
+    const _near = _look.near;
+    //    양하가 끝났거나 끝난 배가 다음 기항 신고로 덮인 것이면 번호를 아예 안 보인다 — 다음 항차 번호를 이 서류에 옮겨 적을 여지를 없앤다.
+    const _hideNo = !!info.dischargeDone || (_look.why === 'next' && shipDone);
+    const _nearNo = _near && !_hideNo ? (_legOK(mode === 'loading' ? _near.mrnOut : _near.mrnIn) || _legOK(_near.mrn)) : null;
     const mrnDiag = mrn ? null : (
       !pm ? {
-        why: `PORT-MIS 에서 이 배(${String(info.vsl || '').toUpperCase()}${info.callsign ? ' · ' + info.callsign : ''})를 못 찾았습니다`,
-        how: 'PORT-MIS 자료가 아직 안 올라왔거나 이 배 신고가 없습니다. 수석 대시보드 「📸 PORT-MIS 캡처」로 엑셀을 올리거나, 아래에 직접 적어 넣으십시오.',
+        why: portMisMissText(_look, { no: _nearNo }),
+        how: `${portMisMissHow(_look)} ${_nearNo ? '일정이 밀려 위 신고가 이 항차 것이면 그 번호를 직접 적어 넣으십시오. 아니면 ' : '급하면 '}수석 대시보드 「📸 PORT-MIS 캡처」로 엑셀을 올리거나, 아래에 직접 적어 넣으십시오.`,
         looked: '항차 손입력 · 검수예정 목록 · PORT-MIS',
       } : _dropped ? {
         why: `PORT-MIS 에 ${_dropped} 가 있는데 ${mode === 'loading' ? '선적(E)' : '양하(I)'} 번호가 아니라 쓰지 않았습니다`,
@@ -176,17 +185,18 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
           26**KMTC**AK07E · 26**DJSC**D45PE. 실측 9척 전부 선사 코드였다.
           `lane` 은 **항로** 코드라 다를 수 있다 — RZOR 은 lane `RZPT`(일조–평택)인데 선사는 `HTFR` 다.
           OBWH 는 둘 다 YTFF 라 우연히 같았고, 그것만 보고 lane 을 먼저 뒀던 것이 2.26-01 의 실수다. */
-      carrier: info.carrier || (mrn.length >= 6 ? mrn.slice(2, 6) : '') || info.lane || '',
+      //  5.69: 이번 신고가 비어도 선사는 기항이 달라도 같다 — 다른 기항 신고 번호의 선사 부호를 항로보다 먼저 쓴다(RZOR HTFR ≠ 항로 RZPT).
+      carrier: info.carrier || (mrn.length >= 6 ? mrn.slice(2, 6) : '') || portMisCarrierOf(_near) || info.lane || '',
       eta: md ? `${md[1]}.${md[2]}.${md[3]}` : '',
       pod: 'KRPTK',                                    // 평택항 앱이다 — 양륙항은 고정
       //  2.78: 전역 사전은 resolveShipDisplayName 이 스스로 읽는다(인자 없으면 window.__fbShipBayDict).
       name: resolveShipDisplayName(info, portMisData).name || code,
-      callsign: String(info.callsign || pm?.callsign || shipIdentityOf(info).callsign || '').toUpperCase(),
+      callsign: String(info.callsign || pm?.callsign || _look.near?.callsign || shipIdentityOf(info).callsign || '').toUpperCase(),
       mrn, mrnDiag, mrnSrc, mrnConflict, icStatus: inspectStatusText(ic), icAt: ic ? ic.uploadedAt : 0,
       //  2.41: 엑셀 「터미널」 열 — PCTC/PNCT. 인쇄물 머리에는 없고 엑셀에만 쓴다.
       pier: info.pier || '',
     };
-  }, [info, portMisData, mode, icList]);
+  }, [info, portMisData, mode, icList, shipDone]);
 
   //  세관 목록 = xrayList. 위치·봉인은 각각 EDI·xraySeals·completed 에서 붙인다.
   const rows = useMemo(() => {

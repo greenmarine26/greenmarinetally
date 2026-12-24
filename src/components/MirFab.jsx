@@ -31,7 +31,8 @@ import { parseViewCommand } from '../planCommand.js';
 import { flattenVoyages, readMirCtx, subscribeMirCtx, pickShipCtx, workingShipCtx, WORKING_SHIP_RE, shipPickChips } from '../mir.js';
 import { isBayTidyAsk } from '../nlSearch.js';   // 4.81-01: «N번 베이 정리해줘» 도 일하는 배 규칙
 import { computeTallyData } from '../tallyReport.js';
-import { matchPortMis } from '../portMisMatch.js';
+import { NO_PORTMIS } from '../portMisCore.js';
+import { matchPortMis, lookPortMis } from '../portMisMatch.js';
 import { getBayPairs } from '../twin.js';
 import { speak, stopSpeak, speakLong, parseSpokenDigits, pickSpeechAlternative, fixSpeechDomain, spokenDigitsInText } from '../voice.js';
 import { logQuerySettled } from '../activityLog.js';
@@ -65,7 +66,7 @@ const CLEAN_RE = /[📋📌⚠↩·❄🔁📊📦📖🐱🐟😺😻🎵📍�
 //  5.28 — «🗂 근거»(EDI 시각·파일 이름)·«📣 보고 문장» 줄은 화면용이라 읽지 않는다(감사 2026-11-27).
 const _speakable = (x) => String(x || '').split('\n').filter((l) => !/^\s*(?:🗂|📣)/.test(l)).join('\n');
 
-export default function MirFab({ voyages, inspector, isChief = false, portMisData = {}, pilotForecast = {}, heartbeat = null, onOpenPlan = null, soloButton = true }) {   // 4.89: soloButton=false — 앱에는 단추가 없다(검색줄 «미르야»)
+export default function MirFab({ voyages, inspector, isChief = false, portMisData = NO_PORTMIS, pilotForecast = {}, heartbeat = null, onOpenPlan = null, soloButton = true }) {   // 4.89: soloButton=false — 앱에는 단추가 없다(검색줄 «미르야»)
   const [open, setOpen] = useState(false);
   const [mood, setMood] = useState(() => ({ ...MIR_MOODS.basic, why: '' }));   // 3.56: 지금 기분(표시용 사본 — 판정은 mir.js [mirMood])
   const [q, setQ] = useState('');
@@ -278,7 +279,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         app: 'tally', smallTalkLast: true, execDevice: true, modeChoice: 'both', countFallback: true, weatherText, accepted: true,   // 3.60-18: 전송된 질문 — 못 알아들으면 miss 기록
         inspector, isChief, chiefData, heartbeat, portMisData, pilotForecast,
         carrierContacts, shipSpeed, ediPattern, voyages, flat,
-        computeTallyData, matchPortMis,
+        computeTallyData, matchPortMis, lookPortMis,
         ...(useLive ? lv : (sc ? { shipCtx: sc } : {})),
       };
       if (!useLive && sc && sc.v) {

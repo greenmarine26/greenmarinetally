@@ -6,14 +6,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Ship, Sparkles, RefreshCw } from 'lucide-react';
 import { fbGetShipIntro, fbSaveShipIntro, fbSubscribeShipBayDict } from '../firebase.js';
-import { matchPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
+import { NO_PORTMIS } from '../portMisCore.js';
+import { lookPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
 import { askShipIntro } from '../gemini.js';
 import { resolveShipKey } from '../utils.js';
 
 // V9.18-02: 표시/검색용 선박명 해석 — vslFull → PORT-MIS 선박명(콜사인 매칭) → 약자.
 //   약자(2~5자 코드, 예: DXQD)만 남으면 needsName=true — 검색이 "확인되지 않았습니다"로 끝나기 때문
 //   (사용자 보고). 이때 카드가 풀네임 입력칸을 연다. (순수 함수 — 시뮬 대상)
-export function resolveShipDisplayName(info, portMisData = {}, bayDictArg = null) {
+export function resolveShipDisplayName(info, portMisData = NO_PORTMIS, bayDictArg = null) {
   //  ★ 2.78: 사전을 안 넘겨도 **스스로 읽는다**(전역 한 벌). 호출부마다 사전을 들고 다니게 하면
   //    한 곳만 빠져도 그 화면에서 조용히 폴백이 죽는다 — 실제로 XrayTab 이 그 자리였다.
   const bayDict = bayDictArg
@@ -22,7 +23,9 @@ export function resolveShipDisplayName(info, portMisData = {}, bayDictArg = null
   if (vslFull && !/^[A-Z0-9]{2,5}$/.test(vslFull)) return { name: vslFull, needsName: false, from: 'edi' };
   //  ★ 2.78: 콜사인 키 한 줄 → 베이매트릭스 신원(공용 매처 한 벌). EDI 가 콜사인을 안 주면
   //    종전엔 PORT-MIS 이름을 아예 못 가져왔다(실측 16항차 중 15개가 info.callsign 공란).
-  const pm = matchPortMis(portMisData || {}, info || {});
+  //  5.69: 이 항차 신고가 아직 없어도 그 배의 이름은 지난·다음 기항 신고에 적힌 이름이 맞다 — 여기는 이름만 쓴다(시각·선석·MRN 은 쓰지 않는다).
+  const _look = lookPortMis(portMisData || {}, info || {});
+  const pm = _look.rec || _look.near;
   const cs = shipIdentityOf(info || {}).callsign;   // 2.78: 아래 사전 스캔이 쓰는 콜사인 — 신원 한 벌에서.
   const pmName = String(pm?.vesselName || '').trim();
   if (pmName && pmName.length >= 6) return { name: pmName, needsName: false, from: 'portmis' };
@@ -52,7 +55,7 @@ export function resolveShipDisplayName(info, portMisData = {}, bayDictArg = null
   return { name: code, needsName: true, from: 'code' };
 }
 
-export default function ShipIntroCard({ info, inspector, portMisData = {},
+export default function ShipIntroCard({ info, inspector, portMisData = NO_PORTMIS,
   loader = fbGetShipIntro, generator = askShipIntro, saver = fbSaveShipIntro }) {
   const [bayDict, setBayDict] = useState(null);
   useEffect(() => fbSubscribeShipBayDict(setBayDict), []);

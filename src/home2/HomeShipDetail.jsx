@@ -403,7 +403,7 @@ export function HomeShipDetail({
         key="pm"
         tone="neutral"
         icon={Ship}
-        label={`신고도착 ${hm(v.pmEta)}`}
+        label={`신고도착 ${dayLabel(v.pmEta, now) === '오늘' ? hm(v.pmEta) : mdhm(v.pmEta)}`}
         title="PORT-MIS 세관 신고 기준 항 도착시각입니다. 도선 시작·작업시작과는 다릅니다."
       />,
     );

@@ -22,7 +22,7 @@ import { mirKnowledge } from '../data/mirKnowledge.js';
 import { mirSee } from '../mir.js';   // 2.47: 한 대를 보는 겹   // 2.34: 검수 실무 기본 지식(검수사 «기본 지식이 없어요»)   // 2.33: 미르 말투(출구 한 겹)·잡담 그물
 // 4.89: 작업용 검색줄에는 미르 얼굴을 그리지 않는다(검수사 2026-11-12 19:41) — MirFace import 를 뺐다
 import { fbAddClaudeMemo, fbSetVoyageCraneCrew, fbSetCrewPool } from '../firebase.js';   // 3.8: 홈에서 «OBWH 1호기 이인철» 등록   // 2.06: 무응답 자동 신고 (2.03 데미지 사진 단건은 DamageHistoryCard 로 갔다)
-import { matchPortMis } from '../portMisMatch.js';   // 1.68: "STSE 출항 몇 시" — 배 이름 맥락으로 즉답
+import { matchPortMis, lookPortMis } from '../portMisMatch.js';   // 1.68: "STSE 출항 몇 시" — 배 이름 맥락으로 즉답
 import { fbGetSimple, fbListArchive } from '../firebase.js';   // 1.69: 오답·마감·월통계 — 물었을 때 1회 읽고 캐시
 import { runDeviceCmd, deviceCmdWaitsForSubmit } from '../utils.js';   // 2.40: 미르 조작(밝기·소리) 실행 단일 벌 · 4.23 2차: 글자는 전송 때만
 import { mirWorkCtx, activeChoiceName } from '../workChoice.js';
@@ -227,7 +227,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
       _utterAt: askedAt || 0,   // 3.68 [mirThread]: 접수 표 — 같은 접수를 다시 그려도 «응» 이 같은 제안으로 풀린다
       voyages, flat, shipCtx: shipCtx || null, isChief, chiefData, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts,
       bayPairs: (shipCtx && shipCtx.v) ? (() => { try { return getBayPairs(flat.filter((c) => c.voyageKey === shipCtx.key), String(shipCtx.info?.imo || ''), String(shipCtx.info?.vsl || '')); } catch (e) { return null; } })() : null,
-      computeTallyData, matchPortMis,   // 콘앱 번들을 무겁게 하지 않으려고 화면이 싣는 두 함수
+      computeTallyData, matchPortMis, lookPortMis,   // 콘앱 번들을 무겁게 하지 않으려고 화면이 싣는 두 함수
     });
   }, [parsed, debouncedQuery, voyages, shipCtx, flat, portMisData, chiefData, heartbeat, isChief, shipContacts, onOpenPlan, carrierContacts, shipSpeed, ediPattern, askedAt]);   // 3.41: 한 벌 엔진 ctx · 3.68: askedAt(접수 표)
 
@@ -237,7 +237,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
     app: 'tally', smallTalkLast: true, workOnly: true,   /* 4.89: 검색줄은 작업용 — 잡담·생활회화는 «미르야» 안내 한 줄 */ execDevice: false, modeChoice: 'both',
     voyages, flat, shipCtx: shipCtx || null, isChief, chiefData, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts,
     bayPairs: (shipCtx && shipCtx.v) ? (() => { try { return getBayPairs(flat.filter((c) => c.voyageKey === shipCtx.key), String(shipCtx.info?.imo || ''), String(shipCtx.info?.vsl || '')); } catch (e) { return null; } })() : null,
-    computeTallyData, matchPortMis,
+    computeTallyData, matchPortMis, lookPortMis,
   });
   useEffect(() => {
     const q = String(debouncedQuery || '').trim();

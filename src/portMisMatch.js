@@ -3,10 +3,9 @@
 //     질문 답변에 필요한 핵심 규칙만 독립 구현.
 //   - 7.8 방향: 후보가 여럿이면 최신 updatedAt 우선 (stale 키 문제 회피)
 //   - V7.30 가드: 콜사인이 맞아도 선박명이 명백히 다르면 오염으로 보고 버림
-//   - V9.57(G12): 항차·시간 가드 — PORT-MIS 자료는 선박 단위로 오므로 같은 배의 지난 기항 신고가
-//     잡힐 수 있다. HomePage 인라인 가드와 같은 ±12h(badgeRule.WINDOW_H) 규칙으로,
-//     etd가 이미 12시간 넘게 경과한 신고는 후보에서 제외한다(전부 탈락하면 기존 동작 폴백).
-import { matchPortMisById } from './portMisCore.js';   // 3.60-18: 매칭 본체는 portMisCore(베이사전 없는 콘앱과 한 벌)
+//   - 5.69: PORT-MIS 자료는 배마다 한 건이라 지난 기항·다음 기항 신고가 잡힐 수 있다 — 그 항차 작업 예정과 맞는 신고만 돌려주고,
+//     없으면 null 이다(판정 portMisCore.portMisFitOf 한 벌). 왜 없는지는 lookPortMis 가 알려 준다.
+import { matchPortMisById, lookPortMisById, infoWithShownBerth } from './portMisCore.js';   // 3.60-18: 매칭 본체는 portMisCore(베이사전 없는 콘앱과 한 벌)
 import { getShipIdentity, getShipBayDictData } from './shipStructure.js';
 
 //  ★★ 2.78 (검수사 지시 2026-08-28) — **PORT-MIS 는 베이매트릭스 신원으로 부른다.**
@@ -43,4 +42,14 @@ export function shipIdentityOf(info) {
 
 export function matchPortMis(portMisData, info) {
   return matchPortMisById(portMisData, info, shipIdentityOf(info));
+}
+
+/** 5.69 — 찾기와 까닭({ rec, why, near } — portMisCore.lookPortMisById). «신고가 아예 없음» 과 «다른 기항 것만 있음» 을 가른다. */
+export function lookPortMis(portMisData, info) {
+  return lookPortMisById(portMisData, info, shipIdentityOf(info));
+}
+
+/** 5.69 — 선석(info.berth)을 보이거나 말하는 자리는 이것을 거친 항차 정보를 쓴다(판정 portMisCore.shownBerthOf 한 벌). 저장·정리하는 자리는 원래 info 를 쓴다. */
+export function shownInfo(portMisData, info) {
+  return infoWithShownBerth(info, (i) => lookPortMis(portMisData, i));
 }

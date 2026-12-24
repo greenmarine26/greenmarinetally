@@ -505,6 +505,35 @@
   .ct-s.warn{border-left-color:var(--accent); background:#2a2410;} .ct-s.warn b{color:var(--accent);}
   .ct-s.act{border-left-color:var(--rem); background:#2b1220;} .ct-s.act b{color:#fb7185;}
   .ct-s.ok{border-left-color:var(--add); background:#0f2a22;} .ct-s.ok b{color:var(--add);}
+  /* 밝은 화면 폰(사무실 4단계) — 콘 타이밍 카드·위 띠·배 목록도 흰 바탕에 짙은 글로 */
+  :root[data-bright="4"] .ct-card{background:#FFFFFF;}
+  :root[data-bright="4"] .ct-crane, :root[data-bright="4"] .ct-s{background:#F1F4F9;}
+  :root[data-bright="4"] .ct-crane.warn, :root[data-bright="4"] .ct-s.warn{background:#FFF3D6;}
+  :root[data-bright="4"] .ct-crane.act, :root[data-bright="4"] .ct-s.act{background:#FDE8EC;}
+  :root[data-bright="4"] .ct-crane.ok, :root[data-bright="4"] .ct-s.ok{background:#E2F5EC;}
+  :root[data-bright="4"] .ct-crane.warn .ct-l2, :root[data-bright="4"] .ct-s.warn b, :root[data-bright="4"] .ct-done-w{color:#7A4700;}
+  :root[data-bright="4"] .ct-crane.act .ct-l2, :root[data-bright="4"] .ct-s.act b{color:#B4162F;}
+  :root[data-bright="4"] .ct-crane.ok .ct-l2, :root[data-bright="4"] .ct-s.ok b, :root[data-bright="4"] .ct-done-h, :root[data-bright="4"] .ct-done-n b{color:#0B6B4A;}
+  :root[data-bright="4"] .ct-count, :root[data-bright="4"] .ct-old{background:#F1F4F9;}
+  :root[data-bright="4"] .ct-slot{background:#FFFFFF; border-color:#9FB0C6; color:#465570;}
+  :root[data-bright="4"] .ct-slot.on{background:#0B7A55; border-color:#0B7A55; color:#FFFFFF;}
+  :root[data-bright="4"] .ct-slot.term{background:#E2F5EC; border-color:#0B7A55; color:#0B6B4A;}
+  :root[data-bright="4"] .ct-slot.x{background:transparent; color:#5B6B82;}
+  :root[data-bright="4"] .ct-slot.void{background:transparent; border-color:#D5DDE8; color:transparent;}
+  :root[data-bright="4"] .ct-slot.none{background:transparent; border-color:transparent; color:transparent;}   /* 없는 칸은 1~3단계처럼 안 그린다 */
+  :root[data-bright="4"] .ct-big{color:#0B1220; border-color:#9FB0C6;}
+  :root[data-bright="4"] .voy-item [style*="#c4b5fd"]{color:#5B3FA8 !important;}
+  :root[data-bright="4"] .voy-item [style*="#7dd3fc"]{color:#0B5C8A !important;}
+  :root[data-bright="4"] .voy-item [style*="#a3a3a3"], :root[data-bright="4"] .voy-item [style*="#94a3b8"]{color:#465570 !important;}
+  :root[data-bright="4"] .voy-item [style*="#fbbf24"]{color:#7A4700 !important;}
+  :root[data-bright="4"] .voy-item [style*="#4ade80"], :root[data-bright="4"] .voy-item [style*="#34d399"]{color:#0B6B4A !important;}
+  :root[data-bright="4"] .voy-item.sel{background:#FFF3D6;}
+  :root[data-bright="4"] .ct-tlab.now{color:#7A4700;}
+  /* 흐리게 한 자리(지나간 베이 · EDI 없는 배)와 작은 «+N» 도 흰 바탕에서는 대비가 모자라 덜 흐리게 한다(연막 conebright31203 실측 2.2~3.5 → 4.5 이상) */
+  :root[data-bright="4"] .ct-tcnt .ct-tt{color:#0B6B4A; opacity:1;}
+  :root[data-bright="4"] .ct-old .ct-crane{opacity:.9;}
+  :root[data-bright="4"] .voy-item[style*="opacity"]{opacity:.85 !important;}
+  :root[data-bright="4"] .voy-item .vtag[style*="#3a3f47"]{background:#D5DDE8 !important; color:#33415A !important;}
 
 /* ═══ ★ ConeOne 2.43 — 콘 트윈 전체 화면 (검수사 확정 2026-09-08) ═══
    원문 — «글자 없이 전체 세로 화면으로 그림만 두베이 빼는곳 반짝임 닫기 버튼 좌우 스크롤
@@ -906,7 +935,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-02</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-03</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1381,8 +1410,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.68';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.12-02';   // ★ 3.12-02 (TallyOne 5.67) BB 화물(엠티 FR 위 벌크)로 등록한 FR 을 콘앱도 풀로 읽는다 — loading/bbFull 한 칸만 더 받는다
+window.__APPV='TallyOne 5.69';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.12-03';   // ★ 3.12-03 (TallyOne 5.69) ① 밝은 화면(4단계)에서 콘 타이밍 카드·위 띠·배 목록 글이 보인다(흰 바탕에 짙은 글 — 1~3단계는 그대로) ② 미르가 지난 기항 PORT-MIS 신고로 출항·선석을 답하지 않는다(mir-core portMisCore 한 벌)
+// (앞 판) window.__CONEV='ConeOne 3.12-02';   // ★ 3.12-02 (TallyOne 5.67) BB 화물(엠티 FR 위 벌크)로 등록한 FR 을 콘앱도 풀로 읽는다 — loading/bbFull 한 칸만 더 받는다
 // (앞 판) window.__CONEV='ConeOne 3.12-01';   // ★ 3.12-01 (TallyOne 5.59-01) 사용 기록(접속·선박)을 DB 출입증을 받은 뒤 보낸다 — 잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것(검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
 // (앞 판) window.__CONEV='ConeOne 3.12';   // ★ 3.12 (TallyOne 5.58) 막힌 화면이 처음 10분은 15초마다 승인을 다시 본다(승인하면 바로 열리게 — 검수사 2026-12-16 15:54).
 // (앞 판) window.__CONEV='ConeOne 3.11-02';   // ★ 3.11-02 (TallyOne 5.57-03) 주인 기기 콘앱 401 — 주인 기기도 출입증 판정을 따르고(막힌 화면을 건너뛰지 않음), 출입증은 같은 폰 검수앱의 구글 로그인 열쇠를 이어 받는다. 검수사 2026-12-16 09:06 폰 화면.
@@ -2874,6 +2904,22 @@ function ctInfoFixQc(info, qc){
 }
 //  ★ 2.61 — 터미널 본선 현황 표(PCTC 본선작업현황 · 동방 본선 작업 현황). 숫자·모양은 검수앱 수석 보드와 같은 mir-core `termBoardHtml` 한 벌이다(검수사 2026-10-04 «검수사가 찍지 않으면 안보일 경우 … 보여줄수 있게»).
 //  자료가 없거나 미르 본체를 아직 못 받았으면 '' — 그때는 종전 화면 그대로다. 못 받은 경우만 본체를 기다렸다 한 번 다시 그린다(다시 그려도 없으면 더 부르지 않는다 — 옛 번들이 남아 무한 반복하지 않게).
+//  ★ 3.12-03 (TallyOne 5.69) — 본선 현황 표 머리의 선석. 항차에 적힌 선석(info.berth)이 지난 기항 신고의 것이면 안 적는다(판정 mir-core shownInfoLite 한 벌 — 검수앱과 같은 답).
+//  신고 자료는 선석이 적힌 동방 배일 때만 10분에 한 번 받는다. 받는 동안은 선석을 비우고, 못 받으면 적힌 그대로 둔다(콘솔에 남김).
+const _ctPm = { d:null, at:0, wait:false, err:false };
+function ctTbShown(M){
+  const tb = CT.tb;
+  if(!tb || !tb.berth || !tb.qcWork || !M.shownInfoLite) return tb;
+  if(!_ctPm.wait && (!_ctPm.at || Date.now()-_ctPm.at > 600000)){
+    _ctPm.wait = true;
+    fbFetch('port_mis_data.json').then(function(r){ if(!r || !r.ok) throw new Error('HTTP '+(r&&r.status)); return r.json(); })
+      .then(function(j){ _ctPm.d = (j && typeof j==='object') ? j : {}; _ctPm.err = false; })
+      .catch(function(e){ _ctPm.err = true; console.warn('[콘 3.12-03] PORT-MIS 신고를 못 받음 — 선석은 적힌 그대로 보입니다:', e); })
+      .then(function(){ _ctPm.at = Date.now(); _ctPm.wait = false; try{ if(TW.on && !TW.wait) twDraw(); ctRender(); }catch(e){ console.warn('[콘 3.12-03] 본선 현황 다시 그리기 실패 —', e); } });
+  }
+  if(_ctPm.d) return M.shownInfoLite(_ctPm.d, tb);
+  return _ctPm.err ? tb : Object.assign({}, tb, { berth:'' });
+}
 function ctTermBoardHtml(){
   try{
     if(!CT.tb) return '';
@@ -2887,7 +2933,7 @@ function ctTermBoardHtml(){
     }
     if(!M.termBoardHtml) return '';
     if(M.ensureTermBoardCss) M.ensureTermBoardCss();
-    return M.termBoardHtml(CT.tb, Date.now());
+    return M.termBoardHtml(ctTbShown(M), Date.now());
   }catch(e){ console.warn('[콘 2.61] 터미널 현황 그리기 실패 —', e); return ''; }
 }
 function twDraw(){

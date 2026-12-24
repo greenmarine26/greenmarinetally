@@ -108,7 +108,7 @@ export function idleBriefOf(key, v, voyages, flat = null, issues = null) {
 }
 
 //  대기 화면의 줄 — 출항·완료한 배는 빼고 일정 순(일정 모르는 배는 끝). working 에 든 키는 «작업 중» 으로 맨 위.
-export function buildIdleRows(voyages, { schedOf = null, workingKeys = [], now = Date.now() } = {}) {
+export function buildIdleRows(voyages, { schedOf = null, workingKeys = [], now = Date.now(), infoOf = null } = {}) {   // 5.69: infoOf — 선석을 보여도 되는지 거른 항차 정보(portMisMatch.shownInfo)
   const wk = new Set(workingKeys || []);
   const rows = [];
   for (const [key, v] of Object.entries(voyages || {})) {
@@ -125,7 +125,7 @@ export function buildIdleRows(voyages, { schedOf = null, workingKeys = [], now =
     let flat = null, issues = [];
     if (hasCn) { try { flat = flattenVoyages({ [key]: v }); issues = idleIssuesOf(key, v, flat); } catch (e) { console.warn('[대기 화면] 특이사항 읽기 실패', key, e); } }
     rows.push({ key, vsl: info.vsl || key.split('_')[0], name: info.vslFull || '', voyD: info.voy_d || info.voy || '', voyL: info.voy_l || '',
-      pier: info.pier || '', berth: info.berth || '', etaMs: sched.etaMs || null, etdMs: sched.etdMs || null,
+      pier: info.pier || '', berth: ((infoOf ? infoOf(info) : info) || {}).berth || '', etaMs: sched.etaMs || null, etdMs: sched.etdMs || null,
       modes, issues, special: issues.length > 0, heavy: issues.reduce((s, x) => s + x.n, 0), working, _flat: flat });
   }
   const t = (r) => (r.etaMs == null ? Infinity : r.etaMs);

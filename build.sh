@@ -445,6 +445,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_twinswap56701.cjs || { echo "✗ 5.67-01 트윈 앞뒤 맞교환 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 13·15-02-02 — 두 컨만 한 번에 · 카드 유지 · 확인 한 번
   node tools/smoke_reportequip56701.cjs || { echo "✗ 5.67-01 보고의 내 호기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 04:30 — 등록보다 늦게 고른 호기 · 새로고침·재로그인
   node tools/smoke_mirreport568.cjs || { echo "✗ 5.68 미르에게 알리는 보고 연막검사 실패 — 배포 금지"; exit 1; }   # 5.68 ATPR 2657W 04:21 — 누가·몇 시 몇 분·몇 호기·무엇을 · 철수 구간 · 동방 짐작 호기 · 두 미르 칸
+  node tools/smoke_portmisfit569.cjs || { echo "✗ 5.69 PORT-MIS 신고 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.69 지난·다음 기항 신고가 이번 항차에 안 붙는다 — 실자료 51항차 · 경계 앞뒤 1분 · 다섯 길 · 홈·항차·X-RAY 화면 · 미르(검수앱·콘앱)
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_conebright31203.cjs || { echo "✗ 콘앱 3.12-03 밝은 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.12-03 콘 타이밍 카드·위 띠·배 목록 — 4단계 대비 4.5 이상 · 1~3단계 색 그대로
   node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   node tools/smoke_lugbulk53501.mjs || { echo "✗ 수화물·벌크 마감텔리 기준 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-01
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02

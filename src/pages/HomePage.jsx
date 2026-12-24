@@ -5,7 +5,8 @@ import { fbGetMyArchivedToday, fbSubscribeLaneInfo, fbSubscribeFeedback, fbCreat
 import ShipPolicyModal from '../components/ShipPolicyModal.jsx';   // 1.83: 실 정책 수정 모드
 import { fbSubscribeShipPolicies, policyComboLabel, DEFAULT_SHIP_POLICIES, matchShipPolicy, shipPolicyListOf } from '../shipPolicies.js';   // 1.83: 선박 실 정책 판 · 4.25: 상세에 그 배 정책 한 줄(matchShipPolicy)
 import { db as _fbdb } from '../firebase.js';
-import { matchPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
+import { NO_PORTMIS, shownBerthOf } from '../portMisCore.js';   // 5.69: 항차에 적힌 선석을 보여도 되는가(판정 한 벌)
+import { lookPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)
 import { crewHeadOf, getTextSize } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
 import { mfnNote, mfnInPtkOf, berthAltOf, mfnSwapSuspectsOf, bayCardSwapOf, planBayIndexOf, mgnSwapText, swapPlacesText, mgnLeftNote, mgnCountsOf, swapWord } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
@@ -119,7 +120,7 @@ async function shrinkToBase64(file) {
 
 // V9.57: 죽은 prop onOpenGlobalSearch 제거 — 이 컴포넌트 안에서 쓰는 곳이 없었다(App쪽 전달부 정리는 판2).
 // TallyOne 1.0 (K5): 맛집(onOpenFood)·건강점검(onOpenHealth) 개별 진입 → 보조기능(onOpenAux, #/aux) 하나로 교체
-export default function HomePage({ voyages, inspectors, inspector, portMisData = {}, pilotForecast = {}, onOpenVoyage, onOpenChiefDashboard, heartbeat = null, onOpenAux, onRefreshData, refreshing = false, refreshedAt = 0 }) {   // 1.69-01: 홈 검색 진입 복원
+export default function HomePage({ voyages, inspectors, inspector, portMisData = NO_PORTMIS, pilotForecast = {}, onOpenVoyage, onOpenChiefDashboard, heartbeat = null, onOpenAux, onRefreshData, refreshing = false, refreshedAt = 0 }) {   // 1.69-01: 홈 검색 진입 복원
   const [showCreate, setShowCreate] = useState(null); // 'discharge' | 'loading'
   const [vsl, setVsl] = useState('');
   const [voy, setVoy] = useState('');
@@ -311,10 +312,11 @@ export default function HomePage({ voyages, inspectors, inspector, portMisData =
         //    ⛔ 여기가 **4자 선박코드(info.vsl)를 선명과 앞 5자로 비교**하던 자리다 —
         //      SWTD 는 SAWASDEETHAILAND 와 영영 안 맞고 엉뚱한 배와 걸릴 수도 있었다.
         //    ⇒ 손매칭 4단계를 걷어내고 베이매트릭스 신원으로 찾는 공용 매처 한 벌을 부른다.
-        const pm = matchPortMis(portMisData, info);
+        const _look = lookPortMis(portMisData, info);
+        const pm = _look.rec;
         // PORT-MIS 우선, 없으면 voyage.info 폴백
         // M6.18: 잘못된 berth 형식 (MBM 등) 필터링 — 표시 + 자동 정리
-        const rawBerth = (pm && pm.berth) || info.berth || '';
+        const rawBerth = (pm && pm.berth) || shownBerthOf(info, _look);   // 5.69: 지난 기항 신고에서 저장된 선석이면 비운다(부두만 보인다)
         const berth = isValidBerth(rawBerth) ? rawBerth : '';
         const pier = (pm && pm.pier) || info.pier || getPierFromBerth(berth) || '';
         // V9.06-01: 예정작업일자(planDate — 수집기 예정 등록 "ETA ~ ETD") 폴백 (사용자 요청 2026-07-23)
@@ -1672,6 +1674,8 @@ export function shipViewOf(voyage, pilotForecast = {}) {
 }
 
 const _hm2 = (ms) => { const x = new Date(ms); return `${_two(x.getHours())}:${_two(x.getMinutes())}`; };
+//  5.69: 신고도착 — 오늘이면 시각만, 오늘이 아니면 «MM-DD HH:MM»(시각만 적으면 며칠 앞 신고가 오늘 도착으로 읽힌다).
+const _mdHm = (ms) => { if (dayLabel(ms) === '오늘') return _hm2(ms); const x = new Date(ms); return `${_two(x.getMonth() + 1)}-${_two(x.getDate())} ${_hm2(ms)}`; };
 //  줄 오른쪽 일정 글 — 오늘·내일·어제는 그 말로, 그 밖은 «10/15 08:00»(설계 줄 모양).
 const _dayShort = (ms) => { const d = dayLabel(ms); if (d === '오늘' || d === '내일' || d === '어제') return d; const x = new Date(ms); return `${x.getMonth() + 1}/${x.getDate()}`; };
 const _agoTxt = (t) => {
@@ -2006,7 +2010,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
           return (
             <span title="PORT-MIS 세관 신고 기준 항 도착시각입니다. 도선 시작·작업시작과는 다릅니다."
               className={`${TAG} bg-ink-800/70 border-line-strong text-dim-200`}>
-              🚢신고도착 {_hm2(ms)}
+              🚢신고도착 {_mdHm(ms)}
             </span>
           );
         })()}

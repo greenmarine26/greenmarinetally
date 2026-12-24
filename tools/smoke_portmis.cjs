@@ -7,9 +7,10 @@ let bad = 0; const T = (ok, why) => { if (!ok) { bad++; console.error('  ✗ ' +
 const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/portmis_match.json'), 'utf8'));
 // ① 자매선·낡은 자료 — SAWASDEE THAILAND(D7EE)에 SHANGHAI(V7A5455·낡음)가 붙으면 안 된다
 T(PM.matchPortMis(fx, { callsign: 'D7EE', vslFull: 'SAWASDEE THAILAND', vsl: 'SWTD' }) === null, '⛔ 자매선 앞5자 오매칭 재발 — SWTD 에 SHANGHAI 가 붙는다');
-// ② 본인은 콜사인으로 잡힌다 (콜사인 1단계는 시간 가드 폴백 유지 — 지난 기항 표기용)
-const own = PM.matchPortMis(fx, { callsign: 'V7A5455', vslFull: 'SAWASDEE SHANGHAI' });
+// ② 본인은 콜사인으로 잡힌다 — 5.69 부터 그 신고가 이 항차 작업 예정과 맞을 때만(종전 «지난 기항이라도 돌려준다» 폴백은 없앴다. 경계·길마다는 smoke_portmisfit569)
+const own = PM.matchPortMis(fx, { callsign: 'V7A5455', vslFull: 'SAWASDEE SHANGHAI', planDate: '2026-06-11 16:00 ~ 2026-06-11 19:00' });
 T(!!own && own.vesselName === 'SAWASDEE SHANGHAI', '콜사인 본인 매칭이 죽었다');
+T(PM.matchPortMis(fx, { callsign: 'V7A5455', vslFull: 'SAWASDEE SHANGHAI', planDate: '2026-12-26 08:00 ~ 2026-12-26 20:00' }) === null, '⛔ 지난 기항 신고(06-11)가 12월 항차에 붙는다');
 // ③ ★ 2.78 — **부르는 곳이 한 벌인가.** 손매칭이 여덟 벌이라 화면마다 다르게 찾던 것을 모았다.
 //    (검수사 «포트미스 호출 자료를 베이메트릭스 자료로 호출 바랍니다. 자꾸 틀리게 호출하니
 //     포트미스에 등록이 안되었다고 합니다» · «약자로 조회하는 오류는 없었으면 합니다»)
@@ -17,7 +18,7 @@ const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 for (const f of ['src/pages/VoyagePage.jsx', 'src/pages/HomePage.jsx', 'src/pages/ChiefDashboard.jsx',
                  'src/components/XrayTab.jsx', 'src/components/ShipIntroCard.jsx']) {
   const t = src(f);
-  T(/matchPortMis\(/.test(t), `${f} 가 공용 매처를 안 쓴다 — 화면마다 다르게 찾으면 «등록 없음» 이 갈린다`);
+  T(/(?:match|look)PortMis\(/.test(t), `${f} 가 공용 매처를 안 쓴다 — 화면마다 다르게 찾으면 «등록 없음» 이 갈린다`);
   //  ⛔ 콜사인 변수로 레코드를 직접 꺼내는 손매칭만 금지한다.
   //     (찾은 레코드의 키를 되찾는 `portMisData[k] === pm` 같은 것은 정당하다)
   T(!/portMisData\[(cs|callsign|_cs|dictCallsign)\b/.test(t), `${f} 에 콜사인 손매칭이 남아 있다`);
@@ -38,10 +39,10 @@ T(/베이매트릭스/.test(pmm) && /shipIdentityOf/.test(pmm), '신원 해석 �
   T(id.imo === '9377705', '사전 IMO 를 못 가져온다'); }
 //  이름이 통째로 같으면 콜사인이 달라도 그 배다(실측 STMJ VRKS6↔VRKS5 · ATPR D5RR5↔9V7919)
 { const fx2 = { X1: { callsign: 'VRKS5', vesselName: 'SITC MOJI', port: '평택', eta: '2026-08-28 10:00', etd: '2026-08-29 10:00' } };
-  const m = PM.matchPortMis(fx2, { callsign: 'VRKS6', vslFull: 'SITC MOJI' });
+  const m = PM.matchPortMis(fx2, { callsign: 'VRKS6', vslFull: 'SITC MOJI', planDate: '2026-08-28 12:00 ~ 2026-08-29 08:00' });
   T(!!m, '이름이 통째로 같은데 콜사인 한 글자 달라 버린다 — STMJ 가 그렇게 «등록 없음» 이 됐다'); }
 //  ⚠ 부분 포함은 여전히 배제 — SUNNY KALMIA ⊅ SUNNY
 { const fx3 = { X2: { callsign: 'ZZZZ', vesselName: 'SUNNY', port: '평택', eta: '2026-08-28 10:00', etd: '2026-08-29 10:00' } };
-  T(!PM.matchPortMis(fx3, { callsign: '3E8980', vslFull: 'SUNNY KALMIA' }), '부분 포함인데 콜사인이 달라도 잡는다 — 남의 배가 걸린다'); }
+  T(!PM.matchPortMis(fx3, { callsign: '3E8980', vslFull: 'SUNNY KALMIA', planDate: '2026-08-28 12:00 ~ 2026-08-29 08:00' }), '부분 포함인데 콜사인이 달라도 잡는다 — 남의 배가 걸린다'); }
 if (bad > 0) { console.error(`✗ PORT-MIS 매칭 연막검사 실패 ${bad}건`); process.exit(1); }
-console.log('✓ PORT-MIS 매칭 연막검사 통과 — 자매선 배제 · 본인 유지 · 한 벌 10 · 신원 3 · 이름일치 2');
+console.log('✓ PORT-MIS 매칭 연막검사 통과 — 자매선 배제 · 본인 유지 · 지난 기항 안 붙음 · 한 벌 10 · 신원 3 · 이름일치 2');

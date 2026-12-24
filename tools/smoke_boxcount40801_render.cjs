@@ -76,6 +76,8 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     const props = (voyages, loaded) => ({ current: '', inspectors: {}, extraStaff: {}, deletedStaff: {}, onSelect() {}, voyages, voyagesLoaded: loaded, pilotForecast: {}, choiceFor: 'TEST일반', onCancelChoice() {} });
     const picker = () => [...document.querySelectorAll('button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /(DXQD|SWMM|AAAA|BBBB|CCCC|DDDD|EEEE|FFFF|GGGG|ABAR) \d/.test(t));
     const badge = (vsl) => { const t = picker().find((x) => x.startsWith(vsl + ' ')); const m = t && t.match(/ · (\d+)대/); return t ? (m ? Number(m[1]) : 0) : null; };   // 배 없음 null · 배지 없음 0
+    //  5.69: 120ms 만 기다리던 것을 «배지가 뜰 때까지(최대 10초)» 로 — 빌드 기계가 바쁘면 첫 그림이 120ms 를 넘겨 맞는 화면도 떨어졌다(앞 판 소스도 같은 부하에서 8/11). 뜬 뒤 80ms 더 보아 남는 받기를 잡는다.
+    const until = async (fn) => { const e = Date.now() + 10000; while (!fn() && Date.now() < e) await sleep(15); await sleep(80); };
     const mount = () => { document.getElementById('root').innerHTML = ''; calls = []; return createRoot(document.getElementById('root')); };
     const EDI = (k) => keyN(BODY[k].discharge && BODY[k].discharge.ediContainers) + keyN(BODY[k].loading && BODY[k].loading.ediContainers);
 
@@ -83,7 +85,7 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     {
       const root = mount();
       root.render(React.createElement(LoginPage, props(light(['DXQD_2638E', 'SWMM_2645E']), true)));
-      await sleep(120);
+      await until(() => badge('DXQD') && badge('SWMM'));
       ok('① 선택 화면에 DXQD 442대 · SWMM 414대가 다시 뜬다(실데이터)', badge('DXQD') === 442 && badge('SWMM') === 414, JSON.stringify(picker()));
       ok('① 종전 계산(양하+선적 EDI 키 수)과 같은 수', badge('DXQD') === EDI('DXQD_2638E') && badge('SWMM') === EDI('SWMM_2645E'));
       ok('① 받기는 항차 2척 × 양하·선적 = 4번 · 전부 shallow 주소', calls.length === 4 && calls.every((c) => /ediContainers\.json\?shallow=true$/.test(c)), String(calls.length));
@@ -96,12 +98,12 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
       for (let i = 1; i <= ks.length; i++) { root.render(React.createElement(LoginPage, props(light(ks.slice(0, i)), false))); await sleep(15); }
       ok('② 첫 한 벌이 다 오기 전(loaded=false)에는 한 번도 받지 않는다', calls.length === 0, String(calls.length));
       root.render(React.createElement(LoginPage, props(light(ks), true)));
-      await sleep(120);
+      await until(() => ks.every((k) => badge(k.slice(0, 4))));
       ok('② 다 온 뒤 항차 3척 × 2 = 6번만 받고 세 배지가 다 뜬다', calls.length === 6 && ks.every((k) => badge(k.slice(0, 4)) === 414), `${calls.length} · ${JSON.stringify(picker())}`);
       //  ③ 늦게 올라온 새 항차(loaded 유지) — 그 항차만 받는다
       calls.length = 0;
       root.render(React.createElement(LoginPage, props(light([...ks, 'DDDD_4E']), true)));
-      await sleep(120);
+      await until(() => badge('DDDD'));
       ok('③ 늦게 올라온 DDDD 만 받는다(2번) · 앞 세 척은 기억에서', calls.length === 2 && calls.every((c) => c.includes('/DDDD_4E/')) && badge('DDDD') === 414 && badge('AAAA') === 414, `${calls.length} · ${calls[0] || ''}`);
       root.unmount();
     }
@@ -109,7 +111,7 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     {
       const root = mount();
       root.render(React.createElement(LoginPage, props(full(['EEEE_5E']), true)));
-      await sleep(120);
+      await until(() => badge('EEEE'));
       ok('④ 본문이 있으면 받기 0번 · 배지는 board 가 센 값(414)', calls.length === 0 && badge('EEEE') === 414, `${calls.length} · ${JSON.stringify(picker())}`);
       root.unmount();
     }
@@ -117,7 +119,7 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     {
       const root = mount(); failKey = 'FFFF_6E'; warns.length = 0;
       root.render(React.createElement(LoginPage, props(light(['FFFF_6E', 'GGGG_7E']), true)));
-      await sleep(120);
+      await until(() => badge('GGGG') && warns.length);
       ok('⑤ 못 센 FFFF 는 배지가 비고(0대 아님) 같이 센 GGGG 는 414대', badge('FFFF') === 0 && badge('GGGG') === 414 && picker().some((x) => x.startsWith('FFFF ')), JSON.stringify(picker()));
       ok('⑤ 못 센 항차 경고가 남는다', warns.some((x) => /FFFF_6E/.test(x)), warns.join(' | '));
       failKey = null; root.unmount();
@@ -126,8 +128,18 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
     {
       const root = mount();
       root.render(React.createElement(LoginPage, props(light(['A|B_8E']), true)));
-      await sleep(120);
+      await until(() => badge('ABAR'));
       ok('⑥ 키에 «|» 가 있어도 센다(414대)', badge('ABAR') === 414 && calls.some((c) => c.includes('/voyages/A%7CB_8E/')), `${JSON.stringify(picker())} · ${calls[0] || ''}`);
+      root.unmount();
+    }
+    //  ⑦ 5.69 — 신고 자료(portMisData)가 새 객체로 여러 번 와도 컨 수를 다시 받지 않고 배지도 그대로
+    {
+      const root = mount(); const vs = light(['DXQD_2638E', 'SWMM_2645E']); const p = props(vs, true);
+      root.render(React.createElement(LoginPage, { ...p, portMisData: {} }));
+      await until(() => badge('DXQD') && badge('SWMM')); const c0 = calls.length;
+      for (let i = 0; i < 4; i++) { root.render(React.createElement(LoginPage, { ...p, portMisData: { X: { callsign: 'X', eta: '2026-01-01 00:00', updatedAt: i } } })); await sleep(20); }
+      await until(() => badge('DXQD') === 442);
+      ok('⑦ 신고 자료가 네 번 새로 와도 받기는 늘지 않고 442·414대 그대로', calls.length === c0 && badge('DXQD') === 442 && badge('SWMM') === 414, `${c0} → ${calls.length} · ${JSON.stringify(picker())}`);
       root.unmount();
     }
     ok('렌더 중 예상 밖 오류 로그 없음', errs.filter((x) => /Rendered (more|fewer) hooks|Cannot read|is not a function/.test(x)).length === 0, errs.slice(0, 2).join(' | '));

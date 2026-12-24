@@ -842,6 +842,7 @@ export default function App() {
         <UpdatePrompt inspector={inspector}/>
         <LoginPage
           pilotForecast={pilotForecast}   // 2.64: 로그인 타임라인 도선 마커
+          portMisData={portMisData}   // 5.69: 지난 기항 선석을 안 보이려고
           current={inspector}
           inspectors={inspectorsView}
           voyages={voyagesAll}   /* 4.08: 선택 화면 목록은 info 만 있는 항차도 본다 */

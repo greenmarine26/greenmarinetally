@@ -130,7 +130,7 @@ const SHIPS = ["ARTOTINA", "AS PIA", "ATLANTIC PIONEER", "BEROLINA C", "DONGJIN 
   ok(/저장되는 선박명은 등록된 이름을 씁니다/.test(ut) && (ut.match(/keepName: true/g) || []).length === 3, '알림 문구에 «저장되는 선박명은 등록된 이름» 이 있고 keepName 이 참인 갈래는 셋(콜사인 확인 · 앞 5글자 오타 · 이름 오타)');
   ok(!/name: r\.vsl,\s*callsign: r\.callsign/.test(vp), '선박 사전 자동 등록에 EDI 이름을 그대로 넘기는 자리가 남아 있지 않다');
   ok(!/_shipBad|_looksName|_ediNm\.slice\(0, 5\)/.test(vp), '문지기 안에 옛 판정 사본(_shipBad · _looksName · 앞 5글자)이 남아 있지 않다 — 판정은 utils.js 한 곳');
-  ok(/import \{ matchPortMis, shipIdentityOf \} from '\.\.\/portMisMatch\.js'/.test(vp) && /ediShipVerdict\} from '\.\.\/utils\.js'/.test(vp), '두 함수를 가져온다');
+  ok(/import \{ matchPortMis, (?:lookPortMis, )?shipIdentityOf \} from '\.\.\/portMisMatch\.js'/.test(vp) && /ediShipVerdict\} from '\.\.\/utils\.js'/.test(vp), '두 함수를 가져온다');
   ok(/_shipV\.basis === 'callsign' \? `같은 배 \(콜사인 \$\{r\.callsign\} — 선박 사전\)`/.test(vp), '항차 번호 흡수 창의 식별 근거 줄이 «콜사인 — 선박 사전» 을 말한다');
   ok((ut.match(/export function ediShipVerdict\(/g) || []).length === 1, '공용 함수는 utils.js 에 한 벌');
   ok((hd.match(/4\.55-02~/g) || []).length === 2, '매뉴얼 두 곳에 새 규칙(4.55-02~)이 적혀 있다');

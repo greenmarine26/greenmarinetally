@@ -81,7 +81,7 @@ import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테�
 import { PORT_CODE_KR } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
 import { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP } from './coneKnowledge.js';
 import { judgeMode, buildReadiness, describeReadiness, loadingCollecting } from './dataReadiness.js';   // 4.17 (§7.8-⑫): 리스트뿐·미선적 = «자료 수집중» 판정 한 벌
-import { matchPortMisById, shipIdentityLite } from './portMisCore.js';   // 3.60-18: PORT-MIS 매칭 본체(베이사전 없이) — 콘앱 미르용 기본 매처
+import { matchPortMisById, shipIdentityLite, lookPortMisById, infoWithShownBerth, portMisMissText } from './portMisCore.js';   // 3.60-18: PORT-MIS 매칭 본체(베이사전 없이) — 콘앱 미르용 기본 매처
 export { progressOf } from './utils.js';   // 3.60-18: 연막검사(smoke_voycounts)가 «미르 분모 = 홈 카드 분모» 를 같은 번들에서 대조한다
 import { diffEdiList, explainEdiGap } from './ediGap.js';
 import { aiCostUsd, AI_PRICE, aggregateAiCost, aiDayKey } from './aiCost.js';   // 4.37: AI 단가 한 벌 — 웹 검색 한도 계산과 소유자 «💳 AI 비용» 화면이 같은 표를 쓴다(aiCost 는 import 가 없다)
@@ -1170,6 +1170,12 @@ export function isGeneralKnowAsk(q) {
   return GENERAL_KNOW_RE.test(t) && !COUNT_ASK_RE.test(t) && !/\d{4}/.test(t);
 }
 //  5.23-04: 그 배의 도선 예보 줄(브리핑 출항 시각 한 벌용) — 홈·항차 화면과 같이 선박 코드(info.vsl) 대문자로 찾는다.
+//  5.69 — 이 항차 신고 찾기와 까닭(portMisCore 한 벌). 검수앱은 화면이 lookPortMis(베이사전 신원)를 싣고, 콘앱은 항차 정보의 신원으로 본다.
+const _lookOf = (c, info) => (c && typeof c.lookPortMis === 'function' ? c.lookPortMis((c && c.portMisData) || {}, info) : lookPortMisById((c && c.portMisData) || {}, info, shipIdentityLite(info)));
+//  선석(info.berth)을 말하는 답에 넘기는 항차 정보 — 지난 기항 신고에서 저장된 선석이면 비운다(portMisCore.shownBerthOf).
+const _shownInfo = (c, info) => { try { return infoWithShownBerth(info, (i) => _lookOf(c, i)); } catch (e) { console.warn('[미르] 선석 판정 실패 — 적힌 그대로 씁니다:', e); return info; } };
+const _pmMiss = (c, info) => { try { return portMisMissText(_lookOf(c, info), { short: true }); } catch (e) { console.warn('[미르] PORT-MIS 까닭 읽기 실패:', e); return portMisMissText(null, { short: true }); } };
+const _shownVoy = (c, v) => { if (!v || !v.info) return v; const i = _shownInfo(c, v.info); return i === v.info ? v : { ...v, info: i }; };
 const _pfOf = (c, info) => { try { const k = String((info && info.vsl) || '').toUpperCase(); return (k && c && c.pilotForecast && c.pilotForecast[k]) || null; } catch (e) { return null; } };
 //  배를 되묻는 답인가 — 엔진 열두 곳·떠 있는 미르 두 곳의 «어느 배 말씀인지»·«배 이름을 붙여»·«… 중 어느 배요?»
 const SHIP_ASK_RE = /어느 배 말씀|어느 배요\?|어느 배인지|어느 배의 플랜|배 이름을 붙여\s*(?:주세요|주시면|보세요)|배 이름을 붙이면 그 배(?:만| 브리)|배 이름을 붙여(?:서)?\s*물어/;   // 4.37-01: 모델 답 «배 이름을 붙여서 물어봐 주세요»(생활회화·자료 답 프롬프트 문구)에도 고르기 단추
@@ -3265,11 +3271,11 @@ function _answerOneRawCore(query, ctx) {
         if (pm.port && pm.port !== '평택') L.push(`⚠ ${pm.port} 항만 데이터입니다.`);
         return L.join('\n');
       }
-      if (S(info.planDate)) return `${ship} — 작업 계획 ${info.planDate} (PORT-MIS 신고는 아직).`;
+      if (S(info.planDate)) return `${ship} — 작업 계획 ${info.planDate} (${_pmMiss(c, info)}).`;
       return '입출항 정보가 아직 없습니다. PORT-MIS 데이터가 수집되면 자동으로 답합니다.';
     }
   }
-  if (p.pilotQuery && hasShip) return generatePilotAnswer(info || {}, (c.pilotForecast || {})[S(info.vsl).toUpperCase()] || null);
+  if (p.pilotQuery && hasShip) return generatePilotAnswer(_shownInfo(c, info) || {}, (c.pilotForecast || {})[S(info.vsl).toUpperCase()] || null);
   if (p.wakeQuery) return generateWakeAnswer(hasShip ? (info || {}) : {});
   if (p.timeQuery && !p.factQuery) { _via('time'); return generateTimeAnswer(undefined, Q); }
   if (p.weatherQuery) {
@@ -3305,7 +3311,7 @@ function _answerOneRawCore(query, ctx) {
       } catch (e) { console.warn('[미르] 브리핑 실패:', e); }
     }
     if (parts.length) return (c.mode ? '' : `${ship}\n`) + parts.join('\n\n');
-    try { const ov = answerShipOverview(v, ship, c.matchPortMis(c.portMisData || {}, info), c.ediPattern || null, _pfOf(c, info)); if (ov) return ov; } catch (e) { /* */ }
+    try { const ov = answerShipOverview(_shownVoy(c, v), ship, c.matchPortMis(c.portMisData || {}, info), c.ediPattern || null, _pfOf(c, info)); if (ov) return ov; } catch (e) { /* */ }
   }
   //  4.39-02: 리스트(records)를 같이 넘겨 예상 실오류를 주의 박스와 같은 표본으로 센다 · 실번호 점검은 자료 답(강) — «실오류 있지?»·«…왜 안알려줬어?» 가 모델로 가서 덮이지 않게
   //  4.87-02 (검수사 2026-11-11 04:36~04:37 «형식이 다른 17개를 보여 달라고 했을때도 같은 대답을 했습니다» · «문제를 찾아서 알려는 주는데 후속 질문에 답을 못한다는것입니다»):
@@ -3347,7 +3353,7 @@ function _answerOneRawCore(query, ctx) {
     if (v) {
       try {
         const pmv = c.matchPortMis(c.portMisData || {}, info);
-        const ov = answerShipOverview(v, ship, pmv, c.ediPattern || null, _pfOf(c, v && v.info));
+        const ov = answerShipOverview(_shownVoy(c, v), ship, pmv, c.ediPattern || null, _pfOf(c, v && v.info));
         const detail = /양하|선적|하역만|어느\s*쪽/.test(Q) ? '\n양하·선적 구분 같은 자세한 것은 수석검수사에게 확인해 주세요.' : '';
         if (info.lane) return `이번 항차는 ${info.lane}입니다. 저희 작업 대상 선박입니다.${detail}\n\n${ov || ''}`.trim();
         if (info.planDis != null || info.planLod != null) return `저희 작업 대상 선박입니다 — 선석배정목록에 잡혀 있습니다. (항로는 다음 배정 수집 때 표시됩니다)${detail}\n\n${ov || ''}`.trim();
@@ -3392,7 +3398,7 @@ function _answerOneRawCore(query, ctx) {
       for (const { k, v: vv } of today) {
         const sh = vv?.info?.vslFull || vv?.info?.vsl || k;
         let blk = null;
-        try { blk = answerShipOverview(vv, sh, c.matchPortMis(c.portMisData || {}, vv?.info || {}), c.ediPattern || null, _pfOf(c, vv && vv.info)); } catch (e) { /* 배 하나 실패해도 계속 */ }
+        try { blk = answerShipOverview(_shownVoy(c, vv), sh, c.matchPortMis(c.portMisData || {}, vv?.info || {}), c.ediPattern || null, _pfOf(c, vv && vv.info)); } catch (e) { /* 배 하나 실패해도 계속 */ }
         if (!blk) continue;
         const lines = blk.split('\n').filter((l) => !l.startsWith('(컨테이너 상세'));
         try {
@@ -3938,7 +3944,7 @@ export function buildDataPack(q, ctx) {
   const cnt = (arr, f) => { const m = {}; arr.forEach((c) => { const k = f(c) || '?'; m[k] = (m[k] || 0) + 1; }); return m; };
   const d = cs.filter((c) => (c._mode || c.mode) !== 'loading'), l = cs.filter((c) => (c._mode || c.mode) === 'loading');
   const sum = (arr) => ({ 총: arr.length, 규격: cnt(arr, _iso), 풀엠티: cnt(arr, (c) => c.fe), 리퍼엠티: arr.filter((c) => c.fe === 'E' && isEmptyReefer({ ...c, rf: _isRf(c) })).length, 리퍼: arr.filter(_isRfFull).length, 위험물: arr.filter(_isDg).length, 엑스레이: arr.filter(_isX).length, 규격초과: arr.filter((c) => c.oog).length, 완료: arr.filter(_isDone).length, 미완료: arr.filter((c) => !_isDone(c)).length, 실번호없음: arr.filter((c) => !inspectionSealOf(c)).length,   /* 4.26-02: 엠티실만 있는 엠티는 «실번호 없음» 이 아니다(검수리스트와 한 벌) */ POD별: cnt(arr, (c) => c.pod), POL별: cnt(arr, (c) => c.pol) });
-  const summary = { 배: `${info.vsl || ''} ${info.vslFull || ''}`.trim(), 항차: { 양하: info.voy_d || info.voy || '', 선적: info.voy_l || '' }, 부두: info.pier || '', 선석: info.berth || '', 접안: info.berthSidePick || info.berthSide || '', 작업시작: info.workStartAt || '', 작업끝: info.workEndAt || '', 양하완료시각: (typeof info.dischargeDoneAt === 'number' ? _tm(info.dischargeDoneAt) : (info.dischargeDoneAt || '')), 양하: sum(d), 선적: sum(l) };
+  const summary = { 배: `${info.vsl || ''} ${info.vslFull || ''}`.trim(), 항차: { 양하: info.voy_d || info.voy || '', 선적: info.voy_l || '' }, 부두: info.pier || '', 선석: (_shownInfo(ctx, info) || {}).berth || '', 접안: info.berthSidePick || info.berthSide || '', 작업시작: info.workStartAt || '', 작업끝: info.workEndAt || '', 양하완료시각: (typeof info.dischargeDoneAt === 'number' ? _tm(info.dischargeDoneAt) : (info.dischargeDoneAt || '')), 양하: sum(d), 선적: sum(l) };
   const byWt = cs.filter((c) => Number(c.wt) > 0).sort((a, b) => Number(b.wt) - Number(a.wt));
   const derived = {
     제일무거운5: byWt.slice(0, 5).map((c) => `${c.cn} ${c.wt}kg ${_modeKo(c)} ${_pos(c)}`),

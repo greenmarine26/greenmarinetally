@@ -411,7 +411,7 @@ module.exports = async function r35({ ROOT, TMP, ok, head, fx, stub, css = '', s
       st.rem = /남음 122/.test(tD) && /남음 216/.test(tD);
       st.dataTag = /수정본|자료 확정|갱신/.test(tD);
       st.auto = /🤖 자동\(확정\)/.test(await detOf('DXQD_2640E')) && /🤖 자동\(수집중\)/.test(await detOf('ATPR_2645E'));   // 원자료 autoStatus confirmed · collecting
-      st.pmEta = await (async () => { for (const k of DATA) { if (/🚢신고도착 \d\d:\d\d/.test(await detOf(k))) return true; } return false; })();
+      st.pmEta = await (async () => { for (const k of DATA) { if (/🚢신고도착 (?:\d\d-\d\d )?\d\d:\d\d/.test(await detOf(k))) return true; } return false; })();
       const tO = await detOf('OBWH_2763E');
       st.forecastBox = /▲ 긴급 13대/.test(tO) && /🧳 수화물 컨 1대/.test(tO);
       const tA = await detOf('ATPR_2645E');

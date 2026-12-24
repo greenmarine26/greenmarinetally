@@ -414,7 +414,7 @@ async function bundle(root, out) {
   const sdk = noCmt(rd('src/dbPassSdk.js')); ok(/startSharedLearn\(\);\s*return startDbPass\(opts\(\), isSharedPc\(\)\)/.test(sdk), '실제 앱도 출입증보다 먼저 공용 PC 손을 건다');
   const pgx = await br.newPage(); await pgx.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })); await pgx.goto(HOST); await pgx.evaluate(() => { window.__token = async () => ''; }); await pgx.addScriptTag({ content: JS });
   const v = await pgx.evaluate(() => ({ k: window.T.SK.activeInspector, w: window.T.WORK_CHOICE_KEY, ver: window.T.APP_VERSION, note: window.T.APP_NOTE, on: window.T.S.isSharedPc() }));
-  ok(v.k === LOGIN[0] && v.w === LOGIN[4] && !v.on, '칸 이름이 utils·workChoice 와 같다'); ok(/^TallyOne 5\.(58-0[2-9]|59|[6-9]\d)/.test(v.ver) && /^(?:\[관리\]|5\.68) /.test(v.note) && v.note.split(/[.](?:\s|$)/).filter(Boolean).length <= 2, '판 번호 · 안내 두 문장', v);
+  ok(v.k === LOGIN[0] && v.w === LOGIN[4] && !v.on, '칸 이름이 utils·workChoice 와 같다'); ok(/^TallyOne 5\.(58-0[2-9]|59|[6-9]\d)/.test(v.ver) && /^(?:\[관리\]|5\.68|5\.69) /.test(v.note) && v.note.split(/[.](?:\s|$)/).filter(Boolean).length <= 2, '판 번호 · 안내 두 문장', v);
   await br.close();
   console.log(`\n${bad ? '⛔' : '✅'} 5.58-02 회사 공용 PC 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);
