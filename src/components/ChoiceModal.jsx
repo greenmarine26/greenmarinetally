@@ -11,6 +11,7 @@ export default function ChoiceModal({
   options,        // [{ key, label, desc, recommended? }, ...]
   onSelect,       // (key) => void
   onCancel,
+  cancelLabel,    // 5.70-02: 아래 단추 글(안 주면 «취소»)
 }) {
   if (!open) return null;
 
@@ -69,7 +70,7 @@ export default function ChoiceModal({
             className="w-full py-3 bg-ink-750 hover:bg-ink-700 text-dim-100 font-bold rounded-btn text-base"
             style={{ minHeight: 60 }}
           >
-            취소
+            {cancelLabel || '취소'}
           </button>
         </div>
       </div>
@@ -88,6 +89,7 @@ export function useChoice() {
         title: opts.title,
         description: opts.description,
         options: opts.options,
+        cancelLabel: opts.cancelLabel,
         onSelect: (key) => {
           setState({ open: false });
           resolve(key);

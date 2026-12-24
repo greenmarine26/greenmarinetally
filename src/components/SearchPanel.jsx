@@ -207,6 +207,9 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
         Object.keys(r).forEach(k => {
           const v = r[k];
           if (v === '' || v === 0 || v === null || v === undefined || (Array.isArray(v) && v.length === 0)) return;
+          //  5.70-02: 양하 — 계획(EDI, 맞교환을 얹은 자리)이 있으면 records 의 bay·row·tier 는 덮지 못한다. 베이 그림·리스트·인쇄와 같은 규칙.
+          //    완료 취소가 records 에 적어 둔 옛 계획 자리가 맞교환 자리를 덮어 카드와 그림이 갈렸다. 사람이 고친 실자리(bay_actual 등)는 뒤에서 그대로 이긴다. 선적은 종전대로.
+          if (m === 'discharge' && hasEdi && (k === 'bay' || k === 'row' || k === 'tier') && merged[r.cn].bay) return;
           //  4.08-02: 무게는 톤 보정 + 컨 하나 40톤 초과(B/L 합계 — STSE 2677E 232톤)는 무게 없음 — VoyagePage·PrintHubModal 과 같은 한 벌(utils.plausibleListWtKg).
           if (k === 'wt') { const _w = plausibleListWtKg(v); if (_w > 0) safeR.wt = _w; return; }
           //  3.47: **검수사가 실물을 보고 고른 규격은 EDI 를 이긴다.** 서류보다 실물이 정본이다.

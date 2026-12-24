@@ -47,3 +47,13 @@ export async function askCraneBeforeComplete(voyageKey, mode, equip, cns, nowMs 
     return equip;
   }
 }
+
+//  5.70-02 — 장을 고를 때 [내 호기 그대로]라고 답한 것을 그 장의 베이마다 적는다. 첫 확인에서 같은 것을 다시 묻지 않는다.
+//    열쇠 꼴은 askCraneBeforeComplete 와 같다(항차·호기 번호·베이 번호). 호기를 바꾸거나 다른 장이면 종전대로 묻는다.
+export function keepCraneFor(voyageKey, equip, bays) {
+  const me = crewCraneNo(equip);
+  for (const b of bays || []) {
+    const bay = parseInt(b, 10);
+    if (Number.isFinite(bay)) _said.add(`${voyageKey}|${me}|${bay}`);
+  }
+}

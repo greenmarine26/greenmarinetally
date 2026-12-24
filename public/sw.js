@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.70-01';
-const NOTE = '5.70 보완 — 폰 알림이 끊기면 앱이 스스로 다시 잇습니다. 폰 알림 칸은 알림이 실제로 올 수 있을 때만 «켜짐»으로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.70-02';
+const NOTE = '5.70 보완 — 선적 해치커버를 닫으면 바로 데크로 가고, 확인을 두 번 눌러도 한 번만 됩니다. 재개 보고를 빠뜨리면 [재개 보고] 줄이 남습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

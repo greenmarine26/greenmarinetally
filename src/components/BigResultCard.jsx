@@ -4,7 +4,7 @@ import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react
 import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 호기 없음 안내 + «조회만은 보기만» 게이트
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { Check, RotateCcw, Snowflake, AlertTriangle, AlertOctagon, MapPin } from 'lucide-react';
-import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
+import { cancelFailNotice, doneCancelAskOf } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, fmtPos, isReeferContainer, reeferTempExempt, buildMovePath, describeMovePath, effectivePos, getEquipNumber, canCompleteContainer, loadingNoPosAsk, loadingSlotOf, degText } from '../utils.js';
 import { inspectionSealOf, formatWt, isoShown, sealCheckOf } from '../utils.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 한 줄   // 4.49: sealCheckOf — 실오류 판정 한 벌   // ★ 4.27 한 화면 카드(look='work') — 자동 가이드 카드와 같은 실번호 값·무게·규격 글자   // 3.2-01: 통과분 문지기   // 1.50: 지나온 자리 · 1.55: 지금 작업 중인 칸
@@ -142,14 +142,7 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
       //   그런데 여기서는 무조건 미완료로 되돌려, **배에 실려 있는 컨이 마감에서 안 실린 것으로 세어졌다.**
       //   그리고 반환값에서 ok:false 를 버려 **실패해도 검수사는 취소된 줄 알았다.**
       //   갈래·문구는 ContainerDetailModal·ContainerList 와 같은 벌을 쓴다(잣대를 하나로).
-      const pick = await askChoice({
-        title: `${verb} 취소`,
-        description: `${c.cn}\n왜 취소합니까? 실물이 배에 실렸는지에 따라 마감 숫자가 달라집니다.`,
-        options: [
-          { key: 'notLoaded', label: '잘못 눌렀다 (실물 안 실림)', desc: `${verb}을 지우고 계획 자리로 되돌립니다.`, recommended: true },
-          { key: 'wrongSlot', label: '실렸는데 자리가 틀렸다', desc: '실물은 배에 있습니다. 완료는 그대로 두고 자리만 비웁니다.' },
-        ],
-      });
+      const pick = await askChoice(doneCancelAskOf(c._mode, c.cn));   // 5.70-02: 물음 글 한 벌(utils) — 양하·선적 글이 다르다
       if (!pick) return;
       if (!canWorkNow()) { alert(workGateText('완료 취소')); return; }   // 3.51: 조회만은 보기만 — 조용히 사라지지 않게 먼저 말한다
       const r = await fbCancelComplete(voyageKey, c._mode, c.cn, { reason: pick });

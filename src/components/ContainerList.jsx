@@ -9,7 +9,7 @@ import { equipGateText, canWorkNow, workGateText, canRecordWorkNow, recordGateTe
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { Check, Edit3, Snowflake, AlertTriangle, AlertOctagon, X } from 'lucide-react';
 import { fbCompleteContainer, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbSetLuggConfirm, fbCancelLuggConfirm } from '../firebase.js';
-import { cancelFailNotice } from '../utils.js';   // 5.38-01 (02d)
+import { cancelFailNotice, doneCancelAskOf } from '../utils.js';   // 5.38-01 (02d)
 import { completedByLabel, isSealError, sealCheckOf, sealConflictOf, xraySealCheckOf, degText } from '../utils.js';   // 4.88: xraySealCheckOf — X-RAY 실 점검 한 벌 · 4.49: 실오류 판정 한 벌(칩·필터·카드 같은 답)
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 한 줄   // ★ 3.16: 완료자 표기 한 벌
 import { isoToLabel, formatWt, fmtPos, isReeferContainer, isFullReefer, isBookingSlot, getEquipNumber, dupSealPartners, xraySealerOf, loadingNoPosAsk, withAssignOf, loadingSlotOf } from '../utils.js';   // TallyOne 1.55: 갱(호기)은 완료 기록에 같이 남긴다   // 1.76-05: 실번호 중복 배지
@@ -443,14 +443,7 @@ function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyage
       //   그런데 여기서는 무조건 미완료로 되돌려, **배에 실려 있는 컨이 마감에서 안 실린 것으로 세어졌다.**
       //   그리고 반환값을 통째로 버려 원자리 점유(origOccupied)·실패(ok:false)를 아무도 몰랐다.
       const verb = mode === 'discharge' ? '양하확인' : '선적확인';
-      const pick = await askChoice({
-        title: `${verb} 취소`,
-        description: `${c.cn}\n왜 취소합니까? 실물이 배에 실렸는지에 따라 마감 숫자가 달라집니다.`,
-        options: [
-          { key: 'notLoaded', label: '잘못 눌렀다 (실물 안 실림)', desc: `${verb}을 지우고 계획 자리로 되돌립니다.`, recommended: true },
-          { key: 'wrongSlot', label: '실렸는데 자리가 틀렸다', desc: '실물은 배에 있습니다. 완료는 그대로 두고 자리만 비웁니다.' },
-        ],
-      });
+      const pick = await askChoice(doneCancelAskOf(mode, c.cn));   // 5.70-02: 물음 글 한 벌(utils) — 양하·선적 글이 다르다
       if (!pick) return;
       if (!canWorkNow()) { alert(workGateText('완료 취소')); return; }   // 3.51: 조회만은 보기만 — 조용히 사라지지 않게 먼저 말한다
       const r = await fbCancelComplete(voyageKey, mode, c.cn, { reason: pick });

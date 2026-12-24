@@ -188,6 +188,12 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   const [procState, setProcState] = useState('');  // V9.37(판6): ⚡ 지금 처리 상태 ''|run|ok|fail|timeout
   const [procMsg, setProcMsg] = useState('');
   const [showWorkReport, setShowWorkReport] = useState(false);  // M3.5.6: 작업 보고 모달
+  const [resumeReq, setResumeReq] = useState(null);   // 5.70-02: 자동 가이드 [재개 보고] 가 연 것 — 작업 보고 창을 재개 화면으로 연다
+  useEffect(() => {
+    const onResume = (e) => { const d = (e && e.detail) || {}; if (d.voyageKey !== voyageKey) return; setResumeReq({ mode: d.mode, equip: d.equip }); setShowWorkReport(true); };
+    window.addEventListener('gm-open-resume', onResume);
+    return () => window.removeEventListener('gm-open-resume', onResume);
+  }, [voyageKey]);
   const [shipLib, setShipLib] = useState(null); // M3.0: 선박 라이브러리 (AI 컨텍스트용)
   // M3.5.4: 자동 진단 state (메인 컴포넌트에 두어야 useMemo에서 접근 가능)
   // M5.20: 기본값 false — 자동 진단 음성이 사용자 완료 음성을 cancel하지 않게.
@@ -2452,7 +2458,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         lastEquip={getEquipNumber()}
         pageMode={mode}   // 4.45-01: 호기의 진행 중 작업이 하나가 아니면 보고 모드·항차를 지금 보고 있는 작업으로
         inspector={inspector || ''}   // 4.46: 보고에 보낸 사람 이름 · 내가 보낸 보고 고치기
-        onClose={() => setShowWorkReport(false)}
+        onClose={() => { setShowWorkReport(false); setResumeReq(null); }}
+        resumeReq={resumeReq}
         onStarted={(m) => {   // 5.62
           if (isLoloShip || _sideCanc || !canRecordWorkNow() || (m !== 'loading' && m !== 'discharge')) return;
           if (tab === 'search' && workStyle === 'bayview' && m === mode) return;   // 이미 그 모드 베이뷰 안이다 — 하던 화면 그대로

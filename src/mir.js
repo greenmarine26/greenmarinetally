@@ -49,7 +49,8 @@ import {
   guideTwinOf, swapWarnWordOf, hatchReportTs,   // 4.38: hatchReportTs — 해치 보고의 사건 시각 한 벌(자동 기록은 eventTs) · 4.23-01 3차: 자동 가이드와 같은 트윈 묶기(맞교환 자리는 짝 짐작 안 함) · 규격 다른 맞교환은 «자리 미정»(화면과 같은 말)
   degText,   // 5.13-01: 리퍼 온도 단위 한 벌,
   isFrPhotoMissing,   // 5.67: FR 사진 필요 판정 한 벌
-  crewNamesOf, otherShipAsk,   // 5.68: 그 배 조 등록에 있는 이름 · 말한 배가 열린 배인가
+  crewNamesOf, otherShipAsk,   // 5.68: 그 배 조 등록에 있는 이름 · 말한 배가 열린 배인가,
+  craneMoveEventsOf, crewCraneNo,
 } from './utils.js';
 import { foldBbCargo } from './bbCargo.js';   // 5.67: 지난 항차 견주기에도 BB 등록 FR 은 풀
 import {
@@ -4850,7 +4851,32 @@ export function workResumesOf(v, now = Date.now(), gapMs = 25 * MIN, o = {}) {  
   let pausedNow = false; try { pausedNow = !!lastAt && now - lastAt > gapMs && !!isWorkingNow(v, now); } catch (e) { console.warn('[미르] 작업 중 판정 실패:', e); }
   return { gaps, lastAt, pausedNow, fromReport };
 }
-export function workPauseOf(v, now = Date.now(), own = null, o = {}) {   // 5.29-04 재감사(3차): o.perEquip — 답 문구에서만 호기별(재개 안 한 호기의 중단)을 본다. 배 단위 판정(사담·화남·5180)은 종전 그대로
+//  5.70-02 — «재개 보고가 올 때까지» 남는 중단(자동 가이드 띠). 완료 기록으로는 풀지 않고, 뒤에 온 시작·재개·완료 «보고» 로만 푼다.
+//    own 이 있으면 내 호기·내가 보낸 중단과 호기 없는 중단만 본다. 배 전체 중단(external_pause)은 누구에게나 걸리고 아무 호기의 보고로 풀린다. 호기 중단은 같은 호기(또는 호기 없는) 보고로만 푼다.
+//    호기 중단은 그 호기가 뒤에 이동·철수해도 푼다(남의 호기 이동은 상관없다).
+function _pauseAwaitingResume(reps, now, own) {
+  const list = [];
+  for (const k of Object.keys(reps)) {
+    const r = reps[k]; if (!r || typeof r !== 'object') continue;
+    const isExt = r.type === 'external_pause';
+    if (!isExt && !(r.type === 'work_status' && _WORK_ACT_RE.test(String(r.action || '')))) continue;
+    const rt = Number(r.ts) || Number(k) || 0; const ts = Number(r.saidAt) || rt;
+    if (!ts || ts > now + 5 * MIN || now - ts > 12 * 3600000) continue;
+    list.push({ ts, repTs: Math.max(ts, rt), act: isExt ? 'external_pause' : String(r.action), mode: String(r.mode || ''), reason: String(r.reason || ''), equip: String(r.equip || ''), by: String(r.by || '') });
+  }
+  const left = craneMoveEventsOf({ reports: reps }).filter((e) => e.state === 'left' && e.at <= now + 5 * MIN);   // 호기 이동·철수 읽기 한 벌(철수 취소한 것은 빠진다)
+  let hit = null;
+  for (const p of list) {
+    if (!/pause$/.test(p.act)) continue;
+    const ext = p.act === 'external_pause';
+    if (own && !ext && p.equip && p.equip !== own.equip && !(own.inspector && p.by === own.inspector)) continue;
+    const ended = list.some((x) => !/pause$/.test(x.act) && (x.ts > p.ts || (x.ts === p.ts && x.repTs > p.repTs)) && (ext || !x.equip || !p.equip || x.equip === p.equip));
+    const gone = !ext && !!p.equip && left.some((e) => e.no === crewCraneNo(p.equip) && e.at >= p.ts);   // 중단한 호기가 그 뒤 떠났으면(이동·철수·장비교체) 그 호기 재개를 묻지 않는다
+    if (!ended && !gone && (!hit || p.ts > hit.ts)) hit = p;
+  }
+  return hit;
+}
+export function workPauseOf(v, now = Date.now(), own = null, o = {}) {   // 5.70-02: o.untilResume — 완료 기록으로 풀지 않고 재개 보고가 올 때까지 본다(안 주면 종전 그대로) · 5.29-04 재감사(3차): o.perEquip — 답 문구에서만 호기별(재개 안 한 호기의 중단)을 본다. 배 단위 판정(사담·화남·5180)은 종전 그대로
   const reps = v && v.reports;
   if (!reps || typeof reps !== 'object') return null;
   let last = null;
@@ -4867,7 +4893,10 @@ export function workPauseOf(v, now = Date.now(), own = null, o = {}) {   // 5.29
   }
   //  재개 보고 없이 일을 다시 시작하는 일이 흔하다 — 중단 뒤에 완료 기록이 찍혔으면 재개로 본다(재감사 2).
   const _doneAfter = (x, eqOnly) => { for (const m of ['discharge', 'loading']) { const comp = v[m] && v[m].completed; if (!comp || typeof comp !== 'object') continue; for (const c of Object.values(comp)) { const at = c && Number(c.at); if (!(at && at > (x.repTs || x.ts) && at <= now + 5 * MIN)) continue; if (eqOnly && c.equip !== eqOnly) continue; if (own && !((own.inspector && c.by === own.inspector) || (own.equip && c.equip === own.equip))) continue; return true; } } return false; };
-  if (!last || !/pause$/.test(last.act) || _doneAfter(last, '')) {
+  if (o && o.untilResume) {   // 5.70-02: 판정만 다르고 아래 돌려주는 꼴은 같다
+    last = _pauseAwaitingResume(reps, now, own);
+    if (!last) return null;
+  } else if (!last || !/pause$/.test(last.act) || _doneAfter(last, '')) {
     //  ★ 5.29-04 재감사(2차) 3 — «3·4호기 중단» 뒤 3호기만 재개하면 4호기는 아직 멈춤이다. 배 전체 마지막 보고가 재개라도 호기마다 마지막 상태가 중단이고
     //    그 호기 완료 기록(equip 이 그 호기)이 뒤에 없으면 그 호기 중단을 돌려준다(호기 없는 완료로는 어느 호기가 재개했는지 몰라 종전대로 배 전체 판정).
     let alt = null;

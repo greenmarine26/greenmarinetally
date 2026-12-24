@@ -31,7 +31,7 @@ import ReportEditRow from './ReportEditRow.jsx';   // 4.46: 내가 보낸 보고
 
 // 활성 작업 Firebase 경로: /activeWork/{voyageKey}/{equipNo} = { mode, startedAt, ... }
 
-export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '', onStarted = null }) {   // 5.62: onStarted(모드) — 시작 보고가 끝났음(베이뷰 저절로 열기)   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
+export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '', onStarted = null, resumeReq = null }) {   // 5.62: onStarted(모드) — 시작 보고가 끝났음(베이뷰 저절로 열기)   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
   // M5.79: view에 'manual' 추가 — 시작 안 눌러도 중단/재개/완료 직접 보고
   //  사유: (1) 전 작업을 이어받을 때 (다른 검수원이 시작한 작업) (2) 한 갱 먼저 작업 완료
   const [view, setView] = useState('main');  // main | start | pause | hatch | conbox | external | manual | daynight
@@ -229,6 +229,14 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     setSwitchCtx(null); setDoneNext(null);   // 5.60: 양하 완료 물음도 같이 비운다
     setView((v) => (v === 'switch' || v === 'doneNext' || v === 'cranemove' ? 'main' : v));
   }, [open]);
+  //  5.70-02: 자동 가이드 «재개 보고가 없습니다 [재개 보고]» 에서 연 때 — 수동 보고의 재개 화면을 호기·작업 종류까지 채워 바로 연다(보내는 것은 사람이 누른다). 위 열림 효과 뒤에 둔다.
+  useEffect(() => {
+    if (!open || !resumeReq) return;
+    setManualAction('resume'); setManualReason('');
+    if (resumeReq.mode === 'loading' || resumeReq.mode === 'discharge') setManualMode(resumeReq.mode);
+    if (equipNumbers.includes(resumeReq.equip)) setManualEquip(resumeReq.equip);
+    setView('manual');
+  }, [open, resumeReq]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  3.36(감사 딸림): 창이 열려 있는 동안 **헤더에서** 호기를 바꿔도 따라간다 —
   //    안 그러면 두 값이 다시 갈라져 이 판이 없앤 어긋남이 되살아난다(`Header`·`GuidedWorkPanel`·`SearchPanel` 과 같은 알림을 듣는다).
   //  4.45-01(감사 하2): 알림 처리는 첫 렌더에 한 번 붙으므로 부두 번호 목록은 ref 로 그때그때 읽는다 — 열림 때와 같이 이 부두 번호일 때만 수동 보고 호기를 맞춘다.
