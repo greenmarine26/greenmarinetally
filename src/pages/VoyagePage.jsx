@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { fbSaveTimedCrew, fbMergeCkBad, fbMarkMadeDone, fbMergeCancelSusp } from '../firebase.js';   // 5.39 fbMergeCkBad 검산 틀림 기록   // 5.22 시각이 붙은 교대
+import { timedCrewText } from '../crewTimed.js';   // 5.68: 교대 저장 결과를 되읽는 글(엔진 답과 한 벌)
 import CnText from '../components/CnText';   // 5.00-01: 컨 번호 한 벌 표기
 import { sizeLenKnown } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
@@ -2842,16 +2843,19 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
   }, [ask, voyageKey, inspector]);
   //  ★ 3.8: «주간 1호기 김판석 2호기 송제욱» — 호기–검수원을 이 항차의 그 조에 적는다(확인 글은 인라인 카드 본체가 낸다).
   const crewSetRef = useRef('');
+  const [swapSaid, setSwapSaid] = useState(null);   // 5.68: 교대 말 하나의 저장 결과 { at 접수 표, text }
   useEffect(() => {
     const q = String(ask?.q || '').trim();
     if (!q || !voyageKey) return;
     let cs = null;
-    try { cs = resolveCrewSides(parseNaturalQuery(q).crewSet, bowStern); } catch (e) { cs = null; }   // 3.21: «선수·선미» 유도 한 벌(상위가 구해 내린 값)
+    try { cs = resolveCrewSides(parseNaturalQuery(q).crewSet, bowStern, voyageKey); } catch (e) { cs = null; }   // 3.21: «선수·선미» 유도 한 벌(상위가 구해 내린 값)
     if (cs && cs.timed && voyageKey) {   // 5.22: «12:30 박진우 1호기 이형출과 교대» — 시각이 붙은 교대(crewTimed 판정 · crewPoolLog)
       const tk = `timed|${voyageKey}|${cs.timed.swaps.map((x) => `${x.hh}${x.mm}${x.no}${x.name}`).join(',')}`;
       if (crewSetRef.current === tk) return; crewSetRef.current = tk;
+      const _at = ask.at;   // 5.68: 답 글은 저장 결과로 — 나중에 실적이 들어와 답을 다시 그려도 적은 그대로다. 못 적었으면 화면에도 말한다
       fbSaveTimedCrew(voyageKey, cs.timed)
-        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
+        .then((pl) => { if (pl) setSwapSaid({ at: _at, text: timedCrewText(cs.timed, vsl, Date.now(), null, null, pl) }); })
+        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; setSwapSaid({ at: _at, text: '⚠ 교대 기록이 안 됐어요 — 다시 말해 주세요.' }); try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
       return;
     }
     if (cs && cs.pool) {   // 5.16: «OBWH 공동 이름 이름 이름» — 호기 공동 담당 등록·해제
@@ -3073,7 +3077,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
       </div>
 
       <KeyUnknownBox voyage={voyageForKey} q={isSentenceQuery(search) ? '' : search} mode={mode} say={autoRead} />{/* 5.64: 어느 자료에도 없는 번호 */}
-      {ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern }} />}   {/* 3.21: 선수·선미 유도 재료 */}
+      {ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern, swapSaid }} />}   {/* 3.21: 선수·선미 유도 재료 */}
 
       <div className="flex gap-2 flex-wrap">
         {[
@@ -3620,6 +3624,7 @@ function InlineAnswerCard({ ask, setAsk, containers: rawContainers, xrayMap = nu
            이 카드의 컨은 현재 탭(mode) 병합본이고 완료는 briefCtx.comp 로 따로 오므로(2.52-01) 여기서 `_comp` 를 입혀 넘긴다.
            답이 없으면 종전대로 null → «▶ 작업 시작 탭» 릴레이. */
       const _cs = (briefCtx && briefCtx.comp) ? containers.map((c) => (briefCtx.comp[c.cn] ? { ...c, _comp: briefCtx.comp[c.cn] } : c)) : containers;
+      if (briefCtx?.swapSaid && ask && briefCtx.swapSaid.at === ask.at && parsed?.crewSet?.timed) { rawRef.current = briefCtx.swapSaid.text; traceRef.current.via = 'crewSet'; return rawRef.current; }   // 5.68: 교대는 저장한 그대로 되읽는다
       const _raw = answerOneRaw(q, {
         app: 'tally', smallTalkLast: true, workOnly: true,   /* 4.89: 검색줄은 작업용 — 잡담·생활회화는 «미르야» 안내 한 줄 */ execDevice: false, modeChoice: 'both', _trace: traceRef.current,
         _utterAt: (ask && ask.at) || 0,   // 3.68 [mirThread]: 접수 표 — 같은 접수를 다시 그려도 «응» 이 같은 제안으로 풀린다
@@ -3828,16 +3833,19 @@ function LoloTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containe
   }, [ask, voyageKey, inspector]);
   //  ★ 3.8: «주간 1호기 김판석 2호기 송제욱» — 호기–검수원을 이 항차의 그 조에 적는다(확인 글은 인라인 카드 본체가 낸다).
   const crewSetRef = useRef('');
+  const [swapSaid, setSwapSaid] = useState(null);   // 5.68: 교대 말 하나의 저장 결과 { at 접수 표, text }
   useEffect(() => {
     const q = String(ask?.q || '').trim();
     if (!q || !voyageKey) return;
     let cs = null;
-    try { cs = resolveCrewSides(parseNaturalQuery(q).crewSet, bowStern); } catch (e) { cs = null; }   // 3.21: «선수·선미» 유도 한 벌(상위가 구해 내린 값)
+    try { cs = resolveCrewSides(parseNaturalQuery(q).crewSet, bowStern, voyageKey); } catch (e) { cs = null; }   // 3.21: «선수·선미» 유도 한 벌(상위가 구해 내린 값)
     if (cs && cs.timed && voyageKey) {   // 5.22: «12:30 박진우 1호기 이형출과 교대» — 시각이 붙은 교대(crewTimed 판정 · crewPoolLog)
       const tk = `timed|${voyageKey}|${cs.timed.swaps.map((x) => `${x.hh}${x.mm}${x.no}${x.name}`).join(',')}`;
       if (crewSetRef.current === tk) return; crewSetRef.current = tk;
+      const _at = ask.at;   // 5.68: 답 글은 저장 결과로 — 나중에 실적이 들어와 답을 다시 그려도 적은 그대로다. 못 적었으면 화면에도 말한다
       fbSaveTimedCrew(voyageKey, cs.timed)
-        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
+        .then((pl) => { if (pl) setSwapSaid({ at: _at, text: timedCrewText(cs.timed, vsl, Date.now(), null, null, pl) }); })
+        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; setSwapSaid({ at: _at, text: '⚠ 교대 기록이 안 됐어요 — 다시 말해 주세요.' }); try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
       return;
     }
     if (cs && cs.pool) {   // 5.16: «OBWH 공동 이름 이름 이름» — 호기 공동 담당 등록·해제
@@ -3998,7 +4006,7 @@ function LoloTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containe
         </button>
       </div>
 
-      {ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern }} />}   {/* 3.21: 선수·선미 유도 재료 */}
+      {ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern, swapSaid }} />}   {/* 3.21: 선수·선미 유도 재료 */}
 
       <div className="flex gap-1.5 flex-wrap text-xs2 sm:text-xxs">
         {[

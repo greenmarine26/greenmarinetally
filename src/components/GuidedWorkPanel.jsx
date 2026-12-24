@@ -574,7 +574,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
         if (r.mode && r.mode !== mode) continue;
         const bs = Array.isArray(r.bays) ? r.bays : [];
         if (!bs.some(b => groupCenterOf(b) === center)) continue;   // 베이를 모르는 보고는 근거가 아니다
-        take(r.equip, r.ts);
+        take(r.equip, hatchReportTs(r));   // 5.68: 늦게 알린 보고는 말한 시각(saidAt)으로
       }
     }
     for (const c of allContainers) {

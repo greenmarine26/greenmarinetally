@@ -101,12 +101,12 @@ console.log('선수·선미 → 호기 (3.21)');
   ok(/crewSetText\(resolveCrewSides\(parsed\.crewSet, ctx && \(ctx\.bowStern \|\| ctx\.voyage\)\)/.test(ns),
      '화면 글(nlSearch)이 ctx 의 bowStern 또는 voyage 로 같은 유도를 탄다');
   ok(/bowStern: briefCtx\?\.bowStern \|\| null/.test(vp), '항차 화면이 ctx 에 bowStern 을 실어 준다(항차를 통째로 못 싣는 자리)');
-  ok((vp.match(/briefCtx=\{\{ \.\.\.\(briefCtx \|\| \{\}\), bowStern \}\}/g) || []).length === 2,
+  ok((vp.match(/briefCtx=\{\{ \.\.\.\(briefCtx \|\| \{\}\), bowStern(?:, swapSaid)? \}\}/g) || []).length === 2,
      '두 탭(ListTab·LoloTab) 모두 그 재료를 내려보낸다');
   //  3.41: 전체 검색의 화면 글은 mirAnswer 한 벌이 낸다(어디서 물어도 같은 답) — 그 한 벌이 같은 유도를 탄다.
   ok(/crewSetText\(resolveCrewSides\(p\.crewSet, v\)/.test(rd('src/mir.js')), '전체 검색도 화면 글에 같은 유도를 태운다');
-  ok(/const cs = resolveCrewSides\(parsed\.crewSet, voyage\)/.test(sp), '검색 패널 저장부가 유도를 탄다');
-  ok((vp.match(/resolveCrewSides\(parseNaturalQuery\(q\)\.crewSet, bowStern\)/g) || []).length === 2,
+  ok(/const cs = resolveCrewSides\(parsed\.crewSet, voyage(?:, voyageKey)?\)/.test(sp), '검색 패널 저장부가 유도를 탄다');
+  ok((vp.match(/resolveCrewSides\(parseNaturalQuery\(q\)\.crewSet, bowStern(?:, voyageKey)?\)/g) || []).length === 2,
      '항차 화면 저장부 두 자리가 같은 재료(bowStern prop)를 쓴다');
   //  저장부가 «가린 것만» 저장하는가 — needPos 가 남은 것은 crew 에 없어야 한다
   const cs = { shift: '야간', dayOff: 0, crew: [], unknown: [], needPos: [{ side: '선미', name: '김판석' }] };

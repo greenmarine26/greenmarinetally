@@ -1,6 +1,7 @@
 // 작업 보고 카톡 공유 헬퍼 (M3.5.6-fix)
 // Web Share API + 사진 위에 자막 합성
 import { formatHatchBays, shiftSideShown, WORK_STATUS_KO } from './utils.js';   // 2.98-12: 해치 보고 베이 표기 «17 (18)19» 한 벌
+import { stampText } from './spokenClock.js';
 
 // 텍스트 메시지 공유
 export async function shareText(message, title = '검수 보고') {
@@ -403,14 +404,7 @@ export function buildDamageMessage({ vsl, voy, cn, types, parts, note, time, equ
   return lines.join('\n');
 }
 
-function formatTime(t) {
-  const d = t instanceof Date ? t : new Date(t || Date.now());
-  return d.toLocaleString('ko-KR', {
-    month: 'numeric', day: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-    hour12: false
-  });
-}
+const formatTime = stampText;   // 5.68: «시각:» 줄 꼴은 spokenClock 한 벌 — 호기 이동·배 전체 멈춤 글도 같은 꼴이다
 
 // 데미지 종류
 export const DAMAGE_TYPES = [

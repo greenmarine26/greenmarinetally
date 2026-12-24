@@ -7,7 +7,7 @@
 import React, { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { canEditReport, REPORT_EDIT_FIELDS, REPORT_PHOTO_TYPES, applyReportEdit, reportEditSummary, workStatusParts, isLastWorkStatusOfSlot, activeWorkStateFromReports,
-  hatchDoneAfterReports, cleanReportBays, hatchReportTs, getPierFromBerth, equipNumbersForPier } from '../utils.js';
+  hatchDoneAfterReports, cleanReportBays, hatchReportTs, reportWhenOf, getPierFromBerth, equipNumbersForPier } from '../utils.js';
 import { buildAutoHatchMessage } from '../hatchReport.js';   // 자동 해치 기록 글 한 벌(«총 장수 확인 필요» · «판정: …» 줄)
 import { fbEditWorkReport, fbDeleteMyWorkReport, fbSyncActiveWorkSlot, fbUpdateVoyageInfo } from '../firebase.js';
 import { buildWorkStatusMessage, buildHatchMessage, buildConBoxMessage } from '../kakaoShare.js';
@@ -34,12 +34,13 @@ export function reportMessageOf(next, info = {}) {
     const p = workStatusParts(next);
     if (!p) return next.message || '';
     const act = p.verb === 'resume' ? `${p.mode}_start` : `${p.mode}_${p.verb}`;
-    return buildWorkStatusMessage({ vsl, voy: voyOf(info, p.mode), action: act, time: next.ts, reason: p.verb === 'pause' ? next.reason : '', equip: next.equip }) + (p.verb === 'resume' ? '\n(재개)' : '');
+    return buildWorkStatusMessage({ vsl, voy: voyOf(info, p.mode), action: act, time: reportWhenOf(next), reason: p.verb === 'pause' ? next.reason : '', equip: next.equip }) + (p.verb === 'resume' ? '\n(재개)' : '');
   }
   if (next.type === 'conbox') {
     const voy = ((/📍\s*\S+\s+(\S+)/.exec(old) || [])[1]) || info.voy || '';
-    return buildConBoxMessage({ vsl, voy, type: next.conBoxType, count: next.conBoxCount, time: next.ts, equip: next.equip });
+    return buildConBoxMessage({ vsl, voy, type: next.conBoxType, count: next.conBoxCount, time: reportWhenOf(next), equip: next.equip });
   }
+  if (next.type === 'external_pause' && Number(next.saidAt) > 0 && /(^|\n)사유: .*/.test(String(next.message || ''))) return String(next.message).replace(/(^|\n)사유: .*/, `$1사유: ${next.reason}`);   // 5.68: 시각을 바로잡은 글(«시각:» 줄)에서 사유만
   if (next.type === 'external_pause') return /(^|\n)사유: .*/.test(old) ? old.replace(/(^|\n)사유: .*/, `$1사유: ${next.reason}`) : `${old}\n사유: ${next.reason}`;
   return next.message || old;
 }

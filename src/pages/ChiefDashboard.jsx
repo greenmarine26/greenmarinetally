@@ -18,6 +18,7 @@ import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(�
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 상황판 «검수원 N명» — 로그인 현황판과 같은 한 벌(검수사 2026-12-04 04:30 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»)
+import { clockText } from '../spokenClock.js';   // 5.68: 철수한 시각
 import { craneMoveStateOf, CRANE_MOVE_KO, reportFootText } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
 import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
@@ -2820,7 +2821,7 @@ export function LiveShipCard({ actor = '', canAct = false, nowMin = 0, zoom = 1,
       </div>
       {cranePanel}
       {rampCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-ramp="1">{rampCranes.map((c) => `램프(105) ${c.done}대${c.name ? ' · ' + c.name : ''}`).join(' / ')}</div>}
-      {stoppedCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-stopped={stoppedCranes.map((c) => c.no).join(',')}>{stoppedCranes.map((c) => c.withdrawn ? `${c.no}호기 ${c.done}대 · ${CRANE_MOVE_KO[c.moveKind] || '철수'}` : c.finished ? `${c.no}호기 ${c.done}대 · 작업 끝 철수` : `${c.no}호기 ${c.done}대 · 작업 없음 ${c.idleMin}분`).join(' / ')}</div>}
+      {stoppedCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-stopped={stoppedCranes.map((c) => c.no).join(',')}>{stoppedCranes.map((c) => c.withdrawn ? `${c.no}호기 ${c.done}대 · ${c.moveAt ? `${clockText(c.moveAt, Date.now())} ` : ''}${CRANE_MOVE_KO[c.moveKind] || '철수'}` : c.finished ? `${c.no}호기 ${c.done}대 · 작업 끝 철수` : `${c.no}호기 ${c.done}대 · 작업 없음 ${c.idleMin}분`).join(' / ')}</div>}
     </div>
   );
 }

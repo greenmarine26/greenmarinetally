@@ -932,7 +932,7 @@ export function buildShifting(voyage) {
  */
 export function buildTimeSheet(reports, opts = {}) {
   const rows = [];
-  const _sts = (r) => (r && r.type === 'work_status' && Number(r.saidAt) > 0) ? Number(r.saidAt) : Number(r && r.ts) || 0;   // 5.29-04: 미르에게 «HH:MM 중단» 이라 말한 보고는 그 시각(saidAt)
+  const _sts = (r) => (r && Number(r.saidAt) > 0) ? Number(r.saidAt) : Number(r && r.ts) || 0;   // 5.29-04: 미르에게 «HH:MM 중단» 이라 말한 보고는 그 시각(saidAt) · 5.68: 해치도(열림·닫힘 차례가 있었던 때로 선다)
   const list = vals(reports || {}).filter((r) => r && r.ts && r.type !== 'hold_event').sort((a, b) => _sts(a) - _sts(b));
   const t = (ms) => new Date(ms).toTimeString().slice(0, 5);
   const groupOf = typeof opts.groupOf === 'function' ? opts.groupOf : null;

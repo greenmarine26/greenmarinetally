@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.67-01'   // 5.67-01 ① 트윈 «⇅ 앞뒤 맞교환» 한 벌(firebase.fbSwapTwinPositions — 자동 가이드·트윈 탭 · 두 컨만 한 번에) ② 보고의 내 호기 — 조 등록보다 늦게 고른 호기가 이긴다(setEquipNumber who · equipPickOf · 판정 한 벌 myCraneOf) · 첫 화면 [N호기 선적 중단]. 사건 ATPR 2657W 2026-12-24. 연막 twinswap56701 · reportequip56701.
+export const APP_VERSION = 'TallyOne 5.68'   // 5.68 미르에게 «누가 · 몇 시 몇 분 · 몇 호기 · 무엇을(사유)» — 시각(spokenClock)·이름(reportWords)·호기 이동 말(craneMoveParse) 한 벌을 모든 보고가 쓴다 · 있었던 때 saidAt · 철수 구간 한 벌(craneLeftSpansOf)과 동방 짐작 호기(pnctCraneEyeOf)로 상황판·검수원 수·홈·속도가 같은 답 · 시각 바로잡기(fix·fixOf). 사건 ATPR 2657W 2026-12-24 04:21. 연막 mirreport568.
+// (앞 판) APP_VERSION = 'TallyOne 5.67-01'   // 5.67-01 ① 트윈 «⇅ 앞뒤 맞교환» 한 벌(firebase.fbSwapTwinPositions — 자동 가이드·트윈 탭 · 두 컨만 한 번에) ② 보고의 내 호기 — 조 등록보다 늦게 고른 호기가 이긴다(setEquipNumber who · equipPickOf · 판정 한 벌 myCraneOf) · 첫 화면 [N호기 선적 중단]. 사건 ATPR 2657W 2026-12-24. 연막 twinswap56701 · reportequip56701.
 // (앞 판) APP_VERSION = 'TallyOne 5.67'   // 5.67 BB 화물 — 선적 엠티 FR 상세의 «BB 화물 — 벌크 실림»으로 등록하면 그 FR 을 앱 전체에서 풀로 세고 되돌리면 엠티(판정 한 벌 src/bbCargo.js · 저장은 loading/bbFull — 리스트·EDI 의 E 값은 그대로) · 사진 없는 풀 FR 에 «사진이 필요합니다» 알림(utils.needsFrPhoto 한 벌 · 막지 않음). 검수사 2026-12-23 «선적후 벌크화물이 실리면 풀로 잡는게 맞습니다» · «막으면 안됩니다 … 사진이 필요하다는것만 알려주면됩니다».
 // (앞 판) APP_VERSION = 'TallyOne 5.66'   // 5.66 ① 수석 상황판 — 미르·검색창으로 등록한 호기 검수원 이름이 로그인과 상관없이 바로 나온다(craneCrew 에 src·by) · 카드 맨 밑 줄에 보고 이름과 시각(«3호기 양하 시작 11:49» — reportTitleOf 한 벌) ② 관리앱 «활동» 맨 위 «한 일» — 출력·입력까지 사람이 한 일 전체(activity_log 의 work 줄 · 10분 안은 한 줄 · activityLog.logWork). 검수사 2026-12-23 «출력 작업은 표기가 안되나요?» · «3호기 2시간전은 뭘 의미 하는거죠».
 // (앞 판) APP_VERSION = 'TallyOne 5.65'   // 5.65 관리앱 «활동» 검수앱 쪽 맨 위 «입력한 일» — 지금 항차에 이미 있는 이력(XRAY·실번호·엠티실)을 «이름 시각 배 무엇 입력 N대» 한 줄로(ownerBoard.inputBoard 한 벌 · 새로 쓰는 기록 없음) · 이름 누른 기록 판에도 섞임. 자료 탭 «한꺼번에 놓으세요» 칸은 이름으로 못 가린 TXT 를 내용 첫머리로 가른다(dropRoute → autoRegApi.classifyTallyFile 한 벌). 검수사 2026-12-23 «송제욱 23:53 DXQD XRAY 입력 정도만 알아도 돼요» · «여기로 읽으면 못읽고 EDI로 읽으니 읽혔습니다». 연막 tools/smoke_ownact565.cjs.
@@ -150,7 +151,9 @@ export const APP_VERSION = 'TallyOne 5.67-01'   // 5.67-01 ① 트윈 «⇅ 앞�
 //  5.65 — 글은 자료 탭 고침만 적는다(관리앱 «입력한 일»은 소유자 전용이라 안 적음). 표지는 5.60~5.64 와 같은 «[관리]» — 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)이 이 표지를 요구한다.
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
-export const APP_NOTE = '[관리] 5.67-01 앞뒤 맞교환을 누르면 트윈 카드 그대로 두 컨 자리만 바뀝니다. 작업 중에 호기를 바꾸면 그 뒤 보고가 바꾼 호기로 나갑니다.';
+//  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
+export const APP_NOTE = '5.68 미르에게 누가 몇 시 몇 분에 무엇을 했는지 말하면 그 이름과 시각으로 적습니다. 호기 철수와 장비교체, 중단 사유, 검수원 교대가 모두 됩니다.';
+// (앞 판) APP_NOTE = '[관리] 5.67-01 앞뒤 맞교환을 누르면 트윈 카드 그대로 두 컨 자리만 바뀝니다. 작업 중에 호기를 바꾸면 그 뒤 보고가 바꾼 호기로 나갑니다.';
 // (앞 판) APP_NOTE = '[관리] 5.67 빈 FR 에 벌크를 올리면 컨 상세에서 풀로 등록합니다. 사진이 없는 풀 FR 은 사진이 필요하다고 알려 줍니다.';
 //  5.66 — 수석 상황판 고침만 적는다(관리앱 «한 일»은 소유자 전용이라 안 적음). 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로.
 // (앞 판) APP_NOTE = '[관리] 5.66 상황판에 미르로 등록한 검수원 이름이 바로 나옵니다. 카드 맨 아래 줄에는 무슨 보고였는지와 시각이 나옵니다.';
@@ -5286,8 +5289,10 @@ export const EQUIP_UNKNOWN_PIER = '부두 미상';
 export function equipReportBoard(reports, voyages, sinceMs = 0) {
   const byPier = {};
   let total = 0;
+  const _old = supersededMovesOf(reports);   // 5.68: 시각을 다시 알린 보고가 대신하는 옛 철수는 두 건으로 세지 않는다
   (reports || []).forEach((r) => {
     if (!r || !r.ts || r.ts < sinceMs || r.type === 'hold_event') return;   // 4.78: 보류 기록은 호기 보고 판의 셈이 아니다
+    if (r.type === 'crane_move' && (_old.has(String(r.ts)) || r.cancelOf)) return;
     const v = (voyages && r.voyageKey && voyages[r.voyageKey]) || null;
     const pier = voyagePierOf(v && v.info) || EQUIP_UNKNOWN_PIER;
     const P = byPier[pier] || (byPier[pier] = {});
@@ -8495,7 +8500,7 @@ export const NOT_SHIP_CODE = new Set([
   'XRAY', 'IMDG', 'TANK', 'FLAT', 'RACK', 'OPEN', 'HIGH', 'CUBE', 'REEF', 'FULL', 'DECK', 'HOLD', 'TEMP', 'SEAL', 'LIST', 'PLAN', 'DATA', 'MAIL', 'TEST', 'BOOK', 'SLOT', 'CODE', 'NAME', 'TIER', 'BAYS',
   'LOAD', 'CREW', 'GANG', 'TIME', 'DONE', 'LEFT', 'WORK', 'SHIP', 'PORT', 'BULK', 'SIZE', 'TYPE', 'ROWS', 'EDIS', 'FILE', 'SHOW', 'HELP', 'STOP', 'NEXT', 'BACK', 'OKAY', 'YARD', 'GATE', 'CALL',
   'TWIN', 'SWAP', 'CNTR', 'LASH', 'INFO', 'VOID', 'CONS', 'CONE', 'DISC', 'SAFE', 'SAVE', 'SEND', 'PASS', 'CATO', 'LOLO', 'RORO', 'MOVE', 'PAIR', 'AREA', 'ZONE', 'MENU', 'USER',
-  'STAR', 'DCHC', 'RFHC', 'OTHC', 'FRHC', 'TKHC', 'USDA', 'BARE', 'REST', 'POST', 'POSN', 'NSEW', 'KEYS', 'PAST', 'DENT', 'RTGC', 'SIDE', 'TASK', 'CATS', 'HTTP',   // 앱 글(지식·매뉴얼·검색)에 나오는 네 글자 낱말 중 배 코드와 거리 2 안인 것(4.17 실측)
+  'STAR', 'DCHC', 'RFHC', 'OTHC', 'FRHC', 'TKHC', 'USDA', 'BARE', 'REST', 'POST', 'POSN', 'NSEW', 'KEYS', 'PAST', 'DENT', 'RTGC', 'SIDE', 'TASK', 'CATS', 'HTTP', 'WIND', 'RAIN', 'WAIT', 'TIDE', 'BERT',   // 앱 글(지식·매뉴얼·검색)에 나오는 네 글자 낱말 중 배 코드와 거리 2 안인 것(4.17 실측)
 ]);
 //  거리는 컨번호 오타 짝(listTypoTwins)이 쓰는 _osaDist 한 벌(바꿈·넣음·뺌 1, 이웃 자리 바뀜 1).
 const _SHIP4 = /^[A-Z]{4}$/;
@@ -8558,6 +8563,17 @@ export function shipCodeAliasMap(dict = null) {
     }
   } catch (e) { /* 사전이 없으면 별칭 없음 */ }
   return out;
+}
+/** ★ 5.68 — 말한 배(ship · 항차 번호 voy)가 열린 배인가 — 적는 자리(두 미르 칸·엔진·교대 저장)가 모두 이것을 본다. 같은 배면 '', 다른 배면 왜 안 적는지 한 줄(«미르야 KSKM 1호기 철수» 가 열려 있던 ATPR 에 적히던 것).
+ *  오타(«OWBH»)·옛 코드는 위의 배 코드 판정 한 벌로 고쳐서 견준다. 항차 번호는 입항·출항이 하나 차이라 1 까지는 같은 항차로 본다. */
+export function otherShipAsk(p, voyageKey, voyage) {
+  if (!p || !p.ship) return '';
+  const info = (voyage && voyage.info) || {}, [k0, k1] = String(voyageKey || '').split('_'), mine = [info.vsl, k0].filter(Boolean).map((x) => String(x).toUpperCase());
+  if (!mine.length) return '';
+  const num = (x) => Number(String(x || '').replace(/\D/g, '')) || 0, nums = [info.voy, info.voy_d, info.voy_l, k1].map(num).filter(Boolean), no = num(p.voy);
+  const hit = mine.includes(p.ship) ? null : shipCodeInQuery(p.ship, [...knownShipCodes(voyage ? { x: voyage } : null), ...mine]);
+  if ((!hit ? mine.includes(p.ship) : mine.includes(hit.code)) && (!no || !nums.length || nums.some((x) => Math.abs(x - no) <= 1))) return '';
+  return `${p.ship}${p.voy ? ` ${p.voy}` : ''} 보고라 ${mine[0]}${p.voy && k1 ? ` ${k1}` : ''}에는 안 적었어요 🐱 그 배를 열고 다시 말해 주세요.`;
 }
 //  아는 배 코드 — 활성 항차(info.vsl)·베이사전(키·code)·선박 라이브러리(ships 키·그 아래 항차 키 앞머리). 영문 네 글자만.
 export function knownShipCodes(voyages = null, shipLib = null) {
@@ -8682,6 +8698,13 @@ function crewSegmentsOfBase(info, base) {
   return base.map((s, i) => ({ ...s, endMs: Math.min(base[i + 1] ? base[i + 1].startMs : Infinity, noShift ? Infinity : natEnd(s)) }));
 }
 //  호기 번호 — 앱 «4호기»·카토스 «GC104»·동방 «QC103» 전부 **끝자리 한 숫자**다(computeTermApply 의 GC10x→x호기 와 같은 뜻).
+//  4.76 갱으로 세는 호기 이름(«1호기»~«4호기») — RORO(105호기)·모르는 호기는 null. 5.68 에 nlSearch 에서 옮겨 왔다(값은 그대로).
+export function gangEquipNo(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || /RORO|램프|^105\s*호기$|^QC\s*105$/i.test(s)) return null;
+  const m = s.match(/(\d)\s*호기/) || s.match(/^QC\s*10?(\d)$/i);
+  return m && +m[1] >= 1 && +m[1] <= 4 ? `${m[1]}호기` : null;   // 4.77: 평택 크레인은 1~4호기 — 5호기(램프 자리)·0·6~9 는 갱이 아니다(대시보드와 한 벌)
+}
 export function crewCraneNo(e) { const m = /(\d)\s*(?:호기)?$/.exec(String(e || '').trim()); return m ? +m[1] : 0; }
 //  4.77: 크레인 호기(1~4)만 갱이다. 5호기 자리(QC105 = 105호기, RORO 램프)는 RAMP_NO — 상황판은 «램프(105)» 별도 줄로 그리고 갱 수·멈춘 호기·베이 짝짓기에는 넣지 않는다.
 //    (검수원이 램프에서 «5호기» 로 보고하는 17시·주야간 보고는 종전 그대로 5호기 갱으로 읽는다 — crewCraneNo 는 안 바꿨다.)
@@ -8771,6 +8794,58 @@ function _craneRegs(info) {
   }
   return out;
 }
+/** ★ 5.68 — 그 배 조 등록·교대·공동 담당에 적힌 이름 전부. 직원 명단에 없어도 미르가 검수원으로 알아본다. */
+export function crewNamesOf(info) {
+  const I = info || {}, out = new Set();
+  const add = (v) => { const n = String((v && typeof v === 'object' ? v.name : v) || '').trim(); if (/^[가-힣]{2,5}$/.test(n)) out.add(n); };
+  for (const e of Object.values(I.craneCrew || {})) for (const v of Object.values(e && typeof e === 'object' ? e : {})) add(v);
+  for (const e of Object.values(I.crewPoolLog || {})) { add(e); add(e && e.from); }
+  for (const n of (I.crewPool && I.crewPool.names) || []) add(n);
+  return [...out];
+}
+//  ★ 5.68 — **그 시각 누가 몇 호기에 있었나 한 벌**(미르 보고의 이름 → 호기 · 호기 → 이름이 모두 이것을 본다). 조 등록·교대(crewSegments)에 호기 이동 보고(crane_move)를 시각 순으로 얹는다 —
+//    그 시각에서 가장 늦은 것이 이긴다. «04:21 1호기 철수 2호기로» 뒤에는 1호기 사람이 2호기 사람이다(검수사 2026-12-24 카톡 «1호기 철수 2호기로 10번베이 1단 마무리» → 04:30 «2호기 선적중단 야간종료» 는 같은 사람).
+//    조 등록 자체는 바꾸지 않는다. 그 조에 이동 보고가 없으면 조 등록·교대 그대로다. 반환 { cranes:{번호:이름}, moved:호기 이동 보고가 반영됐나, away:{이름:떠난 호기}, last:{번호:마지막에 있던 사람} }.
+export function crewPlacesOf(voyage, at) {
+  const info = (voyage && voyage.info) || {}, segs = crewSegments(info), now = crewSegmentAt(segs, at);
+  const t0 = now ? Number(now.shiftStart) || now.startMs : crewShiftKey(undefined, at, 0).startMs, early = now ? CREW_EARLY_GRACE_MS : 0;
+  const moves = new Map();   // 보고 하나씩(떠남·도착이 한 보고에서 둘로 펴진다)
+  for (const e of craneMoveEventsOf(voyage)) if (e.at <= at && e.at >= t0 - early) { const m = moves.get(e.key) || { at: e.at, rec: e.rec, key: e.key }; if (e.kind === 'arrive' || e.kind === 'return') m.to = e.no; else m.from = e.no; moves.set(e.key, m); }
+  const base = now ? { ...now.cranes } : {};
+  if (!moves.size) return { cranes: base, moved: false, away: {}, last: {} };
+  const st = {}, away = {}, last = {}, known = new Set(crewNamesOf(info)), chain = segs.filter((x) => (Number(x.shiftStart) || x.startMs) === t0 && x.startMs <= at).sort((x, y) => x.startMs - y.startMs), ev = [];
+  const bump = {};   // 호기 이동으로 온 사람에게 자리를 내준 원래 사람 — 온 사람이 돌아가면 그 호기는 다시 이 사람이다
+  const sit = (no, nm) => { for (const k of Object.keys(st)) if (st[k] === nm) delete st[k]; st[no] = nm; last[no] = nm; delete away[nm]; };
+  //  조 등록 — 처음 것은 그 조 시작부터, 나중에 고쳐 적은 칸은 적은 때부터. 교대(crewPoolLog)는 바뀐 시각부터.
+  for (const e of crewPoolLogOf(info)) if (e.at >= t0 - early && e.at <= at) ev.push({ at: e.at, seq: 0.5, no: e.no, nm: e.name });
+  chain.filter((x) => !x.pool).forEach((x, i, chain) => { for (const [no, nm] of Object.entries(x.cranes)) { if (i && chain[i - 1].cranes[no] === nm) continue; const e = ((info.craneCrew || {})[x.key] || {})[`${no}호기`], reg = i ? 0 : Number(e && e.at) || 0; ev.push({ at: reg > x.startMs && reg <= at ? reg : x.startMs, seq: 0, no, nm }); if (reg > x.startMs && reg <= at) ev.push({ at: x.startMs, seq: 0, no, nm }); } });
+  for (const m of moves.values()) ev.push({ at: m.at, seq: 1 + m.rec / 1e14, m });
+  for (const x of craneLeftSpansOf(voyage)) if (x.from >= t0 - early && x.until <= at) ev.push({ at: x.until, seq: 3, back: x.no });   // 그 호기로 다시 일하기 시작한 때
+  for (const e of ev.sort((x, y) => x.at - y.at || x.seq - y.seq)) {
+    if (e.back) { const nm = last[e.back]; if (!st[e.back] && nm && !Object.values(st).includes(nm)) sit(e.back, nm); continue; }   // 떠난 사람이 돌아온 것 — 다른 호기에 있으면 누군지 모른다
+    if (!e.m) { sit(e.no, e.nm); continue; }
+    //  누가 옮겼나 — 미르에게 전한 보고에 적힌 검수원 → 그때 그 호기 사람 → (복귀) 그 호기에서 떠난 사람 · (도착만 말함) 방금 떠나 자리가 없는 사람
+    const r = (voyage.reports || {})[e.m.key] || {}, by = String(r.by || '').trim(), told = r.via === 'mir' && by && (known.has(by) || (r.relayBy && r.relayBy !== by && !/^검수원\d?$/.test(by))) ? by : '';
+    const free = Object.keys(away), left = e.m.from ? st[e.m.from] : '', who = (told && (!left || told === left || r.relayBy) ? told : '') || left || (e.m.from ? (known.has(by) ? by : '') : free.find((n) => away[n] === e.m.to) || (r.kind === 'return' ? last[e.m.to] : free[free.length - 1]) || '');
+    if (e.m.from && st[e.m.from] && (!who || st[e.m.from] === who)) delete st[e.m.from];
+    if (!who) continue;
+    if (e.m.to) {
+      const from = Object.keys(st).find((k) => st[k] === who) || (e.m.from ? String(e.m.from) : ''), had = st[e.m.to]; if (had && had !== who) bump[e.m.to] = had;
+      sit(e.m.to, who);
+      const back = from && from !== String(e.m.to) && !st[from] ? [bump[from], base[from]].find((nm) => nm && nm !== who && !away[nm] && !Object.values(st).includes(nm)) : '';
+      if (back) { sit(from, back); continue; }
+    }
+    else { for (const k of Object.keys(st)) if (st[k] === who) delete st[k]; away[who] = e.m.from || 0; }
+    if (e.m.from) last[e.m.from] = who;
+  }
+  if (now && now.adminLeft) for (const [no, ms] of Object.entries(now.adminLeft)) if (at >= ms && st[no] === ((segs.find((x) => x.key === now.key) || {}).cranes || {})[no]) delete st[no];   // 5.26: 관리자로 돌아간 칸
+  return { cranes: st, moved: true, away, last };
+}
+/** 그 시각 그 사람이 있던 호기. 없거나 둘이면 ''. */
+export function craneOfNameAt(voyage, name, at) {
+  const nos = Object.entries(crewPlacesOf(voyage, Number(at) || 0).cranes).filter(([, n]) => String(n || '').trim() === name).map(([no]) => no);
+  return nos.length === 1 ? `${+nos[0]}호기` : '';
+}
 //  ★ 3.9: «그 시각·그 호기의 근무자» — 등록이 없으면 ''. X-RAY 봉인자·통계가 같은 답을 낸다.
 export function crewNameAt(info, at, equip) {
   const no = crewCraneNo(equip); if (!no || !at) return '';
@@ -8802,7 +8877,8 @@ export function crewNameAt(info, at, equip) {
 //  3.21: crewSet 의 «선수·선미» 를 그 배의 실적으로 호기 번호로 바꾼다 — **판정 한 벌**(§4-4).
 //    저장하는 자리가 넷이라(검색 패널·항차 화면 둘·전체 검색) 각자 유도하면 갈린다.
 //    못 가리면 needPos 를 그대로 돌려준다 — 부르는 쪽이 되묻고, 조용히 버리지 않는다.
-export function resolveCrewSides(cs, voyage) {
+export function resolveCrewSides(cs, voyage, voyageKey = '') {
+  if (cs && cs.timed && cs.ship && voyageKey && otherShipAsk(cs, voyageKey, voyage && voyage.info ? voyage : null)) return null;   // 5.68: 다른 배 이름을 붙인 교대 말은 이 배에 적지 않는다(왜인지는 엔진 답이 말한다)
   if (!cs || !Array.isArray(cs.needPos) || !cs.needPos.length) return cs;
   //  두 번째 인자는 항차이거나, 상위에서 이미 구해 둔 `{bow, stern}` 이다 — 컴포넌트가 항차를 통째로
   //    안 받는 화면(LoloTab 등)이 있어 상위가 한 번 구해 내려보낸다(빌드 스코프 검사가 잡았다).
@@ -9052,19 +9128,20 @@ export const CRANE_RELABEL_WIN_MIN = 30;
 const CRANE_RELABEL_SHARE_MIN = 60;
 //  ★ 4.85 — **터미널 호기 근거(앵커) 수집 한 벌.** craneRelabelOf(표시 보정)와 craneAskOf(입력 때 한 번 묻기)가 같은 근거를 쓴다.
 //    no 0 = 터미널이 호기를 안 준 실적(공유 베이 판정에만 쓴다). 자리는 **실적(bay_actual)·맞교환(bay_assign)이 있는 컨만** 쓴다 — 계획 EDI 자리는 선적에서 실제와 다른 일이 흔해(감사 4.84) 같은 베이의 근거가 못 된다.
-export function craneAnchorsOf(sec) {
+export function craneAnchorsOf(sec, eye = null) {   // 5.68: eye(pnctCraneEyeOf) — 사람이 철수를 알린 호기로 붙은 동방 짐작 실적은 어느 호기인지 모르는 것(0)으로 둔다
+  const _no = (e, at) => { const n0 = crewCraneNo(e); return eye && eye.left(n0, at) ? 0 : n0; };
   const comp = (sec && sec.completed) || {}, recs = (sec && sec.records) || {};
   const anchors = [], seen = new Set();
   const realPos = (cn) => { const q = recs[cn]; return !!q && ((q.bay_actual !== undefined && q.bay_actual !== '' && q.bay_actual !== null) || (!!q.bay_assign && !String(q.bay_assign).startsWith('__'))); };
   for (const [cn, r] of Object.entries((sec && sec.termWork) || {})) {
     if (!r || !r.at) continue;
     const p = parseCatosPos(r.pos); const bay = p ? parseInt(p.bay, 10) : 0;
-    if (bay > 0) { anchors.push({ at: r.at, no: crewCraneNo(r.equip), bay }); seen.add(cn); }
+    if (bay > 0) { anchors.push({ at: r.at, no: _no(r.equip, r.at), bay }); seen.add(cn); }
   }
   for (const [cn, r] of Object.entries(comp)) {
     if (!r || !r.at || seen.has(cn) || !isTermApplied(r) || !realPos(cn)) continue;
     const p = completedPosOf(sec, cn, recs); const bay = p.gone ? 0 : parseInt(p.bay, 10);
-    if (bay > 0) anchors.push({ at: r.at, no: crewCraneNo(r.equip), bay });
+    if (bay > 0) anchors.push({ at: r.at, no: _no(r.equip, r.at), bay });
   }
   return { anchors, realPos };
 }
@@ -9076,7 +9153,7 @@ export function craneAskOf(voyage, mode, bay, myNo, nowMs = Date.now()) {
   const b = parseInt(bay, 10); const me = Number(myNo) || 0;
   if (!(b > 0) || !isCraneNo(me)) return null;
   const sec = (voyage && voyage[mode]) || {};
-  const { anchors } = craneAnchorsOf(sec);
+  const { anchors } = craneAnchorsOf(sec, pnctCraneEyeOf(voyage));
   if (!anchors.some((a) => isCraneNo(a.no))) return null;
   const win = CRANE_RELABEL_WIN_MIN * 60000, shareWin = CRANE_RELABEL_SHARE_MIN * 60000;
   const near = [], who = new Set();
@@ -9095,11 +9172,11 @@ const _relabelCache = new WeakMap();
 export function craneRelabelOf(voyage) {
   if (voyage && typeof voyage === 'object' && _relabelCache.has(voyage)) return _relabelCache.get(voyage);
   const out = { map: {}, n: 0, kept: 0, noTerm: 0, shared: 0 };
-  const win = CRANE_RELABEL_WIN_MIN * 60000, shareWin = CRANE_RELABEL_SHARE_MIN * 60000;
+  const win = CRANE_RELABEL_WIN_MIN * 60000, shareWin = CRANE_RELABEL_SHARE_MIN * 60000, eye = pnctCraneEyeOf(voyage);
   for (const mode of ['discharge', 'loading']) {
     const sec = (voyage && voyage[mode]) || {};
     const comp = sec.completed || {}, recs = sec.records || {};
-    const { anchors, realPos } = craneAnchorsOf(sec);   // 4.85: 앵커 수집은 craneAskOf 와 한 벌
+    const { anchors, realPos } = craneAnchorsOf(sec, eye);   // 4.85: 앵커 수집은 craneAskOf 와 한 벌
     if (!anchors.some((a) => isCraneNo(a.no))) continue;
     for (const [cn, r] of Object.entries(comp)) {
       if (!r || !r.at || isTermApplied(r) || !String(r.by || '').trim()) continue;   // 사람이 찍은 완료만
@@ -9214,22 +9291,23 @@ export function crewHeadOf(voyage, nowMs = Date.now(), appCount = 0) {
   }
   const cap = (k) => Math.min(4, Math.max(1, k));
   //  일하는 호기 = 수석 상황판·홈 작업 베이와 같은 한 벌(craneBoardOf → craneBoardSplit — 호기 보정·철수·이동 보고·PCTC 다 마친 호기·램프 제외).
-  let rows = [], act = [];
+  let rows = [], act = [], out = [];   // 5.68: out — 지금 철수한 호기
   try {
     rows = (craneBoardOf(v, [], null, now, {}) || []).filter((c) => Number(c.no) !== RAMP_NO);
     const sp = craneBoardSplit(rows, now, CRANE_STOP_MIN, termFinishedCranesOf(info, now), craneMoveStateOf(v));
+    out = (sp.stopped || []).filter((c) => c.withdrawn).map((c) => Number(c.no));
     act = (sp.active || []).filter((c) => c.lastAt && c.lastAt <= now + 5 * 60000 && now - c.lastAt < CRANE_STOP_MIN * 60000);
   } catch (e) { console.warn('[5.36-02] 호기 줄 계산 실패 — 갱 수로', e); rows = []; act = []; }
   if (act.length) return { n: Math.max(cap(act.length), app), gangs: act.length, app, src: 'recent' };
   //  쉬는 시간 — 4시간 안에 마지막으로 찍힌 30분의 호기 수
-  const near = rows.filter((c) => c.lastAt && c.lastAt <= now + 5 * 60000 && now - c.lastAt < 4 * 3600000);
+  const near = rows.filter((c) => !out.includes(Number(c.no)) && c.lastAt && c.lastAt <= now + 5 * 60000 && now - c.lastAt < 4 * 3600000);
   if (near.length) {
     const last = Math.max(...near.map((c) => c.lastAt));
     const k = near.filter((c) => c.lastAt >= last - 30 * 60000).length;
     return { n: Math.max(cap(k), app), gangs: k, app, src: 'last' };
   }
   let g = 0;
-  try { g = Number(gangsOfShift(info, now).n) || 0; } catch (e) { console.warn('[5.36-02] 갱 수 읽기 실패 — 1명으로', e); g = 0; }
+  try { const G = gangsOfShift(info, now); g = Number(G.n) || 0; if (G.src === 'crew' && out.length) g = Math.max(1, g - out.filter((no) => ((info.craneCrew || {})[G.key] || {})[`${no}호기`]).length); } catch (e) { console.warn('[5.36-02] 갱 수 읽기 실패 — 1명으로', e); g = 0; }
   if (g > 0) return { n: Math.max(cap(g), app), gangs: g, app, src: 'shift' };
   return { n: Math.max(1, app), gangs: 0, app, src: 'min' };
 }
@@ -9262,6 +9340,7 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
   const roster = (opt && opt.roster && typeof opt.roster === 'object') ? opt.roster : null;
   const lastHuman = {};   // 이름 → { at, no } 그 사람이 마지막으로 찍은 호기
   const _rlb = craneRelabelOf(voyage);   // 4.84 호기 보정
+  const _eye = pnctCraneEyeOf(voyage);   // 5.68: 동방 — 철수한 호기로 짐작해 붙은 터미널 실적은 실제로 일한 호기 줄로(대수는 그대로 · 어느 호기인지 모르면 시각·자리만 안 쓴다)
   let termHasEquip = false;   // 감사: 터미널 피드에 컨별 호기가 있는가 — 없으면(동방) QC 합계가 호기별 정본(3.8 crewWorkStats 와 같은 갈림)
   //  4.22-03 감사(하 1): posAt — 지금 자리(bay·row·tier)를 준 기록의 시각. 자리는 «자리 있는 기록 중 가장 늦은 것»으로만 바꾼다(객체 반복 순서에 기대지 않는다). 내보내기 전에 지운다.
   const row = (no) => rows[no] || (rows[no] = { no, name: '', nameAt: 0, posAt: 0, mode: '', bay: '', row: '', tier: '', cn: '', done: 0, dis: 0, lod: 0, lastAt: 0, src: '', qc: false, ats: [] });
@@ -9270,8 +9349,9 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
     const seen = new Set();
     for (const [cn, r] of Object.entries(sec.termWork || {})) {
       if (!r || !r.at) continue;
-      const no = crewCraneNo(r.equip); if (!no) continue;
-      termHasEquip = true;
+      const _n0 = crewCraneNo(r.equip); if (_n0) termHasEquip = true;
+      const _n1 = _eye ? _eye.of(_n0, r.at) : _n0, no = _n1 || _n0; if (!no) continue;
+      if (!_n1) { const g = row(no); g.done++; g[mode === 'loading' ? 'lod' : 'dis']++; seen.add(cn); g.ats.push({ at: r.at, mode, cn, src: 'term', pos: null, guess: true }); continue; }
       const c = row(no); c.done++; c[mode === 'loading' ? 'lod' : 'dis']++; seen.add(cn); const _ent = { at: r.at, mode, cn, src: 'term', pos: null }; c.ats.push(_ent);
       if (r.at > c.lastAt) Object.assign(c, { lastAt: r.at, mode, cn, src: 'term' });
       const p = parseCatosPos(r.pos);
@@ -9281,7 +9361,9 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
     const recs = (recordsByMode && recordsByMode[mode]) || sec.records || {};
     for (const [cn, r] of Object.entries(sec.completed || {})) {
       if (!r || !r.at) continue;
-      const no0 = crewCraneNo(r.equip); if (!no0) continue;
+      let no0 = crewCraneNo(r.equip); const _guess = _eye && isTermApplied(r), _n1 = _guess ? _eye.of(no0, r.at) : no0;
+      if (_guess && !_n1 && no0) { if (!seen.has(cn)) { const g = row(no0); g.done++; g[mode === 'loading' ? 'lod' : 'dis']++; g.ats.push({ at: r.at, mode, cn, src: 'app', pos: null, guess: true }); } continue; }
+      no0 = _n1; if (!no0) continue;
       //  4.84: 사람이 고른 호기가 터미널 베이와 다르면 터미널 호기로 읽는다(표시만 — 저장값은 그대로). 이름·자리·마지막 컨이 그 호기 줄로 간다.
       const _rl = _rlb.map[`${mode}|${cn}`];
       const no = _rl ? _rl.to : no0;
@@ -9332,6 +9414,7 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
       for (const [no, m] of Object.entries(tb.byNo || {})) {
         const c = rows[no]; if (!c || !m || !m.bay) continue;
         if (c.bay && /\d/.test(String(c.bay)) && c.src !== 'qc') continue;   // 사람이 준 자리를 덮지 않는다
+        if (_eye && _eye.left(Number(no), m.at)) continue;   // 5.68: 철수한 호기에 시각 짝짓기로 베이를 붙이지 않는다
         Object.assign(c, { bay: String(m.bay), row: m.row || '', tier: m.tier || '', mode: m.mode || c.mode, cn: m.cn || c.cn, src: 'qcbay' });
         if (m.at > c.lastAt) c.lastAt = m.at;
       }
@@ -9347,7 +9430,7 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
     const _last = (c, ents) => {
       if (c.src === 'live' || c.src === 'qcbay') return;   // 앱에 붙은 검수원의 지금 베이·시각 베이는 실적에서 다시 만들지 않는다(4.58 감사 중-1)
       let best = null, bp = null;
-      for (const a of ents) { if (!best || a.at > best.at) best = a; if (a.pos && (!bp || a.at > bp.at)) bp = a; }
+      for (const a of ents) { if (a.guess) continue; if (!best || a.at > best.at) best = a; if (a.pos && (!bp || a.at > bp.at)) bp = a; }
       if (!best) return;
       Object.assign(c, { lastAt: best.at, mode: best.mode, cn: best.cn, src: best.src });
       if (bp) Object.assign(c, { posAt: bp.at, bay: bp.pos.bay, row: bp.pos.row, tier: bp.pos.tier }); else Object.assign(c, { posAt: 0, bay: '', row: '', tier: '' });
@@ -9452,20 +9535,145 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
 export const CRANE_STOP_MIN = 60;
 //  ★ 4.77 — **호기 이동 보고(type 'crane_move') 읽기 한 벌.** 호기 번호 → { state:'left'|'back', kind, ts } (마지막 보고). 철수·이동(떠남) = left · 복귀 · 철수/이동의 도착 호기(to) = back.
 //  미르의 말·작업 보고 «호기 이동» 단추가 같은 보고를 쓰고, 수석 상황판(멈춘 호기)·호기별 집계·갱 수 계산이 이것을 읽는다.
+//  ★ 5.68 — 보고 목록을 «있었던 때» 순으로 편 것. 철수·이동·복귀를 읽는 곳(상황판·검수원 수·홈·미르 속도·철수 취소)은 모두 이것과 아래 craneLeftSpansOf 만 본다.
+//    말한 시각(saidAt)이 있으면 그때, 없으면 적은 때. told = 마지막으로 그렇게 말한 때(적은 때 · 시각을 바로잡은 때) — 있었던 때는 말한 때보다 늦을 수 없다.
+//    fixOf — 남이 적은 보고의 시각을 다시 알린 것(보고는 보낸 사람만 고친다): 옛 보고는 세지 않는다.
+//    반환 [{ no, state:'left'|'back', kind, at, rec, told, said, key, to }]
+export function craneMoveEventsOf(voyage) {
+  const reps = Object.entries((voyage && voyage.reports) || {}).filter(([, r]) => r && r.type === 'crane_move');
+  const old = supersededMovesOf(reps.map(([, r]) => r)), out = [];
+  for (const [k, r] of reps) {
+    if (old.has(String(k)) || old.has(String(r.ts)) || r.cancelOf) continue;
+    const rec = Number(r.ts) || Number(k) || 0, kind = String(r.kind || ''), said = Number(r.saidAt) || 0;
+    const eds = r.edits ? (Array.isArray(r.edits) ? r.edits : Object.values(r.edits)) : [];
+    const told = eds.reduce((x, e) => (e && e.to && e.to.saidAt ? Math.max(x, Number(e.at) || 0) : x), rec);
+    const at = said ? Math.min(said, told) : rec;
+    const put = (raw, state, kd, seq) => { if (/RORO|램프|(?:^|\D)105\s*(?:호기)?\s*$/i.test(String(raw || ''))) return; const no = crewCraneNo(raw); if (isCraneNo(no)) out.push({ no, state, kind: kd, at, rec, told, said: !!said, key: k, seq, to: crewCraneNo(r.to) || 0 }); };
+    if (kind === 'withdraw' || kind === 'move') put(r.equip, 'left', kind, 0);
+    if (kind === 'return') put(r.equip, 'back', kind, 0);
+    if ((kind === 'withdraw' || kind === 'move') && r.to) put(r.to, 'back', 'arrive', 1);
+  }
+  return out.sort((a, b) => a.at - b.at || a.rec - b.rec || a.seq - b.seq);
+}
+/** 세지 않는 옛 보고의 열쇠들 — 시각을 다시 알린 보고(fixOf)가 대신한 것 · «철수 취소»(cancelOf — «열쇠|열쇠»)가 거둔 것(그 철수는 없던 일이다 — 복귀와 다르다). */
+export const supersededMovesOf = (list) => new Set((list || []).flatMap((r) => (r && r.fixOf ? [String(r.fixOf)] : r && r.cancelOf ? String(r.cancelOf).split('|') : [])));
+
+const CRANE_STALE_MS = 60 * 60000;
+//  ★ 5.68 — **그 호기가 빠져 있던 때(구간) 한 벌.** 철수·이동(떠남)부터 돌아올 때까지. 이 구간에 그 호기는 일하지 않는 호기다.
+//    돌아온 것으로 보는 것 — 복귀·도착 보고 · 그 호기의 시작·재개 보고 · 사람이 그 호기로 찍은 완료 · (PCTC) 터미널이 준 그 호기 실적.
+//    ⚠ 동방(PNCT) 터미널 실적의 호기는 수집기가 베이 분담으로 짐작해 붙인 것이라 하나하나는 돌아온 증거가 아니다(ATPR 2657W — 04:21 철수한 1호기에 07:50~08:24 16대가 1호기로 붙음).
+//      그래서 동방은 조가 바뀌어도 저절로 풀지 않는다. 대신 다음 조에 사람이 그 호기 검수원을 등록했으면(자동으로 따라온 등록은 아님) 그 조부터 다시 일하는 호기로 본다.
+//      ① 남은 호기가 하나도 없는데 실적이 이어지면 그 호기는 일하고 있다 — 그 실적부터 다시 일하는 호기다. ② 철수한 호기로 붙은 실적과 남은 호기의 실적이 번갈아 이어지면(크레인 하나가 동시에 두 자리를
+//      하지는 못한다) 그 겹침이 시작된 때부터 돌아온 것이다(pnctBackByWork).
+//    ⚠ 말한 뒤(told)에 찍힌 완료만 증거다. 말한 시각과 말한 때 사이에 찍힌 것은 호기를 안 바꾼 채 찍은 것일 수 있어 한 시간까지는 증거로 보지 않는다.
+//    반환 [{ no, from, until(안 돌아왔으면 Infinity), told, said, to, key, keys }] — until 은 보고·완료로, byReport 는 보고만으로 돌아온 때.
+export function craneLeftSpansOf(voyage) {
+  const ev = craneMoveEventsOf(voyage);
+  if (!ev.some((e) => e.state === 'left')) return [];
+  const info = (voyage && voyage.info) || {}, pnct = voyagePierOf(info) === 'PNCT', spans = [];
+  for (const no of new Set(ev.filter((e) => e.state === 'left').map((e) => e.no))) {
+    const done = [], back = ev.filter((e) => e.no === no && e.state === 'back').map((e) => ({ at: e.at, rec: e.rec, seq: e.seq }));
+    for (const m of ['discharge', 'loading']) for (const c of Object.values((voyage[m] && voyage[m].completed) || {})) {
+      if (c && Number(c.at) > 0 && crewCraneNo(c.equip) === no && !isEdiApplied(c) && !(pnct && isTermApplied(c))) done.push(Number(c.at));
+    }
+    for (const [k, r] of Object.entries(voyage.reports || {})) if (r && r.type === 'work_status' && /_(start|resume)$/.test(String(r.action || '')) && crewCraneNo(r.equip) === no) back.push({ at: reportWhenOf(r, k), rec: Number(r.ts) || 0, seq: 2 });
+    const next = !pnct ? [] : craneCrewOf(info).filter((c) => { const e = (info.craneCrew[c.key] || {})[`${no}호기`]; return c.cranes[no] && !(e && typeof e === 'object' && (e.src === 'follow' || Number(e.leftAt) > 0)); }).map((c) => c.startMs);
+    let cur = null;
+    const close = () => {
+      const after = (b) => b.at > cur.from || (b.at === cur.from && (b.rec > cur.rec || (b.rec === cur.rec && b.seq > 0)));
+      cur.byReport = Math.min(Infinity, ...back.filter(after).map((b) => b.at), ...next.filter((t) => t > cur.from));
+      cur.until = Math.min(cur.byReport, ...done.filter((t) => leftProof(cur, t)));
+    };
+    for (const e of ev.filter((x) => x.no === no && x.state === 'left')) {
+      if (cur && e.at < cur.until) {   // 같은 철수를 또 말한 것 — 시각을 붙여 말한 쪽이 있었던 때다
+        if (e.said && (!cur.said || e.rec >= cur.rec)) { cur.from = e.at; cur.said = true; cur.key = e.key; cur.rec = e.rec; }
+        cur.told = Math.max(cur.told, e.told); if (e.to && e.to !== no) cur.to = e.to; cur.keys.push(e.key); close(); continue;
+      }
+      cur = { no, from: e.at, rec: e.rec, told: e.told, said: e.said, to: e.to && e.to !== no ? e.to : 0, key: e.key, keys: [e.key], pnct }; spans.push(cur); close();
+    }
+  }
+  if (pnct) pnctBackByWork(voyage, spans);
+  return spans;
+}
+const leftProof = (x, t) => t > x.told || (x.said && t > x.from + CRANE_STALE_MS);   // 이 완료가 «돌아왔다» 는 증거가 되는 때인가
+//  그 배에서 일한 호기 — 실적·보고·터미널 호기 표에 나온 번호
+function knownCranesOf(voyage, spans) {
+  const info = (voyage && voyage.info) || {}, known = new Set(spans.flatMap((x) => [x.no, x.to]));
+  for (const m of ['discharge', 'loading']) for (const c of Object.values((voyage[m] && voyage[m].completed) || {})) known.add(crewCraneNo(c && c.equip));
+  for (const [k, q] of Object.entries(info.qcWork || {})) if (q && !isRampQcKey(k, q) && ['disDone', 'disRest', 'lodDone', 'lodRest'].some((f) => Number(q[f]) > 0)) known.add(crewCraneNo(q.qc || k));
+  return [...known].filter(isCraneNo);
+}
+//  ★ 5.68 — 동방: 실적의 모양으로 «돌아온 때» 를 알아낸다(수집기가 붙인 호기 하나하나는 짐작이지만, 두 호기로 번갈아 이어지는 모양은 짐작으로 생기지 않는다).
+//    문턱은 실자료로 쟀다 — 두 호기가 함께 일한 동방 배 12척에서 아무 때나 한 호기를 철수로 놓아 보면, 10분 안에 이어지며 번갈아 나온 것이 네 번에 이르기까지 가운데값 6~17분이다(아주 느린 OBWH 2803E 만 네 번이 안 찬다).
+//    한 호기만 일한 때는 ATPR 2657W 아침이 0번, 호기 번호가 진짜인 PCTC 배의 호기 하나를 베이로 갈라 붙여 본 41곳 가운데 38곳이 60분에 많아야 세 번이다(나머지 셋은 PCSZ 2637E 4호기가 붙은 해치를 번갈아 든 것). 그래서 네 번.
+export const CRANE_OVERLAP = { turns: 4, gapMs: 10 * 60000, winMs: 60 * 60000 };
+const TERM_LAG_MS = 10 * 60000;   // 마지막 몇 대가 늦게 올라오는 만큼 — 철수를 말한 뒤 10분 안의 실적은 «이어서 일한다» 는 증거가 아니다
+function pnctBackByWork(voyage, spans) {
+  const open = (no, at) => spans.find((x) => x.no === no && at > x.from && at < x.until) || null;
+  const from0 = Math.min(...spans.map((x) => x.from)), recs = [];
+  for (const m of ['discharge', 'loading']) for (const c of Object.values((voyage[m] && voyage[m].completed) || {})) if (c && Number(c.at) > from0 && !isEdiApplied(c)) recs.push({ at: Number(c.at), no: crewCraneNo(c.equip) });
+  recs.sort((a, b) => a.at - b.at);
+  const cranes = knownCranesOf(voyage, spans), turns = new Map();
+  for (const r of recs) {
+    const onAny = cranes.some((n) => !open(n, r.at)), mine = r.no ? open(r.no, r.at) : null;
+    if (!onAny) {   // ① 일하는 호기가 하나도 없는데 실적이 온다 — 호기가 안 붙은 실적이면 가장 늦게 철수한 호기
+      const x = mine || spans.filter((q) => r.at > q.from && r.at < q.until).sort((a, b) => b.from - a.from)[0];
+      if (x && leftProof(x, r.at - TERM_LAG_MS)) x.until = r.at;
+      continue;
+    }
+    if (!r.no) continue;
+    for (const x of spans) {   // ② 철수한 호기(x)와 남은 호기가 번갈아 이어지나
+      if (!(r.at > x.from && r.at < x.until) || !leftProof(x, r.at) || (r.no !== x.no && mine)) continue;
+      const t = turns.get(x) || { prev: null, sw: [] }, own = r.no === x.no; turns.set(x, t);
+      if (t.prev && t.prev.own !== own) { if (r.at - t.prev.at <= CRANE_OVERLAP.gapMs) t.sw.push({ at: r.at, back: own ? r.at : t.prev.at }); else t.sw = []; }
+      t.prev = { at: r.at, own };
+      t.sw = t.sw.filter((w) => r.at - w.at <= CRANE_OVERLAP.winMs);
+      if (t.sw.length >= CRANE_OVERLAP.turns) x.until = t.sw[0].back;   // 겹침이 시작된 때 — 그 호기로 붙은 첫 실적
+    }
+  }
+}
+/** ★ 5.68 — 동방 터미널 실적의 «짐작 호기» 를 읽는 눈. 저장된 값은 바꾸지 않는다(읽을 때만). 사람이 알린 철수가 없거나 동방이 아니면 null.
+ *  of(no, at) — 그 호기가 빠져 있던 때의 실적이면 실제로 일한 호기(간다고 한 호기 → 남은 호기가 하나면 그 호기 → 남은 호기가 없으면 붙어 온 그대로 → 모르면 0). 호기 없이 온 실적(no 0)은 남은 호기가 하나뿐일 때만 그 호기.
+ *  left(no, at) — 그때 그 호기가 빠져 있었나. */
+export function pnctCraneEyeOf(voyage) {
+  const info = (voyage && voyage.info) || {};
+  if (voyagePierOf(info) !== 'PNCT') return null;
+  const spans = craneLeftSpansOf(voyage); if (!spans.length) return null;
+  const spanAt = (no, at) => spans.find((x) => x.no === no && at > x.from && at < x.until) || null;
+  const cranes = knownCranesOf(voyage, spans);
+  const only = (at, raw = 0) => { const on = cranes.filter((n) => !spanAt(n, at)); return on.length === 1 ? on[0] : on.length ? 0 : raw; };   // 남은 호기가 없으면 붙어 온 호기 그대로
+  return {
+    left: (no, at) => !!spanAt(no, at),
+    of: (no, at) => {
+      if (!no) return spans.some((x) => at > x.from && at < x.until) ? only(at) : 0;
+      let n = no; const seen = new Set();
+      for (let x; (x = spanAt(n, at));) { if (seen.has(n) || !x.to) return only(at, no); seen.add(n); n = x.to; }
+      return n;
+    },
+  };
+}
 export function craneMoveStateOf(voyage) {
   const out = new Map();
   //  항차가 마감됐으면(검수 완료·작업 끝) 철수는 의미가 없다 — 비워서 돌려준다.
   const _inf = (voyage && voyage.info) || {};
   if (_inf.workEndAt || _inf.inspectorDone) return out;
-  const put = (raw, ts, state, kind) => { if (/RORO|램프|(?:^|\D)105\s*(?:호기)?\s*$/i.test(String(raw || ''))) return; const no = crewCraneNo(raw); if (!isCraneNo(no)) return; const cur = out.get(no); if (!cur || ts >= cur.ts) out.set(no, { state, kind, ts }); };
-  for (const [k, r] of Object.entries((voyage && voyage.reports) || {})) {
-    if (!r || r.type !== 'crane_move') continue;
-    const ts = Number(r.ts) || Number(k) || 0; const kind = String(r.kind || '');
-    if (kind === 'withdraw' || kind === 'move') put(r.equip, ts, 'left', kind);
-    if (kind === 'return') put(r.equip, ts, 'back', kind);
-    if ((kind === 'withdraw' || kind === 'move') && r.to) put(r.to, ts + 1, 'back', 'arrive');
+  const spans = craneLeftSpansOf(voyage);
+  for (const e of craneMoveEventsOf(voyage)) {
+    if (e.state === 'back') { out.set(e.no, { state: 'back', kind: e.kind, ts: e.at + e.seq }); continue; }
+    //  5.68: hold — 동방. 짐작 호기 실적·조 바뀜으로는 안 풀리고 until(사람 완료·복귀·시작 보고·다음 조 등록)에만 풀린다. PCTC 는 종전 규칙(실적·근무일)이고 until 은 보고로 돌아온 때.
+    const x = spans.find((q) => q.no === e.no && q.keys.includes(e.key)) || {};
+    out.set(e.no, { state: 'left', kind: e.kind, ts: x.said ? x.from : e.at, told: x.told || e.told, said: !!x.said, hold: !!x.pnct, until: x.pnct ? x.until : x.byReport });
   }
   return out;
+}
+/** ★ 5.68 — 지금 철수해 있는 호기와 남은(일하는) 호기 수 — 상황판과 같은 한 벌(craneBoardSplit). 사람이 알린 철수가 하나도 없으면 null(부르는 쪽은 종전 갱 수를 쓴다). */
+export function craneLeftNowOf(voyage, nowMs = Date.now()) {
+  try {
+    const mv = craneMoveStateOf(voyage); if (![...mv.values()].some((m) => m.state === 'left')) return null;
+    const sp = craneBoardSplit(craneBoardOf(voyage, [], null, nowMs, {}), nowMs, CRANE_STOP_MIN, termFinishedCranesOf(voyage && voyage.info, nowMs), mv);
+    const left = new Set(sp.stopped.filter((c) => c.withdrawn).map((c) => Number(c.no)));
+    return left.size ? { left, active: sp.active.length } : null;
+  } catch (e) { console.warn('[5.68] 철수 뒤 남은 호기 계산 실패 — 종전 갱 수로', e); return null; }
 }
 export const CRANE_MOVE_KO = { withdraw: '철수', move: '이동', return: '복귀', arrive: '이동 도착' };
 export function craneBoardSplit(rows, nowMs = Date.now(), stopMin = CRANE_STOP_MIN, finishedNos = null, moveState = null) {
@@ -9481,17 +9689,23 @@ export function craneBoardSplit(rows, nowMs = Date.now(), stopMin = CRANE_STOP_M
   //  철수는 (1) 복귀 보고 · (2) 철수 뒤 그 호기에 실적(lastAt)·앱에 붙은 검수원(live)이 생기면 · (3) 근무일이 바뀌면(다른 날 조) 풀린다 — isFin 의 live 예외와 같은 한 벌.
   const _dayKey = (t) => { const d = new Date(currentShift(t).startMs); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
   const _sameDay = (t) => _dayKey(t) === _dayKey(nowMs);
-  const _leftNow = (no, c) => { const m = mv && mv.get(Number(no)); return !!(m && m.state === 'left' && _sameDay(m.ts) && !(c && (c.src === 'live' || (c.lastAt && c.lastAt > m.ts)))); };
+  //  5.68: 동방(hold)은 (2)의 실적·(3)이 없다 — 터미널 실적의 호기가 짐작이라서다. 돌아온 때(until)는 craneMoveStateOf 가 정한다. 말한 시각이 있으면 말한 뒤(told)의 실적부터 본다.
+  const _leftNow = (no, c) => {
+    const m = mv && mv.get(Number(no));
+    if (!m || m.state !== 'left' || (c && c.src === 'live') || (m.until && nowMs >= m.until)) return false;
+    if (m.hold) return true;
+    return _sameDay(m.ts) && !(c && c.lastAt && (c.lastAt > (m.told || m.ts) || (m.said && c.lastAt > m.ts + CRANE_STALE_MS)));
+  };
   const isOut = (c) => _leftNow(c.no, c);
-  const isIn = (c) => !!(mv && mv.get(Number(c.no)) && mv.get(Number(c.no)).state === 'back' && nowMs - mv.get(Number(c.no)).ts < stopMin * 60000);
+  const isIn = (c) => { const m = mv && mv.get(Number(c.no)); const at = !m ? 0 : m.state === 'back' ? m.ts : m.until && nowMs >= m.until ? m.until : 0; return !!at && nowMs - at < stopMin * 60000; };
   const isFin = (c) => !!(fin && fin.has(Number(c.no)) && c.src !== 'live');
   const isGone = (c) => isOut(c) || isFin(c);
   const list = all.some((c) => !isGone(c)) ? all.filter((c) => !isGone(c)) : all;
   const goneRows = list === all ? [] : all.filter(isGone).map((c) => (isOut(c)
-    ? { no: c.no, done: c.done, idleMin: 0, withdrawn: true, moveKind: mv.get(Number(c.no)).kind }
+    ? { no: c.no, done: c.done, idleMin: 0, withdrawn: true, moveKind: mv.get(Number(c.no)).kind, moveAt: mv.get(Number(c.no)).ts }
     : { no: c.no, done: c.done, idleMin: 0, finished: true }));
   //  보고만 있고 완료 줄이 아직 없는 철수 호기도 멈춘 호기로 보인다.
-  if (list !== all && mv) for (const [no, m] of mv) if (_leftNow(no, null) && !all.some((c) => Number(c.no) === no)) goneRows.push({ no, done: 0, idleMin: 0, withdrawn: true, moveKind: m.kind });
+  if (list !== all && mv) for (const [no, m] of mv) if (_leftNow(no, null) && !all.some((c) => Number(c.no) === no)) goneRows.push({ no, done: 0, idleMin: 0, withdrawn: true, moveKind: m.kind, moveAt: m.ts });
   const idleMin = (c) => (c.src === 'live' ? 0 : c.lastAt ? Math.max(0, Math.round((nowMs - c.lastAt) / 60000)) : 0);
   const working = (c) => c.src === 'live' || isIn(c) || (c.lastAt && idleMin(c) < stopMin);
   if (!list.some(working)) return { active: list, stopped: goneRows, ramp };
@@ -10031,7 +10245,10 @@ export function hatchCountFlags(detail, chosen) {
 
 //  ★ 3.49 — **보고된 커버 상태 한 벌.** reports(type 'hatch')를 장 단위로 접어 «이 장·이 동작이 이미 보고됐는가»를 답한다.
 //    검수원 입력(auto 아님)이 있으면 그것이 우선이고 자동 기록도 여기서 같이 보인다. 반환 Map(`${hatch}|${action}` → {ts, auto, manual})
-export const hatchReportTs = (r) => ((r && r.auto && Number(r.eventTs) > 0) ? Number(r.eventTs) : (Number(r && r.ts) || 0));   // 3.49: 보고의 «사건 시각» 한 벌 — 자동 기록은 적힌 때가 아니라 공백 첫머리(eventTs). 타임시트·카톡 대조·미르 답이 같이 쓴다.
+export const hatchReportTs = (r) => ((r && r.auto && Number(r.eventTs) > 0) ? Number(r.eventTs) : (Number(r && r.saidAt) || Number(r && r.ts) || 0));   // 5.68: 미르에게 «03:12 14번 해치 닫았어» 라 말한 보고는 그 시각(saidAt)
+/** ★ 5.68 — 보고 하나가 **있었던 때**. 미르에게 말한 시각(saidAt) → 자동 해치의 사건 시각 → 적은 시각(ts) → 열쇠. 적은 시각과 있었던 때는 둘 다 기록에 남아 있다. */
+export const reportWhenOf = (r, key = 0) => Number(r && r.saidAt) || hatchReportTs(r) || Number(key) || 0;
+   // 3.49: 보고의 «사건 시각» 한 벌 — 자동 기록은 적힌 때가 아니라 공백 첫머리(eventTs). 타임시트·카톡 대조·미르 답이 같이 쓴다.
 export function hatchReportedOf(voyage, pages = null) {
   const m = new Map();
   for (const r of Object.values((voyage && voyage.reports) || {})) {
@@ -10092,7 +10309,7 @@ export function reportTitleOf(r) {
   const t = String((r && r.type) || '');
   if (t === 'work_status') { const p = workStatusParts(r); return p ? WORK_STATUS_KO[`${p.mode}_${p.verb}`] : REPORT_KIND_KO.work_status; }
   if (t === 'hatch') return `해치${r.action === 'open' ? ' 열기' : r.action === 'close' ? ' 닫기' : ''}`;
-  if (t === 'crane_move') return `호기 ${CRANE_MOVE_KO[r.kind] || '이동'}`;
+  if (t === 'crane_move') return r.cancelOf ? `호기 ${r.kind === 'return' ? '철수' : '복귀'} 취소` : `호기 ${CRANE_MOVE_KO[r.kind] || '이동'}`;   // 5.68: 철수를 거둔 것은 복귀가 아니다
   if (t === 'hold_event') return r.action === 'release' ? '보류 해제' : '보류';
   return REPORT_KIND_KO[t] || '작업 보고';
 }
@@ -10101,7 +10318,7 @@ export function reportFootText(r, nowMs = Date.now()) {
   if (!r) return '';
   const eq = String(r.equip || '').trim();
   const name = eq ? reportTitleOf(r).replace(/^호기 /, '') : reportTitleOf(r);
-  const at = Number(r.saidAt) || hatchReportTs(r);
+  const at = reportWhenOf(r);
   const p2 = (n) => String(n).padStart(2, '0');
   const d = new Date(at), n = new Date(nowMs);
   const day = d.toDateString() === n.toDateString() ? '' : `${d.getFullYear() === n.getFullYear() ? '' : `${d.getFullYear()}-`}${p2(d.getMonth() + 1)}-${p2(d.getDate())} `;
@@ -10116,10 +10333,11 @@ export function workStatusParts(r) {
   return { mode: m[1] === 'load' ? 'loading' : m[1], verb: m[2] };
 }
 
-const _REPORT_FIELD_LABEL = { equip: '호기', action: '동작', bays: '베이', panelCount: '장수', mode: '작업', reason: '사유', conBoxType: '규격', conBoxCount: '개수' };
+const _REPORT_FIELD_LABEL = { saidAt: '시각', to: '간 호기', equip: '호기', action: '동작', bays: '베이', panelCount: '장수', mode: '작업', reason: '사유', conBoxType: '규격', conBoxCount: '개수' };
 const _reportFieldText = (k, v) => {
   if (v == null || v === '') return '없음';
   if (k === 'bays') return (Array.isArray(v) ? v : [v]).join(', ');
+  if (k === 'saidAt') { const d = new Date(Number(v)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }   // 5.68: 있었던 때를 바로잡은 줄
   if (k === 'action') return String(v).toUpperCase();
   if (k === 'mode') return v === 'loading' ? '선적' : v === 'discharge' ? '양하' : String(v);
   if (k === 'panelCount') return `${v}장`;
@@ -10182,7 +10400,7 @@ export function activeWorkStateFromReports(reports, equip, mode) {
     if (!r || r.type !== 'work_status' || String(r.equip || '') !== String(equip || '')) continue;
     const p = workStatusParts(r);
     if (!p || p.mode !== mode) continue;
-    const ts = Number(r.ts) || 0;
+    const ts = reportWhenOf(r);   // 5.68: 늦게 알린 보고(04:30 중단을 09:13 에)가 그 뒤의 시작을 덮지 않게 있었던 때로 견준다
     if (ts >= lastTs) { lastTs = ts; last = { r, p }; }
   }
   if (!last || last.p.verb === 'done') return null;
@@ -10197,9 +10415,9 @@ export function isLastWorkStatusOfSlot(reports, rep) {
   for (const r of Object.values(reports || {})) {
     if (!r || r.type !== 'work_status' || String(r.equip || '') !== String(rep.equip || '')) continue;
     const q = workStatusParts(r); if (!q || q.mode !== p.mode) continue;
-    lastTs = Math.max(lastTs, Number(r.ts) || 0);
+    lastTs = Math.max(lastTs, reportWhenOf(r));
   }
-  return (Number(rep.ts) || 0) === lastTs;
+  return reportWhenOf(rep) === lastTs;
 }
 
 //  ★ 4.47 — **같은 호기에서 양하↔선적을 바꿀 때 중단 사유는 앱이 적는다.** 검수사 2026-10-24 08:46 «양하/선적 사유가 있는데 사유는 양하일떄는 선적 선적일떄는 양하가 사유입니다. 따로 적는게 불편합니다» ·

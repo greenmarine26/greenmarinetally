@@ -25,7 +25,7 @@ import { activityDayKey, pickExpiredActivityBuckets } from './activityLog.js';  
 import { isConeDevId, normConeDevInput } from './coneAllow.js';   // 5.38: 콘앱 허가 기기 꼴 판정 한 벌
 import { USE_REQ_NODE, USE_REQ_LOG_NODE, useReqPath, useReqRawPath, useReqState, buildUseReq, rejectUseReq, approveUseReq, isPushTok, useReqCarryCut, useReqLogPath, useReqLogLine, useReqDone, buildUseReqCut, useReqCutRow } from './useReq.js';   // 5.42: 사용 요청 글·상태 판정 한 벌(순수 함수) · 5.43 useReqRawPath(꼴 다른 열쇠)
 import { isAdminName, isOwnerName } from './adminGuard.js';   // 3.53: POD 확정은 소유자·수석만
-import { reportTitleOf } from './utils.js';   // 5.66 보고 이름 한 벌
+import { reportTitleOf, otherShipAsk } from './utils.js';   // 5.66 보고 이름 한 벌
 import { crewShiftKey, getEquipNumber, setEquipNumber, _storage, SK, SOMI_REQ_NODE, SOMI_DONE_NODE } from './utils.js';   // 5.46 SOMI_*: 미르→솜이 부탁 노드
 import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전 호기 한 번 묻기   // 4.56-04: 조 등록에 내 이름이 있으면 기기 호기도 따라간다
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
@@ -482,7 +482,10 @@ export async function fbSaveTimedCrew(voyageKey, timed, by = null) {
   if (!voyageKey || !timed) return null;
   const who = by != null ? by : String(_storage.get(SK.activeInspector) || '').trim();
   const snap = await _withTimeout(get(ref(db, `voyages/${voyageKey}/info`)), '교대 기록 전 배 정보 읽기');
-  return fbSetCrewTimed(voyageKey, timedCrewPlanOf(timed, Date.now(), snap.exists() ? snap.val() : {}), who);
+  const reps = await _withTimeout(get(ref(db, `voyages/${voyageKey}/reports`)), '교대 기록 전 보고 읽기');   // 5.68: 호기 이동 보고로 옮겨 온 사람이 앞사람이다
+  if (otherShipAsk(timed, voyageKey, { info: snap.exists() ? snap.val() : {} })) return null;   // 5.68: 다른 배 이름을 붙인 교대 말 — 엔진 답이 왜인지 말한다
+  const plan = timedCrewPlanOf(timed, Date.now(), snap.exists() ? snap.val() : {}, { reports: (reps && reps.exists() && reps.val()) || {} });
+  return (await fbSetCrewTimed(voyageKey, plan, who)) == null ? null : plan;   // 5.68: 적은 것을 돌려준다 — 화면은 이것으로 답 글을 만든다(아무것도 안 적었으면 null)
 }
 //  ①그 조 처음 상태(start)와 다른 호기 등록(keep)을 모두 조 시작 시각으로 적는다 — 늦게 적힌 등록 시각에서 교대가 되돌아가지 않게(utils.craneCrewOf regAt · mergeCrewPoolLog eff)
 //  ②교대는 info.crewPoolLog/{ms}_{N} = { at, equip, name, from, by, src:'mir', plan? } — 5.16 공동 담당이 바꾼 시각과 같은 자리·같은 판정(utils.mergeCrewPoolLog).
@@ -1569,6 +1572,7 @@ function _connWatch() {
   try { _connSub = onValue(ref(db, '.info/connected'), (s) => { const v = !!(s && s.val()); if (v) _connSeen = true; _connNow = v; }); }
   catch (e) { _connSub = () => {}; console.warn('[5.31-01] 연결 상태 구독 실패 — 늘 8초 기다림:', e); }
 }
+const _queuedAt = {};   // 5.68: 서버 확인을 못 받고 줄 선 쓰기의 때(이름별) — 부르는 쪽이 «적었어요» 라고 하지 않게
 function _ackOrQueue(p, what) {
   _connWatch();
   const waitMs = (_connSeen && _connNow === false) ? WRITE_ACK_WAIT_OFFLINE_MS : WRITE_ACK_WAIT_MS;
@@ -1576,7 +1580,7 @@ function _ackOrQueue(p, what) {
   p.catch((e) => { if (waited) _writeNotice(`${what} 저장이 서버에서 거절됐어요 — 다시 확인해 주세요 (${String((e && e.message) || e).slice(0, 60)})`); });
   return Promise.race([
     p,
-    new Promise((res) => { t = setTimeout(() => { waited = true; _writeNotice(`${what} — 신호가 약해요. 화면에는 반영했고 연결되면 저장됩니다(그때까지 앱을 닫지 마세요)`); res(undefined); }, waitMs); }),
+    new Promise((res) => { t = setTimeout(() => { waited = true; _writeNotice(`${what} — 신호가 약해요. 화면에는 반영했고 연결되면 저장됩니다(그때까지 앱을 닫지 마세요)`); _queuedAt[what] = Date.now(); res(undefined); }, waitMs); }),
   ]).finally(() => { if (t) clearTimeout(t); });
 }
 //  5.31-01: 작업 보고 창의 진행 표시(activeWork) 쓰기 — 서버 응답을 끝없이 기다리지 않는다(_ackOrQueue 한 벌, 8초 뒤 «신호가 약해요 — 연결되면 저장» 띠).
@@ -4032,22 +4036,44 @@ export async function fbAddWorkReport(voyageKey, report) {
 //    계획은 mirWorkReport.planMirWorkReport(순수) — 여기는 읽기(진행 중 표시·명단)와 쓰기만 한다. 쓰는 모양은 작업 보고 창과 같다(activeWork 한 칸 + reports 한 건).
 //    전달 기록이다 — 보고 이름(by)은 그 호기 검수원(조 등록 → 로그인 작업자 → «검수원N»), 전한 사람은 relayBy 로 남는다. 그래서 관리자도 적는다(조회만은 막는다).
 //    못 읽으면 아무것도 쓰지 않고 던진다(조용한 실패 금지). 되돌리기(«취소»)용으로 바꾸기 전 값을 돌려준다.
-export async function fbPeekMirWorkCtx(voyageKey) {
+//    5.68: wr 를 주면 그 보고에 맞게 읽는다 — 호기 이동·배 전체 멈춤은 진행 중 표시를 안 바꾸므로 시각도 이름도 없는 말은 접속 명단만(호기 이동) 읽고, 붙은 말은 앞서 적은 보고(reports)까지 새로 읽는다.
+export async function fbPeekMirWorkCtx(voyageKey, wr = null) {
   if (!voyageKey) throw new Error('어느 배인지 몰라 적지 못했습니다.');
+  const light = !!wr && (wr.kind === 'move' || wr.kind === 'stop'), said = !!wr && !!(wr.at || wr.name || wr.unknown || wr.redo || wr.all || wr.self || wr.kind === 'many' || (light && !wr.equip && !wr.to && wr.move !== 'cancel' && wr.kind === 'move'));
+  const reps = said ? await _withTimeout(get(ref(db, `voyages/${voyageKey}/reports`)), '앞서 적은 보고 읽기') : null;
+  const reports = reps ? (reps.exists() ? (reps.val() || {}) : {}) : undefined;
+  if (light) {
+    if (!said) {   // 시각도 이름도 없는 철수·이동·복귀 — 그 호기 검수원 이름을 찾으려고 접속 명단만 읽는다. 못 읽어도 조 등록으로 적는다.
+      if (wr.kind !== 'move' || wr.move === 'cancel') return { activeWork: {}, inspectors: {}, reports };
+      try { const w0 = await _withTimeout(get(ref(db, 'inspectors')), '검수원 명단 읽기'); return { activeWork: {}, inspectors: w0.exists() ? (w0.val() || {}) : {}, reports }; } catch (e) { console.warn('[5.68] 접속 명단을 못 읽음 — 조 등록으로 이름을 찾는다', e); return { activeWork: {}, inspectors: {}, reports }; }
+    }
+    const who = await _withTimeout(get(ref(db, 'inspectors')), '검수원 명단 읽기');
+    return { activeWork: {}, inspectors: who.exists() ? (who.val() || {}) : {}, reports };
+  }
   const [aw, insp] = await Promise.all([
     _withTimeout(get(ref(db, `activeWork/${voyageKey}`)), '진행 중 작업 읽기'),
     _withTimeout(get(ref(db, 'inspectors')), '검수원 명단 읽기'),
   ]);
-  return { activeWork: aw.exists() ? (aw.val() || {}) : {}, inspectors: insp.exists() ? (insp.val() || {}) : {} };
+  return { activeWork: aw.exists() ? (aw.val() || {}) : {}, inspectors: insp.exists() ? (insp.val() || {}) : {}, reports };
 }
 export async function fbApplyMirWorkWrites(voyageKey, writes, activeWorkNow = {}, infoHatchDone = {}) {
   assertCanWork('미르 작업보고');
   if (!voyageKey || !Array.isArray(writes) || !writes.length) throw new Error('적을 보고가 없습니다.');
   if (writes.some((w) => w.report && w.report.via !== 'mir')) throw new Error('미르 전달 보고가 아닙니다.');
   //  감사 중1 — 진행 중 표시·보고·해치 표시를 **한 번에**(루트 update) 쓴다. 반쪽만 남지 않는다. 신호가 약하면 SDK 가 화면에 먼저 반영하고 연결되면 보낸다(_ackOrQueue — 작업 보고와 같은 규칙).
-  const undo = { voyageKey, reports: [], aw: [], hatch: [], at: Date.now() };
+  const undo = { voyageKey, reports: [], aw: [], hatch: [], fixes: [], at: Date.now() };
   const patch = {};
   for (const w of writes) {
+    if (w.fix) {
+      //  5.68: 앞서 적은 보고의 시각을 바로잡는다 — 지금 서버에 있는 보고가 계획할 때 본 그 보고일 때만(그 사이 지워졌거나 고쳐졌으면 적지 않고 던진다). 문지기는 보고 고치기(4.46)와 같은 판정.
+      const { key, next, me, was } = w.fix, path = `voyages/${voyageKey}/reports/${key}`;
+      const cur = (await _withTimeout(get(ref(db, path)), '앞서 적은 보고 읽기')).val();
+      const eds = cur && cur.edits ? (Array.isArray(cur.edits) ? cur.edits.length : Object.keys(cur.edits).length) : 0;
+      if (!cur || eds !== (Number(was) || 0) || String(cur.ts) !== String(next.ts)) throw new Error('앞서 적은 보고가 그 사이 바뀌었습니다 — 다시 말해 주세요.');
+      if (!canEditReport(cur, me)) throw new Error('그 보고는 보낸 사람만 고칠 수 있습니다.');
+      patch[path] = next; undo.fixes.push({ key, prev: cur, wrote: next });
+      continue;
+    }
     if (w.aw) {
       const { equip, mode, val } = w.aw;
       const prev = ((activeWorkNow || {})[equip] || {})[mode];
@@ -4055,14 +4081,22 @@ export async function fbApplyMirWorkWrites(voyageKey, writes, activeWorkNow = {}
       undo.aw.push({ equip, mode, prev: prev === undefined ? null : prev, wrote: val === undefined ? null : val });
     } else if (w.report) {
       const ts = Math.max(Date.now(), _lastReportTs + 1); _lastReportTs = ts;
-      patch[`voyages/${voyageKey}/reports/${ts}`] = { ...w.report, ts, created_at: new Date(ts).toISOString() };
+      patch[`voyages/${voyageKey}/reports/${ts}`] = { ...w.report, by: w.report.by || getMeToday() || '', ts, created_at: new Date(ts).toISOString() };   // 이름이 비면 이 기기의 오늘 이름(fbAddWorkReport 와 같게)
       undo.reports.push(ts);
     } else if (w.hatchDone) {
       for (const [c, act] of Object.entries(w.hatchDone)) { patch[`voyages/${voyageKey}/info/hatchDone/${c}`] = act; undo.hatch.push({ c, prev: (infoHatchDone || {})[c] ?? null, wrote: act }); }
     }
   }
+  const _t0 = Date.now();
   await _ackOrQueue(update(ref(db), patch), '미르 작업보고');
-  for (const w of writes) _logReport(voyageKey, w.report);
+  undo.queued = (_queuedAt['미르 작업보고'] || 0) >= _t0;
+  //  5.68: 바로잡은 시각은 되읽어 맞는지 본다 — 다르면 «바로잡았어요» 라고 하지 않는다.
+  if (!undo.queued) for (const f of undo.fixes) {
+    const at = (await _withTimeout(get(ref(db, `voyages/${voyageKey}/reports/${f.key}/saidAt`)), '바로잡은 시각 되읽기')).val();
+    if (Number(at) !== Number(f.wrote.saidAt)) { const e = new Error('바로잡은 시각을 되읽지 못했습니다 — 보고 목록을 확인해 주세요.'); e.unverified = true; throw e; }
+  }
+  for (const w of writes) if (!w.fix) _logReport(voyageKey, w.report);
+  if (undo.fixes.length) logWork('보고 고침', { voyageKey, mode: '' });
   return undo;
 }
 //  «보고 취소» — 방금 이 기기에서 미르가 적은 것을 되돌린다. 보고는 지운 보고(reports_deleted)로 옮기고,
@@ -4070,7 +4104,7 @@ export async function fbApplyMirWorkWrites(voyageKey, writes, activeWorkNow = {}
 export async function fbUndoMirWorkWrites(undo, me) {
   assertCanWork('미르 보고 취소');
   if (!undo || !undo.voyageKey) throw new Error('취소할 미르 보고가 없습니다.');
-  const vk = undo.voyageKey; let n = 0; const kept = [];
+  const vk = undo.voyageKey; let n = 0, back = 0; const kept = [];
   const same = sameRtdbVal;
   const patch = {};
   for (const ts of undo.reports || []) {
@@ -4079,6 +4113,10 @@ export async function fbUndoMirWorkWrites(undo, me) {
     patch[`voyages/${vk}/reports_deleted/${ts}`] = { ...snap.val(), _deletedAt: Date.now(), _deletedBy: String(me || ''), _deletedWhy: '미르 보고 취소' };
     patch[`voyages/${vk}/reports/${ts}`] = null;
     n++;
+  }
+  for (const f of undo.fixes || []) {   // 5.68: 바로잡은 보고는 바로잡기 전 값으로
+    const cur = await _withTimeout(get(ref(db, `voyages/${vk}/reports/${f.key}`)), '보고 읽기');
+    if (cur.exists() && same(cur.val(), f.wrote)) { patch[`voyages/${vk}/reports/${f.key}`] = f.prev; back++; }
   }
   for (const a of undo.aw || []) {
     const cur = await _withTimeout(get(ref(db, `activeWork/${vk}/${a.equip}/${a.mode}`)), '진행 중 작업 읽기');
@@ -4091,7 +4129,8 @@ export async function fbUndoMirWorkWrites(undo, me) {
   }
   if (Object.keys(patch).length) await _withTimeout(update(ref(db), patch), '미르 보고 취소');
   if (n) logWork('보고 지움', { voyageKey: vk, mode: '' });
-  return { n, kept };
+  if (back) logWork('보고 고침', { voyageKey: vk, mode: '' });
+  return { n, back, kept };
 }
 
 //  ★ 4.46 — **보고 고치기·지우기.** 검수사 2026-10-24 08:46 «잘못된 보고 수정기능은 보고자만 수정또는 삭제 할수 있게».

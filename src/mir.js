@@ -22,6 +22,7 @@
 
 import { underHeldOf } from './bayMode.js';   // 4.82-01: 위에 보류한 컨이 얹힌 아래 컨 — 화면 자동 가이드와 한 벌
 import { withdrawnCranesOf } from './craneMove.js';
+import { saidWhenOf, clockText, clockAskText } from './spokenClock.js';   // 5.68: 말한 시각 한 벌
 import { deckCoordMap } from './rzorPlan.js';   // 4.04-02: 덱플랜 좌표 «덱_줄_칸» (rzorPlan 은 import 가 없다 — 콘앱 번들에 가볍게 실린다)
 import {
   _storage, SK, isPyeongtaekPort, isPtk, sideCancelled, isWorkingNow, pickCarrierOp, pickDischargePol, EDI_PROTECTED_KEYS, isoToLabel, effectivePos, reeferTempOf, reeferTempExempt, applySpecialMarks, isReeferCheckSkipped,
@@ -48,6 +49,7 @@ import {
   guideTwinOf, swapWarnWordOf, hatchReportTs,   // 4.38: hatchReportTs — 해치 보고의 사건 시각 한 벌(자동 기록은 eventTs) · 4.23-01 3차: 자동 가이드와 같은 트윈 묶기(맞교환 자리는 짝 짐작 안 함) · 규격 다른 맞교환은 «자리 미정»(화면과 같은 말)
   degText,   // 5.13-01: 리퍼 온도 단위 한 벌,
   isFrPhotoMissing,   // 5.67: FR 사진 필요 판정 한 벌
+  crewNamesOf, otherShipAsk,   // 5.68: 그 배 조 등록에 있는 이름 · 말한 배가 열린 배인가
 } from './utils.js';
 import { foldBbCargo } from './bbCargo.js';   // 5.67: 지난 항차 견주기에도 BB 등록 FR 은 풀
 import {
@@ -2351,6 +2353,7 @@ export function parseGangPlan(q) {
   return { ship: m[1] ? m[1].toUpperCase() : '', plan };
 }
 export function _gangPlanReset() { for (const k of Object.keys(_gangPlans)) delete _gangPlans[k]; }
+const NO_REC = '알겠어요 🐱 다만 이 화면에서는 작업보고가 적히지 않아요 — 검수앱 미르(떠 있는 미르 칸이나 검색줄에서 "미르야")에서 말씀해 주세요.';   // 적는 손이 없는 화면의 답 한 벌
 export function answerOneRaw(query, ctx) {
   //  5.28 건의(질문 300 #98 · 건의 19·28·53) — 자료에 없는 배 이름을 대면 지금 배로 답하지 않는다.
   if (!(ctx && (ctx._fieldSub || ctx._fhLoose))) {
@@ -2453,7 +2456,7 @@ function _answerOneRawCore(query, ctx) {
   if (!c.smallTalkLast) { try { const st = mirSmallTalk(q); if (st) { if (c.workOnly) { _via('workHint'); return MIR_CALL_HINT; } return st; } } catch (e) { /* 잡담이 막혀도 일 이야기는 계속 */ } }   // 4.89: 작업용 검색줄(workOnly)은 잡담 대신 부르는 법 한 줄
 
   let p = null;
-  try { p = parseNaturalQuery(q); } catch (e) { p = null; }
+  try { p = parseNaturalQuery(q, { names: crewNamesOf(info || (v && v.info)) }); } catch (e) { p = null; }   // 5.68: 그 배 조 등록에 있는 이름도 검수원으로 알아본다
   if (!p) return null;
 
   //  ★ 5.28-05 — 이 항차 자료에 컨이 한 대도 없는 베이를 물으면 «0대»·«완료 0/0»·«단수 데이터 없음» 대신 그렇다고 말한다(2026-11-27 클로드2 시험 — 82·34·46베이).
@@ -2697,20 +2700,25 @@ function _answerOneRawCore(query, ctx) {
       _via('cancelBare');
       return '무엇을 취소할까요? 🐱 아무것도 바꾸지 않았어요. 방금 미르가 적은 작업보고면 «보고 취소», 호기 철수를 거두려면 «철수 취소» 라고 말해 주세요.';
     }
+    //  ★ 5.68 — 다른 배 이름을 붙인 보고(철수·작업보고·멈춤·교대)는 열린 배에 적지 않는다. 왜인지 말한다(적는 화면도 같은 판정으로 안 적는다).
+    {
+      const _sr = p.workRep || (p.moveSet && p.moveSet.kind !== 'ship' ? p.moveSet : null) || p.pauseSet || (p.crewSet && p.crewSet.timed ? p.crewSet : null), _oth = _sr && v && (p.mirCalled || c.mirBox || p.crewSet) ? otherShipAsk(_sr, c.voyageKey || '', v) : '';
+      if (_oth) { _via('otherShip'); return _oth; }
+    }
     //  ★ 5.13 작업보고 전달 — 적는 손은 화면(MirFab·통합검색)이다. 여기서는 받았다는 말만(실제 결과·되읽기·되묻기는 화면이 적은 뒤 붙인다).
     //  ★ 5.29-04 — 미르를 부르지 않은 작업보고 말(검색창 «15:45 4호기 작업중단 강풍대기»)은 적지 않는다(5.13 — 부른 말만 적는다). 엉뚱한 답(«갱 배분 — 베이사전») 대신 그렇게 말한다.
     if (p.workRep && p.workRep.kind === 'status' && /^(?:pause|resume)$/.test(p.workRep.verb) && !(p.mirCalled || c.mirBox) && app !== 'cone') {   // 감사 하 1 — 완료·시작·해치·콘박스 말은 종전 조회 답
       _via('workReportHint');
       const w = p.workRep;
-      const eqs = (w.equips && w.equips.length ? w.equips : [w.equip]).filter(Boolean).join('·');
-      const hm = w.at ? ` ${String(w.at.hh).padStart(2, '0')}:${String(w.at.mm).padStart(2, '0')}` : '';
+      const eqs = (w.equips && w.equips.length ? w.equips : [w.equip]).filter(Boolean).join('·') || '호기 안 말함';
+      const hm = w.at && w.at.hh >= 0 ? ` ${String(w.at.hh).padStart(2, '0')}:${String(w.at.mm).padStart(2, '0')}` : '';
       return `📝 작업보고로 들었어요(${eqs}${hm} ${w.verb === 'pause' ? '작업 중단' : w.verb === 'done' ? '완료' : w.verb === 'resume' ? '재개' : w.verb === 'start' ? '시작' : '보고'}${w.reason ? ' · 사유 ' + w.reason : ''}) — 아직 안 적었어요. 앱에 적으려면 앞에 «미르야» 를 붙여 말하거나 미르 창(🐱)에서 말해 주세요.`;
     }
     if (p.workRep && (p.mirCalled || c.mirBox)) {
       _via('workReport');
       if (p.workRep.kind === 'cancel') return app === 'cone' ? '콘앱 미르는 작업보고를 적지 않아요 🐱 검수앱 미르에서 해 주세요.' : '방금 미르가 적은 작업보고를 되돌릴게요 🐱';
       if (!hasShip || !v) return '어느 배 보고인지 몰라 적지 못했어요 🐱 배 이름을 붙여 주세요. (예: "미르야 KSKM 2호기 양하 완료")';
-      if (app === 'cone' || !c.moveRecorder) return '알겠어요 🐱 다만 이 화면에서는 작업보고가 적히지 않아요 — 검수앱 미르(떠 있는 미르 칸이나 검색줄에서 "미르야")에서 말씀해 주세요.';
+      if (app === 'cone' || !c.moveRecorder) return NO_REC;
       return '📝 작업보고 확인할게요 🐱';   // 5.13-01: 옛 문구(적는 중이라는 말)는 되묻기(안 적음) 위에서도 적은 것처럼 읽혔다(라이브 확인)
     }
     if (p.moveSet && p.moveSet.kind === 'ship' && (p.mirCalled || c.mirBox)) {
@@ -2734,15 +2742,25 @@ function _answerOneRawCore(query, ctx) {
       if (M.kind === 'roro') return '105호기는 램프(RORO)라 갱으로 안 셉니다 🐱 기록하지 않았어요. 크레인 호기(1~4호기)로 말씀해 주세요.';
       if (M.kind === 'range') return `평택 크레인은 1~4호기만 압니다 🐱 ${M.equip}은 기록하지 않았어요. 1~4호기로 말씀해 주세요.`;
       if (M.kind === 'cancel') {
+        if ((M.at || M.of) && app !== 'cone' && c.moveRecorder) return `🏗 ${M.equip ? `${M.equip} ` : ''}${M.of ? '복귀' : '철수'} 취소 — 확인할게요 🐱`;   // 5.68: 시각을 말한 취소·복귀 취소 — 찾아서 거두는 것도, 없다는 답도 적는 화면이 한다
+        if (M.of) return `알겠어요, ${M.equip ? `${M.equip} ` : ''}복귀 취소라고 들었어요 🐱 이 화면에서는 기록이 안 남아요 — 기록은 검수앱 미르(검색줄 마이크를 누르고 "미르야" 하면 나오는 미르 칸)에서 해 주세요.`;
         const _ws = withdrawnCranesOf(v);
         const _w = M.equip ? _ws.find((x) => x.equip === M.equip) : _ws[0];
         if (!_w) return M.equip ? `${koJosa(M.equip, '은')} 철수로 적힌 기록이 없어요 🐱 취소할 게 없어서 아무것도 안 바꿨어요.` : '취소할 철수 기록이 없어요 🐱 아무것도 안 바꿨어요.';
         if (app === 'cone' || !c.moveRecorder) return `알겠어요, ${_w.equip} 철수 취소라고 들었어요 🐱 이 화면에서는 기록이 안 남아요 — 기록은 검수앱 미르(검색줄 마이크를 누르고 "미르야" 하면 나오는 미르 칸)에서 해 주세요.`;
-        return `🏗 ${_w.equip} 철수 취소(복귀) — 적을게요 🐱 지금 일하는 호기 수가 바뀐 걸로 보고 끝나는 시각을 다시 계산해요.`;
+        return `🏗 ${_w.equip} 철수 취소 — 적을게요 🐱 지금 일하는 호기 수가 바뀐 걸로 보고 끝나는 시각을 다시 계산해요.`;
       }
-      const _txt = M.kind === 'withdraw' ? `${M.equip} 철수${M.to ? ` · ${M.to}로 이동` : ''}`
+      //  5.68: 시각·검수원·사유를 말했으면 함께 되읽는다. 못 쓰는 시각은 적지 않고 묻는다(기록하는 화면은 계획 workReportPlan 이 같은 말로 묻는다).
+      const _now = c._now || Date.now(), _w = saidWhenOf(M.at, _now), _who = [_w.ms ? clockText(_w.ms, _now) : '', M.name || ''].filter(Boolean).join(' ');
+      const _why = M.reason === '장비교체' && M.kind === 'withdraw' ? '' : M.reason ? `(사유 ${M.reason})` : '';
+      const _txt = (_who ? `${_who} ` : '') + (M.kind === 'withdraw' ? `${M.equip}${M.equip ? ' ' : ''}${M.reason === '장비교체' ? '장비교체' : '철수'}${M.to ? ` · ${M.to}로 이동` : ''}`
         : M.kind === 'move' ? `${M.equip ? M.equip + '에서 ' : ''}${M.to}로 이동`
-        : `${M.equip} 복귀`;
+        : `${M.equip}${M.equip ? ' ' : ''}복귀`) + _why;
+      if (_w.why || !(M.equip || M.to) || (M.names && M.names.length > 1)) {
+        if (app !== 'cone' && c.moveRecorder) return '📝 호기 이동 보고 확인할게요 🐱';   // 무엇을 다시 말해야 하는지는 적는 화면이 묻는다
+        return _w.why ? clockAskText(_w.why, M.at, _now, '', '04:21 1호기 철수') : `알겠어요, ${_txt} 라고 들었어요 🐱 다만 몇 호기인지 몰라요. 기록은 검수앱 미르에서 «04:21 1호기 철수» 처럼 말해 주세요.`;
+      }
+      if (_who && app !== 'cone' && c.moveRecorder) return `🏗 ${_txt} — 확인할게요 🐱`;   // 시각이나 이름을 말한 보고 — 적은 뒤에 화면이 되읽는다(앞서 적은 것을 바로잡을 수도, 되물을 수도 있다)
       if (app === 'cone' || !c.moveRecorder) return `알겠어요, ${_txt}라고 들었어요 🐱 이 화면에서는 기록이 안 남아요 — 기록은 검수앱 미르(검색줄 마이크를 누르고 "미르야" 하면 나오는 미르 칸)에서 해 주세요.`;
       return `🏗 ${_txt} — 적을게요 🐱 지금 일하는 호기 수가 바뀐 걸로 보고 끝나는 시각을 다시 계산해요. (되돌리려면 "철수 취소"·"N호기 복귀")`;
     }
@@ -2760,7 +2778,7 @@ function _answerOneRawCore(query, ctx) {
         //    화난 다른 배로 돌리지 않는다(«MCAT 작업중단 …») · 화난 배가 없고 같은 사유로 이미 멈춤이 적힌 배가 있으면 «이미 적혀 있어요».
         if (c.mirBox && p.pauseSet.sure && c.voyages && typeof c.voyages === 'object') {
           const _now = c._now || Date.now();
-          const _tok = (String(p.pauseSet.raw || q).toUpperCase().match(/(?<![A-Z])[A-Z]{4}(?![A-Z])/g) || []).filter((w) => !/^(?:STOP|WIND|RAIN|WAIT|REST|YARD|GANG|PCTC|PNCT|LOLO|RORO|XRAY|CFS|TIDE|GATE|BERT|HOLD|DECK)$/.test(w));   // 배 코드 꼴(영문 네 글자)만 — «TOS·GPS·CATOS» 는 배 이름이 아니다(2차 시뮬 재)
+          const _tok = (String(p.pauseSet.raw || q).toUpperCase().match(/(?<![A-Z])[A-Z]{4}(?![A-Z])/g) || []).filter((w) => !/^[A-Z]{3}U$|^(?:STOP|WIND|RAIN|WAIT|REST|YARD|GANG|PCTC|PNCT|LOLO|RORO|XRAY|CFS|TIDE|GATE|BERT|HOLD|DECK)$/.test(w));   // 배 코드 꼴(영문 네 글자)만 — «TOS·GPS·CATOS» 는 배 이름이 아니다(2차 시뮬 재)
           if (_tok.length) return `${_tok[0]} — 앱 항차 목록에서 그 배를 찾지 못해 적지 못했어요 🐱 배 이름(영문 네 글자)을 확인해서 다시 말씀해 주세요.`;
           const _tg = pauseTargetsOf(c.voyages, c.heartbeat || null, _now);
           if (_tg.length) {
@@ -2780,6 +2798,8 @@ function _answerOneRawCore(query, ctx) {
         return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}쉬는 걸로 들었어요 🐱 다만 어느 배인지 몰라 적지 못했어요. 배 이름을 붙여 주세요. (예: "미르야 MCAT ${R.replace(' ', '')}")`;
       }
       if (app === 'cone') return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}쉬는 걸로 들었어요 🐱 중단 기록은 검수앱 작업 보고 → 작업 중단에서 남겨 주세요 — 콘앱은 적는 손이 없어요.`;
+      if (c.limited && !c.moveRecorder) return NO_REC;   // 5.68: 양하·선적 탭 검색칸 — 다른 보고 말과 같은 안내(적지 않는 말에 «적을게요» 라고 하지 않는다)
+      if ((p.pauseSet.at || p.pauseSet.name || p.pauseSet.redo) && c.moveRecorder) return '⏸ 작업 중단 보고 확인할게요 🐱';   // 5.68: 시각이나 이름을 말한 멈춤 — 적은 뒤에 화면이 되읽는다
       const wp0 = workPauseOf(v, c._now || Date.now(), null, { perEquip: true });
       if (wp0 && (wp0.reason === R || !p.pauseSet.known)) return `알겠어요 🐱 앱에도 ${wp0.equipKo ? wp0.equipKo + ' ' : ''}${wp0.ko} ${_hm(wp0.ts)} 중단(사유 ${wp0.reason || R})으로 기록돼 있어요. 누가 왜 쉬냐고 물으면 그 사유를 알려 드릴게요.`;
       return p.pauseSet.known
@@ -2983,7 +3003,7 @@ function _answerOneRawCore(query, ctx) {
   if (p.crewSet || (p.crewQuery && !(p.crewQuery.kind === 'poolPlan' && !v))) {   // 5.16: 배 없는 «교대표» 는 아래 갈래로
     if (!v) return '어느 배 말씀인지 배 이름을 붙여 주세요 — 예: «OBWH 1호기 홍길동 3호기 김철수» · «SWMM 홍길동 몇 개 했어»';
     if (p.crewSet && app === 'cone') return '호기 검수원은 검수앱에서 적어 주세요 — 콘앱은 적는 손이 없어요.';   // 재감사: 콘앱엔 fbSetVoyageCraneCrew 가 없다
-    if (p.crewSet) { try { return crewSetText(resolveCrewSides(p.crewSet, v), ship, c._now || Date.now(), (v && v.info) || null); } catch (e) { /* 본체로 */ } }
+    if (p.crewSet) { try { return crewSetText(resolveCrewSides(p.crewSet, v), ship, c._now || Date.now(), (v && v.info) || null, v || null); } catch (e) { /* 본체로 */ } }
     if (p.crewQuery && c.crewAnswer) { try { const a = c.crewAnswer(p.crewQuery); if (a) return a; } catch (e) { /* 본체로 */ } }
   }
 

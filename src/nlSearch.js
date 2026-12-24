@@ -7,7 +7,8 @@
 import { shiftWordOf, dateWordOf, isTermApplied, isEdiApplied, shiftGangKey, currentShift, isoToLabel, reeferTempOf, reeferTempExempt, reeferTempSummary, fmtPos, normalizeBay, formatWt, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel, isPyeongtaekPort, APP_VERSION, planWorkStart, getPierFromBerth, describeMovePath, dupSealMap, overDims, parseCraneStarts, isoCheckDigit, isoFixLastDigit, parseCrewPool, parseCraneCrew, resolveCrewSides, crewShiftKey, crewWorkStats, parseCatosPos, koJosa, completedByLabel, dropFilledBookingSlots, extraOfListNote, mfnNote } from './utils.js';
 import { voyagePierOf, degText } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
-import { crewNameAt, crewPoolLogOf } from './utils.js';
+import { crewNameAt, crewPoolLogOf, gangEquipNo } from './utils.js';
+import { craneMoveEventsOf, craneLeftSpansOf, pnctCraneEyeOf, craneLeftNowOf, crewCraneNo } from './utils.js';   // 5.68: 철수·이동·복귀 읽기 한 벌(상황판과 같은 답)
 import { parseTimedCrew, timedCrewText } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.16: 공동 담당 교대표
 import { shipFlag } from './shipPolicyCore.js';
 import { isNoRestShip, WORK_SHIFTS, workMinutesBetween } from './workShift.js';   // 5.43-01 02d: 근무표 한 벌을 workShift.js 로 옮김   // ★ 일괄수리(2026-11-10): 선박 성질표 — 휴게 없는 배(noRest)
@@ -15,7 +16,9 @@ import { isoShown, sealFormatAnomalies, ediSealMapOf, isCustomsSrc, sealCheckOf,
 import { ISO_CONFLICT_WHY, ISO_OT_CHECK_WHY, isLen45Iso } from './utils.js';   // 4.27-01: ISO_OT_CHECK_WHY 오픈탑 높이 점검요망   // 4.25-01: 규격 갈림 설명 한 벌(진단 패널과 같은 말)
 import { posWordOf } from './utils.js';   // 4.23-01 3차: 컨 자리 말 한 벌(규격 다른 맞교환은 «자리 미정(앱 짐작 …)») — 미르 머리줄과 같은 말
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌(마감텔리 칸을 20·40·45 로 접은 것)
-import { parseMirWorkReport } from './workReportParse.js';   // 5.13: 미르에게 말로 전한 작업보고(시작·완료·중단·재개·해치·콘박스·취소)
+import { parseCraneMove } from './craneMoveParse.js';   // 5.68: 호기 이동 말(4.76·5.14) — 시각·이름·사유와 함께
+import { readReportWords, dropShip, notDoneOf, CALL_RE } from './reportWords.js';   // 5.68: 보고 말에서 누가·몇 시·몇 호기를 가려내는 한 벌
+import { parseMirWorkReport, parseReportList, craneStopOf, stopReasonOf, STOP_BY_END } from './workReportParse.js';   // 5.13: 미르에게 말로 전한 작업보고(시작·완료·중단·재개·해치·콘박스·취소)
 import { allStaffNames } from './staffList.js';   // ★ 3.8: «김성일 몇 개 했어» — 질문 속 검수원 이름을 알아본다   // TallyOne 1.22: 도선→작업개시   // 1.76-05: 실번호 중복 판정 단일 소스
 // TallyOne 1.65: 자연어가 앱 기능을 설명한다 — 매뉴얼·기능색인이 곧 지식원이다.
 import { FEATURE_INDEX, FEATURE_SYNONYMS } from './data/featureIndex.js';
@@ -133,7 +136,8 @@ export function isBayTidyAsk(text) {
   try { return !!parseNaturalQuery(String(text == null ? '' : text)).bayTidy; } catch (e) { console.warn('[4.81-01] 베이 정리 말 판정 실패:', e); return false; }
 }
 
-export function parseNaturalQuery(text) {
+//  opt.names — 직원 명단에 없어도 알아볼 이름(그 배 조 등록 — 5.68 «홍길동 04:21 1호기 철수»)
+export function parseNaturalQuery(text, opt = null) {
   //  2.70-02: 마지막 질문을 남긴다 — 크래시 신고(ErrorBoundary)에 «무엇을 물었을 때» 가 실린다.
   try { if (typeof window !== 'undefined') window.__lastQuery = String(text || ''); } catch (e) { /* 무시 */ }
   //  ★ 3.53-04 (검수사 2026-09-17 — 09-16 21:39 김판석 «1억이 다음 작업은 어디야» 는 «1호기» 를 음성이 «1억이» 로 받아쓴 것,
@@ -195,99 +199,74 @@ export function parseNaturalQuery(text) {
   };
   if (!text) return result;
   result._raw = String(text);   // ★ 2.57: 뜻 답안지(mirKnowledge·용어집)는 원문으로 찾는다
-  let t = String(text).toLowerCase();
+  const _names = opt && Array.isArray(opt.names) && opt.names.length ? [...new Set([...allStaffNames(), ...opt.names])] : allStaffNames();
+  let t = String(text).toLowerCase(), _to = String(text);
   // 1.91 (검수사 확정 «미르야 하면 네 하고 답변도 하고»): 호출어를 벗기고 나머지를 질문으로.
   {
-    const _mir = /^\s*(?:미르\s*(?:야|아|님)(?![가-힣])|미르(?=[\s,!?？~.]|$)|밀양(?=[\s,!~.]))\s*[,!?？~.\s]*/;   // 4.89 감사 권장 1: «미르» 바로 뒤에 한글이 붙으면(«미르가 뭐야»·«미르는 어디»·«미르코»·«미르야드») 부름이 아니다 — 부름은 «미르야/미르아/미르님»(뒤 한글 없음) 또는 «미르» 뒤 띄어쓰기·쉼표·물음표·끝   // 4.39-02: «밀양 실오류 …» — 음성이 «미르야» 를 «밀양» 으로 받아 적었다(검수사 2026-10-20 16:37 실입력)   // 3.69: «미르 야드 바빠» 의 «야» 는 호격이 아니다(«야드»·«야간»·«야식» — 재감사 1)
+    const _mir = CALL_RE;   // 5.68: 부르는 말은 reportWords 한 벌(보고 말에서 걷어 내는 것과 같은 판정) · 4.89 감사 권장 1: «미르» 바로 뒤에 한글이 붙으면(«미르가 뭐야»·«미르는 어디»·«미르코»·«미르야드») 부름이 아니다 — 부름은 «미르야/미르아/미르님»(뒤 한글 없음) 또는 «미르» 뒤 띄어쓰기·쉼표·물음표·끝   // 4.39-02: «밀양 실오류 …» — 음성이 «미르야» 를 «밀양» 으로 받아 적었다(검수사 2026-10-20 16:37 실입력)   // 3.69: «미르 야드 바빠» 의 «야» 는 호격이 아니다(«야드»·«야간»·«야식» — 재감사 1)
     if (_mir.test(t)) {
       result.mirCalled = true;
       t = t.replace(_mir, '');
       if (!t.replace(/[?？!.~,\s]/g, '')) result.mirHello = true;   // 4.87-08: «미르야?»·«미르?» 처럼 물음표만 붙여 불러도 인사(종전엔 물음표가 남아 못 알아들었다)
     }
+    const _oi = _to.toLowerCase().lastIndexOf(t); _to = _oi >= 0 && t ? _to.slice(_oi, _oi + t.length) : t;   // 5.68: 보고 말은 말한 그대로 읽는다 — 사유의 컨번호(«HALU 컨»)가 소문자로 적히지 않게
     //  ★ 4.34-02 — 검수사 2026-10-18 14:49 «미르가 작업신호가 없으면 불안해 합니다. 그래서 쉬고 있으라고 알려준것이고. 다른 사용자가 왜 작업또는 일 안해 하고 물으면 중단사유를 알려줘야 합니다.»
     //    사유 낱말 + 멈춤 낱말이 있고 묻는 말이 아니면 «작업이 멈췄다는 알림»이다.
     //    사유 낱말이 없어도 «작업중단 이라고 했잖아 쉬고있어» 처럼 멈춤을 알리면 같은 알림이다(사유는 «쉬는 중»). 미르를 부른 말이 아니어도 서지만
     //    (미르 칸에는 부름말 없이 치므로) 미르가 답하고 적는 쪽이 부름 여부를 확인한다 — called 에 담는다.
     if (t.trim()) {
+      const _pw = readReportWords(_to, _names), _pt = _pw.core, _px = _pt.replace(STOP_BY_END, '$1').replace(/\S*(?:끝나|끝났|종료)\S*서\s+(?=.*(?:중단|중지))/, '');   // 5.68: 시각·이름을 걷어 낸 글로 멈춤을 읽는다(«홍길동 03:00 강풍으로 작업 중단» · 시각도 이름도 없으면 말한 그대로)
       //  4.42-02 (2차 시뮬 5): 쉬운 말 날씨·고장도 사유로 — «바람 불어서»→강풍 대기 · «비 와서»→우천 대기 · «크레인 고장»→장비 고장(«바람 쐬고»·«바람 맞았어»·«준비가 와» 는 아니다)
-      const _wr = /강풍|태풍|바람(?!\s*(?:쐬|쐐|피|났|나서|맞|빠))|안개|우천|폭우|호우|(?<![가-힣])비\s*(?:가\s*)?(?:와|오|온|옴|내리|때문)|(?:장비|크레인|기계|설비|스프레더)\s*(?:가\s*|이\s*)?고장|야드\s*(?:가\s*|의\s*)?(?:혼잡|사정|문제|상황|포화|만차|정체)|점심|식사/.exec(t);
+      const _wr = /강풍|태풍|바람(?!\s*(?:쐬|쐐|피|났|나서|맞|빠))|안개|우천|폭우|호우|(?<![가-힣])비\s*(?:가\s*)?(?:와|오|온|옴|내리|때문)|(?:장비|크레인|기계|설비|스프레더)\s*(?:가\s*|이\s*)?고장|야드\s*(?:가\s*|의\s*)?(?:혼잡|사정|문제|상황|포화|만차|정체)|점심|식사/.exec(_pt);
       //  4.42-02 (감사 상-1·권고 — 떠 있는 미르가 배 이름 없이 화난 배들에 적게 되면서 잘못 잡은 말의 값이 커졌다): 다시 시작·풀림(«강풍대기 해제됐어»·«대기 풀림»·«종료»·«대기 끝»·«잦아들어서») ·
       //    바람(«쉬고 싶어») · 방법(«어떻게») · 다른 배·옆 터미널 얘기(«다른 배는 강풍 대기래») · 지난·앞날(«어제·내일») · 한 호기 일(«2호기만») 은 멈춤 알림이 아니다.
       //    2차 시뮬 3 — 우리 현장 소식을 전하는 말(«포맨이 강풍대기래»·«반장님이 작업 중단이래»)·«아까부터 강풍대기였어»·«강풍대기 시작해서»·«풀려야 시작»·«안 잦아들어서»·«멈춘 지 오래» 는 멈춤 알림이다.
       //    사유 낱말 없이 «대기» 만 있고 그 주어가 차·컨·야드면(«트럭 대기 중»·«차가 안 와서 대기 중»·«리퍼 작업 대기 중»·«야드 대기») 배 작업 멈춤이 아니다
       //    («구급차 와서 대기 중»·«아파트 앞 대기» 는 4.38 3·4차 감사대로 종전 멈춤 — smoke_mirbusy438).
-      const _vehWait = !_wr && !/쉬고|쉬는|쉬어|멈|중단|스톱|스탑|작업\s*안|못\s*(?:해|하)/.test(t) && /트럭|차량|차가|리퍼|컨테이너|야드/.test(t);
-      if (!_vehWait && /대기|쉬고|쉬는|쉬어|멈|중단|스톱|스탑|작업\s*안|못\s*(?:해|하)/.test(t) && !/[?？]|왜|몇|언제|얼마|어디|누구|이유|(?:사유|이유)\s*(?:가|는|이|를)?\s*(?:뭐|무엇|알려|말해)|뭐\s*때문|무슨\s*(?:사유|이유|일)|재개|다시\s*시작|시작했|끝났|풀렸|걷혔|그쳤|그만/.test(t)
-          && !/연습|퀴즈|문제\s*(?:내|좀|세|두|한)|공부|외우|(?:이니까|니까|이라서|이라|인데|는데).{0,30}(?:내|보여|가르쳐|읽어|들려|불러)\s*(?:줘|줄래|주세요|주실)/.test(t)   // ★ 5.28-05: «쉬는 시간이니까 베이 위치 읽기 연습 문제 세 개 내줘» 는 부탁이지 멈춤 알림이 아니다(2026-11-27 22:33 클로드2 시험 — TMPZ 에 중단 보고가 적혔다). «작업 중단해 줘»·«강풍대기 알려줘»·«기록해줘» 같은 보고는 그대로(감사 상 1)
-          && !/해제|풀림|풀렸|풀려(?!야)|풀리(?!면|길|기)|종료|끝\s*(?:났|남|나|이|$)|(?<!안\s?)잦아|시작\s*해(?![서야])|시작하자|싶|어떻게|방법|어제|내일|모레|\d\s*호기\s*만|(?:다른|옆)\s*(?:배|선박|터미널|부두|선석)/.test(t)
-          && !(!_wr && /숨|가슴|아파(?!트)|아프|어지러|다쳤|다치|다쳐|쓰러|구급|119|살려|죽(?:고|을|겠|어)/.test(t) && !/작업|중단|스톱|스탑|대기|멈|비\s*(?:와|오|온)|바람/.test(t))) {   // 4.38 재감사: 멈춤 낱말이 «쉬어·쉬고» 뿐인 몸·위기 말(«숨이 안 쉬어져»·«어지러워서 쉬는 중»)은 작업 멈춤 알림이 아니다 — 생활회화(위기 신호 규칙)로 간다. «사람 다쳐서 작업 멈췄어» 처럼 작업 멈춤을 분명히 말하거나 아는 사유(강풍·우천·점심…)가 있으면 종전대로 적는다(3·4차 감사)
+      const _vehWait = !_wr && !/쉬고|쉬는|쉬어|멈|중단|스톱|스탑|작업\s*안|못\s*(?:해|하)/.test(_pt) && /트럭|차량|차가|리퍼|컨테이너|야드/.test(_pt);
+      if (!_vehWait && /대기|쉬고|쉬는|쉬어|멈|중단|스톱|스탑|작업\s*안|못\s*(?:해|하)/.test(_pt) && !/[?？]|왜|몇|언제|얼마|어디|누구|이유|(?:사유|이유)\s*(?:가|는|이|를)?\s*(?:뭐|무엇|알려|말해)|뭐\s*때문|무슨\s*(?:사유|이유|일)|재개|다시\s*시작|시작했|끝났|풀렸|걷혔|그쳤|그만/.test(_px)
+          && !/연습|퀴즈|문제\s*(?:내|좀|세|두|한)|공부|외우|(?:이니까|니까|이라서|이라|인데|는데).{0,30}(?:내|보여|가르쳐|읽어|들려|불러)\s*(?:줘|줄래|주세요|주실)/.test(_pt)   // ★ 5.28-05: «쉬는 시간이니까 베이 위치 읽기 연습 문제 세 개 내줘» 는 부탁이지 멈춤 알림이 아니다(2026-11-27 22:33 클로드2 시험 — TMPZ 에 중단 보고가 적혔다). «작업 중단해 줘»·«강풍대기 알려줘»·«기록해줘» 같은 보고는 그대로(감사 상 1)
+          && !/해제|풀림|풀렸|풀려(?!야)|풀리(?!면|길|기)|종료|끝\s*(?:났|남|나|이|$)|(?<!안\s?)잦아|시작\s*해(?![서야])|시작하자|싶|어떻게|방법|어제|내일|모레|\d\s*호기\s*만|(?:다른|옆)\s*(?:배|선박|터미널|부두|선석)/.test(_px)
+          && !notDoneOf(_pt, { stop: true })   // 5.68: «작업 중단 안 했어»·«중단하지 마»·«작업 중단 예정» 은 일어난 일이 아니다(판정 한 벌 — 호기 이동·작업보고와 같은 것). 전하는 말(«포맨이 강풍대기래»)은 종전대로 받는다
+          && !(!_wr && /숨|가슴|아파(?!트)|아프|어지러|다쳤|다치|다쳐|쓰러|구급|119|살려|죽(?:고|을|겠|어)/.test(_pt) && !/작업|중단|스톱|스탑|대기|멈|비\s*(?:와|오|온)|바람/.test(_pt))) {   // 4.38 재감사: 멈춤 낱말이 «쉬어·쉬고» 뿐인 몸·위기 말(«숨이 안 쉬어져»·«어지러워서 쉬는 중»)은 작업 멈춤 알림이 아니다 — 생활회화(위기 신호 규칙)로 간다. «사람 다쳐서 작업 멈췄어» 처럼 작업 멈춤을 분명히 말하거나 아는 사유(강풍·우천·점심…)가 있으면 종전대로 적는다(3·4차 감사)
         const _k = _wr ? _wr[0].replace(/\s+/g, '') : '';
-        const _name = !_wr ? '쉬는 중' : /^(?:강풍|태풍|바람)/.test(_k) ? '강풍 대기' : /^안개/.test(_k) ? '안개 대기' : /^(?:우천|폭우|호우|비)/.test(_k) ? '우천 대기' : /고장$/.test(_k) ? '장비 고장' : /^야드/.test(_k) ? '야드 혼잡' : /^(?:점심|식사)/.test(_k) ? '점심 식사' : _k;
+        const _name = !_wr ? '쉬는 중' : /^(?:강풍|태풍|바람)/.test(_k) ? '강풍 대기' : /^안개/.test(_k) ? '안개 대기' : /^(?:우천|폭우|호우|비)/.test(_k) ? '우천 대기' : /고장$/.test(_k) ? '장비 고장' : /^야드/.test(_k) ? '야드 혼잡' : /^(?:점심|식사)/.test(_k) ? (/점심/.test(_pt) ? '점심 식사' : ((/(?:저녁|야간|새벽|밤|아침|조|석|중)\s*식사/.exec(_pt) || ['식사'])[0]).replace(/\s+/g, ' ')) : _k;   // 5.68: 밤 식사를 «점심 식사» 로 적지 않는다 — 말한 그대로
         //  4.42-02 sure — 사유 낱말이 있거나 «작업 중단·작업 멈춤·다들 쉬어» 처럼 작업 멈춤을 분명히 말했다. 아니면(«소리 멈춰»·«스캔 못 해»·«YT 대기») 잘못 잡은 말일 수 있어
         //    미르가 화난 배에 적지 않고 종전처럼 약한 답(모델)으로 둔다(2차 시뮬 1·6).
         //    2차 시뮬(재) — 날씨 낱말이 섞인 불평·명령(«비 와서 사진 못 해»·«바람 때문에 소리 멈춰»·«비 와서 잠깐 쉬고 올게»·«비 와서 트럭 대기 중»·«비 오면 대기해»)은 sure 가 아니다:
         //    멈춤이 지금 상태로 말해져야 하고(대기·쉬고 있·쉬는 중·멈췄·멈춤·중단·스톱 — «못 해»·«멈춰»·«쉬고 올게» 뿐이면 아님) · 폰·화면·앱·사진·스캔·로그인·트럭·차 일이 아니고 · 조건(«오면·불면»)·내 볼일(«올게»)이 아니어야 한다.
-        const _sure = (!!_wr || /작업\s*(?:이|을|도|은|는)?\s*(?:중단|스톱|스탑|멈)|(?:다들|모두|전부)\s*쉬/.test(t))
-          && /대기|쉬고\s*있|쉬는\s*중|멈췄|멈춤|멈춘|멈추고\s*있|중단|스톱|스탑|작업\s*안/.test(t)
-          && !/폰|화면|앱\s*(?:이\s*)?멈|사진|스캔|로그인|트럭|차량|차가/.test(t)
-          && !/(?:오|불|내리|와|되|하)면(?![가-힣])|올게|올께|다녀올|갔다\s*올/.test(t);
-        result.pauseSet = { reason: _name, raw: t, known: !!_wr, sure: _sure, called: !!result.mirCalled };
+        const _sure = (!!_wr || /[가-힣](?:로|(?<!에)서|이라|때문에)\s*(?:중단|중지)(?!\S*라고)|작업\s*(?:이|을|도|은|는)?\s*(?:중단|스톱|스탑|멈)|(?:선적|양하|하역)\s*(?:이|을|를|은|는)?\s*(?:중단|중지)|(?:다들|모두|전부)\s*쉬/.test(_pt))
+          && /대기|쉬고\s*있|쉬는\s*중|멈췄|멈춤|멈춘|멈추고\s*있|중단|스톱|스탑|작업\s*안/.test(_pt)
+          && !/폰|화면|앱\s*(?:이\s*)?멈|사진|스캔|로그인|트럭|차량|차가/.test(_pt)
+          && !/(?:오|불|내리|와|되|하)면(?![가-힣])|올게|올께|다녀올|갔다\s*올/.test(_pt);
+        result.pauseSet = { reason: _name, raw: _to, known: !!_wr, sure: _sure, called: !!result.mirCalled, ...(_pw.at ? { at: _pw.at } : {}), ...(_pw.names.length ? { name: _pw.names[0].name } : {}), ...(_pw.redo ? { redo: true } : {}), ...(_pw.was ? { was: true } : {}), ...(_pw.ship ? { ship: _pw.ship, voy: _pw.voy } : {}) };
+        //  5.68 «야식으로 작업 중단»·«선사 지시로 작업 중단» — 칩에 없는 사유도 말한 대로 남긴다
+        if (!_wr && _sure) { const _why = stopReasonOf(_pt); if (_why) Object.assign(result.pauseSet, { reason: _why, known: true }); }
       }
     }
   }
 
   //  ★ 4.76 호기 이동 — «1호기 철수»·«2호기로 이동»·«1호기에서 2호기로 장비교체»·«1호기 복귀»·«철수 취소». 검수사 2026-11-08 «장비교체 철수 같은것들을 앱에서 바꿀수 있어야 합니다».
-  //  { kind: 'withdraw'|'move'|'return'|'cancel', equip, to, raw } — 기록은 화면(MirFab·SearchPanel)이 crane_move 보고로 적는다(craneMove.js 한 벌).
-  {
-    const _mt = String(t || '');
-    if (_mt.trim() && !/[?？]|왜|몇|언제|어디|누구|무슨/.test(_mt)) {
-      //  호기 번호는 앞 글자가 숫자가 아닌 1~9 한 자리만 — «105호기»·«15호기»가 5호기로 읽히지 않게(독립 감사). 105호기는 RORO 램프라 갱이 아니다(kind 'roro' — 기록하지 않고 미르가 그렇게 답한다).
-      const _NO = '(?<!\\d)(\\d{1,3})\\s*호기';
-      const _ok = (d) => /^[1-4]$/.test(d);   // 평택 크레인은 1~4호기 — 5~9호기는 기록하지 않고 미르가 «1~4호기만 압니다» 라고 답한다(kind 'range')
-      const _bad = (d) => /^[5-9]$/.test(d) || d === '105';
-      const _badSet = (d) => (d === '105' ? { kind: 'roro', equip: '105호기', to: '', raw: _mt } : { kind: 'range', equip: `${d}호기`, to: '', raw: _mt });
-      //  «철수 하지마»·«철수 안 해도 돼»·«철수할 예정»·«철수하라고 했어»·«이동한 거 아니야» 는 지금 일어난 일이 아니다 — 기록하지 않는다.
-      const _NOREC = /(?:철수|이동|복귀|교체)\s*(?:를\s*|은\s*|는\s*)?(?:하지\s*마|하지\s*말|안\s*해도|해도\s*돼|할\s*(?:예정|거야|거예요|겁니다|계획|까|게|래)|하라고|하래|하기로|한\s*(?:거|건|게)\s*아니|한\s*것\s*아니|했다고\s*안|안\s*(?:했|한|함))/;
-      const _N = (x) => `${x}호기`;
-      const _CANCEL = /철수\s*(?:를\s*|는\s*)?(?:취소|아니|안\s*(?:했|함|한)|하지\s*않|한\s*(?:거|건|게)\s*아니|한\s*거\s*아냐)|철수\s*(?:한|했)(?:거|건|게|것)\s*아니/;
-      let _m;
-      if (_CANCEL.test(_mt)) {
-        //  부정문·취소 — 철수가 아니다. «3호기 철수 취소» 처럼 호기를 말하면 그 호기만.
-        const _e = new RegExp(_NO).exec(_mt);
-        result.moveSet = { kind: 'cancel', equip: _e && _ok(_e[1]) ? _N(_e[1]) : '', to: '', raw: _mt };
-      } else if (_NOREC.test(_mt)) {
-        /* 일어난 일이 아니다 — 기록하지 않는다 */
-      } else if ((_m = new RegExp(`${_NO}\\s*(?:에서|는|가|를|가\\s*)?\\s*(?:장비\\s*)?(?:교체|이동|옮)\\S*\\s*${_NO}`).exec(_mt)) || (_m = new RegExp(`${_NO}\\s*에서\\s*${_NO}\\s*(?:로|으로)`).exec(_mt))) {
-        if (_ok(_m[1]) && _ok(_m[2])) result.moveSet = { kind: 'move', equip: _N(_m[1]), to: _N(_m[2]), raw: _mt };
-        else if (_bad(_m[1])) result.moveSet = _badSet(_m[1]); else if (_bad(_m[2])) result.moveSet = _badSet(_m[2]);
-      } else if ((_m = new RegExp(`${_NO}\\s*(?:는|가|를|도)?\\s*철수`).exec(_mt))) {
-        if (_ok(_m[1])) {
-          const _to = new RegExp(`${_NO}\\s*(?:로|으로)\\s*(?:이동|옮|갔|가|넘어|바꿔)`).exec(_mt);
-          result.moveSet = { kind: 'withdraw', equip: _N(_m[1]), to: _to && _ok(_to[1]) ? _N(_to[1]) : '', raw: _mt };
-        } else if (_bad(_m[1])) result.moveSet = _badSet(_m[1]);
-      } else if ((_m = new RegExp(`${_NO}\\s*(?:(\\d{1,2})\\s*(?::|시)\\s*(\\d{1,2}|반)?\\s*분?\\s*(?:에|부터|쯤)?\\s*)?([A-Za-z]{4})(?:\\s*\\d{3,5}[A-Za-z]?)?\\s*(?:으로|로|에)\\s*(?:이동\\s*(?:했|함|됐|됨|완료)|이동(?=\\s*(?:맞|$|[.!~])|\\s*$)|옮겼|넘어갔|갔(?:어|다|음|습니다|어요|네)?(?=\\s*(?:맞|$|[.!~]))|투입\\s*(?:했|됐|함|됨)|붙었)`).exec(_mt))) {
-        //  5.14 «2호기 04:00 KSKM으로 이동» — 호기가 다른 배로 옮김(검수사 2026-11-19 07:28). 판정·답·기록은 craneShipMove.js 한 벌.
-        //    지난 일·보고 꼴만 받는다(감사 상1) — «가야 돼»·«가지마»·«옮길게»·«이동해»·«넘어갈 거야»·«붙일까» 는 기록 말이 아니다.
-        const _neg = /안\s*맞|아니|틀려|틀렸|틀린/.test(_mt);
-        if (_ok(_m[1])) result.moveSet = { kind: 'ship', equip: _N(_m[1]), to: '', toShip: _m[4].toUpperCase(), hh: _m[2] == null ? '' : _m[2], mm: _m[3] == null ? '' : (_m[3] === '반' ? '30' : _m[3]), force: !_neg && /맞아|맞다|맞습니다|맞아요|확실/.test(_mt), raw: _mt };
-        else if (_bad(_m[1])) result.moveSet = _badSet(_m[1]);
-      } else if ((_m = new RegExp(`${_NO}\\s*(?:로|으로)\\s*(?:이동|옮겼|갔|넘어|바꿨|바꿔)`).exec(_mt))) {
-        if (_ok(_m[1])) result.moveSet = { kind: 'move', equip: '', to: _N(_m[1]), raw: _mt };
-        else if (_bad(_m[1])) result.moveSet = _badSet(_m[1]);
-      } else if ((_m = new RegExp(`${_NO}\\s*(?:복귀|재투입|다시\\s*투입|다시\\s*들어)`).exec(_mt))) {
-        if (_ok(_m[1])) result.moveSet = { kind: 'return', equip: _N(_m[1]), to: '', raw: _mt };
-        else if (_bad(_m[1])) result.moveSet = _badSet(_m[1]);
-      }
-    }
-  }
+  //    5.68: 문법은 craneMoveParse.js 한 벌로 옮겼다 — 시각·이름·사유를 같이 읽는다(«04:21 홍길동 1호기 철수»). 기록은 화면(MirFab·SearchPanel)이 crane_move 보고로 적는다(craneMove.js).
+  try { result.moveSet = parseCraneMove(_to, _names); } catch (e) { console.warn('[5.68] 호기 이동 말 읽기 실패', e); }
 
   //  ★ 5.13 작업보고 — «2호기 양하 완료»·«14번 베이 해치 열었어»·«1호기 콘박스 20자 3개»·«취소». 호기와 작업이 붙은 중단은 작업 보고 중단이다(외부 중단 pauseSet 이 아니다).
   try {
-    const _wr = parseMirWorkReport(text);
-    if (_wr && !(result.moveSet && _wr.kind === 'cancel')) {
+    const _wr = parseMirWorkReport(text, _names);
+    const _mv = result.moveSet && /^(?:withdraw|move|return)$/.test(result.moveSet.kind);
+    if (_wr && !(result.moveSet && _wr.kind === 'cancel') && !_mv) {   // 5.68: «1호기 선적 중단하고 철수» 는 철수(사유 선적 중단) 한 건이다
       result.workRep = _wr;
-      if (_wr.kind === 'status' && _wr.verb === 'pause') result.pauseSet = null;
+      if (_wr.kind === 'status' && /^(?:pause|end)$/.test(_wr.verb)) result.pauseSet = null;
     }
+    //  ★ 5.68 — 호기를 말한 멈춤(«3호기 강풍대기 중»·«1호기 야식으로 쉬는 중»)은 배 전체가 아니라 그 호기의 중단이다. 사유는 말한 그대로.
+    if (_mv) result.pauseSet = null;
+    if (result.pauseSet && !result.workRep) {
+      const _cs = craneStopOf(result.pauseSet, _names);
+      if (_cs) { result.pauseSet = null; if (_cs.verb) result.workRep = _cs; }
+    }
+    //  ★ 5.68 — 한마디에 보고가 둘 이상이면 모두 적는다(하나만 적고 나머지를 조용히 버리지 않는다). 못 읽은 토막이 있으면 한 건씩 말해 달라고 묻는다.
+    const _many = result.moveSet && /^(?:ship|cancel)$/.test(result.moveSet.kind) ? null : parseReportList(text, _names);
+    if (_many) { const _ms = dropShip(String(text)); result.workRep = { kind: 'many', list: _many, raw: String(text), ...(_ms.ship ? { ship: _ms.ship, voy: _ms.voy } : {}) }; result.moveSet = null; result.pauseSet = null; }
   } catch (e) { console.warn('[5.13] 작업보고 말 읽기 실패', e); }
 
   //  ★ 4.81 베이 정리 — «12번 베이 정리해줘»·«12번 정리»·«(14)15 정리해줘»·«12베이 정리». 검수사 2026-11-09 «일반 사용자가 몇번베이 정리해줘 하면 그때 두자료를 읽어서 작업 할수 있게 해주는 것».
@@ -594,6 +573,12 @@ export function parseNaturalQuery(text) {
         result.startSet = { raw: t, cranes: [], ...(_afterBreak ? { afterBreak: true } : {}) };
       }
     }
+    //  5.68 — «22:16 1호기 선적 시작» 은 그 호기의 시작 보고, «1호기 04:21 철수하고 2호기 시작» 의 04:21 은 철수 시각이다(작업 시작 시각으로 적지 않는다).
+    if (result.startSet && ((result.workRep && (result.workRep.kind === 'many' || (result.workRep.verb === 'start' && result.workRep.at))) || (result.pauseSet && result.pauseSet.at))) result.startSet = null;
+    if (result.startSet && result.moveSet && result.moveSet.at) {   // «1호기 04:21 철수 2호기 04:30 시작» — 시작 시각은 시작에 붙은 시각만, 철수한 호기는 뺀다
+      const _cr = (result.startSet.cranes || []).filter((c) => `${c.no}호기` !== result.moveSet.equip);
+      result.startSet = _cr.length && /(?:\d\s*:\s*\d{2}|\d\s*시(?:\s*\d{1,2}\s*분|\s*반)?)\s*(?:에|부터|쯤)?\s*(?:작업\s*|선적\s*|양하\s*)?(?:시작|개시)/.test(t) ? { ...result.startSet, cranes: _cr } : null;
+    }
     if (_isGangQ || _gset || _bareGang || result.startSet || (_gm && /배분|작업량/.test(t))) {
       result.gangQuery = { n: _gm ? parseInt(_gm[1], 10) : null };
     }
@@ -609,21 +594,25 @@ export function parseNaturalQuery(text) {
     //    미르가 «적는 말» 로 알아보는 판정(crewSet)은 그대로 쓰고, 저장하는 자리가 pool 이면 fbSetCrewPool 로 간다.
     //  ★ 5.22 시각이 붙은 교대(«12:30 박진우 1호기 이형출과 교대» · «1호기 12:30부터 박진우») — crewTimed.js 한 벌. 기록 자리는 crewPoolLog.
     //    «1호 12:30부터 박진우» 는 시작 알림(startSet)으로 먼저 잡히지만, «시작» 이라는 말 없이 명단 이름이 붙은 교대면 교대가 이긴다(실측 2026-11-23 14:16 다섯 번 실패).
-    let _timed = (result.startSet && /시작/.test(t)) ? null : parseTimedCrew(t);
+    //  5.68 — 보고에 이름을 말했다고 조 등록을 바꾸지 않는다(«홍길동 1호기 철수»). 등록은 «1호기 홍길동»·교대만.
+    const _said = !!(result.moveSet || result.workRep);
+    let _timed = _said || (result.startSet && /시작/.test(t)) ? null : parseTimedCrew(t, _names);
     if (_timed && result.startSet) result.startSet = null;
-    const _pool = (result.startSet || _timed) ? null : parseCrewPool(t);
-    const _crew = (result.startSet || _pool || _timed) ? null : parseCraneCrew(t);
+    const _pool = (_said || result.startSet || _timed) ? null : parseCrewPool(t);
+    const _noSwap = /교대/.test(t) && /^(?:ask|neg|heard)$/.test(notDoneOf(readReportWords(t, _names).core));   // «2호기 김철수 홍길동 교대 안 했어»·«교대했나요» 는 등록도 아니다
+    const _crew = (_said || result.startSet || _pool || _timed || _noSwap) ? null : parseCraneCrew(t);
+    const _cs = dropShip(String(text)), _csShip = _cs.ship ? { ship: _cs.ship, voy: _cs.voy } : {};   // 5.68: 등록·교대 말에 붙은 배 이름 — 열린 배와 다르면 적지 않는다(utils.otherShipAsk)
     if (_timed) {
-      result.crewSet = { raw: String(text), shift: null, dayOff: 0, dayWord: '', crew: [], unknown: [], needPos: [], timed: _timed };
+      result.crewSet = { ..._csShip, raw: String(text), shift: null, dayOff: 0, dayWord: '', crew: [], unknown: [], needPos: [], timed: _timed };
       result.digits = null; result.briefingQuery = false; result.posQuery = false;
     } else   // «1호기 김성일 22시부터 시작했어» 는 시작 알림(2.74)이다
     if (_pool) {
-      result.crewSet = { raw: String(text), shift: null, dayOff: 0, dayWord: '', crew: [], unknown: [], needPos: [], pool: { names: _pool.names, unknown: _pool.unknown, clear: !!_pool.clear } };
+      result.crewSet = { ..._csShip, raw: String(text), shift: null, dayOff: 0, dayWord: '', crew: [], unknown: [], needPos: [], pool: { names: _pool.names, unknown: _pool.unknown, clear: !!_pool.clear } };
       result.digits = null; result.briefingQuery = false; result.posQuery = false;
     } else if (_crew) {
       //  3.21: «선미 김판석 선수 이종부» 는 여기서 호기를 모른다 — needPos 로 실어 보내고 **저장하는 자리**가
       //    그 배의 실적으로 유도한다(utils.resolveCrewSides 한 벌). 검수사 «처음에 호기를 이야기 안한 이유입니다».
-      result.crewSet = { raw: String(text), shift: _crew.shift, dayOff: _crew.dayOff || 0, dayWord: _crew.dayWord || '', crew: _crew.crew, unknown: _crew.unknown, needPos: _crew.needPos || [] };
+      result.crewSet = { ..._csShip, raw: String(text), shift: _crew.shift, dayOff: _crew.dayOff || 0, dayWord: _crew.dayWord || '', crew: _crew.crew, unknown: _crew.unknown, needPos: _crew.needPos || [] };
       result.digits = null; result.briefingQuery = false; result.posQuery = false;
     } else if (!result.startSet && /교대\s*(?:표|순서표|시간표)|공동\s*(?:담당\s*)?교대/.test(t) && !/브리핑|인수|인계/.test(t)) {
       //  5.16: «OBWH 교대표»·«다음 교대 언제» — 호기 공동 담당의 한 시간 순환을 시작 보고 시각부터 짠다(검수사 2026-11-20 «실제 시간표는 시작보고를 한후부터 이조건을 그래로 시간만 바꿔서 적용하면됩니다»).
@@ -1080,7 +1069,7 @@ export function parseNaturalQuery(text) {
     if (_rw && _rw !== String(text)) {
       _mirDepth = 1;
       let r2 = null;
-      try { r2 = parseNaturalQuery(_rw); } finally { _mirDepth = 0; }
+      try { r2 = parseNaturalQuery(_rw, opt); } finally { _mirDepth = 0; }
       //  ★ 5.14 — 모델이 스스로 배운 별칭(auto)으로 되쓴 말이 «기록을 남기는 말»이면 되쓰지 않는다(그 말은 사람이 그대로 말해야 적는다).
       if (r2 && isWriteParse(r2) && mirRewriteIsAuto(text)) { /* 되쓰지 않음 */ }
       else if (r2 && (r2.asking || r2.mirHello || r2.deviceCmd || hasAnyCondition(r2))) { r2._learnedFrom = String(text); r2._raw0 = String(text); return r2; }
@@ -1792,7 +1781,7 @@ function _localAnswerCore(parsed, results, allContainers, ctx = null) {
   {
     const _canCrew = !!(ctx && typeof ctx.crewAnswer === 'function');
     //  ⚠ 저장은 화면 effect 가 한다 — crewAnswer 가 없는 자리(콘앱 mirCore·홈 폴백)는 저장 배선도 없으므로 «기억할게요» 라고 말하면 거짓이다(감사 실측 콘앱)
-    if (parsed.crewSet) return _canCrew ? crewSetText(resolveCrewSides(parsed.crewSet, ctx && (ctx.bowStern || ctx.voyage))   /* 3.21 감사: 항차를 통째로 못 싣는 화면(InlineAnswerCard)은 {bow,stern} 만 준다 — 화면 글과 저장부가 같은 재료를 봐야 한다 */, (ctx && (ctx.vslFull || ctx.vsl)) || '', Date.now(), (ctx && ((ctx.voyage && ctx.voyage.info) || ctx.info)) || null) : '호기별 검수원 등록은 검수앱에서 해 주세요 — 항차 화면(양하·선적 탭)에서 «주간 1호기 홍길동 2호기 김철수», 홈에서는 배 이름을 붙여서요.';
+    if (parsed.crewSet) return _canCrew ? crewSetText(resolveCrewSides(parsed.crewSet, ctx && (ctx.bowStern || ctx.voyage))   /* 3.21 감사: 항차를 통째로 못 싣는 화면(InlineAnswerCard)은 {bow,stern} 만 준다 — 화면 글과 저장부가 같은 재료를 봐야 한다 */, (ctx && (ctx.vslFull || ctx.vsl)) || '', Date.now(), (ctx && ((ctx.voyage && ctx.voyage.info) || ctx.info)) || null, (ctx && ctx.voyage) || null) : '호기별 검수원 등록은 검수앱에서 해 주세요 — 항차 화면(양하·선적 탭)에서 «주간 1호기 홍길동 2호기 김철수», 홈에서는 배 이름을 붙여서요.';
     if (parsed.crewQuery) {
       if (parsed.crewQuery.kind === 'cancel') return '호기 검수원 지우기는 아직 없어요 — 다른 이름으로 다시 말하면 그 조·그 호기가 덮어써져요(«1호기 홍길동»).';
       if (_canCrew) { try { const _ca = ctx.crewAnswer(parsed.crewQuery); if (_ca) return _ca; } catch (e) { console.warn('[3.8] 호기 검수원 답 실패:', e); } }
@@ -3230,8 +3219,8 @@ function formatProgress(parsed, results, allContainers, ctx = null) {
 //   ⛔ 판정을 두 벌로 만들지 않는다 — 진행 답·앱 갈래·터미널 갈래·브리핑이 **전부 이 함수**를 부른다.
 //  ★ 3.8: 등록 문장에 화면이 내는 확인 글 — 실제 쓰기는 화면(SearchPanel·VoyagePage·GlobalSearchPage)의 effect 가
 //    fbSetVoyageCraneCrew 로 하고, 성공하면 음성으로 «…로 기억했어요» 를 붙인다. 여기서는 **무엇을 어디에 적는지**만 말한다.
-export function crewSetText(cs, shipLabel = '', nowMs = Date.now(), info = null) {
-  if (cs && cs.timed) return timedCrewText(cs.timed, shipLabel, nowMs, info);   // 5.22 — 그 배 info(조 등록·교대 기록)를 같이 봐야 저장부와 같은 판정이 된다
+export function crewSetText(cs, shipLabel = '', nowMs = Date.now(), info = null, voyage = null) {
+  if (cs && cs.timed) return timedCrewText(cs.timed, shipLabel, nowMs, info, voyage);   // 5.22 — 그 배 info(조 등록·교대 기록)를 같이 봐야 저장부와 같은 판정이 된다
   //  ★ 5.16 공동 담당 — 등록·해제 확인 글. 이름이 둘 미만이면 적지 않았다고 말한다(저장하는 자리도 둘 미만이면 안 적는다 — fbSetCrewPool).
   if (cs && cs.pool) {
     const P = cs.pool; const sl = shipLabel ? shipLabel + ' ' : '';
@@ -3919,12 +3908,7 @@ export function addWorkMinutes(startMs, workMin, pier, opts) {
 //  갱당 속도 = 최근 120 실작업분(쉬는 시간·장비 고장 구간 제외)의 완료 수 ÷ 갱·시간. 쉬는 시간이면 쉬기 직전 속도를 이어 쓴다.
 //  RORO(105호기)·호기를 모르는 기록(다른 수석 담당 3호기 LOLO)은 갱에 세지 않는다. 선석 번호로 호기를 막지 않는다.
 //  호기 기록이 모자라면 null — 부르는 쪽이 종전 계산으로 간다.
-export function gangEquipNo(raw) {
-  const s = String(raw == null ? '' : raw).trim();
-  if (!s || /RORO|램프|^105\s*호기$|^QC\s*105$/i.test(s)) return null;
-  const m = s.match(/(\d)\s*호기/) || s.match(/^QC\s*10?(\d)$/i);
-  return m && +m[1] >= 1 && +m[1] <= 4 ? `${m[1]}호기` : null;   // 4.77: 평택 크레인은 1~4호기 — 5호기(램프 자리)·0·6~9 는 갱이 아니다(대시보드와 한 벌)
-}
+export { gangEquipNo };   // 5.68: 정의는 utils.js 로 옮김(호기 이동 보고 모듈이 미르 전체를 끌고 다니지 않게 — 수집기 카톡 묶음)
 export function recentPaceOf(voyage, now = Date.now()) {
   if (!voyage) return null;
   //  4.77-01: 같은 분(分) 안에서 부른 답은 **한 글자도 안 다르다** — 10분 칸을 «지금(ms)» 에 맞춰 자르면 몇 초 차이로 갱당 20.6 ↔ 20.4 가 흔들렸다(검수사 실측). 분 단위로 내린다.
@@ -3932,38 +3916,34 @@ export function recentPaceOf(voyage, now = Date.now()) {
   const info = voyage.info || {};
   const pier = normPier(info.pier, info.berth);
   const rows = [];
+  const eye = pnctCraneEyeOf(voyage), spans = craneLeftSpansOf(voyage);   // 5.68: 동방 짐작 호기 · 빠져 있던 때
   for (const m of ['discharge', 'loading']) {
     const comp = (voyage[m] && voyage[m].completed) || null;
     if (!comp || typeof comp !== 'object') continue;
     for (const k of Object.keys(comp)) {
-      const c = comp[k]; const at = c && Number(c.at); const eq = c && gangEquipNo(c.equip);
+      const c = comp[k]; const at = c && Number(c.at); let eq = c && gangEquipNo(c.equip);
+      if (eye && at > 0 && isTermApplied(c)) { const no = crewCraneNo(eq), n1 = eye.of(no, at); if (n1 !== no) eq = n1 ? `${n1}호기` : eye.left(no, at) ? '' : eq; if (at <= now + 60000 && eq === '') { rows.push({ at, eq }); continue; } }   // 철수한 호기로 짐작해 붙은 실적 — 실제로 일한 호기로, 모르면 대수만 센다
       if (at > 0 && at <= now + 60000 && eq) rows.push({ at, eq });
     }
   }
   if (rows.length < 10) return null;
   rows.sort((a, b) => a.at - b.at);
   //  ★ 5.49 무브로도 잰다(검수사 2026-12-10 07:57 «대수가 아니고 무브수로 계산 해야 합니다») — 같은 호기가 20초 안에 끝낸 두 대는 트윈 한 무브.
-  { const lastAt = {}; for (const r of rows) { const p = lastAt[r.eq]; if (p && !p.tw && r.at - p.at <= 20000) r.tw = true; lastAt[r.eq] = r; } }
+  { const lastAt = {}; for (const r of rows) { if (!r.eq) continue; const p = lastAt[r.eq]; if (p && !p.tw && r.at - p.at <= 20000) r.tw = true; lastAt[r.eq] = r; } }
   const reps = [];
   const rp = voyage.reports;
   if (rp && typeof rp === 'object') for (const k of Object.keys(rp)) {
     const r = rp[k]; if (!r || typeof r !== 'object') continue;
     const ts = Number(r.saidAt) || Number(r.ts) || Number(k) || 0; if (!ts || ts > now + 60000) continue;   // 5.29-04: 말한 시각(saidAt) 우선
     //  4.76 호기 이동 보고(type 'crane_move') — 철수 = 그 호기 멈춤 · 복귀·이동 도착 = 그 호기 시작. 배 전체 «작업 중단»이 아니라 호기 하나의 일이다.
-    if (r.type === 'crane_move') {
-      const kind = String(r.kind || ''); const eq = gangEquipNo(r.equip); const to = gangEquipNo(r.to);
-      if (kind === 'withdraw' && eq) reps.push({ ts, verb: 'pause', eq, allEq: false });
-      if ((kind === 'return') && eq) reps.push({ ts, verb: 'resume', eq, allEq: false });
-      if (kind === 'move' && eq) reps.push({ ts, verb: 'pause', eq, allEq: false });
-      if ((kind === 'move' || kind === 'withdraw') && to) reps.push({ ts: ts + 1, verb: 'start', eq: to, allEq: false });
-      continue;
-    }
+    if (r.type === 'crane_move') continue;   // 5.68: 아래에서 craneMoveEventsOf 한 벌로 읽는다
     const act = String(r.action || '');
     const isExt = r.type === 'external_pause';
     if (!(isExt || (r.type === 'work_status' && /(^|_)(start|pause|resume|done)$/.test(act)))) continue;
     const eq = gangEquipNo(r.equip);
     reps.push({ ts, verb: isExt ? 'pause' : act.replace(/^.*_/, ''), eq, allEq: isExt && !eq });
   }
+  for (const e of craneMoveEventsOf(voyage)) { const eq = gangEquipNo(`${e.no}호기`); if (eq && e.at <= now + 60000) reps.push({ ts: e.at + e.seq, verb: e.state === 'left' ? 'pause' : e.kind === 'arrive' ? 'start' : 'resume', eq, allEq: false }); }
   reps.sort((a, b) => a.ts - b.ts);
   const downs = [];
   for (const r of reps) {
@@ -3982,7 +3962,7 @@ export function recentPaceOf(voyage, now = Date.now()) {
   if (ref <= first) return null;
   const activeAt = (t, win = 15) => {
     const set = new Set(); const lastDone = {};
-    for (const r of rows) { if (r.at <= t) lastDone[r.eq] = r.at; }
+    for (const r of rows) { if (r.eq && r.at <= t) lastDone[r.eq] = r.at; }
     for (const eq of Object.keys(lastDone)) {
       const ld = lastDone[eq]; if (wmin(ld, t) > win) continue;
       const stop = reps.find((x) => x.ts > ld && x.ts <= t && (x.verb === 'pause' || x.verb === 'done') && !x.allEq && x.eq === eq);
@@ -3993,6 +3973,7 @@ export function recentPaceOf(voyage, now = Date.now()) {
       const stop = reps.find((x) => x.ts > r.ts && x.ts <= t && (x.verb === 'pause' || x.verb === 'done') && x.eq === r.eq);
       if (!stop) set.add(r.eq);
     }
+    for (const x of spans) if (t >= x.from && t < x.until) set.delete(`${x.no}호기`);   // 5.68: 철수해 있던 때는 일하는 호기가 아니다(상황판과 같은 구간)
     return set;
   };
   //  쉬는 시간이면 쉬기 직전 일하던 호기를 센다 — 마지막 컨 뒤 해치커버를 닫느라 쉬기 전 마지막 완료가 15분 넘게 앞서는 일이 흔해 40 실작업분까지 본다(KKLC 23:11 마지막 완료 → 23:30 야식).
@@ -4003,7 +3984,7 @@ export function recentPaceOf(voyage, now = Date.now()) {
     const lo = hi - BIN; const w = wmin(lo, hi);
     if (w < 8 || inDown(lo + 60000)) continue;
     const inBin = rows.filter((r) => r.at > lo && r.at <= hi);
-    const eqs = new Set(inBin.map((r) => r.eq)); activeAt(hi).forEach((e) => eqs.add(e));
+    const eqs = new Set(inBin.map((r) => r.eq).filter(Boolean)); activeAt(hi).forEach((e) => eqs.add(e));
     if (!eqs.size) continue;
     n += inBin.length; mv += inBin.filter((r) => !r.tw).length; gh += (eqs.size * Math.min(w, 10)) / 60; wsum += Math.min(w, 10);
   }
@@ -4017,7 +3998,10 @@ export function withRecentPace(P, voyage, now = Date.now()) {
   if (!P || !P.ok) return P;
   let R = null;
   try { R = recentPaceOf(voyage, now); } catch (e) { console.warn('[4.76] 최근 속도를 못 재 종전 계산으로 갑니다:', e); }
-  if (!R) return P;
+  if (!R) {   // 5.68: 최근 속도를 못 재도 사람이 알린 철수는 갱 수에 들어간다(상황판에 남은 호기 수)
+    const L = craneLeftNowOf(voyage, now), g = L ? Math.min(P.gangs, L.active) : 0;
+    return g > 0 && g < P.gangs ? { ...P, gangs: g, perHour: P.perGangHour * g } : P;
+  }
   return { ...P, perGangHour: R.perGangHour, gangs: R.gangs, perHour: R.perGangHour * R.gangs, recent: R };
 }
 // ★ 4.77-01 — 페이스 한 벌. «몇 시에 끝나»(formatEta)·«시간당 몇 대»(formatPace)·«작업 속도»(speedFromRecords)·통계탭(StatsTab)이 **이 함수 하나**로 잰다.
@@ -4076,11 +4060,12 @@ export function shiftEtaOf(startMs, moves, perGangHour, pier, g0, plan) {
   }
   return { eta: t, workMin: Math.round(workMin), curKind, used };
 }
-/** PCTC 본선현황에서 잔여가 걸린 호기 수(터미널이 배정한 갱) — 없으면 0. */
-export function termGangsOf(info) {
+/** PCTC 본선현황에서 잔여가 걸린 호기 수(터미널이 배정한 갱) — 없으면 0. 5.68: 항차를 주면 사람이 철수를 알린 호기는 뺀다. */
+export function termGangsOf(info, voyage = null) {
   const gc = info && info.termStat && info.termStat.gc;
   if (!gc || typeof gc !== 'object') return 0;
-  return Object.values(gc).filter((g) => g && (Number(g.disRest) || 0) + (Number(g.lodRest) || 0) > 0).length;
+  const L = voyage ? craneLeftNowOf(voyage) : null;
+  return Object.entries(gc).filter(([k, g]) => g && (Number(g.disRest) || 0) + (Number(g.lodRest) || 0) > 0 && !(L && L.left.has(crewCraneNo(g.qc || g.gc || k)))).length;
 }
 function formatEta(parsed, allContainers, ctx) {
   //  ★ 4.40-01 (검수사 2026-10-20 20:07 «몇시에 끝나 같은 질문을 검수앱과 콘앱에 하면 답변이 틀리게 나옵니다 검수앱은 자세히 시간 설명까지 콘앱은 남은 갯수만») —
@@ -4167,7 +4152,7 @@ function formatEta(parsed, allContainers, ctx) {
   //  5.49-03 주간·야간 갱 수 — 지금 근무 안에 못 끝나면 다음 근무 갱 수를 되묻고(ctx.gangPlan 이 없을 때), 답을 받으면 근무마다 그 갱 수로 센다.
   const _KO = { day: '주간', night: '야간' };
   let _SH = null;
-  const _g0 = _EM ? Math.max(_P.gangs, termGangsOf(_info)) : _P.gangs;
+  const _g0 = _EM ? Math.max(_P.gangs, termGangsOf(_info, ctx && ctx.voyage)) : _P.gangs;
   if (_EM && !isNoRestShip(_info)) {
     try { _SH = shiftEtaOf(Date.now(), Math.min(_EM.remainMoves, remain), _mvGang, _P.pier || ctx?.pier, _g0, (ctx && ctx.gangPlan) || null); } catch (e) { console.warn('[미르] 근무별 갱 수 계산 실패 — 지금 갱 수로 셉니다:', e); _SH = null; }
   }

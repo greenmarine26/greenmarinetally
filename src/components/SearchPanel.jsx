@@ -29,7 +29,7 @@ import { mirGotoRequest, mirGotoFinished } from '../guideGoto.js';   // 4.40: �
 import { askGemini } from '../gemini.js';
 import { findTwinCandidate, getBayPairs } from '../twin.js';   // V7.93: getBayPairs — 트윈 무게 점검
 import { hatchEventsOf, hatchReportedOf, hatchPanelCountOf, crewCraneNo } from '../utils.js';   // 3.49: 해치커버 자동 판정 한 벌
-import { inspectionSealOf } from '../utils.js';   // 4.49: 큰 실(세관 값) 한 벌
+import { inspectionSealOf, crewNamesOf } from '../utils.js';   // 4.49: 큰 실(세관 값) 한 벌
 import { normalizeBay, unknownSlotAskOf, bayDefOfShipCode } from '../utils.js';   // 4.26-02: 시프팅 행 베이를 EDI 행과 같은 꼴로 · «자료에 없는 자리» 물음 한 벌
 import { loadingSlotOf, isSwapSlot } from '../utils.js';   // 4.23-01 2차: 선적확인 한 번에 저장될 자리 한 벌(맞교환 자리 — 수동 트윈 짝 짐작 막기) · 3차: isSwapSlot 한 벌
 import { bayGroupCenter } from '../swapGrade.js';
@@ -41,7 +41,7 @@ import { buildBayPagesFromSummary } from '../cargoPlanCore.js';   // 3.49: 장 �
 import { recordHatchEvent } from '../hatchReport.js';   // 3.49: 따라가기 자동 기록
 import { shareText } from '../kakaoShare.js';   // 5.61 — ⑧ 인계서 카톡으로 보내기(기존 공유 한 벌 — navigator.share → 클립보드)
 import HatchAlertBanner from './HatchAlertBanner.jsx';   // 3.49: 비따라가기 알림
-import { fbSetInspectorActivity, fbAddExtraContainer, fbRemoveExtraContainer, fbReassignContainerPosition, fbSwapTwinPositions, fbCompleteContainersAtomic, fbUnassignContainer, fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbAddWorkReport, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';   // 2.41: fbGetSimple — 선박 연락처(shipContacts) 1회 GET
+import { fbSetInspectorActivity, fbAddExtraContainer, fbRemoveExtraContainer, fbReassignContainerPosition, fbSwapTwinPositions, fbCompleteContainersAtomic, fbUnassignContainer, fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';   // 2.41: fbGetSimple — 선박 연락처(shipContacts) 1회 GET
 import BigResultCard from './BigResultCard.jsx';
 import WorkFrame, { WorkBarInfo, bayGroupText } from './WorkFrame.jsx';   // ★ 4.27: 수동 트윈 한 화면 틀(조회창 앞·뒤 → [확인] → 카드 두 장 · 아래 칸 변경 단추)
 import { fbHoldContainers } from '../firebase.js';   // ★ 4.27: 수동 한 화면 틀의 ⏸ 보류(자동 가이드와 같은 저장)
@@ -54,8 +54,7 @@ import WrongAnswerModal from './WrongAnswerModal.jsx';
 import { logQuerySettled, logOutput, moveThenDone } from '../activityLog.js';   // TallyOne 1.3: 조회 활동 기록(음성 포함)
 import GuidedWorkPanel from './GuidedWorkPanel.jsx';   // V7.94: 자동 가이드 모드
 import { mirTone } from '../mir.js';
-import { craneMoveReportsOf } from '../craneMove.js';
-import { planMirWorkReport } from '../workReportPlan.js';   // 5.13: 미르 작업보고 전달 계획 한 벌
+import { planMirWorkReport, mirReportOf, mirReportTurn, mirDoneText, mirFailText, mirUndoText } from '../workReportPlan.js';   // 5.13: 미르 작업보고 전달 계획 한 벌
 import { answerOneRaw, workPauseOf } from '../mir.js';   // 3.41: 답 고르기 한 벌 — 작업창·양하선적 탭·홈·콘앱·떠 있는 미르가 같은 함수
 import { fetchWeatherText } from '../weatherText.js';   // 3.41: 날씨 문장 한 벌
 import { computeTallyData } from '../tallyReport.js';   // 3.41: 마감텔리 수치 창구 — 화면이 실어 준다(콘앱 번들 무게)
@@ -1268,7 +1267,8 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   const recognitionRef = useRef(null);
   const lastSpokenRef = useRef(null);
 
-  const parsed = useMemo(() => parseNaturalQuery(query), [query]);
+  const _crewNames = crewNamesOf(voyage && voyage.info).join('|');   // 5.68: 직원 명단에 없어도 그 배 조 등록에 있는 이름은 알아본다
+  const parsed = useMemo(() => parseNaturalQuery(query, { names: _crewNames ? _crewNames.split('|') : [] }), [query, _crewNames]);
   const keyInfo = useKeyInfo(voyage);   // 5.64: 키자리
   // TallyOne 2.41: 미르 — 선박 연락처(RTDB shipContacts). 물었을 때만 1회 GET하고 세션 캐시(GlobalSearchPage와 같은 방식).
   const [shipContacts, setShipContacts] = useState(undefined);   // undefined=아직 안 물음, null=읽는 중
@@ -1454,68 +1454,46 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
       .catch((e) => console.warn('[2.74] 시작 시각 저장 실패', e));
   }, [parsed.startSet, voyageKey, inspector, query]);
 
-  //  ★ 4.34-02 «미르야 강풍대기 상태야 쉬고 있어» — 작업 보고의 «작업 중단»과 같은 기록. MirFab 과 같은 규칙(미르를 불렀을 때만 · 같은 사유로 이미 중단 중이면 안 적는다).
-  const pauseSetRef = useRef('');
-  useEffect(() => {
-    if (!parsed.pauseSet || !parsed.mirCalled || !voyageKey) return;
-    const R = parsed.pauseSet.reason;
-    const wp = voyage ? workPauseOf(voyage, Date.now()) : null;
-    if (wp && (wp.reason === R || !parsed.pauseSet.known)) return;
-    const key = `${voyageKey}|${R}|${Math.floor(Date.now() / 600000)}`;
-    if (pauseSetRef.current === key) return;
-    pauseSetRef.current = key;
-    fbAddWorkReport(voyageKey, { type: 'external_pause', reason: R, message: `[작업 중단 보고]\n선박: ${(voyage && voyage.info && voyage.info.vsl) || ''}\n사유: ${R}\n(미르에게 말로 알림${inspector ? ' — ' + inspector : ''})`, by: inspector || '', via: 'mir' })
-      .catch((e) => { console.warn('[4.34-02] 중단 기록 실패', e); pauseSetRef.current = ''; });
-  }, [parsed.pauseSet, parsed.mirCalled, voyageKey, inspector]);
-
   //  ★ 5.13 «미르야 2호기 양하 완료» — 작업보고 전달. MirFab 과 같은 계획(planMirWorkReport)·같은 쓰기(fbApplyMirWorkWrites). 미르를 불렀을 때만. 결과(되읽기·되묻기)가 답 자리에 선다.
+  //    5.68: 호기 이동(4.76 철수·이동·복귀·장비교체)·배 전체 멈춤(4.34-02)도 이 길로 적는다(mirReportOf) — 시각·검수원을 같은 규칙으로 읽고, 되읽고, 실패하면 말한다.
   const [wrAnswer, setWrAnswer] = useState(null);
+  const _mirRep = useMemo(() => mirReportOf(parsed), [parsed]);
   const wrKeyRef = useRef('');
-  const wrSameRef = useRef({ raw: '', at: 0 });
+  const wrSameRef = useRef({ raw: '', at: 0, msg: '', typed: false });
   const wrUndoRef = useRef(null);
   useEffect(() => {
-    const wr = parsed.workRep;
+    const wr = _mirRep;
     if (!wr || !parsed.mirCalled || !voyageKey) return;
     const qk = `${askedAt || 0}|${String(query || '').trim()}`;
     if (wrKeyRef.current === qk) return;
     wrKeyRef.current = qk;
-    (async () => {
+    mirReportTurn(async () => {
       let msg = '';
       try {
         if (wr.kind === 'cancel') {
           const u = wrUndoRef.current;
           if (!u || Date.now() - u.at > 30 * 60000) msg = '↩ 되돌릴 미르 작업보고가 없어요(이 기기에서 30분 안에 적은 것만 되돌려요) 🐱';
-          else { const r = await fbUndoMirWorkWrites(u, inspector || ''); wrUndoRef.current = null; wrSameRef.current = { raw: '', at: 0 }; msg = `↩ 방금 적은 작업보고 ${r.n}건을 지웠어요 🐱` + (r.kept.length ? ` (${r.kept.join('·')} 진행 중 표시는 그 사이 바뀌어서 그대로 뒀어요)` : ''); }
+          else { const r = await fbUndoMirWorkWrites(u, inspector || ''); wrUndoRef.current = null; wrSameRef.current = { raw: '', at: 0 }; msg = mirUndoText(r); }
         } else {
           //  MirFab 과 같은 규칙 — 같은 말 1분 안 되풀이는 다시 적지 않는다(다시 물어도 · 감사 하1)
           const raw = `${voyageKey}|${wr.raw}`, now = Date.now();
-          if (wrSameRef.current.raw === raw && now - wrSameRef.current.at < 60000) msg = '같은 보고를 방금 적었어요 🐱 다시 적지 않았어요. 틀렸으면 «보고 취소» 라고 하세요.';
+          if (wrSameRef.current.raw === raw && now - wrSameRef.current.at < 60000 && wrSameRef.current.typed && askedAt) { msg = wrSameRef.current.msg; wrSameRef.current.typed = false; }   // 5.68: 치는 동안 이미 적은 말을 전송한 것 — 되읽기를 그대로 다시 보인다
+          else if (wrSameRef.current.raw === raw && now - wrSameRef.current.at < 60000) msg = '같은 보고를 방금 적었어요 🐱 다시 적지 않았어요. 틀렸으면 «보고 취소» 라고 하세요.';
           else {
-            wrSameRef.current = { raw, at: now };
-            const cx = await fbPeekMirWorkCtx(voyageKey);
-            const plan = planMirWorkReport(wr, { voyageKey, voyage, activeWork: cx.activeWork, inspectors: cx.inspectors, relayBy: inspector || '', nowMs: Date.now() });
-            if (plan.ask) { msg = plan.ask; wrSameRef.current = { raw: '', at: 0 }; }
-            else { wrUndoRef.current = null; wrUndoRef.current = await fbApplyMirWorkWrites(voyageKey, plan.writes, cx.activeWork, (voyage && voyage.info && voyage.info.hatchDone) || {}); msg = plan.readback; }
+            wrSameRef.current = { raw, at: now, msg: '', typed: !askedAt };
+            const cx = await fbPeekMirWorkCtx(voyageKey, wr);
+            const vNow = cx.reports ? { ...voyage, reports: cx.reports } : voyage;
+            const plan = planMirWorkReport(wr, { voyageKey, voyage, activeWork: cx.activeWork, inspectors: cx.inspectors, relayBy: inspector || '', nowMs: Date.now(), reports: cx.reports, paused: wr.kind === 'stop' && vNow ? workPauseOf(vNow, Date.now()) : null });
+            if (!plan.writes) { msg = plan.ask || ''; wrSameRef.current = { raw: '', at: 0 }; }
+            else { wrUndoRef.current = null; wrUndoRef.current = await fbApplyMirWorkWrites(voyageKey, plan.writes, cx.activeWork, (voyage && voyage.info && voyage.info.hatchDone) || {}); msg = mirDoneText(plan, wrUndoRef.current); wrSameRef.current.msg = msg; }
           }
         }
-      } catch (e) { console.warn('[5.13] 미르 작업보고 실패', wr, e); wrSameRef.current = { raw: '', at: 0 }; msg = `⚠ 작업보고를 적지 못했어요(아무것도 바뀌지 않았어요) — ${e && e.message ? String(e.message).split('\n')[0] : '연결을 확인하고 다시 말해 주세요'} 🐱`; }
+      } catch (e) { console.warn('[5.13] 미르 작업보고 실패', wr, e); wrSameRef.current = { raw: '', at: 0 }; msg = mirFailText(e); }
       setWrAnswer({ key: qk, msg });
-      try { speak(msg.replace(/^[📝⚠↩]\s*/u, '').split(' — ')[0], { conversational: true }); } catch { /* 소리 꺼짐 */ }
-    })();
-  }, [parsed.workRep, parsed.mirCalled, voyageKey, inspector, askedAt, query]);
-  useEffect(() => { if (!parsed.workRep) setWrAnswer(null); }, [parsed.workRep, query]);
-
-  //  ★ 4.76 «1호기 철수»·«2호기로 이동»·«1호기 복귀» — 호기 이동 보고(crane_move). MirFab 과 같은 규칙(미르를 불렀을 때만 · 같은 말 10분 안 되풀이는 안 적는다).
-  const moveSetRef = useRef('');
-  useEffect(() => {
-    if (!parsed.moveSet || !parsed.mirCalled || !voyageKey) return;
-    const key = `${voyageKey}|${parsed.moveSet.kind}|${parsed.moveSet.equip}|${parsed.moveSet.to}|${Math.floor(Date.now() / 600000)}`;
-    if (moveSetRef.current === key) return;
-    moveSetRef.current = key;
-    const reps = craneMoveReportsOf(parsed.moveSet, voyage, inspector || '');
-    (async () => { for (const r of reps) await fbAddWorkReport(voyageKey, { ...r, by: inspector || r.by || '' }); })()
-      .catch((e) => { console.warn('[4.76] 호기 이동 기록 실패', e); moveSetRef.current = ''; });
-  }, [parsed.moveSet, parsed.mirCalled, voyageKey, inspector]);
+      if (msg) try { speak(msg.replace(/^[📝⚠↩🕓]\s*/u, '').split(' — ')[0], { conversational: true }); } catch { /* 소리 꺼짐 */ }
+    });
+  }, [_mirRep, parsed.mirCalled, voyageKey, inspector, askedAt, query]);
+  useEffect(() => { if (!_mirRep) setWrAnswer(null); }, [_mirRep, query]);
 
   const gangSetRef = useRef('');
   useEffect(() => {
@@ -1531,13 +1509,15 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   //  ★ 3.8 (검수사 2026-09-05): «주간 1호기 김판석 2호기 송제욱» — 호기–검수원을 이 항차의 그 조에 적는다.
   //    확인 글은 본체(crewSetText)가 내고, 여기서는 저장 뒤 음성으로 «기억했어요» 를 붙인다. 실패는 말과 콘솔로 드러낸다.
   const crewSetRef = useRef('');
+  const [crewErr, setCrewErr] = useState('');   // 5.68: 교대 저장 실패를 화면에도(종전엔 소리만 — 떠 있는 미르와 같게)
+  useEffect(() => { setCrewErr(''); }, [query]);
   useEffect(() => {
-    const cs = resolveCrewSides(parsed.crewSet, voyage);   // 3.21: «선미 김판석» → 이 배 실적으로 호기 번호를 가린다
+    const cs = resolveCrewSides(parsed.crewSet, voyage, voyageKey);   // 3.21: «선미 김판석» → 이 배 실적으로 호기 번호를 가린다
     if (cs && cs.timed && voyageKey) {   // 5.22: «12:30 박진우 1호기 이형출과 교대» — 시각이 붙은 교대(crewTimed 판정 · crewPoolLog)
       const tk = `timed|${voyageKey}|${cs.timed.swaps.map((x) => `${x.hh}${x.mm}${x.no}${x.name}`).join(',')}`;
       if (crewSetRef.current === tk) return; crewSetRef.current = tk;
       fbSaveTimedCrew(voyageKey, cs.timed)
-        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
+        .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); crewSetRef.current = ''; setCrewErr('⚠ 교대 기록이 안 됐어요 — 다시 말해 주세요.'); try { speak('교대 기록이 안 됐어요 — 다시 말씀해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
       return;
     }
     if (cs && cs.pool && voyageKey) {   // 5.16: «OBWH 공동 이름 이름 이름» — 호기 공동 담당 등록·해제
@@ -1560,10 +1540,11 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   //  조작 답이 있으면 그것이 먼저다 — 방금 누른 결과를 보여 줘야 한다.
   //  3.42: 모델이 받은 답(번역→규칙 / 자료 답)이 있으면 약한 규칙 답 대신 그것이다. 말투는 규칙 답과 같은 한 겹.
   const _modelAnswer = (modelState.q === query.trim() && modelState.text) ? mirTone(modelState.text) : null;
-  const _wrMsg = (wrAnswer && parsed.workRep) ? wrAnswer.msg : null;   // 5.13: 미르 작업보고 결과가 답이다
-  const localAnswer = _devMsg || _wrMsg || _modelAnswer || _mirAnswer;
+  const _wrMsg = (wrAnswer && wrAnswer.msg && _mirRep) ? (parsed.workRep ? wrAnswer.msg : `${_mirAnswer && !/에는 안 적었어요/.test(_mirAnswer) ? `${_mirAnswer}\n` : ''}${wrAnswer.msg}`) : null;   // 5.13: 미르 작업보고 결과가 답이다 · 5.68: 호기 이동·멈춤은 엔진 답 밑에 붙인다(떠 있는 미르와 같게)
+  const _ans0 = _devMsg || _wrMsg || _modelAnswer || _mirAnswer;
+  const localAnswer = crewErr && parsed.crewSet ? `${_ans0 ? `${_ans0}\n` : ''}${crewErr}` : _ans0;
   //  3.42: 렌더 시점에 «이 문장은 모델로 간다»를 미리 안다 — effect 가 pending 을 세우기 전 첫 커밋에 발화·신고가 먼저 나가던 것(감사 jsdom 실측)
-  const _willAskModel = !!(askedAt && query.trim().length >= 4 && !/^[0-9\s]+$/.test(query.trim()) && !(parsed.deviceCmd || parsed.crewSet || parsed.startSet || parsed.gangSet || parsed.workRep) && isWeakAnswer(query.trim(), _localAnswerRaw, traceRef.current));
+  const _willAskModel = !!(askedAt && query.trim().length >= 4 && !/^[0-9\s]+$/.test(query.trim()) && !(parsed.deviceCmd || parsed.crewSet || parsed.startSet || parsed.gangSet || parsed.workRep || parsed.moveSet) && isWeakAnswer(query.trim(), _localAnswerRaw, traceRef.current));
   const _modelWait = _willAskModel && !(modelState.q === query.trim() && !modelState.pending);
 
   /* ★ 2.85 (검수사 지시 2026-08-29) — *«미르야 베이플랜/카고플랜 보여줘»*

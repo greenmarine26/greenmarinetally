@@ -236,7 +236,8 @@ const bundle = process.argv[3];
       if (c === '(') d++; else if (c === ')') { d--; if (d === 0) return src.slice(i, j + 1); } } return src.slice(i); };
     for (const m of src.matchAll(/fbAddWorkReport\(\s*voyageKey\s*,/g)) calls.push({ f: path.basename(f), by: /\bby\s*:/.test(argOf(m.index + 'fbAddWorkReport'.length)) });
   }
-  ok(calls.length >= 14 && calls.every((c) => c.by), `보고를 쓰는 ${calls.length}곳 모두 by(보낸 사람)를 넘긴다`, calls.filter((c) => !c.by).map((c) => c.f).join(','));
+  //  5.68: 떠 있는 미르·통합검색의 호기 이동·배 전체 멈춤은 fbAddWorkReport 를 바로 부르지 않고 계획(workReportPlan) → fbApplyMirWorkWrites 한 길로 간다(그 길의 이름은 smoke_mirreport568 이 잰다) — 그래서 14 → 13
+  ok(calls.length >= 13 && calls.every((c) => c.by), `보고를 쓰는 ${calls.length}곳 모두 by(보낸 사람)를 넘긴다`, calls.filter((c) => !c.by).map((c) => c.f).join(','));
   //  4.47(4.46 재감사 하-1): 돌연변이가 새던 배선 다섯 — 소스로 못박는다
   const rd2 = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   ok(/diffAgainstReports\([^)]*reports_deleted/.test(rd2('src/components/KakaoLogImportModal.jsx')), '카톡 보강 창이 지운 보고(reports_deleted)를 대조에 넘긴다');

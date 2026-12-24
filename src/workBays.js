@@ -1,6 +1,6 @@
 // 역할: «지금 작업중인 베이» — 호기별 작업 베이(craneBoardOf 한 벌)를 홈 베이 칸이 쓰는 모양으로 바꾼다(5.02).
 //  자료는 새로 만들지 않는다 — 수석 실시간 작업 보드와 같은 craneBoardOf·craneBoardSplit 의 답이다.
-import { craneBoardOf, craneBoardSplit, _isDeckTier } from './utils.js';
+import { craneBoardOf, craneBoardSplit, craneMoveStateOf, _isDeckTier } from './utils.js';
 
 export const WORK_NOW_MIN = 15;   // «지금 일하는 중» 으로 보이는 마지막 완료 이내 분(그보다 오래면 «쉬는 중 · 마지막 …»)
 
@@ -11,7 +11,7 @@ export function workBaysOf(voyage, mode, nowMs = Date.now()) {
   const out = { now: new Map(), last: null };
   if (!voyage) return out;
   let rows = [];
-  try { rows = craneBoardSplit(craneBoardOf(voyage, [], null, nowMs, {}), nowMs).active || []; } catch (e) { console.warn('workBaysOf: 호기 줄 계산 실패', e); return out; }
+  try { rows = craneBoardSplit(craneBoardOf(voyage, [], null, nowMs, {}), nowMs, undefined, null, craneMoveStateOf(voyage)).active || []; /* 5.68: 사람이 알린 철수·이동도 상황판과 같이 본다 */ } catch (e) { console.warn('workBaysOf: 호기 줄 계산 실패', e); return out; }
   const tierOf = (t) => (t === '' || t == null ? '' : (_isDeckTier(t) ? '데크' : '홀드'));
   let best = null;
   for (const c of rows) {
