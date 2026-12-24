@@ -51,8 +51,9 @@ async function _push(dayKey, payload) {
 }
 
 // ── 활동 1건 기록 — fire-and-forget. 렌더·이벤트 경로를 절대 막지 않는다 ──
+//   돌려줌 = 서버가 받았으면 true, 못 받았으면 false 인 약속(기다리지 않아도 된다 — 폰 알림 까닭만 본다)
 export function logActivity(type, detail = {}) {
-  if (!_user || !type) return;
+  if (!_user || !type) return Promise.resolve(false);
   try {
     const at = Date.now();
     const payload = { who: _user, at, type };
@@ -60,9 +61,10 @@ export function logActivity(type, detail = {}) {
       if (v === undefined || v === null || v === '') continue;   // Firebase는 undefined 거부 — 빈 값은 버킷만 키운다
       payload[k] = v;
     }
-    _push(activityDayKey(at), payload).catch(_warnOnce);
+    return _push(activityDayKey(at), payload).then(() => true, (e) => { _warnOnce(e); return false; });
   } catch (e) {
     _warnOnce(e);
+    return Promise.resolve(false);
   }
 }
 

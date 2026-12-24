@@ -33,6 +33,7 @@ export function formatActivityLine(r, voyages) {
   }
   if (r.type === 'lookup') return `조회 '${r.q || ''}'`;
   if (r.type === 'nls') return `질문 '${r.q || ''}'`;
+  if (r.type === 'push') return `${r.dev || '폰'} 알림 ${r.cut ? '끊김' : '확인 못 함'} — ${r.why || '까닭 모름'}`;   // push.js 가 되살리지 못했을 때 한 줄
   return r.type || '?';
 }
 // 타입별 색 — 열람은 무채색, 조회·질문은 눈에 띄게(뭘 찾으러 왔는지가 핵심 데이터)

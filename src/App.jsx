@@ -348,9 +348,14 @@ export default function App() {
     return () => { alive = false; };
   }, [inspector]);
   //  4.63-03 — 폰 알림을 켜 둔 기기는 로그인 뒤 토큰을 조용히 갱신한다(죽은 토큰을 사람이 되살리지 않게). 켠 적 없는 기기는 아무 일도 안 한다.
+  //    앱을 닫지 않고 켜 둔 폰은 다시 볼 때·신호가 돌아올 때 확인한다(차례와 무게는 push.recheckPush 가 가린다).
   useEffect(() => {
-    if (!inspector) return;
-    import('./push.js').then((m) => m.refreshPushIfOn(inspector)).catch((e) => console.warn('[push] 갱신 모듈 못 불러왔어요:', e && e.message));
+    if (!inspector) return undefined;
+    const no = (e) => console.warn('[push] 갱신 모듈 못 불러왔어요:', e && e.message);
+    import('./push.js').then((m) => m.refreshPushIfOn(inspector)).catch(no);
+    const seen = () => { if (document.visibilityState === 'visible') import('./push.js').then((m) => m.recheckPush(inspector)).catch(no); };
+    document.addEventListener('visibilitychange', seen); window.addEventListener('online', seen);
+    return () => { document.removeEventListener('visibilitychange', seen); window.removeEventListener('online', seen); };
   }, [inspector]);
   // TallyOne 1.0 (K2): 라우트 게이트 — 수석(부수석 포함) 또는 소유자만 #/chief·#/search
   // 1.41: 판정을 canOpenChief 한 곳으로 모았다(종전엔 네 곳이 각자 했고 서로 달랐다).

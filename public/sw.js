@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.70';
-const NOTE = '5.70 RZOR 선적 중에도 덱플랜에 실은 컨이 보입니다. 덱은 짐작이고 예측 칸을 누르면 컨과 칸을 확인한 뒤 [이 칸에 선적]으로 적습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.70-01';
+const NOTE = '5.70 보완 — 폰 알림이 끊기면 앱이 스스로 다시 잇습니다. 폰 알림 칸은 알림이 실제로 올 수 있을 때만 «켜짐»으로 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

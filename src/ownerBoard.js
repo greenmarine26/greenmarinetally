@@ -118,7 +118,7 @@ export function activityBoard(kind, rows, opt) {
       if (!firstDay[r.d] || d < firstDay[r.d]) firstDay[r.d] = d;
       if (!baseDay || d < baseDay) baseDay = d;
     }
-    if (kind === 'tally' && r.type === 'work') continue;   // 5.66: «한 일» 줄은 연 화면 수·몇 시에·선박별 인원에 세지 않는다
+    if (kind === 'tally' && (r.type === 'work' || r.type === 'push')) continue;   // 5.66: «한 일» 줄은 연 화면 수·몇 시에·선박별 인원에 세지 않는다
     const day = String(r.day || '');
     if (!inDays.has(day)) continue;
     const id = kind === 'cone' ? String(r.d) : String(r.who || '').trim();

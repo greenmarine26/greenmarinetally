@@ -142,6 +142,8 @@ export const fbSavePierCoord = async () => true;
 export const fbSavePlanDraft = async () => true;
 export const fbSavePortMisBatch = async () => true;
 export const fbSavePushToken = async () => true;
+export const fbHasPushToken = async () => true;
+export const fbPushNames = async () => [];
 export const fbSaveReeferOcrLog = async () => true;
 export const fbSaveSectionData = async () => true;
 export const fbSaveShipBayDict = async () => true;

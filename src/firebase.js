@@ -3793,6 +3793,16 @@ export async function fbSavePushToken(name, token) {
   });
   return true;
 }
+/** 이 번호가 서버 명단에 그대로 있나 — 수집기가 죽은 번호를 지웠으면 false. 못 읽으면 던진다(없는 것과 가른다) */
+export async function fbHasPushToken(name, token) {
+  const s = await get(ref(db, `push_tokens/${_safeKey(name) || '익명'}/${_safeKey(String(token).slice(-24))}`));
+  return s.exists() && (s.val() || {}).token === token;
+}
+/** 이 번호를 가진 이름들 — 명단 전체를 한 번 읽는다(이름 기억이 없는 앞 판 기기가 처음 열 때만 부른다) */
+export async function fbPushNames(token) {
+  const s = await get(ref(db, 'push_tokens'));
+  return Object.entries((s.exists() && s.val()) || {}).filter(([, devs]) => Object.values(devs || {}).some((v) => v && v.token === token)).map(([n]) => n);
+}
 export async function fbDeletePushToken(name, token) {
   if (!token) return false;
   await remove(ref(db, `push_tokens/${_safeKey(name) || '익명'}/${_safeKey(String(token).slice(-24))}`));

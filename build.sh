@@ -1890,6 +1890,7 @@ fi
     npx esbuild tools/smoke_pushrefresh463_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_PR" --loader:.js=jsx --jsx=automatic --log-level=error \
       && node tools/smoke_pushrefresh463.cjs "$SMOKE_PR" "$(pwd)" || { rm -f "$SMOKE_PR"; echo "✗ 폰 알림 토큰 갱신 연막검사 실패 — 배포 금지"; exit 1; }
     rm -f "$SMOKE_PR"
+    node tools/smoke_pushrevive.cjs "$(pwd)" || { echo "✗ 폰 알림 스스로 되살리기 연막검사 실패 — 배포 금지"; exit 1; }   # 죽은 등록이 명단에서 지워졌거나 7일 갱신이 거절되면 새 번호로 · 껐다 켜도 새 번호 · 칸이 실제 상태 · 6시간 한 번 · 실패 갈래(진짜 메시징 SDK 를 가짜 서버 위에서)
     #  4.63-04: **내 호기 작업 중단** — 다른 호기 터미널 실적이 내 중단을 재개로 지우지 않는다(해치커버 물음을 쉰다)
     SMOKE_OP=$(mktemp /dev/shm/hometmp/_smokeop_XXXXXX.cjs)
     npx esbuild tools/smoke_ownpause464_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_OP" --loader:.js=jsx --jsx=automatic --log-level=error \
