@@ -122,6 +122,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   w.__GM_GUARD_LOCAL__ = require(path.join(__dirname, 'guardLocal.cjs'))(() => { const v = DB.getAt('admin_guard'); return v === undefined ? null : JSON.parse(JSON.stringify(v)); }, (pt) => { for (const [k, v] of Object.entries(pt)) DB.setAt('admin_guard/' + k, v); });
   const seed = (top, v) => { DB.setAt(top, v); DB.markLoaded(top); };
   for (const k of ['staffOff', 'staffList', 'cone_allow', 'dev_access', 'matrix_editors', 'access_log', 'activity_log', 'mir_model_log', 'ai_call_log', 'mir_websearch', 'ai_console', 'deletedStaff']) seed(k, JSON.parse(JSON.stringify(FIX[k])));
+  DB.setAt('ai_console/at', Date.now());   // 5.70 가7: 고정본의 적은 때가 지난달이면 큰 숫자가 «—» 다 — 이번 달에 적은 값으로 맞춘다
   const DEV_HERE = A.getAdminDeviceId();
   seed('admin_guard', { admins: { [OWNER]: { pwHash: 'x', salt: 'y', grantedBy: '(초기)', devices: { [DEV_HERE]: { label: '이 폰(시험)', addedAt: FIXNOW - 86400000 }, devB: { label: '집 컴퓨터', addedAt: FIXNOW - 5 * 86400000 } } } } });
   seed('use_req', JSON.parse(JSON.stringify(tree)));
@@ -290,6 +291,11 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   click([...$$('[data-aicost-detail] button')].find((b) => /새로 고침/.test(b.textContent))); await until(() => $('[data-aicost-limit]') && $('[data-aicost-limit]').getAttribute('data-aicost-limit') === 'red');
   ok($('[data-aicost-limit]').getAttribute('data-aicost-limit') === 'red' && $('[data-aicost-pct]').textContent === '96%', '95%를 넘으면 한도 막대가 빨강(96%)');
   DB.setAt('ai_console/monthSpend', FIX.ai_console.monthSpend);
+  //  5.70 가7 — 지난달에 적은 값은 큰 숫자로 보이지 않고 «이번 달 숫자를 적어 주세요» 로 바뀐다(아래에서 이번 달로 되돌린다)
+  DB.setAt('ai_console/at', Date.now() - 40 * 86400000);
+  click([...$$('[data-aicost-detail] button')].find((b) => /새로 고침/.test(b.textContent))); await until(() => /이번 달 숫자를 적어/.test(ctext('spend')));
+  ok(/이번 달 쓴 돈\s*—\s*이번 달 숫자를 적어 주세요 \(\d\d-\d\d에 적은 값\)/.test(ctext('spend')) && !/\$99\.67/.test(ctext('credit')), '5.70 지난달에 적은 값은 큰 숫자로 안 보인다', ctext('spend') + ' | ' + ctext('credit'));
+  DB.setAt('ai_console/at', Date.now());
 
   // ───────────────────────── ⑤ 기타
   console.log('[6] «기타» — 타일 일곱 · 각자 작은 판');

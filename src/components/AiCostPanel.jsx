@@ -31,6 +31,42 @@ const parseConsoleNum = (s) => {
   return Number(m[1]) * (m[2] ? 10000 : 1);
 };
 const sameMonth = (a, b) => { const x = new Date(a), y = new Date(b); return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth(); };
+// 5.70 — 가7: 만료일(AI_CREDIT_EXPIRE)을 «MM-DD» 로 — 'YYYY-MM-DD' · 'MM-DD' · 날짜 객체 어느 꼴이어도 같은 글자가 되게.
+export function creditExpireMMDD(v = AI_CREDIT_EXPIRE) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'string') {
+    const m = v.match(/^\s*(?:\d{4}[-./])?(\d{1,2})[-./](\d{1,2})/);
+    if (m) return `${pad(m[1])}-${pad(m[2])}`;
+    const ko = v.match(/(\d{1,2})월\s*(\d{1,2})일/);
+    if (ko) return `${pad(ko[1])}-${pad(ko[2])}`;
+  }
+  const d = v instanceof Date ? v : new Date(typeof v === 'number' ? v : String(v));
+  if (!Number.isNaN(d.getTime())) return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return String(v);
+}
+// 5.70 — 가7: Console 숫자 카드 판정 한 벌.
+//   적은 달(con.at)이 이번 달이 아니면 큰 숫자는 «—», 안내는 «이번 달 숫자를 적어 주세요 (MM-DD에 적은 값)».
+//   aiCreditDaysLeft() < 0 이고 만료일 뒤에 새로 적은 값이 아니면 «만료일 MM-DD이 지났습니다. 다시 적어 주세요» 와 «숫자는 흐리게»(creditDim).
+//   빈 값·숫자가 아닌 값은 없는 값(null → «—»)으로 본다.
+export function consoleCardsOf(con, now = Date.now(), daysLeft = aiCreditDaysLeft(), expire = AI_CREDIT_EXPIRE) {
+  let day = '';
+  if (con && con.at) { const d = new Date(con.at); if (!Number.isNaN(d.getTime())) day = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  const fresh = !!(con && con.at && sameMonth(con.at, now));
+  const stale = !!con && !fresh;
+  const staleNote = stale ? (day ? `이번 달 숫자를 적어 주세요 (${day}에 적은 값)` : '이번 달 숫자를 적어 주세요') : '';
+  //  5.70: 만료일이 지난 뒤에 새로 적은 값(con.at 이 만료일 다음 날 0시(한국 시각) 이후)은 지난 크레딧이 아니다 — 흐리게도, 만료 안내도 하지 않는다.
+  const expEnd = Date.parse(`${expire}T00:00:00+09:00`) + 86400000;
+  const rewritten = !!(con && con.at && Number.isFinite(expEnd) && new Date(con.at).getTime() >= expEnd);
+  const expired = Number(daysLeft) < 0 && !rewritten;
+  const expireNote = expired ? `만료일 ${creditExpireMMDD(expire)}이 지났습니다. 다시 적어 주세요` : '';
+  const rawSpend = con && con.monthSpend != null && con.monthSpend !== '' && Number.isFinite(Number(con.monthSpend)) ? Number(con.monthSpend) : null;
+  const rawCredit = con && con.credit != null && con.credit !== '' && Number.isFinite(Number(con.credit)) ? Number(con.credit) : null;
+  const spend = fresh ? rawSpend : null;
+  const credit = fresh ? rawCredit : null;
+  const limit = fresh && con && Number(con.monthLimit) > 0 ? Number(con.monthLimit) : null;
+  const pct = spend != null && limit ? (spend / limit) * 100 : null;
+  return { fresh, stale, staleNote, expired, expireNote, spend, credit, limit, pct, creditDim: expired, day };
+}
 
 export default function AiCostPanel({ by, middle = null, moreNote = null }) {
   const [res, setRes] = useState(null);         // null = 읽는 중 · {days, cfg, console}
@@ -109,34 +145,36 @@ export default function AiCostPanel({ by, middle = null, moreNote = null }) {
   const webApps = today ? Object.entries(today.web.byApp) : [];
 
   //  5.43 — 위 카드에 쓰는 숫자. 이번 달 쓴 돈·남은 크레딧·한도는 Console 숫자(ai_console — 검수사가 적은 값)이고, 오늘 미르·사진 읽기·웹 검색은 앱 기록(오늘)이다.
-  const spend = con && con.monthSpend != null && Number.isFinite(Number(con.monthSpend)) ? Number(con.monthSpend) : null;
-  const limitUsd = con && Number(con.monthLimit) > 0 ? Number(con.monthLimit) : null;
-  const pct = spend != null && limitUsd ? (spend / limitUsd) * 100 : null;
+  //  5.70 — 가7: 적은 달이 이번 달이 아니면 큰 숫자 «—»(지난달 값은 이번 달로 안 보인다) · 만료 뒤에는 남은 크레딧 숫자를 흐리게 + 만료 안내.
+  const cc = consoleCardsOf(con);
+  const spend = cc.spend;
+  const limitUsd = cc.limit;
+  const pct = cc.pct;
   const pctRed = pct != null && pct > 95;
   const mirToday = today ? Math.max(0, today.total.n - today.photoN) : null;
   const card = { background: '#161d25', borderRadius: 12, padding: '10px 12px', minWidth: 0 };
   const cap = { fontSize: 12, color: '#9aa7b4' };
   const big = (c) => ({ fontSize: 30, fontWeight: 900, color: c || '#e8edf2', lineHeight: '38px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
   const sm = { fontSize: 12, color: '#c3ccd6' };
-  const conDay = con && con.at ? (() => { const d = new Date(con.at); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; })() : '';
+  const conDay = cc.day;
 
   return (
     <div className="space-y-2" data-aicost="1">
       <div className="flex items-baseline gap-2 px-1">
         <div style={{ fontSize: 15, fontWeight: 900, color: '#e8edf2' }}>클로드 AI</div>
-        <div style={cap}>{con ? `Console 숫자 · 검수사가 ${conDay} 적은 값` : 'Console 숫자를 아직 적지 않았습니다'}</div>
+        <div style={cap}>{con ? (conDay ? `Console 숫자 · 검수사가 ${conDay} 적은 값` : 'Console 숫자 · 적은 때 없음') : 'Console 숫자를 아직 적지 않았습니다'}</div>
       </div>
       {err && <div className="rounded-btn border px-3 py-2 text-xs2 bg-red-950/40 border-red-800/60 text-red-200">AI 비용 기록을 읽지 못했습니다 — {err}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <div style={card} data-aicost-card="spend">
           <div style={cap}>이번 달 쓴 돈</div>
           <div style={big('#3ddc84')}>{spend != null ? usd(spend, 2) : '—'}</div>
-          <div style={sm}>{limitUsd ? `한도 ${usd(limitUsd, 0)}` : '한도 —'}</div>
+          <div style={sm}>{cc.stale ? cc.staleNote : (limitUsd ? `한도 ${usd(limitUsd, 0)}` : '한도 —')}</div>
         </div>
         <div style={card} data-aicost-card="credit">
           <div style={cap}>남은 크레딧</div>
-          <div style={big()}>{con && con.credit != null ? usd(con.credit, 2) : '—'}</div>
-          <div style={sm}>다 쓰면 미르가 멈춥니다</div>
+          <div style={{ ...big(), ...(cc.creditDim ? { opacity: 0.4 } : null) }}>{cc.credit != null ? usd(cc.credit, 2) : '—'}</div>
+          <div style={sm}>{cc.expired ? cc.expireNote : cc.stale ? cc.staleNote : '다 쓰면 미르가 멈춥니다'}</div>
         </div>
       </div>
       <div style={card} data-aicost-limit={pctRed ? 'red' : 'ok'}>

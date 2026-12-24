@@ -28,12 +28,12 @@ export function planFormat(plan) {
   return 'carrier';
 }
 
-/** 터미널 크레인 베이(22)로 작업한 컨 — 선적 termWork 의 pos «22xxxx». */
-export function craneCnSet(termWork) {
+/** 터미널 크레인 베이로 작업한 컨 — 자리(pos)가 그 베이로 시작하는 컨. termWork 는 순번 재료(rzorDeckPredict.rzorSeqSourceOf), craneBay 는 rzorCraneBayOf 의 답이다(5.70). */
+export function craneCnSet(termWork, craneBay = RZOR_CRANE_BAY) {
   const out = new Set();
   for (const [cn, v] of Object.entries(termWork || {})) {
     const p = String((v && v.pos) || '');
-    if (p.startsWith(RZOR_CRANE_BAY)) out.add(String(cn).toUpperCase());
+    if (p.startsWith(craneBay)) out.add(String(cn).toUpperCase());
   }
   return out;
 }
@@ -128,16 +128,17 @@ function outlineSegments(units, px) {
  * @param {object} p.plan        stowagePlan 모양({decks:[{deck, rows, cols, slots}]})
  * @param {Array}  p.containers  병합 컨 목록(리스트·EDI — dg·tk·ot·rf·lugg·urgent·tmp 를 준다. 없어도 된다)
  * @param {object} p.xrayMap     {cn: true}
- * @param {object} p.termWork    선적 터미널 실적(크레인 베이 22 판정)
+ * @param {object} p.termWork    선적 순번 재료(크레인 구역 판정 — rzorSeqSourceOf(sec).map)
+ * @param {string} p.craneBay    크레인 터미널 베이(rzorCraneBayOf — 없으면 22)
  * @param {string} p.vsl         선박 풀네임(RIZHAO ORIENT)
  * @param {string} p.date        YYYY-MM-DD
  * @param {string} p.mode        'discharge' | 'loading'
  */
-export function buildPrintModel({ plan, containers = [], xrayMap = {}, termWork = {}, vsl = 'RIZHAO ORIENT', date = '', mode = 'discharge', forScreen = false } = {}) {
+export function buildPrintModel({ plan, containers = [], xrayMap = {}, termWork = {}, craneBay = undefined, vsl = 'RIZHAO ORIENT', date = '', mode = 'discharge', forScreen = false } = {}) {
   const fmt = planFormat(plan);
   const byCn = {};
   for (const c of (containers || [])) if (c && c.cn) byCn[String(c.cn).toUpperCase()] = c;
-  const crane = craneCnSet(termWork);
+  const crane = craneCnSet(termWork, craneBay);
   const order = DECK_ORDER[fmt];
   const raw = ((plan && plan.decks) || []).filter((d) => d && Array.isArray(d.slots));
   const rank = (k) => { const i = order.indexOf(k); return i < 0 ? 99 : i; };

@@ -100,7 +100,7 @@ import { REPORT_KIND_KO } from '../utils.js';   // 5.66 보고 이름 한 벌
 import { logView, logQuerySettled, logWork, logOutput } from '../activityLog.js';   // TallyOne 1.3: 활동 로그(열람·조회 기록)
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { isDeckPlanWorkbook, parseDeckPlanWorkbook, deckCoordMap } from '../rzorPlan.js';   // 4.04-02: deckCoordMap — 목록에 «덱_줄_칸» 좌표
-import { buildRzorLoadingDeckPlan } from '../rzorDeckPredict.js';   // 3.67: RZOR 선적 자동 덱플랜
+import { buildRzorLoadingDeckPlan, rzorSeqSourceOf, rzorCraneBayOf } from '../rzorDeckPredict.js';   // 3.67: RZOR 선적 자동 덱플랜
 import { exportCheckerPlanXlsx } from '../rzorPlanExcel.js';        // 3.67: 검수사 STOWAGE PLAN 엑셀 내보내기
 import DeckPlanView from '../components/DeckPlanView.jsx';
 import RzorSeqInput from '../components/RzorSeqInput.jsx';   // 5.37: RZOR 선적 입력(수석)
@@ -493,6 +493,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     try {
       const id = await fbAddSwapFix(voyageKey, a.cn, c2.cn, inspector);
       setLastSwapFix({ id, a: a.cn, b: c2.cn });
+      // 5.70 — 가4: «맞교환했습니다» 띠가 베이 화면 맨 위(스크롤 밖)에 떠 안 보이므로 앱 띠(writeNotice)로도 알린다. 되돌리기 띠는 그대로.
+      try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `${a.cn} ⇄ ${c2.cn} 맞교환했습니다 — 양하·선적 기록에 함께 적용됩니다.` } })); } catch (e) { /* 알릴 화면 없음 */ }
       setPendingSwap(null);
     } catch (e) { console.error(e); alert('맞교환 저장 실패: ' + (e?.message || e)); }
   };
@@ -1180,9 +1182,14 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   }, [ediMap, recMap, mode, sec.extras, shiftingConfirmed, fullEdiMap, voyage?.swapFix, voyage?.info?.vsl, dischUnits, voyage?.keepOnboard, voyage?.shiftManual]);   // 4.20: dischUnits · 1.76-05 · 2.89-05: 시프팅(확정)이 리스트에 들어가려면 의존에 있어야 한다 · 3.31: 배가 바뀌면 선사 별칭도 다시
 
   // ★ 3.67 — RZOR 선적 자동 덱플랜. 검수사 «선적 순번대로 자리가 정해지는것만 확실하다면» —
-  //   마감텔리 STOWAGE PLAN 을 아직 안 올린 선적 항차는 동방 실적(termWork) 순번과 규칙표(36항차 실물)로
+  //   마감텔리 STOWAGE PLAN 을 아직 안 올린 선적 항차는 실은 순번(5.70 _rzorSrc)과 규칙표(36항차 실물)로
   //   컨마다 예측 자리를 놓는다. 검수원이 덱 그림에서 누른 자리(stowagePlan/assign)는 확정으로 들어간다.
   //   ⚠ 올린 덱플랜(decks)이 있으면 그것이 정본이고 이 생성은 쓰지 않는다. RZOR(정책 lolo) 선적만.
+  //  ★ 5.70 — 순번 재료(터미널 실적, 없으면 완료 기록 + 실제 자리)와 크레인 베이 한 벌. 덱플랜 생성과 그림의 크레인 구역이 같이 쓴다. 양하는 종전 그대로(터미널 실적만).
+  const _rzorSrc = useMemo(() => {
+    if (mode !== 'loading') return { map: sec.termWork || {}, craneBay: undefined };
+    return { map: rzorSeqSourceOf(sec).map, craneBay: rzorCraneBayOf(sec, _foreLoloOf(voyage)) };
+  }, [mode, sec.termWork, sec.completed, sec.termSeen, sec.records, sec.ediContainers, voyage?.info?.forecast]);
   const _rzorGen = useMemo(() => {
     if (mode !== 'loading') return null;
     if (Array.isArray(sec.stowagePlan?.decks) && sec.stowagePlan.decks.length) return null;
@@ -1194,11 +1201,11 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
     //    자리는 고정이다(36항차 실물 템플릿 291자리). 목록이 비면 전부 빈자리로 서고, 빈자리 조회창이 «리스트가 아직 없다» 고 알린다.
     const list = containersBase.filter((c) => c && c.cn && !c._slot && !String(c.cn).startsWith('__'));
     try {
-      return buildRzorLoadingDeckPlan({ containers: list, termWork: sec.termWork || {}, bayWork: sec.bayWork || null,
+      return buildRzorLoadingDeckPlan({ containers: list, termWork: _rzorSrc.map, craneBay: _rzorSrc.craneBay, bayWork: sec.bayWork || null,
                                        foreLolo: _foreLoloOf(voyage).n, foreLoloFull: _foreLoloOf(voyage).full,   // 4.30: 예보 «LO LO N»
                                        assign: sec.stowagePlan?.assign || null, voy: voyage?.info?.voy_l || voyage?.info?.voy || '' });   // 선적 항차(R106W) — info.voy 는 양하 항차(R106E)
     } catch (e) { console.warn('[3.67] RZOR 덱플랜 생성 실패', e); return null; }
-  }, [mode, containersBase, sec.stowagePlan, sec.termWork, sec.bayWork, voyage?.info?.vsl, voyage?.info?.voy, voyage?.info?.forecast?.mode, voyage?.info?.forecast?.lolo?.n, voyage?.info?.forecast?.lolo?.full, voyageKey, extraPolicies]);
+  }, [mode, containersBase, sec.stowagePlan, _rzorSrc, sec.bayWork, voyage?.info?.vsl, voyage?.info?.voy, voyage?.info?.forecast?.mode, voyage?.info?.forecast?.lolo?.n, voyage?.info?.forecast?.lolo?.full, voyageKey, extraPolicies]);
   //  ★ 5.37 — RZOR 선적 입력(수석 엑셀 LOAD.xlsm 흡수 · rzorLoad). 수석이 앱에 한 줄이라도 넣었으면 그 입력이 STOWAGE PLAN 의 정본이다 —
   //    메일로 온 PLAN(수집기가 올린 stowagePlan)·자동 생성보다 앞선다(검수사 2026-12-03 «새로운 앱을 만드는게 아닙니다» → 덱플랜 화면·출력은 있던 것 그대로).
   const _rzorSeqPlan = useMemo(() => {
@@ -2290,7 +2297,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           plan={_deckPlanEff}   /* 3.67: 올린 덱플랜이 없는 RZOR 선적은 생성 덱플랜(예측·확정) */
           containers={containers} compMap={compMap} xrayMap={xrayMap}
           voyageKey={voyageKey} mode={mode} inspector={inspector}
-          termWork={sec.termWork || {}} voyageInfo={voyage?.info || null}   /* 4.04: 화면 그림이 출력(카고플랜)과 같은 종이 그림 — 크레인 구역·머리글 */
+          termWork={_rzorSrc.map} craneBay={_rzorSrc.craneBay} voyageInfo={voyage?.info || null}   /* 4.04: 화면 그림이 출력(카고플랜)과 같은 종이 그림 — 크레인 구역·머리글 */
           onOpenContainer={(c) => setDetailC(c)}
           onExport={mode === 'loading' && _deckPlanEff?.decks?.length ? ((pl) => exportCheckerPlanXlsx({
             plan: pl, vsl: String(voyage?.info?.vslFull || 'RIZHAO ORIENT').toUpperCase(),   /* 4.04: 마감텔리 제목은 «RIZHAO ORIENT» — 종전 info.vsl 은 선박 코드(RZOR)라 제목이 달랐다 · 출력 허브와 같은 값 */

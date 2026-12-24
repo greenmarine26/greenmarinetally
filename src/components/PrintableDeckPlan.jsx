@@ -17,7 +17,8 @@ export const DP_BASE_CSS = `
 .dp-cell.lug { stroke: #7c3aed; stroke-width: 2.2; }
 .dp-cell.sp-DG { fill: ${SPECIAL_FILL.DG}; } .dp-cell.sp-RF { fill: ${SPECIAL_FILL.RF}; } .dp-cell.sp-FR { fill: ${SPECIAL_FILL.FR}; }
 .dp-cell.sp-OT { fill: ${SPECIAL_FILL.OT}; } .dp-cell.sp-TK { fill: ${SPECIAL_FILL.TK}; }
-.dp-pred text { fill: #808080; }
+.dp-pred text { fill: #6e6e6e; }
+.dp-pred-fill text { fill: #464646; }
 .dp-empty { fill: none; stroke: #bdbdbd; stroke-width: .6; stroke-dasharray: 2 2; }
 .dp-empty.carrier { fill: #fff; stroke: #000; stroke-width: .9; stroke-dasharray: none; }
 .dp-halo { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linejoin: round; }
@@ -88,7 +89,7 @@ function CellView({ c, fmt, sc }) {
   const cx = c.x + c.w / 2;
   const fs = ck ? 7.2 : (c.lines.length && c.lines[0].length > 8 ? 8 : 7);
   const by = y + h - 3.2;
-  const gcls = [c.pred ? 'dp-pred' : '', sc ? 'dp-click' : '', st && st.dim ? 'dp-dim' : ''].filter(Boolean).join(' ') || undefined;
+  const gcls = [c.pred ? 'dp-pred' : '', c.pred && c.fill ? 'dp-pred-fill' : '', sc ? 'dp-click' : '', st && st.dim ? 'dp-dim' : ''].filter(Boolean).join(' ') || undefined;
   const inter = sc ? { role: 'button', tabIndex: 0, onClick: () => sc.onCell(c), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sc.onCell(c); } },
                        'data-cell': '1', 'data-pos': (c.slot && c.slot.pos) || '', 'data-done': st && st.done ? (st.fresh ? 'fresh' : '1') : undefined, 'data-state': c.sure ? 'sure' : (c.pred ? 'pred' : undefined) } : {};
   return (
@@ -337,7 +338,7 @@ export function deckPlanDate(info, override = '') {
   return override || (dm ? dm[1] : new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));
 }
 
-export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {}, termWork = {}, voyageInfo = {}, mode = 'discharge', onClose, onExcel, staticPreview = false, initialBw = null, dateOverride = '', inspector = '', onPrinted = null }) {
+export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {}, termWork = {}, craneBay = undefined, voyageInfo = {}, mode = 'discharge', onClose, onExcel, staticPreview = false, initialBw = null, dateOverride = '', inspector = '', onPrinted = null }) {
   const [bw, setBw] = useState(() => {
     if (initialBw != null) return !!initialBw;
     try { return localStorage.getItem('cpv2_bw') === '1'; } catch { return false; }
@@ -347,8 +348,8 @@ export default function PrintableDeckPlan({ plan, containers = [], xrayMap = {},
   const [busy, setBusy] = useState(false);
   const info = voyageInfo || {};
   const date = deckPlanDate(info, dateOverride);
-  const model = useMemo(() => buildPrintModel({ plan, containers, xrayMap, termWork, vsl: info.vslFull || 'RIZHAO ORIENT', date, mode }),
-    [plan, containers, xrayMap, termWork, info.vslFull, date, mode]);
+  const model = useMemo(() => buildPrintModel({ plan, containers, xrayMap, termWork, craneBay, vsl: info.vslFull || 'RIZHAO ORIENT', date, mode }),
+    [plan, containers, xrayMap, termWork, craneBay, info.vslFull, date, mode]);
   const btn = (bg, fg) => ({ padding: '6px 10px', background: bg, color: fg, border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12, fontWeight: 'bold' });
   const doPrint = () => { setNotice(''); if (onPrinted) onPrinted('출력'); window.print(); };
   const doPdf = () => { setNotice("인쇄 창에서 대상(프린터)을 «PDF로 저장» 으로 고르세요."); if (onPrinted) onPrinted('출력'); setTimeout(() => window.print(), 150); };

@@ -145,6 +145,7 @@ export default function WorkClosingChecklist({ open, voyage: voyage0, mode, onCl
         count: rfSum.nNoBase + rfSum.nUnverified,
         desc: rfSkip ? '리퍼 체크 안 함 — 이 배는 리퍼 온도를 확인하지 않습니다(머스크 계열·선박 정책)'
           : rfSum.total === 0 ? '리퍼 없음'
+          : rfSum.nNoBase && rfSum.nUnverified ? `리퍼 ${rfSum.total}대 중 기준온도 없음 ${rfSum.nNoBase}대 · 아직 안 잰 것 ${rfSum.nUnverified}대 — 선사 리스트가 오면 기준온도가 채워지고, 안 잰 것은 수기 리스트를 사진으로 올리십시오`   // 5.70 — 가5: 둘 다 있으면 한쪽만 말하지 않고 두 수를 함께 적는다(숫자 count 는 그대로 합)
           : rfSum.nNoBase ? `리퍼 ${rfSum.total}대 중 ${rfSum.nNoBase}대에 기준(세팅)온도가 없습니다 — 선사 리스트가 오면 채워집니다`
           : rfSum.nUnverified ? `리퍼 ${rfSum.total}대 중 ${rfSum.nUnverified}대를 아직 안 쟀습니다 — 검수 수기 리스트를 사진으로 올리십시오`
           : rfSum.nGaps ? `리퍼 ${rfSum.total}대 확인 · 세팅과 차이 나는 것 ${rfSum.nGaps}대 (${rfSum.gaps.slice(0,3).map(r => `${r.cn} ${r.set}→${r.act}`).join(' · ')})`

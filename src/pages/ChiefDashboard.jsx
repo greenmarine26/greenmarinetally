@@ -1737,6 +1737,12 @@ function FeedbackRow({ feedback: f }) {
   );
 }
 
+// 5.70 — 가6: 진행 상황 줄의 상태 글 — 완료 대수(doneN — 평택분 + 시프팅)가 0이고 한 방향도 완료 표시가 없을 때만 «시작 전».
+export function chiefProgressLabelOf(r) {
+  const doneN = Number(r && r.doneN) || 0;
+  return doneN === 0 && !(r && (r.dDone || r.lDone)) ? '시작 전' : '검수 진행 중';
+}
+
 // ─────────────────────────────────────────────────────────────
 // M7.22: 선박 라이브러리 (진행 상황) — 현재 살아있는 voyages 기준.
 //   수석검수사가 최종 확인 후 [완료 저장] → archive 백업 + 보관소 기록 + voyages 삭제.
@@ -1764,6 +1770,10 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
       //    «검수 완료(수석 대기)» 판정은 아래 inspectorDone 의 utils.inspectorAllDone 한 벌(홈과 같다 — 선적 자료·선적 계획 수량이 있으면 EDI 대기도 «선적 있음»).
       const lPtkEdi = countPtkSection(v.loading, 'loading');
       const lPtk = lPtkEdi || ownDirCns((v.loading && v.loading.records) || {}, 'loading').length;
+      // 5.70 — 가6: 완료 0대 판정 — 작업 보드·홈과 같은 한 벌(computeStats.workDone = 평택분 완료 + 시프팅 작업 완료). 시프팅만 한 배도 «시작 전» 이 아니다.
+      const _shiftSet = shiftSplitOf(key, v).set;
+      const _doneN = computeStats(v.discharge, 'discharge', _shiftSet, v.keepOnboard).workDone
+                   + computeStats(v.loading, 'loading', _shiftSet).workDone;
       out.push({
         key, vsl,
         voyD: info.voy_d || '', voyL: info.voy_l || '',
@@ -1783,6 +1793,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
         })(),
         imo: info.imo || '',
         createdAt: info.createdAt || 0,
+        doneN: _doneN,   // 5.70 — 가6: 완료 대수(양하+선적 · 평택분 + 시프팅) — 0이면 «시작 전»
         // V7.90: 완료 분리 — 보유 모드가 전부 완료되면 수석 최종 저장 가능 (구 inspectorDone 하위호환)
         inspectorDone: inspectorAllDone(v),   // 4.55-01: 홈 isAllDone 과 같은 한 벌(종전엔 평택 대수 0 이면 «그 방향 없음» — 선적 EDI 대기 배의 단추가 양하만으로 켜졌다)
         inspectorDoneAt: info.inspectorDoneAt || Math.max(info.dischargeDoneAt || 0, info.loadingDoneAt || 0),
@@ -2031,7 +2042,7 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
             className="text-2xs px-2 py-1 rounded bg-ink-750/40 text-dim-300 border border-line-strong/40"
             title="양하·선적이 모두 끝나면 앱이 스스로 검수 완료로 표시합니다. 그 전에 끝내야 하면 검수원이 항차 화면에서 직접 눌러도 됩니다."
             data-chief-progress="1"
-          >검수 진행 중</span>
+          >{chiefProgressLabelOf(r)}</span>
         )}
       </div>
       <div className="flex items-center gap-3 mt-1 text-xs">

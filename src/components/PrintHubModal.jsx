@@ -17,7 +17,7 @@ import { isOwnerName } from '../adminGuard.js';
 import { isAdminUser } from '../workChoice.js';
 import PrintableCargoPlanV2, { SPECIAL_FILL } from './PrintableCargoPlanV2.jsx';
 import PrintableDeckPlan, { deckPlanDate } from './PrintableDeckPlan.jsx';   // 4.04: RZOR 는 카고플랜 자리에 덱플랜이 열린다
-import { buildRzorLoadingDeckPlan } from '../rzorDeckPredict.js';
+import { buildRzorLoadingDeckPlan, rzorSeqSourceOf, rzorCraneBayOf } from '../rzorDeckPredict.js';
 import { exportCheckerPlanXlsx } from '../rzorPlanExcel.js';
 import { exportCarrierPlanXlsx } from '../rzorPlanExcelCarrier.js';
 import PrintableBayDetail from './PrintableBayDetail.jsx';
@@ -374,6 +374,8 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
     const _rzLike = isLolo || /RZOR|RIZHAO/i.test(`${voyage?.info?.vsl || ''} ${voyageKey || ''}`);
     const _seqPlan = mode === 'loading' ? (() => { try { return rzorSeqPlanOfVoyage(voyage, allContainers); } catch (e) { console.warn('[5.37] 수석 선적 입력 덱플랜 실패', e); return null; } })() : null;   // 5.37: 수석 입력이 정본
     const _upPlan = _seqPlan || (Array.isArray(sec.stowagePlan?.decks) && sec.stowagePlan.decks.length ? sec.stowagePlan : null);
+    //  5.70: 순번 재료·크레인 베이 — 항차 화면(_rzorSrc)과 같은 두 함수. 양하는 종전 그대로(터미널 실적만).
+    const _rzorSrc = _rzLike && mode === 'loading' ? { map: rzorSeqSourceOf(sec).map, craneBay: rzorCraneBayOf(sec, _foreLoloOf(voyage)) } : { map: sec.termWork || {}, craneBay: undefined };
     let rzDeckPlan = null;
     if (_rzLike) {
       if (_upPlan) rzDeckPlan = _upPlan;
@@ -381,7 +383,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
       else if (mode === 'loading') {
         try {
           rzDeckPlan = buildRzorLoadingDeckPlan({ containers: allContainers.filter((c) => c && c.cn && !c._slot && !String(c.cn).startsWith('__')),
-            termWork: sec.termWork || {}, bayWork: sec.bayWork || null, assign: sec.stowagePlan?.assign || null, voy: voyage?.info?.voy_l || voyage?.info?.voy || '',
+            termWork: _rzorSrc.map, craneBay: _rzorSrc.craneBay, bayWork: sec.bayWork || null, assign: sec.stowagePlan?.assign || null, voy: voyage?.info?.voy_l || voyage?.info?.voy || '',
             foreLolo: _foreLoloOf(voyage).n, foreLoloFull: _foreLoloOf(voyage).full });   // 4.30: 예보 «LO LO N»
         } catch (e) { console.warn('[4.04] RZOR 덱플랜 생성 실패 — 카고플랜으로 연다', e); }
       }
@@ -399,7 +401,7 @@ export default function PrintHubModal({ voyage, voyageKey, onClose, initialMode 
             plan={rzDeckPlan}
             containers={allContainers}
             xrayMap={xrayMap}
-            termWork={sec.termWork || {}}
+            termWork={_rzorSrc.map} craneBay={_rzorSrc.craneBay}
             voyageInfo={voyageInfo}
             mode={mode}
             inspector={inspector}

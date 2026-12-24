@@ -69,6 +69,7 @@ export function craneSlotsFE(N, nFull) {
     : A.concat(X, B, Y);
   return { full, empty: empty.filter((x) => !fullSet.has(key(x))) };
 }
-export const RZOR_CRANE_BAY = '22';   // 동방이 크레인(LO/LO) 분에 주는 터미널 베이(10항차 전부 22)
+export const RZOR_CRANE_BAY = '22';       // 동방이 크레인(LO/LO) 분에 주는 터미널 베이 — 보통 22(R097W~R106W 10항차 전부 · R137W·R139W·R141W·R142W)
+export const RZOR_CRANE_BAY_ALT = '14';   // 5.70: R138W·R140W 는 14번에 크레인 분을 줬다 — 가르는 것은 rzorDeckPredict.rzorCraneBayOf 한 벌
 export const RZOR_CBOW_CAP = 41;      // C덱 선수 구역 대수
 export const RZOR_FULL_TO_CMID_AFTER = 40;   // D덱에 이만큼 찬 뒤부터 풀은 D 1~2줄 18~21칸 → C덱 중간으로

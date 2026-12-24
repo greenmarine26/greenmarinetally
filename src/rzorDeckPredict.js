@@ -1,13 +1,13 @@
-// 3.67: RZOR 선적 덱플랜 자동 생성 — 동방 실적(termWork) 순번과 규칙표(rzorDeckRules)로 컨마다 «예측 자리»를 놓고,
+// 3.67: RZOR 선적 덱플랜 자동 생성 — 실은 순번(5.70: rzorSeqSourceOf — 터미널 실적, 없으면 완료 기록)과 규칙표(rzorDeckRules)로 컨마다 «예측 자리»를 놓고,
 //   검수원이 확정한 자리(stowagePlan/assign)와 합쳐 DeckPlanView 가 그리는 stowagePlan 모양을 만든다.
 //   · 순번 = 터미널 완료 시각(at) 오름차순, 같은 분은 터미널 단(tier) 오름·열(row) 내림(크레인 순번이 그 순서다).
-//   · 크레인(터미널 베이 22) → craneSlots(N) 길 · 섀시 40·45 → C덱 선수 41 → D덱 양끝 → 풀은 D 1~2줄 18~21·C덱 중간, 엠티는 D 여분
+//   · 크레인(터미널 베이 22, 드물게 14 — rzorCraneBayOf) → craneSlots(N) 길 · 섀시 40·45 → C덱 선수 41 → D덱 양끝 → 풀은 D 1~2줄 18~21·C덱 중간, 엠티는 D 여분
 //   · 20피트 → 20피트 길 · 확정 자리(assign)에 있는 컨은 예측에서 빼고, 그 자리는 길에서 뺀다.
 //   · 자리 키(slot.key)는 «덱-줄-위치»(D-1-15) — 한 키 = 한 자리. 그림 좌표(ri·ci·span)는 다 놓은 뒤에 정한다.
 //     (2차 시뮬 지적 — 종전 «덱-ri-ci» 키는 40피트 두 칸과 그 옆 칸이 같은 키라 예측 칸을 확정하면 한 칸 옆에 놓였다.)
 //   결과 slots: 확정 = {cn, sure:true} · 예측 = {cn, pred:true} · 빈자리 = {empty:true}. 좌표는 검수사 양식(위치 1=선수, numbering 'bow').
 import { RZOR_PATH_CBOW, RZOR_PATH_DALT, RZOR_PATH_DSTERN2, RZOR_PATH_CMID, RZOR_PATH_DEXTRA, RZOR_PATH_TWENTY,
-         RZOR_DECK_SLOTS, craneSlots, craneSlotsFE, RZOR_CRANE_BAY, RZOR_CBOW_CAP, RZOR_FULL_TO_CMID_AFTER } from './data/rzorDeckRules.js';
+         RZOR_DECK_SLOTS, craneSlots, craneSlotsFE, RZOR_CRANE_BAY, RZOR_CRANE_BAY_ALT, RZOR_CBOW_CAP, RZOR_FULL_TO_CMID_AFTER } from './data/rzorDeckRules.js';
 import { isReeferIso, isoFeet } from './utils.js';   // 리퍼·크기 판정 한 벌(3.60-10 lint — 자체 정규식 금지)
 
 const DECK_TIER = { U: '84', C: '86', D: '88' };
@@ -23,6 +23,49 @@ export function rzorSizeOf(c) {
 
 /** 자리 키 — 덱·줄·위치(1=선수) */
 export const rzorSlotKey = (deck, line, pos) => `${deck}-${line}-${pos}`;
+
+/**
+ * ★ 5.70 — 순번 재료 한 벌. 수집기는 2026-10-03부터 termWork 를 쓰지 않는다(TERM_FETCH 잠금). 같은 자료가 완료 기록(completed.at)과 실제 자리(records.*_actual)에 있다.
+ *   컨마다 termWork 에 시각이 있으면 그것, 없으면 완료 시각 + 실제 자리(«베이열단» 두 자리씩). 실제 자리가 없거나 임시 자리(__)·반쪽이면 시각만 넣는다.
+ *   사람이 터미널 완료를 덮으면(예측 칸 [이 칸에 선적]) 완료 시각이 누른 때로 바뀐다. 그 컨은 터미널이 본 시각(termSeen.at)을 순번으로 써서 나머지 예측이 안 밀리게 한다.
+ *   누락 표식(flag 'missing')은 실은 컨이 아니라 뺀다.
+ * @param {object} sec voyages/{키}/loading
+ * @returns {{map: Object<string,{at:number,pos:string}>, from: ''|'termWork'|'completed'|'mixed'}} map 은 termWork 와 같은 모양이다(rzorLoadSequence·craneCnSet 이 그대로 읽는다)
+ */
+export function rzorSeqSourceOf(sec) {
+  const tw = (sec && sec.termWork) || {}, comp = (sec && sec.completed) || {}, recs = (sec && sec.records) || {}, seen = (sec && sec.termSeen) || {};
+  const map = {};
+  let nTerm = 0, nDone = 0;
+  for (const [cn, t] of Object.entries(tw)) if (t && Number(t.at) > 0) { map[cn] = t; nTerm += 1; }
+  const two = (x) => { const s = String(x ?? '').trim(); return /^\d{1,2}$/.test(s) ? s.padStart(2, '0') : ''; };
+  for (const [cn, w] of Object.entries(comp)) {
+    if (map[cn] || !w || !(Number(w.at) > 0) || w.flag === 'missing') continue;
+    const r = recs[cn] || {};
+    const p = [two(r.bay_actual), two(r.row_actual), two(r.tier_actual)];
+    map[cn] = { at: Number((seen[cn] || {}).at) || Number(w.at), pos: p.every(Boolean) ? p.join('') : '' };
+    nDone += 1;
+  }
+  return { map, from: nTerm && nDone ? 'mixed' : nTerm ? 'termWork' : nDone ? 'completed' : '' };
+}
+
+/**
+ * ★ 5.70 — 이 항차의 크레인(LO/LO) 터미널 베이 한 벌. ① 22번에 실은 컨이 있으면 22 ② 없고 14번에 실은 컨이 모두 예보 LO LO 와 같은 부류(예보가 전부 엠티면 모두 엠티)면 14 ③ 아니면 22.
+ *   대수로는 가르지 않는다 — 싣는 중에는 아직 모자란다. 예보가 없거나 풀·엠티가 섞였으면 부류로 가를 수 없으므로 22 로 둔다.
+ *   실측 — R138W·R140W 는 14번 엠티 45·39대가 크레인, R142W 는 14번이 먼저 시작했지만 풀 43대라 섀시이고 크레인은 뒤에 시작한 22번이었다.
+ * @param {object} sec      voyages/{키}/loading
+ * @param {object} forecast utils._foreLoloOf 결과({n, full}) 또는 예보 통째(info.forecast — lolo 를 읽는다)
+ */
+export function rzorCraneBayOf(sec, forecast) {
+  const rows = rzorLoadSequence(rzorSeqSourceOf(sec).map);
+  if (rows.some((x) => x.bay === RZOR_CRANE_BAY)) return RZOR_CRANE_BAY;
+  const alt = rows.filter((x) => x.bay === RZOR_CRANE_BAY_ALT);
+  const lolo = (forecast && forecast.lolo) || forecast || {};
+  const nAll = Number(lolo.n) || 0, nFull = Number(lolo.full) || 0;
+  const want = nAll <= 0 ? '' : nFull <= 0 ? 'E' : nFull >= nAll ? 'F' : '';
+  if (!alt.length || !want) return RZOR_CRANE_BAY;
+  const feOf = (cn) => ((sec.records || {})[cn] || {}).fe || ((sec.ediContainers || {})[cn] || {}).fe || '';
+  return alt.every((x) => feOf(x.cn) === want) ? RZOR_CRANE_BAY_ALT : RZOR_CRANE_BAY;
+}
 
 /** 실적 순번 — [{cn, at, bay, row, tier}] 시각 오름, 같은 분은 단 오름·열 내림 */
 export function rzorLoadSequence(termWork) {
@@ -40,14 +83,15 @@ export function rzorLoadSequence(termWork) {
  * 선적 덱플랜 생성.
  * @param {object} p
  * @param {Array}  p.containers  선적 컨 목록(ediContainers·records 합본) — cn·iso·fe·rf·wt
- * @param {object} p.termWork    voyages/{키}/loading/termWork
+ * @param {object} p.termWork    순번 재료 {cn:{at,pos}} — rzorSeqSourceOf(sec).map 을 넘긴다(5.70)
+ * @param {string} p.craneBay    크레인 터미널 베이 — rzorCraneBayOf(sec, 예보) 를 넘긴다(5.70 · 없으면 22)
  * @param {object} p.bayWork     voyages/{키}/loading/bayWork (크레인 대수 N 추정용, 없어도 됨)
  * @param {object} p.assign      stowagePlan/assign — {slotKey(덱-줄-위치):{cn,by,at}}
  * @param {string} p.voy         항차(표시용)
  * @param {number} p.foreLoloFull 4.30: 예보 크레인 풀 대수 — 풀 칸 수가 항차 끝까지 흔들리지 않게 한다(없으면 실적에 보인 풀 수)
  * @param {number} p.foreLolo    4.30: 예보 «LO LO N» 의 N(크레인 대수) — 있으면 크레인 길의 N 으로 쓴다(터미널 대수보다 먼저 정해지고 항차 끝까지 변하지 않는다)
  */
-export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, bayWork = null, assign = null, voy = '', foreLolo = 0, foreLoloFull = 0 } = {}) {
+export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, craneBay = RZOR_CRANE_BAY, bayWork = null, assign = null, voy = '', foreLolo = 0, foreLoloFull = 0 } = {}) {
   const byCn = {};
   for (const c of containers) if (c && c.cn) byCn[c.cn] = c;
   // 템플릿 자리(36항차 실물) — 키 → {deck,line,pos,sz}
@@ -74,9 +118,10 @@ export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, bayWo
     return null;
   };
   const seq = rzorLoadSequence(termWork);
-  const craneSeq = seq.filter((s) => s.bay === RZOR_CRANE_BAY);
-  const bw = bayWork && bayWork[RZOR_CRANE_BAY];
+  const craneSeq = seq.filter((s) => s.bay === craneBay);
+  const bw = bayWork && bayWork[craneBay];
   const craneN = Math.max(craneSeq.length, bw ? ((Number(bw.deck) || 0) + (Number(bw.hold) || 0)) : 0, Math.round(Number(foreLolo) || 0), 0);
+  //  5.70: craneN(예보·터미널 베이 대수)은 길 계산에만 쓴다. 화면 글의 «크레인 N대» 는 지금까지 실은 대수(craneSeqN)다.
   // 크레인 길 — 4.30: 풀은 줄 번호 낮은 칸(미리 정해진 자리), 엠티는 나머지를 craneSlots 순서로. N 칸 뒤에 넘침 칸(craneSlots(99) 의 나머지)을 이어 둔다.
   //   확정 자리가 길 안에 있어 칸이 모자라도 컨이 사라지지 않는다.
   const _craneFull = Math.max(craneSeq.filter((x) => (byCn[x.cn] || {}).fe !== 'E').length, Math.round(Number(foreLoloFull) || 0));
@@ -95,7 +140,7 @@ export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, bayWo
     const { sz } = rzorSizeOf(c);
     const fe = (c.fe === 'E') ? 'E' : 'F';
     let z;
-    if (s.bay === RZOR_CRANE_BAY) z = 'CRANE';
+    if (s.bay === craneBay) z = 'CRANE';
     else if (sz === '20') z = 'TWENTY';
     else if (used.CBOW < RZOR_CBOW_CAP) z = 'CBOW';
     else if (fe === 'F' && used.DALT >= RZOR_FULL_TO_CMID_AFTER) z = used.DSTERN2 < RZOR_PATH_DSTERN2.length ? 'DSTERN2' : (used.CMID < RZOR_PATH_CMID.length ? 'CMID' : (used.DALT < RZOR_PATH_DALT.length ? 'DALT' : 'DEXTRA'));
@@ -121,7 +166,7 @@ export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, bayWo
     if (slot) pred[s.cn] = { ...slot, zone: z };   // sz·rf 는 놓을 때 rzorSizeOf 로 다시 본다
     else unplaced.push(s.cn);
   }
-  //  4.04-05: 크레인(터미널 베이 22) 몫으로 놓인 자리 키 — D덱 10~15칸 밖으로 넘친 크레인 칸(45대 초과)도 «crane» 로 표시해 출력 샤시 대수에서 뺀다.
+  //  4.04-05: 크레인(터미널 베이 craneBay) 몫으로 놓인 자리 키 — D덱 10~15칸 밖으로 넘친 크레인 칸(45대 초과)도 «crane» 로 표시해 출력 샤시 대수에서 뺀다.
   const craneKeys = new Set();
   for (const [cn, sl] of Object.entries(pred)) if (sl.zone === 'CRANE') craneKeys.add(sl.key);
   for (const s of craneSeq) if (sureByCn[s.cn]) craneKeys.add(sureByCn[s.cn]);
@@ -179,7 +224,7 @@ export function buildRzorLoadingDeckPlan({ containers = [], termWork = {}, bayWo
   }
   const total = decks.reduce((a, d) => a + d.slots.filter((s) => !s.empty).length, 0);
   return { voy, decks, total, lolo: decks.reduce((a, d) => a + (d.lolo || 0), 0), dbl: 0, _fmt: 'predict', _gen: true,
-           assign: assign || null, craneN, seqN: seq.length, sureN: Object.keys(sureBySlot).length, predN: Object.keys(pred).length, unplaced, badAssign };
+           assign: assign || null, craneN, craneSeqN: craneSeq.length, seqN: seq.length, sureN: Object.keys(sureBySlot).length, predN: Object.keys(pred).length, unplaced, badAssign };
 }
 
 /**

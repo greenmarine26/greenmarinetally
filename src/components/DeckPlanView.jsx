@@ -1,6 +1,6 @@
 // V9.22: RZOR 덱 스토우지 플랜 뷰 — RORO/LOLO 혼용선용 덱플랜(차량은 램프로 실어 좌표가 없고 갠트리 적재분만 셀로 보인다) (선사 rzdf 플랜 자동 파싱분)
 //   덱 칩 선택 → 그림. 4.04: 그림은 출력 허브 «카고플랜»(PrintableDeckPlan)과 같은 종이 그림(선사 STOWAGE PLAN · 마감텔리 STOWAGE PLAN)이다 — 서명란·범례줄만 빠진다.
-//   셀 클릭 → 컨 상세(기존 모달) · 예측 칸 = 선적 · 빈자리 = 끝자리 조회(종전 동작 그대로).
+//   셀 클릭 → 컨 상세(기존 모달) · 예측 칸 = 그 컨이 골라진 조회창(5.70 — [이 칸에 선적]을 한 번 더 눌러야 적는다) · 빈자리 = 끝자리 조회(종전 동작 그대로).
 import { logOutput, moveThenDone } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Layers } from 'lucide-react';
@@ -22,7 +22,7 @@ const isFresh = (now, at) => !!at && Math.abs(now - at) < FRESH_MS;
 const ZOOM_W = { fit: '100%', big: '1500px', huge: '2200px' };   // 4.04: 폰은 «크게»로 시작 — 그림이 A4 한 장이라 줄이면 글자가 안 읽힌다
 const ZOOM_LABEL = { fit: '맞춤', big: '크게', huge: '아주 크게' };
 
-export default function DeckPlanView({ plan, containers = [], compMap = {}, xrayMap = {}, onOpenContainer, voyageKey, mode, inspector, onExport, nowMs: nowProp = 0, termWork = {}, voyageInfo = null }) {
+export default function DeckPlanView({ plan, containers = [], compMap = {}, xrayMap = {}, onOpenContainer, voyageKey, mode, inspector, onExport, nowMs: nowProp = 0, termWork = {}, craneBay = undefined, voyageInfo = null }) {
   const decks = plan?.decks || [];
   const [sel, setSel] = useState(0);
   //  ★ 3.72 — 지금 시각(30초마다 다시 그려 10분이 지난 «방금» 표식을 끈다). nowMs prop 은 연막검사가 시각을 고정하는 자리.
@@ -52,7 +52,7 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
   }, [containers]);
   //  ★ 3.70 — 빈자리 조회창. 검수사 2026-09-30 «빈덱에서 빈곳을 클릭하면 컨번호 조회가 되게하고 조회후 컨을 선택할수 있게» ·
   //    «2대 이상 맞으면 맞는거 다 보여주고 고르게 해야 빠릅니다». 종전(3.67-01) 브라우저 입력창은 2대 이상 맞으면 «전체 번호로» 막았다.
-  const [pick, setPick] = useState(null);     // {slotKey, pos, sz} — 누른 빈자리
+  const [pick, setPick] = useState(null);     // {slotKey, pos, sz} — 누른 빈자리 · 5.70: 예측 칸이면 predCn(골라진 컨)도 있다
   const [pq, setPq] = useState('');           // 조회 입력(끝자리)
   const [pbusy, setPbusy] = useState(false);
   const [perr, setPerr] = useState('');
@@ -80,8 +80,8 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
   const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 900 ? 'fit' : 'big'));
   const vinfo = voyageInfo || {};
   const model = useMemo(
-    () => buildPrintModel({ plan, containers, xrayMap, termWork, vsl: vinfo.vslFull || 'RIZHAO ORIENT', date: deckPlanDate(vinfo), mode, forScreen: true }),
-    [plan, containers, xrayMap, termWork, vinfo.vslFull, vinfo.planDate, mode]);
+    () => buildPrintModel({ plan, containers, xrayMap, termWork, craneBay, vsl: vinfo.vslFull || 'RIZHAO ORIENT', date: deckPlanDate(vinfo), mode, forScreen: true }),
+    [plan, containers, xrayMap, termWork, craneBay, vinfo.vslFull, vinfo.planDate, mode]);
   if (!decks.length) return null;
   const d = decks[Math.min(sel, decks.length - 1)];
   const pg = model.pages.find((p) => p.deck === deckKeyOf(d)) || null;
@@ -106,9 +106,12 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
     if (r && r.ok) { try { speakDone(byCn[cn] || { cn }); } catch (e) { /* 음성 없음 */ } }
     return true;
   };
-  const openPick = (p) => { pickSeq.current += 1; setPick(p); setPq(''); setPerr(''); setPbusy(false); };
+  const openPick = (p) => { pickSeq.current += 1; setPick(p); setPq(p.predCn || ''); setPerr(''); setPbusy(false); };
   const closePick = () => { pickSeq.current += 1; setPick(null); setPq(''); setPerr(''); setPbusy(false); };
-  //  고르면 — 자동 덱플랜은 그 자리에 선적(loadHere: 문지기 → 자리 확정 → 완료, 예측 칸 탭과 같은 길), 올린 덱플랜은 종전대로 자리만 지정.
+  //  ★ 5.70 — 예측 칸에서 연 창은 후보를 눌러도 적지 않고 고르기만 한다. 적는 것은 [이 칸에 선적] 한 곳이다(예측 칸은 네 번 가운데 세 번 틀린다).
+  const tapPick = (h) => { if (pick && pick.predCn) { if (!pbusy && h && !h.locked) { setPick({ ...pick, predCn: h.cn }); setPerr(''); } return; } choosePick(h); };
+  const picked = pick && pick.predCn ? (hits.find((h) => h.cn === String(pick.predCn).toUpperCase()) || null) : null;
+  //  고르면 — 자동 덱플랜은 그 자리에 선적(loadHere: 문지기 → 자리 확정 → 완료, 예측 칸 [이 칸에 선적]과 같은 길), 올린 덱플랜은 종전대로 자리만 지정.
   //  ⚠ 조용히 실패하지 않는다 — 쓰기 문지기(조회만)가 막거나 저장이 실패하면 창 안에 적는다(§4-3). 저장 중에 창을 닫았으면 알림으로 알린다(감사 지적).
   const choosePick = async (h) => {
     if (!pick || !h || h.locked || pbusy) return;
@@ -185,7 +188,7 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
       ) : null}
       {plan._gen ? (
         <div className="text-2xs text-amber-200/90 mb-1">
-          🧭 자동 덱플랜 — 동방 실적 순번으로 자리를 예측했습니다(실적 {plan.seqN || 0}대 · 크레인 {plan.craneN || 0}대). 예측 칸을 누르면 그 자리에 <b>선적</b>(자리 확정 + 완료), 확정 칸을 다시 누르면 자리 해제, 빈자리를 누르면 컨번호 끝자리로 찾아 맞는 컨 중에서 골라 선적합니다. 조회만은 보기만, 동방 실적 자동 완료는 그대로 돕니다.
+          {plan.seqN ? `실은 순서로 덱을 짐작했습니다(실은 컨 ${plan.seqN}대 · 크레인 ${plan.craneSeqN || 0}대). 덱은 열에 여덟쯤 맞고 칸은 맞지 않을 수 있습니다. 마감 플랜이 오면 그 자리로 바뀝니다.` : '아직 실은 기록이 없습니다.'}
           {Array.isArray(plan.unplaced) && plan.unplaced.length ? <span className="text-red-300"> · 자리를 못 받은 컨 {plan.unplaced.length}대: {plan.unplaced.slice(0, 5).join(' ')}{plan.unplaced.length > 5 ? ' …' : ''}</span> : null}
           {Array.isArray(plan.badAssign) && plan.badAssign.length ? <span className="text-red-300"> · 모르는 자리 키의 확정 {plan.badAssign.length}건은 무시(예측으로 돌림)</span> : null}
         </div>
@@ -219,17 +222,16 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
                 titleOf: (c) => {
                   const s = c.slot;
                   const cc = byCn[s.cn];
-                  return [(s.pred ? '예측 · 누르면 이 자리에 선적 — ' : s.sure ? '확정 · 누르면 자리 해제 — ' : '') + (s.pos || ''), s.cn, `${String(s.iso || '').trim()} ${(cc && (cc.fe === 'F' || cc.fe === 'E')) ? cc.fe : (s.fe || '')}`.trim(), cc && cc.tmp != null && String(cc.tmp).trim() !== '' ? `온도 ${cc.tmp}` : ''].filter(Boolean).join(' · ');   // V9.54 자리 표기 · 3.67-01 탭 = 선적
+                  return [(s.pred ? '예측 · 누르면 컨과 칸 확인 — ' : s.sure ? '확정 · 누르면 자리 해제 — ' : '') + (s.pos || ''), s.cn, `${String(s.iso || '').trim()} ${(cc && (cc.fe === 'F' || cc.fe === 'E')) ? cc.fe : (s.fe || '')}`.trim(), cc && cc.tmp != null && String(cc.tmp).trim() !== '' ? `온도 ${cc.tmp}` : ''].filter(Boolean).join(' · ');   // V9.54 자리 표기 · 3.67-01 탭 = 선적
                 },
                 onCell: async (c) => {
                   const s = c.slot;
                   const cc = byCn[s.cn];   // V9.22-01: 리스트(records) 정보 합류
                   const fe = (cc && (cc.fe === 'F' || cc.fe === 'E')) ? cc.fe : s.fe;
                   const slotKey = s.key || `${d.deck}-${s.ri}-${s.ci}`;
-                  // 3.67: 자동 덱플랜 — 예측 칸은 누르면 확정(assign), 확정 칸은 다시 누르면 해제. 올린 플랜(예측 아님)은 종전대로 컨 상세.
-                  if (s.pred) {   // 3.67-01: 예측 칸 탭 = 그 자리에 선적(자리 확정 + 완료)
-                    try { await loadHere(slotKey, s.cn); }
-                    catch (e) { console.error('[3.70] 예측 칸 선적 실패', e); alert(e && e.viewOnly ? workGateText('선적 완료') : `${s.cn} 저장 실패 — ${(e && e.message) || e}`); }   // 3.70 감사: 조용히 실패하지 않는다
+                  // 3.67: 자동 덱플랜 — 예측 칸은 누르면 조회창(5.70), 확정 칸은 다시 누르면 해제. 올린 플랜(예측 아님)은 종전대로 컨 상세.
+                  if (s.pred) {   // 5.70: 예측 칸 탭 = 그 컨이 골라진 조회창. 바로 적지 않는다(종전 3.67-01 은 한 번 누르면 선적) — 컨과 칸을 확인하고 [이 칸에 선적]
+                    if (voyageKey) openPick({ slotKey, pos: s.pos || `${d.deck}덱 ${s.line || ''}줄 ${s.col || ''}칸`, sz: '', xOf: '', predCn: s.cn });
                     return;
                   }
                   if (s.sure) {
@@ -283,7 +285,7 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
         <span><span className="inline-block w-2.5 h-2.5 border border-dashed border-line-strong rounded-sm mr-1 align-middle" />빈자리(탭=찾아 고르기)</span>
         <span><span className="inline-block w-2.5 h-2.5 bg-amber-200 border border-amber-700 rounded-sm mr-1 align-middle" />📌지정됨</span>
         <span>⇅ 双背(2단)</span>
-        {plan._gen ? <span><span className="inline-block w-2.5 h-2.5 border border-dashed border-amber-600 bg-white rounded-sm mr-1 align-middle" />?예측(탭=선적)</span> : null}
+        {plan._gen ? <span><span className="inline-block w-2.5 h-2.5 border border-dashed border-amber-600 bg-white rounded-sm mr-1 align-middle" />?예측(탭=확인 뒤 선적)</span> : null}
         {plan._gen ? <span>X = 옆 40피트 칸</span> : null}
       </div>
       {pick ? (
@@ -295,11 +297,11 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
               {pick.sz ? <span className="text-2xs text-dim-300">{pick.sz}피트 자리</span> : null}
               <button onClick={closePick} className="ml-auto px-2 py-0.5 rounded text-xs font-black bg-ink-800 text-dim-200">닫기</button>
             </div>
-            <div className="text-2xs text-dim-300 mb-2">{plan._gen ? '컨을 누르면 이 자리에 선적합니다(자리 확정 + 완료).' : '컨을 누르면 이 자리에 지정합니다.'}</div>
+            <div className="text-2xs text-dim-300 mb-2">{pick.predCn ? '앱이 짐작한 칸입니다. 컨과 칸이 실물과 맞는지 확인하고 [이 칸에 선적]을 누르세요. 다른 컨이면 끝자리를 고쳐 찾습니다.' : plan._gen ? '컨을 누르면 이 자리에 선적합니다(자리 확정 + 완료).' : '컨을 누르면 이 자리에 지정합니다.'}</div>
             {pick.xOf ? <div className="text-xs text-amber-300 mb-2">⚠ 옆 {pick.xOf} 40피트가 덮는 X 칸입니다 — 실물에서 이 칸에 컨을 따로 실었을 때만 고르세요.</div> : null}
-            <input autoFocus inputMode="numeric" value={pq} disabled={pbusy}
+            <input autoFocus={!pick.predCn} inputMode="numeric" value={pq} disabled={pbusy}
               onChange={(e) => { setPq(e.target.value); setPerr(''); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && freeHits.length === 1) choosePick(freeHits[0]); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && freeHits.length === 1) tapPick(freeHits[0]); }}
               placeholder="컨번호 끝자리 (예: 9765)"
               className="w-full px-3 py-2 rounded bg-ink-800 border border-line-strong text-base mono text-dim-100 mb-2" />
             {pbusy ? <div className="text-xs text-amber-200 mb-2">저장 중… 신호가 약하면 걸릴 수 있습니다 — 창을 닫아도 저장은 이어집니다.</div> : null}
@@ -322,8 +324,8 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
                   const lockTxt = h.locked ? (h.at.how === 'plan' ? `덱플랜 ${h.at.pos || '다른 자리'}에 있음` : `${h.at.pos || '다른 자리'}에 ${h.at.how === 'asg' ? '지정됨' : '확정됨'} — 옮기려면 그 칸을 눌러 해제`) : '';
                   const note = [h.done ? '완료됨' : '', h.pred ? `예측 자리 ${h.pred}` : '', lockTxt].filter(Boolean).join(' · ');
                   return (
-                    <button key={h.cn} disabled={pbusy || h.locked} onClick={() => choosePick(h)}
-                      className={`text-left px-2 py-1.5 rounded border ${h.locked ? 'bg-ink-900 border-line text-dim-500 opacity-60' : h.done ? 'bg-ink-800/60 border-line text-dim-300' : 'bg-sky-950/60 border-sky-700 text-dim-100'}`}>
+                    <button key={h.cn} disabled={pbusy || h.locked} onClick={() => tapPick(h)} data-picked={picked === h ? '1' : undefined}
+                      className={`text-left px-2 py-1.5 rounded border ${picked === h ? 'ring-2 ring-amber-300 ' : ''}${h.locked ? 'bg-ink-900 border-line text-dim-500 opacity-60' : h.done ? 'bg-ink-800/60 border-line text-dim-300' : 'bg-sky-950/60 border-sky-700 text-dim-100'}`}>
                       <div className="flex items-baseline gap-2">
                         <span className="mono text-sm"><CnText cn={h.cn} /></span>
                         <span className="text-2xs">{h.sz ? `${h.sz}피트` : ''}{h.rf ? ' 리퍼' : ''} {h.fe}{wt ? ` · ${wt}` : ''}{pod ? ` · ${pod}` : ''}</span>
@@ -336,6 +338,13 @@ export default function DeckPlanView({ plan, containers = [], compMap = {}, xray
                 })}
               </div>
             )}
+            {pick.predCn ? (
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                <button onClick={closePick} data-pred-cancel="1" className="py-3 rounded-btn text-base font-bold bg-ink-800 text-dim-200">취소</button>
+                <button onClick={() => choosePick(picked)} disabled={pbusy || !picked || picked.locked} data-pred-load="1"
+                  className="py-3 rounded-btn text-base font-black bg-st-lod text-ink-950 disabled:opacity-40">이 칸에 선적</button>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

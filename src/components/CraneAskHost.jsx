@@ -33,8 +33,9 @@ export default function CraneAskHost({ voyageKey, voyage }) {
           {q.bay}베이는 터미널이 {q.to}호기로 기록 중입니다. {q.to}호기로 기록할까요?
         </div>
         <div className="grid grid-cols-1 gap-2">
+          {/* 5.70 — 가3: 두 단추를 같은 크기(py-4 · text-base)로 — 차례와 글은 그대로 */}
           <button onClick={() => close(true)} data-crane-ask-yes="1" className="py-4 rounded-btn font-black text-base bg-st-lod text-ink-950">{q.to}호기로 기록</button>
-          <button onClick={() => close(false)} data-crane-ask-no="1" className="py-3 rounded-btn font-bold text-sm bg-ink-800 text-dim-200 hover:bg-ink-750">{q.from}호기 그대로</button>
+          <button onClick={() => close(false)} data-crane-ask-no="1" className="py-4 rounded-btn font-bold text-base bg-ink-800 text-dim-200 hover:bg-ink-750">{q.from}호기 그대로</button>
         </div>
       </div>
     </div>

@@ -58,7 +58,7 @@ const OLD_DOORS = [
   ['보드 카드 [항차 열기 →]', '그대로(보드 행)', 'openVoyage'],
   ['바로가기 📋 진행 상황 · 접힘 📋 진행 상황 · 완료 저장', '📋 진행·마감 탭 왼쪽', 'progressTab'],
   ['진행 줄 [🚢 선박명](항차 열기)', '그대로(진행·마감 탭)', 'progressVessel'],
-  ['진행 줄 [✓ 수석 완료 저장]/[🔒 수석 전용]/«검수 진행 중»', '그대로(진행·마감 탭)', 'progressComplete'],
+  ['진행 줄 [✓ 수석 완료 저장]/[🔒 수석 전용]/«검수 진행 중»·«시작 전»(5.70 가6 — 완료 0대)', '그대로(진행·마감 탭)', 'progressComplete'],
   ['진행 줄 [실선적 EDI]·[실선적 ASC]·[수정 엑셀]·[엑셀→EDI]', '그대로(진행·마감 탭)', 'progressEdi'],
   ['진행 줄 [🏗 터미널 실적 반영 N] (반영 대기 있을 때)', '그대로(진행·마감 탭 — 판정 computeTermApply 그대로)', 'progressTerm'],
   ['진행 상황의 자료 없는 예정 항차 줄(양하 0 선적 0)', '진행·마감 «⏳ 자료 대기 N척» 접힘 — 펼치면 종전 줄', 'waiting'],
@@ -388,7 +388,7 @@ module.exports = async function r34({ ROOT, TMP, ok, head, fx, stub, css = '', s
       if (st.waiting) { await click('[data-waiting-fold]'); st.waiting = (await pg.$$('[data-chief-pane="progress"] button[title="항차 열기"]')).length === liveN + waitN; await click('[data-waiting-fold]'); }
       if (vbtn[0]) { await vbtn[0].click(); await sleep(200); }
       st.progressVessel = (await calls('openVoyage')).length > 0;
-      st.progressComplete = await pg.evaluate((n) => { const rows = [...document.querySelectorAll('[data-chief-pane="progress"] button[title="항차 열기"]')].map((b) => b.closest('div.rounded-pill')); return rows.length === n && rows.every((r) => /수석 완료 저장|수석 전용|검수 진행 중/.test(r.innerText)); }, liveN);
+      st.progressComplete = await pg.evaluate((n) => { const rows = [...document.querySelectorAll('[data-chief-pane="progress"] button[title="항차 열기"]')].map((b) => b.closest('div.rounded-pill')); return rows.length === n && rows.every((r) => /수석 완료 저장|수석 전용|검수 진행 중|시작 전/.test(r.innerText)); }, liveN);
       //  선적 EDI 평택분이 있는 항차 = 원자료(선적 EDI POL 평택 > 0) — 그 줄마다 EDI 도구 넷
       const ediN = KEYS4.filter((k) => Object.values((F.voyages[k].loading || {}).ediContainers || {}).some((c) => c && isPtkCode(c.pol))).length;
       st.progressEdi = await pg.evaluate((n) => { const bs = [...document.querySelectorAll('[data-chief-pane="progress"] button')].map((b) => b.innerText.trim()); return ['실선적 EDI', '실선적 ASC', '수정 엑셀', '엑셀→EDI'].every((t) => bs.filter((x) => x === t).length === n); }, ediN) && ediN > 0;
