@@ -2,7 +2,7 @@
 //   검수사 2026-11-10 «입력 시점에 한 번 묻기» (4.85). 판정은 utils.craneAskOf 한 벌(표시 보정 craneRelabelOf 와 같은 근거).
 //   근거 베이는 **지금 완료하는 컨 자신의 자리**다(감사 반영 — 마지막 작업 베이를 쓰면 목록에서 딴 베이 컨을 눌러도 묻는다).
 //   화면(VoyagePage)이 registerCraneAsk 로 현재 항차 읽기·묻기 창을 등록한다. 등록이 없으면(연막·브라우저 밖) 호기를 그대로 둔다.
-import { craneAskOf, completedPosOf, crewCraneNo, getEquipNumber, setEquipNumber } from './utils.js';
+import { craneAskOf, completedPosOf, crewCraneNo, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 
 let _reg = null;                 // { getVoyage(voyageKey) → voyage|null, ask({to, from, bay}) → Promise<boolean> }
 const _said = new Set();         // «그대로» 라고 답한 (항차|내 호기|베이) — 같은 자리는 다시 묻지 않는다
@@ -36,7 +36,7 @@ export async function askCraneBeforeComplete(voyageKey, mode, equip, cns, nowMs 
     const yes = await _reg.ask({ to: hit.to, from: me, bay: hit.bay });
     if (yes) {
       const n = `${hit.to}호기`;
-      if (getEquipNumber() !== n) { setEquipNumber(n); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
+      if (getEquipNumber() !== n) { setEquipNumber(n, { voyageKey, by: _storage.get(SK.activeInspector) }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
       _swap = { voyageKey, mode, from: equip, to: n, at: nowMs };
       return n;
     }

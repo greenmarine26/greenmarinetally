@@ -209,7 +209,7 @@ const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/crew_swmm.
   T(/export async function fbSetVoyageCraneCrew\(voyageKey, shiftKey, crew\)/.test(fb), '저장 함수가 없거나 시그니처가 다르다(등록자 인자 금지 — 검수사 «등록자는 등록할 필요가 없습니다»)');
   { const body = (fb.split('export async function fbSetVoyageCraneCrew')[1] || '').split('\nexport ')[0];
     T(/craneCrew\/\$\{shiftKey\}\/\$\{c\.no\}호기/.test(body), '저장 경로가 info.craneCrew/{조}/{N호기} 가 아니다');
-    T(!/\bby\b\s*:/.test(body), '등록자(by)를 적는다 — 검수사 지시 위반');
+    T(!/\bby\b\s*:/.test(body.replace(/setEquipNumber\([^)]*\)/g, '')), '등록자(by)를 적는다 — 검수사 지시 위반');   // 5.67-01: 이 기기에만 남기는 «고른 호기»(setEquipNumber)는 저장이 아니다
     T(/update\(ref\(db, `voyages\/\$\{voyageKey\}\/info`\)/.test(body), 'info 를 PATCH(update)로 안 쓴다'); }
   T(/fbSetVoyageCraneCrew\(voyageKey, sk\.key, cs\.crew\)/.test(rd('src/components/SearchPanel.jsx')), '작업 시작 탭 배선이 없다');
   T((rd('src/pages/VoyagePage.jsx').match(/fbSetVoyageCraneCrew\(voyageKey, sk\.key, cs\.crew\)/g) || []).length === 2, '양하·LOLO 탭 중 한 곳이 저장을 안 한다');

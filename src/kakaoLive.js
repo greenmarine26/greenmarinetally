@@ -301,7 +301,7 @@ export function kakaoCrewRegOf(voy, signals, nowMs) {
       if (other) { notes.push(`${tag} — 그 시각 ${other[0]} 에 있는 사람 — 대신 알린 것일 수 있어 빈 호기에 적지 않음`); continue; }
       if (inGap) { notes.push(`${tag} — 조 사이 시각이라 조 등록 안 함`); continue; }
       //  처음 등록은 그 조 시작 시각으로(미르 fbSetCrewTimed 와 같은 규칙 — 늦게 적힌 등록 시각이 다른 호기의 교대 기록을 덮지 않게 · 감사 상-1)
-      const v = { name: nm, at: sh.startMs, by: '카톡', src: 'kakao' };
+      const v = { name: nm, at: sh.startMs, by: '카톡', src: 'kakao', inAt: x.ts };   // 5.67-01: 실제로 알린 시각(utils.myCraneOf)
       infoW.craneCrew[sk] = { ...cc, [eq]: v };
       patch[`voyages/${key}/info/craneCrew/${sk}/${eq}`] = v;
       said.push(`${key} ${sk} ${eq} ${nm} 호기 등록(카톡 ${hm})`);

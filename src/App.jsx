@@ -2,7 +2,7 @@
 // TallyOne 1.0 (판2 팀K): 로그인 화면 강제 · 역할 게이트 · 해시 라우팅 수리(B-1/6/8/12)
 import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';   // 1.41: useMemo — 접근 판정
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
-import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
+import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber, equipPickOf, myCraneOf } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
 import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
 import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
@@ -416,14 +416,20 @@ export default function App() {
   const effChoice = useMemo(() => effectiveWorkChoice(workChoice, adminWork, viewingKey), [workChoice, adminWork, viewingKey]);
   setActiveWorkChoice(effChoice); setAdminWorkReg(adminWork);
   useEffect(() => { setActiveWorkChoice(effChoice); setAdminWorkReg(adminWork); }, [effChoice, adminWork]);
-  const awEqSig = effChoice && effChoice.adminWork ? `${effChoice.voyageKey}|${effChoice.equip}` : '';
+  //  5.67-01: 작업 보고와 같은 답(utils.myCraneOf) — 등록한 뒤 이 배에서 다른 호기를 골랐으면 그 호기, 미리 적은 다음 조는 그 조가 시작하면 등록, 남에게 넘겨준 호기는 아니다
+  const awEquip = useMemo(() => {
+    if (!effChoice || !effChoice.adminWork) return '';
+    const m = myCraneOf((voyagesAll[effChoice.voyageKey] || {}).info, inspector, equipPickOf(effChoice.voyageKey, inspector));
+    return m.equip || (effChoice.equip !== m.gone ? effChoice.equip : '');
+  }, [effChoice, voyagesAll, inspector, awTick]);   // eslint-disable-line react-hooks/exhaustive-deps — awTick: 조가 시작하는 시각을 따라간다
+  const awEqSig = effChoice && effChoice.adminWork ? `${effChoice.voyageKey}|${awEquip}` : '';
   const adminRegSig = adminWork ? `${adminWork.voyageKey}|${adminWork.equip}|${adminWork.shift}` : '';
   //  5.20: 작업 선박 화면에 들어오면 헤더·완료·보고가 쓰는 기기 호기를 등록된 호기로 맞춘다(다른 검수원이 호기를 고른 것과 같다).
   useEffect(() => {
     if (!effChoice || !effChoice.adminWork || !effChoice.equip) return;
-    if (getEquipNumber() === effChoice.equip) return;
-    setEquipNumber(effChoice.equip);
-    try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: effChoice.equip })); } catch (e) { console.warn('[5.20] 호기 바뀜 알림 실패', e); }
+    if (getEquipNumber() === awEquip) return;
+    setEquipNumber(awEquip);
+    try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: awEquip })); } catch (e) { console.warn('[5.20] 호기 바뀜 알림 실패', e); }
   }, [awEqSig]);   // eslint-disable-line react-hooks/exhaustive-deps — 등록(배·호기)이 바뀔 때만 맞춘다. 남의 완료로 voyages 가 바뀔 때마다 헤더 호기 변경을 덮던 것(감사 5.20)
   //  5.20: 수석 상황판·작업자 명단 — 관리자가 작업 선박을 가진 조 동안은 그 배·그 호기 작업자로, 없으면 종전대로 관리자(작업중 아님). 바뀔 때만 적는다.
   const awSigRef = useRef('');
@@ -441,7 +447,9 @@ export default function App() {
   useEffect(() => {
     const me = inspector && inspectors ? inspectors[inspector] : null;
     const at = Number(me && me.relievedAt) || 0;
-    if (!at || Date.now() - at > 20 * 60000) return;
+    if (!at) return;
+    //  5.67-01 (02b): 폰을 20분 넘게 닫아 뒀어도, 고른 뒤 그 호기를 넘겨준 것이 기록에 남아 있으면 처리한다
+    if (Date.now() - at > 20 * 60000 && myCraneOf((voyagesAll[me.relievedVoyage] || {}).info, inspector, equipPickOf(me.relievedVoyage, inspector)).gone !== me.relievedEquip) return;
     if (me.relievedVoyage && workChoice && workChoice.voyageKey && me.relievedVoyage !== workChoice.voyageKey) return;   // 다른 항차에서 고른 호기는 건드리지 않는다
     let seen = relievedSeenRef.current;   // 저장소를 못 써도 이 화면이 열려 있는 동안은 같은 표시를 두 번 처리하지 않는다
     try { seen = Math.max(seen, Number(localStorage.getItem(`gm_relieved_seen_${inspector}`)) || 0); } catch (e) { console.warn('[4.85] 교대 표시 기억 읽기 실패', e); }
@@ -449,7 +457,7 @@ export default function App() {
     relievedSeenRef.current = at;
     try { localStorage.setItem(`gm_relieved_seen_${inspector}`, String(at)); } catch (e) { console.warn('[4.85] 교대 표시 기억 쓰기 실패', e); }
     if (getEquipNumber() !== me.relievedEquip) return;   // 이미 다른 호기를 골랐다 — 건드리지 않는다
-    setEquipNumber('');
+    setEquipNumber('', { voyageKey: me.relievedVoyage, by: inspector, gone: true });   // 5.67-01: 고른 기록에도 넘겨줬다고 남긴다
     try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: '' })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); }
     //  5.23-03 — 헤더에서 남이 쥔 호기를 골라 이유를 고르면 그 이유대로 알린다(검수사 2026-11-25 05:25 «교대인지 장비교체인지 아니면 2호기 사용자가 잘못누르고 사용하는건지»).
     const _rb = me.relievedBy || '다른 검수원', _re = me.relievedEquip;
@@ -457,6 +465,25 @@ export default function App() {
       : me.relievedWhy === 'mistake' ? `${_rb} 님이 ${_re} 는 본인 호기라고 했습니다. 호기를 확인해 다시 골라 주세요.`
       : `${_rb} 님이 ${_re} 를 이어받았습니다. 호기를 다시 골라 주세요.`);
   }, [inspectors, inspector, workChoice]);
+  //  ★ 5.67-01 (02b) 새로고침·재로그인 — 기억한 호기로 들어온 뒤 그 배 등록이 오면 작업 보고와 같은 판정(utils.myCraneOf)으로 한 번 맞춘다.
+  //    그 사이 남에게 넘겨줬거나 등록이 더 늦으면 고른 호기로 되살리지 않는다. 고른 기록이 없거나 아직 살아 있으면 종전 그대로다.
+  //    열려 있는 화면은 조가 바뀌어 미리 적은 등록이 이기는 때(m.turn)만, 그 작업 배를 보고 있을 때만 맞춘다 — 다른 배로 가서 고른 호기를 되돌리지 않는다. 돌아오면 그때 맞춘다.
+  const backRef = useRef('');
+  const backInfo = workChoice && workChoice.voyageKey ? (voyagesAll[workChoice.voyageKey] || {}).info : null;
+  useEffect(() => {
+    const vk = workChoice && workChoice.voyageKey;
+    if (!inspector || !vk || !backInfo) return;
+    const back = backRef.current === `${inspector}|${vk}`; backRef.current = '';
+    const pick = equipPickOf(vk, inspector), m = myCraneOf(backInfo, inspector, pick);
+    if (!pick || (!back && !(m.turn && viewingKey === vk)) || (!m.gone && (m.src !== 'reg' || m.equip === getEquipNumber()))) return;
+    if (m.gone) setEquipNumber('', { voyageKey: vk, by: inspector, gone: true });
+    const kept = m.equip ? null : readWorkChoice(inspector);
+    const eq = m.equip || (kept && kept.voyageKey === vk && kept.equip) || '';   // 등록이 없으면 로그인 때 고른 호기
+    setEquipNumber(eq);
+    try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[5.67-01] 호기 바뀜 알림 실패', e); }
+    const next = { ...workChoice, equip: eq }; setWorkChoice(next);
+    fbSetInspectorChoice(inspector, next).catch((e) => console.warn('[5.67-01] 명단 호기 고침 실패', e));   // 들어올 때 옛 호기로 적은 명단 줄
+  }, [inspector, workChoice, backInfo, awTick, viewingKey]);
   useEffect(() => {
     if (!inspector || !workChoice || staffOffMap[inspector]) return;   // 3.76: 접근 오프(자물쇠로 덮인 동안)는 «작업중» 으로 쓰지 않는다 — 온이 되면 이 효과가 다시 돌아 바로 적는다 // 3.50: 아직 작업자/조회만을 안 고른 사람(선택 화면)은 활동을 안 적는다 — 적으면 «작업중» 으로 센다
     const tick = () => {
@@ -592,7 +619,7 @@ export default function App() {
   //   사용자 결정: 자동 폐기보다 라이브러리로 영구 보관이 더 가치 있음
   //   같은 선박 새 PDF 등록 시 이전 자동 삭제 (덮어쓰기) 정책은 유지 — fbUploadStowagePdf 내부 로직
 
-  const handleSelectInspector = useCallback(async (name, choice = null, opts = null) => {   // 5.66 opts.pool — 공동 담당은 부른 쪽이 «호기 넘겨받기» 로 남긴다
+  const handleSelectInspector = useCallback(async (name, choice = null, opts = null) => {   // 5.66 opts.pool — 공동 담당은 부른 쪽이 «호기 넘겨받기» 로 남긴다 · 5.67-01 opts.kept — 새로 고른 것이 아니라 기억한 선택
     //  3.76: 접근 오프 — 로그인 확정의 단일 입구에서 한 번 더 막는다(화면이 놓쳐도·업데이트 재개여도 여기서 걸린다).
     if (isStaffOff(name) && !isOwnerName(name)) { logDeniedAttempt(name); setDeniedName(name); return; }   // 로그인을 시키지 않는다 — 자물쇠 화면만 뜬다
     //  3.50: choice = { mode:'work', voyageKey, equip } | { mode:'view' } — LoginPage 선택 단계가 준다. 없으면(업데이트 재개 등) 오늘 기억한 것.
@@ -603,10 +630,11 @@ export default function App() {
     setActiveWorkChoice(ch);   // 문지기 캐시를 렌더보다 먼저 세운다(이 뒤의 setEquipNumber 가 곧바로 새 판정을 본다)
     setWorkChoice(ch);
     prevChoiceRef.current = null;
+    backRef.current = (!choice || (opts && opts.kept)) && ch.voyageKey ? `${name}|${ch.voyageKey}` : '';   // 5.67-01: 새로 고른 것이 아니라 기억으로 들어왔다
     //  3.56: 검수사가 작업(배)을 **새로 골랐다** = 미르 기쁨. 선택 화면을 거치면 MirFab 이 내렸다 다시 오르므로 화면이 아니라 여기(확정 자리)서 알린다(감사 지적). 기억으로 복원된 것(choice 없음)은 아니다.
     if (choice && ch.mode === 'work' && ch.voyageKey) { try { mirMoodEvent('workPick', `${String(ch.voyageKey).split('_')[0]} 작업 시작이에요!`)   /* useCallback([]) 안이라 voyages 는 stale — 항차키 앞이 선박코드다(재감사 지적) */; } catch (e) { console.warn('[미르 기분] 작업 선택 알림 실패:', e); } }
     //  3.51: 조회만을 골라도 **호기를 지우지 않는다** — 화면을 그 호기 관점으로 보기 위한 것이다(검수사 «장비 지정등을 사용하게 해야만»). 기록은 쓰기 문지기가 막는다.
-    if (ch.equip) { setEquipNumber(ch.equip); window.dispatchEvent(new CustomEvent('equipChanged', { detail: ch.equip })); }
+    if (ch.equip) { setEquipNumber(ch.equip, choice && !(opts && opts.kept) ? { voyageKey: ch.voyageKey, by: name } : null); window.dispatchEvent(new CustomEvent('equipChanged', { detail: ch.equip })); }
     fbSetInspectorChoice(name, ch).catch((e) => console.warn('[3.50] 작업자/조회 선택 기록 실패', e));
     const _logEquip = () => { if (choice && ch.mode === 'work' && ch.equip && !(opts && opts.pool)) logWork('호기 등록', { voyageKey: ch.voyageKey || '', mode: '' }); };   // 5.66: 선택 화면에서 호기를 고른 것(기억으로 되돌아온 것은 아니다)
     if (rechoice) {

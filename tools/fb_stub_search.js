@@ -215,6 +215,7 @@ export const fbSubscribeVoyagePhotos = async () => true;
 export const fbSubscribeVoyages = async () => true;
 export const fbSubscribeWorkReports = async () => true;
 export const fbSubscribeYardStatus = async () => true;
+export const fbSwapTwinPositions = async (vk, mode, a, b, by) => { window.__calls.push({ fn: 'swapTwin', vk, mode, a, b, by }); return { ok: true, pos: {} }; };   // 5.67-01: 앞뒤 맞교환
 export const fbSyncActiveWorkSlot = async () => true;   // 4.46
 export const fbToggleXray = async () => true;
 export const fbTrashShipBayDict = async (code, by) => { window.__calls.push({ fn: 'trash', code, by }); return true; };

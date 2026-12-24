@@ -442,6 +442,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_activity566.cjs || { echo "✗ 5.66 한 일·상황판 이름 연막검사 실패 — 배포 금지"; exit 1; }   # 5.66 관리앱 활동 «한 일»(출력·입력 기록) · 상황판 호기 이름(미르 등록)·맨 밑 줄 보고 이름
   node tools/smoke_ownact565.cjs || { echo "✗ 5.65 입력한 일·TXT 가르기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.65 관리앱 활동 «입력한 일» · 한꺼번에 놓는 칸이 TXT 내용으로 가르기
   node tools/smoke_bb567.cjs || { echo "✗ 5.67 BB 화물·FR 사진 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67 엠티 FR 위 벌크 등록 = 풀 · 사진 필요 알림(막지 않음)
+  node tools/smoke_twinswap56701.cjs || { echo "✗ 5.67-01 트윈 앞뒤 맞교환 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 13·15-02-02 — 두 컨만 한 번에 · 카드 유지 · 확인 한 번
+  node tools/smoke_reportequip56701.cjs || { echo "✗ 5.67-01 보고의 내 호기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 04:30 — 등록보다 늦게 고른 호기 · 새로고침·재로그인
   node tools/smoke_chiefidle533.mjs || { echo "✗ 수석 상황판 대기 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.33
   node tools/smoke_lugbulk53501.mjs || { echo "✗ 수화물·벌크 마감텔리 기준 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-01
   node tools/smoke_crewhead53602.mjs || { echo "✗ 로그인 현황판 검수원 수 연막검사 실패 — 배포 금지"; exit 1; }   # 5.36-02

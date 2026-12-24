@@ -5,7 +5,7 @@ const rd = (f) => fs.readFileSync(f, 'utf8');
 const W = rd('src/components/WorkReportModal.jsx'), G = rd('src/components/GuidedWorkPanel.jsx'), S = rd('src/components/SearchPanel.jsx'), V = rd('src/pages/VoyagePage.jsx');
 ok(/handlePause\(pauseTarget\.equip, pauseTarget\.mode, r\)/.test(W) && /pauseBusyRef\.current\) return/.test(W), '중단 사유 한 번에 보고 · 두 번 눌러도 한 번');
 ok(!/setHatchPanels\w*\(/.test(W), '없앤 장수 상태를 부르는 곳이 남지 않았다');
-ok(/kind === 'move' && cmTo && \(cmEquip === myEquip[\s\S]{0,200}setEquipNumber\(cmTo\)/.test(W), '이동 보고 뒤 머리 호기 바뀜');
+ok(/kind === 'move' && cmTo && \(cmEquip === myEquip[\s\S]{0,200}setEquipNumber\(cmTo, \{ voyageKey/.test(W), '이동 보고 뒤 머리 호기 바뀜');
 ok(/호기: \$\{equip\}\\n시간/.test(W), '외부 요인 중단 카톡에 호기');
 ok(/data-dn-share="1"/.test(W) && /data-handover-open="1"/.test(W), '주야간 보내기 · 교대 인계 단추');
 ok(/const ok = await handleConfirm\(\);\s*if \(!ok\) return;/.test(G), '확인이 된 뒤에만 해치 보고');

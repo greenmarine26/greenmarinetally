@@ -24,6 +24,7 @@ special = {
     'fbCompleteContainer': "export const fbCompleteContainer = async (vk, mode, cn, by, flag, note, equip) => { window.__calls.push({ fn: 'complete', vk, mode, cn, by, equip }); return true; };",
     'fbCompleteContainersAtomic': "export const fbCompleteContainersAtomic = async (vk, mode, cns, by, equip) => { window.__calls.push({ fn: 'completeAtomic', vk, mode, cns, by, equip }); return true; };",
     'fbReassignContainerPosition': "export const fbReassignContainerPosition = async (vk, mode, cn, b, r, t, by, opts) => { window.__calls.push({ fn: 'reassign', cn, to: `${b}-${r}-${t}`, opts: opts || null }); return { ok: true }; };",
+    'fbSwapTwinPositions': "export const fbSwapTwinPositions = async (vk, mode, a, b, by) => { window.__calls.push({ fn: 'swapTwin', vk, mode, a, b, by }); return { ok: true, pos: {} }; };   // 5.67-01: 앞뒤 맞교환",
     'fbGetSimple': "export const fbGetSimple = async () => null;",
     'fbSetShipBayDictNote': "export const fbSetShipBayDictNote = async (code, note, by) => { window.__calls.push({ fn: 'note', code, note, by }); return true; };",
     'fbTrashShipBayDict': "export const fbTrashShipBayDict = async (code, by) => { window.__calls.push({ fn: 'trash', code, by }); return true; };",

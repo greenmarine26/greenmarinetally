@@ -366,7 +366,7 @@ export async function fbMirCraneShipMove(plan, by) {
   if (plan.needCrew && plan.name) {
     //  감사 하9 — 지금 서버 값을 확실히 읽고(시간 초과면 던진다) 비어 있을 때만 적는다. 그 사이 다른 기기가 직접 등록했으면 덮지 않는다.
     const cur = await _withTimeout(get(ref(db, `${T}/craneCrew/${plan.shiftKey}/${eq}`)), '호기 등록 읽기');
-    if (!cur.exists()) patch[`${T}/craneCrew/${plan.shiftKey}/${eq}`] = { name: plan.name, at: plan.ms || Date.now(), by: by || '', src: 'follow', from: plan.originKey || '', ...(plan.lastAtOrigin ? { fromLastAt: plan.lastAtOrigin } : {}) };
+    if (!cur.exists()) patch[`${T}/craneCrew/${plan.shiftKey}/${eq}`] = { name: plan.name, at: plan.ms || Date.now(), ...(plan.ms ? { wat: Date.now() } : {}), by: by || '', src: 'follow', from: plan.originKey || '', ...(plan.lastAtOrigin ? { fromLastAt: plan.lastAtOrigin } : {}) };
   }
   if (plan.returning) {   // 감사 중7 — 떠났던 배로 돌아옴: 이 배 등록의 떠난 표시를 지운다
     patch[`${T}/craneCrew/${plan.shiftKey}/${eq}/leftAt`] = null;
@@ -436,7 +436,7 @@ export async function fbClaimCraneAsAdmin(voyageKey, shiftKey, no, name, otherVo
   }, { applyLocally: false }), '호기 등록');   // 5.26 재감사 중B: 서버가 받아들인 뒤에만 화면이 작업자로 바뀐다(먼저 바뀌어 하던 일이 기록된 뒤 되돌려지는 틈 없음)
   if (!r || !r.committed) throw new Error(other ? `${k}는 이 조에 ${other} 님이 등록돼 있습니다` : '호기 등록이 서버에 반영되지 않았습니다');
   logWork('호기 등록', { voyageKey, mode: '' });
-  try { if (getEquipNumber() !== k) { setEquipNumber(k); window.dispatchEvent(new CustomEvent('equipChanged', { detail: k })); } } catch (e) { console.warn('[5.26] 기기 호기 맞춤 실패', e); }   // 재감사 중B: 다른 배 정리보다 먼저
+  try { const was = getEquipNumber(); setEquipNumber(k, { voyageKey, by: me }); if (was !== k) { window.dispatchEvent(new CustomEvent('equipChanged', { detail: k })); } } catch (e) { console.warn('[5.26] 기기 호기 맞춤 실패', e); }   // 재감사 중B: 다른 배 정리보다 먼저
   for (const ok of (otherVoyageKeys || [])) {
     if (!ok || ok === voyageKey) continue;
     try { await fbLeaveCraneAsAdmin(ok, shiftKey, me); } catch (e) { console.warn('[5.26] 다른 배 내 등록에 떠난 표시 실패', ok, e); }
@@ -463,7 +463,8 @@ export async function fbSetVoyageCraneCrew(voyageKey, shiftKey, crew) {
     const mine = me ? list.filter((c) => String(c.name).trim() === me) : [];
     if (mine.length === 1 && shiftKey === crewShiftKey(undefined, now, 0).key) {
       const n = `${mine[0].no}호기`;
-      if (getEquipNumber() !== n) { setEquipNumber(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); }
+      const was = getEquipNumber(); setEquipNumber(n, { voyageKey, by: me });   // 5.67-01: 새로고침 뒤에도 이 호기로
+      if (was !== n) window.dispatchEvent(new CustomEvent('equipChanged', { detail: n }));
     }
   } catch (e) { console.warn('[4.56-04] 조 등록 뒤 기기 호기 맞춤 실패', e); }
   return list.map((c) => `${c.no}호기 ${String(c.name).trim()}`).join(' · ');
@@ -491,10 +492,10 @@ export async function fbSaveTimedCrew(voyageKey, timed, by = null) {
 export async function fbSetCrewTimed(voyageKey, plan, by) {
   if (!voyageKey || !plan || !plan.ok) return null;
   const I = `voyages/${voyageKey}/info`;
-  const patch = {};
-  for (const [no, name] of Object.entries(plan.start || {})) if (name) patch[`${I}/craneCrew/${plan.shiftKey}/${no}호기`] = { name, at: plan.shiftStart, by: by || '', src: 'mir' };
-  for (const k of plan.keep || []) patch[`${I}/craneCrew/${plan.shiftKey}/${k.no}호기`] = { name: k.name, at: plan.shiftStart, by: by || '', src: k.src != null ? k.src : 'mir' };   // 5.35-05 감사 중-3: 다른 호기 등록은 원래 출처 그대로(호기 단추 등록이 «미르» 로 바뀌면 로그아웃해도 이름이 남는다)   // 이름만 적힌(문자열) 등록도 이름을 잃지 않게 통째로
-  for (const x of plan.items || []) patch[`${I}/crewPoolLog/${x.ms}_${x.no}`] = { at: x.ms, equip: `${x.no}호기`, name: x.name, from: x.from || '', by: by || '', src: 'mir', ...(x.plan ? { plan: true } : {}) };
+  const patch = {}, wat = Date.now();   // 5.67-01 (02b) wat = 실제로 적은 시각 — at 은 조 시작·교대 시각이라 «고른 호기와 어느 쪽이 늦나»를 못 가린다(utils.myCraneOf 만 읽는다). 다른 호기 칸(keep)은 처음 적은 시각을 지킨다(wat · inAt)
+  for (const [no, name] of Object.entries(plan.start || {})) if (name) patch[`${I}/craneCrew/${plan.shiftKey}/${no}호기`] = { name, at: plan.shiftStart, by: by || '', src: 'mir', wat };
+  for (const k of plan.keep || []) patch[`${I}/craneCrew/${plan.shiftKey}/${k.no}호기`] = { name: k.name, at: plan.shiftStart, by: by || '', src: k.src != null ? k.src : 'mir', ...(k.wat ? { wat: k.wat } : {}), ...(k.inAt ? { inAt: k.inAt } : {}) };   // 5.35-05 감사 중-3: 다른 호기 등록은 원래 출처 그대로(호기 단추 등록이 «미르» 로 바뀌면 로그아웃해도 이름이 남는다)   // 이름만 적힌(문자열) 등록도 이름을 잃지 않게 통째로
+  for (const x of plan.items || []) patch[`${I}/crewPoolLog/${x.ms}_${x.no}`] = { at: x.ms, equip: `${x.no}호기`, name: x.name, from: x.from || '', by: by || '', src: 'mir', wat, ...(x.plan ? { plan: true } : {}) };
   for (const k of plan.drop || []) patch[`${I}/crewPoolLog/${k}`] = null;
   if (!Object.keys(patch).length) return null;
   await _ackOrQueue(update(ref(db), patch), '미르 교대 기록');
@@ -583,7 +584,8 @@ export async function fbRelieveCrane(voyageKey, shiftKey, equipNo, from, me, why
   patch[`inspectors/${me}/assignAt`] = now;
   await update(ref(db), patch);
   logWork('호기 교대', { voyageKey, mode: '' });
-  if (getEquipNumber() !== eq) { setEquipNumber(eq); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
+  const was = getEquipNumber(); setEquipNumber(eq, { voyageKey, by: me });
+  if (was !== eq) { try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
   return eq;
 }
 
@@ -1874,6 +1876,36 @@ export async function fbRemoveExtraContainer(voyageKey, mode, cn) {
 //     실측 2026-08-12 WFHU1403890 — `bay_orig` 가 없거나 자리가 안 바뀐 컨은 조기 반환이라
 //     `_updatePositionFields` 를 지나지 않아 **아무 기록도 안 남았다.**
 //   실패를 성공으로 보고하지 않는다 — 종전 `catch { return { ok: true } }` 는 취소가 안 됐는데도 됐다고 답했다.
+//  취소가 되돌릴 칸에 이미 다른 컨이 있나 — 그 컨번호, 없으면 null
+async function _slotHolderOf(voyageKey, mode, cn, at) {
+  const [ediSnap, recAllSnap] = await Promise.all([
+    get(ref(db, `voyages/${voyageKey}/${mode}/ediContainers`)),
+    get(ref(db, `voyages/${voyageKey}/${mode}/records`)),
+  ]);
+  const ediMap = ediSnap.val() || {}, recMap = recAllSnap.val() || {};
+  const obInt = String(parseInt(at.bay, 10));
+  for (const otherCn of new Set([...Object.keys(ediMap), ...Object.keys(recMap)])) {
+    if (otherCn === cn) continue;
+    const e = ediMap[otherCn] || {}, r = recMap[otherCn] || {};
+    // TallyOne 1.47: 위 재배정 함수와 같은 잣대(`!== undefined`). 종전 `||` 는 미배정(`''`)을
+    //   EDI 계획 자리로 되살려, **이미 비운 컨이 원자리를 막고 있는 것으로** 읽혔다.
+    //  ★ 4.23-01 2차(감사 하-1): 재배정과 같은 한 벌(_dbPosOf — 실자리 → 기록 자리 → 계획). 종전엔 실자리만 적힌 컨(기록지 사진·맞교환 자리 확인)을
+    //    제 계획 칸에 있는 것으로 읽어, 그 컨이 실제로 실린 원자리를 비어 있다고 보고 되돌렸다.
+    const { bay: xb, row: xr, tier: xt } = _dbPosOf(r, e);
+    if (xb && String(parseInt(xb, 10)) === obInt && String(xr) === String(at.row) && String(xt) === String(at.tier)) return otherCn;
+  }
+  return null;
+}
+//  5.67-01 (02b): 이 컨의 자리를 마지막으로 정한 것이 «⇅ 앞뒤 맞교환»(이력 why 'twinSwap')이면 그 칸, 아니면 null(종전 취소 그대로). 확인('loaded')과 그 칸으로 돌아온 취소는 건너뛰어 본다.
+function _twinSwapSlotOf(rec) {
+  const mv = rec && Array.isArray(rec.moves) ? rec.moves : [];
+  let i = mv.length - 1;
+  while (i >= 0 && mv[i] && (mv[i].why === 'loaded' || mv[i].why === 'cancel')) i--;
+  if (i < 0 || !mv[i] || mv[i].why !== 'twinSwap') return null;
+  const to = String(mv[i].to || ''), p = /^(\d+)-([^-]+)-([^-]+)$/.exec(to);
+  if (!p || mv.slice(i + 1).some((x) => x.to !== to && x.to !== '자리 없음')) return null;   // 그 뒤 다른 칸으로 갔다
+  return { bay: String(parseInt(p[1], 10)), row: p[2], tier: p[3] };
+}
 export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
   assertCanWork('완료 취소');
   const reason = opts.reason === 'wrongSlot' ? 'wrongSlot' : 'notLoaded';
@@ -1918,31 +1950,19 @@ export async function fbCancelComplete(voyageKey, mode, cn, opts = {}) {
     }
     _removed = true;
     logWork('완료 취소', { voyageKey, mode, cn });
+    //  5.67-01 (02b): 앞뒤 맞교환한 컨은 확인을 누르기 바로 전 자리(맞교환한 자리)로 돌아간다. 원계획 칸에는 짝이 실려 있어, 그리로 되돌리면 자리 없이 남고 다시 확인해도 실자리가 안 적힌다.
+    const tw = _twinSwapSlotOf(rec);
+    if (tw && !(await _slotHolderOf(voyageKey, mode, cn, tw))) {
+      await _updatePositionFields(voyageKey, mode, cn, tw.bay, tw.row, tw.tier, by, { why: 'cancel', force: true, toAssign: true });
+      return { ok: true, reason, restored: true, twinSwap: true, orig: tw };
+    }
     // V8.80: 취소 = 위치도 원계획(bay_orig)으로 원복 (사용자 확정 2026-07-08 — 원복돼야 수정 여부를 알 수 있다).
     //   원자리에 다른 컨이 있으면 미배정으로 두고 알림용 정보 반환.
     if (!rec || rec.bay_orig === undefined) { await logInPlace('cancel'); return { ok: true, reason, restored: false, noOrig: true }; }
     const ob = rec.bay_orig || '', orow = rec.row_orig || '', ot = rec.tier_orig || '';
     const changed = (rec.bay || '') !== ob || (rec.row || '') !== orow || (rec.tier || '') !== ot;
     if (!changed) { await logInPlace('cancel'); return { ok: true, reason, restored: true, alreadyOrig: true, orig: { bay: ob, row: orow, tier: ot } }; }
-    let occupant = null;
-    if (ob && orow && ot) {
-      const [ediSnap, recAllSnap] = await Promise.all([
-        get(ref(db, `voyages/${voyageKey}/${mode}/ediContainers`)),
-        get(ref(db, `voyages/${voyageKey}/${mode}/records`)),
-      ]);
-      const ediMap = ediSnap.val() || {}, recMap = recAllSnap.val() || {};
-      const obInt = String(parseInt(ob, 10));
-      for (const otherCn of new Set([...Object.keys(ediMap), ...Object.keys(recMap)])) {
-        if (otherCn === cn) continue;
-        const e = ediMap[otherCn] || {}, r = recMap[otherCn] || {};
-        // TallyOne 1.47: 위 재배정 함수와 같은 잣대(`!== undefined`). 종전 `||` 는 미배정(`''`)을
-        //   EDI 계획 자리로 되살려, **이미 비운 컨이 원자리를 막고 있는 것으로** 읽혔다.
-        //  ★ 4.23-01 2차(감사 하-1): 재배정과 같은 한 벌(_dbPosOf — 실자리 → 기록 자리 → 계획). 종전엔 실자리만 적힌 컨(기록지 사진·맞교환 자리 확인)을
-        //    제 계획 칸에 있는 것으로 읽어, 그 컨이 실제로 실린 원자리를 비어 있다고 보고 되돌렸다.
-        const { bay: xb, row: xr, tier: xt } = _dbPosOf(r, e);
-        if (xb && String(parseInt(xb, 10)) === obInt && String(xr) === String(orow) && String(xt) === String(ot)) { occupant = otherCn; break; }
-      }
-    }
+    const occupant = ob && orow && ot ? await _slotHolderOf(voyageKey, mode, cn, { bay: ob, row: orow, tier: ot }) : null;
     if (occupant) {
       await _updatePositionFields(voyageKey, mode, cn, '', '', '', by, { why: 'cancel', byCn: occupant, force: true });
       return { ok: true, reason, restored: false, origOccupied: occupant };
@@ -2329,7 +2349,7 @@ function _dbPosOf(rec, edi) {
 //                     (b) **양하**의 종전 게이트(양하는 판정을 안 바꿨다). 호출부는 그대로 넘기면 된다.
 //   · seqConfirmed  — 풀+시퀀스 자리를 뺏겠다고 검수사가 확인해 준 경우. 없으면 그 경우에만 멈추고 묻는다.
 //   · displacedMode — 'unassign'(밀려난 컨을 미배정으로) | 'swap'(옛 규칙: 밀려난 컨을 뺏은 컨의 옛 자리로)
-//   · swapWith      — 명시적 자리 교환 상대 컨번호. 주면 'swap' 과 같다(「⇅ 앞뒤 맞교환」처럼 검수사가 교환을 지시한 경로용).
+//   · swapWith      — 명시적 자리 교환 상대 컨번호. 주면 'swap' 과 같다(「📍 자리 확인」이 쓴다. 「⇅ 앞뒤 맞교환」은 5.67-01 부터 fbSwapTwinPositions).
 //
 // TallyOne 1.54: **계획은 예약이지 입실이 아니다. 선적 전에는 배 위 어느 자리에도 아무도 없다.**
 //   (검수사 확정 2026-08-12) — *"호텔을 예약하고는 있지만 실제 입실은 안 한 상태로 보면 됩니다. 모든 자리가."*
@@ -2354,7 +2374,6 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
   const isLoading = (mode === 'loading');
   await _keyLoadGuard(voyageKey, mode, [{ bay: newBay, row: newRow, tier: newTier }]);   // 5.64: 키자리는 막힌 칸 — 아무것도 쓰기 전에
   // 검수사가 **교환/미배정을 직접 지시한** 경로인가. 지시가 있으면 시퀀스 여부를 되묻지 않는다
-  //   (「⇅ 앞뒤 맞교환」은 이미 검수사가 앱 안 모달에서 확인을 누른 뒤에 온다).
   const explicitSwap = !!opts.swapWith || opts.displacedMode === 'swap';
   const explicitMode = explicitSwap || opts.displacedMode === 'unassign';
   // A(옮기는 컨)의 현재 위치를 먼저 캡처 — 명시적 자리 교환(opts.swapWith / displacedMode:'swap')에서만 쓴다.
@@ -2597,6 +2616,59 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
   };
 }
 
+//  ★ 5.67-01 — 트윈 「⇅ 앞뒤 맞교환」 한 벌(자동 가이드 · 트윈 탭). 검수사 2026-12-24 «앞뒤바뀜을 눌렀더니 둘다 안나오고 하나씩 나오는 현상».
+//    종전엔 한 컨을 옮기며 «그 칸 주인»을 찾아 밀어냈다 — 엠티끼리는 주인을 안 찾으므로(2.95) 뒤 컨이 남아 한 칸에 두 대가 되고 카드가 풀렸다(ATPR 2657W 13·15-02-02).
+//    여기는 두 컨을 이미 안다. 화면에 보이던 두 자리를 서로 바꿔 update 한 번으로 적는다 — 둘 다 되거나 둘 다 안 되고, 다른 컨은 건드리지 않는다.
+//    a·b = 화면의 컨(cn·보이는 자리 bay·row·tier). 던지지 않는다 — { ok:true, pos:{[cn]: 화면 컨에 얹을 칸} } | { ok:false, reason, message: 사람에게 보일 말 }.
+const _slotKeyOf = (b, r, t) => (b && r && t && !String(b).startsWith('__') ? `${parseInt(b, 10)}/${String(r).padStart(2, '0')}/${String(t).padStart(2, '0')}` : '');
+const _slotTxt = (p) => `${String(parseInt(p.bay, 10)).padStart(2, '0')}-${p.row}-${p.tier}`;
+//  기록에 적힌 «사람이 정한 자리» — 실자리, 없으면 정해 준 자리. 둘 다 없으면 ''(계획 자리로 보인다)
+const _handSlotOf = (r) => (r ? _slotKeyOf(r.bay_actual, r.row_actual, r.tier_actual) || _slotKeyOf(r.bay_assign, r.row_assign, r.tier_assign) : '');
+const _ACTUAL_OFF = { bay_actual: null, row_actual: null, tier_actual: null, actual_at: null, actual_by: null };
+const _CARD_POS_OFF = { ..._ACTUAL_OFF, bay_assign: null, row_assign: null, tier_assign: null, assign_at: null, assign_by: null, _pos_src: null, _swap_orig: null, _assign_src: null, _assign_from: null, _assign_byCn: null, _assign_warn: null };
+export async function fbSwapTwinPositions(voyageKey, mode, a, b, by) {
+  const no = (reason, message) => ({ ok: false, reason, message });
+  try { assertCanWork('자리 수정'); } catch (e) { return no('viewOnly', ''); }   // 띠로 이미 알렸다
+  const pair = [a, b];
+  if (!a || !b || !a.cn || !b.cn || a.cn === b.cn) return no('pair', '두 컨을 다시 골라 주세요.');
+  const none = pair.find((c) => !_slotKeyOf(c.bay, c.row, c.tier));
+  if (none) return no('noPos', `${none.cn} 는 자리가 없어 맞바꿀 수 없습니다. 위치 지정으로 실은 칸을 넣어 주세요.`);
+  const seen = pair.map((c) => _slotKeyOf(c.bay, c.row, c.tier));   // 화면에 보이던 자리
+  if (seen[0] === seen[1]) return no('same', `두 컨이 같은 칸(${_slotTxt(a)})으로 적혀 있어 맞바꿀 수 없습니다. 위치 지정으로 실은 칸을 넣어 주세요.`);
+  const to = [b, a].map((c) => ({ bay: c.bay, row: c.row, tier: c.tier }));
+  try { await _keyLoadGuard(voyageKey, mode, to); }   // 5.64: 키자리는 막힌 칸 — 아무것도 쓰기 전에
+  catch (e) { return no('key', String((e && e.message) || KEY_LOAD_BLOCK_TEXT)); }
+  const base = `voyages/${voyageKey}/${mode}`;
+  const got = await Promise.all(pair.map(async (c) => {
+    const [rec, edi, sl] = await Promise.all([_peekRead(ref(db, `${base}/records/${c.cn}`)), _peekRead(ref(db, `${base}/ediContainers/${c.cn}`)), _slotOf(voyageKey, mode, c.cn)]);
+    return { rec, edi, sl };
+  }));
+  //  못 읽었으면 적지 않는다 — 지나온 경로(moves)와 완료 여부를 모른 채 쓰면 이력을 지우거나 실린 컨을 옛 자리에 남긴다
+  if (got.some((g) => g.rec === undefined || g.edi === undefined || !g.sl.known)) return no('unread', '자료를 읽지 못해 맞바꾸지 않았습니다. 신호를 확인하고 다시 눌러 주세요.');
+  //  다른 폰이 그 사이 옮겼으면(먼저 맞바꾼 것 포함) 덮지 않는다. 화면이 터미널 자리·키자리 손질로 다르게 보이는 컨은 견주지 않는다.
+  const away = pair.findIndex((c, i) => {
+    const r = got[i].rec, h = _handSlotOf(r);
+    return h && h !== seen[i] && !c._pos_src && !c._swap_orig && !keyCellMaybe(voyageKey, r.bay_actual, r.row_actual, r.tier_actual) && !keyCellMaybe(voyageKey, r.bay_assign, r.row_assign, r.tier_assign);
+  });
+  if (away >= 0) return no('moved', `그 사이 자리가 바뀌어 맞바꾸지 않았습니다. ${pair[away].cn} 는 지금 ${_handSlotOf(got[away].rec).replace(/\//g, '-')} 입니다. 카드를 다시 보고 눌러 주세요.`);
+  const patch = {}, pos = {};
+  pair.forEach((c, i) => {
+    const { rec, edi, sl } = got[i];
+    //  실자리로 적혀 있던 컨(완료 · 완료 전 위치 지정 · 터미널 자리)은 실자리를, 나머지는 정해 준 자리를 바꾼다 — 자리의 종류는 그대로 둔다
+    const actual = sl.keys.length > 0 || !!_slotKeyOf(rec && rec.bay_actual, rec && rec.row_actual, rec && rec.tier_actual) || !!_slotKeyOf(c.bay_actual, c.row_actual, c.tier_actual);
+    const p = _positionPatch(c.cn, rec, edi, to[i], by, { why: 'twinSwap', byCn: pair[1 - i].cn }, actual);
+    if (!actual && rec && rec.bay_actual) Object.assign(p, _ACTUAL_OFF);   // 창고 표식 — 자리를 받았으니 걷는다
+    for (const [k, v] of Object.entries(p)) patch[`${c.cn}/${k}`] = v;
+    pos[c.cn] = { ..._CARD_POS_OFF, ...p };
+  });
+  try { await _ackOrQueue(update(ref(db, `${base}/records`), patch), '앞뒤 맞교환'); }
+  catch (e) { console.warn('[5.67-01] 앞뒤 맞교환 저장 실패', a.cn, b.cn, e); return no('save', '저장하지 못했습니다. 두 컨 모두 옛 자리 그대로입니다. 신호를 확인하고 다시 눌러 주세요.'); }
+  const back = await Promise.all(pair.map((c) => _peekRead(ref(db, `${base}/records/${c.cn}`))));
+  if (back.some((r, i) => r !== undefined && _handSlotOf(r) !== seen[1 - i])) return no('verify', '맞바꾼 자리가 저장됐는지 확인하지 못했습니다. 두 컨의 자리를 보고 다시 눌러 주세요.');
+  logWork('맞바꿈', { voyageKey, mode, cns: [a.cn, b.cn] });
+  return { ok: true, pos };
+}
+
 // 내부 헬퍼: bay/row/tier 동시 변경 + 이력 추가 + ediContainers 동기화
 //
 // TallyOne 1.50: **컨이 지나온 자리를 전부 남긴다.** 검수사 확정 2026-08-11 —
@@ -2616,17 +2688,34 @@ export async function fbReassignContainerPosition(voyageKey, mode, cn, newBay, n
 //   meta = { why, byCn }
 //     why   : 'move'(검수원 지정) · 'actual'(실제 실린 자리) · 'displaced'(자리를 뺏김)
 //             · 'unassign'(미배정) · 'cancel'(완료 취소 원복) · 'restore'(원래 자리로)
-//             · 'swap'(검수사가 지시한 자리 교환) · 'wrongSlot'(실물은 실렸고 자리만 취소 — 완료는 유지)
+//             · 'swap'(검수사가 지시한 자리 교환) · 'twinSwap'(⇅ 앞뒤 맞교환 — 취소가 읽는다) · 'wrongSlot'(실물은 실렸고 자리만 취소 — 완료는 유지)
 //             · '' (앱이 모르는 이동 — 빈칸이 곧 찾아야 할 구멍이다)
 //     force : 자리가 안 바뀌어도 한 줄 남긴다(취소 기록용)
+//     toAssign : 취소하면서 «정해 준 자리»로 남긴다(앞뒤 맞교환한 컨)
 //     byCn  : 그 자리에 **대신 들어온 컨** — *"어떤 컨테이너로 바뀌어서"* 를 말하려면 이게 있어야 한다
 async function _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTier, by, meta = {}) {
   assertCanWork('자리 수정');
   const recR = ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`);
   const ediR = ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`);
   const [recSnap, ediSnap] = await Promise.all([get(recR), get(ediR)]);
-  const cur = recSnap.val() || {};
-  const ediCur = ediSnap.val() || {};
+  //  실린(완료된) 컨인가 — 자리를 새로 주는 부름에서만 본다(밀려난 컨 planOnly 는 실체를 얻지 않는다 — 2.93)
+  let loaded = false;
+  if (newBay && newRow && newTier && meta.why !== 'cancel' && !meta.planOnly) {
+    try {
+      const sl = await _slotOf(voyageKey, mode, cn);   // 5.38-01 (02c): 옛 번호로 적힌 완료도 실린 것
+      loaded = sl.known ? sl.keys.length > 0 : (await get(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))).exists();
+    } catch { loaded = false; }
+  }
+  const patch = _positionPatch(cn, recSnap.val(), ediSnap.val(), { bay: newBay, row: newRow, tier: newTier }, by, meta, loaded);
+  // records가 없으면 새로 만듦 (cn은 키이지만 안전하게)
+  if (!recSnap.exists()) await set(recR, patch);
+  else await update(recR, patch);
+}
+//  5.67-01: 자리 한 번 바꿀 때 기록에 무엇을 적나 — 한 벌(위 한 컨 저장과 아래 두 컨 맞교환 fbSwapTwinPositions 이 같이 쓴다). 읽거나 쓰지 않는다.
+function _positionPatch(cn, rec, edi, to, by, meta, loaded) {
+  const cur = rec || {};
+  const ediCur = edi || {};
+  const { bay: newBay, row: newRow, tier: newTier } = to;
 
   // normalize bay (정수 String)
   const nb = newBay ? String(parseInt(newBay, 10)) : '';
@@ -2700,6 +2789,9 @@ async function _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTie
       patch.bay_assign = null; patch.row_assign = null; patch.tier_assign = null;
       patch.assign_at = null; patch.assign_by = null;
     }
+    if (meta.toAssign && nb && nr && nt) {   // 5.67-01 (02b): 맞교환한 컨의 취소 — 확인 전처럼 «정해 준 자리»로 남긴다
+      patch.bay_assign = nb; patch.row_assign = nr; patch.tier_assign = nt; patch.assign_at = Date.now(); patch.assign_by = by || '';
+    }
   } else if (nb && nr && nt) {
     // TallyOne 1.53: **이미 실린 컨의 자리를 고치면 실체 위치도 함께 옮긴다.**
     //   실측 2026-08-12 — UXXU2413110 을 11-07-06 → 07-01-06 으로 옮겼는데 `bay_actual` 이 11-07-06 에 남았다.
@@ -2735,15 +2827,7 @@ async function _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTie
     //   2.94-06 부터 선적확인 전 자리 지정은 전부 «정해 준 자리»(`*_assign`)로 간다.
     //   실체(`*_actual`)는 `_markLoadedPos` 가 선적확인 순간에만 찍는다 — 창고→배 한 번(§5-Y-B).
     //   화면은 `effectivePos` 가 실체→지정→계획 순으로 읽으므로 보이는 것은 종전과 같다.
-    const _isLoaded = await (async () => {
-      try {
-        const sl = await _slotOf(voyageKey, mode, cn);   // 5.38-01 (02c): 옛 번호로 적힌 완료도 실린 것
-        if (sl.known) return sl.keys.length > 0;
-        return (await get(ref(db, `voyages/${voyageKey}/${mode}/completed/${cn}`))).exists();
-      }
-      catch { return false; }
-    })();
-    if (!meta.planOnly && _isLoaded) {
+    if (loaded) {
       patch.bay_actual = nb; patch.row_actual = nr; patch.tier_actual = nt;
       patch.actual_at = Date.now(); patch.actual_by = by || '';
       //  3.20: 터미널이 채웠다는 표식은 걷는다 — 이제 사람이 고친 자리다.
@@ -2769,14 +2853,8 @@ async function _updatePositionFields(voyageKey, mode, cn, newBay, newRow, newTie
     if (cur.planTaken) patch.planTaken = null;
   }
 
-  // records가 없으면 새로 만듦 (cn은 키이지만 안전하게)
-  if (!recSnap.exists()) {
-    patch.cn = cn;
-    patch.l4 = cn.slice(-4);
-    await set(recR, patch);
-  } else {
-    await update(recR, patch);
-  }
+  if (!rec) { patch.cn = cn; patch.l4 = cn.slice(-4); }
+  return patch;
 
   // TallyOne 1.55: **여기서 계획(`ediContainers.bay/row/tier`)을 고쳐 쓰던 3줄을 지웠다.**
   //   검수사 확정 2026-08-12 — *"카고플랜은 변함이 없어야 하는데 선적 상태에 따라 변했다."*

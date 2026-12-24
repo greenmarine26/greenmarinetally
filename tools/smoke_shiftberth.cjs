@@ -225,7 +225,8 @@ const fs = require('fs');
     };
     ok(/_pos_src: null,/.test(body('export async function fbSetActualPosition')),
        '컨 상세·베이 빈칸·수석 편집이 부르는 fbSetActualPosition 본문이 표식을 걷는다');
-    ok(/patch\._pos_src = null;/.test(body('function _updatePositionFields')),
+    //  5.67-01: 무엇을 적을지는 _positionPatch 한 벌이 정한다 — _updatePositionFields 와 앞뒤 맞교환(fbSwapTwinPositions)이 같이 쓴다
+    ok(/patch\._pos_src = null;/.test(body('function _positionPatch')) && /_positionPatch\(/.test(body('function _updatePositionFields')) && /_positionPatch\(/.test(body('export async function fbSwapTwinPositions')),
        '자리 재배정(_updatePositionFields) 본문도 표식을 걷는다');
   }
 

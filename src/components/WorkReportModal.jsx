@@ -16,8 +16,8 @@ import AdminWorkStart from './AdminWorkStart.jsx';   // 5.20: 관리자 작업 �
 // TallyOne 1.8-09: 수동 해치 보고도 자동 유도와 **같은** 그룹 계산·같은 표시를 쓰게 한다.
 import { bayGroupCenter } from '../swapGrade.js';
 import { getBayPairs } from '../twin.js';
-import { myReportEquipOf } from '../utils.js';   // 5.24-03: 그 조 등록 호기를 «내 호기»로(판정 한 벌)
-import { cleanReportBays, canEditReport, otherRunningWork, switchReasonOf, pauseSwitchReasonsFor, getPierFromBerth, equipNumbersForPier, reportShiftToShow, buildShiftReport, shiftReportContainers, isFerry1700Ship, ferryReportCuts, isHatchSkipShipInfo, hatchOpenableFor, hatchPanelDetailOf, formatHatchBays, getEquipNumber, setEquipNumber, buildGangShiftReport, crewCraneNo, shiftCutMs, shiftReportKey } from '../utils.js';   // 3.36: 시작보고 호기 = 앱 호기(한 벌)
+import { myReportEquipOf, isAutoDone } from '../utils.js';   // 5.24-03: 그 조 등록 호기를 «내 호기»로(판정 한 벌)
+import { cleanReportBays, canEditReport, otherRunningWork, switchReasonOf, pauseSwitchReasonsFor, getPierFromBerth, equipNumbersForPier, reportShiftToShow, buildShiftReport, shiftReportContainers, isFerry1700Ship, ferryReportCuts, isHatchSkipShipInfo, hatchOpenableFor, hatchPanelDetailOf, formatHatchBays, getEquipNumber, setEquipNumber, equipPickOf, buildGangShiftReport, crewCraneNo, shiftCutMs, shiftReportKey } from '../utils.js';   // 3.36: 시작보고 호기 = 앱 호기(한 벌)
 import { VoyageBlock, ferryPagesOf, ferryCutItem } from './Ferry1700Alert.jsx';   // 3.66: 주야간 작업보고도 17시 창과 같은 갱별 카드·계산 한 벌
 import { ref } from 'firebase/database';
 import { onValue } from '../dbOnValue.js';   // 5.56 P1 구독 한 벌  // V9.57(I9): off 미사용 — 광역 해제 제거
@@ -43,9 +43,9 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   //    양하완료 자동보고는 3호기로 지정되어 있었습니다. 그래서 수동보고로 처리하였습니다».
   const [eqTick, setEqTick] = useState(0);   // 5.24-03: 앱 호기가 바뀌면(equipChanged) «내 호기»를 다시 잰다
   const myEquip = useMemo(() => {
-    try { return myReportEquipOf(voyage, inspector, equipNumbers, getEquipNumber()); }
+    try { return myReportEquipOf(voyage, inspector, equipNumbers, getEquipNumber(), equipPickOf(voyageKey, inspector)); }   // 5.67-01: 이 배에서 고른 시각과 견준다
     catch (e) { console.warn('[5.24-03] 내 호기 찾기 실패 — 폰 머리 호기로', e); return equipNumbers.includes(getEquipNumber()) ? getEquipNumber() : ''; }
-  }, [inspector, voyage?.info, voyage?.reports, equipNumbers.join(','), eqTick]);
+  }, [open, voyageKey, inspector, voyage?.info, voyage?.reports, equipNumbers.join(','), eqTick]);
   // V8.10: 해치 제외 4척(TMPZ·TNJP·RZOR·OBWH)은 해치커버 대신 주야간 작업갯수를 작업보고로 기록한다.
   const isHatchSkipShip = isHatchSkipShipInfo(voyage?.info);   // 1.56-06: 단일 소스(utils) — ATPR 추가(자동 해치, 검수사 확정 2026-08-12)
   // V8.10: 주야간 보고 — 진입 시 시각 자동 판정(reportShiftToShow), 토글로 수동 전환.
@@ -287,6 +287,16 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   //  4.45-01: 앱 호기(이 부두 번호일 때만) — 해치·콘박스 기본값의 첫째. 없을 때만 진행 중 호기 첫 번호(종전).
   //  5.24-03: myEquip 는 위(equipNumbers 다음)에서 — 그 조 등록 호기 → 내 마지막 시작 보고 호기 → 폰 머리 호기.
   const defaultReportEquip = myEquip || Object.keys(activeByEquip)[0] || '';
+  //  ★ 5.67-01 — 내 호기에 시작 보고가 없어도(작업 중에 호기를 바꿈) 보고 있는 작업을 바로 중단할 수 있게 첫 화면에 내 호기 칸을 세운다.
+  //    내 호기 완료 보고를 마쳤으면 [N호기 선적 중단] 은 없다 — 그 뒤 그 호기로 사람이 완료한 컨이 있거나(터미널 자동 기록은 늦게 들어와 안 센다), 내가 그 호기를 고르기 전에 앞사람이 한 완료 보고면 있다(02c). 아무 호기에도 진행 표시가 없으면 내 호기로 완료한 컨이 있을 때만 — 시작 전이면 [새 작업 시작] 이 먼저다.
+  const pageWork = pageMode === 'loading' || pageMode === 'discharge' ? pageMode : selectedMode;
+  const anyActive = Object.keys(activeByEquip).length > 0;
+  const myLastWork = myEquip ? Object.entries(voyage?.reports || {}).filter(([, r]) => r && r.type === 'work_status' && r.equip === myEquip && r.mode === pageWork).sort(([a], [b]) => Number(b) - Number(a))[0] : null;
+  const myDone = !!myLastWork && myLastWork[1].action === `${pageWork}_done` && (() => {
+    const ts = Number(myLastWork[0]), p = equipPickOf(voyageKey, inspector);
+    return !(p && p.equip === myEquip && Number(p.at) > ts) && !Object.values(voyage?.[pageWork]?.completed || {}).some((r) => r && r.equip === myEquip && Number(r.at) > ts && !isAutoDone(r));
+  })();
+  const myNoStart = !!myEquip && !activeByEquip[myEquip] && (anyActive || (!myDone && Object.values(voyage?.[pageWork]?.completed || {}).some((r) => r && r.equip === myEquip)));
 
   /*  ★ 2.98-11 — **조용한 실패 금지** (3금지 ③).
         작업 보고의 다섯 쓰기에 try/catch 가 없어, RTDB 쓰기가 거부되면(권한·오프라인)
@@ -535,7 +545,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     }
     // 5.61 — 이동 보고 뒤 이 기기의 머리 호기를 새 호기로 바꾼다(종전엔 그대로 남아 다음 보고가 옛 호기로 나갔다)
     if (kind === 'move' && cmTo && (cmEquip === myEquip || cmEquip === getEquipNumber())) {   // 남의 호기 이동을 대신 알린 것이면 내 기기 호기는 그대로 둔다
-      setEquipNumber(cmTo); setSelectedEquip(cmTo);
+      setEquipNumber(cmTo, { voyageKey, by: inspector }); setSelectedEquip(cmTo);
       try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: cmTo })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 저장은 이미 됨 */ }
     }
     try { await shareText(r.message, '검수 보고'); } catch (e) { console.warn('[4.77] 호기 이동 카톡 공유 실패 — 보고는 저장됨', e); }
@@ -748,14 +758,16 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
               📖 교대 인계
             </button>
             {/* 활성 작업 카드 - 장비별 양하/선적 분리 */}
-            {Object.keys(activeByEquip).length > 0 && (
+            {(anyActive || myNoStart) && (
               <div className="space-y-2">
-                <div className="text-xs font-bold text-dim-200">진행 중인 작업</div>
+                {anyActive && <div className="text-xs font-bold text-dim-200">진행 중인 작업</div>}
                 {/* 4.45-01: 내 호기 줄을 맨 위에 «내 호기» 로 — 옆 줄의 중단·완료를 잘못 누르지 않게(검수사 «클릭 미스나 무심코 보고를 누르면 잘못된 호기로 보고가 됩니다») */}
                 {/* ★ 5.24-03 내 호기에 시작 기록이 없는데 남의 호기 작업만 있으면, 남의 호기 단추를 누르기 전에 내 호기 완료 길을 먼저 보인다(SWAL 2611N 4호기 사건). */}
-                {myEquip && !activeByEquip[myEquip] && Object.keys(activeByEquip).length > 0 && (
+                {myNoStart && (
                   <div data-my-equip-nostart="1" className="bg-orange-950/40 border border-orange-700 rounded-pill p-2 space-y-2">
-                    <div className="text-xs font-bold text-orange-200">내 호기 {myEquip} — 시작 보고가 없습니다. 아래는 다른 호기 작업입니다.</div>
+                    <div className="text-xs font-bold text-orange-200">내 호기 {myEquip} — 시작 보고가 없습니다.{anyActive ? ' 아래는 다른 호기 작업입니다.' : ''}</div>
+                    {!myDone && <button data-my-pause={pageWork} onClick={() => { setPauseTarget({ equip: myEquip, mode: pageWork }); setView('pause'); }}
+                      className="w-full min-h-[48px] py-2.5 rounded-pill text-sm font-bold bg-amber-700 hover:bg-amber-600 text-white flex items-center justify-center gap-1"><Pause className="w-4 h-4"/> {myEquip} {pageWork === 'discharge' ? '양하' : '선적'} 중단</button>}
                     <div className="grid grid-cols-2 gap-2">
                       {['discharge', 'loading'].map((m) => (
                         <button key={m} onClick={() => { setManualEquip(myEquip); setManualMode(m); setManualAction('done'); setView('manual'); }}
@@ -847,7 +859,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
             {/* M5.79: 수동 보고 (시작 안 누른 작업) — 이어받기 / 한 갱 먼저 완료 케이스 */}
             {/* 4.47: 수동 보고의 작업 종류는 열 때 지금 화면의 작업(양하 화면이면 양하, 선적 화면이면 선적) — 종전엔 늘 «양하»로 켜져 선적 이어받기 중단·재개가 양하로 나갈 수 있었다 */}
             {pausedNow && (
-              <button onClick={() => { setManualAction('resume'); setManualReason(''); setManualMode(pausedNow.mode === 'loading' || pausedNow.mode === 'discharge' ? pausedNow.mode : (pageMode === 'loading' ? 'loading' : 'discharge')); if (equipNumbers.includes(selectedEquip)) setManualEquip(selectedEquip); setView('manual'); }}
+              <button onClick={() => { setManualAction('resume'); setManualReason(''); setManualMode(pausedNow.mode === 'loading' || pausedNow.mode === 'discharge' ? pausedNow.mode : (pageMode === 'loading' ? 'loading' : 'discharge')); if (equipNumbers.includes(myEquip || selectedEquip)) setManualEquip(myEquip || selectedEquip); setView('manual'); }}
                 data-work-resume="1" className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-emerald-500">
                 <Play className="w-4 h-4"/> ▶ {pausedNow.ko} 재개 — 중단 중{pausedNow.reason ? ` (${pausedNow.reason})` : ''}
               </button>
@@ -908,7 +920,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                    헤더 장비 모달과 같은 일을 한다(`Header.handleSelectEquip`) — 그래서 같은 알림(`equipChanged`)을 낸다. */}
               <div className="grid grid-cols-2 gap-2">
                 {equipNumbers.map(n => (
-                  <button key={n} onClick={() => { setSelectedEquip(n); setEquipNumber(n); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 못 보내도 선택은 이미 저장됨 */ } }}
+                  <button key={n} onClick={() => { setSelectedEquip(n); setEquipNumber(n, { voyageKey, by: inspector }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 못 보내도 선택은 이미 저장됨 */ } }}
                     className={`py-3 rounded-pill font-bold ${selectedEquip === n ? 'bg-orange-600 text-white border-2 border-orange-300' : 'bg-ink-800 text-dim-200'}`}>
                     🏗 {n}
                   </button>

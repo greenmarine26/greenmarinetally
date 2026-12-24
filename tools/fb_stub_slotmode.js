@@ -28,3 +28,4 @@ export const db = {};
 export const fbSetInspectorActivity = async () => true;
 export const fbPickIso = async () => true;   // 3.47: 규격 3자 확정
 export const fbClearPickIso = async () => true;
+export const fbSwapTwinPositions = async (vk, mode, a, b) => { window.__calls.push({ fn: 'swapTwin', a, b }); return { ok: true, pos: {} }; };   // 5.67-01: 앞뒤 맞교환

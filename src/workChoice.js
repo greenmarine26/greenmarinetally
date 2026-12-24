@@ -18,7 +18,7 @@ import { isOwnerName } from './adminGuard.js';
 import { getMeToday, ymdKST } from './meToday.js';
 import { loginStorage } from './sharedPc.js';   // 5.58-02: 공용 PC 에서는 브라우저를 닫으면 잊는다
 import { isNoShiftShip, shiftAt, serverNow } from './workShift.js';   // 4.79: 주야 근무조 한 벌(순수 모듈)
-import { getEquipNumber, craneCrewOf, crewShiftKey, shipHasShifts } from './utils.js';   // 5.20: 관리자 작업 선박 — 호기 검수원 등록(craneCrew) 한 벌로 읽는다(utils 는 workChoice 를 부르지 않아 순환 없음)   // 4.38: mirWorkCtx — 내 호기(utils 는 workChoice 를 부르지 않아 순환 없음)
+import { getEquipNumber, equipPickOf, clearEquipPicks, laterEquip, craneCrewOf, crewShiftKey, shipHasShifts } from './utils.js';   // 5.20: 관리자 작업 선박 — 호기 검수원 등록(craneCrew) 한 벌로 읽는다(utils 는 workChoice 를 부르지 않아 순환 없음)   // 4.38: mirWorkCtx — 내 호기(utils 는 workChoice 를 부르지 않아 순환 없음)
 
 export const WORK_CHOICE_KEY = 'tallyone_work_choice';
 
@@ -55,7 +55,10 @@ export function readWorkChoice(name) {
     if (v.mode !== 'work' && v.mode !== 'view' && v.mode !== 'admin') return null;   // 4.30-03: 'admin' = 관리자(제약 없이 수정·자료 등록, 작업량·호기에는 안 잡힌다)
     if (v.mode === 'work' && !v.voyageKey) return null;
     if (v.mode === 'view' && v.offShift && !v.voyageKey) return null;   // 4.79: 근무시간 밖 조회만은 고른 선박을 들고 있다
-    return v;
+    //  5.67-01: 그 배에서 나중에 바꾼 호기(헤더·자동 가이드…)가 로그인 때 고른 호기를 이긴다 — 앱이 스스로 새로고침하거나 재로그인하면 옛 호기로 되돌아가던 것
+    //    기억 자체는 그대로 둔다(kept) — 고른 호기를 넘겨줬으면 로그인 때 고른 호기로 돌아가야 한다
+    const equip = laterEquip(equipPickOf(v.voyageKey, n), v.equip, v.at);
+    return equip === v.equip ? v : { ...v, equip, kept: { as: equip, equip: v.equip, at: v.at } };
   } catch (e) { return null; }
 }
 
@@ -65,11 +68,13 @@ export function saveWorkChoice(choice) {
   const off = choice.mode === 'view' && !!choice.offShift && !!choice.voyageKey;
   const bare = (choice.mode === 'view' || choice.mode === 'admin') && !off;
   const v = { name: String(choice.name), ymd: ymdKST(), mode: (choice.mode === 'view' || choice.mode === 'admin') ? choice.mode : 'work', voyageKey: bare ? '' : String(choice.voyageKey || ''), equip: bare ? '' : String(choice.equip || ''), shift: (choice.shift === 'day' || choice.shift === 'night') ? choice.shift : '', offShift: off, at: Date.now() };
-  try { loginStorage().setItem(WORK_CHOICE_KEY, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 이번 세션은 App state 로 돈다 */ }
-  return v;
+  const k = choice.kept && choice.kept.as === v.equip ? choice.kept : null;   // 5.67-01: 기억을 되쓰는 것뿐이면 로그인 때 고른 호기와 그 시각을 지킨다
+  try { loginStorage().setItem(WORK_CHOICE_KEY, JSON.stringify(k ? { ...v, equip: k.equip, at: k.at } : v)); } catch (e) { /* 저장 못 해도 이번 세션은 App state 로 돈다 */ }
+  return k ? { ...v, kept: k } : v;
 }
 
 export function clearWorkChoice() {
+  clearEquipPicks();   // 5.67-01: 로그아웃하면 고른 호기 기록도 잊는다
   try { loginStorage().removeItem(WORK_CHOICE_KEY); } catch (e) { /* localStorage 가 막힌 기기 — 읽기도 실패해 null 이라 지울 것이 없다 */ }
 }
 

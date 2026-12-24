@@ -15,7 +15,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); 
   ok(U.myReportEquipOf({ info: {}, reports: {} }, '홍길동', EQ, '2호기') === '2호기', '둘 다 없으면 폰 머리 호기');
   ok(U.myReportEquipOf({ info: {}, reports: {} }, '홍길동', EQ, '7호기') === '', '부두에 없는 호기는 버림');
   const src = fs.readFileSync(path.join(ROOT, 'src/components/WorkReportModal.jsx'), 'utf8');
-  ok(/myReportEquipOf\(voyage, inspector, equipNumbers, getEquipNumber\(\)\)/.test(src), '작업 보고 창이 한 벌 판정을 부른다');
+  ok(/myReportEquipOf\(voyage, inspector, equipNumbers, getEquipNumber\(\), equipPickOf\(voyageKey, inspector\)\)/.test(src), '작업 보고 창이 한 벌 판정을 부른다');
   ok(/data-my-equip-nostart="1"/.test(src), '내 호기 시작 기록 없을 때 내 호기 완료 단추');
   ok(/useState\(myEquip \|\| lastEquip \|\| '1호기'\)/.test(src) && /if \(open && myEquip\) setManualEquip\(myEquip\)/.test(src), '수동 보고 호기도 내 호기로 시작');
   console.log(`smoke_myequip52403 ${pass}/${pass + fail}`);

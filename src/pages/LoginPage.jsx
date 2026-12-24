@@ -119,7 +119,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
     const prev = readWorkChoice(name);
     //  5.54 임원진은 고르지 않고 늘 «조회만» — 어제 작업자로 골라 둔 기억이 있어도 조회만으로 들어간다.
     if (isExecOnly(name) && !isAdminUser(name)) { onSelect(name, { mode: 'view' }); return; }
-    if (prev) { onSelect(name, reshiftChoice(prev)); return; }
+    if (prev) { onSelect(name, reshiftChoice(prev), { kept: true }); return; }
     if (isAdminUser(name)) { onSelect(name, { mode: 'admin' }); return; }   // 4.30-03: 검수사·클로드는 선택 없이 곧바로 관리자 — 작업자로 갈 때만 헤더에서 고른다
     openChoice(name);
   };

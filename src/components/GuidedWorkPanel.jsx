@@ -16,12 +16,12 @@ import { buildGangShift, gangName } from '../chiefAnswers.js';   // 2.80-02: «�
 import { NUM_INPUT_PROPS } from '../inputUtils.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';   // TallyOne 1.53: 경고는 앱 안에서 띄운다.
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인
-import { fbHoldContainers, fbReleaseHold, fbCompleteContainer, fbCompleteContainersAtomic, fbUpdateVoyageInfo, fbUpdateRecordSeal, fbSetXraySeal, fbReassignContainerPosition, fbSetActualPosition, fbPeekCompleted, fbAddWorkReport, fbSetInspectorActivity, fbPickIso, fbSetWorkOrder } from '../firebase.js';   // ★ 3.47: 규격 3자 확정
+import { fbHoldContainers, fbReleaseHold, fbCompleteContainer, fbCompleteContainersAtomic, fbUpdateVoyageInfo, fbUpdateRecordSeal, fbSetXraySeal, fbReassignContainerPosition, fbSwapTwinPositions, fbSetActualPosition, fbPeekCompleted, fbAddWorkReport, fbSetInspectorActivity, fbPickIso, fbSetWorkOrder } from '../firebase.js';   // ★ 3.47: 규격 3자 확정
 import { workOrderOf, workOrderText, togglePref, ORDER_PREF_KEYS, ORDER_PREF_LABEL, ALL_EQUIP_KEY, LOAD_ORDER_LABEL, LOAD_ORDER_KEYS, modeOrderOf, nextWorkOrder, isDefaultWorkOrder, DEFAULT_ROW_FROM } from '../workOrder.js';   // 4.09: 양하 순서 조건 한 벌(호기별 기억)
 import { canWorkNow, workGateText, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 조회만은 쓰지 않는다 — 보기만
 import { askRecordSwitch } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import EsealVoiceBar from './EsealVoiceBar.jsx';   // 3.71: ATPR 위해행 엠티 선적 — 엠티실 뒷 세 자리를 음성으로
-import { KeyBelowBox, KeyUnknownBox, useKeyInfo, keyBelowSayOnce } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { KeyBelowBox, KeyUnknownBox, useKeyInfo, keyBelowSayOnce, tellKeyBlocked } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import { speak, spellKo, cnSpoken, twinSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { workPauseOf } from '../mir.js';   // 4.63-04: 내 호기가 작업 중단 중이면 해치커버 물음을 하지 않는다
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf, bayModeAutoTierOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
@@ -119,7 +119,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     return () => window.removeEventListener('equipChanged', h);
   }, []);
   const pickEquip = (num) => {
-    setEquipNumber(num);
+    setEquipNumber(num, { voyageKey, by: inspector });
     setEquip(num);
     window.dispatchEvent(new CustomEvent('equipChanged', { detail: num }));
     setEquipStep(false);
@@ -675,6 +675,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   }, [remaining, modeAll, selectedGroup, selectedTier, mode, berthSide, bayPairs, shipImo, shipName, streamPref, heldSet, holdDue, resumeCns, rowFrom, orderKey, bayFirst, mo.loadOrder]);
 
   const card = queue[0] || null;
+  const cardRef = useRef(null); cardRef.current = card;   // 5.67-01: 물음창이 떠 있는 동안 바뀐 카드를 알아본다
   //  4.25-02 (2차 시뮬 하): XRAY 입력칸은 그 카드에서만 — 카드가 넘어가면 닫는다(카드 밖 수정 컨의 칸이 다음 카드 아래에 남아 있었다).
   useEffect(() => { setEditXCn(null); setXVal(''); setXEVal(''); setFixPick(null); }, [card?.main?.cn, card?.twin?.cn]);   // 5.25: 고른 컨도 카드가 바뀌면 지운다
 
@@ -1807,8 +1808,7 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   };
 
   // V8.09-17 (메모6): 트윈 앞뒤 맞교환 — 선적 시 앞/뒤 위치가 바뀌어 들어가는 경우가 많아,
-  //   버튼 한 번으로 두 컨의 자리만 맞바꾼다. 완료 처리는 안 함(위치만 교환).
-  //   fbReassign이 swap을 지원: 앞 컨을 뒤 자리로 보내면 자리를 뺏긴 뒤 컨이 앞 자리로 자동 이동.
+  //   버튼 한 번으로 두 컨의 자리만 맞바꾼다. 완료 처리는 안 함(위치만 교환). 저장은 트윈 탭과 한 벌(firebase.fbSwapTwinPositions — 5.67-01).
   const swapTwinPos = async () => {
     if (busy || !card?.main || !card?.twin) return;   // V8.25: 양하·선적 모두 허용
     if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
@@ -1820,36 +1820,17 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
       confirmLabel: '맞바꾼다', cancelLabel: '취소',
     });
     if (!ok) return;
+    //  5.67-01: 묻는 사이 카드가 바뀌었으면(다른 폰이 확인했거나 먼저 맞바꿈) 옛 카드로 적지 않는다
+    const now = cardRef.current;
+    if (!now || now.main.cn !== a.cn || now.twin?.cn !== b.cn) { notify('맞바꾸지 않았습니다', '그 사이 카드가 바뀌었습니다. 지금 카드를 보고 다시 눌러 주세요.'); return; }
     setBusy(true);
     try {
-      // 앞 컨을 뒤 자리로 → 자리를 뺏긴 뒤 컨이 앞 자리로 간다.
-      //
-      // TallyOne 1.53: **교환은 검수사의 뜻이므로 옛 규칙을 명시로 넘긴다.**
-      //   fbReassignContainerPosition 의 기본이 1.53-02 에서 바뀌었다 — 밀려난 컨은 이제
-      //   '뺏은 컨의 옛 자리'가 아니라 **자기 계획 자리(없으면 미배정)** 로 간다.
-      //   (실측 2026-08-12 선적: TBJU2387722 가 07-07-06 → 07-07-04 → 11-02-06 → 11-07-06 으로 세 번 튕겼다.
-      //    검수사 확정 — *"컨테이너는 자리를 옮기는 것이지 빈자리를 찾아가는 것이 아니다."*)
-      //   그 기본은 **앱이 자리를 추측할 때** 맞는 규칙이고, 여기는 검수사가 **교환을 지시한** 경로다.
-      //   → `swapWith` 로 "이 컨과 맞바꾼다"를 못 박는다. 안 넘기면 뒤 컨이 앞 자리 대신
-      //     자기 계획 자리나 미배정으로 가버려, 검수사가 시킨 교환이 교환이 아니게 된다.
-      //   → `actualWork` 도 함께 준다. 뒤 컨은 아직 선적확인 전(계획만 있는 상태)이라 이것이 없으면
-      //     1.31/1.47 게이트가 그 자리를 '주인 있는 예약'으로 보고 **아무도 밀어내지 않는다** —
-      //     뒤 컨이 그대로 남아 한 칸에 두 대가 된다(2026-08-11 맞교환 증상).
-      //   ⚠ TallyOne 1.54 정정 — `actualWork` 는 **시퀀스 여부가 아니다.** 위 1.47 주석이 자동/수동 모드를
-      //     시퀀스/액츄얼로 읽었는데, 검수사가 2026-08-12 정정했다:
-      //     *"선적을 하기 전에 묻습니다. 풀 컨테이너 시퀀스 작업인지 아닌지를."* — **항차 속성**(`info.seqFull`)이다.
-      //     1.54 부터 선적 판정은 firebase 가 `info.seqFull` 로 하고, `actualWork` 는 양하 게이트와
-      //     이동 사유 표기에만 쓰인다. 이 경로는 `swapWith` 가 있어 되묻지 않는다(검수사가 이미 확인했다).
-      const r = await fbReassignContainerPosition(voyageKey, mode, a.cn, b.bay, b.row, b.tier, inspector,
-        { swapWith: b.cn, actualWork: true });
-      // 조용히 실패하지 않는다 — 안 바뀐 것을 모르면 그림에서 한 칸에 두 대가 된다.
-      if (!r || r.ok === false) {
-        notify('맞바꾸지 못했습니다', `앞 ${a.cn} ↔ 뒤 ${b.cn}\n신호를 확인하고 다시 눌러 주세요.`);
-      } else if (r.displaced !== b.cn) {
-        notify('앞 컨만 옮겼습니다', `뒤 ${b.cn}는 그 자리 주인이 아니어서 옮기지 않았습니다.\n두 컨의 위치를 확인하세요.`);
-      } else {
-        speak('앞뒤 위치를 맞바꿨습니다');
-      }
+      const r = await fbSwapTwinPositions(voyageKey, mode, now.main, now.twin, inspector);
+      if (r.reason === 'key') { tellKeyBlocked(); return; }
+      if (!r.ok) { if (r.message) notify('맞바꾸지 못했습니다', r.message); return; }
+      //  도착항이 다른 두 컨이면 순서가 바뀌어 다른 카드가 앞에 설 수 있다 — 확인할 때까지 이 두 컨을 맨 앞에 둔다(2.75 와 같은 길)
+      setResumeCns((cur) => (cur.includes(a.cn) || cur.includes(b.cn) ? cur : [b.cn, a.cn]));
+      speak('앞뒤 위치를 맞바꿨습니다');
     } finally { setBusy(false); }
   };
 

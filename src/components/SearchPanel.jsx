@@ -41,7 +41,7 @@ import { buildBayPagesFromSummary } from '../cargoPlanCore.js';   // 3.49: 장 �
 import { recordHatchEvent } from '../hatchReport.js';   // 3.49: 따라가기 자동 기록
 import { shareText } from '../kakaoShare.js';   // 5.61 — ⑧ 인계서 카톡으로 보내기(기존 공유 한 벌 — navigator.share → 클립보드)
 import HatchAlertBanner from './HatchAlertBanner.jsx';   // 3.49: 비따라가기 알림
-import { fbSetInspectorActivity, fbAddExtraContainer, fbRemoveExtraContainer, fbReassignContainerPosition, fbCompleteContainersAtomic, fbUnassignContainer, fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbAddWorkReport, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';   // 2.41: fbGetSimple — 선박 연락처(shipContacts) 1회 GET
+import { fbSetInspectorActivity, fbAddExtraContainer, fbRemoveExtraContainer, fbReassignContainerPosition, fbSwapTwinPositions, fbCompleteContainersAtomic, fbUnassignContainer, fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbAddWorkReport, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';   // 2.41: fbGetSimple — 선박 연락처(shipContacts) 1회 GET
 import BigResultCard from './BigResultCard.jsx';
 import WorkFrame, { WorkBarInfo, bayGroupText } from './WorkFrame.jsx';   // ★ 4.27: 수동 트윈 한 화면 틀(조회창 앞·뒤 → [확인] → 카드 두 장 · 아래 칸 변경 단추)
 import { fbHoldContainers } from '../firebase.js';   // ★ 4.27: 수동 한 화면 틀의 ⏸ 보류(자동 가이드와 같은 저장)
@@ -3052,7 +3052,7 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
   };
 
   // V8.25: 트윈 앞뒤 위치 맞교환 — 다른 항에서 앞/뒤 자리를 바꿔 적재하고 미수정인 경우 한 번에 교정.
-  //   앞(c1)을 뒤(c2) 자리로 보내면 fbReassign swap이 c2를 c1 원자리로 자동 이동. 완료 처리는 안 함.
+  //   완료 처리는 안 함.
   const handleSwapPos = () => {
     if (!c1 || !c2 || twinBusy) return;
     if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
@@ -3066,23 +3066,21 @@ function TwinSearch({ voyage, voyageKey, inspector, allContainers, workFilter, o
     });
   };
 
+  //  5.67-01: 저장은 자동 가이드와 한 벌(firebase.fbSwapTwinPositions). 자리는 누른 때의 사본이 아니라 지금 목록에서 읽는다.
+  const liveRef = useRef(null); liveRef.current = liveOf;
   const doSwapPos = async () => {
     setTwinBusy(true);
+    const put = (f) => { setC1((p) => (p && p.cn === c1.cn ? f(p) : p)); setC2((p) => (p && p.cn === c2.cn ? f(p) : p)); };
     try {
-      const _aPos = { bay: c1.bay, row: c1.row, tier: c1.tier };
-      const _bPos = { bay: c2.bay, row: c2.row, tier: c2.tier };
-      if (c1._mode === 'loading' && keyLoadStop(keySlotInfoOf(voyage), [_aPos, _bPos])) return;   // 5.64: 막힌 키자리로는 맞바꾸지 않는다(앞 컨만 비워진 채 남지 않게 먼저 본다)
-      // TallyOne 1.49: **앞 컨만 옮기고 뒤 컨을 그대로 둬서 한 칸을 두 대가 차지했다**
-      //   (실측 2026-08-11: DWSU3001185 · DWSU3000276 둘 다 17-06-04).
-      //   비우고 → 채우고 → 채운다. 중간 어느 시점에도 중복이 생기지 않는다.
-      // TallyOne 1.54: **검수사가 이미 앱 안 모달에서 맞바꾸기를 확인하고 온 길이다.**
-      //   시퀀스 항차라고 여기서 또 물으면, 한 번 누른 교환을 두 번 더 확인시키는 꼴이고
-      //   중간에 취소되면 앞 컨만 비워진 채 남는다(한 칸 두 대의 반대 사고). → `seqConfirmed` 로 못 박는다.
-      await fbReassignContainerPosition(voyageKey, c1._mode, c1.cn, '', '', '', inspector);
-      await fbReassignContainerPosition(voyageKey, c2._mode, c2.cn, _aPos.bay, _aPos.row, _aPos.tier, inspector, { seqConfirmed: true });
-      await fbReassignContainerPosition(voyageKey, c1._mode, c1.cn, _bPos.bay, _bPos.row, _bPos.tier, inspector, { seqConfirmed: true });
-      setC1({ ...c1, ..._bPos });
-      setC2({ ...c2, ..._aPos });
+      const now = (x) => liveRef.current(x) || x;
+      const r = await fbSwapTwinPositions(voyageKey, c1._mode, now(c1), now(c2), inspector);
+      if (r.reason === 'key') { tellKeyBlocked(); return; }
+      if (!r.ok) {
+        if (r.reason === 'moved') put((p) => ({ ...p, ...now(p) }));   // 카드를 지금 자리로 다시 그린다
+        if (r.message) alert(`맞바꾸지 못했습니다.\n${r.message}`);
+        return;
+      }
+      put((p) => ({ ...p, ...r.pos[p.cn] }));
       speak('앞뒤 위치를 맞바꿨습니다');
     } finally { setTwinBusy(false); }
   };

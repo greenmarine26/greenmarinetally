@@ -6,7 +6,7 @@
 const KEY = 'gmSharedPc';   // { on:1 승인됨 | 0 신청만 함(공용으로 치지 않는다), name, uid }
 export const SHARED_MEMO = '[공용 PC]';
 const ACTIVE_KEY = 'master_active_inspector_v1';   // utils SK.activeInspector 와 같은 칸(연막이 대조)
-const LOGIN_KEYS = [ACTIVE_KEY, 'gm_login_inspector', 'gm_login_time', 'tallyone_me_today', 'tallyone_work_choice'];   // 로그인 이름이 들어가는 칸 — 공용 PC 에서는 sessionStorage 에만
+const LOGIN_KEYS = [ACTIVE_KEY, 'gm_login_inspector', 'gm_login_time', 'tallyone_me_today', 'tallyone_work_choice', 'gm_equip_picks'];   // 로그인 이름이 들어가는 칸 — 공용 PC 에서는 sessionStorage 에만
 
 let _mem = null;   // 마지막으로 안 것 — 쓰는 중에 저장소를 못 읽어도 공용이 개인으로 바뀌지 않게
 const _subs = new Set();

@@ -23,6 +23,6 @@ ok(M.workPauseOf({ info: {} }, NOW) === null && M.workPauseOf(null, NOW) === nul
 //  화면 배선 — 첫 화면 단추가 workPauseOf 한 벌을 쓰고 수동 재개 화면을 호기·작업 종류까지 채워 연다
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'WorkReportModal.jsx'), 'utf8');
 ok(/import \{ workPauseOf \} from '\.\.\/mir\.js'/.test(src), '작업 보고 창이 미르와 같은 중단 판정(workPauseOf)을 쓴다');
-ok(/data-work-resume="1"/.test(src) && /setManualAction\('resume'\)/.test(src) && /setManualMode\(pausedNow\.mode/.test(src) && /setManualEquip\(selectedEquip\)/.test(src), '재개 단추가 수동 재개 화면을 종류·호기까지 채워 연다');
+ok(/data-work-resume="1"/.test(src) && /setManualAction\('resume'\)/.test(src) && /setManualMode\(pausedNow\.mode/.test(src) && /setManualEquip\(myEquip \|\| selectedEquip\)/.test(src), '재개 단추가 수동 재개 화면을 종류·호기까지 채워 연다');
 ok(/pausedNow && \(\s*<button/.test(src), '중단 중일 때만 보인다');
 process.exit(fail ? 1 : 0);

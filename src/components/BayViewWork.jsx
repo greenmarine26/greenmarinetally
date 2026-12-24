@@ -261,7 +261,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     //    — 호기(장비)가 비어 있으면 GuidedWorkPanel 이 «작업 장비(호기)를 선택하세요»(equipStep)를 먼저 띄웠다. 호기 단추(«N호기 · BAY …»)를 눌렀으면 그 호기가 곧 내 호기다 —
     //    헤더·작업 보고와 한 벌(localStorage + equipChanged)로 지정하고 들어간다. 따라가기도 호기가 비었는데 지금 일하는 호기가 하나뿐이면 그 호기로 지정한다(둘이면 위 단추로 고른다).
     const heldBy = (n) => blockingHolderOf(inspectors, info, voyageKey, n, inspector, undefined, myShiftNow());   // 5.16: 공동 담당끼리는 막지 않는다   // 4.74: 다른 검수원이 로그아웃 없이 쥔 호기는 내 호기로 못 가진다
-    const assignEquip = (no) => { const n = `${no}호기`; if (!no || equip === n || heldBy(n)) return; const _pn = crewPoolNamesOf(info); if (_pn.includes(inspector) && voyageKey && canRecordWorkNow()) { const _from = equipHolderOf(inspectors, voyageKey, n, inspector, undefined, myShiftNow()); window.dispatchEvent(new CustomEvent('poolTakeCrane', { detail: { voyageKey, equip: n, me: inspector, from: _from, names: _pn } })); /* 5.16: 기록은 머리띠가 한다(베이뷰는 요청만 — 4.80 원칙) */ } setEquipNumber(n); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); };
+    const assignEquip = (no) => { const n = `${no}호기`; if (!no || equip === n || heldBy(n)) return; const _pn = crewPoolNamesOf(info); if (_pn.includes(inspector) && voyageKey && canRecordWorkNow()) { const _from = equipHolderOf(inspectors, voyageKey, n, inspector, undefined, myShiftNow()); window.dispatchEvent(new CustomEvent('poolTakeCrane', { detail: { voyageKey, equip: n, me: inspector, from: _from, names: _pn } })); /* 5.16: 기록은 머리띠가 한다(베이뷰는 요청만 — 4.80 원칙) */ } setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); };
     const needEquip = !equip && cranes.length >= 2;   // 실적 0 이면 종전 안내(fol.why)대로 — 누를 호기 단추가 없다.
     return (
       <div className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 overflow-auto" data-bayview="pick" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 아래 막대 — 윗막대는 붙박이 머리줄이 받는다 */}
@@ -290,7 +290,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
                   {equipList.map((n) => heldBy(n) ? (
                     <button key={n} type="button" disabled data-bv-held={heldBy(n)} className="px-3 py-1.5 rounded-pill bg-ink-900 border border-line text-dim-500 opacity-70 text-xs font-bold">{n} · {heldBy(n)} 작업 중</button>
                   ) : (
-                    <button key={n} onClick={() => { setEquipNumber(n); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); }}
+                    <button key={n} onClick={() => { setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); }}
                       className="px-3 py-1.5 rounded-pill bg-ink-800 border border-line text-amber-200 text-xs font-bold">{n}</button>
                   ))}
                 </div>

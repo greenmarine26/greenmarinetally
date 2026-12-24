@@ -114,7 +114,7 @@ const NORMAL = '최원형', NORMAL2 = '송제욱', NORMAL3 = '고현석';
   T(M.reshiftChoice(base, DAYT) === base, '재로그인 — 같은 조 시간이면 그대로');
   T(M.reshiftChoice({ ...base, voyageKey: OB }, NIGHTT).mode === 'work' && M.reshiftChoice({ ...base, name: '클로드' }, NIGHTT).mode === 'work' && M.reshiftChoice({ ...base, shift: '' }, NIGHTT).mode === 'work', '재로그인 — 연태·일조 배·면제 인원·조 없는 선택은 그대로');
   const rs2 = fs.readFileSync(path.join(ROOT, 'src/pages/LoginPage.jsx'), 'utf8'), ap2 = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
-  T(/onSelect\(name, reshiftChoice\(prev\)\)/.test(rs2) && /reshiftChoice\(r\)/.test(ap2), '재로그인 두 입구(LoginPage·App 복원)가 reshiftChoice 를 탄다');
+  T(/onSelect\(name, reshiftChoice\(prev\), \{ kept: true \}\)/.test(rs2) && /reshiftChoice\(r\)/.test(ap2), '재로그인 두 입구(LoginPage·App 복원)가 reshiftChoice 를 탄다');
 
   // ⑦ 소스 배선 — 화면·헤더·App·매뉴얼
   const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');

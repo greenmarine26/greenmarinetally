@@ -19,7 +19,7 @@ import { getEquipNumber, setEquipNumber, getPierFromBerth, equipNumbersForPier }
 import { crewShiftKey } from '../utils.js';   // 4.85: 교대 — 내 조의 조 등록 칸
 import { equipHoldersOf, equipHolderOf, crewPoolNamesOf, blockingHolderOf } from '../equipHold.js';   // 4.85: 이 항차·내 조에서 호기를 쥔 사람들
 import { fbRelieveCrane, fbPoolTakeCrane } from '../firebase.js';   // 4.85: 교대 기록
-import { canWorkNow, canRecordWorkNow, isAdminNow } from '../workChoice.js';
+import { canWorkNow, canRecordWorkNow, isAdminNow, adminWorkRegNow } from '../workChoice.js';
 import { openModeSwitch } from '../modeSwitch.js';   // 5.26: 헤더 [🛠 관리자] → 그 자리 호기 창
 import { fbLeaveCraneAsAdmin } from '../firebase.js';   // 5.26: [🏗 작업자] → 관리자로 돌아가기(그 조 내 칸에 떠난 표시)
 import DisplaySettingsModal from './DisplaySettingsModal.jsx';   // 2.40: 화면 밝기·소리
@@ -136,7 +136,8 @@ export default function Header({ version, inspector, online, route, voyages, onC
   const handleSelectEquip = (num) => {
     const _holder = holderOfNum(num);
     if (_holder) { setEquipOpen(false); setDupAsk({ num, holder: _holder }); return; }
-    setEquipNumber(num);
+    //  5.67-01: 어느 배에서 고른 호기인지 — 보고 있는 배, 홈이면 내 작업 배
+    setEquipNumber(num, { voyageKey: route.name === 'voyage' ? route.voyageKey : (workChoice?.voyageKey || adminWorkRegNow()?.voyageKey), by: inspector });
     setEquipNoState(num);
     setEquipOpen(false);
     window.dispatchEvent(new CustomEvent('equipChanged', { detail: num }));

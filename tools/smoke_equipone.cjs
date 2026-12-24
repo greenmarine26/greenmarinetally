@@ -104,7 +104,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'src/components/WorkReportModal.jsx'), 'utf8');
   ok(/getEquipNumber\(\) \|\| lastEquip/.test(SRC), '첫 값을 앱 호기에서 잡는다');
   ok(/if \(!open\) return;\s*\n\s*const now = getEquipNumber\(\);/.test(SRC), '창을 열 때마다 지금 앱 호기로 다시 맞춘다(첫 마운트 값이 굳지 않는다)');
-  ok(/setSelectedEquip\(n\); setEquipNumber\(n\);/.test(SRC), '단추를 고르면 앱 호기도 같이 바꾼다');
+  ok(/setSelectedEquip\(n\); setEquipNumber\(n, \{ voyageKey, by: inspector \}\);/.test(SRC), '단추를 고르면 앱 호기도 같이 바꾼다');
   ok(!/(confirm|alert|window\.confirm)\s*\([^)]*호기/.test(SRC), '호기가 다르다고 되묻거나 막지 않는다 — 갱이 바뀌면 검수사가 스스로 바꾼다');
 
   console.log(fail ? `\n⛔ 호기 한 벌 검사 실패 ${fail}건` : `\n✅ 시작보고 호기 = 앱 호기 — ${pass}항 통과`);
