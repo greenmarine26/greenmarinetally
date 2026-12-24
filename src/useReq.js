@@ -346,6 +346,18 @@ export async function useReqPushToken({ permP, getTok, permMs = 30000, tokMs = 1
   } catch (e) { return { tok: '', why: 'fail', err: String((e && e.message) || e) }; }
 }
 
+/** 5.70-03 잠근 판 — 요청서를 먼저 보낸 뒤 주소를 붙이므로 허락 창의 답을 오래 기다려도 요청이 늦지 않는다 */
+export const REQ_PERM_MS = 10 * 60e3;
+/** 5.70-03 주소가 나오면 put 으로 보낸 요청서에 붙인다. tokP = useReqPushToken 의 약속 · 돌려줌 { tok, why, err } — tok 은 칸에 붙은 때만 */
+export async function useReqAttachTok(tokP, put) {
+  const pt = await tokP;
+  if (pt.why !== 'ok') return pt;
+  try {
+    const r = await put(pt.tok);
+    return r && r.ok ? pt : { tok: '', why: 'fail', err: String((r && r.reason) || '') };
+  } catch (e) { return { tok: '', why: 'fail', err: String((e && e.message) || e) }; }
+}
+
 /** 보낸 뒤 화면의 알림 한 줄 — 칸에 토큰이 있으면 «알려 드립니다», 없으면 «받을 수 없습니다»(+ 방금 보낸 때만 까닭 한 줄) */
 export function useReqNotifyNote(rec, why) {
   const on = !!(rec && isPushTok(rec.tok));

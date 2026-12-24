@@ -1,4 +1,4 @@
-// 검수앱·콘앱 AI 대리 창구 + 비밀번호 창구(guard) + DB 출입증 창구(admit) — TallyOne 5.58 저장소 server/claude-proxy 를 esbuild 로 한 파일로 묶은 배포본(2026-12-15 · 주인 일은 검수사 구글 계정 ID 토큰으로만)
+// 검수앱·콘앱 AI 대리 창구 + 비밀번호 창구(guard) + DB 출입증 창구(admit) — TallyOne 5.70 저장소 server/claude-proxy 를 esbuild 로 한 파일로 묶은 배포본(2026-12-24 · 창구가 지금 상태를 보고 처리하고 처리 기록을 남긴다 · 새 길 waitN·past)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -9,12 +9,14 @@ var require_admit = __commonJS({
   "admit.js"(exports2, module2) {
     "use strict";
     var crypto = require("crypto");
+    var { AsyncLocalStorage } = require("async_hooks");
     var PROJECT = "greenmarinetally";
     var CERT_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
     var APPS = ["tally", "cone", "somi"];
     var REQ_APPS = ["tally", "cone"];
     var ALLOW_NODE = "db_allow";
     var REQ_NODE = "db_req";
+    var LOG_NODE = "db_req_log";
     var OWNER = "김성일";
     var OWNER_GOOGLE_EMAIL = "yjkim1313@gmail.com";
     var NEED_GOOGLE_WHY = "구글 로그인이 필요합니다 — 관리앱 입구의 «검수사 구글 계정으로 들어가기»로 들어오십시오.";
@@ -26,6 +28,16 @@ var require_admit = __commonJS({
     var RATE_KEYS = 2e4;
     var SEEN_EVERY_MS = 5 * 6e4;
     var REQ_LIST_MAX = 200;
+    var READ_ALL_MAX = 1e3;
+    var LOG_WAIT_MS = 3e3;
+    var BUDGET_MS = 14e3;
+    var STEP_MS = 4e3;
+    var LOOKS = 12;
+    var BROKE_WRITE = 2;
+    var BROKE_ALL = 4;
+    var CALL = new AsyncLocalStorage();
+    var TIME_WHY = "시간 안에 끝내지 못했습니다. 잠시 뒤 목록을 다시 읽고 눌러 주십시오.";
+    var STALE_WHY = "그새 바뀌었습니다. 다시 읽었습니다.";
     var REQ_AT_PAST_MS = 6e5;
     var REQ_AT_SKEW_MS = 6e4;
     var NO_LOG_PER_UID = 5;
@@ -36,6 +48,23 @@ var require_admit = __commonJS({
       if (!apps.length) return null;
       const ex = apps.map((a) => Number((rec.appExp || {})[a]) || 0);
       return ex.some((x) => !x) ? null : Math.max(...ex);
+    }
+    var obj = (v) => v && typeof v === "object" ? v : null;
+    var num = (v) => Number(v) > 0 && Number.isFinite(Number(v)) ? Number(v) : 0;
+    var fail2 = (code, why) => Object.assign(new Error(why), { code });
+    var validReq = (q, t) => obj(q) && num(q.at) && num(q.at) <= t + REQ_AT_SKEW_MS ? q : null;
+    var reqLocked = (q, t) => !!obj(q) && q.st === "ok" && !(num(q.exp) && num(q.exp) < t);
+    function applied(prev, patch) {
+      const o = { ...obj(prev) || {} };
+      for (const [k, v] of Object.entries(patch)) {
+        const [a, c] = k.split("/");
+        if (c !== void 0) {
+          o[a] = { ...obj(o[a]) || {}, [c]: v };
+          if (v === null) delete o[a][c];
+        } else if (v === null) delete o[a];
+        else o[a] = v;
+      }
+      return o;
     }
     var isUid = (s) => /^[A-Za-z0-9]{1,128}$/.test(String(s || ""));
     var isDev = (s) => /^[a-z0-9]{8,24}$/.test(String(s || ""));
@@ -126,24 +155,50 @@ var require_admit = __commonJS({
       }
       return Object.fromEntries(Object.entries(out).map(([d, s]) => [d, [...s]]));
     }
-    function reqRow(app, uid, q, names) {
-      const name = cleanName(q && q.name);
-      const dev = q && isDev(q.dev) ? q.dev : "";
-      const logNames = dev ? names[dev] || [] : [];
-      const same = !!name && logNames.includes(name);
+    var openAtOf = (rec, app) => num(rec && obj(rec.apps) && rec.apps[app]);
+    function closeAtOf(rec, app) {
+      if (!openAtOf(rec, app) || rec.owner === true) return 0;
+      const ex = [num(obj(rec.appExp) && rec.appExp[app]), num(rec.exp)].filter(Boolean);
+      return ex.length ? Math.min(...ex) : 0;
+    }
+    function enteredApp(r) {
+      if (r.t === "cone" || r.t === "coneVoy") return "cone";
+      return r.t === "usage" && REQ_APPS.includes(r.k) ? r.k : "";
+    }
+    function entersByDev(logTree, t) {
+      const out = {};
+      for (const [day2, rows] of Object.entries(obj(logTree) || {})) {
+        if (!/^\d{6}$/.test(day2)) continue;
+        for (const r of Object.values(obj(rows) || {})) {
+          if (!obj(r) || !isDev(r.d) || !num(r.at) || num(r.at) > t + REQ_AT_SKEW_MS) continue;
+          const app = enteredApp(r);
+          if (app) (out[`${r.d}|${app}`] || (out[`${r.d}|${app}`] = [])).push(num(r.at));
+        }
+      }
+      return out;
+    }
+    function baseRow(app, uid, q, rec, t) {
+      const v = q || { name: rec && rec.n, dev: rec && rec.d };
       return {
         app,
         uid,
-        name,
-        memo: String(q && q.memo || "").slice(0, 200),
-        dev,
-        at: Number(q && q.at) || 0,
-        ver: String(q && q.ver || "").slice(0, 30),
-        st: String(q && q.st || ""),
-        logNames,
-        same,
-        listed: same && SEED_NAMES.includes(name)
+        name: cleanName(v.name),
+        memo: String(v.memo || "").slice(0, 200),
+        dev: isDev(v.dev) ? v.dev : "",
+        at: num(v.at),
+        ver: String(v.ver || "").slice(0, 30),
+        st: String(v.st || ""),
+        passed: passOk(rec, app, t).ok,
+        owner: !!(rec && rec.owner === true),
+        openAt: openAtOf(rec, app),
+        exp: closeAtOf(rec, app),
+        doneAt: num(v.doneAt)
       };
+    }
+    function nameMarks(row, names) {
+      const logNames = row.dev ? names[row.dev] || [] : [];
+      const same = !!row.name && logNames.includes(row.name);
+      return { logNames, same, listed: same && SEED_NAMES.includes(row.name) };
     }
     function makeAdmit(dep) {
       const DB2 = dep.db || "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -151,17 +206,20 @@ var require_admit = __commonJS({
       const getCerts = dep.getCerts || makeCertCache(dep.fetch);
       const hits = /* @__PURE__ */ new Map();
       const rateKeys = dep.rateKeys || RATE_KEYS;
+      const budgetMs = dep.budgetMs || BUDGET_MS;
       let noLogDay = "", noLogN = 0;
       const noLogUid = /* @__PURE__ */ new Map();
       async function rest(method, path, opt = {}) {
         if (["PUT", "PATCH", "POST"].includes(method) && opt.body === void 0) throw Object.assign(new Error(`${method} 몸통 없음 — 보내지 않음(${path})`), { code: 500 });
         const q = new URLSearchParams(opt.query || {});
         q.set("access_token", await dep.access());
+        const call = CALL.getStore(), left = call ? call.until - Date.now() : Infinity;
+        if (left <= 0) throw fail2(503, TIME_WHY);
         const headers = { ...opt.headers || {} };
         if (opt.body !== void 0) headers["Content-Type"] = "application/json";
         let r;
         try {
-          r = await dep.fetch(`${DB2}/${path}.json?${q}`, { method, headers, body: opt.body === void 0 ? void 0 : JSON.stringify(opt.body), signal: AbortSignal.timeout(opt.timeoutMs || 8e3) });
+          r = await dep.fetch(`${DB2}/${path}.json?${q}`, { method, headers, body: opt.body === void 0 ? void 0 : JSON.stringify(opt.body), signal: AbortSignal.timeout(Math.min(opt.timeoutMs || (call ? STEP_MS : 8e3), left)) });
         } catch (e) {
           throw Object.assign(new Error(`DB ${method} 응답 없음(${path}) — ${e && e.message}`), { code: 503 });
         }
@@ -172,10 +230,32 @@ var require_admit = __commonJS({
         } catch (e) {
           json = null;
         }
-        if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${text.slice(0, 120)}`), { code: 503 });
-        return { status: r.status, json };
+        if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${text.slice(0, 120)}`), { code: 503, status: r.status });
+        return { status: r.status, json, etag: r.headers && r.headers.get && r.headers.get("etag") || "" };
       }
       const get = async (path, query) => (await rest("GET", path, { query })).json;
+      const getTag = (path) => rest("GET", path, { headers: { "X-Firebase-ETag": "true" } });
+      const ifTag = (etag) => etag ? { "if-match": etag } : {};
+      const change = (path, cell, patch) => cell.etag ? rest("PUT", path, { body: applied(cell.json, patch), headers: ifTag(cell.etag) }) : rest("PATCH", path, { body: patch });
+      const keysOf = async (path) => Object.keys(obj(await get(path, { shallow: "true" })) || {});
+      async function getMany(paths) {
+        const out = [];
+        for (let k = 0; k < paths.length; k += 20) out.push(...await Promise.all(paths.slice(k, k + 20).map((p) => get(p))));
+        return out;
+      }
+      const newest = (ent) => ent.sort((x, y) => num(y[1].at) - num(x[1].at)).slice(0, REQ_LIST_MAX);
+      async function readReqs(t) {
+        const keys = await Promise.all(REQ_APPS.map((app) => keysOf(`${REQ_NODE}/${app}`)));
+        const cut = keys.reduce((s, a) => s + a.length, 0) > READ_ALL_MAX;
+        const query = cut ? { orderBy: '"at"', endAt: String(t + REQ_AT_SKEW_MS), limitToLast: String(REQ_LIST_MAX) } : void 0;
+        const got = await Promise.all(REQ_APPS.map((app) => get(`${REQ_NODE}/${app}`, query)));
+        const tree = {};
+        REQ_APPS.forEach((app, k) => {
+          const ent = Object.entries(obj(got[k]) || {}).filter(([uid, q]) => isUid(uid) && validReq(q, t));
+          tree[app] = Object.fromEntries(cut ? newest(ent) : ent);
+        });
+        return { cut, tree };
+      }
       function rate(uid, t) {
         const a = (hits.get(uid) || []).filter((x) => t - x < 6e4);
         if (a.length >= RATE_PER_MIN) {
@@ -224,20 +304,42 @@ var require_admit = __commonJS({
           return false;
         }
       }
-      async function grant(uid, app, info, t, ttl) {
-        const prev = await get(`${ALLOW_NODE}/${uid}`);
-        const ae = ttl && !(prev && prev.owner === true) ? t + ttl : null;
-        const next = { ...prev || {}, apps: { ...prev && prev.apps || {}, [app]: t }, appExp: { ...prev && prev.appExp || {}, [app]: ae } };
-        const exp = expOf(next);
-        const body = { ...info, at: t, [`apps/${app}`]: t, [`appExp/${app}`]: ae, exp };
-        await rest("PATCH", `${ALLOW_NODE}/${uid}`, { body });
-        const back = await get(`${ALLOW_NODE}/${uid}`);
-        if (!back || !back.apps || Number(back.apps[app]) !== t || Number(back.exp || 0) !== Number(exp || 0)) throw Object.assign(new Error("출입증 되읽기 불일치"), { code: 500 });
-        return { exp: ae || 0 };
+      async function changePass(uid, pass, patch0) {
+        const path = `${ALLOW_NODE}/${uid}`, next = applied(pass.json, patch0);
+        if (!Object.keys(obj(next.apps) || {}).length) {
+          await rest("DELETE", path, { headers: ifTag(pass.etag) });
+          return null;
+        }
+        const patch = { ...patch0, exp: expOf(next) };
+        await change(path, pass, patch);
+        return applied(next, { exp: patch.exp });
       }
-      async function reopenReq(app, uid, t) {
-        const q = await get(`${REQ_NODE}/${app}/${uid}`);
-        if (q && typeof q === "object") await rest("PATCH", `${REQ_NODE}/${app}/${uid}`, { body: { st: "revoked", doneAt: t, doneBy: OWNER, exp: null } });
+      const okBody = (t, exp) => ({ st: "ok", doneAt: t, doneBy: OWNER, exp: exp || null });
+      const reopenBody = (t) => ({ st: "revoked", doneAt: t, doneBy: OWNER, exp: null });
+      async function writeDone(uid, line) {
+        const body = Object.fromEntries(Object.entries({ t: "done", ...line }).filter(([, v]) => v));
+        const put2 = async () => {
+          for (let k = 0; k < 50; k++) {
+            try {
+              await rest("PUT", `${LOG_NODE}/${uid}/d${line.at + k}`, { body, headers: ifTag("null_etag"), timeoutMs: LOG_WAIT_MS });
+              return true;
+            } catch (e) {
+              if (e.status !== 412) throw e;
+            }
+          }
+          throw new Error("빈 줄을 찾지 못함");
+        };
+        let timer;
+        try {
+          return await Promise.race([put2(), new Promise((_, no) => {
+            timer = setTimeout(() => no(new Error("시간 초과")), LOG_WAIT_MS);
+          })]);
+        } catch (e) {
+          console.error("[admit] 처리 기록 실패", e && e.message);
+          return false;
+        } finally {
+          clearTimeout(timer);
+        }
       }
       async function handle(req, res) {
         const b = req.body || {};
@@ -245,7 +347,9 @@ var require_admit = __commonJS({
         try {
           if (op === "admit") return res.json(await admit(b));
           if (op === "reqList") return res.json(await reqList(b));
+          if (op === "waitN") return res.json(await waitN(b));
           if (op === "approve") return res.json(await approve(b));
+          if (op === "past") return res.json(await past(b));
           return res.status(400).json({ ok: false, why: "모르는 요청" });
         } catch (e) {
           const code = e && e.code || 500;
@@ -286,77 +390,279 @@ var require_admit = __commonJS({
       }
       async function reqList(b) {
         await ownerOf(b);
-        const tree = {};
-        for (const app of REQ_APPS) tree[app] = await get(`${REQ_NODE}/${app}`, { orderBy: '"at"', limitToLast: String(REQ_LIST_MAX) }) || {};
-        const log = await get("access_log", { orderBy: '"$key"', startAt: JSON.stringify(kstDay2(now() - LOG_DAYS * 864e5)) });
-        const names = logNamesByDev(log, now());
-        const allow = await get(ALLOW_NODE) || {};
-        const rows = [];
         const t = now();
-        for (const app of REQ_APPS) {
-          for (const [uid, q] of Object.entries(tree[app] || {}).slice(-REQ_LIST_MAX)) {
-            if (!isUid(uid) || !q || typeof q !== "object") continue;
-            if (!(Number(q.at) > 0) || Number(q.at) > t + REQ_AT_SKEW_MS) continue;
-            const rec = allow[uid];
-            rows.push({
-              ...reqRow(app, uid, q, names),
-              passed: !!(rec && rec.apps && rec.apps[app]),
-              owner: !!(rec && rec.owner === true),
-              seenAt: Number(rec && rec.seen && rec.seen[app] || 0)
+        const [{ cut, tree }, allow0, log] = await Promise.all([
+          readReqs(t),
+          get(ALLOW_NODE),
+          // 출입증 칸은 창구만 쓴다(승인 수만큼 · 작다)
+          get("access_log", { orderBy: '"$key"', startAt: JSON.stringify(kstDay2(t - LOG_DAYS * 864e5)) })
+        ]);
+        const allow = Object.fromEntries(Object.entries(obj(allow0) || {}).filter(([uid, rec]) => isUid(uid) && obj(rec)));
+        const alive = REQ_APPS.flatMap((app) => Object.keys(allow).filter((uid) => passOk(allow[uid], app, t).ok).map((uid) => ({ app, uid })));
+        if (cut) {
+          const miss = alive.filter(({ app, uid }) => !tree[app][uid]);
+          const got = await getMany(miss.map(({ app, uid }) => `${REQ_NODE}/${app}/${uid}`));
+          miss.forEach(({ app, uid }, k) => {
+            if (validReq(got[k], t)) tree[app][uid] = got[k];
+          });
+        }
+        let rows = REQ_APPS.flatMap((app) => Object.entries(tree[app]).map(([uid, q]) => baseRow(app, uid, q, allow[uid], t)));
+        for (const { app, uid } of alive) if (!tree[app][uid] && allow[uid].owner !== true) rows.push(baseRow(app, uid, null, allow[uid], t));
+        const names = logNamesByDev(log, t), enters = entersByDev(log, t);
+        const byDev = /* @__PURE__ */ new Map();
+        for (const r of rows) if (r.dev) byDev.set(`${r.dev}|${r.app}`, [...byDev.get(`${r.dev}|${r.app}`) || [], r]);
+        for (const r of rows) {
+          const twins = (byDev.get(`${r.dev}|${r.app}`) || []).filter((o) => o.uid !== r.uid);
+          Object.assign(r, nameMarks(r, names), { seenAt: seenAtOf(r, allow[r.uid], enters, twins) });
+          if (r.dev) r.prevApproved = [...new Set(twins.filter((o) => (o.st === "ok" || o.st === "revoked") && o.at < r.at).map((o) => o.name || "(이름 없음)"))];
+        }
+        const ended = (r) => !r.passed && r.st !== "wait";
+        const keep = new Set(REQ_APPS.flatMap((app) => rows.filter((r) => r.app === app && ended(r)).sort((x, y) => y.at - x.at).slice(0, REQ_LIST_MAX)));
+        rows = rows.filter((r) => !ended(r) || keep.has(r));
+        rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
+        const owners = Object.entries(allow).filter(([, v]) => v.owner === true).map(([u, v]) => ({ uid: u, at: Number(v.at) || 0 })).sort((x, y) => y.at - x.at).slice(0, 50);
+        return { ok: true, rows, owners, ...cut ? { cut: true } : {} };
+      }
+      function seenAtOf(r, rec, enters, twins) {
+        if (!r.openAt) return 0;
+        const next = Math.min(...twins.map((o) => o.openAt || (o.st === "revoked" ? o.at : 0)).filter((x) => x > r.openAt));
+        const seen = num(rec && obj(rec.seen) && rec.seen[r.app]);
+        return (enters[`${r.dev}|${r.app}`] || []).filter((x) => x < next).concat(seen).reduce((m, x) => x >= r.openAt && x > m ? x : m, 0);
+      }
+      async function waitN(b) {
+        await ownerOf(b);
+        const { cut, tree } = await readReqs(now());
+        const ats = REQ_APPS.flatMap((app) => Object.values(tree[app])).filter((q) => q.st === "wait").map((q) => num(q.at));
+        return { ok: true, n: ats.length, oldest: ats.reduce((m, x) => m && m < x ? m : x, 0), ...cut ? { cut: true } : {} };
+      }
+      const lines = /* @__PURE__ */ new Map();
+      async function inLine(uid, over, fn) {
+        const before = lines.get(uid) || Promise.resolve();
+        let free;
+        const mine = new Promise((r) => {
+          free = r;
+        }), tail = before.then(() => mine);
+        lines.set(uid, tail);
+        tail.then(() => {
+          if (lines.get(uid) === tail) lines.delete(uid);
+        });
+        try {
+          await Promise.race([before, over]);
+          return await fn();
+        } finally {
+          free();
+        }
+      }
+      async function approve(b) {
+        const until = Date.now() + budgetMs;
+        let timer, out;
+        const over = new Promise((_, no) => {
+          timer = setTimeout(() => no(Object.assign(fail2(503, TIME_WHY), { over: true })), budgetMs);
+        });
+        over.catch(() => {
+        });
+        const app = String(b.app || ""), uid = String(b.uid || ""), act = String(b.act || "ok"), renew = b.renew === true;
+        try {
+          await Promise.race([ownerOf(b), over]);
+          if (!isUid(uid) || renew && act !== "ok" || !(act === "unowner" || REQ_APPS.includes(app) && ["ok", "no", "revoke"].includes(act))) throw fail2(400, "요청 자리가 올바르지 않습니다.");
+          const w = { app, uid, act, renew, t: now(), at: b.at, st: b.st, why: act === "revoke" && b.why === "promise" ? "promise" : "", pass: "", req: "", fix: "", open: false, known: null, broke: 0 };
+          out = await inLine(uid, over, () => untilDone(w, act === "unowner" ? stepUnowner : stepOne, over, until));
+        } finally {
+          clearTimeout(timer);
+        }
+        const logged = !out.line || await writeDone(uid, out.line);
+        return { ...out.answer, ...logged ? {} : { logLeft: true } };
+      }
+      async function untilDone(w, step, over, until) {
+        let last = fail2(409, STALE_WHY);
+        for (let k = 0; k < LOOKS && w.broke < BROKE_ALL; k++) {
+          try {
+            const out = await Promise.race([CALL.run({ until }, () => step(w)), over]);
+            if (out) return out;
+          } catch (e) {
+            if (e.status === 412) continue;
+            if (e.code && e.code !== 503) throw e;
+            if (e !== w.stop) last = e;
+            if (e.over || e === w.stop) break;
+            w.broke++;
+            await new Promise((r) => {
+              setTimeout(r, 50 * w.broke);
             });
           }
         }
-        for (const r of rows) {
-          if (!r.dev) continue;
-          const prev = rows.filter((o) => o !== r && o.app === r.app && o.dev === r.dev && o.uid !== r.uid && (o.st === "ok" || o.st === "revoked") && o.at < r.at).map((o) => o.name || "(이름 없음)");
-          r.prevApproved = [...new Set(prev)];
-        }
-        rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
-        const owners = Object.entries(allow).filter(([u, v]) => isUid(u) && v && v.owner === true).map(([u, v]) => ({ uid: u, at: Number(v.at) || 0 })).sort((x, y) => y.at - x.at).slice(0, 50);
-        return { ok: true, rows, owners };
+        if (w.known) return w.known;
+        const gate = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate} 다시 눌러 주십시오`;
+        throw fail2(last.code || 503, half ? `${half} — ${last.message}` : last.message);
       }
-      async function approve(b) {
-        await ownerOf(b);
-        const app = String(b.app || ""), uid = String(b.uid || ""), act = String(b.act || "ok");
-        const t = now();
-        if (act === "unowner") {
-          if (!isUid(uid)) throw Object.assign(new Error("요청 자리가 올바르지 않습니다."), { code: 400 });
-          const had = await get(`${ALLOW_NODE}/${uid}`);
-          if (!had || had.owner !== true) throw Object.assign(new Error("소유자로 묶인 기기가 아닙니다."), { code: 404 });
-          await rest("DELETE", `${ALLOW_NODE}/${uid}`);
-          for (const a of REQ_APPS) await reopenReq(a, uid, t);
-          return { ok: true, act };
+      async function put(w, key, send, must) {
+        if (w.broke >= BROKE_WRITE && !must) throw w.stop = fail2(503, "저장소에 쓰지 못했습니다.");
+        const was = w[key];
+        w[key] = "sent";
+        if (key === "pass") w.open = null;
+        try {
+          const r = await send();
+          w[key] = "done";
+          return r;
+        } catch (e) {
+          if (e.status === 412) w[key] = was;
+          throw e;
         }
-        if (!REQ_APPS.includes(app) || !isUid(uid) || !["ok", "no", "revoke"].includes(act)) throw Object.assign(new Error("요청 자리가 올바르지 않습니다."), { code: 400 });
-        if (act === "revoke") {
-          const had = await get(`${ALLOW_NODE}/${uid}`);
-          if (had && had.owner === true) throw Object.assign(new Error("소유자로 묶인 기기입니다 — 아래 «소유자로 묶인 기기»의 [거두기](소유자 묶음 거두기)로 거두십시오."), { code: 409 });
-          if (had && had.apps) {
-            const left = { ...had, apps: { ...had.apps }, appExp: { ...had.appExp || {} } };
-            delete left.apps[app];
-            delete left.appExp[app];
-            if (Object.keys(left.apps).length) await rest("PATCH", `${ALLOW_NODE}/${uid}`, { body: { [`apps/${app}`]: null, [`appExp/${app}`]: null, exp: expOf(left) } });
-            else await rest("DELETE", `${ALLOW_NODE}/${uid}`);
+      }
+      const putReq = (w, key, app, cell, body, must) => put(w, key, () => change(`${REQ_NODE}/${app}/${w.uid}`, cell, body), must).then(() => applied(cell.json, body));
+      const putPass = (w, pass, patch) => put(w, "pass", () => changePass(w.uid, pass, patch));
+      function result(w, rec, raw, line) {
+        const row = baseRow(w.app, w.uid, validReq(raw, w.t) || w.who, rec, w.t);
+        if (!row.openAt || row.openAt === w.t) row.seenAt = 0;
+        return { answer: { ok: true, act: w.act, ...w.act === "ok" ? { exp: row.exp } : {}, row }, line: line && { app: w.app, act: w.renew ? "renew" : w.act, at: w.t, ...line } };
+      }
+      async function look(w, app) {
+        const cell = await getTag(`${REQ_NODE}/${app}/${w.uid}`), pass = await getTag(`${ALLOW_NODE}/${w.uid}`);
+        const rec = obj(pass.json), raw = obj(cell.json), q = validReq(raw, w.t), live = passOk(rec, app, w.t);
+        w.known = null;
+        w.open = live.ok;
+        if (rec && (rec.n || rec.d)) w.who = { name: rec.n, dev: rec.d };
+        return { cell, pass, rec, raw, q, live, at: q ? num(q.at) : 0, st: q ? String(q.st || "") : "", openAt: openAtOf(rec, app) };
+      }
+      async function stepOne(w) {
+        const { app, act, t } = w, x = await look(w, app), { cell, pass, rec, raw, q, live, at, st, openAt } = x;
+        if (act === "revoke" && rec && rec.owner === true) throw fail2(409, "소유자로 묶인 기기입니다 — 아래 «소유자로 묶인 기기»의 [거두기](소유자 묶음 거두기)로 거두십시오.");
+        if (!w.req && !(w.pass && (act === "revoke" || live.ok))) {
+          const same = live.ok && (act === "ok" && !w.renew && (st === "ok" || !raw) || act === "revoke" && st === "revoked");
+          if (w.at != null && Number(w.at) !== at || w.st != null && String(w.st) !== st && !same) throw fail2(409, STALE_WHY);
+        }
+        if (act === "revoke") return stepRevoke(w, x);
+        if (act === "ok" && w.req && !live.ok) {
+          const locked = reqLocked(raw, t);
+          if (raw && (locked || w.req === "sent")) await putReq(w, "fix", app, cell, locked ? reopenBody(t) : { hold: t }, true);
+          throw fail2(409, STALE_WHY);
+        }
+        if (w.renew) {
+          if (app !== "cone" || !live.ok || live.owner || st === "revoked") throw fail2(409, "지금 열려 있는 콘앱 출입증이 아니어서 새 시간을 줄 수 없습니다.");
+          if (closeAtOf(rec, app) < t + CONE_TTL_MS) {
+            if (w.pass === "done") throw fail2(500, "출입증 되읽기 불일치");
+            await putPass(w, pass, { [`appExp/${app}`]: t + CONE_TTL_MS });
+            return null;
           }
-          await reopenReq(app, uid, t);
-          return { ok: true, act };
+          if (raw && (raw.st !== "ok" || num(raw.exp) !== closeAtOf(rec, app))) {
+            await putReq(w, "req", app, cell, okBody(t, closeAtOf(rec, app)));
+            return null;
+          }
+          return result(w, rec, raw, (w.pass || w.req) && { reqAt: at, openAt });
         }
-        const q = await get(`${REQ_NODE}/${app}/${uid}`);
-        if (!q || typeof q !== "object") throw Object.assign(new Error("요청서가 없습니다(이미 지워졌습니다)."), { code: 404 });
         if (act === "no") {
-          await rest("PATCH", `${REQ_NODE}/${app}/${uid}`, { body: { st: "no", doneAt: t, doneBy: OWNER } });
-          return { ok: true, act };
+          if (live.ok) throw fail2(409, "이미 열려 있는 기기라 거부할 수 없습니다. 닫으시려면 [거두기]를 누르십시오.");
+          if (w.req && st === "no") return result(w, rec, raw, { reqAt: at });
+          if (w.req && at !== w.askedAt) {
+            if (w.req === "done") return result(w, rec, raw, { reqAt: w.askedAt });
+            throw fail2(409, STALE_WHY);
+          }
+        } else {
+          if (w.check) {
+            const c = w.check;
+            w.check = null;
+            if (live.ok ? openAt !== t || closeAtOf(rec, app) !== closeAtOf(c.rec, app) : st === "wait" && at === c.at) throw fail2(500, "출입증 되읽기 불일치");
+          }
+          if (live.ok && (st === "ok" || !raw)) return result(w, rec, raw, w.req && { reqAt: at, openAt });
         }
-        const info = {};
-        if (cleanName(q.name)) info.n = cleanName(q.name);
-        if (isDev(q.dev)) info.d = q.dev;
-        const g = await grant(uid, app, info, t, app === "cone" ? CONE_TTL_MS : 0);
-        await rest("PATCH", `${REQ_NODE}/${app}/${uid}`, { body: { st: "ok", doneAt: t, doneBy: OWNER, exp: g.exp || null } });
-        return { ok: true, act, exp: g.exp };
+        if (!q) throw fail2(404, "요청서가 없습니다(이미 지워졌습니다).");
+        if (st !== "wait" && !(w.pass && live.ok && st !== "revoked")) throw fail2(409, `${{ ok: "이미 승인했던", no: "이미 거부한", revoked: "이미 거둔" }[st] || "기다리는 것이 아닌"} 요청입니다. 폰에서 요청서를 다시 보내야 처리할 수 있습니다.`);
+        if (act === "no") {
+          w.askedAt = at;
+          const req22 = await putReq(w, "req", app, cell, { st: "no", doneAt: t, doneBy: OWNER });
+          w.known = result(w, rec, req22, { reqAt: at });
+          return null;
+        }
+        if (!live.ok) {
+          const info = {};
+          if (cleanName(q.name)) info.n = cleanName(q.name);
+          if (isDev(q.dev)) info.d = q.dev;
+          const exp = app === "cone" && !(rec && rec.owner === true) ? t + CONE_TTL_MS : null;
+          const next = await putPass(w, pass, { ...info, at: t, [`apps/${app}`]: t, [`appExp/${app}`]: exp, [`seen/${app}`]: null });
+          w.open = true;
+          w.check = { rec: next, at };
+          return null;
+        }
+        const req2 = await putReq(w, "req", app, cell, okBody(t, closeAtOf(rec, app)));
+        w.known = result(w, rec, req2, { reqAt: at, openAt });
+        return null;
       }
-      return { handle, admit, reqList, approve, rest, verifyOwner };
+      async function stepRevoke(w, { cell, pass, rec, raw, q, live, at, st, openAt }) {
+        const { app, t } = w, locked = !live.ok && reqLocked(raw, t);
+        if (!live.ok && !locked && !w.pass && !w.req && !w.fix) throw fail2(409, "지금 열려 있는 출입증이 아닙니다. 이미 거두었거나 시간이 지나 닫혔습니다.");
+        const fresh = live.ok && st === "wait" && at > openAt;
+        if (!w.line) w.line = { reqAt: fresh ? 0 : at, openAt, why: w.why, memo: w.why && !fresh && q ? String(q.memo || "").slice(0, 200) : "" };
+        if (locked) {
+          await putReq(w, "fix", app, cell, reopenBody(t), true);
+          return null;
+        }
+        if (!live.ok) return result(w, rec, raw, (w.pass || !w.saw) && w.line);
+        w.saw = true;
+        const req2 = raw && raw.st !== "revoked" ? await putReq(w, "req", app, cell, fresh ? { hold: t } : reopenBody(t)) : raw;
+        const left = await putPass(w, pass, { [`apps/${app}`]: null, [`appExp/${app}`]: null, [`seen/${app}`]: null });
+        w.open = false;
+        w.known = result(w, left, req2, w.line);
+        return null;
+      }
+      async function stepUnowner(w) {
+        const cells = {};
+        for (const a of REQ_APPS) cells[a] = await getTag(`${REQ_NODE}/${a}/${w.uid}`);
+        const pass = await getTag(`${ALLOW_NODE}/${w.uid}`), rec = obj(pass.json), owner = !!rec && rec.owner === true;
+        w.known = null;
+        w.open = owner;
+        if (!owner && !w.pass) throw fail2(404, "소유자로 묶인 기기가 아닙니다.");
+        const now2 = {};
+        for (const a of REQ_APPS) {
+          const raw = now2[a] = obj(cells[a].json), stuck = !owner && reqLocked(raw, w.t) && !passOk(rec, a, w.t).ok;
+          if (raw && (owner && raw.st !== "revoked" || stuck)) now2[a] = await putReq(w, stuck ? "fix" : "req", a, cells[a], reopenBody(w.t), stuck);
+        }
+        const q = validReq(now2[w.app], w.t);
+        if (owner) w.line = { app: REQ_APPS.includes(w.app) ? w.app : "", reqAt: q ? num(q.at) : 0, openAt: openAtOf(rec, w.app) };
+        const out = result(w, null, q, w.line);
+        if (!q) delete out.answer.row;
+        if (!owner) return w.fix && Object.values(cells).some((c) => reqLocked(obj(c.json), w.t)) ? null : out;
+        await put(w, "pass", () => rest("DELETE", `${ALLOW_NODE}/${w.uid}`, { headers: ifTag(pass.etag) }));
+        w.open = false;
+        w.known = out;
+        return null;
+      }
+      async function past(b) {
+        await ownerOf(b);
+        const t = now();
+        const [ids, reqs, allow0] = await Promise.all([keysOf(LOG_NODE), readReqs(t), get(ALLOW_NODE)]);
+        const allow = obj(allow0) || {}, cut = ids.length > READ_ALL_MAX;
+        let tree;
+        if (!cut) tree = obj(await get(LOG_NODE)) || {};
+        else {
+          const near = /* @__PURE__ */ new Set([...Object.keys(allow), ...REQ_APPS.flatMap((app) => newest(Object.entries(reqs.tree[app])).map(([uid]) => uid))]);
+          const pick = ids.filter((uid) => near.has(uid)), got = await getMany(pick.map((uid) => `${LOG_NODE}/${uid}`));
+          tree = Object.fromEntries(pick.map((uid, k) => [uid, got[k]]));
+        }
+        const rows = [];
+        for (const [uid, lines2] of Object.entries(tree)) {
+          if (!isUid(uid) || !obj(lines2)) continue;
+          for (const [key, v] of Object.entries(lines2)) {
+            if (!/^d\d+$/.test(key) || !obj(v) || v.t !== "done" || !num(v.at) || num(v.at) > t + REQ_AT_SKEW_MS) continue;
+            const { t: _t, ...line } = v;
+            const who = [reqs.tree[v.app], ...REQ_APPS.map((a) => reqs.tree[a])].map((x) => x && x[uid]), rec = obj(allow[uid]) || {};
+            const name = [who[0] && who[0].name, rec.n, ...who.slice(1).map((q) => q && q.name)].map(cleanName).find(Boolean);
+            const dev = [who[0] && who[0].dev, rec.d, ...who.slice(1).map((q) => q && q.dev)].find((d) => d && isDev(d));
+            rows.push({ ...line, uid, ...name ? { name } : {}, ...dev ? { dev } : {} });
+          }
+        }
+        rows.sort((x, y) => y.at - x.at);
+        const months = /* @__PURE__ */ new Map();
+        for (const r of rows) {
+          const ym = new Date(num(r.at) + 9 * 36e5).toISOString().slice(0, 7);
+          if (!months.has(ym)) months.set(ym, { ym, n: 0, rows: [] });
+          const m = months.get(ym);
+          m.n++;
+          if (m.rows.length < REQ_LIST_MAX) m.rows.push(r);
+        }
+        return { ok: true, months: [...months.values()], ...cut ? { cut: true } : {} };
+      }
+      return { handle, admit, reqList, waitN, approve, past, rest, verifyOwner };
     }
-    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay: kstDay2, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit, verifyIdToken, passOk, logNamesByDev, kstDay: kstDay2, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
   }
 });
 

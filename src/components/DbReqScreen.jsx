@@ -2,7 +2,8 @@
 //   승인은 소유자가 관리앱 «출입»의 «DB 출입 요청»에서. 검수사는 맨 아래 «검수사 구글 계정으로 들어가기»로 이 기기를 소유자로 묶는다(5.57 — 관리앱 비밀번호로는 묶지 않는다).
 //   승인되면 App 이 출입증을 다시 받아 화면이 걷힌다(1분마다 다시 묻기 · 많아야 30번).
 import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
-import { sendDbReq, readMyDbReq, dbPassReAdmitNow, DB_REQ_NAME_RE } from '../dbPass.js';
+import { sendDbReq, putDbReqTok, readMyDbReq, dbPassReAdmitNow, DB_REQ_NAME_RE } from '../dbPass.js';
+import { askNotifyPerm, useReqPushToken, useReqAttachTok, useReqNotifyNote, REQ_PERM_MS } from '../useReq.js';   // 5.70-03 결과 알림 — 막힌 화면(AccessLockScreen)과 한 벌
 import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
 import { isSharedPc, sharedPcName, sharedReqOf, plainMemo, SHARED_MEMO } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청
@@ -10,6 +11,9 @@ import { learnSharedPc } from '../sharedPcLearn.js';
 import { AUTO_MEMO, isAutoReq, autoReqName, lastNameHere } from '../dbReqAuto.js';   // 5.58-04 쓰던 폰이 막히면 앱이 저절로 알린다
 import { hasOwnerMark } from '../googleOwnerCore.js';   // 5.57-02 — 크롬 탭(?owner=google)이면 구글 입구를 맨 위에
 const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
+const winNotify = () => (typeof window !== 'undefined' ? window.Notification : undefined);
+//  5.70-03 — 이 폰의 알림 주소. 요청서는 이것을 기다리지 않는다
+const pushTokOf = (permP) => useReqPushToken({ permP, getTok: () => import('../push.js').then((m) => m.getReqPushToken()), permMs: REQ_PERM_MS });
 
 export default function DbReqScreen({ name = '' }) {
   const [rec, setRec] = useState(undefined);
@@ -32,8 +36,27 @@ export default function DbReqScreen({ name = '' }) {
   //  5.58-04 — 이 번호로 낸 요청이 하나도 없고 로그인한 적 있는 폰이면 앱이 한 번 대신 알린다(거둠·거부·대기 칸이 있으면 보내지 않는다 · 처음 읽기에서만 정한다 — 못 읽어 요청서가 한 번 보였으면 사람이 쓰는 것을 덮지 않게 저절로 보내지 않는다)
   const autoRef = useRef(false);
   const [edit, setEdit] = useState(false);   // 저절로 보낸 이름이 틀릴 때 직접 다시 쓰기
+  //  5.70-03 — null 이면 칸의 tok 으로 본다 · { pend } 는 아직 모름(알림 줄을 안 보인다) · { tok, why } 는 방금 보낸 것의 결과
+  const [nt, setNt] = useState(null);
+  const seqRef = useRef(0);   // 다시 보냈으면 앞 요청의 결과가 화면 줄을 덮지 않게
+  //  sending = 이미 떠난 요청서. 그것이 닿은 뒤 주소가 나오면 tok 한 칸만 붙인다(화면을 떠나도 붙는다)
+  const thenTok = async (sending, permP) => {
+    const seq = ++seqRef.current;
+    //  permP 가 없으면(아직 묻지 않은 폰) 주소를 받지 않고 알림 줄도 보이지 않는다
+    setNt(permP ? { pend: true } : null);
+    const tokP = permP ? pushTokOf(permP) : null;
+    const r = await sending;
+    if (!r.ok) { setNt(null); return r; }
+    if (tokP) useReqAttachTok(tokP, (t) => putDbReqTok('tally', t)).then((a) => {
+      if (a.why !== 'ok') console.warn('[출입증 요청] 결과 알림을 받지 못합니다(요청은 보냄) —', a.why, a.err || '');
+      if (seq === seqRef.current) setNt(a);
+    });
+    return r;
+  };
   const autoSend = async (nm) => {
-    const r = await sendDbReq({ app: 'tally', name: nm, memo: AUTO_MEMO, dev: accessDeviceId(), ver: APP_VERSION });
+    //  저절로 보낼 때는 허락 창을 띄우지 않는다. 이미 허락된 폰만 주소를 붙인다. 아직 안 정한 폰(default)은 «모름»이다
+    const N = winNotify(), perm = N ? N.permission : 'unsupported';
+    const r = await thenTok(sendDbReq({ app: 'tally', name: nm, memo: AUTO_MEMO, dev: accessDeviceId(), ver: APP_VERSION }), perm === 'default' ? null : Promise.resolve(perm));
     if (r.ok) { setRec(r.rec); return; }
     setRec(null); setErr(`관리자에게 저절로 알리지 못했습니다 — ${r.reason || '응답 없음'} 아래 요청서를 보내 주십시오.`);
   };
@@ -51,8 +74,10 @@ export default function DbReqScreen({ name = '' }) {
     if (busy) return;
     const nm = shared ? pcName.replace(/\s+/g, '') : myName, memo = shared ? SHARED_MEMO : plainMemo(say).replace(/^\s*\[자동\]/, '자동');
     if (shared && !DB_REQ_NAME_RE.test(nm)) { setErr('컴퓨터 이름은 한글·영문·숫자 1~20자로 적어 주십시오.'); return; }
+    //  5.70-03 — 알림 허락은 이 누름 안에서 먼저 묻고(폰은 누름 밖에서 허락 창을 띄우지 않는다), 요청서는 답을 기다리지 않고 바로 보낸다
+    const permP = askNotifyPerm(winNotify());
     setBusy(true); setErr('');
-    const r = await sendDbReq({ app: 'tally', name: nm, memo, dev: accessDeviceId(), ver: APP_VERSION });
+    const r = await thenTok(sendDbReq({ app: 'tally', name: nm, memo, dev: accessDeviceId(), ver: APP_VERSION }), permP);
     setBusy(false);
     if (!r.ok) { setErr(r.reason || '보내지 못했습니다.'); return; }
     learnSharedPc(r.rec);
@@ -60,6 +85,7 @@ export default function DbReqScreen({ name = '' }) {
   };
   //  02e-7 — 만료된 승인(st ok · exp 지남)·거둔 칸은 «요청서 없음»으로 보고 요청서를 다시 쓰게 한다
   const live = rec && !(rec.st === 'revoked' || (rec.st === 'ok' && Number(rec.exp) > 0 && Number(rec.exp) <= Date.now())) ? rec : (rec === undefined ? undefined : null);
+  const note = useReqNotifyNote(nt && nt.tok ? { tok: nt.tok } : live, nt ? nt.why : '');
   const inp = { minHeight: 48, borderRadius: 12, border: '1px solid #3a4552', background: '#161d25', color: '#e8edf2', fontSize: 18, padding: '0 12px' };
   const btn = { minHeight: 56, borderRadius: 12, border: 0, background: '#f0c040', color: '#1a1400', fontSize: 18, fontWeight: 900 };
   const box = { borderRadius: 12, background: '#161d25', padding: 14 };
@@ -71,6 +97,12 @@ export default function DbReqScreen({ name = '' }) {
         <div style={{ fontSize: 14, color: '#c3ccd6', textAlign: 'center' }}>{live && live.st === 'wait' && isAutoReq(live) && !edit ? '앱이 바뀌면서 이 폰의 출입 번호가 새로 생겼습니다. 화면을 켜 두십시오.' : '관리자에게 사용 요청서를 보내 주십시오. 승인되면 바로 열립니다.'}</div>
         {rec === undefined && <div style={{ fontSize: 14, color: '#9aa7b4', textAlign: 'center' }}>요청 상태를 확인하고 있습니다…</div>}
         {live && live.st === 'wait' && <div data-dbreq-sent="1" style={{ ...box, border: '1px solid #3ddc84', color: '#3ddc84', fontWeight: 700 }}>{isAutoReq(live) ? `${live.name} 님이 쓰시던 폰이라 관리자에게 저절로 알렸습니다. 승인되면 바로 열립니다.` : '요청서를 보냈습니다. 승인을 기다리고 있습니다.'}</div>}
+        {live && live.st === 'wait' && !(nt && nt.pend) && (note.on || note.why) && (   // «받을 수 없습니다»는 방금 까닭이 정해진 때만
+          <div data-dbreq-notify={note.on ? 'on' : 'off'} style={{ ...box, fontSize: 14, fontWeight: 700, color: note.on ? '#3ddc84' : '#f0c040', wordBreak: 'keep-all' }}>
+            {note.on ? '🔔 ' : '🔕 '}{note.text}
+            {note.why ? <div data-dbreq-notifywhy="1" style={{ fontSize: 12, fontWeight: 400, color: '#9aa7b4', marginTop: 4 }}>{note.why}</div> : null}
+          </div>
+        )}
         {live && live.st === 'wait' && isAutoReq(live) && !edit && <button type="button" data-dbreq-edit="1" onClick={() => setEdit(true)} style={{ minHeight: 44, borderRadius: 12, border: '1px solid #47607a', background: 'transparent', color: '#c3ccd6', fontSize: 15 }}>이름이 다르면 직접 쓰기</button>}
         {rec && rec.st === 'revoked' && !live && <div data-dbreq-revoked="1" style={{ ...box, border: '1px solid #f0c040', color: '#f0c040', fontWeight: 700 }}>승인이 거두어졌습니다. 다시 요청할 수 있습니다.</div>}
         {live && live.st === 'ok' && <div data-dbreq-okwait="1" style={{ ...box, border: '1px solid #3ddc84', color: '#3ddc84', fontWeight: 700 }}>승인되었습니다. 출입증을 다시 받고 있습니다.</div>}

@@ -692,6 +692,7 @@ body.tw-on{overflow:hidden;}
   //    자기 칸 하나(use_req/cone/{기기})만 읽고 쓴다. 대기 중에는 화면이 보일 때만 1분에 한 번(많아야 30번) 허가와 요청 상태를 다시 본다. 실패는 화면에 알린다(조용히 넘기지 않는다).
   var U=null, pollTm=0, pollN=0;
   var RQ={rec:undefined,again:false,promise:false,memo:'',busy:false,err:'',readErr:'',lib:'load',why:''};
+  var NT={seq:0,pend:false,tok:'',why:''};   // 3.12-04: 방금 보낸 요청의 알림 결과(pend 동안은 알림 줄을 안 보인다 · 앱을 다시 열면 칸의 tok 으로 본다)
   var LOCK_SVG='<div style="text-align:center"><svg role="img" aria-label="자물쇠" width="96" height="112" viewBox="0 0 120 140" fill="none"><path d="M30 62V42a30 30 0 0 1 60 0v20" stroke="#9aa7b4" stroke-width="12"/><rect x="12" y="60" width="96" height="72" rx="12" fill="#e0a818"/><circle cx="60" cy="92" r="9" fill="#0d1318"/><rect x="56" y="94" width="8" height="20" rx="3" fill="#0d1318"/></svg></div>';
   function net(path,opt){
     opt=opt||{};
@@ -724,7 +725,7 @@ body.tw-on{overflow:hidden;}
     if(!q||typeof q!=='object') return null;
     var ex=!!(window.DbPass&&window.DbPass.state&&window.DbPass.state().code==='expired');
     if(q.st==='revoked' || (q.st==='ok' && ((Number(q.exp)>0 && Number(q.exp)<=Date.now()) || ex))) return null;   // 02e-7: 만료·거둔 승인 = 요청서 없음(요청서 칸·보내기 단추를 보인다)
-    return {promise:true,st:q.st==='ok'?'wait':q.st,at:q.at,memo:q.memo||''};
+    return {promise:true,st:q.st==='ok'?'wait':q.st,at:q.at,memo:q.memo||'',tok:q.tok};   // 3.12-04: 결과 알림 한 줄이 칸의 주소(tok)를 본다
   }   // 3.11: 잠근 판의 내 요청 칸(db_req/cone/{uid}) → 요청서 화면 모양
   function pollOnce(){
     if(enforced()) return window.DbPass.recheck().then(function(st){ if(st&&st.state==='ok'){ applyEnforced(st); return null; }
@@ -787,8 +788,8 @@ body.tw-on{overflow:hidden;}
         +'<div style="border-radius:12px;border:1px solid #3ddc84;background:#12301f;padding:14px;font-size:16px;font-weight:700;color:#3ddc84">'+esc(T.sent)+'</div>'
         +'<div style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;color:#c3ccd6">'+esc(T.sentSub)+'</div>'
         +(RQ.stalled?'<button id="coneReqRecheck" data-usereq-recheck="1" type="button" style="min-height:52px;border-radius:12px;border:1px solid #47607a;background:transparent;color:#e8edf2;font-size:16px;font-weight:800">다시 확인</button>':'');
-      var nt=U.useReqNotifyNote?U.useReqNotifyNote(RQ.rec,RQ.why):null;   // 3.09: 결과 알림 한 줄(검수앱과 같은 판정)
-      if(nt) h+='<div data-usereq-notify="'+(nt.on?'on':'off')+'" style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;font-weight:700;color:'+(nt.on?'#3ddc84':'#f0c040')+';word-break:keep-all">'+(nt.on?'🔔 ':'🔕 ')+esc(nt.text)
+      var nt=(U.useReqNotifyNote&&!NT.pend)?U.useReqNotifyNote(NT.tok?{tok:NT.tok}:RQ.rec,NT.why||RQ.why):null;   // 3.09: 결과 알림 한 줄(검수앱과 같은 판정)
+      if(nt && (!enforced() || nt.on || nt.why)) h+='<div data-usereq-notify="'+(nt.on?'on':'off')+'" style="border-radius:12px;background:#161d25;padding:14px;font-size:14px;font-weight:700;color:'+(nt.on?'#3ddc84':'#f0c040')+';word-break:keep-all">'+(nt.on?'🔔 ':'🔕 ')+esc(nt.text)
         +(nt.why?'<div data-usereq-notifywhy="1" style="font-size:12px;font-weight:400;color:#9aa7b4;margin-top:4px">'+esc(nt.why)+'</div>':'')+'</div>';
       h+='</div>';
     } else {
@@ -814,12 +815,21 @@ body.tw-on{overflow:hidden;}
     if(!b0.ok){ RQ.err=T.sendFail+' — '+b0.reason; renderReq(); return; }
     // 3.09: 알림 허락은 기다림 없이 이 누름 안에서 먼저 묻는다(이미 정해졌으면 묻지 않는다). 권한·토큰이 실패해도 요청은 보낸다.
     if(enforced()){   // 3.11: 잠근 판 — 요청 칸은 이 기기의 익명 uid(db_req/cone/{uid}) · 기기 번호는 참고로 싣는다
-      RQ.busy=true; RQ.err=''; renderReq();
+      // 3.12-04: 알림 허락은 누름 안에서 먼저 묻고, 요청서는 답을 기다리지 않고 바로 보낸다. 주소가 나오면 tok 한 칸만 붙인다.
+      var permE=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
+      var seq=++NT.seq; NT.pend=true; NT.tok=''; NT.why='';
+      RQ.busy=true; RQ.err=''; RQ.why=''; renderReq();
+      var tokP=U.useReqPushToken?U.useReqPushToken({permP:permE,getTok:conePushTok,permMs:U.REQ_PERM_MS}):Promise.resolve({tok:'',why:'unsupported'});
       window.DbPass.sendReq({app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''}).then(function(r){
         RQ.busy=false;
-        if(!r||!r.ok){ RQ.err=T.sendFail+' — '+((r&&r.reason)||'저장 실패'); renderReq(); return; }
+        if(!r||!r.ok){ NT.pend=false; RQ.err=T.sendFail+' — '+((r&&r.reason)||'저장 실패'); renderReq(); return; }
         RQ.rec=dbRec(r.rec); RQ.again=false; RQ.promise=false; RQ.memo=''; renderReq(); startPoll();
-      });
+        U.useReqAttachTok(tokP,function(t){ return window.DbPass.putTok('cone',t); }).then(function(a){
+          if(a.why!=='ok') console.warn('[콘앱 사용 요청] 결과 알림을 받지 못합니다(요청은 보냄) —',a.why,a.err||'');
+          if(seq!==NT.seq) return;
+          NT.pend=false; NT.tok=a.tok; NT.why=a.why; if(G.state==='blocked') renderReq();
+        });
+      }).catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); NT.pend=false; RQ.busy=false; RQ.err=T.sendFail+' — '+String((e&&e.message)||e); renderReq(); });
       return;
     }
     var permP=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
@@ -935,7 +945,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-03</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.12-04</span></div>
 </header>
 <div class="wrap" id="app"></div>
 <div class="footer-note">
@@ -1410,8 +1420,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.70-02';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.12-03';   // ★ 3.12-03 (TallyOne 5.69) ① 밝은 화면(4단계)에서 콘 타이밍 카드·위 띠·배 목록 글이 보인다(흰 바탕에 짙은 글 — 1~3단계는 그대로) ② 미르가 지난 기항 PORT-MIS 신고로 출항·선석을 답하지 않는다(mir-core portMisCore 한 벌)
+window.__APPV='TallyOne 5.70-03';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.12-04';   // ★ 3.12-04 (TallyOne 5.70-03) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(잠근 판 — 요청서를 먼저 보내고 주소는 tok 한 칸으로 뒤에 붙인다)
+// (앞 판) window.__CONEV='ConeOne 3.12-03';   // ★ 3.12-03 (TallyOne 5.69) ① 밝은 화면(4단계)에서 콘 타이밍 카드·위 띠·배 목록 글이 보인다(흰 바탕에 짙은 글 — 1~3단계는 그대로) ② 미르가 지난 기항 PORT-MIS 신고로 출항·선석을 답하지 않는다(mir-core portMisCore 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.12-02';   // ★ 3.12-02 (TallyOne 5.67) BB 화물(엠티 FR 위 벌크)로 등록한 FR 을 콘앱도 풀로 읽는다 — loading/bbFull 한 칸만 더 받는다
 // (앞 판) window.__CONEV='ConeOne 3.12-01';   // ★ 3.12-01 (TallyOne 5.59-01) 사용 기록(접속·선박)을 DB 출입증을 받은 뒤 보낸다 — 잠근 규칙에 토큰 없이 막혀 당일 기록이 비던 것(검수사 2026-12-21 «일주일치는 보이는데 당일치는 보이지 않습니다»).
 // (앞 판) window.__CONEV='ConeOne 3.12';   // ★ 3.12 (TallyOne 5.58) 막힌 화면이 처음 10분은 15초마다 승인을 다시 본다(승인하면 바로 열리게 — 검수사 2026-12-16 15:54).

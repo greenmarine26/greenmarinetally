@@ -4,11 +4,17 @@
 //                5.57 — 그 ID 토큰이 «검수사 구글 계정»(OWNER_GOOGLE_EMAIL · email_verified · 구글 계정 로그인)이면 그 uid 를 소유자로 묶는다(만료 없음 · 모든 앱).
 //                관리앱 비밀번호 표(/guard 이름 표)로는 묶지 않는다(검수사 2026-12-15 17:03 «관리앱을 독립시켜서 저혼자만 사용할려고»).
 //   op reqList — 주인만(gid = 검수사 구글 계정 ID 토큰 필수 · 5.57). 사용 요청서(db_req/{앱}/{uid}) 목록에 «그 기기 번호의 30일 접속 기록 이름»을 붙여 준다(서버가 access_log 로 찾음) · 명단(SEED_NAMES)과 같은 요청 표시.
-//   op approve — 주인만(gid). 승인이면 db_allow/{uid} 에 그 앱 칸(콘앱은 승인+CONE_TTL_MS 만료 · 검수앱은 만료 없음) · 거부면 요청 칸 st:'no' · revoke 면 그 앱 칸을 거두고 전체 exp 를 남은 앱으로 다시 정하며 요청 칸은 'revoked'(다시 낼 수 있음) · unowner 면 소유자 묶음째 거둔다.
-//   반복 제한은 uid 기준(1분 RATE_PER_MIN 번). 서비스 계정 GET 은 /admit 에서 db_allow/{uid} 한 칸뿐 · admin_guard 는 읽지 않는다(이름 표는 창구 HMAC 으로 확인).
-//   실패 갈래 — 토큰 불량 401 · 잘못된 요청 400 · 권한 없음 403 · 요청 칸 없음 404 · 너무 잦음 429 · DB 실패·시간 초과 503 · 되읽기 불일치 500. 오류를 «막힘»으로 바꾸지 않는다.
+//                산 출입증·기다리는 줄은 늘, 끝난 줄은 앱마다 최근 200건. 두 앱 요청이 READ_ALL_MAX 줄을 넘으면 통째로 읽지 않고 답에 cut:true.
+//   op waitN   — 주인만. 기다리는 요청 수와 가장 오래된 요청 시각만(접속 기록·출입증 칸을 읽지 않는다).
+//   op approve — 주인만(gid). act ok(기다리는 요청에만) · no(기다리는 요청에만) · revoke(산 출입증에만) · renew:true(act ok · 산 콘앱 출입증에 새 18시간) · unowner(소유자 묶음째 거둔다).
+//                앱이 본 at·st 가 오면 지금 요청 칸과 견준다. 지금 상태와 맞지 않으면 409. 같은 uid 의 처리는 한 줄로 세우고, 쓰기는 ETag 로 «읽은 그대로일 때만» 한다. 쓴 뒤에는 되읽어 바라던 모습인지 보고, 아니면 이어서 한다(동시에 두 번 눌러도 한 번 · 답을 잃어도 그 자리에서 끝낸다).
+//                승인은 출입증 → 요청 칸, 거두기는 요청 칸 → 출입증, 그 뒤 처리 기록(db_req_log/{uid}/d{시각}). 어디서 끊겨도 출입증이 살아 있어(passed) 같은 단추를 다시 누를 수 있다. 기록 실패는 logLeft:true 로만 알린다.
+//   op past    — 주인만. 창구가 남긴 처리 기록(d… 줄)을 한국 시각의 달로 묶어 준다.
+//   반복 제한은 uid 기준(1분 RATE_PER_MIN 번). 서비스 계정 GET 은 op admit 에서 db_allow/{uid} 한 칸뿐 · admin_guard 는 읽지 않는다(주인 확인은 구글 토큰 하나).
+//   실패 갈래 — 토큰 불량 401 · 잘못된 요청 400 · 권한 없음 403 · 요청 칸 없음 404 · 지금 상태와 안 맞음 409 · 너무 잦음 429 · DB 실패·시간 초과 503 · 되읽기 불일치 500. 오류를 «막힘»으로 바꾸지 않는다.
 'use strict';
 const crypto = require('crypto');
+const { AsyncLocalStorage } = require('async_hooks');
 
 const PROJECT = 'greenmarinetally';
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -16,6 +22,7 @@ const APPS = ['tally', 'cone', 'somi'];
 const REQ_APPS = ['tally', 'cone'];
 const ALLOW_NODE = 'db_allow';
 const REQ_NODE = 'db_req';
+const LOG_NODE = 'db_req_log';   // 폰이 쓰는 칸은 l0~l4(규칙) · 창구의 처리 기록은 d{시각}
 const OWNER = '김성일';
 //  ★ 주인 구글 계정 — 주인 일(DB 출입 승인·거두기·소유자 묶기·관리자 지정·회수·퇴사·복구 코드)은 이 계정의 Firebase ID 토큰으로만(5.57 · 저장소 전체에서 이 상수 한 곳).
 const OWNER_GOOGLE_EMAIL = 'yjkim1313@gmail.com';
@@ -29,11 +36,20 @@ const LOG_DAYS = 30;
 const RATE_PER_MIN = 6;
 const RATE_KEYS = 20000;        // 반복 제한 Map 의 uid 수 상한 — 넘으면 오래된 uid 부터 지운다(02d-4)
 const SEEN_EVERY_MS = 5 * 60e3;   // 5.58 승인 기기 «들어옴» 기록 간격
-const REQ_LIST_MAX = 200;
+const REQ_LIST_MAX = 200;       // 끝난 줄은 앱마다 최근 이만큼(at 순) · 지난 기록은 달마다 이만큼
+const READ_ALL_MAX = 1000;      // 두 앱 요청(또는 기록 칸의 uid)이 이 수를 넘으면 칸을 통째로 읽지 않는다
+const LOG_WAIT_MS = 3000;       // 처리 기록을 기다리는 시간 — 넘으면 logLeft:true 로 답한다(처리는 이미 끝났다)
+const BUDGET_MS = 14000;        // 처리 부름 하나의 시간(주인 확인·앞 처리 기다리기·읽기·쓰기 모두) — 기록 3초를 더해도 관리앱의 20초 제한 안
+const STEP_MS = 4000;           // 그 안의 읽기·쓰기 하나
+const LOOKS = 12;               // 처리 하나에서 다시 읽고 판정하는 횟수
+const BROKE_WRITE = 2, BROKE_ALL = 4;   // 고장이 두 번이면 더 쓰지 않고 지금 모습만 읽는다 · 네 번이면 그만둔다
+const CALL = new AsyncLocalStorage();   // 처리 부름의 끝나는 시각 — rest 가 보고, 시간이 지난 부름은 더 읽지도 쓰지도 않는다
+const TIME_WHY = '시간 안에 끝내지 못했습니다. 잠시 뒤 목록을 다시 읽고 눌러 주십시오.';
+const STALE_WHY = '그새 바뀌었습니다. 다시 읽었습니다.';
 const REQ_AT_PAST_MS = 600e3;   // 요청서 at — 규칙과 같은 범위(쓴 때 now-10분 < at ≤ now+1분 · 02e-5)
 const REQ_AT_SKEW_MS = 60e3;
 const NO_LOG_PER_UID = 5;       // 막힘 기록 — uid 하나 하루 5줄(02e-6)
-const NO_LOG_TOTAL = 50000;     // 막힘 기록 — 하루 전체 상한(따로 크게)       // 목록이 앱마다 받는 요청서 수 상한(최근 at 순 · 02d-4)
+const NO_LOG_TOTAL = 50000;     // 막힘 기록 — 하루 전체 상한(따로 크게)
 
 // 출입증 칸의 전체 exp — 소유자·만료 없는 앱이 하나라도 있으면 null · 모두 만료 앱이면 그 최댓값 · 앱이 없으면 null
 function expOf(rec) {
@@ -42,6 +58,22 @@ function expOf(rec) {
   if (!apps.length) return null;
   const ex = apps.map((a) => Number((rec.appExp || {})[a]) || 0);
   return ex.some((x) => !x) ? null : Math.max(...ex);
+}
+const obj = (v) => (v && typeof v === 'object' ? v : null);
+const num = (v) => (Number(v) > 0 && Number.isFinite(Number(v)) ? Number(v) : 0);
+const fail = (code, why) => Object.assign(new Error(why), { code });
+/** 요청 칸을 요청으로 볼 수 있는가 — 객체이고 at 이 있으며 앞날(규칙 밖 값)이 아니다. 아니면 null */
+const validReq = (q, t) => (obj(q) && num(q.at) && num(q.at) <= t + REQ_AT_SKEW_MS ? q : null);
+/** 폰이 이 요청 칸을 다시 쓸 수 없는가 — database.rules.json 의 db_req 쓰기 조건과 같은 판정(st 'ok' 이고 만료가 없거나 남음) */
+const reqLocked = (q, t) => !!obj(q) && q.st === 'ok' && !(num(q.exp) && num(q.exp) < t);
+/** 고칠 칸(patch — 'apps/tally' 같은 한 단계 길 · null 은 지움)을 얹은 새 값 */
+function applied(prev, patch) {
+  const o = { ...(obj(prev) || {}) };
+  for (const [k, v] of Object.entries(patch)) {
+    const [a, c] = k.split('/');
+    if (c !== undefined) { o[a] = { ...(obj(o[a]) || {}), [c]: v }; if (v === null) delete o[a][c]; } else if (v === null) delete o[a]; else o[a] = v;
+  }
+  return o;
 }
 const isUid = (s) => /^[A-Za-z0-9]{1,128}$/.test(String(s || ''));
 const isDev = (s) => /^[a-z0-9]{8,24}$/.test(String(s || ''));
@@ -126,14 +158,45 @@ function logNamesByDev(logTree, now, days = LOG_DAYS) {
   return Object.fromEntries(Object.entries(out).map(([d, s]) => [d, [...s]]));
 }
 
-/** 요청 한 줄에 대조 표시 — same: 요청서 이름이 그 기기의 기록 이름에 있다 · listed: 거기에 명단 이름이기도 하다 */
-function reqRow(app, uid, q, names) {
-  const name = cleanName(q && q.name);
-  const dev = q && isDev(q.dev) ? q.dev : '';
-  const logNames = dev ? (names[dev] || []) : [];
-  const same = !!name && logNames.includes(name);
-  return { app, uid, name, memo: String((q && q.memo) || '').slice(0, 200), dev, at: Number(q && q.at) || 0, ver: String((q && q.ver) || '').slice(0, 30), st: String((q && q.st) || ''),
-    logNames, same, listed: same && SEED_NAMES.includes(name) };
+/** 그 앱을 연 때(출입증 칸에 없으면 0) */
+const openAtOf = (rec, app) => num(rec && obj(rec.apps) && rec.apps[app]);
+/** 그 앱이 닫히는 때(없으면 0) — 앱 만료와 전체 만료 가운데 이른 것 · 소유자 묶음은 만료 없음(passOk 와 같은 뜻) */
+function closeAtOf(rec, app) {
+  if (!openAtOf(rec, app) || rec.owner === true) return 0;
+  const ex = [num(obj(rec.appExp) && rec.appExp[app]), num(rec.exp)].filter(Boolean);
+  return ex.length ? Math.min(...ex) : 0;
+}
+
+/** 접속 기록 줄이 «그 앱에 실제로 들어온» 것이면 앱 이름, 아니면 '' — 막힘(admitNo)·이름 막힘(denied)·그 밖은 들어온 것이 아니다. coneVoy 의 k 는 항차라 앱 이름이 아니다 */
+function enteredApp(r) {
+  if (r.t === 'cone' || r.t === 'coneVoy') return 'cone';
+  return r.t === 'usage' && REQ_APPS.includes(r.k) ? r.k : '';
+}
+/** 기기 번호·앱마다 들어온 때 모음(순수 함수) — { '기기|앱': [시각…] } */
+function entersByDev(logTree, t) {
+  const out = {};
+  for (const [day, rows] of Object.entries(obj(logTree) || {})) {
+    if (!/^\d{6}$/.test(day)) continue;
+    for (const r of Object.values(obj(rows) || {})) {
+      if (!obj(r) || !isDev(r.d) || !num(r.at) || num(r.at) > t + REQ_AT_SKEW_MS) continue;
+      const app = enteredApp(r);
+      if (app) (out[`${r.d}|${app}`] || (out[`${r.d}|${app}`] = [])).push(num(r.at));
+    }
+  }
+  return out;
+}
+
+/** 목록과 approve 답이 같이 쓰는 한 줄의 바탕 — 접속 기록이 있어야 아는 칸(logNames·same·listed·prevApproved·seenAt)은 여기 없다. 요청 칸이 없으면 출입증의 이름·기기 번호로 */
+function baseRow(app, uid, q, rec, t) {
+  const v = q || { name: rec && rec.n, dev: rec && rec.d };
+  return { app, uid, name: cleanName(v.name), memo: String(v.memo || '').slice(0, 200), dev: isDev(v.dev) ? v.dev : '', at: num(v.at), ver: String(v.ver || '').slice(0, 30), st: String(v.st || ''),
+    passed: passOk(rec, app, t).ok, owner: !!(rec && rec.owner === true), openAt: openAtOf(rec, app), exp: closeAtOf(rec, app), doneAt: num(v.doneAt) };
+}
+/** 접속 기록 이름 대조 — same: 요청서 이름이 그 기기의 기록 이름에 있다 · listed: 거기에 명단 이름이기도 하다 */
+function nameMarks(row, names) {
+  const logNames = row.dev ? (names[row.dev] || []) : [];
+  const same = !!row.name && logNames.includes(row.name);
+  return { logNames, same, listed: same && SEED_NAMES.includes(row.name) };
 }
 
 /**
@@ -146,6 +209,7 @@ function makeAdmit(dep) {
   const getCerts = dep.getCerts || makeCertCache(dep.fetch);
   const hits = new Map();   // uid → [시각…] 최근 1분 · 넣은 순서 = 오래된 순(다시 쓰면 맨 뒤로)
   const rateKeys = dep.rateKeys || RATE_KEYS;
+  const budgetMs = dep.budgetMs || BUDGET_MS;
   let noLogDay = '', noLogN = 0;
   const noLogUid = new Map();   // 오늘 uid → 줄 수(날이 바뀌면 비움)
 
@@ -153,19 +217,47 @@ function makeAdmit(dep) {
     if (['PUT', 'PATCH', 'POST'].includes(method) && opt.body === undefined) throw Object.assign(new Error(`${method} 몸통 없음 — 보내지 않음(${path})`), { code: 500 });
     const q = new URLSearchParams(opt.query || {});
     q.set('access_token', await dep.access());
+    const call = CALL.getStore(), left = call ? call.until - Date.now() : Infinity;
+    if (left <= 0) throw fail(503, TIME_WHY);
     const headers = { ...(opt.headers || {}) };
     if (opt.body !== undefined) headers['Content-Type'] = 'application/json';
     let r;
     try {
-      r = await dep.fetch(`${DB}/${path}.json?${q}`, { method, headers, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), signal: AbortSignal.timeout(opt.timeoutMs || 8000) });
+      r = await dep.fetch(`${DB}/${path}.json?${q}`, { method, headers, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), signal: AbortSignal.timeout(Math.min(opt.timeoutMs || (call ? STEP_MS : 8000), left)) });
     } catch (e) { throw Object.assign(new Error(`DB ${method} 응답 없음(${path}) — ${e && e.message}`), { code: 503 }); }
     const text = await r.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
-    if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${text.slice(0, 120)}`), { code: 503 });
-    return { status: r.status, json };
+    if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${text.slice(0, 120)}`), { code: 503, status: r.status });   // status 412 = 조건부 쓰기의 판이 어긋남
+    return { status: r.status, json, etag: (r.headers && r.headers.get && r.headers.get('etag')) || '' };
   }
   const get = async (path, query) => (await rest('GET', path, { query })).json;
+  const getTag = (path) => rest('GET', path, { headers: { 'X-Firebase-ETag': 'true' } });
+  const ifTag = (etag) => (etag ? { 'if-match': etag } : {});
+  //  조건부 쓰기 — 읽은 판(ETag) 그대로일 때만 칸을 통째로 바꾼다(PATCH 는 if-match 를 쓸 수 없다). ETag 를 못 받았으면 지금까지처럼 고칠 칸만 PATCH 한다(승인이 막히지 않게)
+  const change = (path, cell, patch) => (cell.etag ? rest('PUT', path, { body: applied(cell.json, patch), headers: ifTag(cell.etag) }) : rest('PATCH', path, { body: patch }));
+  //  칸 이름만(몸통을 받기 전에 줄 수부터 안다) — shallow 는 다른 질의와 함께 쓸 수 없다
+  const keysOf = async (path) => Object.keys(obj(await get(path, { shallow: 'true' })) || {});
+  /** 여러 칸을 스무 칸씩 읽는다 */
+  async function getMany(paths) {
+    const out = [];
+    for (let k = 0; k < paths.length; k += 20) out.push(...await Promise.all(paths.slice(k, k + 20).map((p) => get(p))));
+    return out;
+  }
+  const newest = (ent) => ent.sort((x, y) => num(y[1].at) - num(x[1].at)).slice(0, REQ_LIST_MAX);
+  /** 두 앱의 요청 칸 — { cut, tree:{ 앱: { uid: 칸 } } }(요청으로 볼 수 있는 칸만). READ_ALL_MAX 줄을 넘으면 앱마다 최근 REQ_LIST_MAX 건만(색인 at) */
+  async function readReqs(t) {
+    const keys = await Promise.all(REQ_APPS.map((app) => keysOf(`${REQ_NODE}/${app}`)));
+    const cut = keys.reduce((s, a) => s + a.length, 0) > READ_ALL_MAX;
+    const query = cut ? { orderBy: '"at"', endAt: String(t + REQ_AT_SKEW_MS), limitToLast: String(REQ_LIST_MAX) } : undefined;
+    const got = await Promise.all(REQ_APPS.map((app) => get(`${REQ_NODE}/${app}`, query)));
+    const tree = {};
+    REQ_APPS.forEach((app, k) => {
+      const ent = Object.entries(obj(got[k]) || {}).filter(([uid, q]) => isUid(uid) && validReq(q, t));
+      tree[app] = Object.fromEntries(cut ? newest(ent) : ent);
+    });
+    return { cut, tree };
+  }
 
   function rate(uid, t) {
     const a = (hits.get(uid) || []).filter((x) => t - x < 60e3);
@@ -199,23 +291,29 @@ function makeAdmit(dep) {
       return true;
     } catch (e) { console.error('[admit] 막힘 기록 실패', e && e.message); return false; }
   }
-  // 승인 칸 쓰기 — 만료: 콘앱이면 appExp. 전체 exp 는 칸을 쓴 뒤의 앱들로 expOf 가 정한다(잠금 규칙이 now 와 견준다)
-  async function grant(uid, app, info, t, ttl) {
-    const prev = await get(`${ALLOW_NODE}/${uid}`);
-    const ae = ttl && !(prev && prev.owner === true) ? t + ttl : null;   // 소유자로 묶인 uid 는 만료를 두지 않는다(02e-10)
-    const next = { ...(prev || {}), apps: { ...((prev && prev.apps) || {}), [app]: t }, appExp: { ...((prev && prev.appExp) || {}), [app]: ae } };
-    const exp = expOf(next);
-    const body = { ...info, at: t, [`apps/${app}`]: t, [`appExp/${app}`]: ae, exp };
-    await rest('PATCH', `${ALLOW_NODE}/${uid}`, { body });
-    const back = await get(`${ALLOW_NODE}/${uid}`);
-    if (!back || !back.apps || Number(back.apps[app]) !== t || Number(back.exp || 0) !== Number(exp || 0)) throw Object.assign(new Error('출입증 되읽기 불일치'), { code: 500 });
-    return { exp: ae || 0 };
+  //  출입증 칸 고치기 — 전체 exp 는 고친 뒤의 앱들로 expOf 가 정한다(잠금 규칙이 now 와 견준다). 남은 앱이 없으면 칸째 지운다. 돌려줌 = 고친 뒤의 출입증(지웠으면 null)
+  async function changePass(uid, pass, patch0) {
+    const path = `${ALLOW_NODE}/${uid}`, next = applied(pass.json, patch0);
+    if (!Object.keys(obj(next.apps) || {}).length) { await rest('DELETE', path, { headers: ifTag(pass.etag) }); return null; }
+    const patch = { ...patch0, exp: expOf(next) };
+    await change(path, pass, patch);
+    return applied(next, { exp: patch.exp });
   }
-
-  //  거둔 uid 의 요청 칸 — 있으면 st 'revoked'(규칙이 다시 쓰기를 허락하는 값)
-  async function reopenReq(app, uid, t) {
-    const q = await get(`${REQ_NODE}/${app}/${uid}`);
-    if (q && typeof q === 'object') await rest('PATCH', `${REQ_NODE}/${app}/${uid}`, { body: { st: 'revoked', doneAt: t, doneBy: OWNER, exp: null } });
+  const okBody = (t, exp) => ({ st: 'ok', doneAt: t, doneBy: OWNER, exp: exp || null });
+  const reopenBody = (t) => ({ st: 'revoked', doneAt: t, doneBy: OWNER, exp: null });   // 규칙이 다시 쓰기를 허락하는 값(02d-8)
+  /** 처리 기록 한 줄 — 모르는 값(빈 값)은 적지 않는다. 그 시각의 줄이 이미 있으면 다음 1/1000초 칸에. 실패하거나 LOG_WAIT_MS 를 넘으면 false(처리는 이미 끝났다) */
+  async function writeDone(uid, line) {
+    const body = Object.fromEntries(Object.entries({ t: 'done', ...line }).filter(([, v]) => v));
+    const put = async () => {
+      for (let k = 0; k < 50; k++) {
+        try { await rest('PUT', `${LOG_NODE}/${uid}/d${line.at + k}`, { body, headers: ifTag('null_etag'), timeoutMs: LOG_WAIT_MS }); return true; } catch (e) { if (e.status !== 412) throw e; }
+      }
+      throw new Error('빈 줄을 찾지 못함');
+    };
+    let timer;
+    try {
+      return await Promise.race([put(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('시간 초과')), LOG_WAIT_MS); })]);
+    } catch (e) { console.error('[admit] 처리 기록 실패', e && e.message); return false; } finally { clearTimeout(timer); }
   }
 
   async function handle(req, res) {
@@ -224,7 +322,9 @@ function makeAdmit(dep) {
     try {
       if (op === 'admit') return res.json(await admit(b));
       if (op === 'reqList') return res.json(await reqList(b));
+      if (op === 'waitN') return res.json(await waitN(b));
       if (op === 'approve') return res.json(await approve(b));
+      if (op === 'past') return res.json(await past(b));
       return res.status(400).json({ ok: false, why: '모르는 요청' });
     } catch (e) {
       const code = (e && e.code) || 500;
@@ -263,75 +363,256 @@ function makeAdmit(dep) {
 
   async function reqList(b) {
     await ownerOf(b);   // 5.57 — 주인 구글 토큰이 아니면 403(까닭 글)
-    const tree = {};
-    for (const app of REQ_APPS) tree[app] = (await get(`${REQ_NODE}/${app}`, { orderBy: '"at"', limitToLast: String(REQ_LIST_MAX) })) || {};
-    const log = await get('access_log', { orderBy: '"$key"', startAt: JSON.stringify(kstDay(now() - LOG_DAYS * 86400e3)) });
-    const names = logNamesByDev(log, now());
-    const allow = (await get(ALLOW_NODE)) || {};   // 출입증 칸은 창구만 쓴다(승인 수만큼 · 작다) — 앱별 출입증·소유자 묶음을 같이 본다
-    const rows = [];
     const t = now();
-    for (const app of REQ_APPS) {
-      for (const [uid, q] of Object.entries(tree[app] || {}).slice(-REQ_LIST_MAX)) {
-        if (!isUid(uid) || !q || typeof q !== 'object') continue;
-        if (!(Number(q.at) > 0) || Number(q.at) > t + REQ_AT_SKEW_MS) continue;   // 앞날 at(규칙 밖 값) 은 버린다
-        const rec = allow[uid];
-        rows.push({ ...reqRow(app, uid, q, names), passed: !!(rec && rec.apps && rec.apps[app]), owner: !!(rec && rec.owner === true),
-          seenAt: Number((rec && rec.seen && rec.seen[app]) || 0) });   // 5.58 승인 뒤 실제로 들어온 때(0 = 아직)
-      }
+    const [{ cut, tree }, allow0, log] = await Promise.all([readReqs(t), get(ALLOW_NODE),   // 출입증 칸은 창구만 쓴다(승인 수만큼 · 작다)
+      get('access_log', { orderBy: '"$key"', startAt: JSON.stringify(kstDay(t - LOG_DAYS * 86400e3)) })]);
+    const allow = Object.fromEntries(Object.entries(obj(allow0) || {}).filter(([uid, rec]) => isUid(uid) && obj(rec)));
+    //  산 출입증의 칸은 오래돼도 있어야 한다 — 최근 것만 읽었으면 빠진 칸을 하나씩 더 읽는다
+    const alive = REQ_APPS.flatMap((app) => Object.keys(allow).filter((uid) => passOk(allow[uid], app, t).ok).map((uid) => ({ app, uid })));
+    if (cut) {
+      const miss = alive.filter(({ app, uid }) => !tree[app][uid]);
+      const got = await getMany(miss.map(({ app, uid }) => `${REQ_NODE}/${app}/${uid}`));
+      miss.forEach(({ app, uid }, k) => { if (validReq(got[k], t)) tree[app][uid] = got[k]; });
     }
-    //  5.58 — 같은 기기 번호로 전에 승인받은 다른 uid 의 이름(번호가 바뀐 같은 폰 · 이형출 2026-12-16 15:03)
+    let rows = REQ_APPS.flatMap((app) => Object.entries(tree[app]).map(([uid, q]) => baseRow(app, uid, q, allow[uid], t)));
+    //  산 출입증인데 요청 칸이 없으면 출입증으로 줄을 만든다(소유자 묶음은 owners 에 있다)
+    for (const { app, uid } of alive) if (!tree[app][uid] && allow[uid].owner !== true) rows.push(baseRow(app, uid, null, allow[uid], t));
+
+    const names = logNamesByDev(log, t), enters = entersByDev(log, t);
+    const byDev = new Map();   // '기기|앱' → 줄들(같은 폰의 앞뒤 출입 번호)
+    for (const r of rows) if (r.dev) byDev.set(`${r.dev}|${r.app}`, [...(byDev.get(`${r.dev}|${r.app}`) || []), r]);
     for (const r of rows) {
-      if (!r.dev) continue;
-      const prev = rows.filter((o) => o !== r && o.app === r.app && o.dev === r.dev && o.uid !== r.uid && (o.st === 'ok' || o.st === 'revoked') && o.at < r.at).map((o) => o.name || '(이름 없음)');
-      r.prevApproved = [...new Set(prev)];
+      const twins = (byDev.get(`${r.dev}|${r.app}`) || []).filter((o) => o.uid !== r.uid);
+      Object.assign(r, nameMarks(r, names), { seenAt: seenAtOf(r, allow[r.uid], enters, twins) });
+      //  5.58 — 같은 기기 번호로 전에 승인받은 다른 uid 의 이름(번호가 바뀐 같은 폰 · 이형출 2026-12-16 15:03)
+      if (r.dev) r.prevApproved = [...new Set(twins.filter((o) => (o.st === 'ok' || o.st === 'revoked') && o.at < r.at).map((o) => o.name || '(이름 없음)'))];
     }
+    //  끝난 줄만 앱마다 최근 것으로 줄인다 — 산 출입증과 기다리는 줄은 늘 남는다
+    const ended = (r) => !r.passed && r.st !== 'wait';
+    const keep = new Set(REQ_APPS.flatMap((app) => rows.filter((r) => r.app === app && ended(r)).sort((x, y) => y.at - x.at).slice(0, REQ_LIST_MAX)));
+    rows = rows.filter((r) => !ended(r) || keep.has(r));
     rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
-    //  소유자로 묶인 uid(관리앱 비밀번호로 묶임) — 승인 화면에서 보고 거둘 수 있게(02d-6)
-    const owners = Object.entries(allow).filter(([u, v]) => isUid(u) && v && v.owner === true).map(([u, v]) => ({ uid: u, at: Number(v.at) || 0 })).sort((x, y) => y.at - x.at).slice(0, 50);
-    return { ok: true, rows, owners };
+    //  소유자로 묶인 uid(검수사 구글 계정) — 승인 화면에서 보고 거둘 수 있게(02d-6)
+    const owners = Object.entries(allow).filter(([, v]) => v.owner === true).map(([u, v]) => ({ uid: u, at: Number(v.at) || 0 })).sort((x, y) => y.at - x.at).slice(0, 50);
+    return { ok: true, rows, owners, ...(cut ? { cut: true } : {}) };
+  }
+  /** 이번에 연 뒤 실제로 들어온 마지막 때(0 = 아직) — 출입증의 seen 과 30일 접속 기록 가운데 늦은 것. 같은 폰의 뒤 번호를 연 때부터는 뒤 번호의 기록이다(거둔 뒤 번호는 연 때가 안 남아 요청한 때로 본다) */
+  function seenAtOf(r, rec, enters, twins) {
+    if (!r.openAt) return 0;
+    const next = Math.min(...twins.map((o) => o.openAt || (o.st === 'revoked' ? o.at : 0)).filter((x) => x > r.openAt));   // 없으면 Infinity
+    const seen = num(rec && obj(rec.seen) && rec.seen[r.app]);
+    return (enters[`${r.dev}|${r.app}`] || []).filter((x) => x < next).concat(seen).reduce((m, x) => (x >= r.openAt && x > m ? x : m), 0);
+  }
+
+  async function waitN(b) {
+    await ownerOf(b);
+    const { cut, tree } = await readReqs(now());
+    const ats = REQ_APPS.flatMap((app) => Object.values(tree[app])).filter((q) => q.st === 'wait').map((q) => num(q.at));
+    return { ok: true, n: ats.length, oldest: ats.reduce((m, x) => (m && m < x ? m : x), 0), ...(cut ? { cut: true } : {}) };
+  }
+
+  // ── 처리(approve) — «바라는 모습이 될 때까지 읽고, 모자란 한 걸음을 쓰고, 다시 읽는다» ──
+  const lines = new Map();   // uid → 앞 처리가 끝나는 약속
+  /** 같은 uid 의 처리는 이 창구 안에서 한 줄로 — 앞 처리는 제 시간(BUDGET_MS) 안에 반드시 끝나므로 뒤가 영영 기다리지 않는다. 배포 때 잠깐 창구가 둘이어도 ETag 가 지킨다 */
+  async function inLine(uid, over, fn) {
+    const before = lines.get(uid) || Promise.resolve();
+    let free; const mine = new Promise((r) => { free = r; }), tail = before.then(() => mine);
+    lines.set(uid, tail);
+    tail.then(() => { if (lines.get(uid) === tail) lines.delete(uid); });
+    try { await Promise.race([before, over]); return await fn(); } finally { free(); }
   }
 
   async function approve(b) {
-    await ownerOf(b);   // 5.57 — 주인 구글 토큰이 아니면 403(까닭 글)
-    const app = String(b.app || ''), uid = String(b.uid || ''), act = String(b.act || 'ok');
-    const t = now();
-    if (act === 'unowner') {   // 소유자 묶음 거두기 — 그 uid 의 출입증째(02d-6) · 요청서 칸은 다시 낼 수 있게
-      if (!isUid(uid)) throw Object.assign(new Error('요청 자리가 올바르지 않습니다.'), { code: 400 });
-      const had = await get(`${ALLOW_NODE}/${uid}`);
-      if (!had || had.owner !== true) throw Object.assign(new Error('소유자로 묶인 기기가 아닙니다.'), { code: 404 });
-      await rest('DELETE', `${ALLOW_NODE}/${uid}`);
-      for (const a of REQ_APPS) await reopenReq(a, uid, t);
-      return { ok: true, act };
-    }
-    if (!REQ_APPS.includes(app) || !isUid(uid) || !['ok', 'no', 'revoke'].includes(act)) throw Object.assign(new Error('요청 자리가 올바르지 않습니다.'), { code: 400 });
-    if (act === 'revoke') {
-      //  거두기 — 남은 앱으로 전체 exp 를 다시 정한다(만료 없는 앱이 있으면 없음 · 모두 만료 앱이면 그 최댓값 · 남은 앱 없으면 칸 삭제 · 02d-2)
-      const had = await get(`${ALLOW_NODE}/${uid}`);
-      if (had && had.owner === true) throw Object.assign(new Error('소유자로 묶인 기기입니다 — 아래 «소유자로 묶인 기기»의 [거두기](소유자 묶음 거두기)로 거두십시오.'), { code: 409 });   // 02f-3
-      if (had && had.apps) {
-        const left = { ...had, apps: { ...had.apps }, appExp: { ...(had.appExp || {}) } };
-        delete left.apps[app]; delete left.appExp[app];
-        if (Object.keys(left.apps).length) await rest('PATCH', `${ALLOW_NODE}/${uid}`, { body: { [`apps/${app}`]: null, [`appExp/${app}`]: null, exp: expOf(left) } });
-        else await rest('DELETE', `${ALLOW_NODE}/${uid}`);
-      }
-      await reopenReq(app, uid, t);   // 그 uid 가 요청서를 다시 낼 수 있게(규칙은 st 'ok' 이고 만료 안 된 칸만 막는다 · 02d-8)
-      return { ok: true, act };
-    }
-    const q = await get(`${REQ_NODE}/${app}/${uid}`);
-    if (!q || typeof q !== 'object') throw Object.assign(new Error('요청서가 없습니다(이미 지워졌습니다).'), { code: 404 });
-    if (act === 'no') {
-      await rest('PATCH', `${REQ_NODE}/${app}/${uid}`, { body: { st: 'no', doneAt: t, doneBy: OWNER } });
-      return { ok: true, act };
-    }
-    const info = {};   // 빈 이름·기기 번호로 옛 값을 덮지 않는다(02d-2)
-    if (cleanName(q.name)) info.n = cleanName(q.name);
-    if (isDev(q.dev)) info.d = q.dev;
-    const g = await grant(uid, app, info, t, app === 'cone' ? CONE_TTL_MS : 0);
-    await rest('PATCH', `${REQ_NODE}/${app}/${uid}`, { body: { st: 'ok', doneAt: t, doneBy: OWNER, exp: g.exp || null } });
-    return { ok: true, act, exp: g.exp };
+    const until = Date.now() + budgetMs; let timer, out;
+    const over = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(fail(503, TIME_WHY), { over: true })), budgetMs); });
+    over.catch(() => {});
+    const app = String(b.app || ''), uid = String(b.uid || ''), act = String(b.act || 'ok'), renew = b.renew === true;
+    try {
+      await Promise.race([ownerOf(b), over]);   // 5.57 — 주인 구글 토큰이 아니면 403(까닭 글)
+      if (!isUid(uid) || (renew && act !== 'ok') || !(act === 'unowner' || (REQ_APPS.includes(app) && ['ok', 'no', 'revoke'].includes(act)))) throw fail(400, '요청 자리가 올바르지 않습니다.');
+      //  w — 이 부름이 한 일. pass·req·fix 는 출입증·요청 칸·막힌 칸 풀기를 «보냄(sent)·됨(done)» · open 은 마지막에 안 출입증 모습(null 모름) · known 은 되읽기를 끝내 못 해도 줄 수 있는 답
+      const w = { app, uid, act, renew, t: now(), at: b.at, st: b.st, why: act === 'revoke' && b.why === 'promise' ? 'promise' : '', pass: '', req: '', fix: '', open: false, known: null, broke: 0 };
+      out = await inLine(uid, over, () => untilDone(w, act === 'unowner' ? stepUnowner : stepOne, over, until));
+    } finally { clearTimeout(timer); }
+    const logged = !out.line || await writeDone(uid, out.line);
+    return { ...out.answer, ...(logged ? {} : { logLeft: true }) };
   }
 
-  return { handle, admit, reqList, approve, rest, verifyOwner };
+  /** 걸음을 되풀이한다 — 걸음이 답을 주면 끝, null 이면 다시 읽는다. 그새 바뀌었거나(412) 읽기·쓰기가 고장 나도 다시 읽어 이어 간다 */
+  async function untilDone(w, step, over, until) {
+    let last = fail(409, STALE_WHY);
+    for (let k = 0; k < LOOKS && w.broke < BROKE_ALL; k++) {
+      try {
+        const out = await Promise.race([CALL.run({ until }, () => step(w)), over]);
+        if (out) return out;
+      } catch (e) {
+        if (e.status === 412) continue;
+        if (e.code && e.code !== 503) throw e;   // 판정(400·404·409·500)
+        if (e !== w.stop) last = e;
+        if (e.over || e === w.stop) break;
+        w.broke++;
+        await new Promise((r) => { setTimeout(r, 50 * w.broke); });
+      }
+    }
+    if (w.known) return w.known;   // 쓰기는 모두 됐고 되읽기만 못 했다
+    const gate = w.act === 'ok' ? '[승인]을' : '[거두기]를', half = w.renew ? (w.pass && '새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오')
+      : w.act === 'no' ? (w.req && '거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오')
+        : w.act === 'ok' ? (w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오`)
+          : (w.open === null ? `거두었는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate} 다시 눌러 주십시오`);
+    throw fail(last.code || 503, half ? `${half} — ${last.message}` : last.message);
+  }
+  /** 쓰기 한 번 — 답을 잃어도 «보냈다»는 남는다(다시 읽은 모습이 바라던 것이면 이 부름이 한 일이다). must: 폰을 막는 칸 풀기는 고장이 잦아도 해 본다 */
+  async function put(w, key, send, must) {
+    if (w.broke >= BROKE_WRITE && !must) throw (w.stop = fail(503, '저장소에 쓰지 못했습니다.'));
+    const was = w[key]; w[key] = 'sent'; if (key === 'pass') w.open = null;
+    try { const r = await send(); w[key] = 'done'; return r; } catch (e) { if (e.status === 412) w[key] = was; throw e; }
+  }
+  const putReq = (w, key, app, cell, body, must) => put(w, key, () => change(`${REQ_NODE}/${app}/${w.uid}`, cell, body), must).then(() => applied(cell.json, body));
+  const putPass = (w, pass, patch) => put(w, 'pass', () => changePass(w.uid, pass, patch));
+
+  /** 답과 기록 한 줄 — row 는 바뀐 줄 하나(접속 기록을 안 읽어 모르는 칸은 뺀다. 들어온 때도 열려 있던 줄이면 접속 기록을 봐야 알아서 뺀다). line 이 없으면 바뀐 것이 없다 */
+  function result(w, rec, raw, line) {
+    const row = baseRow(w.app, w.uid, validReq(raw, w.t) || w.who, rec, w.t);
+    if (!row.openAt || row.openAt === w.t) row.seenAt = 0;
+    return { answer: { ok: true, act: w.act, ...(w.act === 'ok' ? { exp: row.exp } : {}), row }, line: line && { app: w.app, act: w.renew ? 'renew' : w.act, at: w.t, ...line } };
+  }
+  /** 두 칸 읽기 — 요청 칸을 먼저, 출입증을 나중에. 승인은 출입증을 먼저 열고 요청 칸을 적으므로, 이 차례면 «승인됨인데 출입증이 없다»가 읽는 사이의 어긋남일 수 없다 */
+  async function look(w, app) {
+    const cell = await getTag(`${REQ_NODE}/${app}/${w.uid}`), pass = await getTag(`${ALLOW_NODE}/${w.uid}`);
+    const rec = obj(pass.json), raw = obj(cell.json), q = validReq(raw, w.t), live = passOk(rec, app, w.t);
+    w.known = null; w.open = live.ok;
+    if (rec && (rec.n || rec.d)) w.who = { name: rec.n, dev: rec.d };
+    return { cell, pass, rec, raw, q, live, at: q ? num(q.at) : 0, st: q ? String(q.st || '') : '', openAt: openAtOf(rec, app) };
+  }
+
+  async function stepOne(w) {
+    const { app, act, t } = w, x = await look(w, app), { cell, pass, rec, raw, q, live, at, st, openAt } = x;
+    if (act === 'revoke' && rec && rec.owner === true) throw fail(409, '소유자로 묶인 기기입니다 — 아래 «소유자로 묶인 기기»의 [거두기](소유자 묶음 거두기)로 거두십시오.');   // 02f-3
+    //  앱이 본 것과 견준다(이 부름이 이미 바꾼 뒤에는 견주지 않는다). 같은 요청이 이미 열려 있으면 승인은 잘된 것이고, 앞 거두기가 요청 칸만 풀고 끊긴 것이면 이어서 거둔다
+    if (!w.req && !(w.pass && (act === 'revoke' || live.ok))) {
+      const same = live.ok && ((act === 'ok' && !w.renew && (st === 'ok' || !raw)) || (act === 'revoke' && st === 'revoked'));
+      if ((w.at != null && Number(w.at) !== at) || (w.st != null && String(w.st) !== st && !same)) throw fail(409, STALE_WHY);
+    }
+    if (act === 'revoke') return stepRevoke(w, x);
+    if (act === 'ok' && w.req && !live.ok) {   // 승인됨으로 적는 사이 다른 쪽이 거두었다 — 폰을 막지 않게 다시 연다. 보낸 쓰기가 아직 안 닿았으면 칸을 조금 바꿔(hold) 늦게 닿아도 412 로 떨어지게 한다
+      const locked = reqLocked(raw, t);
+      if (raw && (locked || w.req === 'sent')) await putReq(w, 'fix', app, cell, locked ? reopenBody(t) : { hold: t }, true);
+      throw fail(409, STALE_WHY);
+    }
+    if (w.renew) {
+      if (app !== 'cone' || !live.ok || live.owner || st === 'revoked') throw fail(409, '지금 열려 있는 콘앱 출입증이 아니어서 새 시간을 줄 수 없습니다.');
+      if (closeAtOf(rec, app) < t + CONE_TTL_MS) {
+        if (w.pass === 'done') throw fail(500, '출입증 되읽기 불일치');
+        await putPass(w, pass, { [`appExp/${app}`]: t + CONE_TTL_MS });
+        return null;
+      }
+      if (raw && (raw.st !== 'ok' || num(raw.exp) !== closeAtOf(rec, app))) { await putReq(w, 'req', app, cell, okBody(t, closeAtOf(rec, app))); return null; }
+      return result(w, rec, raw, (w.pass || w.req) && { reqAt: at, openAt });
+    }
+    if (act === 'no') {
+      if (live.ok) throw fail(409, '이미 열려 있는 기기라 거부할 수 없습니다. 닫으시려면 [거두기]를 누르십시오.');
+      if (w.req && st === 'no') return result(w, rec, raw, { reqAt: at });
+      if (w.req && at !== w.askedAt) {   // 거부를 적은 뒤 폰이 새로 요청했다 — 새 요청은 건드리지 않는다
+        if (w.req === 'done') return result(w, rec, raw, { reqAt: w.askedAt });
+        throw fail(409, STALE_WHY);
+      }
+    } else {
+      if (w.check) {   // 방금 연 것의 되읽기
+        const c = w.check; w.check = null;
+        if (live.ok ? openAt !== t || closeAtOf(rec, app) !== closeAtOf(c.rec, app) : st === 'wait' && at === c.at) throw fail(500, '출입증 되읽기 불일치');
+      }
+      if (live.ok && (st === 'ok' || !raw)) return result(w, rec, raw, w.req && { reqAt: at, openAt });   // 이미 열린 것에 다시 온 승인도 여기 — 닫히는 때를 새로 주지 않는다
+    }
+    if (!q) throw fail(404, '요청서가 없습니다(이미 지워졌습니다).');
+    if (st !== 'wait' && !(w.pass && live.ok && st !== 'revoked')) throw fail(409, `${{ ok: '이미 승인했던', no: '이미 거부한', revoked: '이미 거둔' }[st] || '기다리는 것이 아닌'} 요청입니다. 폰에서 요청서를 다시 보내야 처리할 수 있습니다.`);
+    if (act === 'no') { w.askedAt = at; const req2 = await putReq(w, 'req', app, cell, { st: 'no', doneAt: t, doneBy: OWNER }); w.known = result(w, rec, req2, { reqAt: at }); return null; }
+    if (!live.ok) {
+      const info = {};   // 빈 이름·기기 번호로 옛 값을 덮지 않는다(02d-2)
+      if (cleanName(q.name)) info.n = cleanName(q.name);
+      if (isDev(q.dev)) info.d = q.dev;
+      const exp = app === 'cone' && !(rec && rec.owner === true) ? t + CONE_TTL_MS : null;   // 소유자로 묶인 uid 는 만료를 두지 않는다(02e-10)
+      const next = await putPass(w, pass, { ...info, at: t, [`apps/${app}`]: t, [`appExp/${app}`]: exp, [`seen/${app}`]: null });   // 앞 승인 때 들어온 때는 지운다(남아 있으면 admit 이 5분 동안 새로 적지 않는다)
+      w.open = true; w.check = { rec: next, at };
+      return null;
+    }
+    const req2 = await putReq(w, 'req', app, cell, okBody(t, closeAtOf(rec, app)));   // 이미 열려 있으면(앞 승인이 끊김) 출입증은 그대로 두고 요청 칸만
+    w.known = result(w, rec, req2, { reqAt: at, openAt });
+    return null;
+  }
+
+  //  거두기 — 바라는 모습은 «출입증이 닫혔고 요청 칸이 폰을 막지 않음». 요청 칸을 먼저 풀고 출입증을 거둔다(끊겨도 passed 가 참이라 [거두기]가 남는다). 남은 앱으로 전체 exp 를 다시 정한다(02d-2)
+  async function stepRevoke(w, { cell, pass, rec, raw, q, live, at, st, openAt }) {
+    const { app, t } = w, locked = !live.ok && reqLocked(raw, t);
+    if (!live.ok && !locked && !w.pass && !w.req && !w.fix) throw fail(409, '지금 열려 있는 출입증이 아닙니다. 이미 거두었거나 시간이 지나 닫혔습니다.');
+    const fresh = live.ok && st === 'wait' && at > openAt;   // 거두기가 끊긴 사이 폰이 새로 낸 요청 — 기다리는 채로 두고, 그때 요청서로 적지 않는다
+    if (!w.line) w.line = { reqAt: fresh ? 0 : at, openAt, why: w.why, memo: w.why && !fresh && q ? String(q.memo || '').slice(0, 200) : '' };
+    if (locked) { await putReq(w, 'fix', app, cell, reopenBody(t), true); return null; }   // 출입증 없이 요청 칸만 폰을 막는다(앞 판에서 끊긴 칸 · 그새 다른 쪽이 승인으로 적음)
+    if (!live.ok) return result(w, rec, raw, (w.pass || !w.saw) && w.line);   // 열린 것을 봤는데 다른 쪽이 거두었으면 기록도 그쪽
+    w.saw = true;
+    const req2 = raw && raw.st !== 'revoked' ? await putReq(w, 'req', app, cell, fresh ? { hold: t } : reopenBody(t)) : raw;   // hold — 새 요청은 그대로 두되 칸의 판을 바꿔, 앞서 보낸 승인 쓰기가 늦게 닿아도 412 로 떨어지게
+    const left = await putPass(w, pass, { [`apps/${app}`]: null, [`appExp/${app}`]: null, [`seen/${app}`]: null });
+    w.open = false; w.known = result(w, left, req2, w.line);
+    return null;
+  }
+
+  //  소유자 묶음 거두기 — 그 uid 의 출입증째(02d-6) · 두 앱 요청 칸은 다시 낼 수 있게. 요청 칸을 먼저 연다(끊겨도 소유자 묶음이 남아 있어 같은 단추를 다시 누를 수 있다)
+  async function stepUnowner(w) {
+    const cells = {};
+    for (const a of REQ_APPS) cells[a] = await getTag(`${REQ_NODE}/${a}/${w.uid}`);
+    const pass = await getTag(`${ALLOW_NODE}/${w.uid}`), rec = obj(pass.json), owner = !!rec && rec.owner === true;
+    w.known = null; w.open = owner;
+    if (!owner && !w.pass) throw fail(404, '소유자로 묶인 기기가 아닙니다.');
+    const now2 = {};
+    for (const a of REQ_APPS) {
+      const raw = now2[a] = obj(cells[a].json), stuck = !owner && reqLocked(raw, w.t) && !passOk(rec, a, w.t).ok;
+      if (raw && ((owner && raw.st !== 'revoked') || stuck)) now2[a] = await putReq(w, stuck ? 'fix' : 'req', a, cells[a], reopenBody(w.t), stuck);
+    }
+    const q = validReq(now2[w.app], w.t);
+    if (owner) w.line = { app: REQ_APPS.includes(w.app) ? w.app : '', reqAt: q ? num(q.at) : 0, openAt: openAtOf(rec, w.app) };
+    const out = result(w, null, q, w.line);
+    if (!q) delete out.answer.row;
+    if (!owner) return w.fix && Object.values(cells).some((c) => reqLocked(obj(c.json), w.t)) ? null : out;
+    await put(w, 'pass', () => rest('DELETE', `${ALLOW_NODE}/${w.uid}`, { headers: ifTag(pass.etag) }));
+    w.open = false; w.known = out;
+    return null;
+  }
+
+  /** 지난 처리 기록 — 창구 줄(d…)만 한국 시각의 달로. 기록 칸은 폰도 자기 칸에 쓰므로 uid 가 READ_ALL_MAX 를 넘으면 출입증이 있는 uid 와 최근 요청 uid 만 읽는다 */
+  async function past(b) {
+    await ownerOf(b);
+    const t = now();
+    const [ids, reqs, allow0] = await Promise.all([keysOf(LOG_NODE), readReqs(t), get(ALLOW_NODE)]);
+    const allow = obj(allow0) || {}, cut = ids.length > READ_ALL_MAX;
+    let tree;
+    if (!cut) tree = obj(await get(LOG_NODE)) || {};
+    else {
+      const near = new Set([...Object.keys(allow), ...REQ_APPS.flatMap((app) => newest(Object.entries(reqs.tree[app])).map(([uid]) => uid))]);
+      const pick = ids.filter((uid) => near.has(uid)), got = await getMany(pick.map((uid) => `${LOG_NODE}/${uid}`));
+      tree = Object.fromEntries(pick.map((uid, k) => [uid, got[k]]));
+    }
+    const rows = [];
+    for (const [uid, lines] of Object.entries(tree)) {
+      if (!isUid(uid) || !obj(lines)) continue;
+      for (const [key, v] of Object.entries(lines)) {
+        if (!/^d\d+$/.test(key) || !obj(v) || v.t !== 'done' || !num(v.at) || num(v.at) > t + REQ_AT_SKEW_MS) continue;
+        const { t: _t, ...line } = v;
+        const who = [reqs.tree[v.app], ...REQ_APPS.map((a) => reqs.tree[a])].map((x) => x && x[uid]), rec = obj(allow[uid]) || {};   // 그 앱의 요청서 → 출입증 → 다른 앱의 요청서
+        const name = [who[0] && who[0].name, rec.n, ...who.slice(1).map((q) => q && q.name)].map(cleanName).find(Boolean);
+        const dev = [who[0] && who[0].dev, rec.d, ...who.slice(1).map((q) => q && q.dev)].find((d) => d && isDev(d));
+        rows.push({ ...line, uid, ...(name ? { name } : {}), ...(dev ? { dev } : {}) });
+      }
+    }
+    rows.sort((x, y) => y.at - x.at);
+    const months = new Map();
+    for (const r of rows) {
+      const ym = new Date(num(r.at) + 9 * 3600e3).toISOString().slice(0, 7);
+      if (!months.has(ym)) months.set(ym, { ym, n: 0, rows: [] });
+      const m = months.get(ym); m.n++; if (m.rows.length < REQ_LIST_MAX) m.rows.push(r);
+    }
+    return { ok: true, months: [...months.values()], ...(cut ? { cut: true } : {}) };
+  }
+
+  return { handle, admit, reqList, waitN, approve, past, rest, verifyOwner };
 }
 
-module.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, makeAdmit, verifyIdToken, passOk, logNamesByDev, reqRow, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+module.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit, verifyIdToken, passOk, logNamesByDev, kstDay, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };

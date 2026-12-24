@@ -200,7 +200,7 @@ async function bundle(root, out) {
     R('tally', 'PCWAIT', { name: '사무실2번PC', memo: '[공용 PC]' });
     R('tally', 'PCFAKE', { name: OWNER, memo: '[공용 PC]', dev: 'ownerdev0001' });
     R('tally', 'PC1', { name: '사무실1번PC', memo: '[공용 PC]', st: 'ok' }); AL('PC1', { seen: { tally: t } });
-    R('tally', 'PC2', { name: '터미널PC', memo: '[공용 PC]', st: 'ok' }); AL('PC2', { seen: { tally: t - 3 * 86400e3 } });
+    R('tally', 'PC2', { name: '터미널PC', memo: '[공용 PC]', st: 'ok' }); AL('PC2', { apps: { tally: t - 5 * 86400e3 }, seen: { tally: t - 3 * 86400e3 } });   // 5.70 창구 — 들어온 때는 «이번에 연 뒤»의 것만 세므로 연 때를 그보다 앞에 둔다
     R('tally', 'PCOWN', { name: '구글들어간PC', memo: '[공용 PC]', st: 'ok' }); AL('PCOWN', { owner: true });
     R('tally', 'PCOFF', { name: '거둔PC', memo: '[공용 PC]', st: 'revoked' });
     R('tally', 'MINE1', { name: OWNER, st: 'ok' }); AL('MINE1', { owner: true });

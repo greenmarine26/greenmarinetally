@@ -41,6 +41,9 @@
           "ver": {
             ".validate": "newData.isString() && newData.val().length <= 30"
           },
+          "tok": {
+            ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 4096 && newData.val().matches(/^[A-Za-z0-9:_\\-]+$/)"
+          },
           "$other": {
             ".validate": false
           }

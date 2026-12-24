@@ -78,6 +78,42 @@ async function req(method, p, { uid, body, admin } = {}) {
     ok(q1.status === 200, `목록 질의(at 최근 200) — ${q1.status}`);
   }
   ok(await req('PATCH', 'haedongpaint/orders', { uid: 'UB', body: { o1: { date: 'x' } } }) === 200, '해동페인트는 막힌 uid 도 그대로');
+  console.log('[4] 5.70-03 — 결과 알림 주소 칸 db_req/{앱}/{uid}/tok (A-Z a-z 0-9 : _ - · 20~4096자 · 글)');
+  {
+    const good = 'fcm:APA91b_Ab-0123456789';
+    const put = (app, uid, tokv, who = uid) => req('PUT', `db_req/${app}/${uid}`, { uid: who, body: R(app, app === 'tally' ? { name: '박새사람', tok: tokv } : { tok: tokv }) });
+    ok(await put('cone', 'UT', good) === 200 && await put('tally', 'UT', good) === 200, '좋은 주소 통과(콘앱·검수앱)');
+    ok(await put('cone', 'UT', 'a'.repeat(20)) === 200 && await put('cone', 'UT', 'a'.repeat(4096)) === 200, '경계 20자·4096자 통과');
+    ok(await put('cone', 'UT', 'a'.repeat(19)) === 401 && await put('cone', 'UT', '') === 401, '19자·빈 글 거절');
+    ok(await put('cone', 'UT', 'a'.repeat(4097)) === 401, '4097자 거절');
+    for (const [c, why] of [[' ', '빈칸'], ['.', '점'], ['/', '빗금'], ['!', '느낌표'], ['가', '한글'], ['\n', '줄바꿈'], ['\\', '역빗금']]) ok(await put('cone', 'UT', good + c) === 401, `이상한 글자(${why}) 거절`);
+    ok(await put('cone', 'UT', 1234567890123456789012) === 401 && await put('cone', 'UT', { a: good }) === 401 && await put('cone', 'UT', true) === 401, '글이 아닌 값(숫자·묶음·참거짓) 거절');
+    ok(await put('cone', 'UOTHER', good, 'UT') === 401 && await put('tally', 'UX', good, 'UT') === 401, '남의 칸에 주소 쓰기 거절');
+    ok(await req('PUT', 'db_req/cone/UOTHER/tok', { uid: 'UT', body: good }) === 401 && await req('GET', 'db_req/cone/UT/tok', { uid: 'UB' }) === 401, '남의 주소 칸 하나만 쓰기·읽기도 거절');
+    ok(await req('PUT', 'db_req/cone/UEX2', { uid: 'UEX2', body: R('cone', { tok: good, pushAt: 1 }) }) === 401, '폰은 수집기 표시(pushAt)를 못 쓴다(목록 밖 칸)');
+  }
+  console.log('[4b] 5.70-03 — 요청서를 먼저 보내고 tok 한 칸만 뒤에 붙인다');
+  {
+    const good = 'fcm:APA91b_Ab-0123456789';
+    const at0 = now - 3600e3;   // 요청서 at 이 오래돼도 tok 한 칸 쓰기는 at 을 다시 쓰지 않는다
+    const cell = async (app, u) => { const r = await fetch(`http://${HOST}/db_req/${app}/${u}.json?ns=${NS}`, { headers: { Authorization: 'Bearer owner' } }); return r.json(); };
+    const tk = (app, u, who = u, body = good) => req('PUT', `db_req/${app}/${u}/tok`, { uid: who, body });
+    for (const app of ['tally', 'cone']) {
+      await req('PUT', `db_req/${app}/T_WAIT`, { admin: true, body: { app, at: at0, st: 'wait', memo: '', name: '박새사람' } });
+      ok(await tk(app, 'T_WAIT') === 200, `${app} — 자기 칸이 대기면 tok 한 칸 쓰기 200`);
+      const c = await cell(app, 'T_WAIT');
+      ok(c && c.tok === good && c.at === at0 && c.st === 'wait' && c.name === '박새사람', `${app} — at·다른 칸은 그대로`);
+      ok(await tk(app, 'T_NONE') === 401 && await cell(app, 'T_NONE') === null, `${app} — 요청 칸이 없으면 401(칸이 생기지 않는다)`);
+      for (const [u, extra, why] of [['T_NO', { st: 'no' }, '거부'], ['T_OK', { st: 'ok' }, '승인'], ['T_OKX', { st: 'ok', exp: now - 1000 }, '만료된 승인'], ['T_REV', { st: 'revoked' }, '거둠']]) {
+        await req('PUT', `db_req/${app}/${u}`, { admin: true, body: { app, at: at0, memo: '', ...extra } });
+        ok(await tk(app, u) === 401 && !('tok' in (await cell(app, u))), `${app} — ${why} 칸은 401`);
+      }
+      ok(await tk(app, 'T_WAIT', 'T_OTHER') === 401, `${app} — 남의 대기 칸은 401`);
+      ok(await tk(app, 'T_WAIT', 'T_WAIT', 'a'.repeat(19)) === 401 && (await cell(app, 'T_WAIT')).tok === good, `${app} — 대기 칸이어도 꼴이 틀린 주소는 401`);
+    }
+    await req('PUT', 'db_req/cone/T_HOLD', { admin: true, body: { app: 'cone', at: at0, st: 'wait', memo: '', hold: { at: now } } });
+    ok(await tk('cone', 'T_HOLD') === 200, '창구가 표시(hold)를 적어 둔 대기 칸에도 tok 은 붙는다');
+  }
   console.log('[5] 1단계 배포용 rules_indexon_stage1.json — 지금처럼 열림 + at 색인');
   {
     const st1 = fs.readFileSync(path.join(root, 'rules_indexon_stage1.json'), 'utf8');

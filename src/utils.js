@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.70-02'   // 5.70-02 작업 화면 수리 일곱 — 선적 [해치커버 클로즈] 뒤 데크 단(closeThenDeck) · 이미 닫았거나 해치 보고를 안 하는 배는 홀드가 끝나면 저절로 데크 · 확인 뒤 0.8초 실번호 단추 잠금(utils.confirmTapLocked) · [내 호기 그대로]를 장에 적어 첫 확인에서 다시 안 묻기(craneAsk.keepCraneFor) · 중단 뒤 재개 보고가 없으면 띠에 [재개 보고](mir.workPauseOf untilResume) · 양하 완료 취소 물음 글(utils.doneCancelAskOf) · 베이모드에 들어간 순간 첫 카드 칸 테두리 · 완료 취소한 컨을 맞교환해도 카드 자리가 맞교환 자리를 따른다(SearchPanel 병합이 양하 records 의 옛 계획 자리로 덮지 않는다)
+export const APP_VERSION = 'TallyOne 5.70-03'   // 5.70-03 끊긴 출입 결과 알림 되살리기 — 잠근 판의 요청서(db_req)는 지금까지와 같은 몸통으로 먼저 보내고, 알림 허락(누름 안에서 먼저 묻는다)과 주소가 나오면 tok 한 칸만 붙인다(dbPass.putDbReqTok · useReq.useReqAttachTok · DbReqScreen · cone.html 3.12-04). 저절로 보내는 요청은 이미 허락한 폰만 · 규칙 한 칸 · 수집기 MailPilot 2.62-13
+// (앞 판) APP_VERSION = 'TallyOne 5.70-02'   // 5.70-02 작업 화면 수리 일곱 — 선적 [해치커버 클로즈] 뒤 데크 단(closeThenDeck) · 이미 닫았거나 해치 보고를 안 하는 배는 홀드가 끝나면 저절로 데크 · 확인 뒤 0.8초 실번호 단추 잠금(utils.confirmTapLocked) · [내 호기 그대로]를 장에 적어 첫 확인에서 다시 안 묻기(craneAsk.keepCraneFor) · 중단 뒤 재개 보고가 없으면 띠에 [재개 보고](mir.workPauseOf untilResume) · 양하 완료 취소 물음 글(utils.doneCancelAskOf) · 베이모드에 들어간 순간 첫 카드 칸 테두리 · 완료 취소한 컨을 맞교환해도 카드 자리가 맞교환 자리를 따른다(SearchPanel 병합이 양하 records 의 옛 계획 자리로 덮지 않는다)
 // (앞 판) APP_VERSION = 'TallyOne 5.70-01'   // 5.70-01 폰 알림이 끊기면 앱이 스스로 되살린다 — 서버 명단에서 지워졌거나 7일 갱신이 «없는 번호»로 거절되면 구독을 끊고 새 번호를 받는다(push.js · pushRefresh.js 판정 한 벌) · 껐다 켜도 새 번호 · 다시 볼 때 5분 간격으로 내 칸 하나만 확인 · 칸은 실제로 올 수 있을 때만 «켜짐» · 까닭은 activity_log push. 검수사 2026-12-24 «켜기 끄기 반응이 없음 색만 바뀔뿐». 연막 pushrevive.
 // (앞 판) APP_VERSION = 'TallyOne 5.70'   // 5.70 RZOR 선적 중 자동 덱플랜 — 순번 재료를 완료 기록(시각 + 실제 자리)에서도 얻는다(rzorDeckPredict.rzorSeqSourceOf 한 벌) · 크레인 베이 22/14 가르기(rzorCraneBayOf) · 예측 칸은 조회창에서 [이 칸에 선적]을 눌러야 적힌다 · 가3~가7(호기 물음 단추 크기 · 맞교환 알림 · 마감 점검 리퍼 글 · «시작 전» · 지난달 Console 숫자). 연막 rzorseq570.
 // (앞 판) APP_VERSION = 'TallyOne 5.69'   // 5.69 PORT-MIS 신고는 그 항차 작업 예정(planDate 시작 12시간 전 ~ 끝 24시간 뒤)과 맞을 때만 붙는다 — 판정 한 벌 portMisCore.portMisFitOf · 왜 없는지는 lookPortMis(신고가 아예 없음 / 지난·다음 기항 것만 있음) · 없으면 null(지난 것이라도 돌려주던 길을 없앴다) · 항차에 적힌 선석(info.berth)도 지난 기항 신고의 것이면 안 보인다(shownBerthOf 한 벌 — 홈·로그인·수석·미르·콘앱) · 신고도착은 오늘이 아니면 날짜까지. 실측 2026-12-24 RZOR R143E·TMPZ 2044E·XTPG 555E·DXQD 2649W·SWSR 2613N. 연막 portmisfit569 · conebright31203.
@@ -156,7 +157,8 @@ export const APP_VERSION = 'TallyOne 5.70-02'   // 5.70-02 작업 화면 수리 
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.70 보완 — 선적 해치커버를 닫으면 바로 데크로 가고, 확인을 두 번 눌러도 한 번만 됩니다. 재개 보고를 빠뜨리면 [재개 보고] 줄이 남습니다.';
+export const APP_NOTE = '5.70 보완 — 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 허락하지 않아도 요청은 바로 갑니다.';
+// (앞 판) APP_NOTE = '5.70 보완 — 선적 해치커버를 닫으면 바로 데크로 가고, 확인을 두 번 눌러도 한 번만 됩니다. 재개 보고를 빠뜨리면 [재개 보고] 줄이 남습니다.';
 // (앞 판) APP_NOTE = '5.70 RZOR 선적 중에도 덱플랜에 실은 컨이 보입니다. 덱은 짐작이고 예측 칸을 누르면 컨과 칸을 확인한 뒤 [이 칸에 선적]으로 적습니다.';
 // (앞 판) APP_NOTE = '5.69 지난 기항의 PORT-MIS 신고가 이번 항차에 붙지 않습니다. 이번 신고가 아직 없으면 선석과 신고 번호가 빈칸으로 나오고, 신고가 올라오면 저절로 채워집니다.';
 // (앞 판) APP_NOTE = '5.68 미르에게 누가 몇 시 몇 분에 무엇을 했는지 말하면 그 이름과 시각으로 적습니다. 호기 철수와 장비교체, 중단 사유, 검수원 교대가 모두 됩니다.';

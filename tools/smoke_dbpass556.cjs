@@ -206,7 +206,10 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   r = await call(api, { op: 'approve', app: 'tally', uid: 'UREQ1', act: 'revoke', tokens: ['OWNERTOKEN'] });
   ok(r.body.ok && !(f.tree().db_allow || {}).UREQ1, '거두기 — 그 앱 칸(마지막 칸이면 출입증째)');
   ok(f.tree().db_req.tally.UREQ1.st === 'revoked', '거두기 — 그 uid 의 요청 칸은 st revoked(규칙상 다시 낼 수 있음 · 02d-8)');
-  ok(r.body.ok && f.calls.some((c) => c.p === '/db_req/tally' && /orderBy=%22at%22/.test(c.q) && /limitToLast=200/.test(c.q)) && A.REQ_LIST_MAX === 200, '목록 — 앱마다 최근 200장만 받는다(02d-4)');
+  {   // 5.70 창구 — 산 출입증·기다리는 줄은 오래돼도 나와야 해서 1,000줄까지는 통째로 읽는다. 줄 수는 몸통보다 먼저(shallow) 안다. 최근 200장만 받는 것은 1,000줄을 넘을 때다(smoke_admit_gate)
+    const qs = f.calls.filter((c) => c.p === '/db_req/tally' && c.m === 'GET').map((c) => c.q);
+    ok(r.body.ok && /shallow=true/.test(qs[0]) && !/orderBy|limitToLast/.test(qs[1]) && A.REQ_LIST_MAX === 200 && A.READ_ALL_MAX === 1000, '목록 — 줄 수부터 알고(shallow) 1,000줄까지는 통째로 읽는다');
+  }
   console.log('[3a] 02d — 거두기 뒤 전체 exp 다시 계산 · 승인 때 빈 이름으로 덮지 않음 · 소유자 묶음 목록·거두기');
   {
     const T0 = now0 + 1000, CE = T0 + 5e6;
@@ -237,9 +240,10 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     const REQT = { db_req: { tally: { UT1: { app: 'tally', at: now0 - 5000, st: 'wait', name: '이형출' } }, cone: { UC9: { app: 'cone', at: now0 - 4000, st: 'wait' } } } };
     const STAGE1 = JSON.parse(rd('rules_indexon_stage1.json'));
     const NOW_RULES = JSON.parse(JSON.stringify(STAGE1)); delete NOW_RULES.rules.db_req;   // 지금 실 규칙(색인 없음 · _claude\xcheck\…\data\rules_now.json 과 같은 꼴)
-    let x = mk(JSON.parse(JSON.stringify(REQT)), {}, NOW_RULES);
+    const MANY = JSON.parse(JSON.stringify(REQT)); for (let k = 0; k < 1000; k++) MANY.db_req.tally['M' + k] = { app: 'tally', at: now0 - 9e6 - k, st: 'no' };   // 5.70 창구 — 색인은 1,000줄을 넘을 때만 쓴다
+    let x = mk(MANY, {}, NOW_RULES);
     r = await call(x.api, { op: 'reqList', tokens: ['OWNERTOKEN'] });
-    ok(r.code === 503 && /Index not defined/.test(r.body.why), `가짜 DB 도 색인 없는 orderBy 는 400 — 지금 규칙 그대로면 목록이 안 열린다(${r.code})`);
+    ok(r.code === 503 && /Index not defined/.test(r.body.why), `가짜 DB 도 색인 없는 orderBy 는 400 — 1,000줄을 넘으면 색인 없는 규칙으로는 목록이 안 열린다(${r.code})`);
     x = mk(JSON.parse(JSON.stringify(REQT)), {}, STAGE1);
     r = await call(x.api, { op: 'reqList', tokens: ['OWNERTOKEN'] });
     ok(r.body.ok && r.body.rows.length === 2, '1단계 배포용 rules_indexon_stage1.json(지금 규칙 + db_req/$app at 색인) — 목록이 열린다');

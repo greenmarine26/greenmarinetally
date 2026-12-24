@@ -6,6 +6,7 @@
 import { CLAUDE_PROXY_URL } from './proxyUrl.js';
 import { FB_CONFIG } from './fbConfig.js';
 import { tmoSignal } from './fetchTimeout.js';   // 응답 없으면 끊는다(4.56-01 한 벌)
+import { isPushTok } from './useReq.js';   // 5.70-03 결과 알림 주소(FCM 토큰) 꼴 한 벌 — useReq 는 순수 함수뿐이라 번들에는 이 판정만 실린다
 
 export const DB_GATE_ENFORCE = true;   // ★ 5.56-01 잠근 판(검수사 2026-12-15 19:21 «지금 바로 잠그세요») — 승인 안 된 uid 는 사용 요청서 화면. 앞 판 줄 ↓
 // (앞 판 5.56) export const DB_GATE_ENFORCE = false;   // ⛔ 2단계 잠금 판에서만 true(규칙 잠금과 같은 날). 1단계는 false — 막힌 기기도 앱을 그대로 쓴다
@@ -270,6 +271,21 @@ export async function sendDbReq(input, fetchImpl) {
     try { await f(`${FB_CONFIG.databaseURL}/db_req_log/${uid}/l${Math.floor(b.rec.at / 1000) % DB_REQ_LOG_SLOTS}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: 'req', app: b.rec.app, at: b.rec.at, name: b.rec.name || '', memo: b.rec.memo }), signal: tmoSignal(10000) }); }
     catch (e) { console.warn('[출입증 요청] 보관 기록을 남기지 못함(요청은 보냄)', e && e.message); }
     return { ok: true, rec: v };
+  } catch (e) { return { ok: false, reason: '보내지 못했습니다 — ' + String((e && e.message) || e) }; }
+}
+/** 5.70-03 보낸 요청서에 결과 알림 주소(tok) 한 칸만 붙인다 — 요청서는 주소를 기다리지 않고 먼저 간다. at 은 바뀌지 않는다.
+ *  거절(옛 규칙 · 이미 승인·거부됨) · 끊김이어도 요청서는 이미 가 있으니 까닭만 돌려준다. 수집기가 알린 뒤 지운다. */
+export async function putDbReqTok(app, tok, fetchImpl) {
+  const f = fetchImpl || ((u, o) => fetch(u, { signal: tmoSignal(10000), ...o }));
+  const uid = dbPassUid();
+  if ((app !== 'tally' && app !== 'cone') || !/^[A-Za-z0-9]{1,128}$/.test(uid) || !isPushTok(tok)) return { ok: false, reason: '알림 주소를 붙일 수 없습니다.' };
+  const url = `${FB_CONFIG.databaseURL}/db_req/${app}/${uid}/tok.json`;
+  try {
+    const r = await f(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tok), signal: tmoSignal(10000) });
+    if (!r.ok) return { ok: false, reason: `저장 실패 HTTP ${r.status}` };
+    const back = await f(`${url}?_ck=${Date.now()}`, { cache: 'no-store', signal: tmoSignal(10000) });
+    if (back.ok && (await back.json()) !== tok) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다.' };
+    return { ok: true };
   } catch (e) { return { ok: false, reason: '보내지 못했습니다 — ' + String((e && e.message) || e) }; }
 }
 /** 내 요청서 읽기 — 없으면 null */
