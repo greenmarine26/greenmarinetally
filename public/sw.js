@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.71';
-const NOTE = '5.71 콘앱 첫 화면이 바뀌었습니다. 호기마다 할 일이 카드로 뜨고 아래 탭 다섯으로 옮겨 다닙니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.72';
+const NOTE = '[관리] 5.72 X-RAY 봉인에 새 화면이 생겼습니다. 메뉴의 화면 · 소리 · 글자에서 고르며 처음에는 지금 화면입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

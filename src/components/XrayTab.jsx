@@ -38,6 +38,9 @@ import { lookPortMis, shipIdentityOf } from '../portMisMatch.js';   // 2.78: POR
 import { resolveShipDisplayName } from './ShipIntroCard.jsx';   // 2.26-01: 선박 풀네임은 정본 한 벌로
 import { openXrayListPrint } from '../inspectionList.js';        // 2.26-02: 인쇄는 검수리스트·VGM 과 같은 벌(별도 문서)
 import { deckCoordMap } from '../rzorPlan.js';                   // 4.04-01: RZOR 선내위치 = 덱플랜 좌표 «덱_줄_칸»
+import Xray2 from '../xray2/Xray2.jsx';   // X-RAY 봉인 새 화면 — 자료·저장·출력은 이 파일의 것을 넘겨받는다
+import { isNewXrayOn, NEW_XRAY_EVENT } from '../xray2/xrayPick.js';
+import { xraySaving, xraySaveOf } from '../xray2/xraySaves.js';
 import CnText, { CnInline } from './CnText.jsx';   // 5.00-02: 문장 속 컨 번호도 한 벌 —   // 5.00 컨 번호 한 벌
 
 //  세관 파일의 화물구분 4종 — 실측 64개 358행(X-RAY 252 · Sea & Air 84 · 반입후검사 14 · 즉시검사 8).
@@ -60,8 +63,15 @@ const posOf = (r) => (r && r.deckPos) || pos(r);
 
 export default function XrayTab({ voyage, voyageKey, mode, containers = [], inspector = '',
                                   xrayMap = {}, xraySeals = {}, compMap = {}, portMisData = NO_PORTMIS,
-                                  autoPrint = false, onPrinted = null }) {   // 4.33: autoPrint — 출력센터 «X-RAY 리스트» 가 이 탭을 숨겨 올려 [출력] 단추를 한 번 눌러 준다(인쇄 계산은 이 탭 한 벌)
+                                  autoPrint = false, onPrinted = null, onOpenContainer = null, onBack = null }) {   // 4.33: autoPrint — 출력센터 «X-RAY 리스트» 가 이 탭을 숨겨 올려 [출력] 단추를 한 번 눌러 준다(인쇄 계산은 이 탭 한 벌)
   const [kindFilter, setKindFilter] = useState('');
+  //  화면 고르기(«설정 → 화면») — 누르면 열린 탭이 바로 바뀐다.
+  const [newOn, setNewOn] = useState(isNewXrayOn);
+  useEffect(() => {
+    const h = () => setNewOn(isNewXrayOn());
+    window.addEventListener(NEW_XRAY_EVENT, h);
+    return () => window.removeEventListener(NEW_XRAY_EVENT, h);
+  }, []);
   const [q, setQ] = useState('');
   //  2.39: 표에서 바로 고친다 — 사무실에서 미리 채워 인쇄해 나가려면 컨을 하나씩 열 수 없다.
   //  편집 상태는 한 벌만 둔다(같은 순간에 두 칸을 고치지 않는다).
@@ -249,12 +259,14 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
       alert('MRN 을 저장하지 못했습니다 — ' + (e && e.message ? e.message : e) + '\n다시 시도해 주십시오.');
     } finally { setMrnBusy(false); }
   }
+  //  저장 부름 한 벌 — 지금 화면(saveXray)과 새 화면(xray2)이 같이 쓴다.
+  const writeXray = (cn, seal, eseal, sealerOpt) => fbSetXraySeal(voyageKey, cn, String(seal || '').trim().toUpperCase(),
+    String(eseal || '').trim(), inspector, sealerOpt);
   async function saveXray(cn, seal, eseal, sealerOpt) {
     if (!canEdit) return;
     setBusy(cn);
     try {
-      await fbSetXraySeal(voyageKey, cn, String(seal || '').trim().toUpperCase(),
-                          String(eseal || '').trim(), inspector, sealerOpt);
+      await writeXray(cn, seal, eseal, sealerOpt);
     } catch (e) {
       alert('저장하지 못했습니다 — ' + (e && e.message ? e.message : e) + '\n다시 시도해 주십시오.');
     } finally { setBusy(''); setEdit(null); }
@@ -315,14 +327,14 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
       setBulk({ run: false, ask: false, msg: '파트너 이름이 내 이름과 같습니다. 파트너 이름을 다시 확인해 주십시오.' });
       return;
     }
-    if (busy) {   // 표에서 방금 입력한 칸이 아직 저장 중이면 그 값이 반영되기 전에 옛 값을 다시 쓰게 된다
+    if (busy || xraySaving(voyageKey)) {   // 표에서 방금 입력한 칸이 아직 저장 중이면 그 값이 반영되기 전에 옛 값을 다시 쓰게 된다
       setBulk({ run: false, ask: false, msg: '저장 중인 칸이 있습니다. 잠시 뒤 다시 눌러 주십시오.' });
       return;
     }
     bulkBusy.current = true;
     try {
       if (name === partner.trim()) setPartnerName(name); else if (name === partner2.trim()) setPartnerName2(name);
-      const targets = restRows.slice();   // 누른 순간의 남은 컨 — 저장 직전에 한 대씩 최신 줄로 다시 본다
+      const targets = restRows.filter((r) => !xraySaveOf(voyageKey, r.cn));   // 누른 순간의 남은 컨(저장이 안 된 컨은 뺀다) — 저장 직전에 한 대씩 최신 줄로 다시 본다
       setBulk({ run: true, ask: false, msg: `등록 중 0/${targets.length}` });
       const fails = [], skipped = [];
       let done = 0;
@@ -345,10 +357,13 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
         setBulk({ run: true, ask: false, msg: `등록 중 ${i + 1}/${targets.length}` });
       }
       if (!alive.current) return;
+      //  새 화면 — 저장이 안 돼 일괄에서 뺀 컨을 결과 글에 적는다(지금 화면의 글은 그대로).
+      const left = newOn ? rows.filter((r) => !r.sealer && xraySaveOf(voyageKey, r.cn)).map((r) => r.cn) : [];
       setBulk({ run: false, ask: false,
         msg: `${done}대를 ${name} 몫으로 등록했습니다.`
           + (skipped.length ? ` ${skipped.length}대는 그 사이 봉인자나 번호가 바뀌어 건너뛰었습니다 — ${skipped.map((c) => c).join(' · ')}.` : '')
-          + (fails.length ? ` ${fails.length}대는 저장하지 못했습니다 — ${fails.map((c) => c).join(' · ')} · 다시 눌러 주십시오.` : '') });
+          + (fails.length ? ` ${fails.length}대는 저장하지 못했습니다 — ${fails.map((c) => c).join(' · ')} · 다시 눌러 주십시오.` : '')
+          + (left.length ? ` 저장이 안 된 ${left.length}대는 뺐습니다 — ${left.join(' · ')}.` : '') });
     } finally { bulkBusy.current = false; }
   }
   //  내 몫이 한 대도 없는데 누르면 한 번 묻는다 — 내 컨까지 전부 파트너 이름으로 가는 실수를 막는다.
@@ -376,37 +391,30 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
 
   const title = `${head.name} ${head.voy}`.trim();
 
-  if (mode !== 'discharge' && !rows.length) {
-    return <div className="p-6 text-center text-sm2 text-dim-400">X-RAY 목록은 양하에서 봅니다.</div>;
-  }
+  //  출력 부름 한 곳 — 지금 화면·새 화면·출력센터(autoPrint)가 같은 종이를 낸다.
+  const printList = () => openXrayListPrint(
+          shown.map(r => ({ ...r, pos: posOf(r) })),
+          /* ★ 2.26-07 (검수사 정정 2026-08-24) — *«20대 전부가 XRAY입니다. 다만 구분만 틀린것»*
+             세관 목록에 오른 것은 **전부 X-RAY 대상**이고, 「화물구분」은 그 안의 **검사 유형**이다.
+             종전 부제 «전체 20대 · X-RAY 5대» 는 5대만 대상인 것처럼 읽혔다.
+             ⇒ 총 대수를 앞에 두고, 구분은 **내역으로 전부** 나열한다(없는 구분은 뺀다). */
+          /* ★ 2.39 — 머리에 **봉인 진행**을 얹는다. 검수사 확정 —
+               *«출력물 한장은 사무실에 제출을 해야 합니다. 단 마무리 될경우에만.
+               작업을 인계해야 될때는 다음 검수자에게 봉인한것 까지만 봉인자가 기록된것을
+               출력물로 넘겨야 합니다.»*
+               같은 종이가 두 가지로 쓰이므로, 어느 쪽인지 **종이 자신이 말해야** 한다.
+               미완본을 사무실에 잘못 내는 것을 막는 유일한 장치다.
+               ⚠ 인쇄 파일(inspectionList.js)은 손대지 않는다 — 그 머리는 이미 head.sub 를 그린다. */
+          { ...head, voyageKey, sub: `전체 ${rows.length}대`
+            + (kindFilter ? ` 중 ${kindFilter} ${shown.length}대`
+                          : (() => { const d = KINDS.map(k => counts[k.k] ? `${k.k} ${counts[k.k]}` : '')
+                                       .filter(Boolean).join(' · ');
+                                     return d ? ` (${d})` : ''; })())
+            + ` · 봉인 ${sealedCount}/${rows.length}`
+            + (sealedCount === rows.length && rows.length ? ' 완료' : ' (인계용)') },
+          PER_PAGE);
 
-  return (
-    <div className="space-y-3">
-      <style>{`
-        /*  2.26-02: 인쇄 CSS 는 여기 없다 — 인쇄는 별도 문서로 연다(inspectionList.generateXrayListHTML).
-            2.26 은 앱 화면 안에 인쇄 블록을 두고 @media print 로 형제를 가렸는데, 그 블록이
-            body 직계가 아니라 #root 안이라 **부모가 숨으면 같이 숨어** 미리보기가 새까맣게 나왔다. */
-      `}</style>
-
-      {/* ── 조회 ── */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-        {/* 첫 장이 «X-RAY 대상 전체» 다 — 뒤 넷은 그 안의 검사 유형 구분이지 대상 여부가 아니다. */}
-        {[{ k: '', t: 'X-RAY 대상', n: counts._all, c: 'text-dim-100', bg: 'bg-ink-800/60 border-line' },
-          ...KINDS.map((x) => ({ k: x.k, t: x.k, n: counts[x.k] || 0, c: x.c, bg: x.bg }))].map((x) => (
-          <button key={x.k || 'all'} onClick={() => setKindFilter(x.k)}
-            className={`rounded-btn border p-3 text-left ${x.bg} ${kindFilter === x.k ? 'ring-2 ring-amber-400' : ''}`}>
-            <div className="text-2xs text-dim-300">{x.t}</div>
-            <div className={`text-2xl font-black leading-none mt-1 ${x.c}`}>{x.n}</div>
-          </button>
-        ))}
-      </div>
-
-      {/*  2.26-05: MRN 이 비면 **왜 비었는지** 말한다 — 조용히 빈칸으로 두지 않는다(3금지 ③).
-           PORT-MIS 엑셀을 2.26 이후에 다시 올려야 MRN 이 담긴다(그 전 레코드엔 필드가 없다). */}
-      {/*  ★ 2.77 — MRN 을 이 자리에서 적는다. 종전엔 «엑셀을 다시 올리세요» 라고만 했는데,
-           PORT-MIS 에 등록이 없는 배(SWTD 등)는 몇 번을 올려도 안 채워진다 — 원천이 없다.
-           그때 검수사가 스스로 넣을 길이 없어 클로드가 DB 에 직접 넣어 주고 있었다. */}
-      {!!rows.length && (mrnEdit !== null ? (
+  const mrnBlock = !!rows.length && (mrnEdit !== null ? (
         <div className="rounded-pill border border-amber-500/40 bg-amber-500/10 px-3 py-2 space-y-1.5">
           <div className="text-xxs font-bold text-amber-200">
             MRN {mode === 'loading' ? '(출항 · E 로 끝남)' : '(입항 · I 로 끝남)'} — 서류 머리표에 찍힙니다
@@ -446,9 +454,8 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
           <button onClick={() => setMrnEdit(head.mrn || '')} disabled={!voyageKey}
             className="px-2 py-0.5 rounded-pill bg-ink-800 hover:bg-ink-700 text-dim-200 disabled:opacity-50">고치기 ✏</button>
         </div>
-      ))}
-      {/* ★ 3.59: 세관 검수예정 목록 — 올리는 곳·출처·서류 상태 한 줄. 한 번 올리면 모든 항차에 적용된다. */}
-      {mode === 'discharge' && (
+      ));
+  const icBlock = mode === 'discharge' && (
         <div className="text-2xs text-dim-300 space-y-0.5">
           {head.mrn && <div>번호 출처: {head.mrnSrc === 'hand' ? '손으로 적은 값' : head.mrnSrc === 'list' ? '세관 검수예정 목록' : 'PORT-MIS'}{head.mrnConflict ? <span className="text-rose-300"> · ⚠ PORT-MIS 번호({head.mrnConflict})와 다릅니다</span> : ''}</div>}
           {head.icStatus && <div className="text-sky-200">서류 상태: {head.icStatus}</div>}
@@ -460,7 +467,54 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
           )}
           {icMsg && <span className="ml-2 text-amber-200">{icMsg}</span>}
         </div>
-      )}
+      );
+  //  새 화면 — 켜져 있으면 값과 함수만 넘긴다. 출력센터의 자동 출력(autoPrint)은 숨겨 올리는 것이라 지금 화면의 [출력] 을 그대로 누른다.
+  if (newOn && !autoPrint) {
+    return (
+      <Xray2 voyageKey={voyageKey} mode={mode} info={info} head={head} rows={rows} shown={shown} rowsRef={rowsRef}
+        counts={counts} kinds={KINDS} kindFilter={kindFilter} setKindFilter={setKindFilter} q={q} setQ={setQ}
+        sealedCount={sealedCount} pages={pages.length} printList={printList} writeXray={writeXray} posOf={posOf}
+        canEdit={canEdit} viewOnly={viewOnly} exec={isExecOnly(inspector) || isExecOnly(activeChoiceName())} inspector={inspector} myName={myName}
+        partner={partner} setPartner={setPartner} partner2={partner2} setPartner2={setPartner2}
+        restRows={restRows} mineCount={mineCount} bulk={bulk} setBulk={setBulk} onRestClick={onRestClick} registerRest={registerRest}
+        sealerChoices={sealerChoices} mrnBlock={mrnBlock} icBlock={icBlock} onBack={onBack}
+        onOpenContainer={onOpenContainer && ((cn) => onOpenContainer(containers.find((c) => c.cn === cn) || { cn, _mode: mode }))} />
+    );
+  }
+
+  if (mode !== 'discharge' && !rows.length) {
+    return <div className="p-6 text-center text-sm2 text-dim-400">X-RAY 목록은 양하에서 봅니다.</div>;
+  }
+
+  return (
+    <div className="space-y-3">
+      <style>{`
+        /*  2.26-02: 인쇄 CSS 는 여기 없다 — 인쇄는 별도 문서로 연다(inspectionList.generateXrayListHTML).
+            2.26 은 앱 화면 안에 인쇄 블록을 두고 @media print 로 형제를 가렸는데, 그 블록이
+            body 직계가 아니라 #root 안이라 **부모가 숨으면 같이 숨어** 미리보기가 새까맣게 나왔다. */
+      `}</style>
+
+      {/* ── 조회 ── */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+        {/* 첫 장이 «X-RAY 대상 전체» 다 — 뒤 넷은 그 안의 검사 유형 구분이지 대상 여부가 아니다. */}
+        {[{ k: '', t: 'X-RAY 대상', n: counts._all, c: 'text-dim-100', bg: 'bg-ink-800/60 border-line' },
+          ...KINDS.map((x) => ({ k: x.k, t: x.k, n: counts[x.k] || 0, c: x.c, bg: x.bg }))].map((x) => (
+          <button key={x.k || 'all'} onClick={() => setKindFilter(x.k)}
+            className={`rounded-btn border p-3 text-left ${x.bg} ${kindFilter === x.k ? 'ring-2 ring-amber-400' : ''}`}>
+            <div className="text-2xs text-dim-300">{x.t}</div>
+            <div className={`text-2xl font-black leading-none mt-1 ${x.c}`}>{x.n}</div>
+          </button>
+        ))}
+      </div>
+
+      {/*  2.26-05: MRN 이 비면 **왜 비었는지** 말한다 — 조용히 빈칸으로 두지 않는다(3금지 ③).
+           PORT-MIS 엑셀을 2.26 이후에 다시 올려야 MRN 이 담긴다(그 전 레코드엔 필드가 없다). */}
+      {/*  ★ 2.77 — MRN 을 이 자리에서 적는다. 종전엔 «엑셀을 다시 올리세요» 라고만 했는데,
+           PORT-MIS 에 등록이 없는 배(SWTD 등)는 몇 번을 올려도 안 채워진다 — 원천이 없다.
+           그때 검수사가 스스로 넣을 길이 없어 클로드가 DB 에 직접 넣어 주고 있었다. */}
+      {mrnBlock}
+      {/* ★ 3.59: 세관 검수예정 목록 — 올리는 곳·출처·서류 상태 한 줄. 한 번 올리면 모든 항차에 적용된다. */}
+      {icBlock}
       {/* 4.32 — 짝 이름: 한 번만 적어 두면 봉인자 칸에 «짝 이름» 단추가 생긴다(짝이 자기 이름으로 로그인하지 않아도 된다).
           4.50 — 같은 이름 칸을 두 단계 카드로 올렸다. ① 내 몫(표의 체크칸) → ② 파트너 몫(남은 컨 전부를 한 번에). 표를 옆으로 밀지 않아도 보인다. */}
       <div className="bg-ink-900 border border-line rounded-btn p-3 space-y-2 text-xs2" data-testid="xray-sealer-card">
@@ -521,27 +575,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
         </div>
         {/* 조회의 필터·검색이 그대로 인쇄로 간다(시안 «연계» — 같은 `shown` 을 넘긴다).
             머리 부제는 그 결과를 밝힌다 — «전체 N대 · X-RAY M대», 필터가 걸렸으면 그것도. */}
-        <button onClick={() => openXrayListPrint(
-          shown.map(r => ({ ...r, pos: posOf(r) })),
-          /* ★ 2.26-07 (검수사 정정 2026-08-24) — *«20대 전부가 XRAY입니다. 다만 구분만 틀린것»*
-             세관 목록에 오른 것은 **전부 X-RAY 대상**이고, 「화물구분」은 그 안의 **검사 유형**이다.
-             종전 부제 «전체 20대 · X-RAY 5대» 는 5대만 대상인 것처럼 읽혔다.
-             ⇒ 총 대수를 앞에 두고, 구분은 **내역으로 전부** 나열한다(없는 구분은 뺀다). */
-          /* ★ 2.39 — 머리에 **봉인 진행**을 얹는다. 검수사 확정 —
-               *«출력물 한장은 사무실에 제출을 해야 합니다. 단 마무리 될경우에만.
-               작업을 인계해야 될때는 다음 검수자에게 봉인한것 까지만 봉인자가 기록된것을
-               출력물로 넘겨야 합니다.»*
-               같은 종이가 두 가지로 쓰이므로, 어느 쪽인지 **종이 자신이 말해야** 한다.
-               미완본을 사무실에 잘못 내는 것을 막는 유일한 장치다.
-               ⚠ 인쇄 파일(inspectionList.js)은 손대지 않는다 — 그 머리는 이미 head.sub 를 그린다. */
-          { ...head, voyageKey, sub: `전체 ${rows.length}대`
-            + (kindFilter ? ` 중 ${kindFilter} ${shown.length}대`
-                          : (() => { const d = KINDS.map(k => counts[k.k] ? `${k.k} ${counts[k.k]}` : '')
-                                       .filter(Boolean).join(' · ');
-                                     return d ? ` (${d})` : ''; })())
-            + ` · 봉인 ${sealedCount}/${rows.length}`
-            + (sealedCount === rows.length && rows.length ? ' 완료' : ' (인계용)') },
-          PER_PAGE)}
+        <button onClick={printList}
           disabled={!shown.length} ref={printBtnRef}
           className="h-11 px-4 rounded-pill bg-amber-500 text-ink-950 font-bold text-sm2 flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40">
           <Printer className="w-4 h-4"/>출력 {pages.length > 1 ? `(${pages.length}장)` : ''}

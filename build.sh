@@ -1226,6 +1226,8 @@ node tools/smoke_deckdone.cjs "$PWD" || { echo "✗ RZOR 덱플랜 완료 표시
 node tools/smoke_deckprint404.cjs "$PWD" || { echo "✗ RZOR 덱플랜 출력 연막검사 실패 — 배포 금지"; exit 1; }
 # 4.04-01: RZOR X-RAY 탭 선내위치 = 덱플랜 좌표(C_8_21 · D_5_04) — 화면 표 · 인쇄 · 엑셀 상세 장, 실물 R109E·R106E 파일 + 보관소 실측 좌표
 node tools/smoke_xraydeckpos.cjs "$PWD" || { echo "✗ RZOR X-RAY 선내위치 연막검사 실패 — 배포 금지"; exit 1; }
+# X-RAY 봉인 새 화면(설정 → 화면 · 기본은 지금 화면) — 저장 거절·15초·차례·조회만 · 지금 화면은 adb002e0 과 글자까지 같음(사본 35항차). 실 Firebase 요청 없음.
+node tools/smoke_xray2.cjs "$PWD" || { echo "✗ X-RAY 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 # 4.04-02: RZOR 선내위치 «덱_줄_칸» 한 가지 — 미르 답 · 통계 탭 · CSV · 검색 목록 · 항차 화면 목록 · 콘앱 미르(실물 R109E 148대 + 보관소 실측 좌표, 비 RZOR 실항차 불변)
 node tools/smoke_deckposall402.cjs "$PWD" || { echo "✗ RZOR 선내위치 좌표 통일 연막검사 실패 — 배포 금지"; exit 1; }
 # 4.04-05: RZOR 선적(마감텔리) 출력·Excel CHASSIS 대수 = 마감텔리 파일 자신의 CHASSIS 표 — 실물 R106W·R079W·R075W·R091W·R070W · 생성 덱플랜 크레인 표시(R107E·R106E 실적)

@@ -19,6 +19,7 @@ import { speak, cnSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '..
 import { SKINS, getSkin, applySkin } from '../skin.js';   // 5.00 화면 고르기
 import { markSkinChosen } from './SkinIntro.jsx';
 import { isNewHomeOn, setNewHomeOn } from '../home2/newHomeSwitch.js';   // 5.59 새 화면 스위치
+import { isNewXrayOn, setNewXrayOn } from '../xray2/xrayPick.js';   // X-RAY 봉인 화면 고르기
 
 export default function DisplaySettingsModal({ open, onClose }) {
   const [bright, setBright] = useState(getBrightness);
@@ -27,6 +28,7 @@ export default function DisplaySettingsModal({ open, onClose }) {
   const [skin, setSkin] = useState(getSkin);
   const [cnStep, setCnStep] = useState(cnRateStep);
   const [newHome, setNewHome] = useState(isNewHomeOn);   // 5.59
+  const [newXray, setNewXray] = useState(isNewXrayOn);
   useEffect(() => { const h = () => setCnStep(cnRateStep()); window.addEventListener('gm-cn-rate', h); return () => window.removeEventListener('gm-cn-rate', h); }, []);   // 5.35: 컨번호 부르는 속도(자동 가이드 [속도] 단추와 같은 값)
   if (!open) return null;
 
@@ -83,6 +85,19 @@ export default function DisplaySettingsModal({ open, onClose }) {
               <button key={label} onClick={() => setNewHome(setNewHomeOn(on))} aria-pressed={newHome === on} data-ds-newhome-pick={on ? '1' : '0'}
                 className={`rounded-btn border px-3 py-2.5 text-sm2 font-bold ${newHome === on ? 'border-act bg-act/10 text-act' : 'border-line-strong bg-ink-800 text-dim-100'}`} style={{ minHeight: 'var(--tap)' }}>
                 {label}{newHome === on ? ' ✓' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* X-RAY 봉인 — 지금 화면 / 새 화면(이 기기에서만 · 기본은 지금 화면). 저장과 출력은 같다. */}
+        <div className="px-4 py-3 border-t border-line" data-ds-newxray="1">
+          <div className="text-2xs text-dim-300 mb-2">X-RAY 봉인 — 이 기기에서만 바뀝니다</div>
+          <div className="grid grid-cols-2 gap-2">
+            {[[false, '지금 화면'], [true, '새 화면']].map(([on, label]) => (
+              <button key={label} onClick={() => setNewXray(setNewXrayOn(on))} aria-pressed={newXray === on} data-ds-newxray-pick={on ? '1' : '0'}
+                className={`rounded-btn border px-3 py-2.5 text-sm2 font-bold ${newXray === on ? 'border-act bg-act/10 text-act' : 'border-line-strong bg-ink-800 text-dim-100'}`} style={{ minHeight: 'var(--tap)' }}>
+                {label}{newXray === on ? ' ✓' : ''}
               </button>
             ))}
           </div>
