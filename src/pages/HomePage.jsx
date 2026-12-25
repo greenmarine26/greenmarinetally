@@ -1904,6 +1904,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
   // V9.37-01: ⚡ 지금 처리 상태 ''|run|ok|fail|timeout — 4.25: 배마다 HomePage 가 들고 있다(상세를 다른 배로 바꿔도 남는다)
   const { zap, setZap, zapMsg, setZapMsg } = zapSt || { zap: '', zapMsg: '', setZap: () => {}, setZapMsg: () => {} };
   const sv = shipViewOf(voyage, pilotForecast);
+  const prevTxt = prevPortLine(voyage);
   const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge } = sv;
   //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌) 한 번 — 양하 총계 옆 «· MGN 후보 N»(02d)과 «베이별 진행» 카드가 같이 쓴다. 시각은 홈 30초 시계(hbNow)를 분으로 자른 nowMin.
   let _swAll = null;
@@ -2066,6 +2067,9 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
           return null;
         })()}
       </div>
+
+      {/* 5.76-01: 앞 항구(인천) 출항 — 일정 배지 줄 바로 아래. 줄·항차 화면·미르와 같은 한 벌(prevPort.prevPortLine) */}
+      {prevTxt && <div className="text-sm font-bold text-sky-300 break-keep" data-prevport="1">🚢 {prevTxt}</div>}
 
       {/* ── 2.09 (검수사 지시 2026-08-23 «각선박의 자세히 항로 약자와 항로 전체를 홈화면 각선박에 등록») — 4.25 상세는 늘 기항 순서까지 ── */}
       {laneRow && laneRow.lane && (

@@ -626,7 +626,7 @@ export function HomeShipDetail({
   const standby = (crew && crew.standbyNames) || [];
 
   return (
-    <div className="min-w-0 space-y-t1-3">
+    <div className="min-w-0 space-y-t1-3" data-home2-detail={v.key}>
       {/* ① 머리 */}
       <div className="flex min-w-0 flex-wrap items-start gap-x-t1-3 gap-y-t1-2">
         <button
@@ -674,7 +674,10 @@ export function HomeShipDetail({
       </div>
 
       {/* ② 딱지 */}
-      <div className="flex min-w-0 flex-wrap items-center gap-t1-2">{tags}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-t1-2" data-ship-tags="1">{tags}</div>
+
+      {/* 앞 항구(인천) 출항 — 일정 줄 바로 아래. 글은 homeVm 이 prevPort.prevPortLine 으로 만든 것 그대로 */}
+      {v.prevPort ? <div className="break-keep text-t1-sm font-semibold text-t1-info-hi" data-prevport="1">🚢 {v.prevPort}</div> : null}
 
       {/* ③ 항로 */}
       {renderLane()}

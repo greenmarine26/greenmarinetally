@@ -87,7 +87,10 @@ function lineOf(voyage, now) {
   const body = parts.filter(Boolean);
   if (!body.length) return '';
   const plan = wall(voyage.info.planDate);
+  //  늦음 두 갈래 — 하나만 붙인다. 떠나는 것부터 늦으면 그 말, 아니면 평택 도착 어림(출항 + 걸리는 시간)을 작업 예정 앞자리와 견준다.
+  //    걸리는 시간을 모르거나, 출항 예정이 지났는데 실제 출항이 없으면 도착 어림이 없다. 같은 시각은 늦은 것이 아니다.
   if (leaves && plan && plan < leaves) body.push(atd ? '작업 예정보다 늦게 떠났습니다' : '작업 예정보다 늦게 떠납니다');
+  else if (plan && (atd || etd >= nw) && sail > 0 && plan < leaves + sail * 60000) body.push('평택에 작업 예정보다 늦게 닿을 듯합니다');
   const readAt = num(p.readAt);
   if (!atd && readAt && now - readAt > STALE_MS) body.push(`${Math.floor((now - readAt) / H)}시간 전 자료`);
   return body.join(' · ');
