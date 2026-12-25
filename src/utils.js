@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.75'   // 5.75 관리앱 «출입» 새 장(기기마다 고른다 · 기본은 지금 화면) — GateBoard.jsx · 판정 ownerGate.js · 창구 부름 useGateData.js · 👑 useGateCrown.js · «기기 번호·고유 코드» 화면 글을 «기기인식번호»로. 퇴사 처리는 그 이름의 검수앱 폰·확실한 콘앱을 막고 기다리는 요청을 거부한다(retireCut.js · 검수사 2026-12-25 «17번 켜세요»). 연막 tools/smoke_gate571.cjs · smoke_gateboard571.cjs.
+export const APP_VERSION = 'TallyOne 5.75-01'   // 5.75-01 한 호기의 완료 보고가 다른 호기 폰을 «끝난 모드»로 만들지 않는다(craneModeDoneOf 한 벌 — 내 호기 보고 · 일한 호기 모두 보고 · 60분 조용함). 연막 craneend57302
+// (앞 판) APP_VERSION = 'TallyOne 5.75'   // 5.75 관리앱 «출입» 새 장(기기마다 고른다 · 기본은 지금 화면) — GateBoard.jsx · 판정 ownerGate.js · 창구 부름 useGateData.js · 👑 useGateCrown.js · «기기 번호·고유 코드» 화면 글을 «기기인식번호»로. 퇴사 처리는 그 이름의 검수앱 폰·확실한 콘앱을 막고 기다리는 요청을 거부한다(retireCut.js · 검수사 2026-12-25 «17번 켜세요»). 연막 tools/smoke_gate571.cjs · smoke_gateboard571.cjs.
 // (앞 판) APP_VERSION = 'TallyOne 5.74'   // 5.74 앞 항구(인천) 출항 예정 한 줄 — 홈 카드(옛·새)·항차 화면·미르가 같은 판정(prevPort.js)으로 · 항로표 KMV. 검수사 «NSDC 인천에서 언제 평택으로 출항예정인지 알수 있어?».
 // (앞 판) APP_VERSION = 'TallyOne 5.73-01'   // 5.73-01 화면의 틀린 숫자와 말 — 호기 줄은 지금 방향 수만(utils.craneCountOf) · 관리앱 «연 화면 수»는 화면 열기만 · 자료 센터 차례(dataCenterOrder) · 검수원 활동에 오늘 보관된 배(inspectorBoard.js) · 못 읽은 것을 «없음»이라 하지 않고 다시 읽음(fbGetSimple 던짐 · readMemo) · 요청 실패 글 한 벌(useReqSendFailText). 연막 wrongnum
 // (앞 판) APP_VERSION = 'TallyOne 5.73'   // 5.73 «돌아오기와 찾기» 새 화면(화면 고르기 한 벌 screenPick · 마지막 자리 lastPlace · [찾기] 장 · «알릴 것» 한 줄). 기본은 지금 화면. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?». 연막 find571.
@@ -164,7 +165,8 @@ export const APP_VERSION = 'TallyOne 5.75'   // 5.75 관리앱 «출입» 새 �
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '[관리] 5.75 «출입»에 골라 쓰는 새 출입 장이 생겼습니다. 퇴사 처리를 누르면 그 사람의 폰과 확실한 콘앱을 막고 요청도 거부합니다.';
+export const APP_NOTE = '5.71 에 이어 — 한 호기가 완료 보고를 해도 다른 호기 폰의 해치와 데크 물음이 그대로 나옵니다.'
+// (앞 판) APP_NOTE = '[관리] 5.75 «출입»에 골라 쓰는 새 출입 장이 생겼습니다. 퇴사 처리를 누르면 그 사람의 폰과 확실한 콘앱을 막고 요청도 거부합니다.';
 // (앞 판) APP_NOTE = '5.74 — 인천을 거쳐 오는 배는 인천 출항 예정과 평택 도착 어림이 배 카드·항차 화면에 보입니다. 미르에게 «인천에서 언제 떠나» 라고 물어도 됩니다.';
 // (앞 판) APP_NOTE = '5.71 에 이어 — 수석 상황판의 호기별 대수를 양하와 선적으로 나눠 셉니다. 검수원 활동의 오늘 대수에 보관된 배도 들어갑니다.'
 // (앞 판) APP_NOTE = '5.71 에 이어 — 화면 설정에서 «돌아오기와 찾기» 새 화면을 켤 수 있습니다. 켜면 하던 자리로 한 번에 돌아가고 컨 번호 찾기가 맨 위에 옵니다.';
@@ -9688,6 +9690,44 @@ export function pnctCraneEyeOf(voyage) {
       return n;
     },
   };
+}
+//  ★ 총괄 지시 #15 — **«이 폰의 모드가 끝났나» 한 벌**(자동 가이드의 해치·데크 물음을 쉬는 문). 종전엔 어느 호기의 완료 보고든 하나면 끝이라, 아직 일하는 다른 호기 폰에서 물음이 사라졌다.
+//    끝 — ① 배 전체 표식(inspectorDone·그 모드의 dischargeDone/loadingDone) ② 내 호기의 완료 보고 · 호기가 안 적힌 완료 보고 · 내 호기를 모를 때는 어느 보고든
+//    ③ 다른 호기의 보고뿐이면 — 그 모드에 완료 기록이 있는 호기(철수해 있는 호기는 뺀다)가 모두 보고했거나, 마지막 완료와 마지막 완료 보고 뒤 60분이 지났을 때(1.8-18 STMJ 2643E — 끝난 배에 뒤늦게 들어온 폰).
+//    보고 시각은 말한 때(saidAt), 없으면 적은 때 — 말한 때가 적은(고친) 때보다 늦을 수는 없다. 대신됐거나 취소된 보고(fixOf·cancelOf)는 세지 않는다.
+//    반환 { done, until } — until 은 새 자료가 없어도 끝으로 바뀌는 시각(없으면 0).
+export const MODE_DONE_QUIET_MS = 60 * 60000;
+export function craneModeDoneOf(voyage, mode, equip, now = Date.now()) {
+  const DONE = { done: true, until: 0 }, NOT = { done: false, until: 0 };
+  const info = (voyage && voyage.info) || {};
+  if (info.inspectorDone || (mode === 'discharge' && info.dischargeDone) || (mode === 'loading' && info.loadingDone)) return DONE;
+  const all = Object.entries((voyage && voyage.reports) || {}).filter(([, r]) => r && typeof r === 'object');
+  const old = supersededMovesOf(all.map(([, r]) => r));
+  const reps = all.filter(([k, r]) => r.type === 'work_status' && String(r.action) === `${mode}_done` && !r.cancelOf && !old.has(String(k)) && !old.has(String(r.ts)));
+  if (!reps.length) return NOT;
+  const my = crewCraneNo(equip), reported = new Set(reps.map(([, r]) => crewCraneNo(r.equip)));
+  if (!my || reported.has(my) || reported.has(0)) return DONE;
+  let eye = null, away = new Set();
+  try {
+    eye = pnctCraneEyeOf(voyage);   // 동방 터미널 실적의 호기는 짐작 — 철수한 호기로 붙은 것은 실제로 일한 호기로 읽는다
+    away = new Set(craneLeftSpansOf(voyage).filter((x) => now > x.from && now < x.until).map((x) => x.no));
+  } catch (e) { console.warn('[#15] 호기 이동 읽기 실패 — 완료 기록의 호기 그대로 봅니다', e); }
+  let last = 0; const worked = new Set();
+  for (const c of Object.values((voyage[mode] && voyage[mode].completed) || {})) {
+    if (!c || typeof c !== 'object' || isEdiApplied(c)) continue;
+    const at = Number(c.at) || 0; if (at > last) last = at;
+    let no = crewCraneNo(c.equip);
+    if (eye && isTermApplied(c)) no = eye.of(no, at);
+    if (no && !away.has(no)) worked.add(no);
+  }
+  if (worked.size && [...worked].every((no) => reported.has(no))) return DONE;
+  for (const [k, r] of reps) {
+    const said = Number(r.saidAt) || 0;
+    const told = Object.values(r.edits || {}).reduce((x, e) => (e && e.to && e.to.saidAt ? Math.max(x, Number(e.at) || 0) : x), Number(r.ts) || Number(k) || 0);
+    last = Math.max(last, said && told ? Math.min(said, told) : reportWhenOf(r, k));
+  }
+  const until = last + MODE_DONE_QUIET_MS;
+  return now >= until ? DONE : { done: false, until };
 }
 export function craneMoveStateOf(voyage) {
   const out = new Map();

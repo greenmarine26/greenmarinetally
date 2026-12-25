@@ -28,7 +28,7 @@ import { keepCraneFor } from '../craneAsk.js';   // 5.70-02: 장을 고를 때 [
 import { bayModeTargetOf, bayModeDeckGateOf, underHeldOf, bayModeBaysOf, bayModeAutoTierOf } from '../bayMode.js';   // 4.80: 베이모드 — 베이 그림에서 누른 컨을 카드로(판정 한 벌)
 import { mirGotoFinished, mirGotoFinish, mirGotoTouch, mirGotoRequest } from '../guideGoto.js';   // 4.40: 미르 [이동] — 끝남은 요청 함 한 곳에(다시 그려져도 다시 안 돈다)
 import { isoOtHeightConflict, pickConfirmLineOf, confirmTapLocked } from '../utils.js';   // 4.27-01: 오픈탑 높이 갈림 = 점검요망
-import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, berthSideGuessOf, equipNumbersForPier, seqFullConfirmText , isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
+import { isoToLabel, hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEquipNumber, formatWt, getPierFromBerth, berthSideGuessOf, equipNumbersForPier, seqFullConfirmText , craneModeDoneOf, isHatchSkipShipInfo, dupSealMap, dupSealPartners, predictShiftingFromVoyage, shiftingTruthCheck, buildOccupancy, posKey, berthSideOf } from '../utils.js';   // 2.89-03: 점유 판정 한 벌   // 1.54: 시퀀스 되묻기 문구는 한 벌만 둔다   // 1.76-05: 실번호 중복 판정 단일 소스
 import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { inspectionSealOf, isFullReefer, applySpecialMarks, tagForecastMarks } from '../utils.js';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 · 실오류 한 줄   // 4.26 작업 카드: 실번호 칸(검수리스트와 한 벌) · 풀 리퍼만 ❄ · 수화물·제작컨·긴급 표시(목록 입구와 한 벌)
@@ -1356,16 +1356,15 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
   //   그래서 작업이 끝난 뒤에 들어와도 앱은 "아직 홀드가 남았다"고 믿고 오픈을 권했다.
   //
   // 그래서 판단 근거를 하나 더 둔다 — **완료 보고**. 이건 사람이 명시적으로 누른 것이라 믿을 수 있다.
-  const modeFinished = useMemo(() => {
-    const inf = voyage?.info || {};
-    if (inf.inspectorDone) return true;
-    if (mode === 'discharge' && inf.dischargeDone) return true;
-    if (mode === 'loading' && inf.loadingDone) return true;
-    for (const r of Object.values(voyage?.reports || {})) {
-      if (r && r.type === 'work_status' && String(r.action) === `${mode}_done`) return true;
-    }
-    return false;
-  }, [voyage, mode]);
+  //  총괄 지시 #15 — 판정은 utils.craneModeDoneOf 한 벌. 다른 호기 하나의 보고로는 내 호기가 끝난 것이 아니다.
+  const [modeEndTick, setModeEndTick] = useState(0);
+  const modeEnd = useMemo(() => craneModeDoneOf(voyage, mode, equip), [voyage, mode, equip, modeEndTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const modeFinished = modeEnd.done;
+  useEffect(() => {   // 화면을 켜 둔 채 새 자료가 없어도 60분이 지나면 다시 판정한다
+    if (!modeEnd.until) return undefined;
+    const t = setTimeout(() => setModeEndTick((v) => v + 1), Math.min(3600000, Math.max(0, modeEnd.until - Date.now())) + 500);   // 한 시간으로 자른다 — 먼 앞날로 적힌 시각에 setTimeout 이 넘쳐 곧바로 되풀이하지 않게
+    return () => clearTimeout(t);
+  }, [modeEnd]);
 
   // TallyOne 1.8-19: **데크에 화물이 얹혀 있으면 그 커버는 열리지 않는다.**
   //
