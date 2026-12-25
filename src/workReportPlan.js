@@ -4,6 +4,8 @@
 //   5.68 — 호기 이동(철수·이동·복귀·장비교체)·배 전체 멈춤도 이 계획이 받는다(검수사 2026-12-24 «미르에게 알리는건 검수원 몇시 몇분 각종보고내용»). 시각은 spokenClock, 이름은 reportWords 한 벌.
 import { crewShiftKey, crewNameAt, otherShipAsk, hatchPanelDetailOf, otherRunningWork, switchReasonOf, crewSegments, crewSegmentAt, crewNamesOf, crewPlacesOf, craneOfNameAt, craneMoveEventsOf, craneLeftSpansOf, pnctCraneEyeOf, isTermApplied, canEditReport, reportWhenOf, crewCraneNo, koJosa } from './utils.js';
 import { craneMoveReportsOf, craneMoveMessageOf } from './craneMove.js';
+import { sameReason, isBareMeal, isMealReason, mealNameAt, fixedReasonOf } from './pauseReasons.js';   // 작업 중단 사유 한 벌
+import { serverOffset } from './workShift.js';
 import { saidWhenOf, clockAskText, clockText, stampText } from './spokenClock.js';
 import { readReportWords } from './reportWords.js';
 import { allStaffNames } from './staffList.js';
@@ -109,20 +111,30 @@ const minOf = (ms) => Math.floor(Number(ms) / 60000);
 //    'redo' 고치라고 말했다(«고쳐»·«바꿔») · 'min' 같은 분에 이미 적혀 있다(사유·이름을 보탤 수 있다) · 'time' 시각 없이 말해 둔 것에 이제 시각을 붙인다 · '' 다른 일.
 //    01:00 우천과 04:05 우천, 04:25 유압 고장과 04:30 야간작업 종료, 04:20 과 04:30 의 다른 두 사람은 모두 다른 일이다. voyage·equip 을 주면 두 시각 사이에 일했는지도 본다.
 const plainWhy = (x) => String(x || '').replace(/\s+|작업|대기|으로|로$/g, '');
-function sameJobOf([key, prev], { at, reason = '', redo = false, nowMs, voyage = null, equip = '' }) {
+//  «식사» 라고만 말한 끼니는 보고 시각(말한 시각, 없으면 서버 시각)으로 정한다.
+const bareMeal = (p) => isMealReason(p.reason) && isBareMeal(p.raw);
+const mealFixed = (p, at, nowMs) => (bareMeal(p) ? mealNameAt(at || nowMs + serverOffset()) : p.reason);
+const saidMeal = (p) => (isMealReason(p.reason) && !isBareMeal(p.raw) ? { mealSaid: true } : {});   // 끼니를 직접 말했다 — 뒤에 시각을 고쳐도 그대로 둔다
+//  끼니를 안 밝힌 «식사»(적힌 «식사시간» 도)는 중식·석식·야식과 같은 일이다.
+const sameMeal = (a, b, bare) => isMealReason(a) && isMealReason(b) && (bare || a === '식사시간' || b === '식사시간');
+//  적힌 보고의 시각을 서버 시각으로 — 말한 시각(saidAt)이 없으면 적은 때는 기기 시계라 어긋남을 더한다.
+const srvAt = (r, t) => (r.saidAt ? t : t + serverOffset());
+//  고친 보고의 끼니 표시 — 직접 말한 끼니면 달고, 사유가 끼니 아닌 것·안 밝힌 «식사» 로 바뀌면 뗀다.
+const markMeal = (next, p, prevReason) => { if (saidMeal(p).mealSaid) next.mealSaid = true; else if (next.mealSaid && next.reason !== prevReason) delete next.mealSaid; return next; };
+function sameJobOf([key, prev], { at, reason = '', redo = false, nowMs, voyage = null, equip = '', meal = false }) {
   const rec = Number(prev.ts) || Number(key) || 0, was = reportWhenOf(prev, key), exact = !!prev.saidAt || prev.via !== 'mir';
   if (nowMs - rec > 12 * 3600000) return '';
   if (redo) return 'redo';
   if (!at) return '';
   if (exact && minOf(was) === minOf(at)) return 'min';
   const a = plainWhy(reason), b = plainWhy(prev.reason), why = !a || !b || a.includes(b) || b.includes(a);
-  return !exact && why && at <= rec + 59999 && (nowMs - rec < 30 * 60000 || !workedBetween(voyage, equip, at, was)) ? 'time' : '';   // 방금(30분 안) 말한 것에 시각을 붙이는 말이면 그 사이 실적과 상관없이 같은 일이다
+  return !exact && (why || sameReason(reason, prev.reason) || sameMeal(reason, prev.reason, meal)) && at <= rec + 59999 && (nowMs - rec < 30 * 60000 || !workedBetween(voyage, equip, at, was)) ? 'time' : '';   // 방금(30분 안) 말한 것에 시각을 붙이는 말이면 그 사이 실적과 상관없이 같은 일이다
 }
 //  고치라는 말(«고쳐»·«04:21이었어»)이 가리키는 보고 — ① 말한 사유와 같은 것 ② 없으면 말한 시각에 가장 가까운 것(시각을 안 말했으면 가장 늦은 것). «이었어»(was)는 그 사이 재개했거나 다시 일했으면 다른 일이라 고치지 않는다.
 //    돌려주는 것 고칠 보고 | { two:[보고, 보고] } 똑같이 맞아 물어야 함 | null(고칠 것 없음)
 function pickFix(list, x) {
   const all = list.map((e) => ({ key: e[0], r: e[1], at: reportWhenOf(e[1], e[0]), how: sameJobOf(e, { ...x, redo: true }) })).filter((h) => h.how), a = plainWhy(x.reason);
-  const why = (h) => { const b = h.r.type === 'crane_move' && h.r.reason === KO_MOVE[h.r.kind] ? '' : plainWhy(h.r.reason); return !!a && !!b && (a.includes(b) || b.includes(a)); };
+  const why = (h) => { const b = h.r.type === 'crane_move' && h.r.reason === KO_MOVE[h.r.kind] ? '' : plainWhy(h.r.reason); return !!a && !!b && (a.includes(b) || b.includes(a) || sameReason(x.reason, h.r.reason) || sameMeal(x.reason, h.r.reason, x.meal)); };
   const far = (h) => (x.at ? Math.abs(minOf(h.at) - minOf(x.at)) : -minOf(h.at)), told = (h) => !h.r.saidAt && h.r.via === 'mir' && x.nowMs - (Number(h.r.ts) || Number(h.key)) < 30 * 60000;   // 방금 시각 없이 말한 것에 시각을 붙이는 말이면 그 사이 실적은 안 본다(재개 보고는 본다)
   let c = all.some(why) ? all.filter(why) : all;
   if (x.was && x.at) c = c.filter((h) => !workedBetween(x.voyage, h.r.equip || x.equip || '', Math.min(h.at, x.at), Math.max(h.at, x.at), told(h)));
@@ -232,15 +244,15 @@ function planStop(p, { voyageKey, voyage, inspectors = {}, relayBy = '', nowMs =
   const info = (voyage && voyage.info) || {}, vsl = info.vsl || '';
   const S = saidOf(p, info, inspectors, nowMs);
   if (S.ask) return { ask: S.ask };
-  const R = p.reason, by = S.name || relayBy, hd = `📝 ${vsl || String(voyageKey || '').split('_')[0]}`, tail = S.unknown ? ` «${S.unknown}» 은 명단에 없어 이름은 안 적었어요.` : '';
+  const R = mealFixed(p, S.at, nowMs), by = S.name || relayBy, hd = `📝 ${vsl || String(voyageKey || '').split('_')[0]}`, tail = S.unknown ? ` «${S.unknown}» 은 명단에 없어 이름은 안 적었어요.` : '';
   const msg = (at, why) => `[작업 중단 보고]\n선박: ${vsl}${at ? `\n시각: ${stampText(at)}` : ''}\n사유: ${why}\n(미르에게 말로 알림${relayBy ? ` — ${relayBy}` : ''})`;
-  const hit = pickSame(Object.entries((voyage && voyage.reports) || {}).filter(([, r]) => r && r.type === 'external_pause'), { at: S.at, reason: p.known ? R : '', redo: p.redo, was: p.was, nowMs, voyage });
+  const hit = pickSame(Object.entries((voyage && voyage.reports) || {}).filter(([, r]) => r && r.type === 'external_pause'), { at: S.at, reason: p.known ? R : '', meal: bareMeal(p), redo: p.redo, was: p.was, nowMs, voyage });
   if (hit && hit.two) return twoAsk(hit.two, nowMs);
   if (hit) {
-    const r = hit.r, at = S.at || hit.at, why = p.known ? R : String(r.reason || '') || R, news = why !== String(r.reason || '') || (S.name && S.name !== r.by);
+    const r = hit.r, at = S.at || hit.at, want = fixedReasonOf(p.known ? R : '', { bare: p.known && bareMeal(p), rep: r, oldAt: srvAt(r, hit.at), newAt: hit.how !== 'min' && S.at ? S.at : srvAt(r, hit.at) }), why = want && !(!p.redo && r.reason && sameReason(r.reason, want)) ? want : String(r.reason || '') || R, news = why !== String(r.reason || '') || (S.name && S.name !== r.by);
     if (hit.how !== 'time' && minOf(at) === minOf(hit.at) && (!news || !canEditReport(r, relayBy))) return { ask: `${clockText(hit.at, nowMs)} 작업 중단(사유 ${r.reason || '없음'})${r.by ? ` · ${r.by}` : ''} — 이미 적혀 있어요 ${ALREADY}` };
     if (!canEditReport(r, relayBy)) return { ask: `${clockText(hit.at, nowMs)} 중단(사유 ${r.reason || '없음'})으로 이미 적혀 있어요 ${ALREADY} 시각이 다르면 그 보고를 보낸 분이 고칠 수 있어요.` };
-    const next = fixedOf(r, { saidAt: hit.how === 'min' ? Number(r.saidAt) || at : at, reason: why, by: S.name || r.by, message: msg(at, why) }, relayBy, nowMs);
+    const next = markMeal(fixedOf(r, { saidAt: hit.how === 'min' ? Number(r.saidAt) || at : at, reason: why, by: S.name || r.by, message: msg(at, why) }, relayBy, nowMs), p, r.reason);
     return { writes: [{ fix: { key: hit.key, next, me: relayBy, was: editsOf(r).length } }], by: next.by, readback: `${hd} ${clockText(at, nowMs)} ${next.by ? `${next.by} ` : ''}작업 중단(사유 ${why}) — ${why !== String(r.reason || '') ? `앞서 «${r.reason || '사유 없음'}» 으로 적은 사유를 바로잡았어요` : `앞서 ${clockText(hit.at, nowMs)} 로 적은 보고를 바로잡았어요`}. ${CANCEL_HINT}${tail}` };
   }
   if (p.redo && !(p.was && p.known && Object.values((voyage && voyage.reports) || {}).some((r) => r && r.type === 'external_pause'))) {   // «중단 04:27이었어» — 배 전체 멈춤이 아니라 방금 알린 호기 중단의 시각이다. 두 번째 중단을 만들지 않는다
@@ -250,13 +262,13 @@ function planStop(p, { voyageKey, voyage, inspectors = {}, relayBy = '', nowMs =
     if (eqs.length === 1) return planMirWorkReport({ ...p, kind: 'status', equip: eqs[0], equips: null, mode: String(same[0][1].action).split('_')[0], verb: 'pause', reason: p.known ? R : '' }, { voyageKey, voyage, inspectors, relayBy, nowMs, ...rest });
     if (!(p.was && p.known && !f)) return { ask: `${eqs.length ? `${eqs.sort().join('·')} 가운데 어느 호기 중단을 고칠까요` : '고칠 중단 보고를 못 찾았어요'} 🐱 «2호기 선적 중단 ${clockText(S.at || nowMs)} 으로 고쳐» 처럼 말해 주세요. ${NOT_YET}` };
   }
-  if (paused && (paused.reason === R || !p.known)) {
+  if (paused && (sameReason(paused.reason, R) || !p.known)) {
     if (!S.at || minOf(paused.ts) === minOf(S.at)) return { ask: '' };   // 이미 적혀 있다는 답은 엔진이 한다
     //  같은 사유로 멈춘 뒤 일한 적이 없는데 뒤 시각으로 또 말했다 — 같은 멈춤이다. 그 사이 일했으면(01:00 우천 · 04:05 우천) 새 멈춤이다.
     if (paused.ts < S.at && !workedBetween(voyage, '', paused.ts, S.at)) return { ask: `${clockText(paused.ts, nowMs)} 부터 중단(사유 ${paused.reason})으로 이미 적혀 있어요 ${ALREADY} 시각이 틀렸으면 «${clockText(S.at)} 작업 중단으로 고쳐» 라고 말해 주세요.` };
   }
   const head = (nm) => `${hd} ${clockText(S.at || nowMs, nowMs)} ${nm ? `${nm} ` : ''}작업 중단(사유 ${R})`;
-  return { writes: [{ report: { type: 'external_pause', reason: R, message: msg(S.at, R), by, via: 'mir', ...(S.at ? { saidAt: S.at } : {}), ...(relayBy && (S.at || by !== relayBy) ? { relayBy } : {}) } }], by, readback: `${head(by)} — 적었어요. ${CANCEL_HINT}${tail}` };
+  return { writes: [{ report: { type: 'external_pause', reason: R, ...saidMeal(p), message: msg(S.at, R), by, via: 'mir', ...(S.at ? { saidAt: S.at } : {}), ...(relayBy && (S.at || by !== relayBy) ? { relayBy } : {}) } }], by, readback: `${head(by)} — 적었어요. ${CANCEL_HINT}${tail}` };
 }
 
 //  5.68 — 보고 여러 건을 차례로 계획한다(뒤 것은 앞 것이 적힌 배를 보고 정한다). 하나라도 되물으면 아무것도 안 적는다.
@@ -319,6 +331,8 @@ function _planOne(p, { voyageKey, voyage, activeWork = {}, inspectors = {}, rela
   const S = saidOf(p, (voyage && voyage.info) || {}, inspectors, nowReal);
   if (S.ask) return { ask: S.ask };
   const _said = S.at, nowMs = _said || nowReal;
+  const bare = p.verb === 'pause' && bareMeal(p), meal = p.verb === 'pause' ? saidMeal(p) : {};
+  if (p.verb === 'pause') p = { ...p, reason: mealFixed(p, _said, nowReal) };
   const info = (voyage && voyage.info) || {};
   const vsl = info.vsl || String(voyageKey || '').split('_')[0];
   const voyOf = (m) => (m === 'loading' ? (info.voy_l || info.voy) : m === 'discharge' ? (info.voy_d || info.voy) : (info.voy_d || info.voy_l || info.voy)) || '';
@@ -352,25 +366,27 @@ function _planOne(p, { voyageKey, voyage, activeWork = {}, inspectors = {}, rela
     if (p.verb === 'end') { const k = KO_MODE[modeForEquip(voyage, activeWork, equip, p.mode)] || '선적', t = _said ? `${clockText(_said)} ` : ''; return { ask: `${equip} 종료 — ${k}을 다 끝냈는지, 오늘 작업만 끝난 건지 모르겠어요 🐱 다 끝냈으면 «${t}${equip} ${k} 완료», 작업만 멈춘 거면 «${t}${equip} ${k} 중단 야간작업 종료» 라고 말해 주세요. ${NOT_YET}` }; }
     const mode = modeForEquip(voyage, activeWork, equip, p.mode);
     if (!mode) return { ask: `${equip} 양하예요, 선적이에요? 🐱 «${equip} 양하 ${KO_VERB[p.verb]}» 처럼 말해 주세요.` };
-    if (p.verb === 'pause' && !p.reason && !p.redo) return { ask: `${equip} ${KO_MODE[mode]} 중단 사유를 붙여 주세요 🐱 (강풍·장비 고장·식사 등) — 아직 안 적었어요.` };
+    if (p.verb === 'pause' && !p.reason && !p.redo) return { ask: `${equip} ${KO_MODE[mode]} 중단 사유를 붙여 주세요 🐱 (악천후·장비 고장·식사시간 등) — 아직 안 적었어요.` };
     const cur = ((activeWork || {})[equip] || {})[mode] || null;
     //  감사 중4 — 작업 보고 창에 그 단추가 없는 상태는 적지 않는다(이미 진행 중인 시작·재개, 이미 중단된 중단).
     const st = cur && cur.status;
     const act = `${mode}_${p.verb}`;
     //  5.68: 앞서 적은 보고와 같은 일이면(판정 sameJobOf 한 벌) 그 보고를 바로잡고, 다른 일이면 새 보고다. 그 뒤에 다른 상태 보고가 이미 있으면 보고만 남긴다(지금 진행 표시는 안 건드린다).
     const line = Object.entries((voyage && voyage.reports) || {}).filter(([, r]) => r && r.type === 'work_status' && r.equip === equip && String(r.action || '').startsWith(`${mode}_`));
-    const hit = _said || p.redo ? pickSame(line.filter(([, r]) => r.action === act), { at: _said, reason: p.verb === 'pause' ? p.reason : '', redo: p.redo, was: p.was, nowMs: nowReal, voyage, equip }) : null;
+    const hit = _said || p.redo ? pickSame(line.filter(([, r]) => r.action === act), { at: _said, reason: p.verb === 'pause' ? p.reason : '', meal: bare, redo: p.redo, was: p.was, nowMs: nowReal, voyage, equip }) : null;
     if (hit && hit.two) return twoAsk(hit.two, nowReal);
-    if (p.verb === 'pause' && !p.reason && !hit) return { ask: `${equip} ${KO_MODE[mode]} 중단 사유를 붙여 주세요 🐱 (강풍·장비 고장·식사 등) — 아직 안 적었어요.` };
+    if (p.verb === 'pause' && !p.reason && !hit) return { ask: `${equip} ${KO_MODE[mode]} 중단 사유를 붙여 주세요 🐱 (악천후·장비 고장·식사시간 등) — 아직 안 적었어요.` };
     if (p.redo && !hit && !_said) return { ask: `고칠 ${equip} ${KO_MODE[mode]} ${KO_VERB[p.verb]} 보고를 못 찾았어요 🐱 시각을 붙여 다시 말해 주세요. ${NOT_YET}` };
     const at = _said || (hit ? hit.at : 0);
     let past = false;
     if (hit) {
-      const why = p.verb === 'pause' && p.reason && p.reason !== String(hit.r.reason || '') ? p.reason : '', mineToo = canEditReport(hit.r, relayBy), sameMin = hit.how !== 'time' && minOf(hit.at) === minOf(at);
+      const want = p.verb === 'pause' ? fixedReasonOf(p.reason, { bare, rep: hit.r, oldAt: srvAt(hit.r, hit.at), newAt: _said && hit.how !== 'min' ? _said : srvAt(hit.r, hit.at) }) : '';
+      const why = want && want !== String(hit.r.reason || '') && !(!p.redo && sameReason(want, hit.r.reason)) ? want : '', mineToo = canEditReport(hit.r, relayBy), sameMin = hit.how !== 'time' && minOf(hit.at) === minOf(at);
       if (sameMin && !(mineToo && (why || (S.name && S.name !== hit.r.by)))) return { ask: `${clockText(hit.at, nowReal)} ${equip} ${KO_MODE[mode]} ${KO_VERB[p.verb]}${hit.r.reason ? `(사유 ${hit.r.reason})` : ''}${hit.r.by ? ` · ${hit.r.by}` : ''} — 이미 적혀 있어요 ${ALREADY}` };
       if (!mineToo) return { ask: `${equip} ${KO_MODE[mode]} ${koJosa(KO_VERB[p.verb], '은')} ${clockText(hit.at, nowReal)} 에 이미 적혀 있어요(${hit.r.by || '보낸 사람 모름'}) ${ALREADY} 시각이 다르면 그 보고를 보낸 분이 고칠 수 있어요.` };
       const msg = buildWorkStatusMessage({ vsl, voy: voyOf(mode), action: p.verb === 'resume' ? `${mode}_start` : act, time: at, reason: why || hit.r.reason || undefined, equip }) + (p.verb === 'resume' ? '\n(재개)' : '');
       const next = fixedOf(hit.r, { saidAt: at, by: S.name || hit.r.by || by, ...(why ? { reason: why } : {}), message: msg }, relayBy, nowReal);
+      if (meal.mealSaid) next.mealSaid = true; else if (why) delete next.mealSaid;
       wroteBy = next.by || by; fixAt = at;
       writes.push({ fix: { key: hit.key, next, me: relayBy, was: editsOf(hit.r).length } });
       const f = { start: 'startedAt', resume: 'resumedAt', pause: 'pausedAt' }[p.verb];
@@ -387,7 +403,7 @@ function _planOne(p, { voyageKey, voyage, activeWork = {}, inspectors = {}, rela
     if (p.verb === 'pause' && !gone) {
       const p0 = line.filter(([k, r]) => reportWhenOf(r, k) <= nowMs + 59999).sort((x, y) => reportWhenOf(y[1], y[0]) - reportWhenOf(x[1], x[0]))[0], r0 = p0 && p0[1].action === act ? p0[1] : null;
       const t0 = !past && st === 'paused' ? Number(cur.pausedAt) || 0 : _said && r0 ? reportWhenOf(r0, p0[0]) : 0, why0 = !past && st === 'paused' ? cur.pauseReason : r0 && r0.reason;
-      if ((t0 || (!past && st === 'paused')) && !(t0 && workedBetween(voyage, equip, t0, nowMs)) && !(_said && ((p.reason && plainWhy(p.reason) !== plainWhy(why0)) || (r0 && r0.by && by && r0.by !== by)))) return { ask: `${equip} ${koJosa(KO_MODE[mode], '은')} 이미 중단 중이에요(사유 ${why0 || '없음'}) 🐱 다시 적지 않았어요.${redoHint('중단으')}` };
+      if ((t0 || (!past && st === 'paused')) && !(t0 && workedBetween(voyage, equip, t0, nowMs)) && !(_said && ((p.reason && plainWhy(p.reason) !== plainWhy(why0) && !sameReason(p.reason, why0)) || (r0 && r0.by && by && r0.by !== by)))) return { ask: `${equip} ${koJosa(KO_MODE[mode], '은')} 이미 중단 중이에요(사유 ${why0 || '없음'}) 🐱 다시 적지 않았어요.${redoHint('중단으')}` };
     }
     if (!past && !gone) {
     if (p.verb === 'start' && st === 'running') return { ask: `${equip} ${koJosa(KO_MODE[mode], '은')} 이미 진행 중이에요 🐱 다시 적지 않았어요.` };
@@ -412,7 +428,7 @@ function _planOne(p, { voyageKey, voyage, activeWork = {}, inspectors = {}, rela
     if (!past && p.verb === 'done') writes.push({ aw: { equip, mode, val: null } });
     const action = p.verb === 'resume' ? `${mode}_resume` : `${mode}_${p.verb}`;
     const msg = buildWorkStatusMessage({ vsl, voy: voyOf(mode), action: p.verb === 'resume' ? `${mode}_start` : action, time: nowMs, reason: p.reason || undefined, equip }) + (p.verb === 'resume' ? '\n(재개)' : '');
-    writes.push({ report: { type: 'work_status', action, mode, equip, ...(p.reason ? { reason: p.reason } : {}), ...(p.verb === 'done' && !cur ? { manual: true } : {}), by, ...tag, message: msg } });
+    writes.push({ report: { type: 'work_status', action, mode, equip, ...(p.reason ? { reason: p.reason, ...meal } : {}), ...(p.verb === 'done' && !cur ? { manual: true } : {}), by, ...tag, message: msg } });
     said.push(`${equip} ${KO_MODE[mode]} ${KO_VERB[p.verb]}${p.reason ? `(사유 ${p.reason})` : ''}`);
     }
   } else if (p.kind === 'hatch') {

@@ -934,6 +934,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
   # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
   TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+  TZ=Asia/Seoul node tools/smoke_sharedopen.cjs . || { echo "✗ 함께 쓰는 화면 열림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.78 새 화면 넷 켬·끔에서 업로드·출력·베이·통계·결과·작업 보고·마감 점검·컨 상세
   # 5.76: 관리자 호기 보기 — 1→2→3호기를 오가도 쓰기 0 · 등록 종전대로 · 보는 동안 기록 문 닫힘 · 배 끝에 홀드 선적이 남으면 «양하 끝» 먼저.
   TZ=Asia/Seoul node tools/smoke_adminview576.cjs || { echo "✗ 5.76 관리자 호기 보기 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
@@ -1054,6 +1055,7 @@ NODE_PATH="$PWD/node_modules" node tools/smoke_sharecache48706.cjs || { echo "�
 node tools/smoke_cranename48707.cjs "$PWD" || { echo "✗ 4.87-07(상황판 호기 이름 — 로그인한 사람만) 연막검사 실패 — 배포 금지"; exit 1; }   # 4.87-07
 NODE_PATH="$PWD/node_modules" node tools/smoke_cranefin46203.cjs || { echo "✗ 철수한 호기 접기 4.62-03 연막검사 실패 — 배포 금지"; exit 1; }   # 4.62-03
 NODE_PATH="$PWD/node_modules" node tools/smoke_workresume46204.cjs || { echo "✗ 작업 재개 단추 4.62-04 연막검사 실패 — 배포 금지"; exit 1; }   # 4.62-04
+NODE_PATH="$PWD/node_modules" TZ=Asia/Seoul node tools/smoke_pausereason.cjs || { echo "✗ 작업 중단 사유 연막검사 실패 — 배포 금지"; exit 1; }   # 5.78 쉬는 시간·식사시간·악천후
 NODE_PATH="$PWD/node_modules" node tools/smoke_coverlink46206.cjs || { echo "✗ 함께 열리는 커버 4.62-06 연막검사 실패 — 배포 금지"; exit 1; }   # 4.62-06
 # 2.41: 콘앱 베이뷰 — 컨번호 잘림·단추 겹침·진입 배율·항구 코드 한 벌
 node tools/smoke_conebayfit.cjs || { echo "✗ 콘앱 베이뷰 연막검사 실패 — 배포 금지"; exit 1; }

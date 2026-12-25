@@ -20,6 +20,7 @@
 //   그래서 이 파일 맨 바깥(함수 밖)에서는 nlSearch 에서 가져온 것을 **쓰지 않는다** — 함수 안에서만 쓴다. 연막 smoke_mirfile 이 지킨다.
 // ⚠ 순수 함수만 — firebase SDK 를 직접 부르지 않는다(콘앱 번들 mir-core.js 에도 실린다). 보관소는 REST(fetch)와 window 손으로만.
 
+import { isWeatherReason, sameReason } from './pauseReasons.js';   // 작업 중단 사유 한 벌
 import { underHeldOf } from './bayMode.js';   // 4.82-01: 위에 보류한 컨이 얹힌 아래 컨 — 화면 자동 가이드와 한 벌
 import { withdrawnCranesOf } from './craneMove.js';
 import { saidWhenOf, clockText, clockAskText } from './spokenClock.js';   // 5.68: 말한 시각 한 벌
@@ -2829,7 +2830,7 @@ function _answerOneRawCore(query, ctx) {
         //  ★ 4.42-02 — 배 이름 없이 미르의 화남(«DJCF·STSE … 75분째 없어요»)에 답한 멈춤 알림은 화난 그 배들 얘기다(pauseTargetsOf — 화남 판정 한 벌). 적는 것은 화면(MirFab)이 같은 판정으로 한다.
         //    검수사 2026-10-21 13:25 «시간상 작업중인데 작업량이 없어서 미르가 화남 상태 상황을 알려줬더니» — 실입력 «아무래도 강풍대기 인듯 하네».
         //    적는 손은 떠 있는 미르(MirFab — mirBox)뿐이다 — 그 칸에서만 대상을 고르고, 고른 대상은 trace.pauseTargets 로 화면에 넘긴다(화면은 이것만 적는다 · 감사 중-1·중-2).
-        //    여러 배를 한꺼번에 적는 것은 날씨 사유(강풍·안개·우천 — 부두가 같이 멈춘다)뿐이다. 장비 고장·야드 혼잡·점심·사유 없음은 한 배 일일 수 있어 «… 중 어느 배요?» 로 되묻는다(감사 권고).
+        //    여러 배를 한꺼번에 적는 것은 날씨 사유(악천후 · 옛 강풍·안개·우천 대기 — 부두가 같이 멈춘다)뿐이다. 장비 고장·야드 혼잡·점심·사유 없음은 한 배 일일 수 있어 «… 중 어느 배요?» 로 되묻는다(감사 권고).
         //    2차 시뮬 1·2·4 — 잘못 잡았을 수 있는 말(sure 아님 — «소리 멈춰»·«잠깐 쉬고 올게»·«YT 대기»)은 대상을 고르지 않는다(한 척이어도) · 글에 영문 배 이름 꼴이 있는데 앱 항차에서 못 찾았으면
         //    화난 다른 배로 돌리지 않는다(«MCAT 작업중단 …») · 화난 배가 없고 같은 사유로 이미 멈춤이 적힌 배가 있으면 «이미 적혀 있어요».
         if (c.mirBox && p.pauseSet.sure && c.voyages && typeof c.voyages === 'object') {
@@ -2839,7 +2840,7 @@ function _answerOneRawCore(query, ctx) {
           const _tg = pauseTargetsOf(c.voyages, c.heartbeat || null, _now);
           if (_tg.length) {
             const _nm = _tg.map((x) => x.vsl || String(x.key).split('_')[0]).join('·');
-            if (_tg.length > 1 && !/^(?:강풍|안개|우천) 대기$/.test(R)) return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}멈춘 배가 ${_nm} 중 어느 배요? 🐱 배 이름을 붙여 말씀해 주시면 그 배에 적을게요.`;
+            if (_tg.length > 1 && !isWeatherReason(R)) return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}멈춘 배가 ${_nm} 중 어느 배요? 🐱 배 이름을 붙여 말씀해 주시면 그 배에 적을게요.`;
             if (c._trace && typeof c._trace === 'object') c._trace.pauseTargets = _tg.map((x) => x.key);
             return `⏸ ${_nm} — ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}작업이 멈춘 걸로 적을게요 🐱 작업 신호가 없어도 기다릴게요. 누가 왜 쉬냐고 물으면 이 사유를 알려 드려요.`;
           }
@@ -2847,20 +2848,20 @@ function _answerOneRawCore(query, ctx) {
           for (const [k0, v0] of Object.entries(c.voyages)) {
             if (!v0 || !v0.info || !isWorkingNow(v0, _now)) continue;
             const w0 = workPauseOf(v0, _now);
-            if (w0 && (!p.pauseSet.known || w0.reason === R)) _pz.push({ vsl: v0.info.vsl || String(k0).split('_')[0], w0 });
+            if (w0 && (!p.pauseSet.known || sameReason(w0.reason, R))) _pz.push({ vsl: v0.info.vsl || String(k0).split('_')[0], w0 });
           }
           if (_pz.length) return `알겠어요 🐱 ${_pz.map((x) => `${x.vsl} ${_hm(x.w0.ts)} 중단(사유 ${x.w0.reason || R})`).join(' · ')} — 이미 앱에 적혀 있어요. 작업 신호가 없어도 기다릴게요.`;
         }
-        return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}쉬는 걸로 들었어요 🐱 다만 어느 배인지 몰라 적지 못했어요. 배 이름을 붙여 주세요. (예: "미르야 MCAT ${R.replace(' ', '')}")`;
+        return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}쉬는 걸로 들었어요 🐱 다만 어느 배인지 몰라 적지 못했어요. 배 이름을 붙여 주세요. (예: "미르야 MCAT ${R.replace(/\(.*\)$/, '').replace(' ', '')}")`;
       }
       if (app === 'cone') return `알겠어요, ${p.pauseSet.known ? koJosa(R, '으로') + ' ' : ''}쉬는 걸로 들었어요 🐱 중단 기록은 검수앱 작업 보고 → 작업 중단에서 남겨 주세요 — 콘앱은 적는 손이 없어요.`;
       if (c.limited && !c.moveRecorder) return NO_REC;   // 5.68: 양하·선적 탭 검색칸 — 다른 보고 말과 같은 안내(적지 않는 말에 «적을게요» 라고 하지 않는다)
       if ((p.pauseSet.at || p.pauseSet.name || p.pauseSet.redo) && c.moveRecorder) return '⏸ 작업 중단 보고 확인할게요 🐱';   // 5.68: 시각이나 이름을 말한 멈춤 — 적은 뒤에 화면이 되읽는다
       const wp0 = workPauseOf(v, c._now || Date.now(), null, { perEquip: true });
-      if (wp0 && (wp0.reason === R || !p.pauseSet.known)) return `알겠어요 🐱 앱에도 ${wp0.equipKo ? wp0.equipKo + ' ' : ''}${wp0.ko} ${_hm(wp0.ts)} 중단(사유 ${wp0.reason || R})으로 기록돼 있어요. 누가 왜 쉬냐고 물으면 그 사유를 알려 드릴게요.`;
+      if (wp0 && (sameReason(wp0.reason, R) || !p.pauseSet.known)) return `알겠어요 🐱 앱에도 ${wp0.equipKo ? wp0.equipKo + ' ' : ''}${wp0.ko} ${_hm(wp0.ts)} 중단(사유 ${wp0.reason || R})으로 기록돼 있어요. 누가 왜 쉬냐고 물으면 그 사유를 알려 드릴게요.`;
       return p.pauseSet.known
         ? `⏸ ${koJosa(R, '으로')} 작업이 멈춘 걸로 적을게요 🐱 작업 신호가 없어도 기다릴게요. 누가 왜 쉬냐고 물으면 이 사유를 알려 드려요.`   // 4.42-02: koJosa — «장비 고장으로»(종전 «장비 고장로»)
-        : `⏸ 작업이 멈춘 걸로 적을게요 🐱 사유는 쉬는 중으로 남겨 둘게요 — 야드·강풍·안개·우천·장비 고장처럼 말씀해 주시면 사유를 바꿔 둘게요. 작업 신호가 없어도 기다릴게요.`;
+        : `⏸ 작업이 멈춘 걸로 적을게요 🐱 사유는 쉬는 중으로 남겨 둘게요 — 야드 혼잡·악천후·식사시간·장비 고장처럼 말씀해 주시면 사유를 바꿔 둘게요. 작업 신호가 없어도 기다릴게요.`;
     }
     if (v && /왜|이유|어째서|어때서|(?:중단|멈춘|대기)\s*(?:사유|이유)|사유\s*(?:가|는|이)?\s*(?:뭐|무엇|알려)|무슨\s*사유|뭐\s*때문/.test(q) && /작업|일|양하|선적|하역|쉬|멈|중단/.test(q)   /* 5.29-04 재감사: «중단 사유 뭐야» 도 */ && /안\s*해|안\s*하|안\s*돼|안\s*되|멈|쉬|중단|못|없|조용/.test(q) && !/느려|느린|늦|지연/.test(q)) {
       const wp1 = workPauseOf(v, c._now || Date.now(), null, { perEquip: true });

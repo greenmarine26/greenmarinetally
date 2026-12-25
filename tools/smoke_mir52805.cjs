@@ -70,9 +70,9 @@ console.log('■ 5.28-05 미르 오답 수리 — TMPZ 2041E 실자료 · 클로
   const p1 = M.parseNaturalQuery('미르야 쉬는 시간이니까 베이 위치 읽기 연습 문제 세 개 내줘');
   check('«쉬는 시간이니까 … 연습 문제 세 개 내줘» 는 중단 보고가 아니다', !p1.pauseSet);
   const p2 = M.parseNaturalQuery('미르야 강풍대기 상태야 쉬고 있어');
-  check('«미르야 강풍대기 상태야 쉬고 있어» 는 그대로 중단 보고(강풍 대기)', !!(p2.pauseSet && p2.pauseSet.reason === '강풍 대기' && p2.pauseSet.sure));
+  check('«미르야 강풍대기 상태야 쉬고 있어» 는 그대로 중단 보고(강풍 대기)', !!(p2.pauseSet && p2.pauseSet.reason === '악천후(강풍)' && p2.pauseSet.sure));
   const p3 = M.parseNaturalQuery('작업 중단 점심 식사');
-  check('«작업 중단 점심 식사» 도 그대로', !!(p3.pauseSet && p3.pauseSet.reason === '점심 식사'));
+  check('«작업 중단 점심 식사» 도 그대로', !!(p3.pauseSet && p3.pauseSet.reason === '중식'));
 }
 //  ④ 컨 속성 물음 · 없는 번호 · 없는 베이 · 빈칸 · 0대 진행 · 없는 호기
 {

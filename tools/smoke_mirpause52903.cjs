@@ -34,7 +34,7 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전|미르 �
     // ① 시작 알림으로 읽지 않는다
     const p1 = B.parseNaturalQuery('15:45 4호기 작업중단 강풍대기');
     ok('① «15:45 4호기 작업중단 강풍대기» 는 시작 알림(startSet)이 아니다', !p1.startSet, JSON.stringify(p1.startSet));
-    ok('① 작업보고 중단 · 4호기 · 사유 강풍대기 · 말한 시각 15:45', p1.workRep && p1.workRep.verb === 'pause' && p1.workRep.equip === '4호기' && p1.workRep.reason === '강풍대기' && p1.workRep.at && p1.workRep.at.hh === 15 && p1.workRep.at.mm === 45, JSON.stringify(p1.workRep));
+    ok('① 작업보고 중단 · 4호기 · 사유 강풍대기 · 말한 시각 15:45', p1.workRep && p1.workRep.verb === 'pause' && p1.workRep.equip === '4호기' && p1.workRep.reason === '악천후(강풍)' && p1.workRep.at && p1.workRep.at.hh === 15 && p1.workRep.at.mm === 45, JSON.stringify(p1.workRep));
     for (const q of ['15:45 4호기 작업 멈춤 강풍', '16시 3호기 작업 정지 우천', '15:45 작업 대기 강풍']) ok(`① «${q}» 도 시작 알림 아님`, !B.parseNaturalQuery(q).startSet);
     for (const q of ['22시부터 작업 시작', '1호기 09시 30분 시작', '미르야 2호기는 23:15 3호기는 23:20 4호기는 23:25 에 시작했어', '22:00부터 재계산']) ok(`① 진짜 시작 알림 «${q}» 은 그대로`, !!B.parseNaturalQuery(q).startSet);
 
@@ -44,10 +44,10 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전|미르 �
     const aw = { '3호기': { discharge: { status: 'running', mode: 'discharge' } }, '4호기': { discharge: { status: 'running', mode: 'discharge' } } };
     const r2 = B.planMirWorkReport(p2, { voyageKey: 'STMJ_2675E', voyage: V, activeWork: aw, inspectors: {}, relayBy: '김성일', nowMs: NOW });
     const reps = (r2.writes || []).filter((w) => w.report), aws = (r2.writes || []).filter((w) => w.aw);
-    ok('② 호기마다 중단 보고 한 건씩(3호기·4호기)', reps.length === 2 && reps.map((w) => w.report.equip).join(',') === '3호기,4호기' && reps.every((w) => w.report.action === 'discharge_pause' && w.report.reason === '강풍대기'), JSON.stringify(reps.map((w) => w.report.equip)));
+    ok('② 호기마다 중단 보고 한 건씩(3호기·4호기)', reps.length === 2 && reps.map((w) => w.report.equip).join(',') === '3호기,4호기' && reps.every((w) => w.report.action === 'discharge_pause' && w.report.reason === '악천후(강풍)'), JSON.stringify(reps.map((w) => w.report.equip)));
     ok('② 보고에 말한 시각 saidAt 15:45 · 호기 상태 pausedAt 15:45', reps.every((w) => hm(w.report.saidAt) === '15:45') && aws.every((w) => hm(w.aw.val.pausedAt) === '15:45'), reps.map((w) => hm(w.report.saidAt)).join(','));
     ok('② 카톡 보고 문구 시각도 15:45', reps.every((w) => /15:45/.test(w.report.message)), reps[0] && reps[0].report.message);
-    ok('② 되읽기에 «15:45부터» · 두 호기', /3호기 양하 중단\(사유 강풍대기\) 15:45부터/.test(r2.readback) && /4호기 양하 중단/.test(r2.readback), r2.readback);
+    ok('② 되읽기에 «15:45부터» · 두 호기', /3호기 양하 중단\(사유 악천후\(강풍\)\) 15:45부터/.test(r2.readback) && /4호기 양하 중단/.test(r2.readback), r2.readback);
     const r2b = B.planMirWorkReport(p2, { voyageKey: 'STMJ_2675E', voyage: V, activeWork: { '3호기': aw['3호기'] }, inspectors: {}, relayBy: '김성일', nowMs: NOW });
     ok('② 한 호기라도 되물으면 아무것도 안 적는다(4호기 모드 모름)', !!r2b.ask && !r2b.writes, JSON.stringify(r2b).slice(0, 80));
     ok('② «3시 반» 은 가장 가까운 지난 시각 15:30', hm(B.saidAtMs({ hh: 3, mm: 30 }, NOW)) === '15:30');
@@ -63,7 +63,7 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전|미르 �
     const V2 = JSON.parse(JSON.stringify(V));
     V2.reports = {}; for (const w of reps) { const ts = NOW + reps.indexOf(w); V2.reports[ts] = Object.assign({}, w.report, { ts }); }
     const c4 = ctx(V2); const a4 = String(B.answerOneRaw('작업 멈춘 지 몇 분 됐어', c4) || '');
-    ok('③ 중단 보고 있음 → «15:45부터 멈췄어요 — 1시간 43분째 · 사유 강풍대기»', /15:45부터 멈췄어요/.test(a4) && /1시간 43분째/.test(a4) && /강풍대기/.test(a4), a4);
+    ok('③ 중단 보고 있음 → «15:45부터 멈췄어요 — 1시간 43분째 · 사유 강풍대기»', /15:45부터 멈췄어요/.test(a4) && /1시간 43분째/.test(a4) && /악천후\(강풍\)/.test(a4), a4);
     const wp = B.workPauseOf(V2, NOW, null, { perEquip: true });
     ok('③ workPauseOf 는 말한 시각(saidAt)을 멈춘 때로 본다', wp && hm(wp.ts) === '15:45', JSON.stringify(wp));
     const a5 = String(B.answerOneRaw('왜 작업 안 해', ctx(V2)) || '');
@@ -88,7 +88,7 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전|미르 �
     const a10 = String(B.answerOneRaw('작업 멈춘 지 얼마나 됐어', c10) || '');
     ok('⑤ 4호기만 완료 보고 → 3호기는 아직 15:45부터 멈춤(«중단 보고는 없어요» 아님)', /3호기 양하 작업이 15:45부터 멈췄어요/.test(a10) && !/중단 보고는 없어요/.test(a10), a10);
     { const V6 = JSON.parse(JSON.stringify(V3)); const t6 = Date.parse('2026-11-28T16:06:00+09:00'); V6.reports[t6] = { ts: t6, type: 'work_status', action: 'discharge_done', equip: '3호기', mode: 'discharge' };
-      const a = String(B.answerOneRaw('작업 멈춘 지 얼마나 됐어', ctx(V6)) || ''); ok('⑤ 두 호기 다 완료 보고 → «중단 보고가 있지만 …»(없다고 하지 않음)', /중단 보고\(사유 강풍대기\)가 있지만/.test(a) && !/중단 보고는 없어요/.test(a), a); }
+      const a = String(B.answerOneRaw('작업 멈춘 지 얼마나 됐어', ctx(V6)) || ''); ok('⑤ 두 호기 다 완료 보고 → «중단 보고가 있지만 …»(없다고 하지 않음)', /중단 보고\(사유 악천후\(강풍\)\)가 있지만/.test(a) && !/중단 보고는 없어요/.test(a), a); }
     for (const q of ['멈춘 다음 얼마나 남았어', '언제부터 쉬는 시간이야']) { const cx = ctx(V); B.answerOneRaw(q, cx); ok(`⑤ «${q}» 는 멈춘 지 얼마나 답이 아니다`, !(cx._trace && cx._trace.via === 'pauseAgo'), cx._trace && cx._trace.via); }
     for (const q of ['2호기 양하 완료했어', '14번 베이 해치 열었어']) { const cx = ctx(V); const a = String(B.answerOneRaw(q, cx) || ''); ok(`⑤ «${q}» 에 작업보고 힌트 안 붙음`, !(cx._trace && cx._trace.via === 'workReportHint'), a.slice(0, 60)); }
     const p11 = B.parseNaturalQuery('4호기 작업 중단 사유 뭐야');
@@ -115,7 +115,7 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전|미르 �
       { const V7 = JSON.parse(JSON.stringify(V4)); V7.discharge.completed.ZZZU0000001 = { at: NOW + 60000 }; ok('⑦ 호기 칸 빈 완료가 뒤에 있으면 재개로 본다', !B.workPauseOf(V7, NOW, null, { perEquip: true })); }
       const V5 = JSON.parse(JSON.stringify(V4)); const t2 = NOW + 60; V5.reports[t2] = { ts: t2, saidAt: Date.parse('2026-11-28T16:31:00+09:00'), type: 'work_status', action: 'discharge_resume', mode: 'discharge', equip: '4호기' };
       ok('⑦ 둘 다 재개 → 멈춤 아님', !B.workPauseOf(V5, NOW, null, { perEquip: true })); }
-    { const a = String(B.answerOneRaw('4호기 작업 중단 사유 뭐야', ctx(V2)) || ''); ok('⑦ «4호기 작업 중단 사유 뭐야» → 실제 사유 강풍대기', /강풍대기/.test(a) && /15:45/.test(a), a); }
+    { const a = String(B.answerOneRaw('4호기 작업 중단 사유 뭐야', ctx(V2)) || ''); ok('⑦ «4호기 작업 중단 사유 뭐야» → 실제 사유 강풍대기', /악천후\(강풍\)/.test(a) && /15:45/.test(a), a); }
 
     // ⑧ 라이브 확인(5.29-04 1차 라이브 부) — 중단 보고 없는 배 · 미르 칸
     { const NOWL = Date.parse('2026-11-28T17:27:00+09:00'); const VW = JSON.parse(JSON.stringify(V)); VW.info.terminalStatus = 'working';   // 작업 중(터미널 work)·근무 창 안

@@ -730,7 +730,7 @@ export function augmentStructureWithBayDict(structure, imo, code) {
   // ⚠️ 현재 v1.1: 인덱스 ↔ 베이번호 매핑 미검증
   // 추후 검증 후 정확한 매핑 함수로 교체 예정
   const bayDictGrid = {};
-  for (const bay of dict.bayDef.bays) {
+  for (const bay of dict.bayDef.bays || []) {   // 새 베이사전에는 bays 가 없다(baysSummary 만) — 없으면 건너뛰고 구조 저장은 한다
     // 임시: 레코드 인덱스를 베이 번호로 직접 사용
     // (검증 후 정확한 매핑으로 교체)
     const bayNo = String(bay.idx).padStart(3, '0');

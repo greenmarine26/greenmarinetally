@@ -26,6 +26,9 @@ import { db } from '../firebase.js';
 import ConfirmModal, { useConfirm } from './ConfirmModal.jsx';
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';   // 4.10: 해치 보고 직전 장수 확인
 import { getShipBayDictData } from '../shipStructure.js';
+import { STOP_OUTSIDE, STOP_CRANE, STOP_BREAK, saveReasonOf, reasonButtonText } from '../pauseReasons.js';   // 작업 중단 사유 한 벌
+import { serverNow } from '../workShift.js';   // 끼니는 서버 시각으로 정한다
+import { useMinuteNow } from '../minuteClock.js';   // «식사시간 · 중식» 글이 시간 따라 바뀌게
 import { workPauseOf } from '../mir.js';   // 4.62-04: 중단 중이면 첫 화면에 «작업 재개» 단추(외부 요인 중단은 진행 표시가 없어 재개 메뉴가 안 떴다)
 import { craneMoveReportOf, withdrawnCranesOf } from '../craneMove.js';   // 4.77: 호기 이동 단추(철수·장비교체·이동·복귀)
 import ReportEditRow from './ReportEditRow.jsx';   // 4.46: 내가 보낸 보고 고치기·지우기
@@ -67,7 +70,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   const dnShiftSoon = (() => { const d = new Date(); const mins = d.getHours() * 60 + d.getMinutes(); return [17 * 60, 5 * 60 + 30].some((m) => mins - m >= -30 && mins - m < 30); })();   // 뒤쪽은 30분 미만 — 표가 다음 교대로 넘어가는 순간 띠도 내린다
   //  3.66: 종전 배 전체 표 — 갱별 계산이 실패했을 때만 쓴다. 창이 닫혀 있으면 세지 않는다(2차 감사 — 항차 화면에 늘 붙어 있어 틱마다 돌았다).
   const dnOn = !!open && view === 'daynight';
-  //  ★ 4.62-04 — «작업 중단(장비고장·강풍·안개·기타)» 은 보고 글만 남기고 진행 중 표시를 안 만들어 재개 메뉴가 없었다(검수사 2026-11-01 18:47
+  //  ★ 4.62-04 — «작업 중단(외부 요인)» 은 보고 글만 남기고 진행 중 표시를 안 만들어 재개 메뉴가 없었다(검수사 2026-11-01 18:47
   //    «작업재개 메뉴가 없어서 수동보고로 양하재개로 보고 하였음» — MCSN 642N 16:46 장비 고장 중단 → 17:04 수동 재개). 마지막 작업 상태 보고가 중단이면
   //    (workPauseOf — 미르·화남과 같은 판정 한 벌) 첫 화면에 재개 단추를 띄워 수동 재개 화면을 호기·작업 종류까지 채워 연다.
   const pausedNow = useMemo(() => { if (!open || view !== 'main') return null; try { return workPauseOf(voyage, Date.now(), { inspector, equip: getEquipNumber() }); } /* 4.63-04: 내 호기 기준 — 다른 호기 터미널 실적이 중단을 지우지 않게 */ catch (e) { console.warn('[4.62-04] 중단 중 판정 실패 — 재개 단추 없이 갑니다', e); return null; } }, [open, view, voyage]);
@@ -114,6 +117,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
   const [cmBusy, setCmBusy] = useState(false);   // 저장 중 중복 눌림 방지
   const [cmErr, setCmErr] = useState('');
   const [pauseTarget, setPauseTarget] = useState({ equip: '', mode: '' });
+  useMinuteNow();   // 사유 단추 글을 1분마다 다시 그린다
   const pauseBusyRef = useRef(false);   // 5.61 — 사유 칩을 누르면 바로 보고하므로 같은 순간 두 번 눌러도 한 번만
   // M5.79 수동 보고용
   const [manualEquip, setManualEquip] = useState(myEquip || lastEquip || '1호기');
@@ -504,7 +508,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
 
   // 5.61 — 사유 칩 한 번으로 바로 보고(4번 → 2번). 직접 입력 길은 종전 [중단 보고] 단추 그대로
   const handlePause = async (equipNo, modeArg, reasonArg) => {
-    const reason = String(reasonArg ?? pauseReason).trim();
+    const reason = saveReasonOf(String(reasonArg ?? pauseReason).trim(), serverNow());
     if (!reason) { alert('중단 사유를 입력하세요'); return; }
     if (pauseBusyRef.current) return;   // 5.61 — 중복 보고 방지
     pauseBusyRef.current = true;
@@ -518,9 +522,25 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     } finally { pauseBusyRef.current = false; }
   };
 
+  //  중단 사유 단추 — 세 자리가 같이 쓴다. 앞은 외부 요인(부르는 쪽 목록), 뒤는 쉬는 시간. 전환 사유가 있는 자리는 맨 앞에 따로 둔다. 단추에 적힐 이름을 보인다(«식사시간 · 야식»).
+  const stopChips = (outside, onPick, cls, switching = []) => (
+    <div className="mb-2">
+      {[['작업 전환', switching], ['외부 요인', outside], ['쉬는 시간', STOP_BREAK]].filter(([, list]) => list.length > 0).map(([title, list]) => (
+        <div key={title} className="mb-1.5">
+          <div className="text-2xs font-bold text-dim-400 mb-1">{title}</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {list.map((r) => (
+              <button key={r} type="button" data-stop-reason={r} onClick={() => onPick(r)} className={`min-h-[48px] py-2 rounded font-bold ${cls(r)}`}>{reasonButtonText(r, serverNow())}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   // M5.76: 외부 요인 작업 중단 (작업 시작 안 한 상태에서도 보고 가능)
   const handleExternalPause = async () => {
-    const reason = externalReason === '기타' ? externalDetail.trim() : externalReason;
+    const reason = saveReasonOf(externalReason === '기타' ? externalDetail.trim() : externalReason, serverNow());
     if (!reason) return;
     const time = Date.now();
     const timeStr = new Date(time).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -895,10 +915,10 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
               data-crane-move="1" className="w-full py-3 bg-amber-800 hover:bg-amber-700 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-amber-600">
               🏗 호기 이동 (철수 / 장비교체 / 이동 / 복귀)
             </button>
-            {/* M5.76: 외부 요인 작업 중단 (장비고장/강풍/안개/기타) */}
+            {/* M5.76: 외부 요인 작업 중단 (사유 목록은 pauseReasons.js) */}
             <button onClick={() => setView('external')}
               className="w-full py-3 bg-red-800 hover:bg-red-700 text-white rounded-pill font-bold text-sm flex items-center justify-center gap-2 border border-red-600">
-              <AlertTriangle className="w-4 h-4"/> 작업 중단 (장비고장 / 강풍 / 안개 / 기타)
+              <AlertTriangle className="w-4 h-4"/> 작업 중단 (장비 고장 / 악천후 / 식사 / 기타)
             </button>
 
             {/* 4.46: 내가 보낸 보고 — 보낸 사람만 고치고 지운다(검수사 2026-10-24 «잘못된 보고 수정기능은 보고자만 수정또는 삭제 할수 있게»). 보고 탭 목록과 같은 줄(ReportEditRow). */}
@@ -1034,13 +1054,9 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
             </div>
             <div>
               <div className="text-xs font-bold text-dim-200 mb-1">중단 사유 — 누르면 바로 보고합니다</div>
-              <div className="grid grid-cols-2 gap-1.5 mb-2">
-                {[...pauseSwitchReasonsFor(pauseTarget.mode), '장비 고장', '강풍 대기', '안개 대기', '우천 대기', '화물 이상', '점심 식사'].map(r => (
-                  // 5.61 — 사유 칩을 누르면 바로 보고한다([중단 보고]를 또 누르지 않는다). 단추 48px 이상
-                  <button key={r} type="button" onClick={() => { setPauseReason(r); handlePause(pauseTarget.equip, pauseTarget.mode, r); }}
-                    className={`min-h-[48px] py-2 rounded text-sm font-bold border ${pauseReason === r ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-200 border-line'}`}>{r}</button>
-                ))}
-              </div>
+              {/* 5.61 — 사유 칩을 누르면 바로 보고한다([중단 보고]를 또 누르지 않는다). 단추 48px 이상 */}
+              {stopChips(STOP_CRANE, (r) => { setPauseReason(r); handlePause(pauseTarget.equip, pauseTarget.mode, r); },
+                (r) => `text-sm border ${pauseReason === r ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-200 border-line'}`, pauseSwitchReasonsFor(pauseTarget.mode))}
               <input type="text" value={pauseReason} onChange={e => setPauseReason(e.target.value)}
                 placeholder="또는 기타 사유 직접 입력"
                 className="w-full bg-ink-800 border border-amber-600 rounded px-3 py-2 text-sm text-dim-100"/>
@@ -1142,12 +1158,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
             </div>
             <div>
               <div className="text-xs font-bold text-dim-200 mb-1">중단 사유</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {['장비 고장', '강풍 대기', '안개 대기', '우천 대기', '항만 사정', '기타'].map(r => (
-                  <button key={r} type="button" onClick={() => setExternalReason(r)}
-                    className={`py-2.5 rounded text-xs font-bold border ${externalReason === r ? 'bg-red-700 text-white border-red-500' : 'bg-ink-800 text-dim-200 border-line'}`}>{r}</button>
-                ))}
-              </div>
+              {stopChips(STOP_OUTSIDE, setExternalReason, (r) => `text-sm border ${externalReason === r ? 'bg-red-700 text-white border-red-500' : 'bg-ink-800 text-dim-200 border-line'}`)}
               {externalReason === '기타' && (
                 <input type="text" value={externalDetail} onChange={e => setExternalDetail(e.target.value)}
                   placeholder="세부 사유 입력"
@@ -1258,14 +1269,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
             {manualAction === 'pause' && (
               <div>
                 <div className="text-xs font-bold text-dim-200 mb-1">중단 사유 — 빠른 선택</div>
-                <div className="grid grid-cols-2 gap-1.5 mb-2">
-                  {[...pauseSwitchReasonsFor(manualMode), '장비 고장', '강풍 대기', '안개 대기', '우천 대기', '화물 이상', '점심 식사'].map(r => (
-                    <button key={r} onClick={() => setManualReason(r)}
-                      className={`py-2 rounded text-xs font-bold ${manualReason === r ? 'bg-amber-700 text-white' : 'bg-ink-800 text-dim-300'}`}>
-                      {r}
-                    </button>
-                  ))}
-                </div>
+                {stopChips(STOP_CRANE, setManualReason, (r) => `text-xs border ${manualReason === r ? 'bg-amber-700 text-white border-amber-500' : 'bg-ink-800 text-dim-300 border-line'}`, pauseSwitchReasonsFor(manualMode))}
                 <input type="text" value={manualReason} onChange={(e) => setManualReason(e.target.value)}
                   placeholder="또는 직접 입력"
                   className="w-full bg-ink-800 border border-line rounded px-3 py-2 text-sm text-dim-100"/>
@@ -1281,16 +1285,17 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                   setPauseReason(manualReason);
                   // 직접 handlePause 호출 (pauseReason state 비동기 반영 회피)
                   if (!manualReason.trim()) return;
+                  const why = saveReasonOf(manualReason.trim(), serverNow());
                   const time = Date.now();
                   const aw = activeWork[manualEquip]?.[manualMode] || { mode: manualMode, vsl, voy };
                   const action = `${manualMode}_pause`;
-                  const message = buildWorkStatusMessage({ vsl, voy, action, time, reason: manualReason, equip: manualEquip });
+                  const message = buildWorkStatusMessage({ vsl, voy, action, time, reason: why, equip: manualEquip });
                   if (!await setActiveWorkSafe(`activeWork/${voyageKey}/${manualEquip}/${manualMode}`, {
-                    ...aw, status: 'paused', pausedAt: time, pauseReason: manualReason,
+                    ...aw, status: 'paused', pausedAt: time, pauseReason: why,
                   }, '수동 중단 보고')) return;
                   await fbAddWorkReport(voyageKey, { by: inspector || '',
                     type: 'work_status', action, mode: manualMode, equip: manualEquip,
-                    reason: manualReason, message, manual: true,
+                    reason: why, message, manual: true,
                   });
                   await shareText(message, '검수 보고');
                   setManualReason(''); setManualAction(''); setView('main'); onClose();

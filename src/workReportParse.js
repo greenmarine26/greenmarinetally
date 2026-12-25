@@ -6,6 +6,7 @@
 import { readReportWords, dropUnknown, dropCall, dropShip, maskNames, reasonBefore, reasonAfter, isReasonWord, notDoneOf, afterWhy, WHOLE_RE } from './reportWords.js';
 import { parseCraneMove } from './craneMoveParse.js';
 import { spokenClockOf } from './spokenClock.js';
+import { spokenStopReasonOf } from './pauseReasons.js';   // 작업 중단 사유 한 벌
 
 //  «선적 종료»·«양하 종료» 는 완료다(카톡 읽기 kakaoWorkLog 와 같다). «작업 종료»·«야간 종료»·«종료» 만으로는 무엇이 끝났는지 모른다 — end 로 읽어 묻는다.
 const VERB_RES = [
@@ -98,6 +99,7 @@ export function parseMirWorkReport(text, names = null, opt = {}) {
     const post = reasonAfter(dropUnknown(tail, W.unknown));
     reason = pre && post && pre !== post ? `${pre} · ${post}` : post || pre;
     if (reason && !/^[가-힣A-Za-z0-9\s·,()/.\-&+~%℃]+$/.test(reason)) return null;
+    reason = spokenStopReasonOf(reason, t0);   // «식사»·«강풍»·«교대 시간» 은 단추와 같은 이름으로
   } else if (verb === 'end') {
     if (!END_TAIL.test(tail)) return null;
   } else if (!DONE_TAIL.test(tail)) return null;
@@ -166,20 +168,20 @@ export function parseReportList(text, names = null) {
 //  «강풍대기 중»·«야식으로 쉬는 중»·«스프레더 고장으로 작업 중단» → 사유. 멈췄다는 말과 끝맺음만 걷어 낸다.
 const STOP_END = /\s*(?:(?:선적|양하|하역|작업)?\s*(?:을|를|이|은|는)?\s*(?:중단|중지|멈췄|멈춤|멈춘|정지|스톱|스탑)(?!\s*하(?:라|자)고)|쉬고\s*있|쉬는\s*중|쉬는중|상태|중이(?!라)).*$/;
 /** 멈춤 말(시각·이름·배 이름을 걷어 낸 글) → 말한 사유. 사유가 없으면 ''. */
-export function stopReasonOf(core) {
+export function stopReasonOf(core, said = core) {
   const x = String(core || '').replace(CRANE_RE, ' ').replace(WHOLE_RE, ' ').replace(/\s+/g, ' ').trim();
   //  «작업 중단 선사 지시»·«작업 중단 사유 물량 없음» — 사유가 뒤에 와도
   const v = pauseAt(x), b = v ? x.slice(v.index + v[0].length) : '', post = reasonAfter(b), marked = /(?:사유|이유|원인)\s*(?:는|은|가)?\s*\S/.test(b);
-  if (post && (marked || isReasonWord(post)) && !/(?:기록|적어|알려|보고)/.test(post)) return post;
-  return reasonBefore(x.replace(STOP_END, '').replace(/\s*(?:중|이야|이에요|입니다|임|이다)?[\s.!~]*$/, '').replace(/^(?:선적|양하|하역|작업)\s+(?=\S)/, ''));
+  if (post && (marked || isReasonWord(post)) && !/(?:기록|적어|알려|보고)/.test(post)) return spokenStopReasonOf(post, said);
+  return spokenStopReasonOf(reasonBefore(x.replace(STOP_END, '').replace(/\s*(?:중|이야|이에요|입니다|임|이다)?[\s.!~]*$/, '').replace(/^(?:선적|양하|하역|작업)\s+(?=\S)/, '')), said);
 }
 /** ★ 5.68 — 멈춤 말에 호기가 있으면 그 호기의 중단 보고로 바꾼다(검수사 2026-12-24 «호기를 말한 중단은 그 호기의 중단»). 호기가 없으면 null(배 전체 멈춤 그대로).
  *  멈춤을 분명히 말한 것이 아니거나(«1호기 사진 못 해») 남의 말을 옮긴 것이면 { verb:'' } — 배 전체 멈춤으로도 적지 않는다. */
 export function craneStopOf(ps, names = null) {
   const W = readReportWords(ps.raw, names), equips = cranesIn(W.core);
-  if (!equips.length) return W.names.length && ps.sure && !WHOLE_RE.test(W.core) ? { kind: 'status', equip: '', equips: [], mode: MODE_OF(W.core), verb: 'pause', reason: stopReasonOf(W.core) || ps.reason, raw: ps.raw, at: W.at, name: W.names[0].name, ...(W.ship ? { ship: W.ship, voy: W.voy } : {}) } : null;
+  if (!equips.length) return W.names.length && ps.sure && !WHOLE_RE.test(W.core) ? { kind: 'status', equip: '', equips: [], mode: MODE_OF(W.core), verb: 'pause', reason: stopReasonOf(W.core, ps.raw) || ps.reason, raw: ps.raw, at: W.at, name: W.names[0].name, ...(W.ship ? { ship: W.ship, voy: W.voy } : {}) } : null;
   if (notDoneOf(W.core) || FIXED_RE.test(W.core) || !(ps.sure || PAUSE_RE.test(W.core) || /쉬고\s*있|쉬는\s*중/.test(W.core))) return { verb: '' };
-  return { kind: 'status', equip: equips[0], equips, mode: MODE_OF(W.core), verb: 'pause', reason: stopReasonOf(W.core) || (ps.known ? ps.reason : '쉬는 중'), raw: ps.raw, at: W.at, ...(W.names.length ? { name: W.names[0].name } : {}), ...(W.unknown ? { unknown: W.unknown } : {}), ...(W.redo ? { redo: true } : {}), ...(W.was ? { was: true } : {}), ...(W.ship ? { ship: W.ship, voy: W.voy } : {}) };
+  return { kind: 'status', equip: equips[0], equips, mode: MODE_OF(W.core), verb: 'pause', reason: stopReasonOf(W.core, ps.raw) || (ps.known ? ps.reason : '쉬는 중'), raw: ps.raw, at: W.at, ...(W.names.length ? { name: W.names[0].name } : {}), ...(W.unknown ? { unknown: W.unknown } : {}), ...(W.redo ? { redo: true } : {}), ...(W.was ? { was: true } : {}), ...(W.ship ? { ship: W.ship, voy: W.voy } : {}) };
 }
 
 /** RTDB 에 쓴 값과 읽은 값이 같은가 — RTDB 는 키를 이름순으로 돌려주고 null 칸을 빼고 돌려준다(5.13 감사 중-가). 미르 «보고 취소» 가 «미르가 쓴 그대로인가» 를 잴 때 쓴다. */

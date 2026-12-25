@@ -34,7 +34,7 @@ const base = JSON.parse(JSON.stringify(FX.voyage));
 delete base.reports;
 const withPause = (reason) => { const v = JSON.parse(JSON.stringify(base)); v.reports = { [String(NOW - 600000)]: { type: 'external_pause', reason, ts: NOW - 600000, message: 'x' } }; return v; };
 console.log('■ 말 파서(parseNaturalQuery.pauseSet) — 사유 이름은 작업 보고 칩과 같다');
-for (const [q, want] of [['미르야 강풍대기 상태야 쉬고 있어', '강풍 대기'], ['미르야 안개 때문에 대기중이야', '안개 대기'], ['미르야 지금 우천으로 작업 중단됐어', '우천 대기'], ['미르야 장비 고장으로 멈췄어', '장비 고장'], ['미르야 야드 혼잡해서 쉬고 있어', '야드 혼잡'], ['미르야 점심 먹느라 작업 중단', '점심 식사']]) {
+for (const [q, want] of [['미르야 강풍대기 상태야 쉬고 있어', '악천후(강풍)'], ['미르야 안개 때문에 대기중이야', '악천후(안개)'], ['미르야 지금 우천으로 작업 중단됐어', '악천후(우천)'], ['미르야 장비 고장으로 멈췄어', '장비 고장'], ['미르야 야드 혼잡해서 쉬고 있어', '야드 혼잡'], ['미르야 점심 먹느라 작업 중단', '중식']]) {
   const p = M.parseNaturalQuery(q);
   T(p.pauseSet && p.pauseSet.reason === want, `«${q}» → 사유 «${want}»`, JSON.stringify(p.pauseSet));
 }
@@ -49,7 +49,7 @@ console.log('■ 미르 칸(부름말 없음) · 사유 없는 멈춤 알림 —
   const r2 = ask('작업중단 이라고 했잖아 쉬고있어', mb(withPause('강풍 대기')));
   T(r2.via === 'workStop' && /앱에도/.test(r2.a) && /강풍 대기/.test(r2.a), '이미 사유가 있으면 덮지 않고 그 사유로 확인', `${r2.a}`);
   const r3 = ask('강풍대기 쉬고있어', mb(base));
-  T(r3.via === 'workStop' && /강풍 대기로/.test(r3.a), '부름말 없이도 미르 칸이면 사유까지 읽는다', `${r3.a}`);
+  T(r3.via === 'workStop' && /악천후\(강풍\)로/.test(r3.a), '부름말 없이도 미르 칸이면 사유까지 읽는다', `${r3.a}`);
   const r4 = ask('작업중단 이라고 했잖아 쉬고있어', mk(base));
   T(r4.via !== 'workStop', '미르 칸도 부름말도 아니면(통합검색 등) 가로채지 않는다', `${r4.via}`);
   const p = M.parseNaturalQuery('작업중단 이라고 했잖아 쉬고있어');
@@ -58,7 +58,7 @@ console.log('■ 미르 칸(부름말 없음) · 사유 없는 멈춤 알림 —
 console.log('■ 알림 → 적을게요 / 이미 같은 사유면 앱에도 기록돼 있어요');
 {
   const r = ask('미르야 강풍대기 상태야 쉬고 있어', mk(base));
-  T(r.via === 'workStop' && /강풍 대기로 작업이 멈춘 걸로 적을게요/.test(r.a) && !/뭐 확인해 드릴까요/.test(r.a), '보고가 없으면 «적을게요»(저장은 화면이 한다)', `${r.a} · ${r.via}`);
+  T(r.via === 'workStop' && /악천후\(강풍\)로 작업이 멈춘 걸로 적을게요/.test(r.a) && !/뭐 확인해 드릴까요/.test(r.a), '보고가 없으면 «적을게요»(저장은 화면이 한다)', `${r.a} · ${r.via}`);
   const r2 = ask('미르야 강풍대기 상태야 쉬고 있어', mk(withPause('강풍 대기')));
   T(r2.via === 'workStop' && /앱에도/.test(r2.a) && /사유 강풍 대기/.test(r2.a), '같은 사유로 이미 중단 중이면 «앱에도 기록돼 있어요»', `${r2.a} · ${r2.via}`);
   const r3 = ask('미르야 안개 대기중이야', mk(withPause('강풍 대기')));

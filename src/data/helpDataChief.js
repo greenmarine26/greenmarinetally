@@ -314,7 +314,7 @@ export const HELP_DATA_CHIEF = {
         shot: {
           rows: [
             { kind: 'note', t: '📤 ATPR 2638E   [4호기]   8. 24. 오후 2:02   작업 시작' },
-            { kind: 'note', t: '📤 ATPR 2638E   [4호기]   8. 24. 오후 3:40   중단 — 강풍 대기' },
+            { kind: 'note', t: '📤 ATPR 2638E   [4호기]   8. 24. 오후 3:40   중단 — 악천후' },
           ],
           cap: '틀린 줄 하나만 지우려면 그 줄의 🗑 을 씁니다.',
         },

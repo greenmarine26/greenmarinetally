@@ -2192,6 +2192,7 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
         otherCns={[...new Set([...Object.keys(voyage?.[other]?.ediContainers || {}), ...Object.keys(voyage?.[other]?.records || {})])]}
         search={findSearch} setSearch={setFindSearch} autoRead={findRead}
         start={start} onStart={resumeWork} cancelled={_sideCanc}
+        onData={isExecOnly(inspector) ? null : () => { setWorkStyle('classic'); setTab('data'); }}
         chips={chips} onChip={(k) => openList(k)}
         notice={notice} onNotice={openNotice} onNoticeMore={() => setNoticeOpen(true)}
         onReport={() => setShowWorkReport(true)} onClosing={() => setClosingOpen(true)}
@@ -2682,7 +2683,7 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
             shipInfo={voyage?.info ? { imo: voyage.info.imo, name: voyage.info.vsl } : null}
             ediContainers={Object.values(ediMap)}
           />)}
-          <DataTab voyageKey={voyageKey} mode={mode} voyage={voyage} setMode={setMode} inspector={inspector} />
+          <DataTab voyageKey={voyageKey} mode={mode} voyage={voyage} setMode={setMode} inspector={inspector} findUi={findUi} />
         </div>
       )}
 
@@ -4439,7 +4440,7 @@ export function OneDropBox({ mode, onEdi, onList, onXray }) {
   );
 }
 
-function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
+function DataTab({ voyageKey, mode, voyage, setMode, inspector, findUi = false }) {
   const [status, setStatus] = useState('');
   // M3.5.4-fix2: 업로드 충돌 검토 모달
   const [conflictData, setConflictData] = useState(null);
@@ -5553,7 +5554,7 @@ function DataTab({ voyageKey, mode, voyage, setMode, inspector }) {
       <div className="px-1">
         <div className="text-lg font-black flex items-center gap-2">📤 자료 올리기</div>
         <div className="text-xs2 text-dim-300 mt-0.5 leading-snug">
-          EDI · 세관 리스트 · 선사 리스트 · X-RAY 리스트를 넣는 곳입니다. 다 올렸으면 위 메뉴의 <b className="text-amber-300">🖨️ 출력</b>에서 검수 리스트·양하/선적 PLAN을 뽑습니다.
+          EDI · 세관 리스트 · 선사 리스트 · X-RAY 리스트를 넣는 곳입니다. 다 올렸으면 {findUi ? '아래 탭의' : '위 메뉴의'} <b className="text-amber-300">🖨️ 출력</b>에서 검수 리스트·양하/선적 PLAN을 뽑습니다.
         </div>
       </div>
       {showTestLab && inspector === '김성일' && (

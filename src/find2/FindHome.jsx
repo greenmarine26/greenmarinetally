@@ -47,7 +47,7 @@ function Actions({ c, mode, done, onShow, complete, onDetail }) {
 
 export default function FindHome({
   mode, voyageKey, inspector, voyageInfo,
-  start, onStart,                     // { kind, text }
+  start, onStart, onData = null,      // { kind, text } · onData — 자료 없는 배의 «자료를 기다립니다»를 누르면 업로드로(임원진은 null)
   cancelled = false,
   search, onSearch, onEnter, kb, onKb, listening, onMic,
   shape, hits, compMap, xrayMap, xraySeals, xSealOf, dupSeals,
@@ -73,7 +73,7 @@ export default function FindHome({
     <div className={detailPanel ? 'lg:flex lg:gap-5 lg:items-start' : ''} data-find-home={mode}>
       <div className="lg:flex-1 lg:min-w-0 pb-40">
         {cancelled ? null : start.kind !== 'none' && (
-          <button type="button" onClick={onStart} disabled={start.kind === 'wait'} data-find-start={start.kind}
+          <button type="button" onClick={start.kind === 'wait' ? onData : onStart} disabled={start.kind === 'wait' && !onData} data-find-start={start.kind}
             className={`w-full h-14 mb-2 rounded-card text-base font-black break-keep px-3 ${start.kind === 'wait' ? 'bg-ink-800 text-dim-400 border border-line' : 'bg-gradient-to-r from-act-dn to-act-hi text-act-on'}`}>
             {start.text}
           </button>

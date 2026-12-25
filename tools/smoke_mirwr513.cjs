@@ -82,7 +82,7 @@ const _cw = console.warn; console.warn = (...a) => { if (/베이사전/.test(Str
     pl = B.planMirWorkReport(P('2호기 양하 중단'), ctx);
     ok('③ 사유 없는 중단은 되묻고 아무것도 안 쓴다', !!pl.ask && !pl.writes);
     pl = B.planMirWorkReport(P('2호기 양하 중단 강풍'), { ...ctx, activeWork: AW });
-    ok('③ 중단 — paused·pauseReason 강풍·startedAt 유지', pl.writes.some((w) => w.aw && w.aw.val.status === 'paused' && w.aw.val.pauseReason === '강풍' && w.aw.val.startedAt === NOW - 3600e3));
+    ok('③ 중단 — paused·pauseReason 강풍·startedAt 유지', pl.writes.some((w) => w.aw && w.aw.val.status === 'paused' && w.aw.val.pauseReason === '악천후(강풍)' && w.aw.val.startedAt === NOW - 3600e3));
     pl = B.planMirWorkReport(P('2호기 양하 재개'), { ...ctx, activeWork: { '2호기': { discharge: { ...AW['2호기'].discharge, status: 'paused', pauseReason: '강풍' } } } });
     ok('③ 재개 — running·pauseReason null · 보고 discharge_resume · 글에 «(재개)»', pl.writes.some((w) => w.aw && w.aw.val.status === 'running' && w.aw.val.pauseReason === null) && pl.writes.some((w) => w.report && w.report.action === 'discharge_resume' && /\(재개\)/.test(w.report.message)));
     pl = B.planMirWorkReport(P('2호기 양하 시작'), { ...ctx, activeWork: AW });

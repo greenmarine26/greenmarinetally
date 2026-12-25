@@ -144,7 +144,7 @@ const paid = (net) => net.filter((k) => /^(chat|web|data)$/.test(k)).length;
   //  작업 멈춤을 분명히 말하거나(작업·중단·대기·멈) 아는 사유(강풍·우천·안개·점심…)가 있으면 몸·사고 말이 있어도 종전(4.37)대로 멈춤으로 적는다(3·4차 감사)
   for (const q of ['사람 다쳐서 작업 멈췄어', '기사님 쓰러져서 작업 중단', '119 와서 작업 중단', '구급차 와서 대기 중', '아파트 앞 대기', '죽 먹고 쉬는 중', '바람 때문에 죽겠다 대기야',
     '강풍이라 쉬고 있어 숨 좀 돌리자', '안개 때문에 쉬는 중 머리 아파', '우천으로 쉬는 중인데 가슴이 답답해', '점심 먹고 쉬는 중 배 아파', '강풍 쉬고 있어 어지러워', '비 와서 쉬고 있어 허리 아파']) { const pq = M.parseNaturalQuery(q); T(!!pq.pauseSet, `«${q}» — 종전대로 작업 멈춤으로 적는다`, JSON.stringify(pq.pauseSet)); }
-  { const pq = M.parseNaturalQuery('미르야 강풍대기 상태야 쉬고 있어'); T(!!(pq.pauseSet && pq.pauseSet.reason === '강풍 대기'), '«미르야 강풍대기 상태야 쉬고 있어» 는 그대로 작업 멈춤(강풍 대기)', JSON.stringify(pq.pauseSet)); }
+  { const pq = M.parseNaturalQuery('미르야 강풍대기 상태야 쉬고 있어'); T(!!(pq.pauseSet && pq.pauseSet.reason === '악천후(강풍)'), '«미르야 강풍대기 상태야 쉬고 있어» 는 그대로 작업 멈춤(강풍 대기)', JSON.stringify(pq.pauseSet)); }
   { const x = await ask('숨이 안 쉬어져', fabCtx(at('18T20:12'))); T(x.r.via === 'chat' && !(x.r.trace && x.r.trace.via === 'workStop'), '떠 있는 미르에 «숨이 안 쉬어져» — 멈춤 기록 없이 생활회화(위기 신호 규칙)로', `${x.r.via} | ${x.r.trace && x.r.trace.via}`); }
   //  쉬는 틈·작업자 아님은 미루지 않는다
   for (const [nm, c] of [['쉬는 시간(석식)', ctxAt(at('18T17:42'))], ['조회만', ctxAt(at('18T20:12'), { voyageKey: VK, worker: false, equip: '3' })]]) {

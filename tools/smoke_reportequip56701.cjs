@@ -201,7 +201,7 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
     await H.report(); const crew0 = JSON.stringify(H.w.__memdb.voyages[VK].info.craneCrew);
     ok('작업 보고 첫 화면 — [2호기 선적 중단] 이 바로 있고 1호기 카드도 그대로', !!H.btn(/^⏸? ?2호기 선적 중단$/) && /1호기/.test(H.d.body.textContent) && !!H.btn(/^선적 중단$/) && !H.d.querySelector('[data-my-equip="1"]'), [...H.d.querySelectorAll('button')].map(H.txt).filter((t) => /중단|완료/.test(t)));
     k1 = H.keep();
-    await H.click(H.btn(/^⏸? ?2호기 선적 중단$/), 350); await H.click(H.btn(/^강풍 대기$/), 700);
+    await H.click(H.btn(/^⏸? ?2호기 선적 중단$/), 350); await H.click(H.btn(/^악천후$/), 700);
     const r = H.reports();
     ok('누르는 횟수 둘(중단 → 사유) — 보고는 2호기 선적 중단', r.length === 1 && r[0].equip === '2호기' && r[0].action === 'loading_pause' && /2호기/.test(r[0].message), r);
     ok('2호기 중단 표시가 서고 1호기 표시·조 등록은 그대로', H.w.__memdb.activeWork[VK]['2호기'].loading.status === 'paused' && JSON.stringify(H.w.__memdb.activeWork[VK]['1호기']) === JSON.stringify(act0()[VK]['1호기']) && JSON.stringify(H.w.__memdb.voyages[VK].info.craneCrew) === crew0);
