@@ -141,7 +141,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   A.mountOwner({ inspector: OWNER, inspectors: {}, extraStaff: FIX.staffList, deletedStaff: FIX.deletedStaff });
   await until(() => $$('[data-gate-open] [data-gate-chip]').length === 7 && $('[data-gate-reqn]'));
   const openNames = () => $$('[data-gate-open] [data-gate-chip]').map((b) => b.textContent);
-  ok($('[data-owner-seg="gate"]') && $$('[data-owner-segbtn]').map((b) => b.textContent.split(' · ')[0]).join() === '검수앱 사람,콘앱 기기' && $$('[data-owner-seg="gate"] button').every((b) => /minHeight|min-height/.test(b.getAttribute('style')) && /44px/.test(b.getAttribute('style'))), '맨 위 [검수앱 사람 | 콘앱 기기] 전환(44px)');
+  ok($('[data-owner-seg="gate"]') && $$('[data-owner-seg="gate"] [data-owner-segbtn]').map((b) => b.textContent.split(' · ')[0]).join() === '검수앱 사람,콘앱 기기' && $$('[data-owner-seg="gate"] button').every((b) => /minHeight|min-height/.test(b.getAttribute('style')) && /44px/.test(b.getAttribute('style'))), '맨 위 [검수앱 사람 | 콘앱 기기] 전환(44px)');
   ok(openNames().length === 7 && ansUsers.every((x) => openNames().includes(x)) && /사용자 7명/.test(gateText()) && $(`[data-gate-chip="${OWNER}"]`).getAttribute('data-gate-state') === 'owner', '사용자 7명 칩(소유자 금색) — 막힘·퇴사·숨김 계정 없음', openNames());
   ok(!$('[data-gate-retired]') && !/퇴사/.test(gateText()) && ansRetired.every((x) => !gateText().includes(x)), '5.63 «출입»에 퇴사자 줄·이름이 없다(«기타 › 퇴사자»에서만)');
   ok($('[data-gate-urgent]').textContent === '급할 때 — 요청 없이 직접 열기 (막힌 사람 20명)', '«급할 때 — 요청 없이 직접 열기 (막힌 사람 20명)» — 퇴사자를 뺐다', $('[data-gate-urgent]').textContent);

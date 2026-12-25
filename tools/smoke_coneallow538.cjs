@@ -84,11 +84,22 @@ async function run({ skip = false, cache = false, resp, dev = 'tt98jeqb7ued' }) 
   ok(r.state === 'blocked' && r.cacheNow === null, '저장된 허가가 있어도 서버에서 지워졌으면 막는다([막기] 반영)');
   r = await run({ dev: '', resp: null });
   ok(/^[a-z0-9]{8,24}$/.test(r.w.localStorage.getItem('tallyAccessDev') || ''), '기기 값이 없으면 접속 기록과 같은 꼴로 만든다');
-  const r2 = await run({ resp: null });
+  //  3.14: 요청서를 쓰는 화면에는 [다시 확인]이 없다(G23) — 폰을 다시 켜면 바로 한 번 묻고(G15), [다시 확인]은 끊김 화면에 있다
+  const r2 = await run({ resp: 'throw' });
   r2.w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ at: 2 }) });
   r2.w.document.getElementById('coneGateRetry').click();
   await wait(30);
   ok(!r2.w.document.getElementById('coneGate') && r2.w.__coneGate.state === 'ok', '[다시 확인] — 허용된 뒤 누르면 바로 열린다');
+  const r3 = await run({ resp: null });
+  ok(!r3.w.document.getElementById('coneGateRetry'), '요청서 화면에는 [다시 확인]이 없다');
+  r3.w.eval(rd('public/cone-usereq.js'));
+  const sc = [...r3.w.document.querySelectorAll('script')].find((x) => /cone-usereq\.js/.test(x.src));
+  sc.onload(); await wait(30);
+  r3.w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ at: 3 }) });
+  Object.defineProperty(r3.w.document, 'hidden', { configurable: true, get: () => false });
+  r3.w.document.dispatchEvent(new r3.w.Event('visibilitychange'));
+  await wait(30);
+  ok(!r3.w.document.getElementById('coneGate') && r3.w.__coneGate.state === 'ok', '허용된 뒤 폰을 다시 켜면 바로 열린다');
 
   console.log('[3] 연결 구조');
   const fb = noCmt(rd('src/firebase.js'));

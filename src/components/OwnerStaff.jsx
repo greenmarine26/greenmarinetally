@@ -10,7 +10,7 @@ function Tag({ children, tone }) {
   return <span style={{ fontSize: 11, fontWeight: 700, lineHeight: '18px', padding: '0 6px', borderRadius: 6, border: `1px solid ${tone || C.LINE}`, color: tone || C.SUB, whiteSpace: 'nowrap' }}>{children}</span>;
 }
 
-function StaffRow({ p, blocked, act, onPick }) {
+function StaffRow({ p, blocked, act, onPick, phone = '' }) {
   const n = p.name;
   const st = inspectorStatus(act.inspectorMap[n]);
   const line = p.owner ? C.Y : blocked ? C.R : C.G;
@@ -27,13 +27,14 @@ function StaffRow({ p, blocked, act, onPick }) {
         {act.devAccess[n] && <Tag>개발용</Tag>}
         {act.matrixEditors.includes(n) && <Tag>매트릭스</Tag>}
         {isTester(n) && <Tag>테스터</Tag>}
+        {phone && <span data-staff-phone="1" style={{ display: 'contents' }}><Tag tone={phone.startsWith('폰') ? C.G : C.DIM}>{phone}</Tag></span>}
       </span>
       <span aria-hidden="true" style={{ color: C.DIM2, fontSize: 18, flex: 'none' }}>›</span>
     </button>
   );
 }
 
-export default function OwnerStaff({ people, act, over = false, notice, onNotice, onPick }) {
+export default function OwnerStaff({ people, act, over = false, notice, onNotice, onPick, phoneOf = null }) {   // phoneOf — 새 출입 장을 고른 기기만 «폰 N대»
   const [side, setSide] = useState('open');
   const [add, setAdd] = useState(false);
   const blocked = side === 'blocked';
@@ -52,7 +53,7 @@ export default function OwnerStaff({ people, act, over = false, notice, onNotice
         <button type="button" onClick={() => { onNotice(null); setAdd(true); }} data-staff-add="1" style={{ ...BTN_LINE, flex: 'none', borderColor: C.G, color: C.G, fontWeight: 800 }}>+ 인원 추가</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))', gap: 6 }} data-staff-list={side}>
-        {list.map((p) => <StaffRow key={p.name} p={p} blocked={blocked} act={act} onPick={onPick} />)}
+        {list.map((p) => <StaffRow key={p.name} p={p} blocked={blocked} act={act} onPick={onPick} phone={phoneOf ? phoneOf(p.name) : ''} />)}
       </div>
       {list.length === 0 && <div style={{ fontSize: 14, color: C.DIM }}>{blocked ? '막힌 사람이 없습니다.' : '쓰는 사람이 없습니다.'}</div>}
       {add && <AddSheet act={act} notice={notice} onNotice={onNotice} onClose={() => { setAdd(false); onNotice(null); }} />}

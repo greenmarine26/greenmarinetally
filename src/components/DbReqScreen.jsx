@@ -8,6 +8,7 @@ import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
 import { isSharedPc, sharedPcName, sharedReqOf, plainMemo, SHARED_MEMO } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청
 import { learnSharedPc } from '../sharedPcLearn.js';
+import { readMyCut } from '../dbReqCut.js';   // 약속 위반으로 막은 까닭과 그때 요청서(내 처리 기록에서)
 import { AUTO_MEMO, isAutoReq, autoReqName, lastNameHere } from '../dbReqAuto.js';   // 5.58-04 쓰던 폰이 막히면 앱이 저절로 알린다
 import { hasOwnerMark } from '../googleOwnerCore.js';   // 5.57-02 — 크롬 탭(?owner=google)이면 구글 입구를 맨 위에
 const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
@@ -62,9 +63,19 @@ export default function DbReqScreen({ name = '' }) {
     if (r.ok) { setRec(r.rec); return; }
     console.warn('[출입증 요청] 저절로 알리기 실패 까닭 —', r.reason); setRec(null); setErr(`관리자에게 저절로 알리지 못했습니다. ${autoFailWhy(r.reason)} 아래 요청서를 보내 주십시오.`);
   };
+  //  막힌 까닭 — 칸을 다시 볼 때마다 이 막음의 줄을 찾는다(창구가 막은 뒤 3초까지 늦게 적는다). 네 번 읽어 없으면 그만 · 새 요청이면 지운다
+  const [cut, setCut] = useState(null);
+  const cutRef = useRef({ at: 0, tries: 0 });
+  const lookCut = (v, isOn) => {
+    const at = v && v.st === 'revoked' ? Number(v.at) || 0 : 0, c = cutRef.current;
+    if (c.at !== at) { cutRef.current = { at, tries: 0 }; setCut(null); }
+    if (!at || cutRef.current.tries >= 4) return;
+    cutRef.current.tries++;
+    readMyCut('tally', v).then((x) => { if (x && isOn() && cutRef.current.at === at) { cutRef.current.tries = 4; setCut(x); } }, (e) => console.warn('[출입증 요청] 막힌 까닭을 읽지 못함 — 다음에 다시 봅니다', e && e.message));
+  };
   useEffect(() => {
     let n = 0, alive = true;
-    const look = () => readMyDbReq('tally').then((v) => { learnSharedPc(v); if (!alive) return; fillRevoked(v); const nm = !v && !autoRef.current ? autoReqName(name) : ''; autoRef.current = true; if (nm) { autoSend(nm); return; } setRec(v || null); }, (e) => { autoRef.current = true; if (alive) { setRec(null); console.warn('[출입증 요청] 내 요청 상태 읽기 실패 —', e); setErr(`내 요청 상태를 읽지 못했습니다. ${autoFailWhy(e)}`); } });
+    const look = () => readMyDbReq('tally').then((v) => { learnSharedPc(v); if (!alive) return; fillRevoked(v); lookCut(v, () => alive); const nm = !v && !autoRef.current ? autoReqName(name) : ''; autoRef.current = true; if (nm) { autoSend(nm); return; } setRec(v || null); }, (e) => { autoRef.current = true; if (alive) { setRec(null); console.warn('[출입증 요청] 내 요청 상태 읽기 실패 —', e); setErr(`내 요청 상태를 읽지 못했습니다. ${autoFailWhy(e)}`); } });
     look();
     //  5.58 — 처음 10분은 15초마다(승인하면 바로 열리게 · 검수사 2026-12-16 15:54), 그 뒤 1분마다 30번까지(앞 판은 처음부터 1분마다 30번)
     let tm = 0;
@@ -106,7 +117,9 @@ export default function DbReqScreen({ name = '' }) {
           </div>
         )}
         {live && live.st === 'wait' && isAutoReq(live) && !edit && <button type="button" data-dbreq-edit="1" onClick={() => setEdit(true)} style={{ minHeight: 44, borderRadius: 12, border: '1px solid #47607a', background: 'transparent', color: '#c3ccd6', fontSize: 15 }}>이름이 다르면 직접 쓰기</button>}
-        {rec && rec.st === 'revoked' && !live && <div data-dbreq-revoked="1" style={{ ...box, border: '1px solid #f0c040', color: '#f0c040', fontWeight: 700 }}>승인이 거두어졌습니다. 다시 요청할 수 있습니다.</div>}
+        {rec && rec.st === 'revoked' && !live && <div data-dbreq-revoked="1" data-dbreq-cut={cut ? '1' : undefined} style={{ ...box, border: `1px solid ${cut ? '#ff6b6b' : '#f0c040'}`, color: cut ? '#ff9a9a' : '#f0c040', fontWeight: 700, wordBreak: 'keep-all' }}>{cut ? cut.title : '승인이 거두어졌습니다.'} {USE_REQ_TEXT.cutAgain}
+          {cut && <div data-dbreq-cutref="1" style={{ fontSize: 14, fontWeight: 400, color: '#c3ccd6', marginTop: 6 }}>{USE_REQ_TEXT.cutRefLabel} · {cut.sent}{cut.memo ? <div style={{ marginTop: 2, wordBreak: 'break-word' }}>{cut.memo}</div> : null}</div>}
+        </div>}
         {live && live.st === 'ok' && <div data-dbreq-okwait="1" style={{ ...box, border: '1px solid #3ddc84', color: '#3ddc84', fontWeight: 700 }}>승인되었습니다. 출입증을 다시 받고 있습니다.</div>}
         {live && live.st === 'no' && <div data-dbreq-no="1" style={{ ...box, border: '1px solid #ff6b6b', color: '#ff9a9a', fontWeight: 700 }}>요청이 거부되었습니다. 다시 보낼 수 있습니다.</div>}
         {stalled && <button type="button" data-dbreq-recheck="1" onClick={() => { setStalled(false); dbPassReAdmitNow(); setRound(round + 1); }} style={{ minHeight: 48, borderRadius: 12, border: '1px solid #47607a', background: 'transparent', color: '#e8edf2', fontSize: 16, fontWeight: 800 }}>다시 확인</button>}

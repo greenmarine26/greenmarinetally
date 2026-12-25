@@ -5,13 +5,14 @@
 //   5.43 — 인원 추가·비밀번호·복구 코드·신뢰 기기·백업 처리기 다섯도 뜻을 바꾸지 않고 여기로 옮겼다
 //          (handleAddStaff·handleChangePw·handleMakeRecovery·handleRemoveDevice·downloadBackup). 검수사 2026-12-07 «인원 관리 창은 관리앱에서 걷어 내고 기능을 타일로 나눈다».
 //   5.63 — 인원 관리 창(StaffManagerModal)을 없애면서 그 창만 쓰던 글 한 벌(words 'modal')과 reloadGuard 를 걷었다. 저장·확인 순서는 그대로다.
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { getStaffRole, isTester, splitRole, STAFF_NAMES, HIDDEN_STAFF } from './staffList.js';
 import { retiredPeople } from './useReq.js';
-import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeExecView, fbSetExecView, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
+import { fbDeleteStaff, fbDeleteInspector, fbMarkDeletedStaff, fbGetUseReqs, fbRejectUseReq, fbUnmarkDeletedStaff, fbGetAdminGuard, fbUpdateAdminGuard, fbSubscribeDevAccess, fbSetDevAccess, fbSubscribeExecView, fbSetExecView, fbSubscribeMatrixEditors, fbSetMatrixEditors, fbSetStaffRole, fbSubscribeStaffOff, fbSetStaffOff, fbAddStaff, fbBackupAll } from './firebase.js';
 import { isAdminName, OWNER_NAME, isOwnerName, canRevokeAdmin, hashPassword, makeSalt, makeRecoveryCode, buildRecoveryRecord, hasRecoveryCode, recoveryFileText, recoveryFileName } from './adminGuard.js';
 import { kstIsoOf } from './meToday.js';   // 4.88: 파일 이름 시각은 KST 한 벌
-import { guardLastWhy } from './guardApi.js';   // 5.56(02f-4): 창구가 거절한 까닭(«관리앱 주인만») 을 화면에
+import { guardLastWhy, dbReqCall } from './guardApi.js';   // 5.56(02f-4): 창구가 거절한 까닭(«관리앱 주인만») 을 화면에
+import { RETIRE_CUT_PHONES, retirePlan, retireAskText, retireRun, retireDoneText, retireCountText, unsureText } from './retireCut.js';   // 퇴사 처리 때 폰·콘앱 막기와 요청 거부
 
 //  TallyOne 1.74: 직급·직책 두 칸 (검수사 확정 2026-08-15) — «인원 관리»의 [+ 인원 추가]와 «기타 › 인원 추가»가 같은 목록·같은 저장 꼴을 쓴다
 //   *"직급 직책 칸을 보여주시고 직책에 검수를 기본으로 넣어 주면 전 이름만 넣고 저장 누르면 되게끔"*
@@ -64,6 +65,9 @@ const T = {
   devRemoveFail: '빼지 못했습니다 — 네트워크를 확인하세요.',
   devRemoved: '✅ 신뢰 기기에서 뺐습니다.',
 };
+
+//  복구는 퇴사 표시만 지운다 — 퇴사 처리 때 막은 폰과 막아 둔 이름은 그대로다
+const RESTORE_NOTE = '퇴사 처리 때 막은 폰은 막힌 채이니 그 폰에서 사용 요청을 다시 보내야 열립니다. 이름이 막혀 있으면 «출입»의 «급할 때»(새 출입 장은 «인원 관리 › 막힌 사람»의 [이름 열기])에서 이름도 여십시오.';
 
 export default function useStaffActions({ current, extraStaff = {}, deletedStaff = {}, inspectors = {}, notify = null }) {
   const tell = (m) => { if (typeof notify === 'function') notify(m); else window.alert(m); };
@@ -175,7 +179,7 @@ export default function useStaffActions({ current, extraStaff = {}, deletedStaff
         : SAVE_FAIL);
     } else if (r.reqLeft) {
       //  5.43: 열기·막기는 저장했는데 그 사람의 사용 요청 칸을 못 비웠다 — «성공»으로만 넘기지 않는다(5.42 검수 결함 ②)
-      tell(`${name} 님 ${turnOff ? '막기' : '열기'}는 저장했지만 사용 요청 줄을 지우지 못했습니다. 네트워크를 확인하고 «출입»의 그 줄에서 [승인] 또는 [거부]를 다시 눌러 주십시오.`);
+      tell(`${name} 님 ${turnOff ? '막기' : '열기'}는 저장했지만 사용 요청 줄을 지우지 못했습니다. 네트워크를 확인하고 «출입»의 그 줄에서 [승인](새 출입 장은 [열기]) 또는 [거부]를 다시 눌러 주십시오.`);
     } else tell(turnOff ? `✅ ${name} 님을 막았습니다.` : `✅ ${name} 님을 열었습니다. 지금부터 쓸 수 있습니다.`);
     return r;
   };
@@ -213,7 +217,15 @@ export default function useStaffActions({ current, extraStaff = {}, deletedStaff
   // V9.10(2026-07-26): 퇴사 처리 규칙 정리
   //   · 소유자 — 퇴사 처리해도 관리자 권한·접속은 그대로. 앱이 쓰이는 한 유지돼야 한다.
   //   · 그 외 관리자 — 퇴사 처리하면 관리자 권한이 함께 삭제된다(먼저 회수할 필요 없음).
+  const retiring = useRef(false);   // 찾고 막는 동안 [퇴사 처리]를 또 눌러도 한 번만
   const handleDeleteStaff = async (name) => {
+    if (retiring.current) return;
+    retiring.current = true;
+    try { await retireStaff(name); } finally { retiring.current = false; }
+  };
+  //  찾고 막는 동안의 한 줄 — 화면 알림 줄에만(alert 창이면 흐름을 세우므로 띄우지 않는다). 빈 값이면 지운다
+  const progress = (m) => { if (typeof notify === 'function') notify(m); };
+  const retireStaff = async (name) => {
     const owner = isOwnerName(name);
     const wasAdmin = !owner && isAdminName(guardInfo, name);
     const msg = owner
@@ -221,12 +233,27 @@ export default function useStaffActions({ current, extraStaff = {}, deletedStaff
       : wasAdmin
         ? T.delAdmin(name)
         : T.delPlain(name);
-    if (!window.confirm(msg)) return;
+    //  꺼져 있거나 소유자면 plan 은 null — 아래 글과 차례가 종전 그대로다. 켜면 폰부터 막고, 하나라도 못 끝내면 명단·권한을 건드리지 않고 멈춘다
+    const readUse = () => fbGetUseReqs(current);
+    if (RETIRE_CUT_PHONES && !owner) progress('열린 폰을 찾고 있습니다.');
+    const plan = RETIRE_CUT_PHONES && !owner ? await retirePlan(name, dbReqCall, readUse) : null;
+    if (plan && !plan.ok) { tell(`"${name}" 님의 퇴사 처리를 시작하지 않았습니다. 열려 있는 폰을 확인하지 못했습니다 — ${plan.why}.`); return; }
+    if (plan) progress('');
+    if (!window.confirm(msg + (plan ? retireAskText(plan) : ''))) return;
+    if (plan && plan.items.length) progress('막고 있습니다.');
+    const cut = plan ? await retireRun(name, plan, dbReqCall, readUse, (q) => fbRejectUseReq(current, q.kind, q.id, q.rawKey)) : null;
+    const check = cut ? unsureText(cut.unsure) : '';
+    if (cut && !cut.ok) {
+      const left = cut.unread ? `막은 뒤 목록을 다시 읽지 못해 남은 것이 없는지 확인하지 못했습니다` : `남은 것 — ${retireCountText(cut.left)}`;
+      tell(`"${name}" 님의 퇴사 처리가 끝나지 않았습니다. 끝난 것 — ${retireCountText(cut.done) || '없음'}. ${left}(${cut.why}). 명단과 권한은 그대로입니다. [퇴사 처리]를 다시 눌러 주십시오.${check}`); return;
+    }
+    const did = cut ? retireCountText(cut.done) : '';
+    const half = did ? `막기·거부(${did})는 끝났지만 퇴사 처리는 끝나지 않았습니다. [퇴사 처리]를 다시 눌러 주십시오.${check}\n` : '';
     try {
       // 관리자였다면 권한 먼저 삭제 (소유자는 제외)
       if (wasAdmin) {
         const ok = await fbUpdateAdminGuard({ [`admins/${name}`]: null });
-        if (!ok) { tell(guardLastWhy() || '관리자 권한 삭제 실패 — 네트워크를 확인하세요. 퇴사 처리를 중단합니다.'); return; }
+        if (!ok) { tell(half + (guardLastWhy() || '관리자 권한 삭제 실패 — 네트워크를 확인하세요. 퇴사 처리를 중단합니다.')); return; }
       }
       // Firebase 동적 명단에 있으면 삭제
       if (extraStaff[name]) await fbDeleteStaff(name);
@@ -235,9 +262,9 @@ export default function useStaffActions({ current, extraStaff = {}, deletedStaff
       // M5.74: 코드 명단도 deletedStaff 마커로 제외 (퇴사자 처리)
       await fbMarkDeletedStaff(name);
       if (wasAdmin) { const g = await fbGetAdminGuard(); setGuardInfo(g); }
-      tell(`✅ "${name}" 님을 퇴사 처리했습니다. «기타 › 퇴사자»에서 보고 복구합니다.`);
+      tell(`✅ "${name}" 님을 퇴사 처리했습니다.${cut ? retireDoneText(cut.done) : ''}${cut && cut.logLeft ? ' 막은 기록 일부는 남기지 못했습니다.' : ''} «기타 › 퇴사자»에서 보고 복구합니다.${check}`);
     } catch (e) {
-      tell('삭제 실패: ' + e.message);
+      tell(half + '삭제 실패: ' + e.message);
     }
   };
 
@@ -261,10 +288,10 @@ export default function useStaffActions({ current, extraStaff = {}, deletedStaff
         tell(`"${name}" 님의 퇴사 표시는 지웠지만 명단에 다시 넣지 못했습니다 — ${e.message}. 지금은 사용자·막힌 사람 어디에도 나오지 않습니다. «기타 › 인원 추가»로 넣어 주십시오.`);
         return false;
       }
-      tell(`✅ "${name}" 님을 복구했습니다. 명단에 없던 이름이라 직책 «검수»로 명단에 다시 넣었습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);
+      tell(`✅ "${name}" 님을 복구했습니다. 명단에 없던 이름이라 직책 «검수»로 명단에 다시 넣었습니다. ${RESTORE_NOTE}`);
       return true;
     }
-    tell(`✅ "${name}" 님을 복구했습니다. 막혀 있던 사람이면 «출입»의 «급할 때»에서 [열기]를 누르면 바로 들어옵니다.`);   // 5.43: 퇴사자 판에서 결과를 알린다
+    tell(`✅ "${name}" 님을 복구했습니다. ${RESTORE_NOTE}`);   // 5.43: 퇴사자 판에서 결과를 알린다
     return true;
   };
 

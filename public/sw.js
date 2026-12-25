@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.74';
-const NOTE = '5.74 — 인천을 거쳐 오는 배는 인천 출항 예정과 평택 도착 어림이 배 카드·항차 화면에 보입니다. 미르에게 «인천에서 언제 떠나» 라고 물어도 됩니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.75';
+const NOTE = '[관리] 5.75 «출입»에 골라 쓰는 새 출입 장이 생겼습니다. 퇴사 처리를 누르면 그 사람의 폰과 확실한 콘앱을 막고 요청도 거부합니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

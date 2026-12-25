@@ -434,7 +434,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   const gate = gm ? gm[0].replace(/^<script>/, '').replace(/<\/script>$/, '') : '';
   ok(!!gm && /ConeOne 3\.09/.test(gate) && /cone-push\.js/.test(gate) && /askNotifyPerm/.test(gate), '문지기 스크립트에 3.09 결과 알림 절이 있다');
   const libSrc = rd('public/cone-usereq.js');
-  const fresh = esb.buildSync({ entryPoints: [path.join(root, 'src/useReq.js')], bundle: true, format: 'iife', globalName: 'TallyUseReq', write: false, logLevel: 'error', target: 'es2017', minify: true }).outputFiles[0].text;
+  const fresh = esb.buildSync({ entryPoints: [path.join(root, 'src/coneUseReq.entry.js')], bundle: true, format: 'iife', globalName: 'TallyUseReq', write: false, logLevel: 'error', target: 'es2017', minify: true }).outputFiles[0].text;
   ok(libSrc.includes(fresh.slice(0, 2000)) || libSrc.replace(/^\/\/[^\n]*\n/, '').trim() === fresh.trim(), 'public/cone-usereq.js 는 지금의 src/useReq.js 를 묶은 것이다(알림·기록 판정도 한 벌)');
   const FBURL = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app/';
   let postSeq = 0;
@@ -466,7 +466,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   async function coneSend(c, memo) {
     await until(() => c.q('[data-usereq-form]'));
     c.q('[data-usereq-promise]').click(); c.q('[data-usereq-promise]').dispatchEvent(new c.cw.Event('change', { bubbles: true })); await wait(30);
-    if (memo) { c.q('[data-usereq-memo]').value = memo; c.q('[data-usereq-memo]').dispatchEvent(new c.cw.Event('input', { bubbles: true })); }
+    if (memo) { c.q('[data-usereq-memoopen]').click(); await wait(30); c.q('[data-usereq-memo]').value = memo; c.q('[data-usereq-memo]').dispatchEvent(new c.cw.Event('input', { bubbles: true })); }
     c.q('[data-usereq-send]').click(); await until(() => c.q('[data-usereq-sent]'), 6000);
   }
   const DA = 'k7q2m9xa55tw', DB2 = 'p3hd55twab12', DC = 'zq81mm02kd7x';

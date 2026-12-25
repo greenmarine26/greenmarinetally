@@ -1,4 +1,4 @@
-// 콘앱 기기 부품 — 관리앱 «출입 › 콘앱 기기»의 사용 기기 칩 · 칩을 누르면 뜨는 판([막기]) · «급할 때 — 요청 없이 직접 열기»(막힌 기기 목록 · 기기 번호로 열기)
+// 콘앱 기기 부품 — 관리앱 «출입 › 콘앱 기기»의 사용 기기 칩 · 칩을 누르면 뜨는 판([막기]) · «급할 때 — 요청 없이 직접 열기»(막힌 기기 목록 · 기기인식번호로 열기)
 //   5.38 «🔑 콘앱 허가 기기» → 5.42 [목록] 화면 → 5.43 칩·판으로 바꿨다. 저장(fbSetConeAllow)·되읽기는 그대로, 기기 판정은 ownerBoard.coneDevBoard 한 벌.
 //   검수사 2026-12-06 23:56 «콘앱도 지금 관리처럼 해주시고» · 2026-12-04 «새로 추가는 제가 승인한 사람만 쓸수있게 제폰 큐알로만».
 //   ⚠ 구독하지 않는다 — 기기 목록·접속 기록은 관리앱이 열 때 한 번 읽어 넘긴다.
@@ -16,7 +16,7 @@ import { useBackLayer } from '../backHandler.js';
 export function useConeDevSave({ by, onAllow, notify }) {
   const [busy, setBusy] = useState('');
   const save = useCallback(async (dev, on, how, opt) => {   // 5.44 opt.noAsk = 관리앱 «다시 막기» 판에서 이미 물었다
-    if (!on && !(opt && opt.noAsk) && !window.confirm(`콘앱 기기 ${fmtConeDev(dev)} 를 막습니다.\n\n· 그 폰은 다음에 콘앱을 열 때 이용 안내와 사용 요청서를 봅니다.\n· 다시 열려면 사용 요청을 승인하거나 QR·기기 번호로 열면 됩니다.`)) return false;
+    if (!on && !(opt && opt.noAsk) && !window.confirm(`콘앱 기기 ${fmtConeDev(dev)} 를 막습니다.\n\n· 그 폰은 다음에 콘앱을 열 때 이용 안내와 사용 요청서를 봅니다.\n· 다시 열려면 사용 요청을 승인하거나 QR·기기인식번호로 열면 됩니다.`)) return false;
     setBusy(dev);
     try {
       const r = await fbSetConeAllow(by, dev, on, how);
@@ -49,7 +49,7 @@ export function ConeChip({ o, blocked, onPick }) {
   );
 }
 
-//  기기 판 — 고유 코드 전체 · 30일 쓴 날 · 마지막 날 · 주로 연 배 · 큰 [막기](열린 기기) 또는 [열기](막힌 기기)
+//  기기 판 — 기기인식번호 전체 · 30일 쓴 날 · 마지막 날 · 주로 연 배 · 큰 [막기](열린 기기) 또는 [열기](막힌 기기)
 export function ConeDevSheet({ o, blocked, busy, notice = null, onNotice, onSave, onClose }) {
   const line = blocked ? C.R : C.G;
   return (
@@ -66,7 +66,7 @@ export function ConeDevSheet({ o, blocked, busy, notice = null, onNotice, onSave
   );
 }
 
-//  «급할 때 — 요청 없이 직접 열기» — 최근 30일 콘앱을 연 기기 중 허가 안 된 기기(쓴 날 많은 순) · 기기 번호로 열기 칸
+//  «급할 때 — 요청 없이 직접 열기» — 최근 30일 콘앱을 연 기기 중 허가 안 된 기기(쓴 날 많은 순) · 기기인식번호로 열기 칸
 //   5.44 — 허가 목록(cone_allow)을 아직 못 읽었으면(ready=false) 막힌 기기 목록과 [열기]를 잠그고 그 사실을 보인다 — 못 읽은 목록을 «아무도 안 열림»으로 읽어
 //          열린 기기까지 막힌 기기로 보이던 것(5.43 검수 ①). [다시 읽기]로 다시 읽는다.
 export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose, save, busy, ready = true, allowErr = '', onReload = null }) {
@@ -96,10 +96,10 @@ export default function ConeDevList({ board, rowsErr, notice, onNotice, onClose,
         )}
         {rowsErr && <div style={{ fontSize: 13, color: '#ff9a9a' }}>접속 기록을 읽지 못해 쓴 날을 셀 수 없습니다 — {rowsErr}</div>}
         <div style={{ background: C.BOX, borderRadius: 10, padding: '8px 10px' }} data-accesslog-coneallow="1">
-          <div style={{ fontSize: 14, fontWeight: 700 }}>기기 번호로 열기</div>
-          <div style={{ fontSize: 12, color: C.DIM, marginBottom: 6 }}>막힌 폰 화면에 보이는 기기 번호를 넣고 [열기]를 누릅니다. 그 폰의 QR 을 이 폰 카메라로 찍어도 됩니다.</div>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>기기인식번호로 열기</div>
+          <div style={{ fontSize: 12, color: C.DIM, marginBottom: 6 }}>막힌 폰 화면에 보이는 기기인식번호를 넣고 [열기]를 누릅니다. 그 폰의 QR 을 이 폰 카메라로 찍어도 됩니다.</div>
           <div className="flex items-center" style={{ gap: 8 }}>
-            <input value={devIn} onChange={(e) => setDevIn(e.target.value)} placeholder="기기 번호 (예 tt98 jeqb 7ued)" data-coneallow-input="1"
+            <input value={devIn} onChange={(e) => setDevIn(e.target.value)} placeholder="기기인식번호 (예 tt98 jeqb 7ued)" data-coneallow-input="1"
               className="flex-1 min-w-0" style={{ minHeight: 44, borderRadius: 10, border: `1px solid ${C.LINE}`, background: C.BG, color: C.FG, padding: '0 10px', fontSize: 15 }} />
             <button type="button" disabled={!ready || !isConeDevId(devInNorm) || !!busy} onClick={async () => { if (await save(devInNorm, true, 'code')) setDevIn(''); }} data-coneallow-add="1"
               style={{ ...BTN_LINE, flex: 'none', border: `1px solid ${C.G}`, background: C.GB, color: C.G, fontWeight: 800, opacity: !ready || !isConeDevId(devInNorm) ? 0.4 : 1 }}>열기</button>

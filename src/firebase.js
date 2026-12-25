@@ -5859,7 +5859,7 @@ export async function fbGetConeAllow(by) {
 export async function fbSetConeAllow(by, dev, on, how = 'qr') {
   assertOwner(on ? '콘앱 기기 허용' : '콘앱 기기 막기', by);
   const d = normConeDevInput(dev);
-  if (!isConeDevId(d)) return { ok: false, reason: '기기 번호가 올바르지 않습니다(영문·숫자 8~24자).' };
+  if (!isConeDevId(d)) return { ok: false, reason: '기기인식번호가 올바르지 않습니다(영문·숫자 8~24자).' };
   const r = ref(db, `cone_allow/${d}`);
   if (on) await _withTimeout(set(r, { at: Date.now(), by: String(by || '').trim(), how: ['seed', 'qr', 'code', 'req'].includes(how) ? how : 'qr' }), '콘앱 기기 허용 저장');   // 5.42: 'req' = 사용 요청 승인
   else await _withTimeout(remove(r), '콘앱 기기 막기 저장');
@@ -5896,7 +5896,7 @@ function _useReqAt(kind, id, rawKey) {
 /** 막힌 사람·막힌 폰이 자기 요청 칸 하나만 본다. cb(칸 또는 null) · 실패는 onErr(e) 로 알린다. */
 export function fbSubscribeMyUseReq(kind, id, cb, onErr) {
   const path = useReqPath(kind, id);
-  if (!path) { if (onErr) onErr(new Error('요청 자리를 정하지 못했습니다(이름·기기 번호 꼴).')); return () => {}; }
+  if (!path) { if (onErr) onErr(new Error('요청 자리를 정하지 못했습니다(이름·기기인식번호 꼴).')); return () => {}; }
   //  5.44: onValue 가 돌려준 «풀기» 함수를 그대로 돌려준다 — 종전 off(r,'value',handler) 는 handler 가 콜백이 아니라서 실제로 풀리지 않았다(5.43 검수 ⑦)
   return onValue(ref(db, path), (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : null); },
     (e) => { console.error('[사용 요청] 내 요청 칸 구독 실패', path, e); if (onErr) onErr(e); });
@@ -5953,6 +5953,13 @@ export function fbSubscribeUseReqs(by, cb, onErr) {
   assertOwner('사용 요청 보기', by);
   return onValue(ref(db, USE_REQ_NODE), (snap) => { const v = snap.exists() ? snap.val() : null; cb(v && typeof v === 'object' ? v : {}); },
     (e) => { console.error('[사용 요청] 목록 구독 실패 — 마지막으로 받은 목록을 유지한다', e); if (onErr) onErr(e); });   // 5.44: 풀기 함수를 그대로(⑦)
+}
+/** 소유자만 — 요청 목록 전체를 한 번 읽는다(퇴사 처리가 그 이름의 대기 줄을 찾는다) */
+export async function fbGetUseReqs(by) {
+  assertOwner('사용 요청 보기', by);
+  const snap = await _withTimeout(get(ref(db, USE_REQ_NODE)), '사용 요청 목록 읽기');
+  const v = snap.exists() ? snap.val() : null;
+  return v && typeof v === 'object' ? v : {};
 }
 /** 소유자만 — 승인. 검수원이면 접근을 열고(fbSetStaffOff), 콘앱이면 그 기기를 연다(fbSetConeAllow). 열기 저장이 요청 칸도 비운다.
  *   5.43 — rawKey = 칸이 실제로 놓인 열쇠(꼴 다른 열쇠도 지운다 · 결함 ④) · 이미 열린 콘앱 기기는 cone_allow 칸(how·at·by)을 덮지 않고 요청 칸만 지운다(결함 ①). */

@@ -170,7 +170,11 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);   // 고정본을 받은 때
 
   console.log('[5] 퇴사 처리 — 명단에서 빠지고 «기타 › 퇴사자»에만');
   await pick('최원형'); confirms.length = 0;
+  //  퇴사 처리가 폰을 찾는 창구는 흉내 낸다 — 최원형은 열린 폰·요청이 없는 사람(막기·거부 판정은 smoke_gate571)
+  const admitOps = []; w.__GM_ADMIT_LOCAL__ = async (b) => { admitOps.push(b.op); return { ok: true, rows: [], owners: [] }; };
   click($('[data-gate-retire]', sheet())); await until(() => getAt('deletedStaff/최원형')); await wait(80);
+  delete w.__GM_ADMIT_LOCAL__;
+  ok(admitOps.join() === 'reqList' && /이 이름으로 열려 있는 폰은 없습니다\./.test(confirms[0]), '퇴사 처리 — 폰을 먼저 찾고, 없으면 없다고 적는다', admitOps);
   ok(confirms.length === 1 && /퇴사 처리하시겠습니까/.test(confirms[0]) && /관리자 권한도 함께/.test(confirms[0]) && getAt('admin_guard/admins/최원형') === null, '한 번 묻고 퇴사 표시 · 관리자 권한도 함께 걷는다', confirms);
   await app(); await until(() => !rows().includes('최원형'));
   ok(!rows().includes('최원형') && !sheet() && segText().startsWith(`쓰는 사람 ${ansOpen.length - 1},`), '쓰는 사람에서 빠지고 열린 판도 닫힌다', segText());
@@ -193,6 +197,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);   // 고정본을 받은 때
   ok(ret().length === ansRetired.length + 1 && ret()[0] === '최원형' && ansRetired.every((x) => ret().includes(x)), '퇴사자 판 — 방금 퇴사한 최원형이 맨 위 · 종전 퇴사자 전부', ret());
   click($('[data-retired-restore="최원형"]')); await until(() => getAt('deletedStaff/최원형') === null); await app(); await until(() => !ret().includes('최원형')); await wait(100);
   ok(!ret().includes('최원형') && !sheet(), '[복구] — 퇴사자에서 빠지고, 예전에 보던 사람 판이 저절로 다시 뜨지 않는다');
+  ok(/퇴사 처리 때 막은 폰은 막힌 채이니 그 폰에서 사용 요청을 다시 보내야 열립니다/.test(notice()) && !/바로 들어옵니다/.test(notice()), '복구 알림 — 막은 폰은 막힌 채 · 폰에서 다시 요청', notice());
   click($('[data-owner-sheet="retired"] [data-owner-sheet-close]')); await until(() => !$('[data-owner-sheet="retired"]'));
   await tabTo('staff'); ok(rows().includes('최원형') && popups() === 0, '복구한 사람은 인원 관리로 돌아온다');
 
@@ -248,6 +253,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);   // 고정본을 받은 때
   const help = noCmt(rd('src/data/helpData.js')), fi = noCmt(rd('src/data/featureIndex.js')), lp = noCmt(rd('src/pages/LoginPage.jsx'));
   ok(!/테스터부여|테스터회수|임원부여|임원회수|접근차단|\[인원 관리\] → \[🔑|\[ON\]|\[OFF\]|퇴사자 N명/.test(help + fi) && !/\[인원 관리\]에서 새로 만들어/.test(lp), '안내 글에 없어진 단추 이름·길이 남지 않았다');
   ok(/\[기타\] → \[비밀번호\] → \[복구 코드 만들기\]/.test(help) && /«기타» → \[비밀번호\]에서 새로 만들어/.test(lp) && /l: '🧾 퇴사자 \(복구\)', w: '헤더 👑 관리앱 → 아래 탭 «기타» → \[퇴사자\] 타일'/.test(fi), '복구 코드는 «기타 › 비밀번호» · 퇴사자는 «기타 › 퇴사자» 로 안내한다');
+  ok(/퇴사 처리 때 막은 폰은 막힌 채/.test(help) && /퇴사 처리 때 막은 폰은 복구해도 막힌 채/.test(fi) && !/바로 들어옵니다\. ?퇴사/.test(help + fi), '매뉴얼 — 퇴사 처리·퇴사자 줄에 «복구해도 폰은 막힌 채»');
   const ut = rd('src/utils.js');
   ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:6[3-9]|[7-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(ut) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.62'/.test(ut) && /\/\/ \(앞 판\) APP_NOTE = '\[관리\] 5\.62 /.test(ut), 'APP_VERSION 5.63 이후 · 앞 판 주석');
   ok(/node tools\/smoke_ownerstaff563\.cjs/.test(rd('build.sh')), 'build.sh 가 이 연막검사를 돌린다');

@@ -54,7 +54,7 @@ export default function DbReqPanel() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
           {busy === 'list' && <div style={{ fontSize: 13, color: '#9aa7b4' }}>요청을 읽고 있습니다…</div>}
           {err && <div data-dbreq-err="1" role="status" style={{ fontSize: 13, color: '#ff9a9a' }}>{err}</div>}
-          {list.some((q) => !sharedReqOf(q)) && <div data-dbreq-warn="1" style={{ fontSize: 12, color: '#f0c040' }}>✓ ★ 는 요청서가 스스로 적은 기기 번호 기준입니다 — 위조할 수 있으니 본인에게 확인한 뒤 승인하십시오.</div>}
+          {list.some((q) => !sharedReqOf(q)) && <div data-dbreq-warn="1" style={{ fontSize: 12, color: '#f0c040' }}>✓ ★ 는 요청서가 스스로 적은 기기인식번호 기준입니다 — 위조할 수 있으니 본인에게 확인한 뒤 승인하십시오.</div>}
           {rows && !list.length && !pcs.length && <div style={{ fontSize: 13, color: '#9aa7b4' }}>요청이 없습니다.</div>}
           {list.map((q) => { const pc = sharedReqOf(q), star = q.listed && !pc; return (   // 공용 PC 이름은 사람 이름이 아니라 ★·기록 이름 대조를 하지 않는다
             <div key={q.app + q.uid} data-dbreq-row={q.uid} data-dbreq-same={q.same ? '1' : '0'} data-dbreq-listed={star ? '1' : '0'} data-dbreq-pc={pc ? '1' : undefined}

@@ -36,7 +36,7 @@ export function fmtConeDev(d) {
 export function coneAllowHowLabel(how) {
   if (how === 'seed') return '처음부터 연 기기(많이 쓴 기기)';   // 5.42: 열림/막힘 말로
   if (how === 'qr') return 'QR';
-  if (how === 'code') return '기기 번호';
+  if (how === 'code') return '기기인식번호';
   if (how === 'req') return '사용 요청 승인';   // 5.42
   return '열림';
 }

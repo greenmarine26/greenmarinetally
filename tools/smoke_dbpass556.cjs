@@ -663,8 +663,8 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     }
     g = await runGate({ pass: { state: 'blocked', code: 'not_approved' }, resp: null, enforce: true, myReq: { app: 'cone', at: 1, st: 'wait' }, lib: um8.exports });
     await wait(60);
-    ok(!!g.w.document.querySelector('[data-usereq-sent]') && !g.w.document.querySelector('[data-usereq-recheck]'), '대기 중 — 보낸 화면(아직 [다시 확인] 없음)');
-    ok(/if\(\+\+pollN>(30|70)\)\{ (stopPoll\(\); )?RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ RQ\.stalled=false; renderReq\(\); pollOnce\(\); startPoll\(\); \}/.test(cone), '대기 확인 30번 멈춤 뒤 [다시 확인] 단추(누르면 다시 묻고 다시 30번)');
+    ok(!!g.w.document.querySelector('[data-usereq-sent]') && !!g.w.document.querySelector('[data-usereq-recheck]'), '대기 중 — 보낸 화면에 [다시 확인]이 늘 있다(3.14 G16)');
+    ok(/if\(\+\+pollN>(30|70)\)\{ (stopPoll\(\); )?RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ if\(RQ\.stalled\)\{ RQ\.stalled=false; startPoll\(\); \}[^\n]*\n?[^\n]*pollOnce\(\)/.test(cone), '대기 확인이 멈춘 뒤 [다시 확인] — 다시 묻고 묻기를 다시 시작');
     const sc = rd('src/components/DbReqScreen.jsx');
     ok(/data-dbreq-recheck="1"/.test(sc) && /rec\.st === 'revoked' \|\| \(rec\.st === 'ok' && Number\(rec\.exp\) > 0 && Number\(rec\.exp\) <= Date\.now\(\)\)/.test(sc), '검수앱 잠근 판 요청서 화면도 같은 판정 · [다시 확인]');
   }
@@ -684,12 +684,12 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     ok(L0.length === 4 && L0[0] === '콘앱 사용 방식이 바뀌었습니다.' && /12월 14일 밤/.test(L0[1]) && L0[2] === '승인은 그날 근무 동안(18시간)만 유효합니다. 다음 근무에 쓰시려면 신청서를 다시 보내 주세요.' && /확인 후 열어 드리겠습니다\.$/.test(L0[3]), '콘앱 막힌 화면 맨 위 안내 — 검수사 글 그대로 네 줄(useReq.js 한 벌)');
     ok(L1[0] === '사용 승인 시간(18시간)이 지났습니다.' && L1.slice(1).join() === L0.slice(1).join(), '만료로 다시 막힌 기기 — 첫 줄만 바뀐다');
     ok(um.exports.CONE_TTL_HOURS * 3600e3 === A.CONE_TTL_MS, '18시간 — 앱 글(CONE_TTL_HOURS)과 창구 판정(CONE_TTL_MS)이 같은 값');
-    ok(/coneNoticeLines\(ex\)/.test(cone) && /DbPass\.state\(\)\.code==='expired'/.test(cone), '콘앱 막힌 화면이 안내를 그린다(만료 판정은 창구 답)');
-    ok(/var NL=\(typeof enforced==='function'&&enforced\(\)&&U\.coneNoticeLines\)\?U\.coneNoticeLines\(ex\):\[\];/.test(cone), '안내 글은 잠근 판(enforced)에서만 — 1단계 화면은 종전 그대로(02d-9)');
+    ok(/coneNoticeLines\(expired\)/.test(cone) && /DbPass\.state\(\)\.code==='expired'/.test(cone), '콘앱 막힌 화면이 안내를 그린다(만료 판정은 창구 답)');
+    ok(/locked=enforced\(\)/.test(cone) && /var NL=\(locked&&U\.coneNoticeLines\)\?U\.coneNoticeLines\(expired\):\[\];/.test(cone), '안내 글은 잠근 판(enforced)에서만(02d-9)');
   }
   {
     const pn = rd('src/components/DbReqPanel.jsx'), sc = rd('src/components/DbReqScreen.jsx');
-    ok(/요청서가 스스로 적은 기기 번호 기준입니다 — 위조할 수 있으니 본인에게 확인한 뒤 승인하십시오\./.test(pn), '승인 화면 ✓ ★ 옆 — 위조 가능 안내 한 줄(02d-5)');
+    ok(/요청서가 스스로 적은 기기인식번호 기준입니다 — 위조할 수 있으니 본인에게 확인한 뒤 승인하십시오\./.test(pn), '승인 화면 ✓ ★ 옆 — 위조 가능 안내 한 줄(02d-5)');
     ok(/setOwners\(Array\.isArray\(j\.owners\)/.test(pn) && /act\(\{ app: 'tally', uid: o\.uid \}, 'unowner'\)/.test(pn), '승인 화면 — 소유자로 묶인 uid 목록과 거두기(02d-6)');
     ok(/GoogleOwnerBar/.test(sc) && !/guardVerify\(OWNER_NAME, pw\)/.test(sc), '잠근 판 요청서 화면 — 5.57 «구글 계정으로 들어가기» 입구(비밀번호 소유자 묶기는 없앰 · 02d-6 대체)');
   }
@@ -707,7 +707,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.1[23](-\d\d)?)'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.(5[789]|[6-9]\d)(-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
+  ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.1[234](-\d\d)?)'/m.test(cone) && /^export const APP_VERSION = 'TallyOne 5\.(5[789]|[6-9]\d)(-\d\d)?'/m.test(rd('src/utils.js')), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
   ok(/^export const APP_NOTE = '(\[관리\] |5\.58-05 |5\.59 |5\.68 |5\.69 |5\.70 |5\.71 |5\.72 |5\.74 )/m.test(rd('src/utils.js')), 'APP_NOTE — 출입증 판은 «[관리]»(소유자만 배너) · 5.58-05 멈춤 수리는 모두에게(검수원도 겪는다)');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);

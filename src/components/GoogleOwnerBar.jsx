@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { googleOwner, googleNow } from '../googleOwner.js';
 import { googleButtonLabel, markNotice, isStandalone, isIos, CHROME_LABEL } from '../googleOwnerCore.js';   // 5.57-02 — 단추 글·크롬 탭 안내는 판정 한 벌
 
-export default function GoogleOwnerBar({ compact = false }) {
+export default function GoogleOwnerBar({ compact = false, hideOk = false }) {   // hideOk — 새 출입 장 머리: 들어와 있으면(또는 아직 확인 중이면) 그리지 않는다
   const [now, setNow] = useState(null);   // { google, email, owner }
   const [st, setSt] = useState(googleOwner.state());
   useEffect(() => {
@@ -23,6 +23,7 @@ export default function GoogleOwnerBar({ compact = false }) {
   const okOwner = st.ok || (now && now.google && now.owner);
   const email = st.email || (now && now.email) || '';
   const box = { borderRadius: 12, padding: compact ? '6px 10px' : '8px 12px', flex: 'none' };
+  if (hideOk && (okOwner || (!now && !st.why))) return null;
   if (okOwner) {
     return (
       <div data-google-owner="ok" style={{ ...box, background: '#12301f', border: '1px solid #3ddc84', color: '#3ddc84', fontSize: 13, fontWeight: 700 }}>

@@ -198,7 +198,7 @@ async function again(browser) {
 
   await run('⑩ 막힌 화면 → 끊김 → 신호', async () => {
     await go({ admit: 'blocked', ls: {} }); await p.waitForSelector('#coneGate[data-gate=blocked]', { timeout: 20000 });
-    t.S.netDown = true; await p.click('#coneGateRetry'); await p.waitForSelector('#coneGate[data-gate=neterr]', { timeout: 30000 });
+    t.S.netDown = true; await p.evaluate(() => { document.getElementById('coneGate').remove(); }); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('#coneGate[data-gate=neterr]', { timeout: 30000 });
     t.S.netDown = false; await p.evaluate(() => window.dispatchEvent(new Event('online')));
     await p.waitForSelector('#coneGate[data-gate=blocked]', { timeout: 20000 }).catch(() => {});
     ok('⑩ 신호가 돌아오면 승인 묻기가 이어진다(막힘 판정 그대로)', await p.evaluate(() => window.__coneGate.state === 'blocked'), await p.evaluate(() => window.__coneGate.state));

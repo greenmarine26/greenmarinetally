@@ -14,6 +14,8 @@ import { logDeniedAttempt, markSkipDevice } from './accessLog.js';   // 4.69: �
 import AccessLockScreen from './components/AccessLockScreen.jsx';   // 3.76: 접근 오프 자물쇠 화면 · 5.42: 사용 요청서
 import { DB_GATE_ENFORCE, dbPassState, onDbPass, dbPassReAdmitNow } from './dbPass.js';
 import DbReqScreen from './components/DbReqScreen.jsx';   // 5.56(02c) 잠근 판의 사용 요청서   // 5.56 DB 출입증(1단계는 DB_GATE_ENFORCE=false — 화면을 막지 않는다)
+import { useGateNew, isGateNewOn } from './gateSwitch.js';   // 5.71 «출입» 새 장을 고른 기기
+import useGateCrown from './useGateCrown.js';
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isOwnerName, isTrustedDeviceFor, lockEntry, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
 import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
@@ -654,16 +656,21 @@ export default function App() {
     catch (e) { console.warn('[5.42] 사용 요청 목록 구독 실패', e); setUseReqErr(String((e && e.message) || e) || '구독 실패'); return undefined; }
   }, [inspector]);
   //  5.43: 대기 중인 콘앱 요청 기기 목록이 바뀔 때만 허가 목록(cone_allow — 작다)을 한 번 읽는다. 못 읽으면 숫자는 요청을 다 센다(빼지 않는 쪽이 안전).
-  const coneWaitKeys = isOwnerName(inspector) ? Object.keys((useReqTree && useReqTree.cone) || {}).filter((k) => useReqTree.cone[k] && useReqTree.cone[k].st === 'wait').sort().join(',') : '';
+  const coneWaitKeys = isOwnerName(inspector) && !isGateNewOn() ? Object.keys((useReqTree && useReqTree.cone) || {}).filter((k) => useReqTree.cone[k] && useReqTree.cone[k].st === 'wait').sort().join(',') : '';
   useEffect(() => {
     if (!coneWaitKeys) { setReqConeAllow(null); return undefined; }
     let alive = true;
     fbGetConeAllow(inspector).then((m) => { if (alive) setReqConeAllow(m); }, (e) => { console.warn('[5.43] 콘앱 허가 목록 읽기 실패 — 헤더 숫자는 콘앱 요청을 다 센다', e); if (alive) setReqConeAllow(null); });
     return () => { alive = false; };
   }, [coneWaitKeys, inspector]);
-  const ownerReqCount = useMemo(
+  const oldReqCount = useMemo(
     () => (isOwnerName(inspector) ? pendingUseReqCount(useReqTree, { staffOff: staffOffMap, skip: [inspector, ...HIDDEN_STAFF], deleted: deletedStaff, coneAllow: reqConeAllow || undefined }) : 0),
     [inspector, useReqTree, staffOffMap, deletedStaff, reqConeAllow]);
+  //  5.71 — 새 출입 장을 고른 소유자 기기만 👑 = 창구 waitN + 이름 요청(3분마다·돌아올 때). 그 밖은 위의 지금 셈 그대로
+  const gateNew = useGateNew();
+  const gateCrown = useGateCrown({ on: gateNew && isOwnerName(inspector), useTree: useReqTree, useErr: useReqErr, staffOff: staffOffMap, owner: inspector, deleted: deletedStaff });
+  const ownerReqCount = gateNew ? (gateCrown.n || 0) : oldReqCount;
+  const ownerReqErr = gateNew ? gateCrown.err : useReqErr;
 
   // M6.42: STOWAGE PDF는 영구 보관 — 시간 기반 자동 폐기 제거
   //   비용 분석: 300척 × 3MB = 900MB → 월 ₩25 (매우 적음)
@@ -874,7 +881,7 @@ export default function App() {
 
   //  ★ 5.55 관리앱 덮어 띄우기 — 항차 화면에서 👑를 누르면 주소를 옮기지 않고 작업 화면 위에 덮는다(작업 화면은 내려가지 않는다). 그 밖의 화면은 종전대로 #/owner.
   //    검수사 2026-12-14 «검수작업을 하다가 관리앱을 보려면 작업모드에서 나와야 하고 또다시 작업모드 설정을 해야 되는 불편함 때문이야».
-  const { ownerDoor, openOwner, closeOwner, ownerOver } = useOwnerOver({ inspector, route, navigate, n: ownerReqCount, err: useReqErr });   // 소유자가 아니면 문도 덮개도 없다
+  const { ownerDoor, openOwner, closeOwner, ownerOver } = useOwnerOver({ inspector, route, navigate, n: ownerReqCount, err: ownerReqErr });   // 소유자가 아니면 문도 덮개도 없다
 
   // ── TallyOne 1.0: 로그인 게이트 — 로그인 전에는 어떤 라우트도 렌더하지 않는다. ──
   //   로그인 상태에서 #/login에 오면 검수원 변경 화면(돌아가기 버튼 제공).
@@ -983,7 +990,7 @@ export default function App() {
         onOpenAux={() => navigate('aux')}
         onOpenOwner={openOwner}   /* 5.55: 항차 화면이면 덮어 띄운다 */
         ownerReqCount={ownerReqCount}   /* 5.42: 대기 중인 사용 요청 수 — 👑 오른쪽 위 빨간 숫자(0이면 없음) */
-        ownerReqErr={isOwnerName(inspector) ? useReqErr : ''}   /* 5.43: 요청 목록 구독 실패 — 👑 오른쪽 위 «!» */
+        ownerReqErr={isOwnerName(inspector) ? ownerReqErr : ''}   /* 5.43: 요청 목록 구독 실패 — 👑 오른쪽 위 «!» */
         onLogout={handleLogout}
       />
 

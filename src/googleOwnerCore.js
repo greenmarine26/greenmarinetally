@@ -177,7 +177,7 @@ export function makeGoogleOwner(d) {
     const u = a.currentUser || null;
     let why = '';
     if (hasGoogle(u)) {
-      try { const r = await d.unowner(u.uid); if (!r || !r.ok) why = `이 기기의 소유자 출입증을 거두지 못했습니다 — ${(r && r.why) || '창구 응답 없음'}. 관리앱 «DB 출입 요청»의 «소유자로 묶인 기기»에서 거두어 주십시오.`; }
+      try { const r = await d.unowner(u.uid); if (!r || !r.ok) why = `이 기기의 소유자 출입증을 거두지 못했습니다 — ${(r && r.why) || '창구 응답 없음'}. 관리앱 «DB 출입 요청»의 «소유자로 묶인 기기»(새 출입 장은 «출입»의 [내 기기])에서 거두어 주십시오.`; }
       catch (e) { why = `이 기기의 소유자 출입증을 거두지 못했습니다 — ${String((e && e.message) || e)}`; }
     }
     try { await d.signOut(a); } catch (e) { return fail(googleWhy(codeOf(e), e && e.message)); }

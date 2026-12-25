@@ -201,11 +201,12 @@ cp public/mir-core.js ./
 _MIRKB=$(du -k public/mir-core.js | cut -f1)
 echo "✓ mir-core.js 생성·복사 (${_MIRKB} KB)"
 # ★ ConeOne 3.08 (TallyOne 5.42): 사용 요청 글·판정 한 벌 — src/useReq.js(순수 함수)를 그대로 묶어 콘앱 문지기가 쓴다(window.TallyUseReq).
+#   5.75: 입구는 src/coneUseReq.entry.js — 약속 위반 까닭 판정(dbReqCut.cutNoticeOf)을 함께 싣는다(나머지 손은 묶을 때 떨어진다).
 #   콘앱은 번들이 따로라 글·판정을 cone.html 에 다시 적으면 두 벌이 된다 — 그래서 손으로 적지 않고 여기서 묶는다. 막힌 폰에서만 받는다.
 echo "[+] 사용 요청 한 벌 번들 생성 (cone-usereq.js)..."
-node_modules/.bin/esbuild src/useReq.js --bundle --outfile=public/cone-usereq.js \
+node_modules/.bin/esbuild src/coneUseReq.entry.js --bundle --outfile=public/cone-usereq.js \
   --format=iife --global-name=TallyUseReq --minify --target=es2017 --log-level=error \
-  --banner:js="// 사용 요청 글·판정 한 벌(src/useReq.js 를 build.sh 가 묶은 것 — 손으로 고치지 않는다). 콘앱 막힌 화면이 쓴다." \
+  --banner:js="// 사용 요청 글·판정 한 벌(src/useReq.js 를 build.sh 가 묶은 것 — 손으로 고치지 않는다 · 약속 위반 까닭은 dbReqCut.js). 콘앱 막힌 화면이 쓴다." \
   || { echo "⛔ cone-usereq.js 번들 실패 — 콘앱 막힌 화면의 사용 요청서가 뜨지 않습니다. 배포 금지"; exit 1; }
 cp public/cone-usereq.js dist/ 2>/dev/null || true
 cp public/cone-usereq.js ./
@@ -924,6 +925,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_conevoy30002.cjs || { echo "✗ 콘앱 3.00-02 항차 목록(양하·선적 번호 다른 배) 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-02: STMJ 2671E/2672W 꼴 · 못 읽은 것과 없는 것을 가른다
   node tools/smoke_conemir30003.cjs || { echo "✗ 콘앱 3.00-03 미르 단추 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-03: 아래 줄 오른쪽 끝 «🐱 미르»
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conehome313.cjs || { echo "✗ ConeOne 3.13 첫 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.13: 실제 cone.html 을 크로뮴에 띄워 호기 카드·아래 탭·401·플랜 맞춤·막힌 화면을 본다
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conegate314.cjs || { echo "✗ ConeOne 3.14 승인 전 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.14: 처음 폰·10초 끊김·보내기 실패·거부·한 번에 다시 요청·약속 위반·만료·저절로 열림(02c G1~G24)
   node tools/smoke_legend50204.cjs || { echo "✗ 5.02-04 별첨3·4 그림 연막검사 실패 — 배포 금지"; exit 1; }   # TallyOne 5.02-04: 별첨3 규격별·별첨4 목적지별 모션
   # 2.27: 매뉴얼 연막검사 — 두 권을 **눌러서** 열어 본다.
   #   2.27 이전 판에서 수석 권 버튼이 setView('chief') 로 가는데 그 화면이 없어 **눌러도 아무 데도 안 갔다.**
@@ -1919,6 +1921,8 @@ fi
     node tools/smoke_mgnpick545.cjs "$(pwd)" || { echo "✗ 5.45 수석 상황판 MGN 확정·맞교환 확정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.45: 실자료 고정본 MCSN 647N 1040·1640 — 단추 전 395/남음 1 → MGN 확정·맞교환 확정 394/0 · 세관 MANIFESTED 393 · DISCHARGED 394 · OVER 2 · SHORT 1 · 풀기 = 단추 전 · 쓰기 문지기(권한·보관소 배·목록 밖·완료 컨·동시 누름·되읽기·시간 초과) · 알림 렌더
     node tools/smoke_dbpass556.cjs "$(pwd)" || { echo "✗ 5.56 DB 출입증 1단계 연막검사 실패 — 배포 금지"; exit 1; }   # 5.56: 창구 admit.js(가짜 RTDB REST · ETag 412 · 토큰 RS256) · dbPass.js · 콘앱 문지기 jsdom · 연결 구조
     node tools/smoke_admit_gate.cjs "$(pwd)" || { echo "✗ 창구 2.0 승인 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 admit.js 가 지금 상태를 보고 처리하는가(가짜 RTDB REST · ETag 412 · 크로뮴)
+    TZ=Asia/Seoul node tools/smoke_gate571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 창구 목록 → 화면 판정(ownerGate.js) · 못 읽음에 0·«없음» 안 씀
+    TZ=Asia/Seoul node tools/smoke_gateboard571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 실소스 화면(jsdom) + 진짜 admit.js + 메모리 DB — 열기·거부·두 번 눌러 막기·409·늦은 목록·QR·끝난 기록·👑·스위치 꺼짐이면 옛 화면 그대로
     node tools/smoke_owner557.cjs "$(pwd)" || { echo "✗ 5.57 관리앱 독립(주인 일은 검수사 구글 계정) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.57: 창구 admit·guard 구글 ID 토큰 확인(위조·다른 계정·만료·aud·iss·email_verified·비밀번호 표·관리자·클로드 거절) · 낮은 틈 넷 · googleOwnerCore 팝업·redirect·실패 글 · 연결 구조
     node tools/smoke_uidkeep55801.cjs "$(pwd)" || { echo "✗ 5.58-01 출입 번호 유지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-01: 실제 firebase/auth + 가짜 네트워크(크로뮴) — 계정 확인 503·429·IndexedDB 비움에 같은 uid · 죽은 열쇠만 새 uid · 구글에서 나가기 뒤 안 되살아남 · 두 탭 · 까닭 한 줄
     node tools/smoke_sharedpc55802.cjs "$(pwd)" || { echo "✗ 5.58-02 회사 공용 PC 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-02: 실소스 앱 + 실제 창구 admit.js(가짜 DB · 크로뮴) — 공용 신청·승인·묶음 · 비밀번호 매번 · 신뢰 기기 없음 · 닫으면 로그아웃·새로 고침 유지 · 개인 기기 앞 판 그대로

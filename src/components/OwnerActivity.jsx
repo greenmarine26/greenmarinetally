@@ -208,7 +208,7 @@ export default function OwnerActivity({ side, onSide, voyages, days, tally, cone
       {src.rows === null && !src.err && <div style={{ fontSize: 13, color: C.DIM }}>읽는 중…</div>}
       {src.rows !== null && (
         <>
-          <Head wrap title="누가 썼나" sub={isT ? '7일 · 칸 숫자 = 그날 연 화면 수 · 점(·)은 화면을 안 연 기록 · 이름을 누르면 기록' : `7일 쓴 기기 ${cb.total}대 중 많이 쓴 ${Math.min(cb.total, CONE_GRID_MAX)}대 · 고유 코드${cb.fresh ? ` · 처음 쓴 기기 ${cb.fresh}대` : ''}`} />
+          <Head wrap title="누가 썼나" sub={isT ? '7일 · 칸 숫자 = 그날 연 화면 수 · 점(·)은 화면을 안 연 기록 · 이름을 누르면 기록' : `7일 쓴 기기 ${cb.total}대 중 많이 쓴 ${Math.min(cb.total, CONE_GRID_MAX)}대 · 기기인식번호${cb.fresh ? ` · 처음 쓴 기기 ${cb.fresh}대` : ''}`} />
           <div style={box}><WhoGrid b={b} kind={side} onPick={setPick} /></div>
           <Head title="몇 시에 쓰나" sub="7일 합" />
           <div style={box}><HourBars b={b} /></div>

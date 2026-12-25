@@ -28,7 +28,7 @@ export const USE_REQ_TEXT = {
   sendRetry: '요청을 보내지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.',   // 까닭이 영어이거나 같은 말뿐일 때
   needPromise: '약속에 표시해야 요청할 수 있습니다.',
   whoTally: '요청하는 사람 (자동)',
-  whoCone: '이 폰의 고유 코드 (자동)',
+  whoCone: '이 폰의 기기인식번호 (자동)',
   promised: '꾸준히 사용 약속함',
   none: '들어온 사용 요청이 없습니다.',
   //  5.44 — 결과 알림(검수사 2026-12-07 03:46 «둘다 요청서를 보낸다는 자체가 허락한다는것이니까요»). [사용 요청하기] 누름이 곧 알림 허락 요청이다.
@@ -42,6 +42,9 @@ export const USE_REQ_TEXT = {
   cutPromise: '약속 위반으로 막기',
   cutPlain: '그냥 막기',
   cutShown: '다시 막힌 까닭',
+  //  5.75 — 거둔(막은) 폰의 막힌 화면(검수앱 DbReqScreen·콘앱 문지기가 같이 쓴다)
+  cutAgain: '다시 요청할 수 있습니다.',
+  cutRefLabel: '그때 보내신 요청서',
 };
 
 //  5.44 — 결과 알림을 못 받게 된 까닭 한 줄(보낸 바로 그때만 보인다 — 앱을 다시 열면 notifyOff 한 줄만)
@@ -136,7 +139,7 @@ export function buildUseReq(input, now) {
   const o = input || {};
   const kind = o.kind === 'cone' ? 'cone' : o.kind === 'tally' ? 'tally' : '';
   const id = useReqId(kind, o.id);
-  if (!kind || !id) return { ok: false, reason: kind === 'cone' ? '기기 번호가 올바르지 않습니다.' : '이름이 올바르지 않습니다.' };
+  if (!kind || !id) return { ok: false, reason: kind === 'cone' ? '기기인식번호가 올바르지 않습니다.' : '이름이 올바르지 않습니다.' };
   if (o.promise !== true) return { ok: false, reason: USE_REQ_TEXT.needPromise };
   const rec = { kind, id, promise: true, memo: String(o.memo || '').replace(/\s+/g, ' ').trim().slice(0, USE_REQ_MEMO_MAX), at: Number(now) || Date.now(), st: 'wait' };
   if (kind === 'tally' && o.role) rec.role = String(o.role).slice(0, 20);

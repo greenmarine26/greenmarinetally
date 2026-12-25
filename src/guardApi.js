@@ -114,8 +114,8 @@ export async function dbReqCall(op, extra = {}, timeoutMs = 20000) {
     let j = null;
     try { j = await r.json(); } catch (e) { j = null; }
     if (j && typeof j.ok === 'boolean' && !j.type) return r.ok ? j : { ok: false, why: j.why || `HTTP ${r.status}` };
-    return { ok: false, why: `창구에 출입증 길이 아직 없습니다(HTTP ${r.status})` };
+    return { ok: false, noAnswer: true, why: `창구에 출입증 길이 아직 없습니다(HTTP ${r.status})` };
   } catch (e) {
-    return { ok: false, why: '창구 응답 없음 — ' + String((e && e.message) || e) };
+    return { ok: false, noAnswer: true, why: '창구 응답 없음 — ' + String((e && e.message) || e) };
   } finally { if (timer) clearTimeout(timer); }
 }
