@@ -31,8 +31,8 @@ const P = (d) => `${ROOT}/${d}`;
   const cap = B.aiDayLimit({}, rows([0, 0, 0, 0, 0, 0, 0]), { now: NOW, creditUsedUsd: 94 });
   ok(cap.limit === 1 && cap.capped, '크레딧 95% 상한(사용 94불)에서 한도 1불로 막힘 — 더 안 쌓임');
   ok(B.aiDayLimit({}, rows([0, 0, 0, 0, 0, 0, 0]), { now: NOW, creditUsedUsd: 96 }).limit === 0, '95불을 넘으면 0불');
-  const LATE = Date.parse('2026-11-29T12:00:00+09:00');
-  ok(B.aiDayLimit({}, rows([0, 0, 0, 0, 0, 0, 0]).map((r, i) => ({ ...r, day: B.aiDayKey(LATE - (i + 1) * 86400000) })), { now: LATE }).limit === 3, '11-28 이후는 이월 없이 3불');
+  const LATE = Date.parse(B.AI_CARRY_END + 'T12:00:00+09:00') + 86400000;   // 이월이 끝난 다음 날
+  ok(B.aiDayLimit({}, rows([0, 0, 0, 0, 0, 0, 0]).map((r, i) => ({ ...r, day: B.aiDayKey(LATE - (i + 1) * 86400000) })), { now: LATE }).limit === 3, '이월이 끝난 뒤에는 3불');
   ok(B.aiDayLimit({}, null, { now: NOW }).limit === 3, '읽기 실패(null) = 3불');
   ok(B.aiDayLimit({ claudeDailyUsd: 5 }, null, { now: NOW }).limit === 5 && B.aiDayLimit({ claudeDailyUsd: 'x' }, null).limit === 3, '기본값은 cfg.claudeDailyUsd(숫자 아니면 3)');
   ok(/^클로드 오늘 한도 \$5\.00 \(기본 3 \+ 이월 \$2\.00\)$/.test(B.aiDayLimit({}, rows([1, 3, 3, 3, 3, 3, 3]), { now: NOW }).text), '표시 문구 «클로드 오늘 한도 $5.00 (기본 3 + 이월 $2.00)»');
@@ -48,11 +48,36 @@ const P = (d) => `${ROOT}/${d}`;
   };
   const lim = await B.claudeDayLimitNow({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' });
   const panel = B.aiDayLimit({ claudeDailyUsd: 3 }, B.aiDayUsages(B.aiCarryKeys().map((day) => ({ day, mml: {}, acl: {}, mws: {} })), 'claude-opus-5-5'));
-  //  5.29-07: 이 칸은 실제 시계(Date.now)를 쓴다 — 11-28 부터 이월이 없어 오늘 날짜에 따라 기대값이 다르다(2026-11-29 빌드에서 24 기대로 실패).
-  const _noCarry = Date.now() >= Date.parse('2026-11-28T00:00:00+09:00'), _exp = _noCarry ? 3 : 24;
+  //  5.29-07: 이 칸은 실제 시계(Date.now)를 쓴다 — 이월 끝(AI_CARRY_END)이 지나면 이월이 없어 오늘 날짜에 따라 기대값이 다르다.
+  const _noCarry = Date.now() >= Date.parse(B.AI_CARRY_END + 'T00:00:00+09:00') + 86400000, _exp = _noCarry ? 3 : 24;
   ok(lim.limit === _exp && lim.limit === panel.limit, `문지기 한도 ${lim.limit} = 소유자 화면 한도 ${panel.limit} (${_exp}불)`);
-  ok((await B.claudeOverDailyCap({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' })) === _noCarry, _noCarry ? '오늘 8불 사용 > 3불(11-28 이후 이월 없음) → 막음' : '오늘 8불 사용 < 24불 → 막지 않음(기본 3불이었다면 막혔을 것)');
+  ok((await B.claudeOverDailyCap({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' })) === _noCarry, _noCarry ? '오늘 8불 사용 > 3불(이월이 끝난 뒤) → 막음' : '오늘 8불 사용 < 24불 → 막지 않음(기본 3불이었다면 막혔을 것)');
   global.fetch = () => Promise.reject(new Error('연막: 네트워크 없음'));
+
+  console.log('[5.77-01] 하루 한도 3불 — 크레딧 만료일을 늦춰도 이월이 되살아나지 않는다');
+  {
+    const AT = Date.parse('2026-12-26T12:00:00+09:00');
+    const idle = Array.from({ length: 7 }, (_, i) => ({ day: B.aiDayKey(AT - (i + 1) * 86400000), usd: 0 }));
+    const L = B.aiDayLimit({}, idle, { now: AT });
+    ok(B.AI_CREDIT_EXPIRE === '2027-01-25', `크레딧 만료일 2027-01-25 (${B.AI_CREDIT_EXPIRE})`);
+    ok(L.limit === 3 && L.carry === 0 && !L.capped, `지난 7일을 안 써도 오늘 한도 3불 (${L.limit})`);
+    ok(L.text === '클로드 오늘 한도 $3.00 (기본 3 + 이월 $0.00)', `화면 표시 (${L.text})`);
+    ok(B.aiDayLimit({}, idle, { now: AT, creditUsedUsd: 99 }).limit === 3, '누적 사용이 많아도 지금처럼 3불');
+    const real = Date.now; Date.now = () => AT;
+    global.fetch = async (url) => {
+      const m = String(url).match(/(mir_model_log|ai_call_log|mir_websearch)\/(\d{6})\.json/);
+      const body = m && m[1] === 'mir_model_log' && m[2] === B.aiDayKey(AT) ? { a: { prov: 'claude', kind: 'chat', tokIn: 1000000, tokOut: 200000, at: AT } } : {};
+      return { ok: true, status: 200, json: async () => body };
+    };
+    try {
+      const g = await B.claudeDayLimitNow({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' });
+      ok(g.limit === 3, `문지기 한도 3불 (${g.limit})`);
+      ok((await B.claudeOverDailyCap({ claudeDailyUsd: 3, claudeModel: 'claude-opus-5-5' })) === true, '오늘 8불을 썼으면 막는다');
+    } finally { Date.now = real; }
+    global.fetch = () => Promise.reject(new Error('연막: 네트워크 없음'));
+    ok(/const DAY_USD = Number\(process\.env\.DAY_USD \|\| 3\);/.test(fs.readFileSync(P('server/claude-proxy/index.js'), 'utf8')), '창구(server/claude-proxy) 하루 한도 기본 3불');
+    ok(B.AI_DAILY_USD_DEFAULT === 3 && /const WEB_USD_DEFAULT = 3;/.test(fs.readFileSync(P('src/mir.js'), 'utf8')), '미르가 말하는 한도 — 앱 기본 3불 · 웹 검색 «하루 N달러» 기본 3');
+  }
 
   console.log('[건10] 실번호 대소문자');
   ok(B.normSeal('M123456') === B.normSeal('m123456'), 'M123456 · m123456 동일');

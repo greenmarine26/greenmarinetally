@@ -7,13 +7,22 @@ import { tmoSignal } from '../fetchTimeout.js';   // 4.56-01: 응답 없으면 �
 import { onNewScreens, allNewScreensOff } from '../newScreens.js';   // 5.77 새 화면에서 돌아오는 길
 import { stashForUpdate, liveLogin } from '../updateResume.js';   // 다시 열어도 로그인과 보던 자리를 지킨다
 import { isSharedPc } from '../sharedPc.js';
+import { isIdleLogout } from '../inspectorStatus.js';   // 30분 자동 로그아웃과 같은 잣대
+import { noIdleLogout } from '../staffList.js';   // 자동 로그아웃이 없는 사람은 그대로 — App.jsx 와 같은 함수
 
 const BACK_KEY = 'gm_oldscreen_at';   // [지금 화면으로 돌아가기]를 누른 때 — 다시 연 뒤에도 멈추면 홈으로
 //  다시 열기 직전 — **지금 로그인해 있는 사람**만 맡긴다(저장소의 이름 칸은 앱을 닫아도 남아 믿지 않는다). 판정은 주소를 바꾸기 전에 한다.
 //  로그인해 있지 않으면 주소를 로그인 화면으로 둔다 — 그래야 공용 PC 의 새로 고침 되살리기도 이름을 버린다. 공용 PC 는 이름을 따로 남기지 않는다.
-function prepareReload(toHome) {
+//  5.77-01: 멈춘 화면을 30분 넘게 둔 일반 검수원의 이름은 맡기지 않는다(그동안 자동 로그아웃이 돌지 못한다).
+const leftTooLong = (stoppedAt) => { const n = liveLogin(); return !!n && !noIdleLogout(n) && isIdleLogout(stoppedAt); };
+//  «다시 시도»·«홈으로 나가기»·«앱 새로고침» — 오래 둔 뒤면 주소를 로그인 화면으로 둔다(공용 PC 의 되살리기도 이름을 버린다).
+function toLoginIfLeft(stoppedAt) {
+  try { if (leftTooLong(stoppedAt)) { window.history.replaceState(null, '', '#/login'); return true; } } catch (e) { console.warn('[오류 화면] 로그인 화면으로 못 둠', e && e.name); }
+  return false;
+}
+function prepareReload(toHome, stoppedAt) {
   try {
-    const name = /^#\/login/.test(window.location.hash) ? '' : liveLogin();
+    const name = /^#\/login/.test(window.location.hash) || leftTooLong(stoppedAt) ? '' : liveLogin();
     if (!name) { window.history.replaceState(null, '', '#/login'); return; }
     if (toHome) window.location.hash = '#/';
     if (!isSharedPc()) stashForUpdate(name);
@@ -25,7 +34,7 @@ function goHomeIfStillBroken() {
     if (!at) return;
     sessionStorage.removeItem(BACK_KEY);   // 한 번만 — 홈에서도 멈추면 그대로 오류 화면
     if (Date.now() - at > 60000) return;
-    setTimeout(() => { prepareReload(true); window.location.reload(); }, 800);   // 신고가 나갈 틈
+    setTimeout(() => { prepareReload(true, Date.now()); window.location.reload(); }, 800);   // 신고가 나갈 틈
   } catch (e) { console.warn('[오류 화면] 홈으로 못 보냄', e && e.name); }
 }
 
@@ -40,6 +49,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    this.stoppedAt = Date.now();
     console.error(`[ErrorBoundary:${this.props.name || 'unknown'}]`, error, errorInfo);
     this.setState({ errorInfo });
     if (this.props.onError) this.props.onError(error);
@@ -69,6 +79,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   reset = () => {
+    if (this.props.reloadButton) toLoginIfLeft(this.stoppedAt);
     this.setState({ hasError: false, error: null, errorInfo: null });
     if (this.props.onReset) this.props.onReset();
   };
@@ -114,21 +125,21 @@ export default class ErrorBoundary extends React.Component {
               </button>
               {/* V7.35: 루트 크래시용 — 다시 시도로 안 풀리면 앱 전체 새로고침 */}
               {this.props.reloadButton && (
-                <button onClick={() => window.location.reload()}
+                <button onClick={() => { toLoginIfLeft(this.stoppedAt); window.location.reload(); }}
                   className="flex-1 py-2.5 bg-blue-700 hover:bg-blue-600 text-white font-bold rounded">
                   앱 새로고침
                 </button>
               )}
             </div>
             {fresh.length > 0 && (   /* 5.77 — 새 화면만 모두 끄고 다시 연다. 저장 자료는 건드리지 않고 로그인·보던 자리는 맡겨 둔다. */
-              <button data-eb-oldscreen="1" onClick={() => { allNewScreensOff(); prepareReload(false); try { sessionStorage.setItem(BACK_KEY, String(Date.now())); } catch (e) { console.warn('[오류 화면] 표시 실패', e && e.name); } window.location.reload(); }}
+              <button data-eb-oldscreen="1" onClick={() => { allNewScreensOff(); prepareReload(false, this.stoppedAt); try { sessionStorage.setItem(BACK_KEY, String(Date.now())); } catch (e) { console.warn('[오류 화면] 표시 실패', e && e.name); } window.location.reload(); }}
                 className="w-full mt-2 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded">
                 지금 화면으로 돌아가기
               </button>
             )}
             {/* ★ 4.86-02 (정밀 검토 2026-11-10): 한 화면에서 난 오류가 «다시 시도»·새로고침 뒤에도 같은 주소라 또 나면 빠져나갈 길이 없었다 — 홈으로 나가는 단추. */}
             {this.props.reloadButton && typeof window !== 'undefined' && String(window.location.hash || '').replace(/^#\/?/, '') !== '' && (
-              <button data-eb-home="1" onClick={() => { window.location.hash = '#/'; this.reset(); }}
+              <button data-eb-home="1" onClick={() => { if (!toLoginIfLeft(this.stoppedAt)) window.location.hash = '#/'; this.reset(); }}
                 className="w-full mt-2 py-2.5 bg-ink-750 hover:bg-ink-700 text-white font-bold rounded">
                 홈으로 나가기
               </button>

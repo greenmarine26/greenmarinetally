@@ -185,6 +185,8 @@ export function isChief(name) {
   const role = getStaffRole(name);
   return /수석검수|부수석|테스터/.test(role);
 }
+//  5.77-01: 30분 무조작 자동 로그아웃에서 빠지는 사람 — App.jsx 의 자동 로그아웃과 오류 화면(ErrorBoundary)이 이 한 함수를 쓴다.
+export const noIdleLogout = (name) => isChief(name);
 
 // 1.79: 테스터 여부 — 권한은 isChief 와 동일, **표시(호칭)** 전용 판정.
 export function isTester(name) {

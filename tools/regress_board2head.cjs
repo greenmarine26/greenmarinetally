@@ -189,9 +189,11 @@ const { page, buildCss } = require('./board2_page.cjs')({ ROOT, TMP, BASE });
     });
     await step('App.jsx 는 그대로', async () => {
       const a = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
-//  5.77 마지막 고침 — 오류 화면이 맡길 «지금 로그인한 사람»(setLiveLogin · loggingOutRef) 줄만 더했다. 그 줄을 빼면 앞 판과 글자까지 같아야 한다.
-      const strip = (t) => t.split('\n').filter((l) => !/setLiveLogin|loggingOutRef|지금 로그인해 있는 사람/.test(l) && !/from '\.\/updateResume\.js'/.test(l)).join('\n');
-      ok(strip(a) === strip(git('src/App.jsx')) || a === cp.execFileSync('git', ['show', 'HEAD:src/App.jsx'], { cwd: ROOT, encoding: 'utf8' }), 'App.jsx 는 로그인 사람 적는 줄 말고 안 고쳤다(30분 자동 로그아웃 그대로)');
+//  이 검사가 지키는 것은 30분 무조작 자동 로그아웃이다. 그 토막만 앞 판과 견준다 — 이름을 바꾼 함수(noIdleLogout = isChief)와 끝난 배 판의 자리 닫기(setPlaceWho)는 같은 것으로 본다.
+      const cut = (t) => { const i = t.indexOf('30분 무조작 자동 로그아웃 (사용자 요청)'); const j = t.indexOf('}, [inspector, forceLoginScreen]);', i); return i < 0 || j < 0 ? '' : t.slice(i, j).replace(/noIdleLogout\(/g, 'isChief(').replace(/ setPlaceWho\(''\);/g, '').replace(/^.*loggingOutRef.*$/gm, '').replace(/\s+/g, ' '); };
+      const staff = fs.readFileSync(path.join(ROOT, 'src/staffList.js'), 'utf8');
+      ok(cut(a) && cut(a) === cut(git('src/App.jsx')), 'App.jsx 의 30분 자동 로그아웃은 앞 판 그대로다');
+      ok(!/noIdleLogout\(/.test(a) || /export const noIdleLogout = \(name\) => isChief\(name\);/.test(staff), '자동 로그아웃에서 빠지는 사람은 isChief 그대로다');
     });
     ok(!perr.filter((e) => !/일부러 죽임/.test(e)).length, '페이지 오류 없음', perr.slice(0, 3).join(' | '));
   } finally { await browser.close(); fs.rmSync(TMP, { recursive: true, force: true }); }

@@ -20,8 +20,8 @@ info.termStat.at = Date.now() - 60000;
 for (const p of Object.keys(F.yard || {})) F.yard[p].at = Date.now() - 60000;
 const CS = [...M.toMirContainers(Object.values(V.discharge.ediContainers), 'discharge'), ...M.toMirContainers(Object.values(V.loading.ediContainers), 'loading')];
 //  남은 대수 = 선석배정목록 총 개수 − 터미널 완료(검수사 14:27). 선석배정 선적 889 · 본선현황 선적 작업량 243(야드 준비분) · 완료 71.
-const T = M.termProgressOf(info, Date.now());
-check('termProgressOf — 선적 전체 = 선석배정 889(본선현황 243 아님)', T && T.byMode.loading.total === 889 && T.byMode.loading.done === 71, JSON.stringify(T && T.byMode));
+const T = M.workTotalsOf(info, null, Date.now());   // 5.77-01: 전체·남은 대수 한 벌
+check('workTotalsOf — 선적 전체 = 선석배정 889(본선현황 243 아님)', T && T.byMode.loading.total === 889 && T.byMode.loading.done === 71, JSON.stringify(T && T.byMode));
 check('남은 대수 818(889 − 71) · 양하 0', T && T.rest === 818, T && T.rest);
 const X = M.etaExtrasOf(V, 'PCSZ_2637E', CS, T, info, F.yard);
 const e = X.etaMoves || {};

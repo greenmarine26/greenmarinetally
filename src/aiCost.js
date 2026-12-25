@@ -163,8 +163,8 @@ export function aiConsoleGap(consoleMonthUsd, appMonthUsd) {
   return { gap, notable, over };
 }
 
-//  4.66 — 크레딧 100달러의 만료일(검수사 확정 2026-11-28)과 남은 날수(한국 날짜 기준). 만료가 바뀌면 이 한 줄만 고친다.
-export const AI_CREDIT_EXPIRE = '2026-11-28';
+//  4.66 — 크레딧 100달러의 만료일(2027-01-25)과 남은 날수(한국 날짜 기준). 만료가 바뀌면 이 한 줄만 고친다.
+export const AI_CREDIT_EXPIRE = '2027-01-25';
 export function aiCreditDaysLeft(now = Date.now()) {
   const kst = (ms) => new Date(ms + 9 * 3600 * 1000).toISOString().slice(0, 10);
   return Math.round((Date.parse(AI_CREDIT_EXPIRE + 'T00:00:00Z') - Date.parse(kst(now) + 'T00:00:00Z')) / 86400000);
@@ -173,6 +173,8 @@ export function aiCreditDaysLeft(now = Date.now()) {
 //  5.03 건8 — 클로드 하루 한도 이월(검수사 확정). 오늘 한도 = 기본 + Σ(지난 7일 각 max(0, 기본 − 그날 클로드 사용액)).
 //  한도를 읽는 자리(미르 문지기 · 사진 읽기 · 소유자 «💳 AI 비용» 화면)는 전부 이 한 함수만 쓴다.
 export const AI_DAILY_USD_DEFAULT = 3;          // 기본 하루 한도(mir_config.claudeDailyUsd 가 없을 때)
+//  5.77-01 (총괄 지시 2026-12-26) — 이월은 2026-11-28 로 끝났다. 하루 한도는 기본 3달러 그대로다. 크레딧 만료일을 늦춰도 이월·95% 상한이 되살아나지 않게 날짜를 따로 둔다.
+export const AI_CARRY_END = '2026-11-28';
 export const AI_CREDIT_TOTAL = 100;              // 크레딧 총액(달러)
 export const AI_CREDIT_CAP_RATIO = 0.95;         // 크레딧의 95% 까지만 쓴다(소유자 화면 안내와 같은 기준)
 export const AI_CARRY_DAYS = 7;                  // 이월을 거슬러 보는 날수
@@ -192,7 +194,7 @@ export function aiDayLimit(cfg, dayRows, opts = {}) {
   const base = (raw === undefined || raw === null || raw === '' || Number.isNaN(Number(raw))) ? AI_DAILY_USD_DEFAULT : Math.max(0, Number(raw));
   const now = Number(opts.now) || Date.now();
   let carry = 0, used = 0, capped = false;
-  if (Array.isArray(dayRows) && _kstDate(now) <= AI_CREDIT_EXPIRE && base > 0) {
+  if (Array.isArray(dayRows) && _kstDate(now) <= AI_CARRY_END && base > 0) {
     const want = new Set(aiCarryKeys(now));
     for (const r of dayRows) {
       if (!r || !want.has(String(r.day))) continue;
@@ -203,7 +205,7 @@ export function aiDayLimit(cfg, dayRows, opts = {}) {
   if (Array.isArray(dayRows)) used = dayRows.reduce((s, r) => s + Math.max(0, Number(r && r.usd) || 0), 0);
   if (Number.isFinite(Number(opts.creditUsedUsd)) && opts.creditUsedUsd !== null && opts.creditUsedUsd !== '') used = Math.max(0, Number(opts.creditUsedUsd));
   let limit = base + carry;
-  if (Array.isArray(dayRows) && _kstDate(now) <= AI_CREDIT_EXPIRE) {
+  if (Array.isArray(dayRows) && _kstDate(now) <= AI_CARRY_END) {
     const room = Math.max(0, AI_CREDIT_TOTAL * AI_CREDIT_CAP_RATIO - used);
     if (room < limit) { limit = room; capped = true; }
   }

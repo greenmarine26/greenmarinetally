@@ -45,14 +45,15 @@ const cone = () => ({ app: 'cone', containers: flat, cone: { rows: [], dischRows
 // ── E1 엔진이 총 잔여를 스스로 싣는가(호출부는 voyageCounts 를 안 준다) · 화면마다 같은 수인가
 for (const [nm, c] of [['떠 있는 미르(양하+선적 컨)', all], ['양하 탭 카드(양하 컨만)', tabD], ['선적 탭 카드(선적 컨만)', tabL], ['콘앱(voyage 에 EDI 없음)', cone]]) {
   const eta = M.answerOneRaw('몇 시에 끝나', c());
-  T(/^70대 남았어요/.test(String(eta)), `${nm} «몇 시에 끝나» 가 총 잔여 70대로 답한다 — ${first(eta)}`);
+  T(/^양하 20대 남았고 선적은 232대 중 50대 남았어요\. 모두 70대예요\./.test(String(eta)), `${nm} «몇 시에 끝나» 가 총 잔여 70대로 답한다 — ${first(eta)}`);
   T(/\(양하 20 · 선적 50\)/.test(String(eta)), `${nm} «몇 시에 끝나» 가 양하·선적으로 갈라 보인다 — ${(String(eta).match(/남은 작업.*/) || [''])[0]}`);
   const sp = M.answerOneRaw('작업 속도', c());
-  T(/남은 70대/.test(String(sp)), `${nm} «작업 속도» 도 같은 총 잔여 70대 — ${(String(sp).match(/남은.*/) || [first(sp)])[0]}`);
+  T(/^양하 20대 남았고 선적은 232대 중 50대 남았어요\. 모두 70대예요\./.test(String(sp)), `${nm} «작업 속도» 도 같은 총 잔여 70대 — ${(String(sp).match(/남은.*/) || [first(sp)])[0]}`);
 }
 {
   const a = String(M.answerOneRaw('얼마나 남았어', tabD()));
-  T(/남은 작업: 20대/.test(a) && /항차 전체로는 남은 70대 \(양하 20 · 선적 50\)/.test(a), `양하 탭 «얼마나 남았어» 가 탭 잔여 20대와 항차 전체 70대를 같이 말한다 — ${a.split('\n').slice(0, 3).join(' / ')}`);
+  //  5.77-01: 양하·선적을 안 가린 물음은 탭 화면에서도 배 전체로 답한다(선적 컨이 아직 없는 탭에서 «남은 0대» 라 하던 것).
+  T(/남은 작업: 70대/.test(a) && /양하 20대 남았고 선적은 232대 중 50대 남았어요/.test(a), `양하 탭 «얼마나 남았어» 도 항차 전체 70대를 양하·선적으로 갈라 말한다 — ${a.split('\n').slice(0, 3).join(' / ')}`);
   const b = String(M.answerOneRaw('얼마나 남았어', all()));
   T(/남은 작업: 70대/.test(b) && !/항차 전체로는/.test(b), `컨을 다 가진 화면은 한 줄로 끝난다(같은 수를 두 번 말하지 않는다) — ${first(b)}`);
   T(!/터미널 실적|실제\(터미널\)|두 가지/.test(a + b), '합계 피드 문구가 새지 않는다 — ⛔ «터미널 실적·실제(터미널)·두 가지» 중 하나가 답에 있다');
@@ -89,6 +90,8 @@ for (const [nm, c] of [['떠 있는 미르(양하+선적 컨)', all], ['양하 �
     B[c._mode === 'loading' ? 'loading' : 'discharge'].completed[c.cn] = { by: '', src: 'term', at: at0 + (i++) * 30000 };
   }
   const after = M.voyageCountsOf(B);
+  //  5.77-01: 미르의 총 대수는 선석배정목록이 먼저다. 이 고정본의 양하 배정(255)은 앱 자료(40)와 어긋나 있어, 채운 예약 자리만 재려고 배정 칸을 비운다(앱 대수로 센다).
+  delete B.info.planDis; delete B.info.planLod;
   T(after.total === real.total && after.total - after.done === 0, `실번호를 다 끝내면 총 잔여 0 — 채워진 자리가 영영 «남은 일»로 남지 않는다 (완료 ${after.done} / 전체 ${after.total})`);
   const fl = M.flattenVoyages({ SWBT: B });
   const eta = String(M.answerOneRaw('몇 시에 끝나', { app: 'tally', smallTalkLast: true, modeChoice: 'both', voyage: B, info: B.info, voyageKey: 'SWBT', containers: fl, mode: 'loading', compMap: { ...((B.discharge || {}).completed || {}), ...((B.loading || {}).completed || {}) }, _trace: {} }));

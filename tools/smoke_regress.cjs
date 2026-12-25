@@ -919,10 +919,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const T = (q) => say(q, tallyCtx417(vk, v, { [vk]: v })), C = (q) => say(q, coneCtx417(vk, v));
     const nums = (s) => (String(s).match(/\d+/g) || []).map(Number);
     const tR = T('얼마나 남았어'), cR = C('얼마나 남았어');
-    ok(`MCAP 639N(선적 리스트 ${listN} 만 · 실은 컨 0) «얼마나 남았어» — «자료 수집중» · 총 잔여 수 없음 · 양하만 남은 ${dPtk}대 (수정 전 검수앱 526 · 콘앱 223)`,
-      state && /자료 수집중/.test(tR) && nums(tR).every((n) => n === dPtk || n === 0) && tR.includes(`남은 ${dPtk}대 / 전체 ${dPtk}대`), tR.replace(/\n/g, ' | ').slice(0, 160));
+    //  5.77-01: 시프팅도 남은 일이다 — 양하 남은 수 = 평택분 + 선사 서류(restowList) 시프팅 대수, «시프팅 N대 포함» 이라 말한다.
+    const sh = Object.keys(b0.restowList || {}).filter((k) => CN_RE.test(k)).length, dAll = dPtk + sh;
+    ok(`MCAP 639N(선적 리스트 ${listN} 만 · 실은 컨 0) «얼마나 남았어» — «자료 수집중» · 총 잔여 수 없음 · 양하만 남은 ${dAll}대(시프팅 ${sh}대 포함) (수정 전 검수앱 526 · 콘앱 223)`,
+      state && /자료 수집중/.test(tR) && nums(tR).every((n) => n === dAll || n === sh || n === 0) && tR.includes(`남은 ${dAll}대 / 전체 ${dAll}대(시프팅 ${sh}대 포함)`), tR.replace(/\n/g, ' | ').slice(0, 160));
     const tE = T('몇 시에 끝나'), cE = C('몇 시에 끝나'), tL = T('선적 얼마나 남았어'), cL = C('선적 얼마나 남았어');
-    ok('«몇 시에 끝나» 도 «자료 수집중» · «선적 얼마나 남았어» 는 수 없이 «자료 수집중»(수정 전 «평택분 526대 남았어요» · «선적 293대»)', /자료 수집중/.test(tE) && !nums(tE).some((n) => n > dPtk) && /자료 수집중/.test(tL) && !nums(tL).length, `${tE.split('\n')[0]} | ${tL.split('\n')[0]}`);
+    ok('«몇 시에 끝나» 도 «자료 수집중» · «선적 얼마나 남았어» 는 수 없이 «자료 수집중»(수정 전 «평택분 526대 남았어요» · «선적 293대»)', /자료 수집중/.test(tE) && !nums(tE).some((n) => n > dAll) && /자료 수집중/.test(tL) && !nums(tL).length, `${tE.split('\n')[0]} | ${tL.split('\n')[0]}`);
     const tH = T('인수인계'), cH = C('인수인계');
     const lineL = (s) => (String(s).split('\n').find((l) => /^⬆ 선적/.test(l)) || '');
     ok('두 앱 같은 답 — «얼마나 남았어»·«몇 시에 끝나»·«선적 얼마나 남았어» 검수앱 = 콘앱 · 인수인계 선적 줄도 같은 «자료 수집중»(수정 전 검수앱 «남은 293대» · 콘앱 줄 없음)',

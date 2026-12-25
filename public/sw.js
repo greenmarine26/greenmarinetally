@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.77';
-const NOTE = '[관리] 5.77 수석 상황판에 컴 새 화면이 생겼습니다. 메뉴의 화면 · 소리 · 글자에서 고르며 처음에는 지금 화면입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.77-01';
+const NOTE = '5.74 에 이어 — 미르에게 «몇 시에 끝나»를 물으면 선석배정 총 개수에서 센 남은 대수로 답합니다. 양하가 끝났으면 선적만 말합니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

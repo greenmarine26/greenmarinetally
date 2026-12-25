@@ -51,9 +51,10 @@ const norm = (s) => String(s == null ? '(null)' : s).replace(/\s+/g, ' ').trim()
       ok(`시프팅 1대 — 양하 분모 80 = progressOf 평택분 ${progS.ptk && progS.ptk.total} · 시프팅 2무브는 전체에만 · 작업량 ${progS.total}`, vcS.byMode.discharge.total === 80 && progS.ptk && progS.ptk.total === 80 && progS.total === 81 && vcS.shift && vcS.shift.n === 1 && vcS.shift.moves.total === 2 && vcS.total === vcS.byMode.discharge.total + vcS.byMode.loading.total + 2, `${vcS.byMode.discharge.total} · ptk ${progS.ptk && progS.ptk.total} · 작업량 ${progS.total} · 시프팅 ${JSON.stringify(vcS.shift)} · 전체 ${vcS.total}`);
       const ctxS = { app: 'cone', countFallback: true, voyageKey: vk, voyage: v, info: v.info, mode: 'discharge', containers: cs.map((c) => (c.cn === shiftCn.cn ? { ...c, _shift: true } : c)), compMap: {}, _trace: {} };
       const aS = norm(M.answerOneRaw('얼마나 남았어', ctxS));
-      //  4.16: 콘앱 ctx 의 _shift 행은 양하 평택분(80)이 아니고, 항차 전체 수에 시프팅 2무브로 든다(검수앱과 같은 셈).
-      const _mAll = aS.match(/항차 전체로는 남은 (\d+)대 \(양하 (\d+) · 선적 (\d+) · 시프팅 2무브\)/);
-      ok('콘앱 ctx 의 _shift 행 — 양하 본문 80대(평택분) · 항차 전체에 시프팅 2무브', /전체 80대/.test(aS) && !!_mAll && Number(_mAll[1]) === Number(_mAll[2]) + Number(_mAll[3]) + 2, aS.slice(0, 160));
+      //  4.16: 콘앱 ctx 의 _shift 행은 양하 평택분(80)이 아니고 시프팅으로 든다(검수앱과 같은 셈).
+      //  5.77-01: 양하·선적을 안 가린 물음은 배 전체로 답하고, 시프팅 1대는 양하(내림)·선적(실음)에 한 번씩 든다(합은 종전 2무브와 같다) — «시프팅 1대 포함».
+      const _mAll = aS.match(/^양하 (\d+)대 남았고 선적 (\d+)대\(시프팅 1대 포함\)가 있어요\. 모두 (\d+)대예요\./);
+      ok('콘앱 ctx 의 _shift 행 — 양하 81대(평택분 80 + 시프팅 1) · 선적에도 1 · 합이 맞다', !!_mAll && Number(_mAll[1]) === 81 && Number(_mAll[3]) === Number(_mAll[1]) + Number(_mAll[2]), aS.slice(0, 160));
     }
 
     console.log('■ ②③ 페이스·«얼마나 남았어» — KBTR 2606E (완료 있음)');

@@ -84,7 +84,7 @@ export { isWorkingNow, isPyeongtaekPort } from './utils.js';   // 4.06 / 2.62: �
 export { sealFormatAnomalies, ediSealMapOf } from './utils.js';
 export { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // 4.88 / ConeOne 2.78: 규격 길이 한 벌 — 콘앱 행의 20·40(cone.html coneSize)이 검수앱과 같은 판정
 export { sealPredictOf, isBayTidyAsk } from './nlSearch.js';   // 4.39-02: 미르가 말하는 예상 실오류(자릿수 부족·컨번호 같은 씰) — 연막검사가 같은 함수를 잰다   // 4.39-02: 예상 실오류 판정(주의 박스·미르 한 벌) — 연막검사가 같은 함수를 잰다
-export { termProgressOf } from './nlSearch.js';   // 5.49-03: 남은 대수 = 선석배정 − 터미널 완료 — 연막검사가 같은 함수를 잰다
+export { termProgressOf, workTotalsOf } from './nlSearch.js';   // 5.49-03 · 5.77-01: 남은 대수 = 선석배정(없으면 앱) − 터미널 완료 — 연막검사가 같은 함수를 잰다
 export { shiftEtaOf, termGangsOf } from './nlSearch.js';   // 5.49-03 근무별 갱 수 — 연막검사가 같은 함수를 잰다
 export { parseGangPlan, gangPlanOf, _gangPlanReset } from './mir.js';
 export { mirPhotoHtml, mirHeroHtml, mirHeroSrc, mirPoseNo, mirPhotoKey, ensureMirPhotoCss, MIR_PHOTO_KEYS, MIR_POSES, MIR_PHOTO_CSS } from './components/mirPhotoArt.js';   // 4.07 / 2.63: 실사 미르 한 벌(얼굴 스프라이트·전신 자세·몸짓 CSS — React·이미지 파일을 import 하지 않는 순수 문자열). 3.57~4.06 의 그림 인형(mirFaceArt)은 걷었다 — 콘앱 얼굴도 같은 규칙으로 움직인다

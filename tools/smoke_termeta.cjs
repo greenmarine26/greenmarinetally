@@ -31,8 +31,8 @@ const P = J('termeta_dprt.json'); P.termStat.at = Date.now() - 60000;   // 방�
 const Z = J('termeta_rzor.json');
 //  ① 모아 읽기 — 숫자
 {
-  const t = M.termProgressOf ? M.termProgressOf(P) : null;
-  if (!M.termProgressOf) console.log('  (termProgressOf 번들 미노출 — 답 문장으로만 잰다)');
+  const t = M.workTotalsOf ? M.workTotalsOf(P, null, Date.now()) : null;   // 5.77-01: 전체·남은 대수 한 벌
+  if (!M.workTotalsOf) console.log('  (workTotalsOf 번들 미노출 — 답 문장으로만 잰다)');
   if (t) check('PCTC 합계 — 총 411 · 완료 235 · 잔여 176', t.total === 411 && t.done === 235 && t.rest === 176 && t.byMode.discharge.done === 235 && t.byMode.loading.total === 159, JSON.stringify(t));
 }
 for (const q of Q) {
@@ -49,7 +49,8 @@ for (const q of Q) {
 }
 {
   const [a] = run('RZOR_R108E', Z, '얼마나 남았어');
-  check('동방 «얼마나 남았어» — 총 358 · 잔여 14', /358/.test(a) && /\b14\b/.test(a), a.slice(0, 220));
+  //  5.77-01: 양하가 끝난 배는 선적만 말한다(검수사 2026-12-25) — 선적 194 가운데 잔여 14.
+  check('동방 «얼마나 남았어» — 선적 194 · 잔여 14 (끝난 양하는 안 말한다)', /^선적 194대 중 14대 남았어요/.test(a) && !/358/.test(a), a.slice(0, 220));
 }
 //  ② 자료 없음·낡음 → 종전 계산(📡 줄 없음)
 {

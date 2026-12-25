@@ -13,7 +13,7 @@ import { voyagePierOf, isDgContainer } from './utils.js';   // ★ 일괄수리(
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
 import { activeHeldOf } from './utils.js';   // 4.26-02: 지금 걸린 보류 한 벌(자동 가이드 보류 줄 · 미르와 같은 목록)   // 4.20 후속: 평택 양하분 한 벌
 import { isPyeongtaekPort, normalizeBay, shiftingMapForDisplay, currentShift, shiftGangKey, sideCancelled, shipHasShifts, voyagePlanMs, voyagePlanEndMs , hatchReportTs, isReeferContainer, isFullReefer } from './utils.js';   // 2.65-01: 조 경계 한 벌
-import { addWorkMinutes, speedFromRecords, workMinutesBetween, recentPaceLine, isNoRestShip } from './nlSearch.js';   // ★ 일괄수리(2026-11-10): isNoRestShip — 휴게 없는 배(OBWH·RZOR)
+import { addWorkMinutes, speedFromRecords, workMinutesBetween, recentPaceLine, isNoRestShip, remainHeadOf, withShipNotes } from './nlSearch.js';   // ★ 일괄수리(2026-11-10): isNoRestShip — 휴게 없는 배(OBWH·RZOR)
 import { autoPairBays } from './cargoPlanCore.js';   // 2.63-01: 짝 판정은 카고플랜 한 벌 — CASP 정본(32·33·34 단독)을 아는 그 판정   // 2.54: 지나간 실작업 시간   // 2.54-01: 판정 한 벌 — 계산은 nlSearch 에 둔다   // 2.62: 조(근무조) 창 계산도 같은 한 벌
 
 const _list = (x) => Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.values(x) : []);
@@ -942,13 +942,17 @@ export function answerShipSpeed(voyage, shipSpeed, shipName = '', counts = null)
   //  ① 그날 완료 기록(검수원 입력 + 터미널 컨별 반영)으로 잰다 — 3.53-12: 외부 합계 피드는 떼어 냈다.
   const T = speedFromRecords(voyage, counts);
   if (T) {
+    const H = remainHeadOf(counts);   // 5.77-01: 남은 대수 첫 문장은 «몇 시에 끝나» 와 같은 한 벌
     const L = [`작업 속도${shipName ? ' — ' + shipName : ''} · ${counts && counts.term ? counts.term + ' 본선현황' : '오늘 완료 기록'} 기준`];   // 3.74: 터미널 본선현황이 있으면 그것
+    if (H && !(counts && counts.collecting)) L.unshift(H.text);
     const hh = Math.floor(T.workedMin / 60), mm = T.workedMin % 60;
     L.push(`지금까지 **실작업 ${hh}시간${mm ? ' ' + mm + '분' : ''}**(쉬는 시간 뺀 것) · ${T.done}대 처리`);
     //  3.6-01: 갱 수를 2 로 못 박지 않는다 — speedFromTerminal 이 항차 갱 수로 나눈다(모르면 2).
     L.push(`**${T.gangs}갱 기준 갱당 시간당 ${T.perGangHour.toFixed(1)}대**${T.gangs === 2 ? ' (1갱이면 ×2 하시면 됩니다)' : ` · 이 배 시간당 ${T.perHour.toFixed(1)}대`}`);
     if (T.recent) L.push(recentPaceLine(T.recent));   // 4.76: 근거 한 줄 — 지금 일하는 호기 수·최근 실작업분·«몇 분 차이날 수 있어요»
-    if (counts && counts.collecting) {
+    if (H && H.unknown) {
+      L.push(`배정목록과 앱에 ${H.unknown} 대수가 아직 없어서 끝나는 시각은 말씀드리지 못해요.`);
+    } else if (counts && counts.collecting) {
       L.push('(선적 자료 수집중이라 남은 대수·끝나는 시각은 아직 세지 않아요.)');   // 4.17 (검수사 §7.8-⑫): 선적이 리스트뿐이고 아직 안 실은 배 — mir.js _vcOf 가 dataReadiness.loadingCollecting 으로 표시
     } else if (T.left == null) {
       L.push('(남은 대수를 셀 자료가 없어 끝나는 시각은 말씀 못 드려요.)');
@@ -957,13 +961,13 @@ export function answerShipSpeed(voyage, shipSpeed, shipName = '', counts = null)
       const eta = addWorkMinutes(Date.now(), remainMin, T.pier, { noRest: isNoRestShip(info) });   // ★ 일괄수리(2026-11-10): 휴게 없는 배는 쉬는 창을 건너뛰지 않는다(잰 속도와 같은 잣대)
       const rh = Math.floor(remainMin / 60), rm = remainMin % 60;
       const p = (n) => String(n).padStart(2, '0');
-      L.push(`남은 ${T.left}대 — **약 ${rh ? rh + '시간 ' : ''}${rm}분** 뒤, `
+      L.push(`${H ? '' : `남은 ${T.left}대 — `}**약 ${rh ? rh + '시간 ' : ''}${rm}분** 뒤, `
         + `**${p(eta.getMonth() + 1)}-${p(eta.getDate())} ${p(eta.getHours())}:${p(eta.getMinutes())}** 쯤 끝납니다`);
       L.push('(쉬는 시간·조 경계를 건너뛰어 계산 — 중식·야식·티타임 포함)');
     } else {
       L.push(`계획 ${T.plan}대를 다 했습니다.`);
     }
-    return L.join('\n');
+    return withShipNotes(L.join('\n'), counts);
   }
 
   //  ② 오늘 기록으로 아직 못 잴 때만 옛 방식(텔리 리포트 평균)으로 간다 — 그 사실을 밝힌다.

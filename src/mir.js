@@ -61,7 +61,7 @@ import {
   answerCraneCrew, crewSetText, answerHowCore, generateSealAuditAnswer, generateSealDetailAnswer, sealProblemListOf, generateSealRemedyAnswer, generateSealResultAnswer, formatCarriers, describeQuery, hasAnyCondition, voyageDoneAts,
   voyageReportSpan, WORK_SHIFTS, workMinutesBetween,   // 3.56 [mirMood] 식사 창은 근무표 그대로 · 3.69-01 완료 공백은 실작업 분으로 잰다
   isPastEatOnly, isPastMealMention, isOtherMeaningEat,   // 3.61-04 끼니 말의 «때» 판정 한 벌 — 상수를 가져오면 순환 초기화로 죽는다(함수만 부른다)
-  termProgressOf, termDoneAts,   // 3.74: 터미널 본선현황으로 센다
+  workTotalsOf, withShipNotes, termDoneAts,   // 3.74: 터미널 본선현황으로 센다 · 5.77-01: 전체·남은 대수 한 벌
   briefCountsOf, ptkRowOf,   // 4.39-01: «작업 분석» 이 브리핑과 같은 판정으로 센다
   sealPredictOf,   // 4.39-02: 예상 실오류(주의 박스와 같은 판정) — 실번호 점검·브리핑·작업 분석
   isBayTidyAsk,   // 4.81-01: 배 이름 없는 «N번 베이 정리해줘» 도 일하는 배 규칙을 탄다
@@ -799,7 +799,7 @@ const _subs = new Set();
 //    «얼마나 남았어»·«언제 끝나»·예상 시간 분모 = 양하 평택 + 선적 평택 + 2×시프팅이고 **리스트 유무와 무관**하다(종전엔 리스트 있는 모드만 시프팅을 셌다 — 두 갈래).
 //    shift = { n, moves:{ total, done } }. 완료 시각(doneAts)에는 시프팅 내림·실음 완료도 든다(페이스가 같은 분모로 잰다).
 export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = null) {
-  const out = { total: 0, done: 0, byMode: { discharge: { total: 0, done: 0 }, loading: { total: 0, done: 0 } }, doneAts: [], cns: { discharge: [], loading: [] }, shift: { n: 0, moves: { total: 0, done: 0 } } };   // 4.01: cns = 센 컨 번호(트윈 쌍 판정용)
+  const out = { total: 0, done: 0, byMode: { discharge: { total: 0, done: 0 }, loading: { total: 0, done: 0 } }, doneAts: [], cns: { discharge: [], loading: [] }, shift: { n: 0, moves: { total: 0, done: 0 }, doneBy: { discharge: 0, loading: 0 } }, extraDone: { discharge: 0, loading: 0 }, listN: { discharge: 0, loading: 0 } };   // 4.01: cns = 센 컨 번호(트윈 쌍 판정용)
   const has = (m, k) => !!(voyage && voyage[m] && voyage[m][k] && Object.keys(voyage[m][k]).length);
   const ss = shiftSet instanceof Set ? shiftSet : new Set(Array.isArray(shiftSet) ? shiftSet : []);
   const listOf = {};
@@ -808,6 +808,7 @@ export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = nul
       const recs = (voyage && voyage[m] && voyage[m].records) || {};
       const l = new Set(ownDirCns(recs, m).filter((cn) => isListOriginRecord(recs[cn])));
       listOf[m] = l.size > 0 ? l : null;
+      if (l.size > 0) out.listN[m] = [...l].filter((cn) => !isShiftOffPtk(ss, recs, m, cn)).length;   // 5.77-01: 선사 리스트만 센 수(완료로 더해진 추가분 빼고) — 배정이 덜 찼는지 견줄 때
       //  ★ 4.20 (Fable 판정 ④): 양하 분모 = 평택 양하분 한 벌(세관 목록 + 추가분 — 홈 카드 progressOf·마감텔리·갱별과 같은 집합). 원본에 EDI 가 없으면(콘앱) 넘겨받은 양하 행을 EDI 로 본다.
       if (m === 'discharge' && listOf[m]) {
         const dSec = (voyage && voyage.discharge) || {};
@@ -861,9 +862,16 @@ export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = nul
       for (const md of ['discharge', 'loading']) {
         out.shift.moves.total += 1; out.total += 1;
         const w = compOf(md, cn);
-        if (w) { out.shift.moves.done += 1; out.done += 1; pushAt(w); }
+        if (w) { out.shift.moves.done += 1; out.shift.doneBy[md] += 1; out.done += 1; pushAt(w); }
       }
     }
+  }
+  //  5.77-01: 센 컨 밖에 찍힌 완료(리스트에 아직 없는 컨 · 앞뒤 맞바뀐 컨). total·done 에는 넣지 않고 따로 둔다 — 총 대수를 배정으로 잡을 때만 workTotalsOf 가 더한다.
+  for (const md of ['discharge', 'loading']) {
+    if (!voyage || !voyage.info || sideCancelled(voyage.info, md)) continue;
+    const comp = (voyage[md] && voyage[md].completed) || {};
+    const counted = new Set(out.cns[md]);
+    out.extraDone[md] = Object.keys(comp).filter((cn) => comp[cn] && !counted.has(cn) && !ss.has(cn)).length;
   }
   out.doneAts.sort((a, b) => a - b);
   return out;
@@ -879,6 +887,7 @@ export function voyageCountsOf(voyage, fallbackContainers = null, shiftSet = nul
 //    대수는 항차 총 대수(voyageCountsOf 한 벌 — 홈 카드 분모와 같은 수)이고, 갱 수 = utils.gangsOfShift(5.00-01) — 지금 조의 `info.gangsShift`(말로 정한 수) → 그 조에 등록된 호기 수(`info.craneCrew`) → 항차 기본 `info.gangs`.
 //    둘 다 없으면 2갱으로 센다(지어낸 값이 아니라 «2갱 기준, 1갱이면 ×2» 앱 원칙) — 그 사실(gangsKnown:false)과 1갱 값을 같이 돌려준다.
 //    ⚠ 배정목록 수량(info.planDis/planLod)은 카운트 기준으로 쓰지 않는다(예정치가 섞인다) — 앱 대수가 배정보다 훨씬 적을 때 «자료가 덜 들어옴» 근거로만 돌려준다.
+//    (이 예상 작업 시간은 종전대로 앱 대수다. «몇 시에 끝나»·«얼마나 남았어» 의 총 대수·남은 대수는 배정목록이 기준 — nlSearch.workTotalsOf 5.77-01.)
 export const MOVES_PER_GANG_HOUR = 30;      // 트윈이 어느 정도 있는 작업의 갱당 시간당 무브
 export const SINGLE_PER_GANG_HOUR = 25;     // 싱글이 많은 작업의 갱당 시간당 무브
 export const TWIN_SHARE_MIN = 0.15;         // «트윈이 어느 정도 있다»의 선 — 트윈으로 드는 컨이 총 대수의 15% 이상. 검수사 확정 전 임시값(오늘 항차는 8% 이하와 20% 이상으로 갈려 10~20%면 결과가 같다)
@@ -2220,7 +2229,7 @@ function _collectingAnswer(ship, vc, askMode) {
   if (askMode === 'loading') return `${nm} 선적 — 자료 수집중이에요. 선적 리스트만 왔고 EDI 는 아직이라 남은 수를 세지 않아요.\n선적 EDI 가 들어오거나 한 대라도 실으면 바로 셀게요.`;
   const L = [`${nm} — 선적 자료 수집중이라 총 잔여·끝나는 시각은 아직 세지 않아요.`];
   const d = vc && vc.byMode && vc.byMode.discharge;
-  if (d && d.total > 0) L.push(`양하 — 남은 ${d.total - d.done}대 / 전체 ${d.total}대 (완료 ${d.done})`);
+  if (d && d.total > 0) L.push(`양하 — 남은 ${d.total - d.done}대 / 전체 ${d.total}대${vc.shiftN > 0 ? `(시프팅 ${vc.shiftN}대 포함)` : ''} (완료 ${d.done})`);   // 5.77-01: 시프팅도 남은 일이다
   L.push('선적 — 자료 수집중 (리스트만 왔고 EDI 는 아직 · 실은 컨 없음)');
   return L.join('\n');
 }
@@ -2350,17 +2359,19 @@ export function voyageEtaCountsOf(c) {
     const _ss = shiftSetOfVoyage(c.voyage || null, c.voyageKey || '', cs);   // 4.02: 무브 계산과 같은 한 벌
     c.voyageCounts = voyageCountsOf(c.voyage || null, c.voyageKey ? cs.filter((x) => !x || !x.voyageKey || x.voyageKey === c.voyageKey) : cs, _ss);
     if (Array.isArray(c.voyageCounts.doneAts) && c.voyageCounts.total > 0) c.voyageDoneAts = c.voyageCounts.doneAts;
-    //  ★ 3.74 (검수사 2026-10-03 «미르는 언제끝나 라는 질문과 작업계산은 각 터미널 본선현황보고 계산하도록») — 터미널 본선현황이 있으면
-    //    총량·완료·잔여와 페이스 재료를 그것으로 갈아 끼운다(PCTC info.termStat · 동방 info.qcWork). 없으면(예정·수집 전·낡음) 위 완료 기록 계산 그대로다.
-    //    «몇 시에 끝나»·«작업 속도»·«얼마나 남았어» 가 모두 voyageCounts 한 곳을 읽으므로 세 답이 같은 수를 말한다.
+    //  ★ 3.74 (검수사 2026-10-03 «미르는 언제끝나 라는 질문과 작업계산은 각 터미널 본선현황보고 계산하도록») — 완료와 페이스 재료는 터미널 본선현황
+    //    (PCTC info.termStat · 동방 info.qcWork)에서 읽는다. ★ 5.77-01 — **전체는 선석배정(없으면 앱 평택분)** 이다. 본선현황 작업량은 야드 준비분이라 전체로 쓰지 않는다(nlSearch.workTotalsOf 한 벌).
+    //    «몇 시에 끝나»·«작업 속도»·«얼마나 남았어»·진행률·상황판이 모두 voyageCounts 한 곳을 읽으므로 같은 수를 말한다.
     try {
-      const _T = termProgressOf(info, Number(c.etaNow) || Date.now());
+      const _now = Number(c.etaNow) || Date.now();
+      const _app = c.voyageCounts;
+      const _T = workTotalsOf(info, _app, _now);
       if (_T) {
-        const _ats = termDoneAts(_T, Number(c.etaNow) || Date.now());
-        c.voyageCounts = { total: _T.total, done: _T.done, byMode: _T.byMode, doneAts: _ats, term: _T.src };
-        c.voyageDoneAts = _ats;
+        const _ats = _T.term ? termDoneAts(_T, _now) : (_app.doneAts || []);
+        c.voyageCounts = { total: _T.total, done: _T.done, byMode: _T.byMode, doneAts: _ats, term: _T.term, src: _T.src, unknown: _T.unknown, shiftN: _T.shiftN, noLoad: _T.noLoad };
+        if (_T.term) c.voyageDoneAts = _ats;
       }
-    } catch (e) { console.warn('[미르] 터미널 본선현황 읽기 실패 — 완료 기록으로:', e); }
+    } catch (e) { console.warn('[미르] 작업 전체 대수 세기 실패 — 앱 완료 기록으로:', e); }
     //  ★ 4.17 (§7.8-⑫): 선적이 리스트뿐이고 아직 안 실은 배 — 총 잔여는 «자료 수집중»(dataReadiness.loadingCollecting 한 벌). 터미널 본선현황으로 센 수는 그대로.
     if (!c.voyageCounts.term) { try { if (loadingCollecting(c.voyage || null, cs)) c.voyageCounts.collecting = 'loading'; } catch (e) { console.warn('[미르] 자료 수집중 판정 실패:', e); } }
   } catch (e) { console.warn('[미르] 항차 대수 세기 실패:', e); c.voyageCounts = { total: 0, done: 0, byMode: {}, doneAts: [] }; } }
@@ -3329,7 +3340,7 @@ function _answerOneRawCore(query, ctx) {
     const pool = cs.filter((x) => x._ptk !== false && x._mode === m && !x._comp);
     return generateTwinCheckAnswer(p, pool, c.pairsMap || {}, info.pier || '');
   }
-  if (hasShip && isSpeedQuery(Q)) { try { const a = answerShipSpeed(v, c.shipSpeed, ship, _vcOf()); if (a && !/못 불러왔/.test(a)) { if (ETA_ASK_RE.test(Q) && !ETA_OTHER_RE.test(Q)) _via('eta'); return a; } } catch (e) { /* */ } }   // 4.40-01: «작업시간 몇 시간 걸릴거같아» — 남은 대수·끝나는 시각까지 내는 답이라 끝나는 시각 답과 같이 강한 답(모델로 안 감 · 2차 시뮬 실입력 콘 10-15)   // 4.17: 자료 수집중이면 _vcOf().collecting — 남은 대수·끝나는 시각 줄을 안 낸다   // 2차 시뮬 5: 속도 자료가 없으면 본체 ETA 가 답한다
+  if (hasShip && isSpeedQuery(Q)) { try { const a = answerShipSpeed(v, c.shipSpeed, ship, _vcOf()); if (a && !/못 불러왔/.test(a)) { if (ETA_ASK_RE.test(Q) && !ETA_OTHER_RE.test(Q)) _via('eta'); return p.craneAsked ? withShipNotes(a, null, true) : a; } } catch (e) { /* */ } }   // 4.40-01: «작업시간 몇 시간 걸릴거같아» — 남은 대수·끝나는 시각까지 내는 답이라 끝나는 시각 답과 같이 강한 답(모델로 안 감 · 2차 시뮬 실입력 콘 10-15)   // 4.17: 자료 수집중이면 _vcOf().collecting — 남은 대수·끝나는 시각 줄을 안 낸다   // 2차 시뮬 5: 속도 자료가 없으면 본체 ETA 가 답한다
   if (hasShip && isPlanOutlookQuery(Q)) { try { const m = outlookModeOf(Q); const a = m ? answerPlanOutlook(v, m, ship) : answerPlanOutlookBoth(v, ship); if (a) return a; } catch (e) { /* */ } }
 
   //  ⑯ 관련 선사 · 브리핑 · 실 점검.

@@ -104,7 +104,7 @@ async function calc() {
       entryPoints: [path.join(ROOT, entry)], bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', loader: { '.js': 'jsx', '.json': 'json', '.png': 'dataurl' },
       external: ['fs', 'path', 'url', 'firebase', 'firebase/*', 'pdfjs-dist/*'], logLevel: 'error', absWorkingDir: ROOT,
       plugins: old ? [{ name: 'oldmir', setup(b) {
-        for (const f of ['mir.js', 'nlSearch.js']) b.onLoad({ filter: new RegExp(`/src/${f.replace('.', '\\.')}$`) }, () => ({ contents: cp.execFileSync('git', ['show', `${BASE}:src/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }), loader: 'jsx', resolveDir: path.join(ROOT, 'src') }));
+        for (const f of ['mir.js', 'nlSearch.js', 'chiefAnswers.js', 'mirCore.entry.js']) b.onLoad({ filter: new RegExp(`/src/${f.replace('.', '\\.')}$`) }, () => ({ contents: cp.execFileSync('git', ['show', `${BASE}:src/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }), loader: 'jsx', resolveDir: path.join(ROOT, 'src') }));
       } }] : [],
     })).outputFiles[0].text;
     const m = { exports: {} }; new Function('module', 'exports', 'require', out)(m, m.exports, require); return m.exports;
@@ -113,12 +113,18 @@ async function calc() {
   const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/board2_voys.json'), 'utf8'));
   console.log('■ 미르 «몇 시에 끝나» — 앞 판과 글자까지');
   {
-    const list = process.env.BOARD2_VOY ? sources() : Object.entries(FX);
+    //  5.77-01: 배정과 앱 대수가 5% 안쪽으로 다르면 배정으로 센다(RZOR R137E 선적 배정 191 · 앱 192) — 앞 판과 견주려고 그 배만 배정을 앱 대수에 맞춘다.
+    const list = (process.env.BOARD2_VOY ? sources() : Object.entries(FX)).map(([k, v]) => (k === 'RZOR_R137E' ? [k, { ...v, info: { ...v.info, planLod: 192 } }] : [k, v]));
     for (const [name, entry] of [['검수앱 mir.js', 'src/mir.js'], ['콘앱 mir-core', 'src/mirCore.entry.js']]) {
       const a = R.askAll(await build(entry, true), list, clock, M.flattenVoyages), b = R.askAll(await build(entry), list, clock, M.flattenVoyages);
-      const d = a.filter((x, i) => x[1] !== b[i][1]);
+      //  5.77-01: 남은 대수를 말하는 문장·줄만 일부러 바뀌었다(선석배정 기준 · 선적만). 끝의 격려 한 마디도 그 방향 대수로 정해져 같이 바뀐다. 그것만 덜어 내고 나머지(시각 · 무브 · 되묻는 문장 · 시각을 말하지 않은 답)는 글자까지 견준다.
+      const SIDE = '(?:양하|선적) \\d+대(?:\\(시프팅 \\d+대 포함\\))?';
+      const HEAD = new RegExp(`^(?:양하 \\d+대 남았고 선적(?:은 \\d+대(?:\\(시프팅 \\d+대 포함\\))? 중 \\d+대 남았어요| \\d+대(?:\\(시프팅 \\d+대 포함\\))?가 있어요)\\. 모두 \\d+대예요\\.|(?:${SIDE}(?: 중 \\d+대|가)?|\\d+대) 남았어요\\.)`);
+      const keyOf = (s) => String(s).split('\n').filter((l) => !/^(남은 작업: |📡 |선적은 아직 자료가 없어)/.test(l)).map((l) => l.replace(HEAD, '«남은 대수»').replace(/ (?:막바지네요, 조금만 더|차근차근 가요)\.$/, '')).join('\n');
+      const d = a.map((x, i) => [x, b[i]]).filter(([x, y]) => keyOf(x[1]) !== keyOf(y[1]));
+      if (process.env.BOARD2_DUMP) fs.writeFileSync(path.join(process.env.BOARD2_DUMP, name.slice(0, 2) + '.json'), JSON.stringify([a, b]));
       const eta = a.filter((x) => /예상 완료/.test(x[1])).length;
-      ok(a.length === b.length && !d.length && eta > 0, `${name} — ${a.length}번 물음(시각을 말한 ${eta}) 모두 같다`, d.length + '건 ' + (d[0] ? d[0][0] + ' ' + d[0][1].slice(0, 200) : ''));
+      ok(a.length === b.length && !d.length && eta > 0, `${name} — ${a.length}번 물음(시각을 말한 ${eta}) 남은 대수를 말하는 곳만 빼고 모두 같다`, d.length + '건 ' + (d[0] ? d[0][0][0] + ' 앞 «' + d[0][0][1].slice(0, 200) + '» 새 «' + d[0][1][1].slice(0, 200) + '»' : ''));
     }
   }
   console.log('■ voyageEtaOf 와 미르 답의 «예상 완료»');

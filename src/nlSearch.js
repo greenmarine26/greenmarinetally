@@ -5,7 +5,7 @@
 //               진행 상황(progress: done/pending),
 //               베이 단수(stack), 바닥/꼭대기(bottom/top), 빈자리(vacant)
 import { shiftWordOf, dateWordOf, isTermApplied, isEdiApplied, shiftGangKey, currentShift, isoToLabel, reeferTempOf, reeferTempExempt, reeferTempSummary, fmtPos, normalizeBay, formatWt, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel, isPyeongtaekPort, APP_VERSION, planWorkStart, getPierFromBerth, describeMovePath, dupSealMap, overDims, parseCraneStarts, isoCheckDigit, isoFixLastDigit, parseCrewPool, parseCraneCrew, resolveCrewSides, crewShiftKey, crewWorkStats, parseCatosPos, koJosa, completedByLabel, dropFilledBookingSlots, extraOfListNote, mfnNote } from './utils.js';
-import { voyagePierOf, degText } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
+import { voyagePierOf, degText, sideCancelled } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
 import { crewNameAt, crewPoolLogOf, gangEquipNo } from './utils.js';
 import { craneMoveEventsOf, craneLeftSpansOf, pnctCraneEyeOf, craneLeftNowOf, crewCraneNo } from './utils.js';   // 5.68: 철수·이동·복귀 읽기 한 벌(상황판과 같은 답)
@@ -145,6 +145,7 @@ export function parseNaturalQuery(text, opt = null) {
   //    «억» 단독(«1억 컨»)은 안 건드린다 — 이 오인은 «억이» 꼴로만 왔다. 아래 모든 판정(t·digits)이 이 text 를 쓰므로 여기서 한 번.
   text = String(text || '').replace(/(\d)\s*억이(?![가-힣\d])/g, '$1호기');
   const result = {
+    ...(/(?<![0-9A-Za-z])[1-9]\s*호기/.test(text) ? { craneAsked: true } : {}),   // 5.77-01: 호기를 집어 물었다 — 남은 대수는 배 전체로 답한다고 밝힌다
     digits: '', size: null, fe: null, type: null, temp: null,
     bay: null, pol: null, pod: null, portAny: null, zone: null,
     dgClass: null, un: null,
@@ -3135,10 +3136,19 @@ function formatProgress(parsed, results, allContainers, ctx = null) {
     && !parsed.portAny && !parsed.digits && !parsed.bayTrio && parsed.weightMin == null && parsed.weightMax == null;
   //    넘겨받은 컨이 한 모드뿐(양하선적 탭 카드)이면 그 모드의 수를 본문으로, 항차 전체는 아래 덧줄로(3.53-12 모양 유지).
   const _modesIn = new Set((Array.isArray(allContainers) ? allContainers : []).map((c) => (c && c._mode === 'loading' ? 'loading' : 'discharge')));
-  const _mainMode = parsed.mode || (_modesIn.size === 1 ? [..._modesIn][0] : null);
+  //  5.77-01: 묻는 말에 양하·선적이 없고 배에 두 방향이 있으면 배 전체다 — 선적 컨이 아직 없는 화면에서 «남은 0대» 라 하지 않는다.
+  const _vcAll = (ctx && ctx.voyageCounts) || null;
+  const _bm0 = _vcAll && _vcAll.byMode;
+  const _both = !!(_bm0 && _bm0.discharge && _bm0.loading && ((_bm0.discharge.total > 0 && _bm0.loading.total > 0) || (_vcAll.unknown || []).length));
+  const _H = _plain0 && _vcAll && (_vc0 || (_vcAll.unknown || []).length) ? remainHeadOf(_vcAll, parsed.mode || null) : null;
+  if (_H && _H.unknown) {
+    return withShipNotes(`${_H.text}\n배정목록과 앱에 ${_H.unknown} 대수가 아직 없어서 남은 대수는 다 말씀드리지 못해요.${parsed.progressQuery === 'done' ? `\n✅ 지금까지 완료 ${_vcAll.done}대` : ''}`, _vcAll, parsed.craneAsked);
+  }
+  const _mainMode = parsed.mode || (!_both && _modesIn.size === 1 ? [..._modesIn][0] : null);
   const _vcMain = (_vc0 && _plain0) ? (_mainMode ? ((_vc0.byMode || {})[_mainMode] || null) : _vc0) : null;
-  const totalCount = _vcMain && Number(_vcMain.total) > 0 ? Number(_vcMain.total) : baseResults.length;
-  const doneCount = _vcMain && Number(_vcMain.total) > 0 ? (Number(_vcMain.done) || 0) : baseResults.filter(c => c._comp).length;
+  const _HL = _H && parsed.progressQuery !== 'done' ? _H : null;   // 남은 대수를 물은 말 — 첫 문장과 아랫줄이 같은 방향을 센다
+  const totalCount = _HL ? _HL.total : _vcMain && Number(_vcMain.total) > 0 ? Number(_vcMain.total) : baseResults.length;
+  const doneCount = _HL ? _HL.done : _vcMain && Number(_vcMain.total) > 0 ? (Number(_vcMain.done) || 0) : baseResults.filter(c => c._comp).length;
   const pendingCount = totalCount - doneCount;
   const pct = totalCount > 0 ? Math.round(doneCount / totalCount * 100) : 0;
 
@@ -3154,14 +3164,9 @@ function formatProgress(parsed, results, allContainers, ctx = null) {
     lines.push(`✅ ${baseDesc} 완료: ${doneCount}대 / 전체 ${totalCount}대 (${pct}%)`);
     lines.push(`남은 작업: ${pendingCount}대`);
   } else {
-    lines.push(`⏳ ${baseDesc} 남은 작업: ${pendingCount}대 / 전체 ${totalCount}대`);
+    if (_HL) lines.push(_HL.text);
+    lines.push(`⏳ ${_HL && !parsed.mode && _HL.dirs.length === 1 ? _SIDE_KO[_HL.dirs[0]] : baseDesc} 남은 작업: ${pendingCount}대 / 전체 ${totalCount}대`);
     lines.push(`완료: ${doneCount}대 (${pct}%)`);
-    //  4.16 (§7.8-① · Fable 판정 ④): 항차 전체 수에는 시프팅이 대당 2무브(내림 + 실음)로 들어 있다 — 양하·선적 평택분과 따로 밝힌다.
-    if (_vcMain && _vcMain === _vc0 && _vc0.shift && _vc0.shift.n > 0) {
-      const _bm = _vc0.byMode || {};
-      lines.push(`(양하 ${(_bm.discharge || {}).total || 0} · 선적 ${(_bm.loading || {}).total || 0} · 시프팅 ${_vc0.shift.n}대 → ${_vc0.shift.moves.total}무브)`);
-    }
-  
     // 1.93 (검수사 확정): 애매한 «얼마나 남았어»는 기본 답(이해 차원)만 주고,
     //   «질문 방식을 바꿔 달라고 사용자에게 어필» — 유도 문구는 1.84-03 패턴이라 자동으로 버튼이 된다.
     lines.push('');
@@ -3174,20 +3179,19 @@ function formatProgress(parsed, results, allContainers, ctx = null) {
     const vc = ctx && ctx.voyageCounts;
     const plain = !parsed.bay && !parsed.size && !parsed.fe && !parsed.type && !parsed.temp && !parsed.zone && !parsed.dgClass && !parsed.un && !parsed.pod && !parsed.pol
       && !parsed.portAny && !parsed.digits && !parsed.bayTrio && parsed.weightMin == null && parsed.weightMax == null;
-    if (plain && vc && Number(vc.total) > 0 && (Number(vc.total) !== totalCount || Number(vc.done) !== doneCount)) {
+    //  5.77-01: 남은 것이 선적뿐이면 선적만 말한다 — 끝난 양하가 섞인 «항차 전체» 줄을 덧붙이지 않는다.
+    const _lodOnly = _HL && _HL.dirs.length === 1 && _HL.dirs[0] === 'loading' && !(_bm0.discharge.total - _bm0.discharge.done > 0);
+    if (plain && !_lodOnly && vc && Number(vc.total) > 0 && (Number(vc.total) !== totalCount || Number(vc.done) !== doneCount)) {
       const bm = vc.byMode || {};
-      //  4.16 (§7.8-①): 양하·선적은 평택분, 시프팅은 대당 2무브로 따로 — 합이 «남은 N» 과 맞는다.
-      const _sm = vc.shift && vc.shift.moves && vc.shift.moves.total > 0 ? vc.shift.moves : null;
-      const seg = [...['discharge', 'loading'].filter((m) => bm[m] && bm[m].total > 0).map((m) => `${m === 'loading' ? '선적' : '양하'} ${bm[m].total - bm[m].done}`),
-        ...(_sm ? [`시프팅 ${_sm.total - _sm.done}무브`] : [])].join(' · ');
-      lines.splice(2, 0, `항차 전체로는 남은 ${vc.total - vc.done}대${seg ? ` (${seg})` : ''} · 완료 ${vc.done} / 전체 ${vc.total}`);
+      const seg = ['discharge', 'loading'].filter((m) => bm[m] && bm[m].total > 0).map((m) => `${m === 'loading' ? '선적' : '양하'} ${bm[m].total - bm[m].done}`).join(' · ');
+      lines.splice(_HL ? 3 : 2, 0, `항차 전체로는 남은 ${vc.total - vc.done}대${seg ? ` (${seg})` : ''} · 완료 ${vc.done} / 전체 ${vc.total}`);
     }
   }
 
   //  2.55: 표본은 **baseResults 에서 다시 뽑는다.** 넘겨받은 results 는 완료가 입혀지기 전에 걸러진 것이라
   //   항차 화면에서 «완료된 컨» 목록이 통째로 비어 있었다(숫자와 목록이 어긋난다).
   //  3.74: 터미널 본선현황으로 센 항차 전체 숫자(_vcMain.term)면 컨 표본을 안 붙인다 — 숫자는 터미널, 표본은 앱 완료 기록이라 둘이 어긋나 보인다.
-  if (_vcMain && _vc0 && _vc0.term) lines.push(`📡 ${_vc0.term} 본선현황 기준 — 터미널이 말한 작업·완료·잔여 대수입니다.`);
+  if (_vcMain && _vc0 && _vc0.term) lines.push(termBasisLine(_vc0, _HL ? _HL.dirs : null, false));
   const shown = (_vcMain && _vc0 && _vc0.term) ? [] : baseResults.filter((c) => (parsed.progressQuery === 'done' ? !!c._comp : !c._comp));
   if (shown.length > 0 && shown.length <= 50) {
     lines.push('', `${parsed.progressQuery === 'done' ? '완료된' : '남은'} 컨 (${Math.min(shown.length, 10)}대):`);
@@ -3200,7 +3204,7 @@ function formatProgress(parsed, results, allContainers, ctx = null) {
     });
     if (shown.length > 10) lines.push(`  ... 외 ${shown.length - 10}대`);
   }
-  return lines.join('\n');
+  return _vc0 ? withShipNotes(lines.join('\n'), _vc0, parsed.craneAsked) : lines.join('\n');
 }
 
 // ─── TallyOne 1.69-02: 진행 질문 두 갈래 — 근본 하나 (검수사 확정 2026-08-14) ───
@@ -3487,9 +3491,15 @@ export function formatAppTallyAnswer(ship, containers, info = null, counts = nul
   //  3.60-18 (감사 M1): 대수·완료 수는 호출부가 준 분모(counts.byMode — 리스트 기준, 홈 카드와 같은 수)로 말한다. 완료자별 집계만 풀에서.
   const _bm = counts && counts.byMode && Number(counts.total) > 0 ? counts.byMode : null;
   const _tot = _bm ? Number(counts.total) : pool.length, _dn = _bm ? (Number(counts.done) || 0) : done.length;
-  if (!_dn && !done.length) return `${ship} — 아직 완료 기록이 없습니다(평택분 ${_tot}대).`;
+  //  5.77-01: 첫 문장은 «몇 시에 끝나»·«얼마나 남았어» 와 같은 한 벌. 총 대수를 모르는 방향은 비율을 내지 않는다.
+  const _unk = (_bm && counts.unknown) || [];
+  const _H = _bm && (_unk.length || _dn < _tot || counts.noLoad) ? remainHeadOf(counts) : null;
+  if (!_dn && !done.length) {
+    if (_H) return withShipNotes(`${_H.text}\n${ship} — 아직 완료 기록이 없습니다.`, counts);
+    return withShipNotes(`${ship} — 아직 완료 기록이 없습니다(평택분 ${_tot}대).`, _bm ? counts : null);
+  }
   const seg = [];
-  [['discharge', '양하'], ['loading', '선적']].forEach(([md, kr]) => {
+  [['discharge', '양하'], ['loading', '선적']].filter(([md]) => !_unk.includes(md)).forEach(([md, kr]) => {
     const p = pool.filter((c) => c._mode === md);
     const t = _bm && _bm[md] ? Number(_bm[md].total) : p.length;
     if (!t) return;
@@ -3498,12 +3508,12 @@ export function formatAppTallyAnswer(ship, containers, info = null, counts = nul
   });
   const out = [];
   // 1.69-06: 평택분 전량 완료면 **결론부터** — «완료» + 종료 시각(마지막 completed.at, 앱 기록 기준).
-  if (_tot && _dn === _tot) {
+  if (_tot && _dn === _tot && !_unk.length) {
     let _last = 0;
     done.forEach((c) => { const t = c._comp && c._comp.at; if (t && t > _last) _last = t; });
     const d = _last ? new Date(_last) : null;
     const _f = d ? `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
-    out.push(`✅ ${ship} — 작업 완료${_f ? ` · 종료 ${_f}` : ''} — 완료 기록(마지막 완료 시각) 기준`);
+    out.push(`✅ ${ship} — ${_bm && counts.noLoad ? '양하' : '작업'} 완료${_f ? ` · 종료 ${_f}` : ''} — 완료 기록(마지막 완료 시각) 기준`);
   }
   out.push(`${ship} — ${counts && counts.term ? '본선현황' : '완료 기록'} 기준 ${seg.join(' · ')}`);
   const by = {};
@@ -3512,9 +3522,11 @@ export function formatAppTallyAnswer(ship, containers, info = null, counts = nul
   if (names.length) out.push(`검수사별 — ${names.map(([n, k]) => `${n} ${k}대`).join(' · ')}`);
   {
     const left = _tot - _dn;
-    if (left > 0) out.push(`남은 ${left}대`);
+    if (left > 0 && !_unk.length) out.push(`남은 ${left}대`);
   }
-  return out.join('\n');
+  if (_bm && counts.term) out.push(termBasisLine(counts, null, false));
+  if (_H) out.unshift(_H.text);
+  return withShipNotes(out.join('\n'), _bm ? counts : null);
 }
 
 // ─── V7.99-15: 완료 예정 시각 (대화체) ───
@@ -3816,41 +3828,141 @@ export function paceFromRecords(doneAts, src, gangs) {
 // ── ★ 3.74 — **터미널 본선현황으로 센다**(검수사 2026-10-03 12:41 «지금 부터 미르는 언제끝나 라는 질문과 작업계산은 각 터미널 본선현황보고 계산하도록하세요»).
 //  PCTC = 본선작업현황의 작업량·완료량·잔여량(수집기 vesselstatus.py → info.termStat), 동방 = 본선 작업 현황의 QC별 완료·잔여(수집기 pnctpull → info.qcWork).
 //  두 모양을 한 모양 {total, done, rest, byMode, startMs}로 읽는다 — 호출부(mir.js)는 이것으로 voyageCounts 를 갈아 끼운다.
-//  자료가 없거나(예정 항차·수집 전) 낡았으면(PCTC 3시간 넘게 안 갱신 + 잔여 있음) null — 호출부가 종전 완료 기록 계산으로 돌아간다.
-export function termProgressOf(info, now = Date.now()) {
+//  자료가 없으면(예정 항차·수집 전) null. **읽기만 한다** — 전체 대수·5% 문지기·낡음 문지기는 아래 workTotalsOf 한 벌이 정한다(5.77-01).
+export function termProgressOf(info) {
   if (!info || typeof info !== 'object') return null;
   let dis = null, lod = null, src = '', at = 0, startMs = 0;
+  const n = (x) => Math.max(0, Number(x) || 0);
   const ts = info.termStat;
   if (ts && typeof ts === 'object' && ts.dis && ts.lod) {
-    const n = (x) => Math.max(0, Number(x) || 0);
     dis = { total: n(ts.dis.tot), done: n(ts.dis.done) }; lod = { total: n(ts.lod.tot), done: n(ts.lod.done) };
     src = 'PCTC'; at = Number(ts.at) || 0; startMs = _tsOf(ts.atw) || _tsOf(info.workStartAt);
   } else if (info.qcWork && typeof info.qcWork === 'object') {
     const rows = Object.values(info.qcWork).filter((q) => q && typeof q === 'object');
     if (!rows.length) return null;
-    const n = (x) => Math.max(0, Number(x) || 0);
     const sum = (k) => rows.reduce((a, q) => a + n(q[k]), 0);
     dis = { total: sum('disDone') + sum('disRest'), done: sum('disDone') };
     lod = { total: sum('lodDone') + sum('lodRest'), done: sum('lodDone') };
     src = 'PNCT'; startMs = _tsOf(info.workStartAt);
-    //  동방 크레인별 합은 배 전체일 수 있다(3.22 실측 ATPR 2640E 376 ↔ 평택 계획 260). 평택 계획을 5% 넘게 웃돌면 평택분이 아니므로 쓰지 않는다 — 종전 계산으로.
-    const pd = Number(info.planDis) || 0, pl = Number(info.planLod) || 0;
-    if ((pd > 0 && dis.total > pd * 1.05) || (pl > 0 && lod.total > pl * 1.05)) return null;
   } else return null;
-  //  ★ 5.49-03 — 전체는 선석배정목록 총 개수(info.planDis·planLod)로, 완료는 터미널 완료로(검수사 2026-12-10 14:27 «주간 터미널 계획분은 지금 야적장에서 당장 처리할수 있는 갯수입니다. 준비해논 댓수 이지요, 그래서 계산법은 선석배정목록의 총개수에서 완료한 갯수를 빼야 맞습니다»).
-  //    PCSZ 2638W 14:20 — 본선현황 선적 작업량 243(야드 준비분) ↔ 선석배정 889 · 완료 71 → 남은 818(종전 173 으로 «1분» 이라 답함). 선석배정 숫자가 없으면 터미널 작업량 그대로.
-  {
-    const pd = Number(info.planDis) || 0, pl = Number(info.planLod) || 0;
-    if (pd > 0) dis = { total: Math.max(pd, dis.done), done: dis.done };
-    if (pl > 0) lod = { total: Math.max(pl, lod.done), done: lod.done };
-  }
   //  시작 시각은 workWindowOf 와 같은 차례(검수 시작 → 접안 → 작업 시작)로 — 페이스 분모와 균등 시각표 시작이 한 점이 되게.
   startMs = _tsOf(info.reportStartAt) || _tsOf(info.atbActual) || startMs;
-  const total = dis.total + lod.total, done = dis.done + lod.done;
-  if (!(total > 0)) return null;
-  const rest = Math.max(0, total - done);
-  if (src === 'PCTC' && rest > 0 && at > 0 && now - at > 3 * 3600 * 1000) return null;   // 수집이 멎은 채 낡은 숫자로 «언제 끝나» 를 말하지 않는다
-  return { src, total, done, rest, startMs, at, byMode: { discharge: dis, loading: lod } };
+  return { src, startMs, at, byMode: { discharge: dis, loading: lod } };
+}
+//  ★ 5.77-01 — **작업 전체·남은 대수 한 벌**(검수사 2026-12-10 14:27 «선석배정목록의 총개수에서 완료한 갯수를 빼야 맞습니다» · 12-25 «야드에서 준비된 수를 갖고 계산 합니다»).
+//    `app` = mir.js voyageCountsOf 의 답(앱 평택분). 방향(양하·선적)마다
+//      전체 = 선석배정 대수(info.planDis·planLod), 비었으면 앱 평택분 + 시프팅(이적 모브 ÷ 2, 없으면 앱 시프팅 대수). 완료 = 본선현황, 없거나 낡았으면 앱 완료.
+//    **본선현황의 작업량(완료+잔여)은 야드에서 준비된 몫이라 전체로 쓰지 않는다.** 배정도 앱 대수도 없는데 터미널에 그 방향 일이 있으면 unknown.
+//    **배정이 덜 찼으면**(선사 리스트 대수가 캔슬 확정분을 뺀 배정보다 5% 넘게 많으면) 터미널 표가 있든 없든 앱을 따른다. 5% 안쪽이면 배정이다. 캔슬 확정분이 «배정 − 앱» 과 딱 맞아도 앱 대수. 총 대수가 배정이면 완료는 리스트 밖에 찍힌 것까지 센다.
+//    전체도 모름도 없으면 null.
+const PLAN_TOL = 1.05;   // 5% — 배정과 리스트가 이 안쪽으로 다르면 배정 · 터미널 합이 이를 넘게 크면 평택분이 아니다(같은 수)
+export function workTotalsOf(info, app, now = Date.now()) {
+  if (!info || typeof info !== 'object') return null;
+  const T = termProgressOf(info);
+  const A = (app && app.byMode) || {};
+  const appSh = (app && app.shift) || {};
+  const shiftN = Math.round((Number(info.berthShift) || 0) / 2) || Number(appSh.n) || 0;
+  const cxl = info.amend && Array.isArray(info.amend.cancelDone) ? info.amend.cancelDone.length : 0;
+  const plan = {}, base = {}, from = {}, appN = {}, follow = {};
+  for (const [m, k] of [['discharge', 'planDis'], ['loading', 'planLod']]) {
+    const a = Number(A[m] && A[m].total) || 0, p = Number(info[k]) || 0, c = m === 'loading' ? cxl : 0;
+    //  배정이 덜 찬 수 — 캔슬 확정분을 뺀 배정보다 선사 리스트(없으면 앱 평택분)가 많으면 앱을 따른다(부두·터미널 표와 상관없이).
+    //    앱이 시프팅을 갈라 세지 못했으면 그 수에 시프팅이 섞여 있을 수 있어 시프팅만큼은 넘어야 한다. 완료로 더해진 추가분은 견주지 않는다(맞바뀐 컨이 두 번 센다 — MCSN 647N).
+    const listN = Math.min(Number(app && app.listN && app.listN[m]) || a, a), mixed = Number(appSh.n) > 0 ? 0 : shiftN;
+    follow[m] = p > 0 && listN - mixed > (p - c) * PLAN_TOL;
+    const cancelFit = c > 0 && a > 0 && a === p - c;
+    appN[m] = a;
+    plan[m] = follow[m] ? listN - mixed : cancelFit ? a : p;
+    base[m] = plan[m] > 0 ? plan[m] : a;
+    from[m] = plan[m] > 0 ? (plan[m] === p ? 'plan' : 'app') : a > 0 ? 'app' : '';
+  }
+  //  동방 크레인별 합은 배 전체일 수 있다(3.22 실측 ATPR 2640E 376 ↔ 평택 계획 260). 배정(앱을 따랐거나 배정이 없으면 앱 대수 + 시프팅)을 5% 넘게 웃돌면 평택분이 아니므로 쓰지 않는다 — 앱 완료로.
+  let term = T;
+  if (T && T.src === 'PNCT') for (const m of ['discharge', 'loading']) {
+    const ref = from[m] === 'plan' ? plan[m] : appN[m] > 0 ? appN[m] + shiftN : 0;
+    if (ref > 0 && T.byMode[m].total > ref * PLAN_TOL) term = null;
+  }
+  const unknown = T ? ['discharge', 'loading'].filter((m) => !sideCancelled(info, m) && !(base[m] > 0) && T.byMode[m].total > 0) : [];
+  const count = (t) => {
+    const byMode = {};
+    for (const m of ['discharge', 'loading']) {
+      if (sideCancelled(info, m)) { byMode[m] = { total: 0, done: 0 }; continue; }
+      //  총 대수가 배정이면 완료도 리스트 밖에 찍힌 것까지 센다 — 총 대수와 완료를 같은 잣대로(5.77-01).
+      const extra = from[m] === 'plan' ? Number(app && app.extraDone && app.extraDone[m]) || 0 : 0;
+      const appDone = (Number(A[m] && A[m].done) || 0) + (Number(appSh.doneBy && appSh.doneBy[m]) || 0) + extra;
+      //  배정이 덜 차 앱 대수를 따른 방향은 터미널 완료가 배정분까지만일 수 있다(PCSZ 2637E 리스트 476 · 터미널 437) — 앱 완료가 더 크면 그것.
+      const done = !t ? appDone : follow[m] ? Math.max(t.byMode[m].done, appDone) : t.byMode[m].done;
+      const want = base[m] > 0 || (shiftN > 0 && !unknown.includes(m)) ? base[m] + shiftN : 0;
+      byMode[m] = { total: Math.max(want, done), done };
+    }
+    const total = byMode.discharge.total + byMode.loading.total, done = byMode.discharge.done + byMode.loading.done;
+    return { total, done, rest: Math.max(0, total - done), byMode };
+  };
+  let C = count(term);
+  if (term && term.src === 'PCTC' && C.rest > 0 && term.at > 0 && now - term.at > 3 * 3600 * 1000) { term = null; C = count(null); }   // 수집이 멎은 채 낡은 숫자로 «언제 끝나» 를 말하지 않는다
+  if (!(C.total > 0) && !unknown.length) return null;
+  //  동방 배 — 선적이 배정·앱·야드 어디에도 없다(없는 배인지 아직 안 잡힌 것인지 모른다). 답에 빼고 셌다고 붙인다.
+  const noLoad = ((T && T.src === 'PNCT') || voyagePierOf(info) === 'PNCT') && !sideCancelled(info, 'loading') && !(base.loading > 0) && !unknown.includes('loading')
+    && !(C.byMode.loading.done > 0) && C.byMode.discharge.total > 0;
+  return { ...C, term: term ? term.src : '', startMs: term ? term.startMs : 0, src: from, unknown, shiftN, noLoad };
+}
+const _SIDE_KO = { discharge: '양하', loading: '선적' };
+//  ★ 5.77-01 — **남은 대수 첫 문장 한 벌**(«몇 시에 끝나» · «얼마나 남았어» · 작업 속도 · 진행률). 검수사 2026-12-25 — 양하가 끝났으면 선적만, 양하 중이면 양하 남은 것과 선적량.
+//    vc = workTotalsOf 모양 · mode 를 주면 그 방향만. 돌려주는 값 { text, unknown('' | 모르는 방향 말), total, done, remain, split, dirs }.
+export function remainHeadOf(vc, mode = null) {
+  const bm = vc && vc.byMode;
+  if (!bm || !bm.discharge || !bm.loading) return null;
+  const D = bm.discharge, Lo = bm.loading, dr = D.total - D.done, lr = Lo.total - Lo.done;
+  const all = vc.unknown || [];
+  const un = all.filter((m) => !mode || m === mode);
+  const pick = (dirs) => ({
+    dirs, total: dirs.reduce((t, m) => t + bm[m].total, 0), done: dirs.reduce((t, m) => t + bm[m].done, 0),
+    remain: dirs.reduce((t, m) => t + bm[m].total - bm[m].done, 0),
+    split: dirs.map((m) => `${_SIDE_KO[m]} ${bm[m].total - bm[m].done}`).join(' · '),
+  });
+  if (un.length) {
+    const name = un.map((m) => _SIDE_KO[m]).join('·');
+    const known = mode ? null : ['discharge', 'loading'].find((m) => !all.includes(m) && bm[m].total - bm[m].done > 0);
+    const tail = known ? `${_SIDE_KO[known]}${known === 'loading' ? '은' : '는'} ${bm[known].total - bm[known].done}대 남았어요.`
+      : `지금까지 ${name} ${un.reduce((t, m) => t + bm[m].done, 0)}대 했어요.`;
+    return { ...pick(['discharge', 'loading'].filter((m) => !all.includes(m) && bm[m].total > 0)), unknown: name, text: `${name} 총 대수를 아직 몰라요. ${tail}` };
+  }
+  if (mode && !(bm[mode] && bm[mode].total > 0)) return null;   // 그 방향 일이 없다(선적 없는 배 · 캔슬) — 부른 쪽의 종전 답
+  let sh = vc.shiftN > 0 ? `(시프팅 ${vc.shiftN}대 포함)` : '';
+  const tag = () => { const t = sh; sh = ''; return t; };   // 시프팅 말은 먼저 부르는 대수에 한 번만
+  const one = (m) => (bm[m].done > 0 ? `${_SIDE_KO[m]} ${bm[m].total}대${tag()} 중 ${bm[m].total - bm[m].done}대 남았어요.` : `${_SIDE_KO[m]} ${bm[m].total}대${tag()}가 남았어요.`);
+  const both = ['discharge', 'loading'].filter((m) => bm[m].total > 0);
+  let text, dirs;
+  if (vc.noLoad && mode !== 'loading' && D.total > 0 && !(dr > 0)) { dirs = ['discharge']; text = `선적 자료가 아직 없어요. 양하 ${D.total}대${tag()}는 다 했어요.`; }
+  else if (mode) { dirs = [mode]; text = bm[mode].total > 0 && bm[mode].total === bm[mode].done ? `${_SIDE_KO[mode]} ${bm[mode].total}대${tag()} 다 했어요.` : one(mode); }
+  else if (!(dr > 0) && !(lr > 0)) { dirs = both; text = `남은 작업이 없어요. 모두 ${D.total + Lo.total}대${tag()} 다 했어요.`; }
+  else if (Lo.total > 0 && !(dr > 0)) { dirs = ['loading']; text = one('loading'); }
+  else if (lr > 0 && dr > 0) {
+    dirs = both;
+    text = `양하 ${dr}대 남았고 ${Lo.done > 0 ? `선적은 ${Lo.total}대${tag()} 중 ${lr}대 남았어요.` : `선적 ${Lo.total}대${tag()}가 있어요.`} 모두 ${dr + lr}대예요.`;
+  } else { dirs = both; text = one('discharge'); }
+  return { ...pick(dirs), unknown: '', text };
+}
+//  첫 문장 아랫줄에 붙이는 말 — 호기를 집어 물었을 때 · 동방 배에 선적 자료가 없을 때.
+export function withShipNotes(text, vc, craneAsked = false) {
+  const notes = [];
+  if (craneAsked) notes.push('호기별 총 대수는 몰라서 배 전체로 답해요.');
+  if (vc && vc.noLoad && !String(text).includes('선적 자료가 아직 없어요')) notes.push('선적은 아직 자료가 없어 빼고 셌어요.');
+  if (!notes.length) return text;
+  const L = String(text).split('\n');
+  L.splice(1, 0, ...notes);
+  return L.join('\n');
+}
+//  «📡 …» 근거 글 — 총 대수와 완료가 어디서 왔는지 나눠 적는다. dirs 를 주면 그 방향만, counts 가 참이면 방향별 완료/전체를 뒤에 붙인다.
+export function termBasisLine(vc, dirs = null, counts = true) {
+  if (!vc || !vc.term) return '';
+  const ds = (dirs || ['discharge', 'loading']).filter((m) => vc.byMode[m] && vc.byMode[m].total > 0 && !(vc.unknown || []).includes(m));
+  const W = { plan: '선석배정목록', app: '앱 평택분' };
+  const used = ds.filter((m) => vc.src && vc.src[m]);
+  const kinds = [...new Set(used.map((m) => vc.src[m]))];
+  const src = kinds.length === 1 ? `총 대수는 ${W[kinds[0]]} · ` : kinds.length ? `총 대수는 ${used.map((m) => `${_SIDE_KO[m]} ${W[vc.src[m]]}`).join(' · ')} · ` : '';
+  const nums = counts && ds.length ? ` — ${ds.map((m) => `${_SIDE_KO[m]} ${vc.byMode[m].done}/${vc.byMode[m].total}`).join(' · ')}` : '';
+  return `📡 ${src}완료는 ${vc.term} 본선현황${nums}`;
 }
 //  페이스 재료 — 터미널은 컨별 완료 시각을 안 준다. 작업 시작~지금 사이에 완료 대수를 고르게 놓은 시각표를 만들어
 //  종전 paceFromRecords(쉬는 시간 빼기·조별 갱 수·이안 끝)를 **그대로** 타게 한다(계산식이 두 벌이 되지 않게). 시작 시각을 모르면 빈 배열(= 페이스 못 잼).
@@ -4070,7 +4182,7 @@ export function termGangsOf(info, voyage = null) {
   return Object.entries(gc).filter(([k, g]) => g && (Number(g.disRest) || 0) + (Number(g.lodRest) || 0) > 0 && !(L && L.left.has(crewCraneNo(g.qc || g.gc || k)))).length;
 }
 //  ★ «몇 시에 끝나» 의 셈 — 미르 답(formatEta)과 수석 상황판(mir.voyageEtaOf)이 같이 부른다. 글은 만들지 않는다.
-//    kind: 'eta'(시각이 나옴) · 'ask'(다음 근무 갱 수를 물어야 함 — askKind) · 'done' · 'early'(시작 전·기록 2건 미만 — stage) · 'none'(페이스를 못 잼).
+//    kind: 'unknown'(총 대수를 모름) · 'eta'(시각이 나옴) · 'ask'(다음 근무 갱 수를 물어야 함 — askKind) · 'done' · 'early'(시작 전·기록 2건 미만 — stage) · 'none'(페이스를 못 잼).
 //    ctx.etaNow 를 주면 그 시각으로 센다(안 주면 지금).
 export function etaCoreOf(allContainers, ctx) {
   const _now = () => Number(ctx && ctx.etaNow) || Date.now();
@@ -4090,6 +4202,9 @@ export function etaCoreOf(allContainers, ctx) {
     .map((m) => `${m === 'loading' ? '선적' : '양하'} ${_vc.byMode[m].total - _vc.byMode[m].done}`).join(' · ') : '';
 
   const base = { total, doneCount, remain, split: _split, vc: _vc };
+  //  5.77-01: 총 대수를 모르는 방향이 있으면 «다 끝났어요» 도 시각도 말하지 않는다.
+  const _uv = ctx && ctx.voyageCounts && (ctx.voyageCounts.unknown || []).length ? ctx.voyageCounts : null;
+  if (_uv) return { kind: 'unknown', ...base, vc: _uv };
   if (total > 0 && remain === 0) return { kind: 'done', ...base };
   if (doneCount === 0) return { kind: 'early', stage: 'start', ...base };
   //  3.53-12: 페이스 재료는 항차 전체 완료 시각이다 — 열린 탭(예: 선적 0대)만 보고 «기록 부족»이라 하지 않는다.
@@ -4137,9 +4252,19 @@ function formatEta(parsed, allContainers, ctx) {
   //    «몇 시쯤 끝나»·«끝날까»·«끝날 것 같아» 처럼 사전에 없는 낱말이 붙었다고 모델로 보내면, 모델 답이 앱마다 달라졌다(콘앱 «남은 대수만»).
   if (ctx && typeof ctx === 'object') { try { ctx._etaAnswered = true; } catch (e) { /* 얼린 ctx 면 표식 없이 — 답은 그대로 */ } }
   const C = etaCoreOf(allContainers, ctx);
-  const { total, doneCount, remain, vc: _vc } = C;
-  const _split = C.split;
+  return withShipNotes(_etaTextOfCore(C, ctx), C.vc, parsed && parsed.craneAsked);
+}
+function _etaTextOfCore(C, ctx) {
+  const { vc: _vc } = C;
+  //  5.77-01: 첫 문장·아랫줄의 전체·완료는 remainHeadOf 한 벌 — 양하가 끝났으면 선적만 센다(남은 대수는 같다).
+  const _H = _vc ? remainHeadOf(_vc) : null;
+  if (C.kind === 'unknown') return `${_H.text}\n배정목록과 앱에 ${_H.unknown} 대수가 아직 없어서 끝나는 시각은 말씀드리지 못해요.`;
+  const total = _H ? _H.total : C.total, doneCount = _H ? _H.done : C.doneCount, remain = _H ? _H.remain : C.remain;
+  const _split = _H ? _H.split : C.split;
+  const HEAD = _H ? _H.text : `${remain}대 남았어요.`;
+  const _basis = _vc && _vc.term ? `\n${termBasisLine(_vc, _H && _H.dirs)}` : '';
   if (C.kind === 'done') {
+    if (_vc && _vc.noLoad) return `선적 자료가 아직 없어요. 양하는 다 끝났어요.\n🎉 양하 ${total}대를 완료했어요.`;
     return `작업 다 끝났어요. 수고 많으셨습니다.\n🎉 평택분 ${total}대 전부 완료했어요.`;
   }
   // 1.93-01 (검수사 실측 «미르야 얼마나 걸릴까?» 가 «몇 대 진행되면…»으로 끝남): 시작 전·페이스 부족이면
@@ -4168,14 +4293,14 @@ function formatEta(parsed, allContainers, ctx) {
   };
   const _spFail = ctx?.shipSpeed?.__error ? '\n작업 속도 자료는 읽지 못했습니다.' : '';
   if (C.kind === 'early' && C.stage === 'start') {
-    const g = _speedGuess('아직 시작 전인데,');
+    const g = _speedGuess(_H ? `아직 시작 전이에요. ${HEAD}` : '아직 시작 전인데,');
     if (g) return g;
-    return `아직 시작 전이에요. 평택분 ${total}대 남았어요.\n몇 대 진행되면 페이스를 보고 완료 시각을 알려드릴게요.${_spFail}`;
+    return `아직 시작 전이에요. ${_H ? HEAD : `평택분 ${total}대 남았어요.`}\n몇 대 진행되면 페이스를 보고 완료 시각을 알려드릴게요.${_spFail}`;
   }
   if (C.kind === 'early') {
-    const g = _speedGuess(`${remain}대 남았어요.`);
+    const g = _speedGuess(HEAD);
     if (g) return g;
-    return `${remain}대 남았어요. 조금 더 진행되면 끝날 시각을 알려드릴게요.\n완료 ${doneCount}대 · 남은 ${remain}대 — 아직 페이스를 잴 기록이 부족해요.${_spFail}`;
+    return `${HEAD} 조금 더 진행되면 끝날 시각을 알려드릴게요.\n완료 ${doneCount}대 · 남은 ${remain}대 — 아직 페이스를 잴 기록이 부족해요.${_spFail}`;
   }
 
   if (C.kind === 'none') {
@@ -4183,19 +4308,19 @@ function formatEta(parsed, allContainers, ctx) {
     const why = _P.why === 'dirty'
       ? '완료 시각 기록이 고르지 않아 페이스를 못 재요.'
       : '아직 페이스를 잴 만큼 시간이 안 지났어요. 조금 더 진행되면 다시 물어봐 주세요.';
-    return `${remain}대 남았어요.\n${why}\n완료 ${doneCount} / 전체 ${total}`;
+    return `${HEAD}\n${why}\n완료 ${doneCount} / 전체 ${total}`;
   }
   if (C.kind === 'ask') {
     const { EM: _EM, mvGang: _mvGang, SH: _SH, g0: _g0 } = C;
     const _KO = { day: '주간', night: '야간' };
     const k = _KO[_SH.ask], g0 = (ctx && ctx.gangPlan && ctx.gangPlan[_SH.curKind]) || _g0, alt = g0 >= 3 ? g0 - 1 : g0 + 1;
     return (
-      `${remain}대 남았어요. 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브예요. 지금은 ${g0}갱인데 ${k}도 ${g0}갱인가요? ${alt}갱인가요? 또는 계속 ${g0}갱인가요?\n` +
+      `${HEAD} 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브예요. 지금은 ${g0}갱인데 ${k}도 ${g0}갱인가요? ${alt}갱인가요? 또는 계속 ${g0}갱인가요?\n` +
       `🐱 ${k} 갱 수를 알려 주시면 끝나는 시각을 바로 셀게요.\n` +
       `남은 작업: ${remain}대${_split ? ` (${_split})` : ''} · 완료 ${doneCount} / 전체 ${total}\n` +
       `무브: 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브 · 갱당 시간당 ${_mvGang}무브(규칙 — ${_EM.ruleRate === 30 ? '트윈이 있는 작업' : '싱글이 많은 작업'})\n` +
       (ctx && ctx.yardLine ? `${ctx.yardLine}\n` : '')
-      + (_vc && _vc.term ? `\n📡 ${_vc.term} 본선현황 기준 — 양하 ${_vc.byMode.discharge.done}/${_vc.byMode.discharge.total} · 선적 ${_vc.byMode.loading.done}/${_vc.byMode.loading.total}` : '')
+      + _basis
     ).replace(/\n$/, '');
   }
   const { P: _P, EM: _EM, mvGang: _mvGang, gangWord: _gangWord, perHour, workMin: remainMin } = C;
@@ -4218,7 +4343,7 @@ function formatEta(parsed, allContainers, ctx) {
 
   // 첫 줄 = 음성용 대화 문장. 이후 = 화면 상세.
   return (
-    `${remain}대 남았어요. 지금 페이스면 ${durKo}, ${etaShort}쯤 끝나겠네요.${cheer}\n` +
+    `${HEAD} 지금 페이스면 ${durKo}, ${etaShort}쯤 끝나겠네요.${cheer}\n` +
     `⏱ 예상 완료: ${etaStr}쯤\n` +
     `남은 작업: ${remain}대${_split ? ` (${_split})` : ''} · 완료 ${doneCount} / 전체 ${total}\n` +
     (_EM ? `무브: 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브 · ${_gangWord || `${_P.gangs}갱`} × 갱당 시간당 ${_mvGang}무브(규칙 — ${_EM.ruleRate === 30 ? '트윈이 있는 작업' : '싱글이 많은 작업'})${(_P.recent && _P.recent.perGangMoveHour > 0.5) ? ` · 최근 실측 갱당 ${_P.recent.perGangMoveHour.toFixed(1)}무브` : ''}\n` : '') +
@@ -4226,7 +4351,7 @@ function formatEta(parsed, allContainers, ctx) {
     (_P.recent ? `기준: ${recentPaceLine(_P.recent)}\n` : '') +
     `오늘 페이스: 시간당 약 ${rate}대 — ${_P.gangs}갱 기준 갱당 ${_P.perGangHour.toFixed(1)}대 (${_P.recent ? `최근 실작업 ${_P.recent.windowMin}분의 완료 ${_P.recent.n}대 ÷ 갱·시간 ${(_P.recent.n / _P.recent.perGangHour).toFixed(1)} — 쉬는 시간 뺀 것` : `완료 기록 양하+선적 ${_P.n}대 ÷ ${_P.basis === 'work' ? '작업 시작부터의 ' : ''}실작업 ${Math.floor(_P.mins / 60)}시간 ${_P.mins % 60}분 — 쉬는 시간 뺀 것${_P.basis === 'work' ? '' : ' · 작업 시각을 몰라 완료 기록 구간으로 쟀어요'}`})\n` +
     `남은 시간: ${durKo}`
-    + (_vc && _vc.term ? `\n📡 ${_vc.term} 본선현황 기준 — 양하 ${_vc.byMode.discharge.done}/${_vc.byMode.discharge.total} · 선적 ${_vc.byMode.loading.done}/${_vc.byMode.loading.total}` : '')
+    + _basis
   );
 }
 

@@ -19,7 +19,7 @@ import { useGateNew, isGateNewOn } from './gateSwitch.js';   // 5.71 «출입» 
 import useGateCrown from './useGateCrown.js';
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isOwnerName, isTrustedDeviceFor, lockEntry, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
-import { isChief, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
+import { isChief, noIdleLogout, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
 import { setActivityUser, logActivity, logView, logWork, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
@@ -558,7 +558,7 @@ export default function App() {
         원 목적(«로그인해 두고 안 만져도 작업중으로 남는다»)은 inspectorStatus 의
         신선도 판정(1.3-01)이 이미 달성했다. 일반 검수원은 종전 그대로 둔다 —
         검수사 «검수원은 어차피 30분이상 작업안할때는 휴식시간이나 식사시간일테니». */
-    if (isChief(inspector)) return;
+    if (noIdleLogout(inspector)) return;
     lastInputRef.current = Date.now();
     const mark = () => { lastInputRef.current = Date.now(); };
     const evs = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'];
@@ -607,7 +607,7 @@ export default function App() {
   //  5.73: 앱이 숨거나 닫힐 때 마지막 자리의 때를 새로 적는다(자동 로그아웃 대상은 마지막으로 만진 때 · 수석은 지금).
   useEffect(() => {
     if (!inspector || !findOn) return undefined;
-    const put = () => touchLastPlace(isChief(inspector) ? Date.now() : lastInputRef.current);
+    const put = () => touchLastPlace(noIdleLogout(inspector) ? Date.now() : lastInputRef.current);
     const onHide = () => { if (document.visibilityState === 'hidden') put(); };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', put);
