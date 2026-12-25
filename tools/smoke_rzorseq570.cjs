@@ -162,7 +162,8 @@ console.log('■ ⑥ 같은 판의 가3~가7');
   ok('가7 — 만료일 뒤에 새로 적은 값은 흐리지 않고 만료 안내도 없다', c1.expired === false && c1.creditDim === false && c1.expireNote === '' && c1.credit === 22.6);
   const c2 = consoleCardsOf(con('2026-11-28T23:59:00'), K('2026-11-29T10:00:00'), -1, '2026-11-28'), c3 = consoleCardsOf(con('2026-11-29T00:00:00'), K('2026-11-29T10:00:00'), -1, '2026-11-28');
   ok('가7 — 만료일 당일까지 적은 값은 흐리고 안내 · 다음 날 0시부터는 새 값', c2.creditDim && /만료일 11-28이 지났습니다/.test(c2.expireNote) && !c3.creditDim && !c3.expireNote);
-  ok('가7 — 적은 값이 없으면 만료 안내는 그대로', consoleCardsOf(null, K('2026-12-24T10:00:00'), -26, '2026-11-28').expired === true);
+  //  «틀린 숫자» 판(2026-12-25): 적은 값이 없을 때(읽는 중 포함) 만료라고 말하던 것을 고쳤다 — 기대값을 뒤집는다.
+  ok('가7 — 적은 값이 없으면 만료 안내를 하지 않는다', consoleCardsOf(null, K('2026-12-24T10:00:00'), -26, '2026-11-28').expired === false);
   ok('가7 — 지난달 값은 이번 달 숫자로 보이지 않는다(consoleCardsOf 한 벌)', /export function consoleCardsOf\(/.test(ai) && /const cc = consoleCardsOf\(con\);/.test(ai) && !/5\.68 — 가/.test(ai + cd + wc + ask + vp));
 }
 console.log(`RZOR 순번 재료(5.70) 연막검사: ${n - bad}/${n} 통과`);

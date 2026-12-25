@@ -881,12 +881,14 @@ body.tw-on{overflow:hidden;}
     if(rc) rc.onclick=function(){ RQ.stalled=false; renderReq(); pollOnce(); startPoll(); };
     if(ag) ag.onclick=function(){ RQ.again=true; RQ.promise=false; RQ.memo=''; RQ.err=''; renderReq(); };
   }
+  // 보내기 실패 글 한 벌은 useReq.js(cone-usereq.js) — 영어·같은 말이면 «인터넷을 확인하고 다시» · 한글 까닭은 그대로. 원래 까닭은 콘솔에 남긴다.
+  function sendFailText(x){ console.warn('[콘앱 사용 요청] 보내기 실패 까닭 —',x); return U.useReqSendFailText?U.useReqSendFailText(x):U.USE_REQ_TEXT.sendFail; }
   function sendReq(){
     if(RQ.busy || !U) return;
     var T=U.USE_REQ_TEXT;
     if(!RQ.promise){ RQ.err=T.needPromise; renderReq(); return; }   // 약속 표시 전에는 저장하지 않는다(알림 허락도 묻지 않는다)
     var b0=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||''},Date.now());
-    if(!b0.ok){ RQ.err=T.sendFail+' — '+b0.reason; renderReq(); return; }
+    if(!b0.ok){ RQ.err=sendFailText(b0.reason); renderReq(); return; }
     // 3.09: 알림 허락은 기다림 없이 이 누름 안에서 먼저 묻는다(이미 정해졌으면 묻지 않는다). 권한·토큰이 실패해도 요청은 보낸다.
     if(enforced()){   // 3.11: 잠근 판 — 요청 칸은 이 기기의 익명 uid(db_req/cone/{uid}) · 기기 번호는 참고로 싣는다
       // 3.12-04: 알림 허락은 누름 안에서 먼저 묻고, 요청서는 답을 기다리지 않고 바로 보낸다. 주소가 나오면 tok 한 칸만 붙인다.
@@ -896,14 +898,14 @@ body.tw-on{overflow:hidden;}
       var tokP=U.useReqPushToken?U.useReqPushToken({permP:permE,getTok:conePushTok,permMs:U.REQ_PERM_MS}):Promise.resolve({tok:'',why:'unsupported'});
       window.DbPass.sendReq({app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''}).then(function(r){
         RQ.busy=false;
-        if(!r||!r.ok){ NT.pend=false; RQ.err=T.sendFail+' — '+((r&&r.reason)||'저장 실패'); renderReq(); return; }
+        if(!r||!r.ok){ NT.pend=false; RQ.err=sendFailText(r&&r.reason); renderReq(); return; }
         RQ.rec=dbRec(r.rec); RQ.again=false; RQ.promise=false; RQ.memo=''; renderReq(); startPoll();
         U.useReqAttachTok(tokP,function(t){ return window.DbPass.putTok('cone',t); }).then(function(a){
           if(a.why!=='ok') console.warn('[콘앱 사용 요청] 결과 알림을 받지 못합니다(요청은 보냄) —',a.why,a.err||'');
           if(seq!==NT.seq) return;
           NT.pend=false; NT.tok=a.tok; NT.why=a.why; if(G.state==='blocked') renderReq();
         });
-      }).catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); NT.pend=false; RQ.busy=false; RQ.err=T.sendFail+' — '+String((e&&e.message)||e); renderReq(); });
+      }).catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); NT.pend=false; RQ.busy=false; RQ.err=sendFailText(e); renderReq(); });
       return;
     }
     var permP=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
@@ -933,7 +935,7 @@ body.tw-on{overflow:hidden;}
         .then(function(back){ if(U.useReqState(back)!=='wait' || Number(back.at)!==b.rec.at) throw new Error('저장 뒤 되읽은 값이 다릅니다. 다시 보내 주십시오.'); return back; })
         .catch(function(e){ return voidLine((e&&e.message)||e).then(function(){ throw e; }); });
     }).then(function(rec){ RQ.busy=false; RQ.rec=rec; RQ.again=false; RQ.promise=false; RQ.memo=''; RQ.readErr=''; renderReq(); startPoll(); })
-      .catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); RQ.busy=false; RQ.err=T.sendFail+' — '+String((e&&e.message)||e); renderReq(); });
+      .catch(function(e){ console.warn('[콘앱 사용 요청] 보내기 실패',e); RQ.busy=false; RQ.err=sendFailText(e); renderReq(); });
   }
   function loadReq(){
     stopPoll();
@@ -1029,7 +1031,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.13</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.13-01</span></div>
 </header>
 <div id="cxHead" class="cx-head"></div>
 <div id="cxMoreBox" class="cx-morebox">
@@ -1518,8 +1520,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.73';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.13';   // ★ 3.13 (TallyOne 5.71) 첫 화면 개편 — 머리(배·양하·선적·자료 시각) · 호기 카드 · 아래 탭(신호·콘 개수·플랜·미르·더보기) · 마지막 배 이어 열기 · 첫 열기 401 · 3안 플랜 맞춤 · 막힌 화면 멈춤. 콘 판정·계산은 그대로.
+window.__APPV='TallyOne 5.73-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.13-01';   // ★ 3.13-01 (TallyOne 5.73-01) 막힌 화면에서 요청을 못 보냈을 때 같은 말과 영어를 되풀이하지 않는다(useReqSendFailText 한 벌)
+// (앞 판) window.__CONEV='ConeOne 3.13';   // ★ 3.13 (TallyOne 5.71) 첫 화면 개편 — 머리(배·양하·선적·자료 시각) · 호기 카드 · 아래 탭(신호·콘 개수·플랜·미르·더보기) · 마지막 배 이어 열기 · 첫 열기 401 · 3안 플랜 맞춤 · 막힌 화면 멈춤. 콘 판정·계산은 그대로.
 // (앞 판) window.__CONEV='ConeOne 3.12-04';   // ★ 3.12-04 (TallyOne 5.70-03) 막힌 폰이 [사용 요청하기]를 누르면 알림 허락을 묻고, 허락한 폰은 승인·거부 결과를 알림으로 받는다(잠근 판 — 요청서를 먼저 보내고 주소는 tok 한 칸으로 뒤에 붙인다)
 // (앞 판) window.__CONEV='ConeOne 3.12-03';   // ★ 3.12-03 (TallyOne 5.69) ① 밝은 화면(4단계)에서 콘 타이밍 카드·위 띠·배 목록 글이 보인다(흰 바탕에 짙은 글 — 1~3단계는 그대로) ② 미르가 지난 기항 PORT-MIS 신고로 출항·선석을 답하지 않는다(mir-core portMisCore 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.12-02';   // ★ 3.12-02 (TallyOne 5.67) BB 화물(엠티 FR 위 벌크)로 등록한 FR 을 콘앱도 풀로 읽는다 — loading/bbFull 한 칸만 더 받는다

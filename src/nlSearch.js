@@ -2726,7 +2726,8 @@ export function formatCarriers(cs, ctx = null) {
     const v = by[op] = by[op] || { n: 0, d: 0, l: 0 };
     v.n++; if (c._mode === 'loading') v.l++; else v.d++;
   }
-  const cc = ctx?.carrierContacts || null;
+  const ccFail = !!ctx?.carrierContacts?.__error;   // 못 읽음 — «담당자 미등록» 이라고 말하지 않는다
+  const cc = ccFail ? null : (ctx?.carrierContacts || null);
   const ks = Object.keys(by).sort((a, b) => by[b].n - by[a].n);
   const named = ks.filter(k => k !== '?');
   const lines = [`📦 관련 선사 ${named.length}곳 — 총 ${cs.length}대`];
@@ -2740,7 +2741,8 @@ export function formatCarriers(cs, ctx = null) {
       : (cc ? ' — 담당자 미등록' : ''));
     lines.push(`${i + 1}. ${label} ${v.n}대${md}${who}`);
   });
-  if (!cc) lines.push('(담당자 명부가 아직 안 올라왔습니다 — 수집기 업로드 후 이름이 붙습니다)');
+  if (ccFail) lines.push('(담당자 명부를 읽지 못했습니다. 잠시 뒤 다시 물어 주세요.)');
+  else if (!cc) lines.push('(담당자 명부가 아직 안 올라왔습니다 — 수집기 업로드 후 이름이 붙습니다)');
   return lines.join('\n');
 }
 
@@ -4094,7 +4096,7 @@ function formatEta(parsed, allContainers, ctx) {
   //   실측 평균(shipSpeed, 1.92)으로 먼저 예측한다 — 진행되면 페이스 기반이 자동으로 이어받는다.
   const _speedGuess = (label) => {
     const sp = ctx?.shipSpeed; const vsl = String(ctx?.vsl || '').toUpperCase();
-    if (!sp || !vsl || !remain) return null;
+    if (!sp || sp.__error || !vsl || !remain) return null;
     const pier = voyagePierOf({ pier: ctx?.pier || ctx?.info?.pier, berth: ctx?.berth || ctx?.info?.berth }) || null;   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌 — pier 가 비고 선석만 있는 항차도 알아본다
     let rec = (pier && sp[`${vsl}_${pier}`]) || sp[`${vsl}_PNCT`] || sp[`${vsl}_PCTC`] || null;
     let src_ = rec ? `${rec.vsl}(${rec.pier}) 평균` : '';
@@ -4114,17 +4116,18 @@ function formatEta(parsed, allContainers, ctx) {
     const h1 = Math.floor(hrs1); const m1 = Math.round((hrs1 - h1) * 60);
     return `${label} 크레인 ${cr}대가 같이 하면 약 ${hh ? hh + '시간 ' : ''}${mm}분 예상이에요.${cr > 1 ? ` (1대면 약 ${h1}시간 ${m1}분)` : ''}\n${src_} ${rec.movesPerCraneHour}무브/크레인h · ${remain}대=무브로 계산(트윈 미반영 — 20피트 트윈이 많으면 실제는 더 빨라요) · 해치커버·식사 별도`;
   };
+  const _spFail = ctx?.shipSpeed?.__error ? '\n작업 속도 자료는 읽지 못했습니다.' : '';
   if (doneCount === 0) {
     const g = _speedGuess('아직 시작 전인데,');
     if (g) return g;
-    return `아직 시작 전이에요. 평택분 ${total}대 남았어요.\n몇 대 진행되면 페이스를 보고 완료 시각을 알려드릴게요.`;
+    return `아직 시작 전이에요. 평택분 ${total}대 남았어요.\n몇 대 진행되면 페이스를 보고 완료 시각을 알려드릴게요.${_spFail}`;
   }
   //  3.53-12: 페이스 재료는 항차 전체 완료 시각이다 — 열린 탭(예: 선적 0대)만 보고 «기록 부족»이라 하지 않는다.
   const _atsAll = (Array.isArray(ctx?.voyageDoneAts) && ctx.voyageDoneAts.length) ? ctx.voyageDoneAts : doneAts;
   if (_atsAll.length < 2) {
     const g = _speedGuess(`${remain}대 남았어요.`);
     if (g) return g;
-    return `${remain}대 남았어요. 조금 더 진행되면 끝날 시각을 알려드릴게요.\n완료 ${doneCount}대 · 남은 ${remain}대 — 아직 페이스를 잴 기록이 부족해요.`;
+    return `${remain}대 남았어요. 조금 더 진행되면 끝날 시각을 알려드릴게요.\n완료 ${doneCount}대 · 남은 ${remain}대 — 아직 페이스를 잴 기록이 부족해요.${_spFail}`;
   }
 
   //  ★ 3.6 — 최근 20대 «간격»이 아니라 **전체 실작업 시간**으로 잰다(몰아 입력 방어). 위 paceFromRecords 참조.

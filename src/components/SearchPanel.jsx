@@ -19,6 +19,7 @@ import { isTransitContainer, canCompleteContainer, isoCheckDigit, isoFixLastDigi
 import { planPosWins, swapCnSetOf, isoToLabel, fmtPos, isPyeongtaekPort, computeShiftingMapCached, restowDisSigOf, shiftingMapForDisplay, isShiftOffPtk, effectivePos, formatWt, seqFullConfirmText, buildSlotUniverse, buildOccupancy, getEquipNumber, ediMapFromRaw, applySwapFix, swapFixList, fullContainerNo, isSentenceQuery, gangKeyFromWords, parseSpokenTimeMs, crewShiftKey, resolveCrewSides, koJosa} from '../utils.js';   // TallyOne 1.53: 위치 판정은 effectivePos 하나로 · 트윈 안내 무게   // 1.54: 시퀀스 되묻기 문구(한 벌)
 import { parseNaturalQuery, applyNLFilter, describeQuery, hasAnyCondition, briefingVoiceLines, needsModeChoice, voyageDoneAts, voyageReportSpan} from '../nlSearch.js';   // 1.23: answerAboutAlert · 1.65: generateHowToAnswer · 2.41: 선박 연락처
 import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 «미르야» 하면 미르 시트를 부른다(호출어 없는 말은 검색 그대로)
+import { needRead, readFailed, readView } from '../readMemo.js';   // 못 읽음은 기억하지 않는다
 import { useCarrierContacts, useShipSpeed } from '../useCarrierContacts.js';   // 1.89·1.92
 import { buildGangShift} from '../chiefAnswers.js';   // 1.90·1.91·1.92 · 2.62 갱 배분
 import GangStrip from './GangStrip.jsx';   // 2.63: 카고플랜 조감 스트립
@@ -1200,8 +1201,6 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   const relayRef = useRef('');
   // 1.84-03 (검수사 확정 2026-08-19): 답변 속 «"실번호 점검"으로 상세 확인» 류 안내를 **버튼**으로.
   //   누르면 그 질문을 바로 제출해 상세를 보여주고, 「← 이전 답으로」 를 누르면 원래 답(브리핑)으로 돌아온다.
-  const carrierContacts = useCarrierContacts();   // 1.89: 담당자 명부(1회 로드, 모듈 캐시)
-  const shipSpeed = useShipSpeed();   // 1.92: 선박별 작업 속도
   // 1.91-02 (검수사 확정: 되묻고 기다린다 — 양하/선적 선택 시간을 주고, 답 없으면 둘 다):
   const [modeChoice, setModeChoice] = useState(null);   // null(되묻는 중)|'discharge'|'loading'|'both'
   useEffect(() => { setModeChoice(null); }, [query]);
@@ -1246,6 +1245,8 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
     setQuery(v); logQuerySettled('nls', v, { voyageKey });
   };
   const [askedAt, setAskedAt] = useState(null);   // 1.69-05: 질문 접수 시각 — «질문 접수 HH:MM» + 재발화 트리거
+  const carrierContacts = useCarrierContacts(askedAt);   // 1.89: 담당자 명부(1회 로드, 모듈 캐시)
+  const shipSpeed = useShipSpeed(askedAt);   // 1.92: 선박별 작업 속도
   const [reasked, setReasked] = useState(false);  // 1.69-05: 같은 질문 재제출 표시
   const lastAskRef = useRef('');                  // 1.69-05: 직전 질문 — 재질문 판정
   const [weatherText, setWeatherText] = useState(null);   // V7.92: 날씨 질문 비동기 답변
@@ -1278,12 +1279,13 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
   const keyInfo = useKeyInfo(voyage);   // 5.64: 키자리
   // TallyOne 2.41: 미르 — 선박 연락처(RTDB shipContacts). 물었을 때만 1회 GET하고 세션 캐시(GlobalSearchPage와 같은 방식).
   const [shipContacts, setShipContacts] = useState(undefined);   // undefined=아직 안 물음, null=읽는 중
+  const contactKey = `${askedAt || 0}|${query}`;   // 못 읽은 것은 다음 물음에 다시 읽는다 — readMemo 한 벌
   useEffect(() => {
     if (!parsed.contactQuery) return;
-    if (shipContacts !== undefined) return;
+    if (!needRead(shipContacts, contactKey)) return;
     setShipContacts(null);
-    fbGetSimple('shipContacts').then((v) => setShipContacts(v || {})).catch(() => setShipContacts({}));
-  }, [parsed.contactQuery, shipContacts]);
+    fbGetSimple('shipContacts').then((v) => setShipContacts(v || {})).catch((e) => { console.warn('[작업 시작] 연락처 읽기 실패 —', e); setShipContacts(readFailed(contactKey)); });
+  }, [parsed.contactQuery, shipContacts, contactKey]);
   // 1.69-05: 방금 물은 질문 기억 — 같은 질문 재제출(엔터·전송·음성) 판정용
   useEffect(() => { if (query.trim().length >= 2) lastAskRef.current = query.trim(); }, [query]);
   // V8.00: 인계 질문이 아니게 되면 메모 상태 리셋 (다른 질문으로 넘어갈 때)
@@ -1373,13 +1375,13 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
       containers: allContainersData || allContainers, photos: voyage?.photos || null,   // 4.48-03: 미르 대수는 자료대로(부모가 넘긴 유닛 기준 목록)
       shiftMap: shiftingMapForDisplay(voyageKey, voyage),   // V7.92-02 · 2.08-15: 확정 이적 0이면 허수 제외(한 벌)
       bayPairs: (manualCtx && manualCtx.bayPairs) || getBayPairs(allContainers, voyage?.info?.imo || '', voyage?.info?.vsl || ''),
-      rfSkip, esealBrief, portMisData, pilotForecast, weatherText, shipSpeed, carrierContacts, shipContacts, diagAlerts,
+      rfSkip, esealBrief, portMisData, pilotForecast, weatherText, shipSpeed, carrierContacts, shipContacts: readView(shipContacts, contactKey), diagAlerts,
       inspector, isChief: _isChiefName(inspector), handover: { note: handoverNote, finalized: handoverFinalized }, lastTopic: lastTopicRef.current,
       manualCtx, selectedGroup: manualCtx?.selectedGroup, selectedTier: manualCtx?.selectedTier, shipLib: manualCtx?.shipLib || null,
       voyageDoneAts: (manualCtx && manualCtx.voyageDoneAts) || voyageDoneAts(voyage),
       computeTallyData, matchPortMis, lookPortMis,   // 콘앱 번들을 무겁게 하지 않으려고 화면이 싣는 두 함수
     });
-  }, [parsed, results, allContainers, allContainersData, query, workFilter, weatherText, portMisData, voyage, manualCtx, handoverNote, handoverFinalized, inspector, diagAlerts, carrierContacts, modeChoice, shipSpeed, shipContacts, onOpenPlan, askedAt]);   // 2.41: 선박 연락처 · 3.2-01: onOpenPlan · 3.68: askedAt(접수 표)
+  }, [parsed, results, allContainers, allContainersData, query, workFilter, weatherText, portMisData, voyage, manualCtx, handoverNote, handoverFinalized, inspector, diagAlerts, carrierContacts, modeChoice, shipSpeed, shipContacts, contactKey, onOpenPlan, askedAt]);   // 2.41: 선박 연락처 · 3.2-01: onOpenPlan · 3.68: askedAt(접수 표)
   //  3.42: 모델이 «미르 말»로 바꾼 문장을 같은 재료로 규칙에 다시 돌린다(위 _localAnswerRaw 와 같은 ctx — 두 벌이 되면 안 된다).
   const _rulesFor = (cq) => answerOneRaw(cq, {
     moveRecorder: true, app: 'tally', smallTalkLast: true, workOnly: true,   /* 4.89: 검색줄은 작업용 — 잡담·생활회화는 «미르야» 안내 한 줄 */ execDevice: false, modeChoice: modeChoice === null ? 'both' : modeChoice,
@@ -1387,7 +1389,7 @@ function SingleSearch({ onOpenPlan, voyage, voyageKey, inspector, allContainers,
     containers: allContainersData || allContainers, photos: voyage?.photos || null,   // 4.48-03: 미르 대수는 자료대로(부모가 넘긴 유닛 기준 목록)
     shiftMap: shiftingMapForDisplay(voyageKey, voyage),
     bayPairs: (manualCtx && manualCtx.bayPairs) || getBayPairs(allContainers, voyage?.info?.imo || '', voyage?.info?.vsl || ''),
-    rfSkip, esealBrief, portMisData, pilotForecast, weatherText, shipSpeed, carrierContacts, shipContacts, diagAlerts,
+    rfSkip, esealBrief, portMisData, pilotForecast, weatherText, shipSpeed, carrierContacts, shipContacts: readView(shipContacts, contactKey), diagAlerts,
     inspector, isChief: _isChiefName(inspector), handover: { note: handoverNote, finalized: handoverFinalized }, lastTopic: lastTopicRef.current,
     manualCtx, selectedGroup: manualCtx?.selectedGroup, selectedTier: manualCtx?.selectedTier, shipLib: manualCtx?.shipLib || null,
     voyageDoneAts: (manualCtx && manualCtx.voyageDoneAts) || voyageDoneAts(voyage),

@@ -42,7 +42,8 @@ import { fetchWeatherText } from '../weatherText.js';   // 3.41: 날씨 문장 �
 import { resolveCrewSides, crewShiftKey, gangKeyFromWords, koJosa, parseSpokenTimeMs, crewNamesOf } from '../utils.js';
 import { mirWorkCtx } from '../workChoice.js';   // 4.38: 작업 중 사담 미루기 — 내 작업 표지(작업자·작업 선박·호기)
 import { mirGotoRequest } from '../guideGoto.js';   // 4.40: 미르 [이동] — 자동 가이드를 그 베이로
-import { useCarrierContacts, useShipSpeed, useEdiPattern } from '../useCarrierContacts.js';
+import { useCarrierContacts, useShipSpeed, useEdiPattern, readWithin } from '../useCarrierContacts.js';
+import { isSpeedQuery } from '../chiefAnswers.js';
 import DamageHistoryCard, { damageHistoryQueryOf } from './DamageHistoryCard.jsx';
 import MirDockButton from './MirDockButton.jsx';   // 4.89: 화면에는 얼굴 단추가 없다(검색줄 «미르야» 로 부른다) — 이 단추는 혼자 그리는 연막 렌더(soloButton)에서만 제자리에 선다
 import { setMirDock, setMirOpener, setMirSummoner } from '../faceDock.js';   // 4.89: 기분·생각 중·열림을 단추에 나눠 준다   // 4.22-04: 데미지 이력 카드·판정 한 벌(통합검색 화면과 공용)
@@ -85,9 +86,16 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
   const reportedRef = useRef(new Set());
   const sideRef = useRef('');
   const chiefRef = useRef({});
-  const carrierContacts = useCarrierContacts();
-  const shipSpeed = useShipSpeed();
-  const ediPattern = useEdiPattern();
+  const askSeqRef = useRef(0);        // 물음 번호 — 기다리는 사이 새 물음(또는 새 부름)이 들어오면 앞 물음은 화면·말·단추·대화 기억을 건드리지 않는다
+  //  말로 적은 일의 결과 줄(📝·↩·🕓 적었어요 / ⚠ 안 됐어요) — 다음 물음을 기다리는 사이 붙은 줄이 그 답에 덮여 소리 없이 사라지지 않게 쥐고 있다가 답 뒤에 잇는다.
+  const notesRef = useRef([]);
+  const pendingRef = useRef(false);   // 답이 아직 안 나온 물음이 있다
+  const showAnswer = useCallback((a) => { pendingRef.current = false; setOut([a, ...notesRef.current].filter(Boolean).join('\n')); }, []);
+  const addNote = useCallback((line) => { notesRef.current.push(line); setOut((o) => (o ? o + '\n' : '') + line); }, []);
+  const contactsRef = useRef(null);   // 마지막으로 잘 읽은 선박 연락처 — 읽기가 늦을 때만 쓴다
+  const carrierContacts = useCarrierContacts(`${open}|${dmg.n}`);
+  const shipSpeed = useShipSpeed(`${open}|${dmg.n}`);
+  const ediPattern = useEdiPattern(`${open}|${dmg.n}`);
   useEffect(() => subscribeMirCtx(setLive), []);
   const flat = useMemo(() => { try { return flattenVoyages(voyages); } catch (e) { console.warn('[미르] 전 항차 펼치기 실패:', e); return []; } }, [voyages]);
 
@@ -116,10 +124,12 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
     if (/이번\s*달|지난\s*달|저번\s*달|월\s*(?:통계|실적|물량)|선사\s*순위|어제\s*실적|완료\s*(?:항차|된\s*배)|보관|몇\s*항차|최근\s*완료/.test(text) && chiefRef.current.archiveList === undefined) want.push(['archiveList', fbListArchive]);
     //  완료·보관된 배의 «진행» — 홈과 같이 **배를 못 찾았을 때만**(1.69-06) 보관소를 1회 읽는다.
     if (shipless && /진행|얼마나\s*(?:했|됐)|어디까지|다\s*했|몇\s*프로|퍼센트|끝났|몇\s*대\s*(?:했|됐)/.test(text) && !/자료/.test(text) && chiefRef.current.archiveList === undefined) want.push(['archiveList', fbListArchive]);
+    //  못 읽은 것은 기억하지 않는다 — 이번 답에만 «못 읽음» 을 싣고, 다음에 물으면 다시 읽는다.
+    const failed = {};
     for (const [k, fn] of want) {
-      try { chiefRef.current[k] = (await fn()) ?? (k === 'archiveList' ? [] : {}); } catch (e) { console.warn('[미르] 수석 노드 읽기 실패 —', k, e); chiefRef.current[k] = { __error: true }; }
+      try { chiefRef.current[k] = (await fn()) ?? (k === 'archiveList' ? [] : {}); } catch (e) { console.warn('[미르] 수석 노드 읽기 실패 —', k, e); failed[k] = { __error: true }; }
     }
-    return chiefRef.current;
+    return { ...chiefRef.current, ...failed };
   }, [isChief]);
 
   //  ★ 5.13 — 미르 작업보고 한 건을 읽고·계획하고·쓴다. 돌려주는 말은 되읽기(적었으면)·되묻기(안 적었으면)·실패 안내. 같은 말 1분 안 되풀이는 안 적는다.
@@ -172,7 +182,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       if (sideRef.current === key) return;
       sideRef.current = key;
       fbMirCraneShipMove(pl, inspector || '')
-        .catch((e) => { console.warn('[5.14] 호기 이동 기록 실패', e); sideRef.current = ''; setOut((o) => (o || '') + '\n⚠ 호기 이동 기록이 안 됐어요 — 연결 문제예요. 다시 말씀해 주세요.'); });
+        .catch((e) => { console.warn('[5.14] 호기 이동 기록 실패', e); sideRef.current = ''; addNote('⚠ 호기 이동 기록이 안 됐어요 — 연결 문제예요. 다시 말씀해 주세요.'); });
       return;
     }
     if (!parsed || !voyageKey) return;
@@ -183,7 +193,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         if (sideRef.current !== tk) {
           sideRef.current = tk;
           fbSaveTimedCrew(voyageKey, cs.timed, inspector || '')
-            .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); sideRef.current = ''; setOut((o) => (o || '') + '\n⚠ 교대 기록이 안 됐어요 — 다시 말해 주세요.'); });
+            .catch((e) => { console.warn('[5.22] 교대 기록 실패', e); sideRef.current = ''; addNote('⚠ 교대 기록이 안 됐어요 — 다시 말해 주세요.'); });
         }
       } else if (cs && cs.pool) {   // 5.16: 호기 공동 담당 등록·해제
         const pk = `pool|${voyageKey}|${cs.pool.clear ? 'clear' : cs.pool.names.join(',')}`;
@@ -191,7 +201,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
           sideRef.current = pk;
           fbSetCrewPool(voyageKey, cs.pool)
             .then((r) => { if (r == null) return; try { speak(cs.pool.clear ? '호기 공동 담당을 풀었어요' : `호기 공동 담당 ${r} 기억했어요`, { conversational: true }); } catch (e) { /* 소리 꺼짐 */ } })
-            .catch((e) => { console.warn('[미르] 공동 담당 저장 실패', e); sideRef.current = ''; setOut((o) => (o || '') + '\n⚠ 공동 담당 저장이 안 됐어요 — 다시 말해 주세요.'); });
+            .catch((e) => { console.warn('[미르] 공동 담당 저장 실패', e); sideRef.current = ''; addNote('⚠ 공동 담당 저장이 안 됐어요 — 다시 말해 주세요.'); });
         }
       } else if (cs && Array.isArray(cs.crew) && cs.crew.length) {
         const sk = crewShiftKey(cs.shift, Date.now(), cs.dayOff || 0);
@@ -200,7 +210,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
           sideRef.current = key;
           fbSetVoyageCraneCrew(voyageKey, sk.key, cs.crew)
             .then((txt) => { try { speak(`${sk.key}조 ${koJosa(String(txt), '으로')} 기억했어요`, { conversational: true }); } catch (e) { /* 소리 꺼짐 */ } })
-            .catch((e) => { console.warn('[미르] 호기 검수원 저장 실패', e); sideRef.current = ''; setOut((o) => (o || '') + '\n⚠ 호기 검수원 저장이 안 됐어요 — 다시 말해 주세요.'); });
+            .catch((e) => { console.warn('[미르] 호기 검수원 저장 실패', e); sideRef.current = ''; addNote('⚠ 호기 검수원 저장이 안 됐어요 — 다시 말해 주세요.'); });
         }
       }
       if (parsed.gangSet && parsed.gangSet.n) {
@@ -218,7 +228,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       //  ★ 5.13 작업보고 전달 — «2호기 양하 완료»·«14번 베이 해치 열었어»·«1호기 콘박스 20자 3개»·«취소». 바로 적고 되읽는다(검수사 «바로 적고 되읽기만»).
       //    4.76 호기 이동 «1호기 철수» · 4.34-02 배 전체 멈춤 «강풍대기 상태야» 도 5.68 부터 같은 길이다. 미르 칸에 치는 말은 부름말이 없어도 미르에게 하는 말이다.
       const _rep = mirReportOf(parsed);
-      if (_rep) runMirWorkReport(_rep, voyageKey, voyage).then((msg) => { if (msg) { setOut((o) => (o && !/에는 안 적었어요/.test(o) ? o + '\n' : '') + msg); try { speak(msg.replace(/^[📝⚠↩🕓]\s*/u, '').split(' — ')[0], { conversational: true }); } catch (e) { /* 소리 꺼짐 */ } } });
+      if (_rep) runMirWorkReport(_rep, voyageKey, voyage).then((msg) => { if (msg) { notesRef.current.push(msg); setOut((o) => (o && !/에는 안 적었어요/.test(o) ? o + '\n' : '') + msg); try { speak(msg.replace(/^[📝⚠↩🕓]\s*/u, '').split(' — ')[0], { conversational: true }); } catch (e) { /* 소리 꺼짐 */ } } });
     } catch (e) { console.warn('[미르] 저장 부작용 실패:', e); }
   }, [inspector]);
 
@@ -227,6 +237,10 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
     //  3.68: 한 글자(«응»)는 대화 중일 때만 받는다 — 문지기는 데이터가 들어오는 자리(§4-4)
     if (!t || (t.length < 2 && !mirThreadAlive({ voyageKey: (readMirCtx() || {}).voyageKey || '', inspector }))) return;
     lastActRef.current = Date.now();   // 4.89: 사라지기 시계
+    const seq = ++askSeqRef.current;
+    const stale = () => seq !== askSeqRef.current;   // await 뒤에 화면을 바꾸기 전에 반드시 본다(말로 적은 일은 앞 물음이어도 그대로 적는다)
+    if (!pendingRef.current) notesRef.current = [];   // 앞 답과 함께 이미 보인 줄은 버린다
+    pendingRef.current = true;
     setBusy(true); setOut('…'); setAsked(t); setQ(''); setFollow(null);   // 3.41-01: 칸은 비우고 물은 말은 위에 남긴다
     const dq = damageHistoryQueryOf(t, parseNaturalQuery(t));   // 4.22-04: 통합검색 화면과 같은 판정 한 벌
     setDmg((d) => ({ q: dq, n: d.n + 1 }));
@@ -244,7 +258,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         const w = workingShipCtx(voyages);
         if (w && w.ambiguous && w.ambiguous.length > 1) {
           const a = `지금 작업 중인 배가 ${w.ambiguous.length}척이에요 — ${w.ambiguous.join(' · ')}. 어느 배인지 이름을 붙여 주세요 🐱`;
-          lastRef.current = a; setOut(a); { const _pc = shipPickChips(a, t, voyages); if (_pc.length) setFollow({ line: '배 이름이 생각 안 나시면 아래에서 골라 주세요.', chips: _pc, confirm: '' }); }   try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
+          lastRef.current = a; showAnswer(a); { const _pc = shipPickChips(a, t, voyages); if (_pc.length) setFollow({ line: '배 이름이 생각 안 나시면 아래에서 골라 주세요.', chips: _pc, confirm: '' }); }   try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
           return;
         }
       }
@@ -256,20 +270,26 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
           const what = cmd.what === 'cargo' ? (md === 'loading' ? '선적(STOWAGE)PLAN' : '양하(DISCHARGING)PLAN') : `${md === 'loading' ? '선적' : '양하'} ${cmd.bay != null ? `${cmd.bay}번 베이플랜` : '베이플랜'}`;
           const a = `🗺 ${(voyages[vk] && voyages[vk].info && voyages[vk].info.vsl) || ''} ${what}을 열었어요.`;
           //  3.41-01: 말부터 하고 연다 — 플랜 화면이 올리는 다른 발화 뒤에 줄 서지 않게. 시트는 내린다(플랜 위에 남아 있었다).
-          lastRef.current = a; setOut(a); try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
+          lastRef.current = a; showAnswer(a); try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
           onOpenPlan({ voyageKey: vk, mode: md, what: cmd.what, bay: cmd.bay });
           setOpen(false);
           logQuerySettled('nls', t, { voyageKey: vk, via: 'mir' });
           return;
         }
         const a = '어느 배의 플랜인지 못 찾았어요 😿 «KBTR 양하(DISCHARGING)PLAN» 처럼 배 이름을 붙여 주세요.';
-        lastRef.current = a; setOut(a); { const _pc = shipPickChips(a, t, voyages); if (_pc.length) setFollow({ line: '배 이름이 생각 안 나시면 아래에서 골라 주세요.', chips: _pc, confirm: '' }); }   try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
+        lastRef.current = a; showAnswer(a); { const _pc = shipPickChips(a, t, voyages); if (_pc.length) setFollow({ line: '배 이름이 생각 안 나시면 아래에서 골라 주세요.', chips: _pc, confirm: '' }); }   try { speak(a.replace(CLEAN_RE, ' '), { conversational: true }); } catch (e) { /* */ }
         return;
       }
       //  ② 재료 — 열린 항차(live) > 질문 속 배(shipCtx) > 전 항차(flat).
       const useLive = lv && lv.voyageKey && (!sc || sc.key === lv.voyageKey);
       const chiefData = await ensureChiefData(t, !useLive && !sc);
       //  날씨는 물었을 때만 받는다(작업창과 같은 한 벌 fetchWeatherText).
+      //  담당자·속도 표는 그것 없이는 답이 안 나오는 물음에만 기다린다(2.5초까지). 그 밖의 말은 쥔 값으로 바로 답하고 다시 읽기만 시작한다.
+      const [ccNow, spNow, epNow] = await Promise.all([
+        readWithin(useCarrierContacts.read, parseNaturalQuery(t).carrierQuery, carrierContacts),
+        readWithin(useShipSpeed.read, isSpeedQuery(t), shipSpeed),
+        readWithin(useEdiPattern.read, false, ediPattern),
+      ]);
       let weatherText = null;
       if (parseNaturalQuery(t).weatherQuery) { try { weatherText = await fetchWeatherText(); } catch (e) { weatherText = null; } }
       const ctx = {
@@ -278,7 +298,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         mirBox: true,   // 4.34-02: 미르 칸에 치는 말은 «미르야» 없이도 미르에게 하는 말이다(멈춤 알림 판정)
         app: 'tally', smallTalkLast: true, execDevice: true, modeChoice: 'both', countFallback: true, weatherText, accepted: true,   // 3.60-18: 전송된 질문 — 못 알아들으면 miss 기록
         inspector, isChief, chiefData, heartbeat, portMisData, pilotForecast,
-        carrierContacts, shipSpeed, ediPattern, voyages, flat,
+        carrierContacts: ccNow, shipSpeed: spNow, ediPattern: epNow, voyages, flat,
         computeTallyData, matchPortMis, lookPortMis,
         ...(useLive ? lv : (sc ? { shipCtx: sc } : {})),
       };
@@ -286,7 +306,8 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         try { ctx.bayPairs = getBayPairs(flat.filter((x) => x.voyageKey === sc.key), String(sc.info.imo || ''), String(sc.info.vsl || '')); } catch (e) { /* 짝 없이 */ }
       }
       if (ctx.shipContacts === undefined && parseNaturalQuery(t).contactQuery) {
-        try { ctx.shipContacts = (await fbGetSimple('shipContacts')) || {}; } catch (e) { ctx.shipContacts = {}; }
+        const reading = () => fbGetSimple('shipContacts').then((v) => (contactsRef.current = v || {})).catch((e) => { console.warn('[미르] 연락처 읽기 실패 —', e); return { __error: true }; });
+        ctx.shipContacts = await readWithin(reading, true, contactsRef.current);
       }
       let a = null, fo = null, r = null;   // 3.69-01: r 을 밖으로 — 야드 답 판정(_yardA)이 try 밖에서 본다
       try {
@@ -295,7 +316,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
         else r = await askMir(t, ctx, (cq, trace) => answerOneRaw(cq, { ...ctx, _trace: trace }), { who: inspector || '' });
         a = (r && r.text != null) ? mirTone(r.text) : null;
         //  3.68 [mirThread]: 접수된 말 하나에 한 번 기록 — 답이 정해진 뒤(규칙이면 그 길 trace.via, 모델이면 r.via). 한 마디 {line, chips, confirm} 를 받는다.
-        try { fo = mirThreadCommit(t, r && r.text != null ? r.text : null, (r && r.via === 'rules') ? ((r.trace && r.trace.via) || '') : ((r && r.via) || ''), ctx); } catch (e) { console.warn('[미르 대화] 기록 실패:', e); fo = null; }
+        try { if (!stale()) fo = mirThreadCommit(t, r && r.text != null ? r.text : null, (r && r.via === 'rules') ? ((r.trace && r.trace.via) || '') : ((r && r.via) || ''), ctx); } catch (e) { console.warn('[미르 대화] 기록 실패:', e); fo = null; }
       } catch (e) { console.warn('[미르] 답 실패:', e); a = null; }
       const vk = useLive ? lv.voyageKey : (sc && sc.key) || null;
       const _vv = useLive ? lv.voyage : (sc && sc.v);
@@ -311,14 +332,15 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       if (!a && dq) a = '';   // 4.22-04: 엔진 답이 없어도 카드가 답한다 — «못 배웠어요»·무응답 신고를 하지 않는다(통합검색 화면 _mirDontKnow 의 !dmgQ 와 같은 뜻)
       if (!a && !dq) {
         a = '그건 아직 못 배웠어요 😿 지어내지 않을게요. 개발자에게 전달해 둘게요.';
-        mirMoodEvent('missed', `«${t}» 못 배웠어요`);   // 3.56: 슬픔 — 답을 못 줬다
+        if (!stale()) mirMoodEvent('missed', `«${t}» 못 배웠어요`);   // 3.56: 슬픔 — 답을 못 줬다
         if (!reportedRef.current.has(t) && /[가-힣]{2,}/.test(t)) {
           reportedRef.current.add(t);
           fbAddClaudeMemo({ kind: 'mir_unanswered', status: 'new', at: Date.now(), inspector: '미르(자동)', text: `미르 무응답 질문 — "${t}" (떠 있는 미르${vk ? ' · ' + vk : ''}). 답할 수 있게 배워서 반영할 것.` }).catch(() => { /* 신고 실패는 무해 */ });
         }
       }
+      if (stale()) return;   // 늦은 답 — 아래(답·말하기·되물음 단추·조회 기록·이동)는 마지막 물음의 것만. 조회 기록은 배마다 마지막 것을 남기는 방식이라 늦게 적으면 새 물음을 지운다.
       lastRef.current = a;
-      setOut(a);
+      showAnswer(a);
       const _fo = (fo && (fo.line || fo.confirm || (fo.chips && fo.chips.length))) ? fo : null;
       setFollow(_fo);
       logQuerySettled('nls', t, { voyageKey: vk || '', via: 'mir' });
@@ -329,7 +351,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       try { const more = (_fo && !_long) ? (_fo.confirm || _fo.line) : ''; if (more) speak(String(more).replace(CLEAN_RE, ' ').replace(/[«»]/g, ' '), { conversational: true, append: true }); } catch (e) { /* 소리 꺼짐 */ }
       //  ★ 4.40: [이동] — 그 베이로 자동 가이드를 옮긴다(mirGoto 한 벌). 시트는 내려 가이드 첫 카드가 보이게 한다.
       if (fo && fo.kind === 'act' && fo.act && mirGotoRequest(fo.act)) setTimeout(() => setOpen(false), 900);
-    } finally { setBusy(false); }
+    } finally { if (!stale()) setBusy(false); }
   }, [voyages, flat, inspector, isChief, heartbeat, portMisData, pilotForecast, carrierContacts, shipSpeed, ediPattern, onOpenPlan, ensureChiefData, applySideEffects]);
 
   //  마이크 — 콘앱 질문바와 같은 교정(후보 5개 → 도메인 사전 → 숫자만이면 끝네자리).
@@ -380,7 +402,8 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       setOpen((o) => { if (!o) noteMirOpen(); return true; });
       if (hello) {
         const g = '무엇을 도와드릴까요?';
-        setAsked(''); setFollow(null); setDmg((d) => ({ q: null, n: d.n })); setOut(g); lastRef.current = g;
+        askSeqRef.current++; setBusy(false);   // 기다리던 앞 물음의 늦은 답이 인사를 덮지 않게
+        setAsked(''); setFollow(null); setDmg((d) => ({ q: null, n: d.n })); if (pendingRef.current) showAnswer(g); else setOut(g); lastRef.current = g;
         try { stopSpeak(); speak(g, { conversational: true }); } catch (e) { console.warn('[4.89 미르] 인사 말하기 실패:', e); }
         if (helloTimerRef.current) clearTimeout(helloTimerRef.current);
         helloTimerRef.current = setTimeout(() => { helloTimerRef.current = null; if (!listenRef.current && micRef.current) micRef.current(); }, 1600);   // 인사 뒤 바로 다시 듣는다

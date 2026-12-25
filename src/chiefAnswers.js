@@ -754,6 +754,11 @@ export function answerRzorLearn(sm) {
   return L.join('\n');
 }
 
+//  목록·연락처를 못 읽었을 때의 글 한 벌 — «없음» 과 가른다.
+export const LIST_READ_FAIL = '목록을 읽지 못했습니다. 잠시 뒤 다시 물어 주세요.';
+export const CONTACT_READ_FAIL = '연락처를 읽지 못했습니다. 잠시 뒤 다시 물어 주세요.';
+export const SPEED_READ_FAIL = '작업 속도 자료를 읽지 못했습니다. 잠시 뒤 다시 물어 주세요.';
+
 // 마감 미발송(미생성) — tally_pending {key: {vsl, voy_d, voy_l, archivedAt, tallyMadeAt}}
 export function answerTallyPending(tp) {
   if (tp == null) return '마감 목록을 읽는 중입니다 — 잠시 후 다시 물어봐 주세요.';
@@ -894,7 +899,8 @@ export function answerShipOverview(voyage, shipName = '', pm = null, ediPattern 
   }
   // EDI 도착 패턴 — 수집기록 배치 분석(ediPattern/{VSL}): «보통 작업 시작 몇 시간 전에 오는 배»
   const pat = ediPattern && ediPattern[String(info.vsl || '').toUpperCase()];
-  if (pat && pat.n) {
+  if (ediPattern && ediPattern.__error) L.push('EDI 도착 패턴은 읽지 못했습니다.');
+  else if (pat && pat.n) {
     L.push(`EDI 도착 패턴: 이 배는 보통 작업 시작 약 ${pat.medianHrs}시간 전에 옵니다 (과거 ${pat.n}항차, ${pat.minHrs}~${pat.maxHrs}시간 전)${ediWaiting ? ' — 아직 그 범위 안이면 기다려도 정상입니다' : ''}`);
   }
   const dAt = Math.max(Number(voyage.discharge?.dataAt) || 0, Number(voyage.loading?.dataAt) || 0);
@@ -962,6 +968,7 @@ export function answerShipSpeed(voyage, shipSpeed, shipName = '', counts = null)
 
   //  ② 오늘 기록으로 아직 못 잴 때만 옛 방식(텔리 리포트 평균)으로 간다 — 그 사실을 밝힌다.
   if (!shipSpeed) return '작업 속도 자료를 아직 못 불러왔어요 — 잠시 후 다시 물어봐 주세요.';
+  if (shipSpeed.__error) return SPEED_READ_FAIL;
   const pier = voyagePierOf(info) || null;   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌(utils.voyagePierOf) — pier 가 비고 선석만 있는 항차도 알아본다
   let rec = (pier && shipSpeed[`${vsl}_${pier}`]) || shipSpeed[`${vsl}_PNCT`] || shipSpeed[`${vsl}_PCTC`] || null;
   const L = [`작업 속도${shipName ? ' — ' + shipName : ''}`,

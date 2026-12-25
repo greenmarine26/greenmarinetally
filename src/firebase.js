@@ -77,13 +77,14 @@ export async function fbUploadStowagePdf(shipCode, file) {
 }
 
 // M6.45: 단순 get/set (정책 1일 1회 등 단순 키-값 저장용)
+//  실패(읽기 거절·끊김·시간 초과)하면 console.warn 뒤 던진다 — 종전엔 null 을 돌려 «없음» 과 «못 읽음» 이 같았다. 부르는 쪽이 못 읽었다고 말한다.
 export async function fbGetSimple(path) {
   try {
-    const r = ref(db, path);
-    const snap = await get(r);
+    const snap = await _withTimeout(get(ref(db, path)), `${path} 읽기`);
     return snap.exists() ? snap.val() : null;
   } catch (e) {
-    return null;
+    console.warn('[fbGetSimple] 읽기 실패 —', path, e);
+    throw e;
   }
 }
 export async function fbSetSimple(path, value) {
@@ -4413,7 +4414,7 @@ async function _writeDamageIndex(voyageKey, ts, meta) {
   });
 }
 export async function fbGetDamageIndex() {
-  const snap = await get(ref(db, 'damageIndex'));
+  const snap = await _withTimeout(get(ref(db, 'damageIndex')), '데미지 색인 읽기');   // 답이 안 오면 «못 읽음» — 다시 열면 다시 읽는다
   return snap.exists() ? (snap.val() || {}) : {};
 }
 // 사진 단건 — 현행 voyages 먼저, 없으면 보관(archive) 폴백 (수석 완료 저장은 항차를 archive 로 옮긴다)

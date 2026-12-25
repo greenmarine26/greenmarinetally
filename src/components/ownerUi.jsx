@@ -58,11 +58,11 @@ export function Sheet({ line = C.DIM2, title, sub, onClose, children, tag, z = 4
 }
 
 //  칸 머리 — «누가 썼나  7일 · …»
-export function Head({ title, sub, color }) {
+export function Head({ title, sub, color, wrap = false }) {   // wrap — 설명이 긴 칸은 자르지 않고 줄을 바꾼다(폰 폭)
   return (
     <div className="flex items-baseline" style={{ gap: 8, flex: 'none' }}>
       <div style={{ fontSize: 15, fontWeight: 900, color: color || C.FG, whiteSpace: 'nowrap' }}>{title}</div>
-      {sub ? <div className="min-w-0 truncate" style={{ fontSize: 12, color: C.DIM }}>{sub}</div> : null}
+      {sub ? <div className={wrap ? 'min-w-0' : 'min-w-0 truncate'} style={{ fontSize: 12, color: C.DIM }}>{sub}</div> : null}
     </div>
   );
 }

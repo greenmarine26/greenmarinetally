@@ -41,7 +41,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   const ansUsers = ['성창모', '이강익', '전우수', '김성일', '최관식', '이형출', '최원형'];   // 그림·따로 센 답(명단 − 막힘 − 퇴사 · 숨김 계정 뺌)
   const actRows = days7.flatMap((k) => Object.entries(FIX.activity_log[k] || {}).map(([id, v]) => ({ ...v, id, day: k })));
   const tallyCnt = {};
-  for (const r of actRows) { if (!r.who || r.who === OWNER || HIDDEN.includes(r.who)) continue; const o = tallyCnt[r.who] || (tallyCnt[r.who] = { total: 0, by: {} }); o.total++; o.by[r.day] = (o.by[r.day] || 0) + 1; }
+  for (const r of actRows) { if (!r.who || r.who === OWNER || HIDDEN.includes(r.who)) continue; const o = tallyCnt[r.who] || (tallyCnt[r.who] = { total: 0, by: {} }); if (r.type !== 'view') continue; o.total++; o.by[r.day] = (o.by[r.day] || 0) + 1; }   // «틀린 숫자» 판(2026-12-25): 칸 숫자 = 화면 열기만(로그인만 한 사람도 줄은 남는다)
   const tallyHours = Array(24).fill(0);
   for (const r of actRows) if (r.who && r.who !== OWNER && !HIDDEN.includes(r.who)) tallyHours[new Date(r.at + 9 * 3600000).getUTCHours()]++;
   const tallyShip = {};
@@ -249,7 +249,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   const act = () => $('[data-owner-pane="act"]');
   ok($('[data-owner-seg="act"]') && $$('[data-owner-seg="act"] button').map((b) => b.textContent).join() === '검수앱,콘앱', '맨 위 [검수앱 | 콘앱]');
   const cell = (id, d) => Number(($(`[data-act-cell="${id}|${d}"]`) || { getAttribute: () => '-1' }).getAttribute('data-n'));
-  ok($$('[data-act-who]').map((b) => b.textContent).join() === tb.people.map((p) => p.id).join() && Object.keys(tallyCnt).every((x) => days7.every((d) => cell(x, d) === (tallyCnt[x].by[d] || 0))) && cell('이형출', '261204') === 50 && cell('이형출', '261202') === 27, '누가 썼나 — 사람 × 7일 칸표 · 칸 숫자 = 따로 센 값(이형출 12-02 27 · 12-04 50)');
+  ok($$('[data-act-who]').map((b) => b.textContent).join() === tb.people.map((p) => p.id).join() && Object.keys(tallyCnt).every((x) => days7.every((d) => cell(x, d) === (tallyCnt[x].by[d] || 0))) && cell('이형출', '261204') === 31 && cell('이형출', '261202') === 16, '누가 썼나 — 사람 × 7일 칸표 · 칸 숫자 = 따로 센 값(화면 열기만 · 이형출 12-02 16 · 12-04 31)');   // «틀린 숫자» 판: 전 기록 27·50 → 화면 열기 16·31
   ok($$('[data-act-grid="tally"] > div').slice(1, 8).map((x) => x.textContent).join() === days7.map((d) => d.slice(4) + '일').join(), `날 머리 ${days7.map((d) => d.slice(4) + '일').join(' ')}`);
   ok($('[data-act-hours]').getAttribute('data-act-hours') === tallyHours.join(), '몇 시에 쓰나 — 24칸 = 따로 센 값');
   const obwh = $('[data-act-ships="tally"] [data-act-ship="OBWH"]');

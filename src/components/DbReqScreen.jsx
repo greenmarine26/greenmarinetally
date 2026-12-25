@@ -3,7 +3,7 @@
 //   승인되면 App 이 출입증을 다시 받아 화면이 걷힌다(1분마다 다시 묻기 · 많아야 30번).
 import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { sendDbReq, putDbReqTok, readMyDbReq, dbPassReAdmitNow, DB_REQ_NAME_RE } from '../dbPass.js';
-import { askNotifyPerm, useReqPushToken, useReqAttachTok, useReqNotifyNote, REQ_PERM_MS } from '../useReq.js';   // 5.70-03 결과 알림 — 막힌 화면(AccessLockScreen)과 한 벌
+import { askNotifyPerm, useReqPushToken, useReqAttachTok, useReqNotifyNote, useReqSendFailText, USE_REQ_TEXT, REQ_PERM_MS } from '../useReq.js';   // 5.70-03 결과 알림 — 막힌 화면(AccessLockScreen)과 한 벌
 import { accessDeviceId } from '../accessLog.js';
 import { APP_VERSION } from '../utils.js';
 import { isSharedPc, sharedPcName, sharedReqOf, plainMemo, SHARED_MEMO } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청
@@ -13,6 +13,8 @@ import { hasOwnerMark } from '../googleOwnerCore.js';   // 5.57-02 — 크롬 �
 const GoogleOwnerBar = lazy(() => import('./GoogleOwnerBar.jsx'));   // 5.57 — 구글 로그인 손은 이 입구를 펼칠 때만 받는다
 const winNotify = () => (typeof window !== 'undefined' ? window.Notification : undefined);
 //  5.70-03 — 이 폰의 알림 주소. 요청서는 이것을 기다리지 않는다
+//  저절로 알리기·상태 읽기 실패 까닭 — 판정은 useReqSendFailText 한 벌. 쓸모 있는 한글 까닭만 남기고, 아니면 인터넷을 확인하라고 한다.
+const autoFailWhy = (reason) => { const t = useReqSendFailText(reason); return t === USE_REQ_TEXT.sendRetry ? '인터넷을 확인해 주십시오.' : t.slice(USE_REQ_TEXT.sendFail.length + 3).replace(/\.?$/, '.'); };
 const pushTokOf = (permP) => useReqPushToken({ permP, getTok: () => import('../push.js').then((m) => m.getReqPushToken()), permMs: REQ_PERM_MS });
 
 export default function DbReqScreen({ name = '' }) {
@@ -58,11 +60,11 @@ export default function DbReqScreen({ name = '' }) {
     const N = winNotify(), perm = N ? N.permission : 'unsupported';
     const r = await thenTok(sendDbReq({ app: 'tally', name: nm, memo: AUTO_MEMO, dev: accessDeviceId(), ver: APP_VERSION }), perm === 'default' ? null : Promise.resolve(perm));
     if (r.ok) { setRec(r.rec); return; }
-    setRec(null); setErr(`관리자에게 저절로 알리지 못했습니다 — ${r.reason || '응답 없음'} 아래 요청서를 보내 주십시오.`);
+    console.warn('[출입증 요청] 저절로 알리기 실패 까닭 —', r.reason); setRec(null); setErr(`관리자에게 저절로 알리지 못했습니다. ${autoFailWhy(r.reason)} 아래 요청서를 보내 주십시오.`);
   };
   useEffect(() => {
     let n = 0, alive = true;
-    const look = () => readMyDbReq('tally').then((v) => { learnSharedPc(v); if (!alive) return; fillRevoked(v); const nm = !v && !autoRef.current ? autoReqName(name) : ''; autoRef.current = true; if (nm) { autoSend(nm); return; } setRec(v || null); }, (e) => { autoRef.current = true; if (alive) { setRec(null); setErr('내 요청 상태를 읽지 못했습니다 — ' + String((e && e.message) || e)); } });
+    const look = () => readMyDbReq('tally').then((v) => { learnSharedPc(v); if (!alive) return; fillRevoked(v); const nm = !v && !autoRef.current ? autoReqName(name) : ''; autoRef.current = true; if (nm) { autoSend(nm); return; } setRec(v || null); }, (e) => { autoRef.current = true; if (alive) { setRec(null); console.warn('[출입증 요청] 내 요청 상태 읽기 실패 —', e); setErr(`내 요청 상태를 읽지 못했습니다. ${autoFailWhy(e)}`); } });
     look();
     //  5.58 — 처음 10분은 15초마다(승인하면 바로 열리게 · 검수사 2026-12-16 15:54), 그 뒤 1분마다 30번까지(앞 판은 처음부터 1분마다 30번)
     let tm = 0;
@@ -79,7 +81,7 @@ export default function DbReqScreen({ name = '' }) {
     setBusy(true); setErr('');
     const r = await thenTok(sendDbReq({ app: 'tally', name: nm, memo, dev: accessDeviceId(), ver: APP_VERSION }), permP);
     setBusy(false);
-    if (!r.ok) { setErr(r.reason || '보내지 못했습니다.'); return; }
+    if (!r.ok) { console.warn('[출입증 요청] 보내기 실패 까닭 —', r.reason); setErr(useReqSendFailText(r.reason)); return; }
     learnSharedPc(r.rec);
     setRec(r.rec); setEdit(false);
   };

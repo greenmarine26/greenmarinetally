@@ -25,6 +25,7 @@ export const USE_REQ_TEXT = {
   checking: '요청 상태를 확인하고 있습니다…',
   readFail: '요청 상태를 읽지 못했습니다. 연결을 확인해 주십시오. 요청서는 지금 써서 보낼 수 있습니다.',
   sendFail: '요청을 보내지 못했습니다',
+  sendRetry: '요청을 보내지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.',   // 까닭이 영어이거나 같은 말뿐일 때
   needPromise: '약속에 표시해야 요청할 수 있습니다.',
   whoTally: '요청하는 사람 (자동)',
   whoCone: '이 폰의 고유 코드 (자동)',
@@ -61,6 +62,13 @@ export const USE_REQ_PUSH = {
   no: '이번에는 열어 드리지 못했습니다. 앱에서 까닭을 보고 요청서를 다시 보낼 수 있습니다.',
 };
 export const USE_REQ_LOG_NODE = 'use_req_log';   // 5.44 — 요청 기록 보관 자리(덮어쓰지 않고 쌓는다 · 저절로 지우지 않는다)
+
+/** 보내기 실패 때 화면에 낼 글 — 한글로 된 까닭은 붙이고, 영어이거나 «보내지 못했습니다» 를 되풀이할 뿐이면 다시 누르라는 글만. 원래 까닭은 부른 쪽이 console.warn 에 남긴다. */
+export function useReqSendFailText(reason) {
+  const why = String((reason && reason.message) || reason || '').trim()
+    .replace(/^(?:(?:요청을 )?보내지 못했습니다\s*(?:[—–:.-])?\s*)+/, '').trim();
+  return /[가-힣]/.test(why) ? `${USE_REQ_TEXT.sendFail} — ${why}` : USE_REQ_TEXT.sendRetry;
+}
 
 /** 막힌 화면 머리 두 줄 — 검수앱은 이름을 넣고, 콘앱은 «이 폰» */
 export function useReqHead(kind, name) {

@@ -23,10 +23,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (/호기별 작업 베이/.test(t)) fail('동방인데 «호기별 작업 베이» 칸이 섰다 — 호기→베이를 이을 자료가 없다');
   if (/그림이 없습니다|자리 없음/.test(t)) fail('아직 «그림 없음»이라고 적는다: ' + t.slice(0, 300));
   console.log('  ✓ 칸 제목이 «지금 작업 중인 베이»');
-  //  ② 호기별 대수는 머리줄에 남는다(QC101 110+147=257 → 1호기 · QC103 78+135=213 → 3호기)
-  if (!/1호기 257대/.test(t)) fail('머리줄에 «1호기 257대»가 없다: ' + t.slice(0, 400));
-  if (!/3호기 213대/.test(t)) fail('머리줄에 «3호기 213대»가 없다');
-  console.log('  ✓ 호기별 대수(1호기 257대 · 3호기 213대)는 머리줄에 그대로');
+  //  ② 호기별 대수는 머리줄에 남는다(QC101 110+147=257 → 1호기 · QC103 78+135=213 → 3호기).
+  //     «틀린 숫자» 판(2026-12-25): 동방 QC 합계는 지금 방향이 없고 두 방향이 다 있어 «작업 N대» 로 적는다(수는 그대로 · 말만 붙었다).
+  if (!/1호기 작업 257대/.test(t)) fail('머리줄에 «1호기 작업 257대»가 없다: ' + t.slice(0, 400));
+  if (!/3호기 작업 213대/.test(t)) fail('머리줄에 «3호기 작업 213대»가 없다');
+  console.log('  ✓ 호기별 대수(1호기 작업 257대 · 3호기 작업 213대)는 머리줄에 그대로');
   //  ③ 베이 그림이 실제로 선다 — BayPlan 의 «BAY …» 머리
   const titles = [...doc.querySelectorAll('*')].map((n) => (n.childNodes.length === 1 && n.firstChild.nodeType === 3 ? n.textContent.trim() : '')).filter((x) => /^BAY /.test(x));
   if (titles.length < 2) fail('베이 그림 머리(BAY …)가 2장 안 선다: ' + JSON.stringify(titles));

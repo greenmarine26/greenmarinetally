@@ -71,6 +71,7 @@ import {
   answerHatchStatus, answerFeedback, answerCollector, answerTallyPending, answerArchiveStats, answerOverlaps, answerDataArrival, answerGangSplit, answerRzorLearn,
   answerTotalMoves, answerFirstStart, answerXrayShifts, answerShiftBriefing, isDataArrivalQuery, answerPlanOutlook, answerPlanOutlookBoth,
   isPlanOutlookQuery, outlookModeOf, answerShipSpeed, isSpeedQuery, answerShipOverview, buildGangShift, gangBriefLines, answerGangShift,
+  LIST_READ_FAIL, CONTACT_READ_FAIL,
 } from './chiefAnswers.js';
 import { buildGuidedQueue } from './guidedQueue.js';
 import { workOrderOf, workOrderText, modeOrderOf, DEFAULT_ROW_FROM } from './workOrder.js';   // 4.09: 양하 순서 조건 한 벌 — 자동 가이드 화면과 같은 읽기
@@ -1141,7 +1142,7 @@ export function subscribeMirCtx(f) { _subs.add(f); return () => _subs.delete(f);
     검수사 2026-09-10 «작업중인 선박 언제끝나 하면 선박명을 쳐달라고 함. 이미 작업중인 선박이라고 했는데...».
     판정은 utils.isWorkingNow 한 벌(수석 보드·홈·로그인 화면이 쓰는 그것)이다. 한 척이면 그 배, 여럿이면
     `ambiguous`(이름들)로 돌려 부르는 쪽이 «어느 배?» 하고 되묻는다 — 아무 배나 고르지 않는다. */
-export const WORKING_SHIP_RE = /작업\s*중인?\s*(선박|배)|지금\s*(하는|작업하는|일하는|작업\s*중인)\s*(선박|배)|(우리|이|지금|그)\s*(배|선박)|(?:^|[^가-힣A-Za-z0-9])(?:지금|이번|이|우리)\s*항차(?:은|는|의|이|가)?/;   // 4.37-01: «지금 항차» (검수사 2026-10-19 «지금 항차 작업시간이 얼마나 될꺼 같아?») — 앞이 낱말 경계일 때만(«선박이 항차» 아님) · 단추 문구에서 토씨까지 뺀다
+export const WORKING_SHIP_RE = /작업\s*중인?\s*(선박|배)(?:들(?:은|는|이|의|을|를|도|만|과|와|랑|이랑|에|에서|부터|까지)?(?![가-힣]))?|지금\s*(하는|작업하는|일하는|작업\s*중인)\s*(선박|배)(?:들(?:은|는|이|의|을|를|도|만|과|와|랑|이랑|에|에서|부터|까지)?(?![가-힣]))?|(우리|이|지금|그)\s*(배|선박)(?:들(?:은|는|이|의|을|를|도|만|과|와|랑|이랑|에|에서|부터|까지)?(?![가-힣]))?|(?:^|[^가-힣A-Za-z0-9])(?:지금|이번|이|우리)\s*항차(?:은|는|의|이|가)?/;   // 4.37-01: «지금 항차» (검수사 2026-10-19 «지금 항차 작업시간이 얼마나 될꺼 같아?») — 앞이 낱말 경계일 때만(«선박이 항차» 아님) · 단추 문구에서 토씨까지 뺀다
 const WORKING_SHIP_ASK_RE = /몇\s*시.{0,4}끝|언제.{0,3}끝|끝날\s*(것|거|까)|얼마나\s*남|몇\s*대\s*남|작업\s*시간.{0,8}얼마나?\s*(?:더\s*)?(?:될|걸리|걸릴|걸려|남)|^\s*(?:(?:작업|일|하역|남은\s*(?:것|거|작업)|나머지)\s*(?:은|는|이|가)?\s*)?(?:앞으로\s*)?얼마나\s*(?:더\s*)?(?:걸려|걸릴|걸리)/;   // 4.37-01: «작업시간이 얼마나 될» · 머리에서 시작하는 «(작업) 얼마나 걸려» — 감사: «작업 시간 몇 시간»(근무 시간)·«서울까지 얼마나 걸려»·과거형 «걸렸어» 는 잡지 않는다
 export function workingShipCtx(voyages) {
   const now = Date.now();
@@ -2671,6 +2672,7 @@ function _answerOneRawCore(query, ctx) {
   if (p.contactQuery) {
     if (c.shipContacts === undefined && c.limited) return null;   // 탭 카드 — 연락처를 안 싣는 자리, 작업 시작 탭으로 릴레이
     if (c.shipContacts === undefined || c.shipContacts === null) return '연락처를 불러오는 중입니다 — 잠시 후 다시 물어봐 주세요.';
+    if (c.shipContacts.__error) return CONTACT_READ_FAIL;
     const cq = p.contactQuery;
     const rawCand = cq.code ? String(cq.code).toUpperCase() : '';
     const candNoSp = rawCand.replace(/\s+/g, '');
@@ -2928,23 +2930,23 @@ function _answerOneRawCore(query, ctx) {
   }
   if (c.isChief && c.chiefData) {
     const cd = c.chiefData;
-    const _err = (x, what) => (x && x.__error) ? `${what}를 읽지 못했습니다 — 네트워크 확인 후 다시 물어봐 주세요.` : null;
-    if (/오답|미회신|피드백/.test(Q)) return _err(cd.feedback, '오답 리포트') || answerFeedback(cd.feedback ?? null);
-    if (RZOR_LEARN_RE.test(Q)) { _via('rzorLearn'); return _err(cd.rzorLearn, 'RZOR 학습 기록') || answerRzorLearn(cd.rzorLearn === undefined ? null : cd.rzorLearn); }   // 4.44-01: 길 표시 — «학습»·«현황» 이 사전에 없어도 모델로 안 넘긴다(10-23 실측 — 미르 칸에서 모델이 «배 이름을 붙여» 로 덮었다)
+    const _err = (x) => (x && x.__error) ? LIST_READ_FAIL : null;
+    if (/오답|미회신|피드백/.test(Q)) return _err(cd.feedback) || answerFeedback(cd.feedback ?? null);
+    if (RZOR_LEARN_RE.test(Q)) { _via('rzorLearn'); return _err(cd.rzorLearn) || answerRzorLearn(cd.rzorLearn === undefined ? null : cd.rzorLearn); }   // 4.44-01: 길 표시 — «학습»·«현황» 이 사전에 없어도 모델로 안 넘긴다(10-23 실측 — 미르 칸에서 모델이 «배 이름을 붙여» 로 덮었다)
     if (/수집기|메일\s*수집|하트비트|mailpilot/i.test(Q)) return answerCollector(c.heartbeat || null);
-    if (/마감|텔리/.test(Q) && /(안\s*보|미발송|미생성|안\s*만|안\s*나간|빠진|남은|몇\s*건)/.test(Q)) return _err(cd.tallyPending, '마감 목록') || answerTallyPending(cd.tallyPending ?? null);
+    if (/마감|텔리/.test(Q) && /(안\s*보|미발송|미생성|안\s*만|안\s*나간|빠진|남은|몇\s*건)/.test(Q)) return _err(cd.tallyPending) || answerTallyPending(cd.tallyPending ?? null);
     if (/이번\s*달|월\s*(?:통계|실적|물량)|선사\s*순위/.test(Q) || /지난\s*달|저번\s*달/.test(Q)) {
-      return _err(cd.archiveList, '보관소') || answerArchiveStats(Array.isArray(cd.archiveList) ? cd.archiveList : null,
+      return _err(cd.archiveList) || answerArchiveStats(Array.isArray(cd.archiveList) ? cd.archiveList : null,
         { bayDict: (typeof window !== 'undefined' && window.__fbShipBayDict) || {}, prevMonth: /지난\s*달|저번\s*달/.test(Q) });
     }
     if (/어제\s*실적|완료\s*(?:항차|된\s*배)/.test(Q)) {
-      return _err(cd.archiveList, '보관소') || answerArchiveStats(Array.isArray(cd.archiveList) ? cd.archiveList : null, { kind: /어제/.test(Q) ? 'yesterday' : 'recent' });
+      return _err(cd.archiveList) || answerArchiveStats(Array.isArray(cd.archiveList) ? cd.archiveList : null, { kind: /어제/.test(Q) ? 'yesterday' : 'recent' });
     }
     if (/(?:배|선박|항차|작업|시간).{0,10}겹치|겹치는\s*(?:배|선박|항차|시간)/.test(Q) && !/끝\s*자리|끝자리|번호/.test(Q) && c.voyages) return answerOverlaps(c.voyages);
     if (/(보관|아카이브)/.test(Q) && /(몇|얼마|있어|있나|현황|목록|뭐)/.test(Q) && !c.shipCtx && !v) {
       const arch = cd.archiveList;
       if (arch === null || arch === undefined) return '보관소를 읽는 중이에요 — 잠시 후 다시 물어봐 주세요.';
-      if (arch && arch.__error) return '보관소를 읽지 못했어요 — 네트워크 확인 후 다시 물어봐 주세요.';
+      if (arch && arch.__error) return LIST_READ_FAIL;
       const list = Array.isArray(arch) ? arch : [];
       if (!list.length) return '보관소에 완료 저장된 항차가 아직 없어요.';
       const ships = new Set(list.map((a) => a.vsl));
@@ -2996,7 +2998,7 @@ function _answerOneRawCore(query, ctx) {
           return `✅ ${h.vsl}${voy ? ' ' + voy : ''} — ${f ? f + ' ' : ''}완료·보관됨 (수석 완료 저장 기준).\n평택분 양하 ${h.discharge_ptk ?? '?'} · 선적 ${h.loading_ptk ?? '?'} — 상세는 보관소에서.`;
         }
       } else if (arch === null || arch === undefined) { if (/[A-Z]{3,}/.test(Q2)) return '보관소 기록을 읽는 중입니다 — 잠시 후 다시 물어봐 주세요.'; }
-      else if (arch && arch.__error) return '보관소를 읽지 못했습니다 — 네트워크 확인 후 다시 물어봐 주세요.';
+      else if (arch && arch.__error) return LIST_READ_FAIL;
     }
   }
 

@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.73'   // 5.73 «돌아오기와 찾기» 새 화면(화면 고르기 한 벌 screenPick · 마지막 자리 lastPlace · [찾기] 장 · «알릴 것» 한 줄). 기본은 지금 화면. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?». 연막 find571.
+export const APP_VERSION = 'TallyOne 5.73-01'   // 5.73-01 화면의 틀린 숫자와 말 — 호기 줄은 지금 방향 수만(utils.craneCountOf) · 관리앱 «연 화면 수»는 화면 열기만 · 자료 센터 차례(dataCenterOrder) · 검수원 활동에 오늘 보관된 배(inspectorBoard.js) · 못 읽은 것을 «없음»이라 하지 않고 다시 읽음(fbGetSimple 던짐 · readMemo) · 요청 실패 글 한 벌(useReqSendFailText). 연막 wrongnum
+// (앞 판) APP_VERSION = 'TallyOne 5.73'   // 5.73 «돌아오기와 찾기» 새 화면(화면 고르기 한 벌 screenPick · 마지막 자리 lastPlace · [찾기] 장 · «알릴 것» 한 줄). 기본은 지금 화면. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?». 연막 find571.
 // (앞 판) APP_VERSION = 'TallyOne 5.72'   // 5.72 X-RAY 봉인 새 화면(설정 → 화면에서 고름 · 처음은 지금 화면) — 뒤 세 자리 치기 · 봉인함 · 저장 안 됨 표시. 지금 화면과 종이는 그대로
 // (앞 판) APP_VERSION = 'TallyOne 5.71'   // 5.71 콘앱 ConeOne 3.13 첫 화면 개편 — 호기 카드와 아래 탭 다섯 · 마지막 배 이어 열기 · 첫 열기 401 · 플랜 맞춤 · 막힌 화면 멈춤. 검수앱 화면 동작은 그대로
 // (앞 판) APP_VERSION = 'TallyOne 5.70-04'   // 5.70-04 컨 맞교환(swapFix) 자리 한 벌 — 선적확인이 카드에 보이는 맞교환 자리로 저장(_markLoadedPos·_autoSwapPosOf) · 양하 추정과 자동 맞교환이 맞교환을 얹은 계획을 읽음 · 미르도 같은 자리(utils.planPosWins). 옛 기록은 그대로.
@@ -161,7 +162,8 @@ export const APP_VERSION = 'TallyOne 5.73'   // 5.73 «돌아오기와 찾기» 
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.71 에 이어 — 화면 설정에서 «돌아오기와 찾기» 새 화면을 켤 수 있습니다. 켜면 하던 자리로 한 번에 돌아가고 컨 번호 찾기가 맨 위에 옵니다.';
+export const APP_NOTE = '5.71 에 이어 — 수석 상황판의 호기별 대수를 양하와 선적으로 나눠 셉니다. 검수원 활동의 오늘 대수에 보관된 배도 들어갑니다.'
+// (앞 판) APP_NOTE = '5.71 에 이어 — 화면 설정에서 «돌아오기와 찾기» 새 화면을 켤 수 있습니다. 켜면 하던 자리로 한 번에 돌아가고 컨 번호 찾기가 맨 위에 옵니다.';
 // (앞 판) APP_NOTE = '[관리] 5.72 X-RAY 봉인에 새 화면이 생겼습니다. 메뉴의 화면 · 소리 · 글자에서 고르며 처음에는 지금 화면입니다.';
 // (앞 판) APP_NOTE = '5.71 콘앱 첫 화면이 바뀌었습니다. 호기마다 할 일이 카드로 뜨고 아래 탭 다섯으로 옮겨 다닙니다.'
 // (앞 판) APP_NOTE = '5.70 보완 — 컨을 맞교환한 뒤 선적확인을 누르면 카드에 보이는 자리 그대로 저장됩니다. 미르도 바뀐 자리를 답합니다.';
@@ -9550,6 +9552,17 @@ export function craneBoardOf(voyage, workers = [], recordsByMode = null, nowMs =
 //    «PCSZ 1 2 호기 작업 중단 하고 다른 선박 작업을 했을텐데 아직도 PCSZ 상황판에 남아 있습니다» · «아니면 작업 중단 상태이거나»).
 //    ⚠ 앱에 붙은 검수원(src live)이 있는 호기는 일하는 호기다. 일하는 호기가 하나도 없으면(배 전체가 쉼) 종전대로 전부 보인다.
 export const CRANE_STOP_MIN = 60;
+//  호기 줄의 «말 + 수» 한 벌 — 말이 «양하»면 양하 수, «선적»이면 선적 수다. 종전에는 둘을 더한 수(done)에 지금 방향의 이름만 붙였다.
+//    지금 방향 = craneBoardOf 가 준 mode. mode 가 비었는데 한쪽만 있으면 그쪽. 방향을 못 가르면(dis·lod 모두 0 인데 done 있음 · 둘 다 있는데 mode 없음) «작업 N대».
+//    total 은 두 방향을 더한 수 — «옛 호기 N대 포함» 처럼 두 방향을 함께 센 글을 붙일 때 화면이 같이 보인다.
+export function craneCountOf(c) {
+  const done = Number(c && c.done) || 0, dis = Number(c && c.dis) || 0, lod = Number(c && c.lod) || 0;
+  let m = c && (c.mode === 'loading' || c.mode === 'discharge') ? c.mode : (dis && !lod ? 'discharge' : lod && !dis ? 'loading' : '');
+  if (done && !dis && !lod) m = '';
+  const word = m === 'loading' ? '선적' : m === 'discharge' ? '양하' : '작업';
+  const n = m === 'loading' ? lod : m === 'discharge' ? dis : done;
+  return { mode: m, word, n, total: done, text: `${word} ${n}대` };
+}
 //  ★ 4.77 — **호기 이동 보고(type 'crane_move') 읽기 한 벌.** 호기 번호 → { state:'left'|'back', kind, ts } (마지막 보고). 철수·이동(떠남) = left · 복귀 · 철수/이동의 도착 호기(to) = back.
 //  미르의 말·작업 보고 «호기 이동» 단추가 같은 보고를 쓰고, 수석 상황판(멈춘 호기)·호기별 집계·갱 수 계산이 이것을 읽는다.
 //  ★ 5.68 — 보고 목록을 «있었던 때» 순으로 편 것. 철수·이동·복귀를 읽는 곳(상황판·검수원 수·홈·미르 속도·철수 취소)은 모두 이것과 아래 craneLeftSpansOf 만 본다.
@@ -10806,6 +10819,22 @@ export function planIsPast(startMs, endMs, now = Date.now()) {
  */
 export function planIsLive(startMs, endMs, now = Date.now()) {
   return !!startMs && (!endMs || endMs >= now);
+}
+/** 자료 센터의 배 차례 — ⓪작업 중(isWorkingNow) ①예정·밀린 배(시작 가까운 순) ②예정 없는 배 ③지난 배(늦게 끝난 것이 위). list 는 [{ key, v }].
+ *  «지난 배» — 떠났거나(voyageHasLeft) 계획 끝이 지난 배. 끝을 모르는 배는 시작이 오늘 0시보다 앞이면 지난 배로 본다(오늘 일할 배가 그 뒤로 밀리지 않게).
+ *  판정은 전부 위 한 벌(isWorkingNow·planIsLive·planEndCompare·voyageHasLeft)을 부른다. planDate 는 한국 시각 «YYYY-MM-DD HH:MM ~ …» 이고 기기 시간대로 읽는다(voyagePlanMs 그대로). */
+export function dataCenterOrder(list, now = Date.now()) {
+  const day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+  const rank = ({ v }) => {
+    const s = voyagePlanMs(v), e = voyagePlanEndMs(v);
+    if (isWorkingNow(v, now)) return { g: 0, s, e };
+    if (voyageHasLeft(v, now)) return { g: 3, s, e };
+    if (!s) return { g: 2, s, e };
+    return { g: planIsLive(s, e, now) && (e || s >= day0.getTime()) ? 1 : 3, s, e };
+  };
+  return [...(list || [])].map((x) => ({ x, r: rank(x) })).sort((a, b) => a.r.g - b.r.g
+    || (a.r.g <= 1 ? (a.r.s - b.r.s || planEndCompare(a.r.e, b.r.e)) : a.r.g === 3 ? (b.r.e || b.r.s) - (a.r.e || a.r.s) : 0)
+    || (a.x.key < b.x.key ? -1 : a.x.key > b.x.key ? 1 : 0)).map((o) => o.x);
 }
 /** 정렬 비교 — 같은 시작이면 **끝나는 시각이 빠른 배가 위**(검수사 1.77-01 «먼저 사라지기 때문입니다»), 끝을 모르면 뒤. sort 콜백 안에서 `|| planEndCompare(a끝, b끝)` 로 잇는다. */
 export function planEndCompare(endA, endB) {

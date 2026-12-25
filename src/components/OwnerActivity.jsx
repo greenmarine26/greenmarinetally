@@ -79,7 +79,8 @@ function WhoGrid({ b, onPick, kind }) {
             style={{ minHeight: 30, border: 0, background: 'transparent', color: C.FG, fontSize: 14, fontWeight: 700, textAlign: 'left', padding: 0, overflow: 'hidden', whiteSpace: 'nowrap', letterSpacing: kind === 'cone' ? 1 : 0, textDecoration: 'underline', textDecorationColor: C.LINE, textUnderlineOffset: 3 }}>{p.label}</button>
           {b.days.map((d) => {
             const n = p.byDay[d] || 0;
-            return <div key={d} data-act-cell={`${p.id}|${d}`} data-n={n} style={{ height: 22, borderRadius: 6, background: TONE[cellTone(n)], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#ffffff' }}>{n || ''}</div>;
+            const dot = !n && p.seen && p.seen[d] ? '·' : '';   // 화면은 안 열고 기록만 있는 날
+            return <div key={d} data-act-cell={`${p.id}|${d}`} data-n={n} style={{ height: 22, borderRadius: 6, background: TONE[cellTone(n)], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#ffffff' }}>{n || dot}</div>;
           })}
         </React.Fragment>
       ))}
@@ -207,7 +208,7 @@ export default function OwnerActivity({ side, onSide, voyages, days, tally, cone
       {src.rows === null && !src.err && <div style={{ fontSize: 13, color: C.DIM }}>읽는 중…</div>}
       {src.rows !== null && (
         <>
-          <Head title="누가 썼나" sub={isT ? '7일 · 칸 숫자 = 그날 연 화면 수 · 이름을 누르면 기록' : `7일 쓴 기기 ${cb.total}대 중 많이 쓴 ${Math.min(cb.total, CONE_GRID_MAX)}대 · 고유 코드${cb.fresh ? ` · 처음 쓴 기기 ${cb.fresh}대` : ''}`} />
+          <Head wrap title="누가 썼나" sub={isT ? '7일 · 칸 숫자 = 그날 연 화면 수 · 점(·)은 화면을 안 연 기록 · 이름을 누르면 기록' : `7일 쓴 기기 ${cb.total}대 중 많이 쓴 ${Math.min(cb.total, CONE_GRID_MAX)}대 · 고유 코드${cb.fresh ? ` · 처음 쓴 기기 ${cb.fresh}대` : ''}`} />
           <div style={box}><WhoGrid b={b} kind={side} onPick={setPick} /></div>
           <Head title="몇 시에 쓰나" sub="7일 합" />
           <div style={box}><HourBars b={b} /></div>

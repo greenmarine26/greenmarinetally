@@ -91,7 +91,8 @@ const voyVslOf = (voyages, key) => String((voyages && voyages[key] && voyages[ke
 
 /**
  * 활동 한 쪽(검수앱 또는 콘앱)의 세 칸 — 누가 썼나(사람·기기 × 날 칸표) · 몇 시에 쓰나(24칸) · 선박별 인원.
- *   kind 'tally' — rows = activity_log 줄({who, at, type, route?, voyageKey?, day}). 칸 숫자 = 그날 남긴 기록 수(로그인·화면 열람·조회 — 그 사람이 그날 연 화면 수).
+ *   kind 'tally' — rows = activity_log 줄({who, at, type, route?, voyageKey?, day}). 칸 숫자 = 그날 연 화면 수(type 'view' 만 센다). total 은 그 합.
+ *                  로그인·조회만 있는 사람도 줄은 남고, 그런 날은 seen[day] 만 선다(화면은 0 이 아니라 «·»). «몇 시에»는 그 기록까지 모두 센다.
  *                  선박별 인원 = 그 배 항차 화면을 연 사람 수와 이름. opt.skip = 빼는 이름(소유자·숨김 계정) · opt.voyages = 지금 항차(배 이름 찾기).
  *   kind 'cone'  — rows = access_log 줄. 칸 숫자 = 그날 콘앱을 연 기록 수(cone·coneVoy). 내 기기(skip 줄)는 뺀다. 칸표는 많이 쓴 opt.max(10)대까지.
  *                  선박별 인원 = 그 배를 연 기기 수. 신규 = 30일 기록에서 처음 보인 날이 이 7일 안인 기기(기록 첫날은 셈하지 않는다).
@@ -123,9 +124,12 @@ export function activityBoard(kind, rows, opt) {
     if (!inDays.has(day)) continue;
     const id = kind === 'cone' ? String(r.d) : String(r.who || '').trim();
     if (!id || (kind === 'tally' && skip.has(id))) continue;
-    const w = who[id] || (who[id] = { id, label: kind === 'cone' ? coneDevShort(id) : id, total: 0, byDay: {} });
-    w.total += 1;
-    w.byDay[day] = (w.byDay[day] || 0) + 1;
+    const w = who[id] || (who[id] = { id, label: kind === 'cone' ? coneDevShort(id) : id, total: 0, byDay: {}, seen: {} });
+    w.seen[day] = true;
+    if (kind === 'cone' || r.type === 'view') {
+      w.total += 1;
+      w.byDay[day] = (w.byDay[day] || 0) + 1;
+    }
     const at = Number(r.at) || 0;
     if (at) hours[new Date(at).getHours()] += 1;
     let vsl = '';

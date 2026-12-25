@@ -3858,8 +3858,8 @@ function EsealRangeCard({ voyageKey, info, inspector, voyInfo }) {
 //   ListTab·LoloTab 공용 — 로컬 즉답만(AI 폴백·오답 신고는 ▶ 작업 시작 탭). 후속 버튼·«← 이전 답으로» 는
 //   SearchPanel 1.84-03 과 같은 규칙(검수사: «브리핑에서 누른 버튼은 반드시 되돌아 가기 버튼»).
 function InlineAnswerCard({ ask, setAsk, containers: rawContainers, xrayMap = null, mode, onFallback, onOpenPlan, vsl = '', pier = '', briefCtx = null }) {   // 2.01: briefCtx
-  const carrierContacts = useCarrierContacts();   // 1.89: «관련 선사·담당자» 즉답용
-  const shipSpeed = useShipSpeed();   // 1.93-01: 시작 전 «얼마나 걸릴까» 실측 예측
+  const carrierContacts = useCarrierContacts(`${ask?.at || 0}|${ask?.q || ''}`);   // 1.89: «관련 선사·담당자» 즉답용
+  const shipSpeed = useShipSpeed(`${ask?.at || 0}|${ask?.q || ''}`);   // 1.93-01: 시작 전 «얼마나 걸릴까» 실측 예측
   /* 5.23-04 — 검색줄 미르의 X-RAY 셈. 이 카드의 컨에는 X-RAY 표식(_xray)이 없어 «X-RAY 몇대» 가 0대로 답했다(XTPG 550E — 필터 칩은 xrayMap 으로 1대).
        칩과 같은 xrayMap 한 벌로 양하 컨에만 표식을 붙인다(SearchPanel·flattenVoyages 와 같은 규칙). */
   const containers = useMemo(() => {

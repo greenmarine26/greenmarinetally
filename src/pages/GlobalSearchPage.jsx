@@ -23,6 +23,7 @@ import { mirSee } from '../mir.js';   // 2.47: 한 대를 보는 겹   // 2.34: 
 // 4.89: 작업용 검색줄에는 미르 얼굴을 그리지 않는다(검수사 2026-11-12 19:41) — MirFace import 를 뺐다
 import { fbAddClaudeMemo, fbSetVoyageCraneCrew, fbSetCrewPool } from '../firebase.js';   // 3.8: 홈에서 «OBWH 1호기 이인철» 등록   // 2.06: 무응답 자동 신고 (2.03 데미지 사진 단건은 DamageHistoryCard 로 갔다)
 import { matchPortMis, lookPortMis } from '../portMisMatch.js';   // 1.68: "STSE 출항 몇 시" — 배 이름 맥락으로 즉답
+import { needRead, readFailed, readView, readViewAll } from '../readMemo.js';   // 못 읽음은 기억하지 않는다
 import { fbGetSimple, fbListArchive } from '../firebase.js';   // 1.69: 오답·마감·월통계 — 물었을 때 1회 읽고 캐시
 import { runDeviceCmd, deviceCmdWaitsForSubmit } from '../utils.js';   // 2.40: 미르 조작(밝기·소리) 실행 단일 벌 · 4.23 2차: 글자는 전송 때만
 import { mirWorkCtx, activeChoiceName } from '../workChoice.js';
@@ -81,38 +82,40 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
   //   구독이 없는 노드라 질문이 오면 그때 GET 하고 세션 동안 캐시한다.
   //   ⚠ fbListArchive 는 키당 메타 4건 GET — 자동 호출 금지(1.6 사고: 요청 1,120건). 질문이 왔을 때만 1회.
   const [chiefData, setChiefData] = useState({});
+  const askKey = `${askedAt || 0}|${debouncedQuery}`;   // 못 읽은 것은 다음 물음(다시 누름 포함)에 다시 읽는다 — readMemo 한 벌
+  const chiefView = useMemo(() => readViewAll(chiefData, askKey), [chiefData, askKey]);
   useEffect(() => {
     if (!isChief) return;   // 1.69-01: 검수원은 수석 노드(feedback·tally_pending·archive)를 읽지 않는다
     const q = debouncedQuery || '';
     if (q.length < 2) return;
     const want = [];
-    if (/오답|미회신|피드백/.test(q) && chiefData.feedback === undefined) want.push(['feedback', () => fbGetSimple('feedback'), {}]);
-    if (RZOR_LEARN_RE.test(q) && chiefData.rzorLearn === undefined) want.push(['rzorLearn', () => fbGetSimple('rzor_learn/summary'), {}]);   // 4.44
-    if (/마감|텔리/.test(q) && chiefData.tallyPending === undefined) want.push(['tallyPending', () => fbGetSimple('tally_pending'), {}]);
-    if (/이번\s*달|지난\s*달|저번\s*달|월\s*(?:통계|실적|물량)|선사\s*순위|어제\s*실적|완료\s*(?:항차|된\s*배)|보관|몇\s*항차|최근\s*완료/.test(q) && chiefData.archiveList === undefined) want.push(['archiveList', fbListArchive, []]);   // 2.37: «보관»·«몇 항차»(검수사 «몇항차 텔리 보관하고 있어»)
+    if (/오답|미회신|피드백/.test(q) && needRead(chiefData.feedback, askKey)) want.push(['feedback', () => fbGetSimple('feedback'), {}]);
+    if (RZOR_LEARN_RE.test(q) && needRead(chiefData.rzorLearn, askKey)) want.push(['rzorLearn', () => fbGetSimple('rzor_learn/summary'), {}]);   // 4.44
+    if (/마감|텔리/.test(q) && needRead(chiefData.tallyPending, askKey)) want.push(['tallyPending', () => fbGetSimple('tally_pending'), {}]);
+    if (/이번\s*달|지난\s*달|저번\s*달|월\s*(?:통계|실적|물량)|선사\s*순위|어제\s*실적|완료\s*(?:항차|된\s*배)|보관|몇\s*항차|최근\s*완료/.test(q) && needRead(chiefData.archiveList, askKey)) want.push(['archiveList', fbListArchive, []]);   // 2.37: «보관»·«몇 항차»(검수사 «몇항차 텔리 보관하고 있어»)
     if (!want.length) return;
     setChiefData((d) => { const n = { ...d }; want.forEach(([k]) => { n[k] = null; }); return n; });   // null = 읽는 중
     want.forEach(([k, fn, fallback]) => fn()
       .then((v) => setChiefData((d) => ({ ...d, [k]: v ?? fallback })))
-      .catch((e) => { console.warn('[통합검색] 노드 읽기 실패 —', k, e); setChiefData((d) => ({ ...d, [k]: { __error: true } })); }));
-  }, [debouncedQuery, chiefData]);
+      .catch((e) => { console.warn('[통합검색] 노드 읽기 실패 —', k, e); setChiefData((d) => ({ ...d, [k]: readFailed(askKey) })); }));
+  }, [debouncedQuery, chiefData, askKey]);
 
   // TallyOne 2.41: 미르 — 선박 연락처(RTDB shipContacts). 수석·검수원 공용(chiefData와 별도 — isChief로 안 가른다).
   //   물었을 때만 1회 GET하고 세션 캐시 — chiefData와 같은 방식(1.69).
   const [shipContacts, setShipContacts] = useState(undefined);   // undefined=아직 안 물음, null=읽는 중
   useEffect(() => {
     if (!parsed.contactQuery) return;
-    if (shipContacts !== undefined) return;
+    if (!needRead(shipContacts, askKey)) return;
     setShipContacts(null);
-    fbGetSimple('shipContacts').then((v) => setShipContacts(v || {})).catch(() => setShipContacts({}));
-  }, [parsed.contactQuery, shipContacts]);
+    fbGetSimple('shipContacts').then((v) => setShipContacts(v || {})).catch((e) => { console.warn('[통합검색] 연락처 읽기 실패 —', e); setShipContacts(readFailed(askKey)); });
+  }, [parsed.contactQuery, shipContacts, askKey]);
 
   // ── TallyOne 1.68: 배 이름 맥락 ──
   //   "STSE 출항 몇 시"·"HAYN 양하 자료 다 있어"처럼 질문에 배가 지정되면 그 항차를 맥락으로 잡는다.
   //   종전에는 배를 지정해도 무시하고 "항차 화면 가서 물어보세요"로 떠넘겼다(검수사 지적 2026-08-13).
-  const carrierContacts = useCarrierContacts();   // 1.89
-  const shipSpeed = useShipSpeed();   // 1.92
-  const ediPattern = useEdiPattern();   // 1.97
+  const carrierContacts = useCarrierContacts(askedAt);   // 1.89
+  const shipSpeed = useShipSpeed(askedAt);   // 1.92
+  const ediPattern = useEdiPattern(askedAt);   // 1.97
   //  ★ 2.58: 뜻·방법 갈래(asking)가 잡힌 질문에는 이력 카드를 띄우지 않는다 — 판정은 DamageHistoryCard.damageHistoryQueryOf 한 벌(4.22-04 떠 있는 미르와 공용).
   const dmgQ = useMemo(() => damageHistoryQueryOf(debouncedQuery, parsed), [debouncedQuery, parsed]);
   /* ★ 2.86 (검수사 실측 2026-08-29) — 홈(수석 대시보드) 미르도 플랜을 연다.
@@ -189,12 +192,12 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
     const q = debouncedQuery || '';
     if (q.length < 3 || shipCtx) return;
     if (!/진행|얼마나\s*(?:했|됐)|어디까지|다\s*했|몇\s*프로|퍼센트|현황(?!\s*판)|끝났|몇\s*대\s*(?:했|됐)/.test(q) || /자료/.test(q)) return;
-    if (chiefData.archiveList !== undefined) return;
+    if (!needRead(chiefData.archiveList, askKey)) return;
     setChiefData((d) => ({ ...d, archiveList: null }));   // null = 읽는 중
     fbListArchive()
       .then((v) => setChiefData((d) => ({ ...d, archiveList: v ?? [] })))
-      .catch((e) => { console.warn('[통합검색] 보관소 읽기 실패 —', e); setChiefData((d) => ({ ...d, archiveList: { __error: true } })); });
-  }, [debouncedQuery, shipCtx, chiefData, isChief]);
+      .catch((e) => { console.warn('[통합검색] 보관소 읽기 실패 —', e); setChiefData((d) => ({ ...d, archiveList: readFailed(askKey) })); });
+  }, [debouncedQuery, shipCtx, chiefData, isChief, askKey]);
 
   // ── V9.14: 통합검색 즉답 — 종전에는 "브리핑·몇 시야·날씨" 등이 여기서 전부 무응답이었다.
   //   시간·자기소개처럼 항차와 무관한 질문은 바로 답하고,
@@ -225,7 +228,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
     return answerOneRaw(Q, {
       app: 'tally', smallTalkLast: true, workOnly: true,   /* 4.89: 검색줄은 작업용 — 잡담·생활회화는 «미르야» 안내 한 줄 */ execDevice: false, modeChoice: 'both', _trace: traceRef.current,
       _utterAt: askedAt || 0,   // 3.68 [mirThread]: 접수 표 — 같은 접수를 다시 그려도 «응» 이 같은 제안으로 풀린다
-      voyages, flat, shipCtx: shipCtx || null, isChief, chiefData, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts,
+      voyages, flat, shipCtx: shipCtx || null, isChief, chiefData: chiefView, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts: readView(shipContacts, askKey),
       bayPairs: (shipCtx && shipCtx.v) ? (() => { try { return getBayPairs(flat.filter((c) => c.voyageKey === shipCtx.key), String(shipCtx.info?.imo || ''), String(shipCtx.info?.vsl || '')); } catch (e) { return null; } })() : null,
       computeTallyData, matchPortMis, lookPortMis,   // 콘앱 번들을 무겁게 하지 않으려고 화면이 싣는 두 함수
     });
@@ -235,7 +238,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
   const [modelState, setModelState] = useState({ q: '', pending: false, text: null, via: null });
   const _rulesFor = (cq) => answerOneRaw(cq, {
     app: 'tally', smallTalkLast: true, workOnly: true,   /* 4.89: 검색줄은 작업용 — 잡담·생활회화는 «미르야» 안내 한 줄 */ execDevice: false, modeChoice: 'both',
-    voyages, flat, shipCtx: shipCtx || null, isChief, chiefData, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts,
+    voyages, flat, shipCtx: shipCtx || null, isChief, chiefData: chiefView, heartbeat, portMisData, carrierContacts, shipSpeed, ediPattern, shipContacts: readView(shipContacts, askKey),
     bayPairs: (shipCtx && shipCtx.v) ? (() => { try { return getBayPairs(flat.filter((c) => c.voyageKey === shipCtx.key), String(shipCtx.info?.imo || ''), String(shipCtx.info?.vsl || '')); } catch (e) { return null; } })() : null,
     computeTallyData, matchPortMis, lookPortMis,
   });

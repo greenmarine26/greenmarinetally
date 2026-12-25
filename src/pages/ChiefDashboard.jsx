@@ -1,5 +1,5 @@
 import { logWork, logOutput } from '../activityLog.js';   // 5.66 «한 일»
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { LegendHero, LegendRows, LegendFE, LegendCompactRow } from '../components/LegendMotion.jsx';   // 5.02: 별첨1·2 모션 그림 + 4척 한 줄 요약
 import ChiefIdleBoard from '../components/ChiefIdleBoard.jsx';   // 5.33: 상황판 대기 화면(예정 선박 자료 상태 · 미르 브리핑)
 import { buildIdleRows } from '../chiefIdle.js';
@@ -7,7 +7,7 @@ import ChiefMirBar, { HUD_TIGHT, useBarTight } from '../components/ChiefMirBar.j
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
 import { FitBox } from '../components/FitBox.jsx';   // 3.48: 한 벌 — 베이뷰 작업과 공용
 import { Users, Clock, Library, Ship, AlertTriangle, CheckCircle2, Trash2, Lock, FileSpreadsheet, Truck, Send } from 'lucide-react';   // 4.24: Anchor 는 옛 보드 머리와 함께 뺐다
-import { fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolveFeedback, fbDeleteFeedback, fbClearFeedback, db, fbSubscribeAllReports, fbDeleteWorkReport, fbArchiveVoyageBeforeDelete, fbDeleteVoyage, fbSubscribeBroadcast, fbSetBroadcast, fbClearBroadcast, fbSubscribeBroadcastReads, fbListArchive, fbListTallyPending, fbRestoreVoyageFromArchive, fbCleanupArchive, fbIsOnline } from '../firebase.js';   
+import { fbGetMyArchivedToday, fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolveFeedback, fbDeleteFeedback, fbClearFeedback, db, fbSubscribeAllReports, fbDeleteWorkReport, fbArchiveVoyageBeforeDelete, fbDeleteVoyage, fbSubscribeBroadcast, fbSetBroadcast, fbClearBroadcast, fbSubscribeBroadcastReads, fbListArchive, fbListTallyPending, fbRestoreVoyageFromArchive, fbCleanupArchive, fbIsOnline } from '../firebase.js';   
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis, shownInfo } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
@@ -19,6 +19,8 @@ import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 상황판 «검수원 N명» — 로그인 현황판과 같은 한 벌(검수사 2026-12-04 04:30 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»)
 import { clockText } from '../spokenClock.js';   // 5.68: 철수한 시각
+import { craneCountOf } from '../utils.js';   // 호기 줄의 «말 + 수» 한 벌
+import { inspectorWorkOf, keepGoneVoyages, kstDayStart } from '../inspectorBoard.js';   // «검수원 활동» 셈(지금 항차 + 오늘 보관한 항차)
 import { craneMoveStateOf, CRANE_MOVE_KO, reportFootText } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
 import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
@@ -508,28 +510,44 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
       .sort((a, b) => (b.info.createdAt || 0) - (a.info.createdAt || 0));
   }, [voyages]);
 
+  //  «검수원 활동» — 지금 항차에 오늘 보관소로 넘어간 항차를 더한다. 보관소는 이 칸을 펼칠 때 한 번만 읽는다(홈 «나 오늘»과 같은 fbGetMyArchivedToday).
+  //    펼친 뒤에(또는 그 전에) 보관된 항차는 마지막으로 본 완료 기록을 쥐고 있어(goneVoyages) 오늘 수가 줄지 않는다.
+  const [inspOpen, setInspOpen] = useState(false);
+  const [archToday, setArchToday] = useState({ voyages: {}, failed: [], loading: false });
+  const goneRef = useRef({});
+  const prevVoyRef = useRef(voyages);
+  const goneVoyages = useMemo(() => {
+    goneRef.current = keepGoneVoyages(prevVoyRef.current, voyages, goneRef.current);
+    prevVoyRef.current = voyages;
+    return goneRef.current;
+  }, [voyages]);
+  //  한국 날짜 — 접속 신호·30초 시계(hbNow)로 다시 그려질 때마다 새로 읽는다. 날이 바뀌면 «오늘» 을 다시 세고, 보관소도 다시 읽는다.
+  const inspDay = kstDayStart(Date.now());
+  useEffect(() => {
+    if (!inspOpen) return undefined;
+    let alive = true;
+    setArchToday((p) => ({ ...p, loading: true }));
+    fbGetMyArchivedToday(inspDay, Object.keys(voyages || {}))
+      .catch((e) => { console.warn('[검수원 활동] 보관소 읽기 실패 —', e); return { voyages: {}, failed: ['tally_pending'] }; })
+      .then((r) => {
+        //  일부를 못 읽었으면 앞서 잘 읽은 항차는 지우지 않는다(홈 «나 오늘»과 같은 규칙)
+        if (alive) setArchToday((prev) => ({ voyages: (r.failed && r.failed.length) ? { ...prev.voyages, ...r.voyages } : (r.voyages || {}), failed: r.failed || [], loading: false }));
+      });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inspOpen, inspDay]);
+  const inspectorWork = useMemo(
+    () => inspectorWorkOf({ live: voyages, gone: goneVoyages, archived: archToday.voyages, now: Date.now() }),
+    [voyages, goneVoyages, archToday.voyages, inspDay],
+  );
+  //  못 읽은 항차 가운데 지금 항차·방금 본 항차로 이미 센 것은 빼고 말한다
+  const archIndexFail = archToday.failed.includes('tally_pending');
+  const archFailN = archToday.failed.filter((k) => k !== 'tally_pending' && !(voyages || {})[k] && !goneVoyages[k]).length;
+
   // 검수원별 일일 통계
   const inspectorStats = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayMs = today.getTime();
-
     const stats = {};
-    Object.values(voyages || {}).forEach(v => {
-      ['discharge', 'loading'].forEach(mode => {
-        const sec = v?.[mode];
-        if (!sec) return;
-        Object.values(sec.completed || {}).forEach(comp => {
-          if (!comp.by || comp._bundleOf) return;   // 5.47: 묶음 나머지(대표번호를 따라 보인 완료)는 검수원 대수에서 뺀다 — 묶음 1대
-          if (!stats[comp.by]) stats[comp.by] = { name: comp.by, total: 0, today: 0, lastAt: 0, dis: 0, loa: 0 };
-          stats[comp.by].total++;
-          if (mode === 'discharge') stats[comp.by].dis++;
-          else stats[comp.by].loa++;
-          if (comp.at >= todayMs) stats[comp.by].today++;
-          if (comp.at > stats[comp.by].lastAt) stats[comp.by].lastAt = comp.at;
-        });
-      });
-    });
+    for (const [name, p] of Object.entries(inspectorWork.people)) stats[name] = { ...p };
 
     // 활동 정보 합치기
     Object.values(inspectors || {}).forEach(i => {
@@ -544,7 +562,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     // TallyOne 1.73: 개발·시험 계정은 소유자에게만 보인다(집계에는 손대지 않고 목록에서만 뺀다).
     return Object.values(stats).filter(x => isVisibleStaff(x.name, isOwnerName(inspector)))
       .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
-  }, [voyages, inspectors, inspector]);
+  }, [inspectorWork, inspectors, inspector]);
 
   // V7.40: 실시간 보드용 — 항차별 작업 중 검수원 (90초 이내 활동, HomePage activeInspectors와 동일 기준)
   // V7.99-8 (메모6): 작업 위치(호기·베이·홀드/데크·잔여)도 포함 — 수석이 어디 작업 중인지 본다.
@@ -776,7 +794,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     { id: 'data', ico: '📦', name: '자료', sub: '자료 현황 · 베이매트릭스 · PORT-MIS · 엠티 · LOLO',
       badge: readiness.short.length ? `부족 ${readiness.short.length}` : '준비 완료' },
     { id: 'people', ico: '👷', name: '사람·알림', sub: '검수원 활동 · 공지 · 오답 · 통합 검색',
-      badge: `${inspectorStats.length}명` },
+      badge: '' },   // 사람 수는 펼쳐 보관소를 읽기 전후가 달라 적지 않는다(접힌 칸 제목과 같다)
     { id: 'edit', ico: '🖐', name: '편집 (주의)', sub: '베이상세 · 컨펌용 플랜', badge: '수석 전용', danger: true },
   ].filter((g) => !(execOnly && g.id === 'edit'));   // 5.54 임원진에게는 편집 묶음이 없다
   const curGroup = (() => {
@@ -927,12 +945,16 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     if (gid === 'people') return (
       <>
       {/* 전체 검수원 진행률 (인원 무제한) */}
-      <Fold id="inspectors" title={`👷 검수원 활동 (${inspectorStats.length}명)`} open={!!openSecs.inspectors} onToggle={() => toggleSec('inspectors')}>
+      <Fold id="inspectors" title={openSecs.inspectors ? `👷 검수원 활동 (${inspectorStats.length}명)` : '👷 검수원 활동'} open={!!openSecs.inspectors} onToggle={() => toggleSec('inspectors')}>
       <div className="bg-ink-900 border border-line rounded-btn p-3">
         <div className="flex items-center gap-2 mb-3">
           <Users className="w-4 h-4 text-amber-400"/>
           <div className="text-sm font-bold text-dim-100">검수원 활동 ({inspectorStats.length}명)</div>
         </div>
+        <PanelOpenProbe onOpen={setInspOpen}/>
+        {archToday.loading && <div className="text-2xs text-dim-400 mb-2" data-insp-arch="loading">오늘 보관한 배를 읽는 중입니다.</div>}
+        {!archToday.loading && archIndexFail && <div className="text-2xs text-amber-300 mb-2" data-insp-arch="index-fail">보관소 목록을 읽지 못했습니다. 오늘 보관한 배의 대수가 빠져 있을 수 있습니다.</div>}
+        {!archToday.loading && archFailN > 0 && <div className="text-2xs text-amber-300 mb-2" data-insp-arch="fail">{archFailN}항차 못 읽음. 그 배의 오늘 대수가 빠져 있습니다.</div>}
         {inspectorStats.length === 0 ? (
           <div className="text-xs text-dim-400 text-center py-4">아직 검수 기록 없음</div>
         ) : (
@@ -941,6 +963,9 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
               <InspectorRow key={s.name} s={s}/>
             ))}
           </div>
+        )}
+        {(inspectorWork.noName.total > 0 || inspectorWork.noName.today > 0) && (
+          <div className="text-2xs text-dim-400 mt-2" data-insp-noname="1">사람 이름 없는 완료 {inspectorWork.noName.total}대(지금 있는 배) · 오늘 {inspectorWork.noName.today}대.</div>
         )}
       </div>
       </Fold>
@@ -2328,6 +2353,12 @@ export function InlineNotice({ notice, onClose }) {
 
 // 4.24: BigStat(전체 확인 · 누락) 두 칸은 뺐다 — 각 보드 행의 «완료/전체» 가 그 숫자이고(NaN 수리는 computeStats), 누락은 상태 줄 «누락 N» 칩이 말한다.
 
+//  접이 칸이 펴져 있는 동안만 올라온다(Fold 는 열렸을 때만 안을 그린다) — 펼친 때를 화면에 알린다
+function PanelOpenProbe({ onOpen }) {
+  useEffect(() => { onOpen(true); return () => onOpen(false); }, [onOpen]);
+  return null;
+}
+
 function InspectorRow({ s }) {
   return (
     <div className="bg-ink-800/40 border border-line rounded-pill p-2 flex items-center gap-2">
@@ -2342,7 +2373,7 @@ function InspectorRow({ s }) {
         <div className="text-2xs text-dim-400 mono flex items-center gap-2 flex-wrap">
           <span><span className="text-emerald-400 font-bold">{s.today}</span> 오늘</span>
           <span>·</span>
-          <span><span className="text-dim-200 font-bold">{s.total}</span> 누적</span>
+          <span><span className="text-dim-200 font-bold">{s.total}</span> 지금 있는 배</span>
           {s.lastAt > 0 && (
             <>
               <span>·</span>
@@ -2585,7 +2616,7 @@ export function LiveShipCard({ portMisData = null, actor = '', canAct = false, n
       <div className="sm:w-[75%] sm:h-full sm:min-h-0 sm:border-l sm:border-line sm:pl-1 flex flex-col gap-0.5">
         <div className="text-2xs text-dim-400 font-bold flex items-center gap-1.5 flex-wrap">
           <span>지금 작업 중인 베이</span>
-          <span className="text-dim-500 font-normal"> · {cranes.length ? `${cranes.map((c) => `${c.no}호기 ${c.done}대`).join(' · ')} — ` : ''}호기별 자리가 안 와 베이로 묶었습니다</span>
+          <span className="text-dim-500 font-normal"> · {cranes.length ? `${cranes.map((c) => `${c.no}호기 ${craneCountOf(c).text}`).join(' · ')} — ` : ''}호기별 자리가 안 와 베이로 묶었습니다</span>
           {openBtn(bayMore)}
           {bayHead}
         </div>
@@ -2636,7 +2667,9 @@ export function LiveShipCard({ portMisData = null, actor = '', canAct = false, n
                   <span className="text-sm font-black text-cyan-200">{c.no}호기</span>
                   <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name ? `검수원 ${c.name}` : '검수원'}{/* 5.37-02: 이름 모르는 호기도 검수원은 있다 — 접속하면 «검수원 홍길동», 접속 안 하면 «검수원»(검수사 2026-12-04 04:30 · 04:53 «검수원 홍길동 접속한경우 검수원 접속안한 경우») */}</span>
                   {showAi && (!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
-                  <span className={c.mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{c.mode === 'loading' ? '선적' : '양하'} {c.done}대</span>
+                  <span className={craneCountOf(c).mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{craneCountOf(c).text}</span>
+                  {/* 한 방향의 수만 보이는데 아래 두 글은 두 방향을 함께 센 수라, 보이는 수와 다를 때는 모두 몇 대인지 먼저 적는다 */}
+                  {((c.fold && c.fold.length > 0) || (c.relab && c.relab.n > 0)) && craneCountOf(c).n !== craneCountOf(c).total && <span className="text-dim-400" data-crane-total={c.no}>(양하·선적 모두 {craneCountOf(c).total}대)</span>}
                   {/* 4.58: 호기 교체 — 옛 호기는 줄에서 빠지고 여기에 «옛 호기 작업대수 N대 포함»으로 남는다 */}
                   {c.fold && c.fold.length > 0 && <span className="text-dim-400" data-crane-fold={c.no}>{c.fold.map((f) => `(${f.from}호기 작업대수 ${f.n}대 포함)`).join(' ')}</span>}
                   {/* 4.84: 사람이 고른 호기가 터미널 베이와 달라 이 호기로 읽은 입력 — 저장값은 그대로 */}

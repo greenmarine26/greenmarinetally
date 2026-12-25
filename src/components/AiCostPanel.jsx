@@ -57,7 +57,7 @@ export function consoleCardsOf(con, now = Date.now(), daysLeft = aiCreditDaysLef
   //  5.70: 만료일이 지난 뒤에 새로 적은 값(con.at 이 만료일 다음 날 0시(한국 시각) 이후)은 지난 크레딧이 아니다 — 흐리게도, 만료 안내도 하지 않는다.
   const expEnd = Date.parse(`${expire}T00:00:00+09:00`) + 86400000;
   const rewritten = !!(con && con.at && Number.isFinite(expEnd) && new Date(con.at).getTime() >= expEnd);
-  const expired = Number(daysLeft) < 0 && !rewritten;
+  const expired = !!con && Number(daysLeft) < 0 && !rewritten;   // 한 번도 안 적었으면(con 없음) «다시 적어 주세요» 를 말하지 않는다
   const expireNote = expired ? `만료일 ${creditExpireMMDD(expire)}이 지났습니다. 다시 적어 주세요` : '';
   const rawSpend = con && con.monthSpend != null && con.monthSpend !== '' && Number.isFinite(Number(con.monthSpend)) ? Number(con.monthSpend) : null;
   const rawCredit = con && con.credit != null && con.credit !== '' && Number.isFinite(Number(con.credit)) ? Number(con.credit) : null;

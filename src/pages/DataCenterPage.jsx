@@ -3,7 +3,7 @@
 //  지금 볼 수 있는 선박만 나온다(일반 검수원은 고른 1척 · 수석은 전부) — 목록은 App 이 넘기는 visibleVoyages 그대로이고 여기서 따로 읽지 않는다.
 import React, { useMemo, useState } from 'react';
 import { isViewOnlyNow } from '../workChoice.js';
-import { shiftCnSetOf } from '../utils.js';
+import { shiftCnSetOf, dataCenterOrder } from '../utils.js';
 import { computeStats } from './HomePage.jsx';
 import { matchShipPolicy } from '../shipPolicies.js';
 
@@ -45,11 +45,6 @@ function subOf(key, voyage) {
   } catch (e) { return ''; }
 }
 
-function planStampOf(voyage) {
-  const s = String(voyage?.info?.planDate || '');
-  return s.slice(0, 16);
-}
-
 export default function DataCenterPage({ voyages = {}, onDo }) {
   const [cur, setCur] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -57,11 +52,10 @@ export default function DataCenterPage({ voyages = {}, onDo }) {
   const acts = DC_ACTS.filter((a) => !(a.write && viewOnly));
   const act = acts.find((a) => a.k === cur) || null;
 
-  //  선박 목록 — 예정 일시가 늦은 것(곧 작업할 배)이 위. 일시가 없으면 뒤.
-  const ships = useMemo(() => Object.entries(voyages || {})
+  //  선박 목록 — 작업 중인 배, 그다음 예정이 가까운 차례. 예정 없는 배, 지난 배 순(차례 판정은 utils.dataCenterOrder 한 벌).
+  const ships = useMemo(() => dataCenterOrder(Object.entries(voyages || {})
     .filter(([, v]) => v && v.info)
-    .map(([key, v]) => ({ key, v, stamp: planStampOf(v) }))
-    .sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : a.key < b.key ? -1 : 1)), [voyages]);
+    .map(([key, v]) => ({ key, v }))), [voyages]);
 
   const rows = act ? ships.map((s) => ({ ...s, modes: dcModesOf(act, s.v) })).filter((s) => s.modes.length > 0) : [];
   const shown = showAll ? rows : rows.slice(0, 12);
