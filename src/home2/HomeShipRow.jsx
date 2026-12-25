@@ -214,6 +214,8 @@ function ShipRow({ v, crew, now, selected, expanded, onSelect }) {
           <span className="break-keep">{sched}</span>
         </span>
 
+        {v.prevPort ? <span className="block break-keep text-t1-xs font-semibold text-t1-info-hi" data-prevport="1">🚢 {v.prevPort}</span> : null}
+
         {hasLines ? (
           <span className="block space-y-t1-2">
             {showDis ? <RowBar label="양하" mode="discharge" side={disSide} voyage={disVoy} /> : null}

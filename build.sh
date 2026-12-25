@@ -447,6 +447,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_reportequip56701.cjs || { echo "✗ 5.67-01 보고의 내 호기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 04:30 — 등록보다 늦게 고른 호기 · 새로고침·재로그인
   node tools/smoke_mirreport568.cjs || { echo "✗ 5.68 미르에게 알리는 보고 연막검사 실패 — 배포 금지"; exit 1; }   # 5.68 ATPR 2657W 04:21 — 누가·몇 시 몇 분·몇 호기·무엇을 · 철수 구간 · 동방 짐작 호기 · 두 미르 칸
   node tools/smoke_portmisfit569.cjs || { echo "✗ 5.69 PORT-MIS 신고 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.69 지난·다음 기항 신고가 이번 항차에 안 붙는다 — 실자료 51항차 · 경계 앞뒤 1분 · 다섯 길 · 홈·항차·X-RAY 화면 · 미르(검수앱·콘앱)
+  node tools/smoke_prevport.cjs || { echo "✗ 5.74 앞 항구 출항 연막검사 실패 — 배포 금지"; exit 1; }   # 5.74 인천 출항 한 줄 — 판정 갈래·실자료 표본·항로표 KMV·미르·홈(옛·새)·항차 화면
   node tools/smoke_rzorseq570.cjs || { echo "✗ 5.70 RZOR 순번 재료 연막검사 실패 — 배포 금지"; exit 1; }   # 5.70 R137E~R142E — 터미널 실적 없이 완료 기록으로 덱 짐작 · 크레인 베이 22/14 · 가3~가7
   node tools/smoke_workfix57002.cjs || { echo "✗ 5.70-02 작업 화면 수리 연막검사 실패 — 배포 금지"; exit 1; }   # 5.70-02 닫기 뒤 데크 · 선적 홀드 끝 · 두 번 누름 · 호기 물음 한 번 · 중단 뒤 재개 띠 · 양하 취소 글 · 베이모드 첫 테두리
   NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_conebright31203.cjs || { echo "✗ 콘앱 3.12-03 밝은 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.12-03 콘 타이밍 카드·위 띠·배 목록 — 4단계 대비 4.5 이상 · 1~3단계 색 그대로

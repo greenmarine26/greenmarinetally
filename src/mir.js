@@ -52,6 +52,7 @@ import {
   crewNamesOf, otherShipAsk,   // 5.68: 그 배 조 등록에 있는 이름 · 말한 배가 열린 배인가,
   craneMoveEventsOf, crewCraneNo,
 } from './utils.js';
+import { prevPortLine, isPrevPortAsk, prevPortAnswer } from './prevPort.js';   // 5.74: 앞 항구(인천) 출항 — 판정·글 한 벌
 import { foldBbCargo } from './bbCargo.js';   // 5.67: 지난 항차 견주기에도 BB 등록 FR 은 풀
 import {
   TWIN_MAX_TOTAL_KG, TWIN_CAUTION_TOTAL_KG, twinWtOf, twinDiffLimit, buildTwinPairs, analyzeTwinPairs, parseNaturalQuery, applyNLFilter, generateLocalAnswer, generateBriefing, generateIntroAnswer,
@@ -2470,6 +2471,9 @@ function _answerOneRawCore(query, ctx) {
   try { p = parseNaturalQuery(q, { names: crewNamesOf(info || (v && v.info)) }); } catch (e) { p = null; }   // 5.68: 그 배 조 등록에 있는 이름도 검수원으로 알아본다
   if (!p) return null;
 
+  //  ★ 5.74 — «인천에서 언제 떠나» 는 앞 항구 출항이다(아래 입출항 갈래의 평택 출항 답보다 먼저). 홈 카드·항차 화면과 같은 한 줄.
+  if (isPrevPortAsk(q)) { _via('prevPort'); return prevPortAnswer(q, v, c.voyages, Number(c._now) || Date.now()); }
+
   //  ★ 5.28-05 — 이 항차 자료에 컨이 한 대도 없는 베이를 물으면 «0대»·«완료 0/0»·«단수 데이터 없음» 대신 그렇다고 말한다(2026-11-27 클로드2 시험 — 82·34·46베이).
   //    40피트 짝수 베이는 앞뒤 홀수(33·35)도, 홀수 베이는 겹치는 짝수도 같은 자리로 본다. 기록을 남기는 말·뜻을 묻는 말·갈래 다시 부르기는 건드리지 않는다.
   if (p.bay && hasShip && !(ctx && ctx._fieldSub) && !isWriteParse(p) && !/뜻|뭐야|뭔가요|어떻게|방법|정리|옮겨|옮기|이동|가자|가 줘|가줘|넘어가|열어|띄워|보여\s*줘\s*화면|바꿔|바꾸|바꿀|부터|먼저/.test(q)) {   // 베이 정리(4.81)·베이로 옮기기(4.40)는 제 답이 있다
@@ -3604,6 +3608,7 @@ export function isWeakAnswer(q0, answer, trace) {
   if (via === 'eta') return false;      // 4.40-01: 끝나는 시각을 물은 말의 끝나는 시각 답(완료 기록·본선현황으로 잰 것) — 사전에 없는 낱말(«시쯤»·«끝날까»·«같아»)이 붙어도 모델로 안 보낸다. 보내면 앱마다 다른 답(검수사 2026-10-20 20:07)
   if (via === 'bayTidy') return false;   // 4.81: «N번 베이 정리해줘» 는 두 자료를 읽은 현황 답이다(모델로 안 보낸다)
   if (via === 'rzorLearn') return false;   // 4.44-01: 수집기 2.45 채점 요약은 자료 답 — «학습»·«현황»·«채점» 이 사전에 없어도 모델로 보내지 않는다
+  if (via === 'prevPort') return false; // 5.74: 앞 항구 출항 답은 자료 답(«아직 없습니다» 도 답이다) — 모델이 덮지 않는다
   if (via === 'yard') return false;     // 3.69: 야드 상황은 자료 답(«자료가 아직 안 왔어요» 도 답이다) — «야드»·«바빠» 가 사전에 없어도 모델로 보내지 않는다
   const q = (trace && trace.rq) ? trace.rq : q0;   // 3.68: 대화 층이 되쓴 말(«응»→«남은 대수»)은 되쓴 말로 잰다 — 원문의 «아니»·«번째»·«아까» 가 모르는 낱말로 남아 모델로 새던 것(감사 3)
   //  감사 지적 — 시각·진행 길이 **정답인 질문**(«지금 몇 시» «진행 상황»)까지 약하게 보면 모델이 그 답을 덮는다
@@ -3984,6 +3989,9 @@ export function buildDataPack(q, ctx) {
     const _lines = _craneLinesOf(_inf);
     derived.호기별작업 = _lines.length ? { 배: String(_inf.vsl || ''), 호기: _lines } : { 배: String(_inf.vsl || ''), 호기: [], 안내: '터미널 호기 집계(qcWork)가 아직 없음' };
   }
+  //  5.74: 앞 항구(인천) 출항 — 화면에 보이는 것과 같은 한 줄(없으면 칸을 만들지 않는다)
+  const _pv = prevPortLine(ctx.voyage && ctx.voyage.info ? ctx.voyage : { info });
+  if (_pv) summary.앞항구출항 = _pv;
   return { summary, 계산해둔것: derived, 컨목록_열: cols, 질문에맞는컨: [...hit, ...rel].map(line) };
 }
 /* ★ 4.36 생활회화 층 — 검수사 2026-10-19 «생활회화는 클로드 SONNET 버전이라 더 많은 것을 할 수 있을 것입니다. 기존에 하던 말들이 아닌 일반 생활회화를 할 수 있어야 할 것입니다.»

@@ -25,6 +25,7 @@ import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 
 // V9.57: PortMisCaptureModal 임포트 제거 — V9.42에서 홈 상단 카드가 ChiefDashboard로 이동한 뒤
 //   여는 버튼 없이 마운트만 남은 고아 코드였다(showPortMisCapture를 켜는 곳이 없음).
 import { decideBadge, DEPART_REMAIN_MAX, notStartedYet, departOk } from '../badgeRule.js';   // V9.57: ±12h 창 가드 단일화(inWindow)
+import { prevPortLine } from '../prevPort.js';   // 5.74: 앞 항구 출항 한 줄
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5: 화면 데이터만 새로고침
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, isExecOnly, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
@@ -1819,6 +1820,7 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
   else if (_s0 == null && _e0 == null) stCls = 'text-dim-500';
   const st = stLead ? `${stLead} · ${schedTxt}` : schedTxt;
   const podCns = disStats.podIssueCns || [];
+  const prevTxt = prevPortLine(voyage);   // 5.74: 앞 항구(인천) 출항 — 있을 때만 줄 아래 한 줄
   //  알림 줄 — 목적지 확인 · 사전에 없음 · 누락 · 예상(3.55 «누락은 접혀 있어도 보인다»). 없으면 줄을 안 만든다.
   const alertOf = (st0, lbl) => [
     !st0.forecastEdi && !st0.listOnly && !st0.partialEdi && st0.missing > 0 ? <span key={lbl + 'm'} className="text-xs font-bold text-red-300 whitespace-nowrap">{lbl} 누락 {st0.missing}</span> : null,
@@ -1856,6 +1858,7 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
           {alerts}
         </span>
       </span>
+      {prevTxt && <span className="min-w-0 text-left text-xs font-bold text-sky-300 break-keep" style={{ gridColumn: '2 / -1' }} data-prevport="1">🚢 {prevTxt}</span>}
     </button>
   );
 }

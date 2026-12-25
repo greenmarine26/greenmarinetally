@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.73-01'   // 5.73-01 화면의 틀린 숫자와 말 — 호기 줄은 지금 방향 수만(utils.craneCountOf) · 관리앱 «연 화면 수»는 화면 열기만 · 자료 센터 차례(dataCenterOrder) · 검수원 활동에 오늘 보관된 배(inspectorBoard.js) · 못 읽은 것을 «없음»이라 하지 않고 다시 읽음(fbGetSimple 던짐 · readMemo) · 요청 실패 글 한 벌(useReqSendFailText). 연막 wrongnum
+export const APP_VERSION = 'TallyOne 5.74'   // 5.74 앞 항구(인천) 출항 예정 한 줄 — 홈 카드(옛·새)·항차 화면·미르가 같은 판정(prevPort.js)으로 · 항로표 KMV. 검수사 «NSDC 인천에서 언제 평택으로 출항예정인지 알수 있어?».
+// (앞 판) APP_VERSION = 'TallyOne 5.73-01'   // 5.73-01 화면의 틀린 숫자와 말 — 호기 줄은 지금 방향 수만(utils.craneCountOf) · 관리앱 «연 화면 수»는 화면 열기만 · 자료 센터 차례(dataCenterOrder) · 검수원 활동에 오늘 보관된 배(inspectorBoard.js) · 못 읽은 것을 «없음»이라 하지 않고 다시 읽음(fbGetSimple 던짐 · readMemo) · 요청 실패 글 한 벌(useReqSendFailText). 연막 wrongnum
 // (앞 판) APP_VERSION = 'TallyOne 5.73'   // 5.73 «돌아오기와 찾기» 새 화면(화면 고르기 한 벌 screenPick · 마지막 자리 lastPlace · [찾기] 장 · «알릴 것» 한 줄). 기본은 지금 화면. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?». 연막 find571.
 // (앞 판) APP_VERSION = 'TallyOne 5.72'   // 5.72 X-RAY 봉인 새 화면(설정 → 화면에서 고름 · 처음은 지금 화면) — 뒤 세 자리 치기 · 봉인함 · 저장 안 됨 표시. 지금 화면과 종이는 그대로
 // (앞 판) APP_VERSION = 'TallyOne 5.71'   // 5.71 콘앱 ConeOne 3.13 첫 화면 개편 — 호기 카드와 아래 탭 다섯 · 마지막 배 이어 열기 · 첫 열기 401 · 플랜 맞춤 · 막힌 화면 멈춤. 검수앱 화면 동작은 그대로
@@ -162,7 +163,8 @@ export const APP_VERSION = 'TallyOne 5.73-01'   // 5.73-01 화면의 틀린 숫�
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.71 에 이어 — 수석 상황판의 호기별 대수를 양하와 선적으로 나눠 셉니다. 검수원 활동의 오늘 대수에 보관된 배도 들어갑니다.'
+export const APP_NOTE = '5.74 — 인천을 거쳐 오는 배는 인천 출항 예정과 평택 도착 어림이 배 카드·항차 화면에 보입니다. 미르에게 «인천에서 언제 떠나» 라고 물어도 됩니다.';
+// (앞 판) APP_NOTE = '5.71 에 이어 — 수석 상황판의 호기별 대수를 양하와 선적으로 나눠 셉니다. 검수원 활동의 오늘 대수에 보관된 배도 들어갑니다.'
 // (앞 판) APP_NOTE = '5.71 에 이어 — 화면 설정에서 «돌아오기와 찾기» 새 화면을 켤 수 있습니다. 켜면 하던 자리로 한 번에 돌아가고 컨 번호 찾기가 맨 위에 옵니다.';
 // (앞 판) APP_NOTE = '[관리] 5.72 X-RAY 봉인에 새 화면이 생겼습니다. 메뉴의 화면 · 소리 · 글자에서 고르며 처음에는 지금 화면입니다.';
 // (앞 판) APP_NOTE = '5.71 콘앱 첫 화면이 바뀌었습니다. 호기마다 할 일이 카드로 뜨고 아래 탭 다섯으로 옮겨 다닙니다.'
@@ -7618,6 +7620,9 @@ export const LANE_ROUTES = {
   //   광양이 평택 다음인 것은 PORT-MIS D5MP9 nextPort=광양 실측. 부산 이후 구간은 걸음이
   //   KRPTK에서 멈춰 판정에 쓰이지 않는다(포항·필리핀 구간 순서 미상이라 넣지 않음).
   KPX: { rotation: ['KRINC', 'KRPTK', 'KRKAN', 'KRPUS', 'CNSHK'], note: '…셰코우→인천(회항점)→평택→광양→부산… (고려해운, 평택 양하 정본=인천 출항본)' },
+  // 5.74 남성 KMV — 근거 셋. PSA 인천 선석표의 KMV 항로(NSDC = STARSHIP DRACO 가 인천에 붙는다) · NSDC 양하 EDI 의 출항지 인천 ·
+  //   선적 EDI 와 PORT-MIS 의 다음 항구 광양. 부산 뒤 순서는 확인한 것이 없어 넣지 않는다.
+  KMV: { rotation: ['KRINC', 'KRPTK', 'KRKAN', 'KRPUS'], note: '인천→평택→광양→부산 (PSA 인천 선석표 KMV · NSDC 양하 EDI 출항지 인천 · 선적 EDI·PORT-MIS 다음 항구 광양)' },
 };
 
 /** EDI 원문에서 출항지(LOC+5) 추출 — BAPLIE 헤더. 없으면 ''.
