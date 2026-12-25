@@ -21,6 +21,10 @@ import { useBackHandler } from '../backHandler.js';
 import { usePinchZoom } from '../usePinchZoom.js';   // 4.80: 베이 그림 칸 핀치 확대 — 베이플랜·베이 상세와 한 벌
 import { bayModeOkFor, bayPickRequest, bayModeCellsOf, bayModeStepOf, bayModeTierOf, bayModeAutoTierOf, bayModeFollowOf, bayModeHatchesOf } from '../bayMode.js';   // 4.80: 베이모드 양하 — 판정 한 벌
 import useIsWide from '../useIsWide.js';   // 3.49: 넓은 화면(태블릿·컴)은 좌/우 분할 — 리스트 탭 2단과 같은 기준(1024px)
+import { bayLastKey } from '../lastPlace.js';   // 5.73
+import { isScreenOn } from '../screenPick.js';
+import { isSharedPc } from '../sharedPc.js';
+import { bayShort } from '../find2/findCore.js';
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
 const pad2 = (x) => String(x ?? '').padStart(2, '0');
@@ -30,7 +34,7 @@ const RATIO_DEF = 1 / 3;
 const BM_RATIO = 0.5;   // 4.80 베이모드 — 넓은 화면(좌우 분할)에서 카드 칸 폭. 4.80-01: 폰(위/아래)은 이 비율 대신 «위 칸 = 카드 높이만큼, 나머지 = 베이 그림»(아래 bmTopMax)
 const BM_MIN_BOTTOM = 300;   // 4.80-01 폰 베이모드 — 베이 그림 칸이 최소 이만큼은 남는다(두 베이 그룹 데크+홀드가 한 화면). 화면이 크면 화면 높이의 38%
 const readRatio = () => { try { const v = parseFloat(localStorage.getItem(RATIO_KEY)); return (v >= 0.2 && v <= 0.7) ? v : RATIO_DEF; } catch (e) { return RATIO_DEF; } };
-const lastKey = (voyageKey, mode) => `gm_bayview_last:${voyageKey}:${mode}`;
+const lastKey = bayLastKey;   // 5.73: 칸 이름은 lastPlace.js 한 벌
 const readLast = (voyageKey, mode) => { try { const v = JSON.parse(localStorage.getItem(lastKey(voyageKey, mode)) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const writeLast = (voyageKey, mode, v) => { try { localStorage.setItem(lastKey(voyageKey, mode), JSON.stringify(v)); } catch (e) { /* 저장소 없음 — 다음에 다시 묻는다 */ } };
 
@@ -44,7 +48,7 @@ function hatchTitleOf(bay, pages) {
 }
 
 export default function BayViewWork({ voyage, voyageKey, inspector, inspectors = null, mode, allEdiContainers, xrayMap, xraySeals, shiftingMap, preGoneInfo = null,
-  onOpenContainer, onClose, onOpenReport = null, autoOpen = false, onAutoOpened = null, searchPanelProps = {}, listPlace = null }) {   // 5.29-01 listPlace — 리스트만 선적(선적 EDI 아직 없음): 아래 그림 빈 칸 ＋ · 그릴 베이가 없으면 사전 장 칩   // 4.63-02: onOpenReport — 베이뷰를 닫지 않고 작업 보고 창을 연다
+  onOpenContainer, onClose, onOpenReport = null, autoOpen = false, onAutoOpened = null, searchPanelProps = {}, listPlace = null, resume = null, onResumed = null }) {   // 5.73 resume — [작업 이어서]: 고르기 화면 없이 하던 베이·단으로   // 5.29-01 listPlace — 리스트만 선적(선적 EDI 아직 없음): 아래 그림 빈 칸 ＋ · 그릴 베이가 없으면 사전 장 칩   // 4.63-02: onOpenReport — 베이뷰를 닫지 않고 작업 보고 창을 연다
   const sec = (voyage && voyage[mode]) || {};
   const info = (voyage && voyage.info) || {};
   const keyInfo = useKeyInfo(voyage);   // 5.64: 비어 있는 키자리 «키»
@@ -54,9 +58,13 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     const sv = readLast(voyageKey, mode);
     return !(sv && (sv.follow || sv.guide === false));
   });
-  const [step, setStep] = useState(autoStart ? 'view' : 'pick');                    // 'pick' | 'view'
-  const [follow, setFollow] = useState(false);                 // 터미널 따라가기
-  const [preset, setPreset] = useState(() => (autoStart ? { seq: 1, bay: null, tier: null, guide: true, twin: null } : null));                  // SearchPanel 에 넣는 초기값 {seq,bay,tier,guide,twin}
+  //  5.73 [작업 이어서] — 지난번 베이·단·방식 그대로 연다(«돌아오기와 찾기» 새 화면에서만 넘어온다). 한 번 쓰면 끝.
+  const [back] = useState(() => (resume && resume.bay != null ? resume : null));
+  useEffect(() => { if (resume && onResumed) onResumed(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [step, setStep] = useState(autoStart || back ? 'view' : 'pick');                    // 'pick' | 'view'
+  const [follow, setFollow] = useState(!!(back && back.follow));                 // 터미널 따라가기
+  const [preset, setPreset] = useState(() => (autoStart ? { seq: 1, bay: null, tier: null, guide: true, twin: null }
+    : (back && !back.follow ? { seq: 1, bay: back.bay, tier: back.tier || null, guide: back.guide !== false, twin: back.twin == null ? null : !!back.twin } : null)));                  // SearchPanel 에 넣는 초기값 {seq,bay,tier,guide,twin}
   const [live, setLive] = useState({ bay: null, tier: null, guide: false, twin: false, noWorkLeft: false });   // SearchPanel 이 올리는 지금 맥락
   const [titles, setTitles] = useState([]);
   const [ratio, setRatio] = useState(readRatio);
@@ -70,7 +78,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   //  5.17 베이모드 베이 옮기기 — 남은 컨이 있는 장 목록(자동 가이드가 알려 줌) · 목록 펼침
   const [bmBays, setBmBays] = useState([]);
   const onBmBays = useCallback((a) => setBmBays((o) => (JSON.stringify(o) === JSON.stringify(a) ? o : a)), []);
-  const [autoPick, setAutoPick] = useState(autoStart);   // 5.62 — 장이 정해지면 바로 베이모드(하나뿐이면 저절로, 여럿이면 한 번 고름). 한 번 쓰면 끝
+  const [autoPick, setAutoPick] = useState(autoStart || !!(back && back.bayMode));   // 5.62 — 장이 정해지면 바로 베이모드(하나뿐이면 저절로, 여럿이면 한 번 고름). 한 번 쓰면 끝
   const _guideSeen = useRef(false);
   useEffect(() => { if (autoOpen && onAutoOpened) onAutoOpened(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps   // 5.62 — 한 번 쓰고 끝: 탭을 다녀와도 저절로 다시 켜지지 않는다
   const [bmList, setBmList] = useState(false);
@@ -126,7 +134,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     setFollow(f);
     const folBay = fol.bay != null ? fol.bay : (((fol.cranes || [])[0] || {}).bay ?? null);   // 3.49-02: 호기 비었고 일하는 호기 하나 → 그 자리(다음 렌더에서 fol 이 그 호기로 다시 잡힌다)
     setPreset({ seq: 1, bay: f ? folBay : (opts.bay === undefined ? null : opts.bay), tier: f ? (fol.tier || 'deck') : (opts.tier === undefined ? null : opts.tier), guide: f ? true : !!opts.guide, twin: opts.twin == null ? null : !!opts.twin });
-    writeLast(voyageKey, mode, { follow: f, guide: f ? true : !!opts.guide, twin: !!opts.twin });
+    writeLast(voyageKey, mode, { ...(isScreenOn('find') ? readLast(voyageKey, mode) : null), follow: f, guide: f ? true : !!opts.guide, twin: !!opts.twin });   // 5.73: 켠 폰은 적어 둔 자리(bay·tier)를 지우지 않는다
     setShowConf(false); setAutoPick(false);
     setStep('view');
   };
@@ -207,6 +215,32 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   const gridWarn = useMemo(() => (bayMode ? bayModeCellsOf(cardCns, gridContainers, overlay.warnCells) : overlay.warnCells), [bayMode, cardCns, gridContainers, overlay.warnCells]);
   useEffect(() => { if (gridBay == null) setTitles([]); }, [gridBay]);   // 그림이 내려가면 옛 제목도 내린다
   const bayLabel = titles.length ? titles.join(' ') : (gridBay != null ? hatchTitleOf(gridBay, pages) : '베이 미정');
+  //  5.73 «돌아오기와 찾기»를 켠 폰 — 베이·단·베이모드가 바뀔 때마다 적는다(30분 자동 로그아웃 뒤 [작업 이어서]가 이것을 읽는다). 끈 폰은 종전 세 칸(follow·guide·twin)만 그대로.
+  const spotBay = bayMode ? bayMode.bay : (live.bay != null && live.bay > 0 ? live.bay : null);
+  const spotLabel = titles.length ? bayShort(titles) : (spotBay != null ? bayShort(hatchTitleOf(spotBay, pages)) : '');
+  useEffect(() => {
+    if (step !== 'view' || spotBay == null || !isScreenOn('find') || isSharedPc()) return;
+    const cur = readLast(voyageKey, mode) || {};
+    //  순서 고른 것(stream·bayFirst)은 그 사람이 그 장·단에서 고른 것만 — 사람·장·단이 달라지면 지운다.
+    const { stream, bayFirst, ...rest } = cur;
+    const same = cur.by === inspector && (cur.tier || null) === (live.tier || null) && (cur.label && spotLabel ? cur.label === spotLabel : cur.bay === spotBay);
+    writeLast(voyageKey, mode, { ...rest, ...(same ? { stream, bayFirst } : null), by: inspector, follow, guide: bayMode ? cur.guide !== false : !!live.guide, twin: !!live.twin, bay: spotBay, tier: live.tier || null, label: spotLabel, bayMode: !!bayMode, at: Date.now() });
+  }, [step, spotBay, spotLabel, live.tier, live.guide, live.twin, follow, !!bayMode]);   // eslint-disable-line react-hooks/exhaustive-deps
+  //  5.73 순서 고른 것(부류 칩·«N번 베이 먼저») — 같은 칸에 적고, [작업 이어서]면 자동 가이드가 한 번 되살린다. 끈 폰·공용 PC 에는 넘기지 않는다.
+  const orderOn = isScreenOn('find') && !isSharedPc();
+  const orderUsed = useRef(false);   // 되살린 것은 한 번 — 남겨 두면 딴 장에서 고른 순서를 적지 않는다
+  const orderMemo = useMemo(() => (!orderOn ? null : {
+    get restore() { return !orderUsed.current && back && (back.stream || back.bayFirst != null) ? { bay: back.bay, tier: back.tier || null, stream: back.stream || null, bayFirst: back.bayFirst ?? null } : null; },
+    done: () => { orderUsed.current = true; },
+    onChange: ({ stream, bayFirst }) => { const cur = readLast(voyageKey, mode); if (cur && cur.by === inspector) writeLast(voyageKey, mode, { ...cur, stream: stream || null, bayFirst: bayFirst ?? null }); },
+  }), [orderOn, voyageKey, mode, inspector]);   // eslint-disable-line react-hooks/exhaustive-deps
+  //  5.73: 그새 그 장을 다 내렸으면 띠가 그렇게 말한다.
+  const _goneSaid = useRef(false);
+  useEffect(() => {
+    if (_goneSaid.current || !back || !back.bayMode || !bmBays.length || bmBays.some((x) => String(x.center) === String(back.bay))) return;
+    _goneSaid.current = true;
+    window.dispatchEvent(new CustomEvent('t1-resume-gone'));
+  }, [bmBays]);   // eslint-disable-line react-hooks/exhaustive-deps
   const nConf = overlay.conflicts.filter((c) => c.type !== 'noterm').length, nNoTerm = overlay.conflicts.length - nConf;
 
   //  칸 경계 끌기 — 폰에 기억. 두 번 두드리면 1/3 로.
@@ -316,7 +350,7 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
     );
   }
 
-  const bayViewProps = { presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow, follow, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, mini: !!bayMode };   // 3.49 follow — 해치커버 자동 판정을 «묻지 않고 적기»로
+  const bayViewProps = { presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow, follow, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, mini: !!bayMode, order: orderMemo };   // 3.49 follow — 해치커버 자동 판정을 «묻지 않고 적기»로
   return (
     <div ref={boxRef} className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" data-bayview="view" data-bayview-wide={isWide ? '1' : '0'} style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>{/* 4.87-10: 아이폰 위·아래 막대 */}
       <div className="h-10 shrink-0 flex items-center gap-1.5 px-2 bg-ink-900 border-b border-line overflow-x-auto whitespace-nowrap">

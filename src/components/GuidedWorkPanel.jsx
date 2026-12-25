@@ -93,7 +93,7 @@ export function shouldAskHatchClose(allContainers, group, centerOf, assumeDoneCn
 //  4.25-02 — «다른 갱» 물음을 이미 한 장(항차·모드·장·두 호기). 모듈에 두어 탭을 옮기거나 자동↔수동을 바꿔도 앱을 다시 열기 전까지는 다시 묻지 않는다(감사 기록 — 컴포넌트에 두면 다시 그려질 때마다 물었다).
 const _askedGang = new Set();
 
-export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allContainers, workFilter, onSwitchManual, onOpenContainer, onPlaceUnassigned = null, slotGroups = null, workCtx = null, compact = false, suppressBayActivity = false, hatchAuto = false, mirGoto = null, bayPick = null, onBayPickCns = null, bayMini = false, onBayModeBays = null, listOnlyN = 0, onListPlaceBay = null }) {   // 5.29-01 listOnlyN·onListPlaceBay — 리스트만 선적(선적 EDI 아직 없음): 빈 베이 칩과 안내 카드(묶음은 SearchPanel manualGroups 의 listOnly 한 벌)   // 4.80-01 bayMini — 베이모드 켠 동안 카드를 작게(머리·순서·다음 예측·수동 전환 줄을 접고 카드 줄을 한데 모아 단추까지 폰 화면에 든다)   // 4.40 mirGoto — 미르 [이동] 요청 {seq, mode, bay}(guideGoto.js · SearchPanel 이 넘긴다)   // 3.49 hatchAuto — 베이뷰 따라가기: 커버 여닫음을 터미널 실적으로 판정해 자동 기록하므로 «오픈→홀드 진행 / 클로즈» 물음을 띄우지 않는다(검수원 수동 보고는 그대로 남는다)   // 3.48 suppressBayActivity — 베이뷰 «따라가기»: 터미널이 준 베이를 «사람이 고른 자리»로 올리지 않는다   // 3.48 compact — 베이뷰 위 칸(폰 1/3): 설정 줄·«다음 예정» 을 접고 지금 컨 카드와 확인만 남긴다(동작은 같다)   // V9.28 · 1.95: slotGroups — 수동(빈 칸) 계산 한 벌을 받아 병기(검수사 «자동보다 수동이 우선함»)
+export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allContainers, workFilter, onSwitchManual, onOpenContainer, onPlaceUnassigned = null, slotGroups = null, workCtx = null, compact = false, suppressBayActivity = false, hatchAuto = false, mirGoto = null, bayPick = null, onBayPickCns = null, bayMini = false, onBayModeBays = null, listOnlyN = 0, onListPlaceBay = null, orderMemo = null }) {   // 5.73 orderMemo — 순서 고른 것 적기·되살리기   // 5.29-01 listOnlyN·onListPlaceBay — 리스트만 선적(선적 EDI 아직 없음): 빈 베이 칩과 안내 카드(묶음은 SearchPanel manualGroups 의 listOnly 한 벌)   // 4.80-01 bayMini — 베이모드 켠 동안 카드를 작게(머리·순서·다음 예측·수동 전환 줄을 접고 카드 줄을 한데 모아 단추까지 폰 화면에 든다)   // 4.40 mirGoto — 미르 [이동] 요청 {seq, mode, bay}(guideGoto.js · SearchPanel 이 넘긴다)   // 3.49 hatchAuto — 베이뷰 따라가기: 커버 여닫음을 터미널 실적으로 판정해 자동 기록하므로 «오픈→홀드 진행 / 클로즈» 물음을 띄우지 않는다(검수원 수동 보고는 그대로 남는다)   // 3.48 suppressBayActivity — 베이뷰 «따라가기»: 터미널이 준 베이를 «사람이 고른 자리»로 올리지 않는다   // 3.48 compact — 베이뷰 위 칸(폰 1/3): 설정 줄·«다음 예정» 을 접고 지금 컨 카드와 확인만 남긴다(동작은 같다)   // V9.28 · 1.95: slotGroups — 수동(빈 칸) 계산 한 벌을 받아 병기(검수사 «자동보다 수동이 우선함»)
   const mode = workFilter;                                  // 'discharge' | 'loading'
   const shipImo = voyage?.info?.imo || '';
   const shipName = voyage?.info?.vsl || '';
@@ -1162,6 +1162,23 @@ export default function GuidedWorkPanel({ voyage, voyageKey, inspector, allConta
     if (orr.right > rr.right) row.scrollLeft += orr.right - rr.right + 8;
   }, [bayFirst]);
   useEffect(() => { setBayFirst(null); singleBaysRef.current = []; }, [selectedTier, mode]);   // 3.77: 단·모드가 바뀌면 «베이 먼저» 도 푼다   // V8.50: 단 변경 시 스트림 리셋
+  //  5.73 [작업 이어서] — 하던 장·단이 자리 잡은 다음 박자에 고른 순서를 한 번 되살린다(위 «장·단이 바뀌면 푼다» 효과들 뒤에 둔다). 되살리기 전에는 적지 않는다(빈 값이 덮는다).
+  const orderDoneRef = useRef(false);
+  useEffect(() => {
+    const r = orderMemo && orderMemo.restore;
+    if (!r || orderDoneRef.current || selectedGroup == null || groupCenterOf(String(r.bay)) !== selectedGroup || (r.tier && selectedTier !== r.tier)) return undefined;
+    const t = setTimeout(() => {
+      orderDoneRef.current = true;
+      if (orderMemo.done) orderMemo.done();
+      if (r.stream) { prefPinRef.current = true; setStreamPref(r.stream); }
+      if (r.bayFirst != null) setBayFirst(r.bayFirst);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [orderMemo, selectedGroup, selectedTier]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orderMemo || (orderMemo.restore && !orderDoneRef.current) || selectedGroup == null) return;
+    orderMemo.onChange({ stream: prefPinRef.current ? streamPref : null, bayFirst });
+  }, [streamPref, bayFirst]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  ★ 4.40 — 미르 [이동](검수사 2026-10-20 18:18 «25번 베이로 옮겨 드릴까요? 되묻고 이동 또는 취소 버튼을 보여주고 이동을 누르면 25번 베이 작업으로 갈수 있게»
   //    · 18:19 «모든 베이를 미르가 이동 시킬수 있게 해주시면 됩니다»). 장 칩을 누른 것과 같은 길로 간다 —
   //    ① 그 베이가 든 장(pickGroup — «다른 갱» 물음 그대로) ② 단(양하: 이 장 데크가 남았으면 데크 — 홀드는 데크 다음(V8.45 게이트) · 아니면 홀드 / 선적: 그 베이 홀드가 남았으면 홀드 · 아니면 데크)

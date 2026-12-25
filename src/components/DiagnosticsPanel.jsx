@@ -14,7 +14,9 @@ import { REF_POD_LABEL, reconTermLabel, reconUnknownText } from '../sourceRecon.
 import { bundleDocNote, bundleDocOffText } from '../tallyReport.js';   // 4.55: 빈 FR 묶음이 터미널 서류 기준이면 그 말(진단 한 줄 reconBundleText 와 같은 글)
 import { CUSTOMS_RESULT_CODES, customsCodeHint, customsCodeLabel } from '../data/customsCodes.js';   // 4.22: 세관 검수 결과 코드표 한 벌(검수사 원문)
 
-export default function DiagnosticsPanel({ alerts, autoSpeak, onToggleSpeak, onDismiss, onOpenContainer, onOpenMfnList, showOk = false, listRows = 0 }) {
+//  5.73: 새 화면은 «알릴 것» 판을 여닫을 때마다 이 상자가 새로 붙는다 — 같은 배·같은 내용은 한 번만 읽는다(onceKey 가 있을 때만).
+const spokenOnce = new Map();
+export default function DiagnosticsPanel({ onceKey = '', alerts, autoSpeak, onToggleSpeak, onDismiss, onOpenContainer, onOpenMfnList, showOk = false, listRows = 0 }) {
   const [expanded, setExpanded] = useState(false);
   const lastAlertSig = useRef('');
 
@@ -24,11 +26,11 @@ export default function DiagnosticsPanel({ alerts, autoSpeak, onToggleSpeak, onD
     if (!autoSpeak) return;
     // 시그니처: 알람 코드+카운트 합 (변경 시 다시 음성)
     const sig = alerts.map(a => `${a.code}:${a.count || 0}`).join('|');
-    if (lastAlertSig.current === sig) return;
+    if (lastAlertSig.current === sig || (onceKey && spokenOnce.get(onceKey) === sig)) return;
     lastAlertSig.current = sig;
     const msg = buildVoiceMessage(alerts);
     if (msg) {
-      const t = setTimeout(() => speak(msg), 600);
+      const t = setTimeout(() => { if (onceKey) spokenOnce.set(onceKey, sig); speak(msg); }, 600);
       return () => clearTimeout(t);
     }
   }, [alerts, autoSpeak]);

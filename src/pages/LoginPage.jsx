@@ -11,14 +11,19 @@ import { UserPlus, LogIn, ChevronLeft } from 'lucide-react';
 import logoUrl from '../assets/logo-tallyone.png';
 import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.js';   // 5.16: 공동 담당끼리는 막지 않는다
 import ShiftPick from '../components/ShiftPick.jsx';   // 4.79: 주간조/야간조 고르기
-import { shiftRequiredFor, resolveShift } from '../workChoice.js';
-import { shiftLabel, shiftWindowText, nowShift } from '../workShift.js';   // 4.72: 로그아웃 안 한 사람이 쥔 호기는 못 고르게
+import { shiftRequiredFor, resolveShift, isShiftExempt } from '../workChoice.js';
+import { shiftLabel, shiftWindowText, nowShift, serverNow } from '../workShift.js';   // 5.73 serverNow   // 4.72: 로그아웃 안 한 사람이 쥔 호기는 못 고르게
 import { getStaffRole, isChief, STAFF_NAMES, displayRole, isHiddenStaff, isStaffOff, isExecOnly, staffRolesReady } from '../staffList.js';   // 1.71: 직책 표시 단일 소스
 import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   // 2.4x: 인원 0 경고 - 판정은 이 상수 한 벌(새로 안 만든다)
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
 import { NO_PORTMIS } from '../portMisCore.js';
+import { isScreenOn, subscribeScreens } from '../screenPick.js';   // 5.73 «돌아오기와 찾기»
+import { readLastPlace, readBayLast, resumeVerdict, seenText } from '../lastPlace.js';
+import { choiceForResume } from '../resumeChoice.js';
+import { useMinuteNow } from '../minuteClock.js';
+import { spotText } from '../find2/findCore.js';
 import { shownInfo } from '../portMisMatch.js';   // 5.69: 선석을 보여도 되는가(판정 한 벌)
-import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
+import { dayDiff, dayLabel, voyagePlanMs, voyagePlanEndMs, planIsLive, planEndCompare, planDelayedLive, isWorkingNow, isoFeet, isFullReefer, isEmptyReefer, emptySplitLabel, sideCancelled, voyagePierOf, equipNumbersForPier, crewHeadOf, APP_VERSION, koJosa } from '../utils.js';   // 4.16: 머리 판 이름(크게)   // 3.50: 작업 선박 선택 — 부두별 호기
 import { isFreeRoamer, readWorkChoice, isAdminUser, reshiftChoice } from '../workChoice.js';   // 3.50: 로그인 뒤 «작업자 / 조회만» 선택   // 2.67: 끝 시각 — 타임라인 작업 구간   // 2.10: PC 좌측 현황판 · 2.4x: 수량 배지(20FT·리퍼)
 import {
   MAX_TRUSTED_DEVICES,
@@ -116,9 +121,49 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
     fbFetchVoyageBoxCounts(JSON.parse(voyKeyStr)).then((c) => { if (alive) setLightBoxes(c || {}); }).catch((e) => console.warn('[4.08-01] 선택 화면 컨 수 실패', e));
     return () => { alive = false; };
   }, [choiceName, choiceStage, lightOnly, voyagesLoaded, voyKeyStr]);
+  //  5.73 «돌아오기와 찾기» — 이 폰의 마지막 자리. 켠 폰에서만 읽는다(끄면 아래가 전부 없던 때와 같다). 판정은 lastPlace.resumeVerdict 한 벌.
+  const findOn = useSyncExternalStore(subscribeScreens, () => isScreenOn('find'), () => false);
+  const place = findOn && !shared ? readLastPlace() : null;
+  useMinuteNow();   // 17:30 이 지나면 조가 바뀐다 — 1분마다 다시 판정한다
+  const wantRef = React.useRef('');   // 'go'(하던 자리로) | 'change'(배나 호기 바꾸기) — 비밀번호 창을 지나는 동안 남아 있는다
+  const openingRef = React.useRef(false);   // 두 번 누름 막기(상태는 한 박자 늦다)
+  const [opening, setOpening] = useState(false);
+  const [openStuck, setOpenStuck] = useState(false);
+  const frozenRef = React.useRef(null);   // 여는 동안은 마지막 판정을 얼린다(구독 범위가 바뀌어 목록이 잠깐 빈다)
+  useEffect(() => {
+    if (!opening) return undefined;
+    const t = setTimeout(() => { openingRef.current = false; setOpening(false); setOpenStuck(true); }, 10000);
+    return () => clearTimeout(t);
+  }, [opening]);
+  const judgeRef = React.useRef(null);
+  judgeRef.current = () => {
+    if (!place) return { kind: 'none', why: 'empty' };
+    const n = place.name;
+    return resumeVerdict(place, {
+      on: findOn, shared: isSharedPc(), now: serverNow(),
+      blocked: (isStaffOff(n) && !isOwnerName(n)) || (!!deletedStaff[n] && !isOwnerName(n)),
+      rolesReady: staffRolesReady(), voyagesLoaded, inspectorsLoaded: Object.keys(inspectors || {}).length > 0,
+      hasVoyage: (k) => !!(voyages && voyages[k]),
+      execOnly: isExecOnly(n) && !isAdminUser(n), exempt: isShiftExempt(n),
+      choice: choiceForResume(place),
+      holderOf: (vk, eq, sh) => blockingHolderOf(inspectors, ((voyages || {})[vk] || {}).info, vk, eq, n, serverNow(), sh),   // 공동 담당끼리는 막지 않는다
+    });
+  };
   const commitSelect = (name) => {
     rememberMe(name);
     const prev = readWorkChoice(name);
+    const want = wantRef.current; wantRef.current = '';
+    if (findOn && !isSharedPc() && place && place.name === name) {
+      if (want === 'change' && !(isExecOnly(name) && !isAdminUser(name))) { openChoice(name); return; }
+      const v = judgeRef.current();   // 누른 때의 값으로 다시 판정(비밀번호 확인은 몇 초 걸린다)
+      if (v.kind === 'shift') { openChoice(name); setChoiceVoyage(v.voyageKey); return; }   // 조가 바뀌었다 — 조부터 묻는다
+      if (want === 'go' && (v.kind === 'go' || v.kind === 'held' || v.kind === 'view')) {
+        if (openingRef.current) return;
+        openingRef.current = true; frozenRef.current = v; setOpening(true); setOpenStuck(false);
+        onSelect(name, v.choice, { kept: true, resume: { voyageKey: place.voyageKey, mode: place.mode, screen: v.kind === 'go' ? place.screen : 'list', kind: v.kind, equip: v.equip || '', heldBy: v.holder || '' } });
+        return;
+      }
+    }
     //  5.54 임원진은 고르지 않고 늘 «조회만» — 어제 작업자로 골라 둔 기억이 있어도 조회만으로 들어간다.
     if (isExecOnly(name) && !isAdminUser(name)) { onSelect(name, { mode: 'view' }); return; }
     if (prev) { onSelect(name, reshiftChoice(prev), { kept: true }); return; }
@@ -142,10 +187,15 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
     setGateMode(hasPw ? 'verify' : 'setup');
   };
 
+  //  5.73: 초록 단추(go)·[배나 호기 바꾸기](change)는 뜻을 먼저 적어 두고 같은 handlePick 으로 들어간다. 이름 줄은 뜻이 비어 있다.
+  const nextWantRef = React.useRef('');
+  const pickBack = (name, want) => { nextWantRef.current = want; handlePick(name); };
   const handlePick = (name) => {
+    const want = nextWantRef.current; nextWantRef.current = '';
     // V9.45 계승: 로딩 검사를 맨 앞으로 — guard가 null인 사이에 잠금 대상을 고르면
     //   "미설정"으로 읽혀 남의 비밀번호 설정 화면이 뜨는 사고를 막는다.
     if (!guardLoaded) { alert('이름 보호 정보를 불러오는 중 — 잠시 후 다시 시도하세요.'); return; }
+    wantRef.current = want;   // 5.73
     if (isSharedPc() && onSharedRepick) onSharedRepick();   // 5.58-02: 이름을 새로 고르는 순간 앞 사람은 나간다
     //  3.76: 접근 오프 — 비밀번호 창 앞에서 막는다(오프인 사람이 남의 잠금 화면을 보지 않게). 소유자는 막지 않는다.
     if (isStaffOff(name) && !isOwnerName(name)) { onSelect(name); return; }   // App 이 로그인 대신 자물쇠 화면을 띄운다
@@ -295,6 +345,25 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
   //   전체를 자동으로 펴면 다시 스크롤이 생겨 «폰 한 페이지»가 깨진다.
   const shownList = showAll ? list : loggedList;
   const hiddenCount = Math.max(0, list.length - shownList.length);   // 2.22: 본인이 명단 밖 이름이면 음수가 될 수 있다
+  //  5.73 큰 초록 단추의 글 — 판정 kind 마다 한 줄씩. 여는 중에는 누른 때의 판정을 그대로 둔다.
+  const back = !place ? null : (opening && frozenRef.current ? frozenRef.current : judgeRef.current());
+  const showBack = !!back && !shared && (!current || opening) && !choiceName && ['go', 'held', 'view', 'wait'].includes(back.kind);
+  const backAlive = showBack && back.kind !== 'wait';
+  const backVsl = place ? String(place.vsl || String(place.voyageKey).split('_')[0]) : '';
+  const backShip = place ? `${backVsl} ${place.mode === 'loading' ? '선적' : '양하'}` : '';
+  const backSpot = showBack ? spotText(readBayLast(place.voyageKey, place.mode, place.name)) : '';
+  const backText = !showBack ? '' : back.kind === 'view' ? `보던 배로 — ${backShip}`
+    : back.kind !== 'held' && backSpot ? `하던 자리로 — ${backShip}, ${backSpot}` : `하던 배로 — ${backShip}`;
+  const backSub = !showBack ? '' : back.kind === 'held' ? `${back.equip}를 ${koJosa(back.holder, '이')} 쥐었습니다. 배까지만 엽니다.`
+    : back.kind === 'wait' ? '자료를 받는 중입니다.'
+    : back.kind === 'view' ? (back.offShift ? '근무시간 밖이라 조회만으로 엽니다.' : '')
+    : place.doneAt ? `마지막 확인 ${seenText(place.doneAt)}` : '';
+  //  단추 둘째 줄에 역할과 호기 — 누르면 무엇으로 열리는지 누르기 전에 보인다.
+  const backRole = !showBack || !back.choice ? '' : back.choice.mode === 'view' ? '조회만' : back.choice.mode === 'admin' ? '관리자' : (back.choice.equip || '');
+  const backNote = !place || current || choiceName || !back ? ''
+    : back.kind === 'shift' ? '조가 바뀌었습니다. 이름을 누르고 조를 고르세요.'
+    : back.why === 'stored' ? `하던 배 ${String(place.voyageKey).replace('_', ' ')} 는 끝났습니다.` : '';
+  const nameList = backAlive ? shownList.filter((i) => i.name !== place.name) : shownList;
 
   // M5.61 계승: 이름 정규화 — 공백/콤마/특수문자 제거 후 비교
   const normalizeName = (s) => String(s || '')
@@ -797,6 +866,21 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
             </div>
           )}
 
+        {/* 5.73 하던 자리로 — 이 폰의 마지막 자리(«돌아오기와 찾기»를 켠 폰만). 누르면 지금 로그인과 같은 문(handlePick → 비밀번호 판정)을 지난다. */}
+        {showBack && (
+          <div className="mx-3.5 lg:mx-0 mb-3 shrink-0" data-login-resume={back.kind}>
+            <button type="button" onClick={() => pickBack(place.name, 'go')} data-login-resume-go="1" disabled={opening || back.kind === 'wait' || !guardLoaded}
+              className="w-full rounded-[18px] px-4 py-3 text-left bg-gradient-to-r from-act-dn to-act-hi text-act-on shadow-[0_10px_24px_rgba(0,209,143,0.28)] active:scale-[0.99] disabled:opacity-55">
+              <span className="block text-base font-black leading-snug break-keep">{opening ? '여는 중입니다' : backText}</span>
+              <span className="block text-xs2 font-bold mt-0.5 break-keep">{[place.name, backRole, backSub].filter(Boolean).join(' · ')}</span>
+            </button>
+            {openStuck && <div className="text-xs2 font-bold text-amber-200 mt-1 px-1">인터넷을 확인하세요.</div>}
+            <button type="button" onClick={() => pickBack(place.name, 'change')} data-login-resume-change="1" disabled={opening}
+              className="w-full h-11 mt-2 rounded-[14px] border border-line-faint bg-ink-850 text-sm2 font-bold text-dim-200">배나 호기 바꾸기</button>
+          </div>
+        )}
+        {backNote && <div className="mx-3.5 lg:mx-0 mb-2 text-xs2 font-bold text-dim-200 break-keep shrink-0" data-login-resume-note="1">{backNote}</div>}
+
         {/* 5.58-02: 이 컴퓨터가 회사 공용 PC 임을 알린다 — 개인 기기에는 없다 */}
         {shared && (
           <div data-shared-pc="1" className="mx-3.5 lg:mx-0 mb-3 text-sm2 font-bold text-dim-100 bg-ink-850 border border-line rounded-pill px-3 py-2 shrink-0">
@@ -805,7 +889,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         )}
 
         {/* V9.13 계승: 자동 로그아웃 안내 */}
-        {notice && (
+        {notice && !backAlive && (
           <div className="mb-3 text-xs2 text-amber-100 bg-amber-900/40 border border-amber-700/60 rounded-pill px-3 py-2 leading-relaxed">
             ⏱ {notice}
           </div>
@@ -831,7 +915,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         )}
         {shownList.length > 0 && (
           <div className="flex-1 overflow-y-auto px-3.5 pb-1 space-y-2 lg:flex-1 lg:min-h-0 lg:min-h-[86px] lg:px-0 lg:space-y-0 lg:mb-3 lg:max-h-none lg:grid lg:grid-cols-2 lg:gap-2">
-            {shownList.map(i => {
+            {nameList.map(i => {
               const role = displayRole(i.name);   // 1.71: 이사급 이상만 직급, 그 아래는 직책(없으면 검수)
               const chief = isChief(i.name);
               const isSel = i.name === selected;

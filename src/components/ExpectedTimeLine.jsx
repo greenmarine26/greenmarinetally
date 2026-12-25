@@ -5,6 +5,15 @@ import { shiftCnSetOf } from '../utils.js';
 
 const hm = (min) => { const h = Math.floor(min / 60), m = min % 60; return h ? `${h}시간${m ? ` ${m}분` : ''}` : `${m}분`; };
 
+/** [작업 시작] 단추 글 — 위 줄과 같은 계산(완료 10대부터는 ''). 5.73 */
+export function etaTextOf(voyage, voyageKey = '') {
+  try {
+    const E = expectedWorkTimeOf(voyage, shiftCnSetOf(voyageKey || voyage?.info?.vsl || '', voyage));
+    if (!E || E.done >= 10) return '';
+    return hm(E.minutes);
+  } catch (e) { console.warn('[예상 작업 시간] 단추 글 계산 실패:', e); return ''; }
+}
+
 export default function ExpectedTimeLine({ voyage, voyageKey = '' }) {
   const E = useMemo(() => {
     try { return expectedWorkTimeOf(voyage, shiftCnSetOf(voyageKey || voyage?.info?.vsl || '', voyage)); }

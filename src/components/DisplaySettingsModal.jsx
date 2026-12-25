@@ -18,8 +18,7 @@ import {
 import { speak, cnSpoken, cnRate, cnRateStep, setCnRateStep, CN_RATES } from '../voice.js';
 import { SKINS, getSkin, applySkin } from '../skin.js';   // 5.00 화면 고르기
 import { markSkinChosen } from './SkinIntro.jsx';
-import { isNewHomeOn, setNewHomeOn } from '../home2/newHomeSwitch.js';   // 5.59 새 화면 스위치
-import { isNewXrayOn, setNewXrayOn } from '../xray2/xrayPick.js';   // X-RAY 봉인 화면 고르기
+import { SCREENS, isScreenOn, setScreenOn, subscribeScreens } from '../screenPick.js';   // 5.73 화면 고르기 한 벌
 
 export default function DisplaySettingsModal({ open, onClose }) {
   const [bright, setBright] = useState(getBrightness);
@@ -27,8 +26,8 @@ export default function DisplaySettingsModal({ open, onClose }) {
   const [txt, setTxt] = useState(getTextSize);
   const [skin, setSkin] = useState(getSkin);
   const [cnStep, setCnStep] = useState(cnRateStep);
-  const [newHome, setNewHome] = useState(isNewHomeOn);   // 5.59
-  const [newXray, setNewXray] = useState(isNewXrayOn);
+  const [screenOn, setScreenState] = useState(() => Object.fromEntries(SCREENS.map((x) => [x.name, isScreenOn(x.name)])));   // 5.73
+  useEffect(() => subscribeScreens(() => setScreenState(Object.fromEntries(SCREENS.map((x) => [x.name, isScreenOn(x.name)])))), []);
   useEffect(() => { const h = () => setCnStep(cnRateStep()); window.addEventListener('gm-cn-rate', h); return () => window.removeEventListener('gm-cn-rate', h); }, []);   // 5.35: 컨번호 부르는 속도(자동 가이드 [속도] 단추와 같은 값)
   if (!open) return null;
 
@@ -77,30 +76,22 @@ export default function DisplaySettingsModal({ open, onClose }) {
           </div>
         </div>
 
-        {/* 5.59 새 화면 — 검수앱 화면 개편을 미리 써 본다(이 기기에서만 · 기본 꺼짐). 이번 판은 항차 홈만 바뀐다. */}
+        {/* 5.59 새 화면 — 화면마다 지금 화면 / 새 화면(이 기기에서만 · 기본 지금 화면). 표는 screenPick.SCREENS 한 벌. */}
         <div className="px-4 py-3 border-t border-line" data-ds-newhome="1">
-          <div className="text-2xs text-dim-300 mb-2">새 화면 — 화면 개편 미리 쓰기(이 기기에서만 · 지금은 항차 홈만)</div>
-          <div className="grid grid-cols-2 gap-2">
-            {[[false, '옛 화면'], [true, '새 화면']].map(([on, label]) => (
-              <button key={label} onClick={() => setNewHome(setNewHomeOn(on))} aria-pressed={newHome === on} data-ds-newhome-pick={on ? '1' : '0'}
-                className={`rounded-btn border px-3 py-2.5 text-sm2 font-bold ${newHome === on ? 'border-act bg-act/10 text-act' : 'border-line-strong bg-ink-800 text-dim-100'}`} style={{ minHeight: 'var(--tap)' }}>
-                {label}{newHome === on ? ' ✓' : ''}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* X-RAY 봉인 — 지금 화면 / 새 화면(이 기기에서만 · 기본은 지금 화면). 저장과 출력은 같다. */}
-        <div className="px-4 py-3 border-t border-line" data-ds-newxray="1">
-          <div className="text-2xs text-dim-300 mb-2">X-RAY 봉인 — 이 기기에서만 바뀝니다</div>
-          <div className="grid grid-cols-2 gap-2">
-            {[[false, '지금 화면'], [true, '새 화면']].map(([on, label]) => (
-              <button key={label} onClick={() => setNewXray(setNewXrayOn(on))} aria-pressed={newXray === on} data-ds-newxray-pick={on ? '1' : '0'}
-                className={`rounded-btn border px-3 py-2.5 text-sm2 font-bold ${newXray === on ? 'border-act bg-act/10 text-act' : 'border-line-strong bg-ink-800 text-dim-100'}`} style={{ minHeight: 'var(--tap)' }}>
-                {label}{newXray === on ? ' ✓' : ''}
-              </button>
-            ))}
-          </div>
+          <div className="text-2xs text-dim-300 mb-2">화면 — 화면마다 새 화면을 미리 쓸 수 있습니다(이 기기에서만)</div>
+          {SCREENS.map((sc) => (
+            <div key={sc.name} className="mb-2 last:mb-0" data-ds-screen={sc.name} data-ds-newxray={sc.name === 'xray' ? '1' : undefined}>
+              <div className="text-xs2 font-bold text-dim-200 mb-1">{sc.label}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {[[false, '지금 화면'], [true, '새 화면']].map(([on, label]) => (
+                  <button key={label} onClick={() => setScreenOn(sc.name, on)} aria-pressed={screenOn[sc.name] === on} data-ds-screen-pick={on ? '1' : '0'} data-ds-newxray-pick={sc.name === 'xray' ? (on ? '1' : '0') : undefined} data-ds-newhome-pick={sc.name === 'home' ? (on ? '1' : '0') : undefined}
+                    className={`rounded-btn border px-3 py-2.5 text-sm2 font-bold ${screenOn[sc.name] === on ? 'border-act bg-act/10 text-act' : 'border-line-strong bg-ink-800 text-dim-100'}`} style={{ minHeight: 'var(--tap)' }}>
+                    {label}{screenOn[sc.name] === on ? ' ✓' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {skin === 1 && (

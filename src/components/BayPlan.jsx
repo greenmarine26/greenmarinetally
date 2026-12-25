@@ -454,6 +454,22 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
 
     return out;
   }, [bayGroups, dictBayList, dictBayDefObj]);
+  //  5.73: 찾기 장 [그림에서 보기] — 베이 «번호»가 든 장을 찾아 맨 위로 온다(장 고르기 onPickBay 와 같은 잣대). 신호가 없으면 아무 일도 없다.
+  useEffect(() => {
+    const want = window.__findGoBay;
+    if (want == null || !pages.length) return;
+    window.__findGoBay = null;
+    setTimeout(() => {
+      const i = pages.findIndex((pg) => {
+        const e = parseInt(pg.evenBay, 10), o = parseInt(pg.oddBay, 10);
+        return e === want || o === want || e === want - 1 || o === want + 1;
+      });
+      const el = i >= 0 ? document.getElementById(`bay-page-${i}`) : null;
+      if (!el) return;
+      el.style.scrollMarginTop = '130px';   // 붙박이 머리띠·도구 줄에 장 머리가 가리지 않게
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 300);
+  }, [pages]);
 
   // M6.92.0: 공통 색 함수 — 양하=선사(c.op), 선적=POD별 (카고플랜 V2와 동일 기준)
   const bayColorMap = useMemo(() => buildContainerColorMap(containers, mode), [containers, mode]);

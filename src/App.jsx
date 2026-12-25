@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';   // 1.41: useMemo — 접근 판정
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber, equipPickOf, myCraneOf } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
-import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
+import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg, isAdminUser, isShiftExempt } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
 import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
   fbSubscribeConnection, fbSetInspectorActivity, fbLogoutInspector, fbSubscribePortMis, fbSubscribePilotForecast,
@@ -25,6 +25,12 @@ import VoyagePage from './pages/VoyagePage.jsx';
 import Ferry1700Alert from './components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 작업 중 검수원 폰
 import { isSharedPc, onSharedPc, dropSharedLogin } from './sharedPc.js';   // 5.58-02: 회사 공용 PC
 import { dropGuardTokens } from './guardApi.js';
+import { readLastPlace, writeLastPlace, clearLastPlace, shutLastPlace, openLastPlace, touchLastPlace, placeHash, resumeVerdict } from './lastPlace.js';   // 5.73 마지막 자리(이 폰에만)
+import { choiceForResume } from './resumeChoice.js';
+import { blockingHolderOf } from './equipHold.js';   // 5.73: 새 판 뒤 자동 재로그인의 호기 판정
+import { serverNow } from './workShift.js';
+import { isScreenOn, subscribeScreens } from './screenPick.js';
+import ResumeBand from './find2/ResumeBand.jsx';
 import { consumeUpdateResume } from './updateResume.js';   // 3.7-04: 업데이트 새로고침이면 로그인·화면을 되살린다
 import LoginPage from './pages/LoginPage.jsx';     // TallyOne 1.0: 로그인 전용 화면 (구 InspectorModal 승격)
 import Header from './components/Header.jsx';
@@ -138,6 +144,10 @@ export default function App() {
   const rechoiceRef = useRef('');       // 3.50: [변경] 을 누른 사람 이름 — 같은 사람이 다시 고르면 로그인 절차를 다시 타지 않는다(handleSelectInspector 는 deps [] 라 state 를 못 본다)
   //  3.7-04: 업데이트 새로고침으로 되살릴 검수원 — handleSelectInspector 가 준비되면 그것으로 로그인한다.
   const resumeRef = useRef('');
+  const holdCheckRef = useRef('');   // 5.73: 새 판 뒤 자동 재로그인 — 접속 목록이 온 뒤 호기 판정을 한 번 거칠 이름
+  const [resumeSpot, setResumeSpot] = useState(null);   // 5.73 하던 자리로 — VoyagePage 가 그 화면을 열고 띠가 한 번 뜬다
+  const findOn = useSyncExternalStore(subscribeScreens, () => isScreenOn('find'), () => false);
+  useEffect(() => { if (!findOn) { clearLastPlace(); setResumeSpot(null); } }, [findOn]);   // 5.73: 새 화면을 끄면 마지막 자리도 지운다
   const [online, setOnline] = useState(true);
   // TallyOne 1.5: 화면 데이터만 새로고침 — 페이지 리로드 없이 실시간 구독 재연결(로그인 유지).
   const [refreshing, setRefreshing] = useState(false);
@@ -554,6 +564,7 @@ export default function App() {
       fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));
       clearLoginTime();
       _storage.set(SK.activeInspector, '');
+      touchLastPlace(lastInputRef.current); setResumeSpot(null);   // 5.73: 때는 마지막으로 만진 때
       setInspector('');
       prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 선택 화면을 띄운 채 잠들었어도 재로그인은 로그인이다(오늘 고른 선박은 localStorage 에 남아 다시 안 묻는다)
       setAutoLogoutNotice(`${Math.round(IDLE_LOGOUT_MS / 60000)}분 동안 사용이 없어 자동 로그아웃됐습니다. 이름을 다시 선택하세요.`);
@@ -570,9 +581,43 @@ export default function App() {
     };
   }, [inspector, forceLoginScreen]);
 
+  //  5.73: 새 판 뒤 자동 재로그인은 목록이 오기 전이라 호기 임자를 모른다 — 목록이 온 뒤 «하던 자리로» 와 같은 판정(blockingHolderOf)을 한 번 거친다.
+  useEffect(() => {
+    if (!holdCheckRef.current || !inspector || !workChoice || !voyagesLoaded || !Object.keys(inspectors || {}).length) return;
+    const who = holdCheckRef.current; holdCheckRef.current = '';
+    const vk = workChoice.voyageKey, eq = getEquipNumber();
+    if (who !== inspector || workChoice.mode !== 'work' || !vk || !eq) return;
+    const holder = blockingHolderOf(inspectors, ((voyages || {})[vk] || {}).info, vk, eq, inspector, serverNow(), workChoice.shift || '');
+    if (!holder) return;
+    setEquipNumber('', { voyageKey: vk, by: inspector, gone: true });
+    window.dispatchEvent(new CustomEvent('equipChanged', { detail: '' }));
+    const next = saveWorkChoice({ ...workChoice, equip: '' }) || { ...workChoice, equip: '' };
+    setActiveWorkChoice(next); setWorkChoice(next);
+    setResumeSpot((o) => (o ? { ...o, kind: 'held', equip: eq, heldBy: holder, band: false } : o));
+    fbSetInspectorChoice(inspector, next).catch((e) => console.warn('[5.73] 명단 호기 고침 실패', e));
+  }, [inspector, workChoice, voyagesLoaded, inspectors, voyages]);
+
+  //  5.73: 앱이 숨거나 닫힐 때 마지막 자리의 때를 새로 적는다(자동 로그아웃 대상은 마지막으로 만진 때 · 수석은 지금).
+  useEffect(() => {
+    if (!inspector || !findOn) return undefined;
+    const put = () => touchLastPlace(isChief(inspector) ? Date.now() : lastInputRef.current);
+    const onHide = () => { if (document.visibilityState === 'hidden') put(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', put);
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', put); };
+  }, [inspector, findOn]);
+  //  5.73: 배 화면이 «지금 여기» 를 알려 주면 고른 역할·작업 선박·호기를 붙여 이 폰에 적는다. 새 화면을 켠 폰에서만 VoyagePage 에 넘긴다.
+  const onSpot = useCallback((sp) => {
+    if (!inspector || !workChoice) return;
+    writeLastPlace({ name: inspector, voyageKey: sp.voyageKey, mode: sp.mode, screen: sp.screen, vsl: sp.vsl || '', doneAt: sp.doneAt || 0,
+      choice: { mode: workChoice.mode, voyageKey: workChoice.voyageKey || '', equip: getEquipNumber() || '', shift: workChoice.shift || '', offShift: !!workChoice.offShift } });
+    setResumeSpot((o) => (o && o.band && sp.doneAt > o.seq ? { ...o, band: false } : o));   // 컨 한 대를 확인하면 띠를 닫는다
+  }, [inspector, workChoice]);
+
   //  5.58-02 — 쓰는 도중 이 컴퓨터가 공용 PC 로 바뀌면 개인 기기일 때 열어 둔 로그인을 닫는다(비밀번호 없이 이어지지 않게). 처음부터 공용이면 아무 일도 안 한다.
   const closeSharedLogin = (via) => {   // 공용 PC 의 앞 로그인 닫기(여기와 로그인 화면에서 이름을 새로 고를 때)
     dropSharedLogin();
+    setResumeSpot(null);
     if (!inspector) return;
     logActivity('logout', { via });
     setActivityUser('');
@@ -588,6 +633,7 @@ export default function App() {
   useEffect(() => {
     const was = sharedWasRef.current;
     sharedWasRef.current = sharedPc;
+    if (sharedPc && !was) clearLastPlace();   // 5.73: 공용 PC 에는 마지막 자리를 남기지 않는다
     if (!sharedPc || was || !inspector) return;
     closeSharedLogin('sharedPc');
     setAutoLogoutNotice('이 컴퓨터가 공용 PC로 등록되어 로그아웃했습니다. 이름을 다시 선택하세요.');
@@ -630,20 +676,25 @@ export default function App() {
     //  3.50: choice = { mode:'work', voyageKey, equip } | { mode:'view' } — LoginPage 선택 단계가 준다. 없으면(업데이트 재개 등) 오늘 기억한 것.
     const ch = choice ? saveWorkChoice({ ...choice, name }) : (() => { const r = readWorkChoice(name); const q = reshiftChoice(r); return (q && q !== r) ? saveWorkChoice(q) : r; })();   // 4.79-01: 기억한 선택도 지금 조로 다시 판정
     if (!ch) { setInspector(name); setWorkChoice(null); return; }   // 아직 안 골랐다 — 선택 화면이 선다(로그인 상태이지만 진입 전)
-    const rechoice = !!choice && rechoiceRef.current === name;   // 헤더 [변경]/«선박 변경» 으로 같은 사람이 다시 고른 것 — 로그인이 아니다
+    const rechoice = !!choice && !(opts && opts.resume) && rechoiceRef.current === name;   // 헤더 [변경]/«선박 변경» 으로 같은 사람이 다시 고른 것 — 로그인이 아니다
     rechoiceRef.current = '';
     setActiveWorkChoice(ch);   // 문지기 캐시를 렌더보다 먼저 세운다(이 뒤의 setEquipNumber 가 곧바로 새 판정을 본다)
     setWorkChoice(ch);
     prevChoiceRef.current = null;
-    backRef.current = (!choice || (opts && opts.kept)) && ch.voyageKey ? `${name}|${ch.voyageKey}` : '';   // 5.67-01: 새로 고른 것이 아니라 기억으로 들어왔다
+    const spot = opts && opts.resume ? opts.resume : null;   // 5.73 — 이 폰의 마지막 자리로. 로그인의 문은 이 함수 하나다(새 판 뒤 자동 재로그인도 같다).
+    backRef.current = (!choice || (opts && opts.kept)) && ch.voyageKey && !(spot && spot.heldBy) ? `${name}|${ch.voyageKey}` : '';   // 5.67-01: 새로 고른 것이 아니라 기억으로 들어왔다
     //  3.56: 검수사가 작업(배)을 **새로 골랐다** = 미르 기쁨. 선택 화면을 거치면 MirFab 이 내렸다 다시 오르므로 화면이 아니라 여기(확정 자리)서 알린다(감사 지적). 기억으로 복원된 것(choice 없음)은 아니다.
     if (choice && ch.mode === 'work' && ch.voyageKey) { try { mirMoodEvent('workPick', `${String(ch.voyageKey).split('_')[0]} 작업 시작이에요!`)   /* useCallback([]) 안이라 voyages 는 stale — 항차키 앞이 선박코드다(재감사 지적) */; } catch (e) { console.warn('[미르 기분] 작업 선택 알림 실패:', e); } }
+    if (spot && spot.heldBy) { setEquipNumber('', { voyageKey: ch.voyageKey, by: name, gone: true }); window.dispatchEvent(new CustomEvent('equipChanged', { detail: '' })); }   // 5.73: 남이 쥔 호기는 이 폰에서 내려놓고 배까지만 연다
     //  3.51: 조회만을 골라도 **호기를 지우지 않는다** — 화면을 그 호기 관점으로 보기 위한 것이다(검수사 «장비 지정등을 사용하게 해야만»). 기록은 쓰기 문지기가 막는다.
     if (ch.equip) { setEquipNumber(ch.equip, choice && !(opts && opts.kept) ? { voyageKey: ch.voyageKey, by: name } : null); window.dispatchEvent(new CustomEvent('equipChanged', { detail: ch.equip })); }
     fbSetInspectorChoice(name, ch).catch((e) => console.warn('[3.50] 작업자/조회 선택 기록 실패', e));
     const _logEquip = () => { if (choice && ch.mode === 'work' && ch.equip && !(opts && opts.pool)) logWork('호기 등록', { voyageKey: ch.voyageKey || '', mode: '' }); };   // 5.66: 선택 화면에서 호기를 고른 것(기억으로 되돌아온 것은 아니다)
     if (rechoice) {
       _logEquip();
+      //  5.73: 헤더 [변경]으로 다시 고르면 마지막 자리의 역할도 바로 바뀐다(배 화면이 아닌 곳에서 바꾼 것도).
+      const lastAt = readLastPlace();
+      if (lastAt && lastAt.name === name) writeLastPlace({ ...lastAt, choice: { mode: ch.mode, voyageKey: ch.voyageKey || '', equip: ch.equip || '', shift: ch.shift || '', offShift: !!ch.offShift } });
       //  로그인 기록·로그인 시각·인사·#/chief 이동을 다시 하지 않는다. 일반 검수원이 다른 선박을 골랐으면 그 선박으로, 그 밖은 보던 자리 그대로.
       const cur = parseHash(window.location.hash);   // 선택 화면이 떠 있는 동안 주소는 그대로다
       if (!isFreeRoamer(name) && ownVoyageOf(ch) && !(cur.name === 'voyage' && cur.voyageKey === ch.voyageKey)) {
@@ -653,6 +704,9 @@ export default function App() {
       }
       return;
     }
+    openLastPlace(name);   // 5.73: 손 로그아웃의 잠금은 다음 로그인에서 늘 풀린다(끈 폰은 읽고 쓰는 것이 없다) · 다른 이름이면 앞사람 자리를 지운다
+    //  5.73: 이름을 세우는 것과 같은 그림에서 함께 준다. 새 판 뒤 자동 재로그인은 주소가 이미 배 화면이라, 아래 서버 마킹을 기다린 뒤에 주면 배 화면이 먼저 떠 하던 화면·베이를 잃는다.
+    setResumeSpot(spot ? { ...spot, seq: Date.now(), band: true } : null);
     if (parseHash(window.location.hash).name === 'login') setLoginPicking(true);   // 4.08-01: 로그인 확정 중 — 고른 선박 본문 받기를 곧바로 시작한다(위 voyScope 주석)
     setInspector(name);
     lastInputRef.current = Date.now();     // V9.13: 로그인 순간부터 무조작 시간 다시 셈
@@ -686,6 +740,7 @@ export default function App() {
       const r = target ? parseHash(target) : null;
       if (!(r && r.name === 'voyage' && r.voyageKey === ch.voyageKey)) target = `#/voyage/${encodeURIComponent(ownVoyageOf(ch))}`;
     }
+    if (spot && spot.voyageKey && !spot.keepHash) target = placeHash(spot);
     if (!target) target = roleGate ? '#/chief' : '#/';
     window.history.replaceState(null, '', target);
     setRoute(parseHash(target));
@@ -697,7 +752,7 @@ export default function App() {
     //   날짜가 바뀌면 다시 표시 (자정 지나면 새로 인사)
     const today = new Date().toISOString().slice(0, 10);
     const lastGreetingDay = _storage.get(SK.lastGreetingDay);
-    if (lastGreetingDay !== today) {
+    if (lastGreetingDay !== today && !spot) {   // 5.73: 이어서 열 때는 인사 창을 띄우지 않는다
       const g = buildGreetingMessage(name, w);
       setGreeting({ type: 'login', ...g });
       _storage.set(SK.lastGreetingDay, today);
@@ -712,7 +767,19 @@ export default function App() {
     if (!resumeRef.current) return;
     const name = resumeRef.current;
     resumeRef.current = '';
-    handleSelectInspector(name);
+    //  5.73: 새 판 뒤 자동 재로그인도 «마지막 자리» 와 한 벌 — 보던 주소가 마지막 자리의 배면 그 화면까지 되살린다. 주소는 보던 것 그대로.
+    const lp = isScreenOn('find') && !isSharedPc() ? readLastPlace() : null;
+    const at = parseHash(pendingHashRef.current || '');
+    if (!lp || lp.name !== name || at.name !== 'voyage' || at.voyageKey !== lp.voyageKey) { handleSelectInspector(name); return; }
+    //  자정을 넘겨 오늘 기억이 빈 때만 — 같은 조이거나 조를 묻지 않는 사람·배면 마지막 자리의 역할로 기억을 채운다. 목록·명단이 아직 없는 때라 때·조만 본다(판정은 같은 함수).
+    if (!readWorkChoice(name)) {
+      const c = choiceForResume(lp);
+      const v = resumeVerdict(lp, { on: true, shared: false, now: serverNow(), rolesReady: true, voyagesLoaded: true, inspectorsLoaded: true,
+        hasVoyage: () => true, execOnly: isExecOnly(name) && !isAdminUser(name), exempt: isShiftExempt(name), choice: c, holderOf: () => '' });
+      if (c && (v.kind === 'go' || v.kind === 'view')) saveWorkChoice(c);
+    }
+    holdCheckRef.current = name;
+    handleSelectInspector(name, null, { resume: { voyageKey: lp.voyageKey, mode: at.mode || lp.mode, screen: lp.screen, kind: 'go', equip: '', heldBy: '', keepHash: true } });
   }, [handleSelectInspector]);
 
   // M3.6: 로그아웃 처리 — TallyOne 1.0 (B-7): 확인 단계는 Header(ConfirmModal)가 먼저 밟는다.
@@ -721,6 +788,7 @@ export default function App() {
     if (!inspector) return;
     // TallyOne 1.3: 수동 로그아웃 기록 — Header ConfirmModal 확인을 거쳐 여기 도달한 시점이 확정
     logActivity('logout', { via: 'manual' });
+    shutLastPlace(); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
     fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));   // V7.94-14: 서버에 로그아웃 즉시 마킹
     const loginTime = getLoginTime();
     const workDuration = loginTime ? (Date.now() - loginTime) : 0;
@@ -739,6 +807,7 @@ export default function App() {
       _storage.set(SK.activeInspector, '');
       setInspector('');
       clearWorkChoice(); setWorkChoice(null); prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 다음 로그인 때 다시 고른다
+      clearLastPlace();   // 5.73
       setActivityUser('');   // TallyOne 1.3: 로그아웃 완료 — 이후 열람은 기록하지 않는다
       forceLoginScreen();
     }
@@ -1041,6 +1110,9 @@ export default function App() {
             key={route.voyageKey}
             /* 1.55-03: 항차를 바꿔 열면 앞 항차의 모드·탭 state 가 남았다(선적 전용 항차가 빈 양하 화면에 갇힘 — 독립 재검증 P1-9). 재마운트로 initModeOverride 가 다시 읽힌다. */
             initModeOverride={route.mode || null}
+            resumeSpot={resumeSpot && resumeSpot.voyageKey === route.voyageKey ? resumeSpot : null}   /* 5.73 */
+            onResumed={() => setResumeSpot((o) => (o ? { ...o, opened: true } : o))}
+            onSpot={findOn ? onSpot : null}
             voyageKey={route.voyageKey}
             voyage={voyages[route.voyageKey]}
             inspector={inspector}
@@ -1112,6 +1184,10 @@ export default function App() {
       <footer className="text-center text-xxs text-dim-500 pb-24 pt-4 leading-relaxed" data-app-footer="1">{/* 4.24: 수석 상황판(컴) 화면 한 장일 때만 접힌다(index.css data-chief-fill) */}
         © 2026 (주)그린마린(Green Marine) · 개발 연지아빠 · 저작권은 개발자 연지아빠에게 있습니다
       </footer>
+
+      {resumeSpot && resumeSpot.band && !resumeSpot.heldBy && route.name === 'voyage' && route.voyageKey === resumeSpot.voyageKey && (
+        <ResumeBand spot={resumeSpot} onDone={() => setResumeSpot((o) => (o ? { ...o, band: false } : o))} />
+      )}
 
       {/* M3.68: 로그인/로그아웃 인사 모달 + 근무 시간대 예보 */}
       {greeting && (

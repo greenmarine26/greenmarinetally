@@ -94,14 +94,8 @@ function ShiftingModal({ list, voyageKey, onClose }) {
   );
 }
 
-export default function ValidationBox({ ediContainers, records, mode, shiftingList = [], voyageKey = '', dischargeEdi = null, bookingFill = null, keepOnboard = null, mfnCns = null, planLoad = null, bundleRestCns = null }) {   // 5.49-04: bundleRestCns — 빈 FR 묶음 나머지(자료별 대조 R.bundleRest 한 벌 — 양하만)   // 4.59-04: mfnCns — MFN 컨(양하 리스트엔 없으나 터미널이 내리라는 지시가 있는 컨)   // 4.48-02: keepOnboard — 앱 예상 줄의 메일 근거
-  const shiftCount = shiftingList.length;
-  const shiftKeepCount = (shiftingList || []).filter((x) => x && x.keep).length;   // 4.48: 그중 선사 지시 본선 잔류 예보(확정 아님)
-  const [shiftOpen, setShiftOpen] = useState(false);
-  //  ★ 5.23 — 선적 예정(터미널 계획 · 수집기 2.55 catosPlan.load) 대 선사 리스트. 검수사 2026-11-23 21:42 «선적 리스트는 164대인데 배정표 계획은 159대입니다 … 왜 모르죠?» · 22:07 «카토스라는 문자가 노출되면 안됩니다. 그냥 예정으라고».
-  //    어느 컨이 리스트에만·예정에만 있는지 번호로 보인다(확정 아님 — 판정·대수는 바꾸지 않는다).
-  const [planOpen, setPlanOpen] = useState(false);
-  const planCmp = useMemo(() => {
+/** 선적 예정(터미널 계획) 대 선사 리스트 — 상자와 «알릴 것»이 같이 센다(5.73 에 꺼냄). */
+export function planCompareOf(mode, planLoad, records) {
     if (mode !== 'loading' || !planLoad || typeof planLoad !== 'object') return null;
     const P = new Set(Object.keys(planLoad).map((k) => String(k).toUpperCase()).filter((k) => /^[A-Z]{4}\d{7}$/.test(k)));
     if (!P.size) return null;
@@ -109,11 +103,10 @@ export default function ValidationBox({ ediContainers, records, mode, shiftingLi
     const listOnly = [...R].filter((c) => !P.has(c)).sort();
     const planOnly = [...P].filter((c) => !R.has(c)).sort();
     return { planN: P.size, listN: R.size, listOnly, planOnly };
-  }, [mode, planLoad, records]);
-  const _keepKey = Object.keys(keepOnboard || {}).sort().join(',');
-  const _mfnKey = (mfnCns || []).join(',');
-  const _brKey = (bundleRestCns || []).join(',');   // 5.49-04   // 4.59-04: 배열은 렌더마다 새로 온다 — 내용이 바뀔 때만
-  const v = useMemo(() => {
+}
+
+/** 검증 상자의 셈 — 상자와 «알릴 것»이 같이 쓴다(5.73 에 컴포넌트 밖으로 꺼냄 · 셈은 그대로). */
+export function validationRowsOf({ ediContainers, records, mode, shiftingList = [], dischargeEdi = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null }) {
     //  3.26: 부킹 자리(예상 EDI — `__BOOK_`·cn 없는 자리)는 실번호가 없어 리스트와 겹칠 수가 없다. «리스트에 없음»도
     //    «EDI에 없음»도 아니다 — 자리를 실번호가 **채우는** 관계다(SWBT 2614N: 316/316 이 양쪽 경고로 떴다).
     //    채움 상태는 VoyagePage 가 utils.bookingFillOfSec 로 넘긴다(반대 방향 리스트 제외). 안 넘어오면 여기서 센다.
@@ -239,7 +232,21 @@ export default function ValidationBox({ ediContainers, records, mode, shiftingLi
       virtualCount: virtualInEdi.length,   // V9.04-01: 가상E(실번호 미배정 자리)
       emptyConfirmed,                      // V9.04-01: 리스트 엠티 실번호(가상 자리 확정분)
     };
-  }, [ediContainers, records, mode, dischargeEdi, bookingFill, shiftingList, _keepKey, _mfnKey, _brKey]);   // 4.48-02: _keepKey — 지시 기록이 바뀔 때만(객체는 렌더마다 새로 온다)
+}
+
+export default function ValidationBox({ ediContainers, records, mode, shiftingList = [], voyageKey = '', dischargeEdi = null, bookingFill = null, keepOnboard = null, mfnCns = null, planLoad = null, bundleRestCns = null }) {   // 5.49-04: bundleRestCns — 빈 FR 묶음 나머지(자료별 대조 R.bundleRest 한 벌 — 양하만)   // 4.59-04: mfnCns — MFN 컨(양하 리스트엔 없으나 터미널이 내리라는 지시가 있는 컨)   // 4.48-02: keepOnboard — 앱 예상 줄의 메일 근거
+  const shiftCount = shiftingList.length;
+  const shiftKeepCount = (shiftingList || []).filter((x) => x && x.keep).length;   // 4.48: 그중 선사 지시 본선 잔류 예보(확정 아님)
+  const [shiftOpen, setShiftOpen] = useState(false);
+  //  ★ 5.23 — 선적 예정(터미널 계획 · 수집기 2.55 catosPlan.load) 대 선사 리스트. 검수사 2026-11-23 21:42 «선적 리스트는 164대인데 배정표 계획은 159대입니다 … 왜 모르죠?» · 22:07 «카토스라는 문자가 노출되면 안됩니다. 그냥 예정으라고».
+  //    어느 컨이 리스트에만·예정에만 있는지 번호로 보인다(확정 아님 — 판정·대수는 바꾸지 않는다).
+  const [planOpen, setPlanOpen] = useState(false);
+  const planCmp = useMemo(() => planCompareOf(mode, planLoad, records), [mode, planLoad, records]);
+  const _keepKey = Object.keys(keepOnboard || {}).sort().join(',');
+  const _mfnKey = (mfnCns || []).join(',');
+  const _brKey = (bundleRestCns || []).join(',');   // 5.49-04   // 4.59-04: 배열은 렌더마다 새로 온다 — 내용이 바뀔 때만
+  const v = useMemo(() => validationRowsOf({ ediContainers, records, mode, shiftingList, dischargeEdi, bookingFill, keepOnboard, mfnCns, bundleRestCns }),
+      [ediContainers, records, mode, dischargeEdi, bookingFill, shiftingList, _keepKey, _mfnKey, _brKey]);   // 4.48-02: _keepKey — 지시 기록이 바뀔 때만(객체는 렌더마다 새로 온다)
 
   //  5.23: 선적 예정 줄 — EDI 가 아직 없는 배(검증 상자가 비는 배)에도 보인다. 선적 EDI 가 없을 때가 이 줄이 가장 필요한 때다(XTPG 550E).
   const planLine = planCmp ? (

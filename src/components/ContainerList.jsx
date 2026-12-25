@@ -373,7 +373,7 @@ export default function ContainerList({ list, compMap, xrayMap, xraySeals, mode,
   );
 }
 
-function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyageKey, inspector, onOpenContainer, dupSeals = null, voyageInfo = null }) {   // 3.9
+export function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyageKey, inspector, onOpenContainer, dupSeals = null, voyageInfo = null, extraActions = null }) {   // 3.9
   const [editingSeal, setEditingSeal] = useState(false);
   const [editingXSeal, setEditingXSeal] = useState(false);
   const [sealVal, setSealVal] = useState(c.sl || '');
@@ -723,6 +723,7 @@ function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode, voyage
             </button>
           )}
         </div>
+        {extraActions && <div onClick={e => e.stopPropagation()}>{extraActions({ complete: handleComplete, isDone })}</div>}{/* 5.73: 새 찾기 장의 결과 카드 큰 단추 — 저장은 위 handleComplete 그대로 */}
       </div>
 
       {/* M3.74: confirm() → ConfirmModal

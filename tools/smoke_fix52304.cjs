@@ -38,7 +38,7 @@ T(/X-RAY: 0대/.test(ask(raw)), '고치기 전 재현 — 표식 없는 컨이�
 const marked = raw.map((c) => (V.discharge.xrayList[c.cn] ? { ...c, _xray: true } : c));
 T(new RegExp(`X-RAY: ${want}대`).test(ask(marked)), `표식 붙인 컨이면 ${want}대`, ask(marked));
 const VP = src('src/pages/VoyagePage.jsx');
-T((VP.match(/<InlineAnswerCard [^>]*xrayMap=\{xrayMap\}/g) || []).length === 2, '검색줄 카드 두 곳(양하·LOLO)이 xrayMap 을 받는다');
+T((VP.match(/<InlineAnswerCard [^>]*xrayMap=\{xrayMap\}/g) || []).length === 3, '검색줄 카드 세 곳(양하·LOLO·5.73 찾기 장)이 xrayMap 을 받는다');
 T(/function InlineAnswerCard\(\{ ask, setAsk, containers: rawContainers, xrayMap = null/.test(VP) && /xrayMap\[c\.cn\] && !c\._xray \? \{ \.\.\.c, _xray: true \}/.test(VP), '카드가 칩과 같은 xrayMap 으로 표식');
 
 console.log('② 선박 실 정책 — 코드·별칭으로 한 척');

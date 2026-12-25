@@ -925,3 +925,6 @@ button.home-big:active { transform: translateY(2px); }
 /* 5.02 별첨 고리 — 완료 비율이 부드럽게 차오른다(움직임 줄이기 설정이면 바로) */
 .mo-ring { transition: stroke-dashoffset .9s cubic-bezier(.3, 1, .4, 1); }
 @media (prefers-reduced-motion: reduce) { .mo-ring { transition: none; } }
+
+/* 5.73 «돌아오기와 찾기» — 아래 붙박이 탭이 있는 화면에서는 TOP 단추를 탭 위로 올린다(탭이 없는 화면은 그대로). */
+body:has([data-find-tabs]) button[title="맨 위로"] { bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important; }

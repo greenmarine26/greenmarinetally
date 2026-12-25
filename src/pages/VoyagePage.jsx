@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { fbSaveTimedCrew, fbMergeCkBad, fbMarkMadeDone, fbMergeCancelSusp } from '../firebase.js';   // 5.39 fbMergeCkBad 검산 틀림 기록   // 5.22 시각이 붙은 교대
 import { timedCrewText } from '../crewTimed.js';   // 5.68: 교대 저장 결과를 되읽는 글(엔진 답과 한 벌)
 import CnText from '../components/CnText';   // 5.00-01: 컨 번호 한 벌 표기
@@ -45,7 +45,7 @@ import { analyzeDefFile, isCaspDefFile, analysisToBayDictEntry } from '../defPar
 import { addToUserBayDict } from '../data/userBayDict.js';
 import ContainerList from '../components/ContainerList.jsx';
 import ShiftAddBox from '../components/ShiftAddBox.jsx';   // 4.83: 선적 화면 «＋ 시프팅 추가»
-import ValidationBox from '../components/ValidationBox.jsx';
+import ValidationBox, { validationRowsOf, planCompareOf } from '../components/ValidationBox.jsx';
 import SearchPanel from '../components/SearchPanel.jsx';
 import BayViewWork from '../components/BayViewWork.jsx';
 import { canWorkNow, isAdminUser, isAdminNow, activeChoiceName } from '../workChoice.js';
@@ -74,9 +74,10 @@ import { mfnNote, mfnItemsOf, shiftCandidatesOf, mfnSwapSuspectsOf, swapSuspectR
 import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: 전체 옆 «(리스트 234 + MFN 44)»
 import { withAssignOf, sealSameLoose } from '../utils.js';   // 4.88: sealSameLoose — 업로드 충돌 창 실번호 비교 한 벌 · 4.23-01 2차: 목록에서 연 컨에 그 기록의 맞교환·지정 자리 칸을 얹는다
 import { forecastLegendOf } from '../utils.js';
+import { APP_VERSION, isFullReefer, xraySealCheckOf } from '../utils.js';   // 5.73
 import { listOnlyUnplacedOf, listOnlyCellTakenOf, canCompleteContainer } from '../utils.js';   // 5.29-01: 리스트만 선적 빈 칸 넣기 — 판정 한 벌(자동·수동 칩·베이뷰와 같은 답) · 통과분 문지기
 import { fbPlaceAndCompleteLoading } from '../firebase.js';   // 5.29-01: 빈 칸 넣기 = 자리 + 선적 완료(한 번의 update)
-import { canRecordWorkNow, equipGateText } from '../workChoice.js';   // 5.29-01: 완료 문지기(컨 상세 선적확인과 같은 순서)
+import { canRecordWorkNow, equipGateText, myShiftNow } from '../workChoice.js';   // 5.29-01: 완료 문지기(컨 상세 선적확인과 같은 순서)
 import { askRecordSwitch } from '../modeSwitch.js';
 import ListPlaceModal from '../components/ListPlaceModal.jsx';
 import { shiftWordOf, liveHoldOf, ckBadOf, termFixOf, termPlanLoadOf, ediGateForSave, listGateForSave, madeOnlyLeftOf, cancelSuspOf } from '../utils.js';   // 5.39: 검산 틀림·터미널 자료로 EDI 고침·리스트 개정 잇기(들어오는 문 한 벌)   // 5.23-05: 시프팅 상태 말 한 벌(확정이면 대수만)   // 5.12: 예보 카드를 플랜 별첨3·별첨2 모양으로
@@ -113,22 +114,29 @@ import { fbSubscribeVoyagePhotos } from '../firebase.js';   // 3.61: 사진 본�
 import { exportSectionToCSV } from '../components/CSVExport.jsx';
 import { lazyScreen } from '../lazyScreen.jsx';   // 4.89 판 C: 출력 센터는 처음 열 때 받는다
 const PrintHubModal = lazyScreen('출력 센터', () => import('../components/PrintHubModal.jsx'));   // 4.89: 출력 센터(베이 상세 인쇄 포함)는 처음 열 때 받는다
-import { takePendingDo } from '../backHandler.js';
+import { useBackLayer, takePendingDo } from '../backHandler.js';
 import { isAscHead } from '../autoRegApi.js';   // 5.65: TXT 로 온 ASC 머리 판정 한 벌
 import { splitDroppedFiles, describeSplit } from '../dropRoute.js';   // 4.34: 등록 한 칸 — 놓은 파일을 세 칸으로 나눔   // 4.34: 자료 센터가 넘긴 «바로 할 일»
 import TestLabModal from '../components/TestLabModal.jsx';   // V9.25: 검증 모드 — 성일님 전용
 import ReeferMemoModal from '../components/ReeferMemoModal.jsx';
 import { shipOpMapper, opFromListFileName } from '../data/tallyFormats.js';   // 3.60-21: 파일 이름 선사
 import PrintableCargoPlanV2 from '../components/PrintableCargoPlanV2.jsx';   // 2.87-01: 미르가 «카고플랜 보여줘» 하면 이것만 띄운다   // TallyOne 1.8: 리퍼 온도 확인
+import FindHome, { FindTabs, Sheet } from '../find2/FindHome.jsx';   // 5.73 «돌아오기와 찾기» 새 화면
+import { startButtonOf, resultShapeOf, findHitsOf, findOtherOf, cnSearchOf } from '../find2/findCore.js';
+import { noticesOf } from '../find2/noticeCore.js';
+import { isScreenOn, subscribeScreens } from '../screenPick.js';
+import { readBayLast } from '../lastPlace.js';
+import { etaTextOf } from '../components/ExpectedTimeLine.jsx';
+import { voyageSummaryOf } from '../components/VoyageSummaryCard.jsx';
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
 import KakaoLiveBox from '../components/KakaoLiveBox.jsx';
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-01: 카톡 글은 소유자·클로드만   // 5.29: 수집기가 읽은 카톡 방 글
 
-export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, portMisData = NO_PORTMIS, pilotForecast = {}, onGoHome, onModeChange, initModeOverride = null,
+export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector, inspectors, portMisData = NO_PORTMIS, pilotForecast = {}, onGoHome, onModeChange, initModeOverride = null,
   /* ★ 2.87 (검수사 지시 2026-08-29) — «홈화면에서 물었으면 홈화면에서 보여주고 닫아도 홈화면이어야 합니다».
        홈 미르가 «플랜 보여줘» 하면 App 이 **주소를 바꾸지 않고** 홈 위에 이 화면을 덮어 띄운다.
        그때 mirPlan={what,bay} 이 들어온다 — 플랜만 보이면 되므로 그 화면의 자동 팝업은 재운다. */
-  mirPlan = null, onMirPlanClose = null }) {   // 4.22-04: voyages·heartbeat 는 작업 시작 탭의 통합 검색 창(2.36)에만 쓰여 그 창과 함께 뺐다 — 전 항차 질문은 떠 있는 미르(App MirFab)가 받는다
+  mirPlan = null, onMirPlanClose = null, resumeSpot = null, onResumed = null }) {   // 5.73 resumeSpot — 하던 자리로   // 4.22-04: voyages·heartbeat 는 작업 시작 탭의 통합 검색 창(2.36)에만 쓰여 그 창과 함께 뺐다 — 전 항차 질문은 떠 있는 미르(App MirFab)가 받는다
   // 양하/선적 모드 — 둘 다 있으면 토글, 하나만 있으면 자동
   // 1.94 (검수사 실측 SWSP — 선적 243 매칭까지 된 배가 들어가면 빈 양하부터 열림): 노드 껍데기가 아니라
   //   **실자료(ediContainers·records) 유무**로 판정한다 — 양하 없는 배는 선적이 바로 열린다.
@@ -155,7 +163,29 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         : hasLoa ? 'loading'
           : (voyage?.info?.mode || 'discharge'));
   const [mode, setMode] = useState(initMode);
-  const [tab, setTab] = useState('list');
+  //  5.73 «돌아오기와 찾기» — 켠 기기에서만 첫 화면이 [찾기] 장(tab 'find'). 끄면 아래 모든 갈래가 종전 그대로다.
+  const findOn = useSyncExternalStore(subscribeScreens, () => isScreenOn('find'), () => false);
+  const findUi = findOn && !mirPlan;
+  //  «하던 자리로» 로 들어온 첫 번 — 처음 값으로만 준다(효과로 다시 얹으면 되돌리기 효과에 지워진다). 베이뷰는 내 호기·기록 권한·내 베이 칸이 다 있을 때만, 아니면 [찾기] 장.
+  const [back] = useState(() => (mirPlan || !resumeSpot || resumeSpot.opened || !isScreenOn('find') ? null : resumeSpot));
+  const [start] = useState(() => {
+    const sc = back && back.kind === 'go' ? back.screen : '';
+    if (sc === 'bayview') {
+      const last = readBayLast(voyageKey, back.mode || mode, inspector);
+      return last && last.bay != null && canRecordWorkNow() && getEquipNumber() ? { tab: 'search', style: 'bayview', last } : null;
+    }
+    return ['lolo', 'bay', 'search'].includes(sc) ? { tab: sc } : null;
+  });
+  useEffect(() => { if (back && onResumed) onResumed(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useState(() => (start ? start.tab : findUi ? 'find' : 'list'));
+  useEffect(() => { setTab((t) => (findUi ? (t === 'list' ? 'find' : t) : (t === 'find' || t === 'more' || t === 'eseal' ? 'list' : t))); }, [findUi]);
+  useEffect(() => { if (findUi && tab === 'xray' && mode === 'loading') setTab('find'); }, [findUi, tab, mode]);   // 5.73: X-RAY 는 양하의 탭 — 선적으로 바꾸면 [찾기]
+  useEffect(() => { if (findUi) window.scrollTo(0, 0); }, [voyageKey]);   // eslint-disable-line react-hooks/exhaustive-deps -- 5.73: 새 화면은 맨 위부터(고르기 화면에서 내려간 채 넘어오면 양하·선적 칸이 가린다)
+  const [findSearch, setFindSearch] = useState('');   // 배 화면을 오가도 치던 번호는 남는다
+  const [findRead, setFindRead] = useState(true);     // 🔊 결과 읽어 주기([더보기] «소리»)
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [listSeed, setListSeed] = useState('');       // 여러 대 → 목록 보기: 검수 목록 검색칸에 넣어 준다
+  const [bvResume, setBvResume] = useState(() => (start && start.last) || null);     // [작업 이어서] — 베이뷰에 넘기는 하던 베이·단
   //  ★ 5.23-02 — 검수사(소유자)만. 관리자로 이 배 «작업 시작» 탭을 열면 한 번 [작업자]/[관리자]를 묻는다(검수사 2026-11-24 20:55).
   //    작업자로 등록되면(isAdminNow false) 창은 저절로 닫힌다. [관리자]를 고르면 이 배·이 조 동안 이 기기에서 다시 묻지 않는다.
   const [ownerPick, setOwnerPick] = useState(false);
@@ -174,7 +204,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   };
   //  ★ 3.48 «베이뷰 작업» — 작업 시작 방식. 검수사 «작업 시작시 기존모드로 할것인지 새로운 베이뷰 모드로 시작할건지 선택할수있게».
   //    'classic'(종전 그대로) | 'bayview'(전면 덮개). 폰에 기억하되 항차 화면을 열 때는 기존 방식으로 시작한다 — 덮개가 저절로 뜨면 화면을 가린다.
-  const [workStyle, setWorkStyle] = useState('classic');
+  const [workStyle, setWorkStyle] = useState(() => (start && start.style) || 'classic');
   //  5.62 — 시작 보고를 마치면 그 모드 베이뷰를 저절로 연다(검수사 2026-12-22 «양하든 선적이든 베이모드로 봅니다» · «올려도 된다고 해주세요»). 값 = 저절로 연 모드. 닫거나 손으로 열면 비운다.
   const [bvAuto, setBvAuto] = useState(null);
   const [moreTabs, setMoreTabs] = useState(false);   // 1.84: 통계·결과 접이 메뉴(표시 전용) — 4.00: 업로드는 독으로 꺼냈다
@@ -406,6 +436,16 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   const xrayMap = sec.xrayList || {};
   const xraySeals = sec.xraySeals || {};
   const compMap = sec.completed || {};
+  //  5.73 «지금 여기» — 새 화면을 켠 폰에서만 App 이 onSpot 을 준다. 내 마지막 완료 시각이 «마지막 확인» 이 된다(터미널이 채운 완료는 by 가 비어 안 섞인다).
+  const myDoneAt = onSpot ? Object.values(compMap).reduce((m, v) => (v && v.by === inspector && Number(v.at) > m ? Number(v.at) : m), 0) : 0;
+  useEffect(() => {
+    if (!onSpot || mirPlan || !voyageKey) return undefined;
+    const screen = tab === 'search' && workStyle === 'bayview' ? 'bayview' : ['search', 'bay', 'lolo'].includes(tab) ? tab : 'list';
+    const put = () => onSpot({ voyageKey, mode, screen, vsl: voyage?.info?.vsl || '', doneAt: myDoneAt });
+    put();
+    window.addEventListener('equipChanged', put);
+    return () => window.removeEventListener('equipChanged', put);
+  }, [onSpot, voyageKey, mode, tab, workStyle, myDoneAt]);   // eslint-disable-line react-hooks/exhaustive-deps
   // V8.98-01: 쉬프팅(재적부) — raw EDI 원문 기반 대조 (ediContainers엔 통과화물 없음, MAMP 실측).
   // TallyOne 1.27(검수사 확정 2026-08-08): 선적 EDI 는 **작업 결과물**이라 그걸 기다리면 늦다.
   //   *"홀드 양하를 하려면 커버를 열어야 하는데, 그 컨테이너들을 치워야만 알 수 있습니다."*
@@ -1374,9 +1414,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   // V8.06: RORO/LOLO 혼용선(셀 좌표 없는 IFCSUM)이면 최초 1회 자동으로 LOLO 탭으로 전환.
   //   양하 탭의 EDI↔리스트 매칭 경고("리스트에 없음")는 이 선박엔 부적절(EDI가 곧 리스트)하므로
   //   LOLO 탭을 기본으로 열어 검수사가 바로 작업하게 한다. 이후 사용자가 탭을 바꾸면 그 선택을 존중.
-  const loloAutoSwitched = useRef(false);
+  const loloAutoSwitched = useRef(!!back);   // 5.73: 하던 자리로 왔으면 LOLO 자동 전환이 덮지 않는다
   useEffect(() => {
-    if (isLoloShip && !loloAutoSwitched.current) {
+    if (isLoloShip && !findUi && !loloAutoSwitched.current) {   // 5.73: 새 화면은 LOLO 배도 [찾기] 장부터 — LOLO 는 [작업 시작]과 아래 탭이 연다
       loloAutoSwitched.current = true;
       setTab('lolo');
     }
@@ -1696,7 +1736,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
   //  ★ 5.23-04 — EDI 컨은 등록 때 _mode('discharge'·'loading')가 붙어 있어 «!_mode» 로는 목록 탭 컨이 늘 모달로 열렸다
   //    (우측 칼럼은 «컨테이너를 고르면 여기 열립니다» 만 보이고 비어 있음 — 2026-11-25 XTPG 550E EDI 94대 전부 _mode 실측).
   //    다른 모드(양하 화면에서 고른 선적 컨 등)에서 온 컨만 모달로 보낸다. transit 등은 cMode 가 지금 모드로 떨어지므로 칼럼에 연다.
-  const detailPanelHere = isWide && tab === 'list' && !!detailC
+  const detailPanelHere = isWide && (tab === 'list' || (findUi && tab === 'find')) && !!detailC
     && !((detailC._mode === 'discharge' || detailC._mode === 'loading') && detailC._mode !== mode);
   //  5.23-04 감사: 우측 칼럼에 연 상세는 탭·모드를 바꾸면 닫는다 — 그대로 두면 바뀐 화면에서 같은 컨이 가운데 창으로 튀어 떴다.
   //    가운데 창(모달)으로 연 상세는 손대지 않는다(다른 탭에서 고르고 탭을 옮기는 흐름이 있다). 앞 렌더의 칼럼 여부는 아래 효과가 적는다.
@@ -1810,41 +1850,10 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       ));
   if (mirPlan) return _planOverlay;
 
-  return (
-    <div className="max-w-6xl mx-auto px-3 py-2">
-      {/* 모드 탭 (둘 다 있을 때만) */}
-      {showDis && showLoa && (
-        <div className="seg mb-3">
-          <button
-            onClick={() => setMode('discharge')} aria-pressed={mode === 'discharge'}
-            className={`seg-btn ${mode === 'discharge' ? 'on-dis' : ''}`}
-          >
-            <ArrowDown className="w-5 h-5"/>양하{!hasDis && <span className="text-2xs font-normal opacity-70">(자료 대기)</span>}
-          </button>
-          <button
-            onClick={() => setMode('loading')} aria-pressed={mode === 'loading'}
-            className={`seg-btn ${mode === 'loading' ? 'on-lod' : ''}`}
-          >
-            <ArrowUp className="w-5 h-5"/>선적{!hasLoa && <span className="text-2xs font-normal opacity-70">(자료 대기)</span>}
-          </button>
-        </div>
-      )}
-      {!showDis && !showLoa && <ModeSetup voyageKey={voyageKey} />}
-
-      {/* 모드 라벨 (한 모드만 있을 때) */}
-      {(showDis !== showLoa) && (
-        <div className="mb-2">
-          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-black ${
-            mode === 'discharge' ? 'bg-blue-900/50 text-blue-200' : 'bg-amber-900/50 text-amber-200'
-          }`}>
-            {mode === 'discharge' ? <><ArrowDown className="w-3 h-3"/>양하</> : <><ArrowUp className="w-3 h-3"/>선적</>}
-          </span>
-        </div>
-      )}
-
-      {/* ★ 5.23-06: 터미널 반영 보류 — 수집기(MailPilot 2.55-02)가 이 배 리스트·시프팅 목록·선박 EDI 어디에도 없는 컨을 완료에 쓰지 않고 남긴 것.
-           시프팅 대신 내려온 컨이면 MCAP 634N(2026-09-06)처럼 시프팅 목록에서 맞바꿈으로 정리한다(양하 리스트에 넣지 않는다 — 앱지침서 §5-1B). */}
-      {(() => {
+  let departInfo = null;   // 5.73: 출항 임박 상자가 채운다 — «알릴 것» 줄이 같은 판정을 쓴다
+      /* ★ 5.23-06: 터미널 반영 보류 — 수집기(MailPilot 2.55-02)가 이 배 리스트·시프팅 목록·선박 EDI 어디에도 없는 컨을 완료에 쓰지 않고 남긴 것.
+           시프팅 대신 내려온 컨이면 MCAP 634N(2026-09-06)처럼 시프팅 목록에서 맞바꿈으로 정리한다(양하 리스트에 넣지 않는다 — 앱지침서 §5-1B). */
+  const boxLiveHold = (() => {
         const lh = liveHoldOf(voyage, mode);
         if (!lh) return null;
         const keyLeft = mode === 'discharge' ? [...keySuspectsOf(voyage).doubts].filter((cn) => lh.cns.includes(cn)) : [];   // 5.64: 규격을 몰라 아직 못 가린 컨
@@ -1860,10 +1869,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             {lh.cns.length > 0 && <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{lh.cns.slice(0, 30).join(' ')}{lh.cns.length > 30 ? ` … 외 ${lh.cns.length - 30}대` : ''}</div>}
           </div>
         );
-      })()}
-
-      {/* ★ 5.39: 검산 틀림 — 리스트·EDI 가 들어올 때 검산(ISO 6346)이 틀린 번호는 세는 컨으로 받지 않았다(§5.3-B). 번호만 보이고 끝자리를 고친 번호는 보이지 않는다. */}
-      {(() => {
+      })();
+      /* ★ 5.39: 검산 틀림 — 리스트·EDI 가 들어올 때 검산(ISO 6346)이 틀린 번호는 세는 컨으로 받지 않았다(§5.3-B). 번호만 보이고 끝자리를 고친 번호는 보이지 않는다. */
+  const boxCkBad = (() => {
         const cb = ckBadOf(voyage, mode);
         if (!cb) return null;
         return (
@@ -1873,9 +1881,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             <div className="text-xxs text-rose-100 mt-0.5 font-mono break-all">{cb.rows.slice(0, 20).map((r) => `${r.cn}(${r.src || '자료'})`).join(' ')}</div>
           </div>
         );
-      })()}
-      {/* ★ 5.39: 제작컨만 남음 — 터미널 자료에 완료가 오지 않는 제작컨(SAWTBP…). 부수석 이상이 한 번 눌러 완료로 적는다(앱이 스스로 적지 않는다). */}
-      {(() => {
+      })();
+      /* ★ 5.39: 제작컨만 남음 — 터미널 자료에 완료가 오지 않는 제작컨(SAWTBP…). 부수석 이상이 한 번 눌러 완료로 적는다(앱이 스스로 적지 않는다). */
+  const boxMade = (() => {
         const mo = madeOnlyLeftOf(voyage, mode);
         if (!mo) return null;
         const canMark = isChief(inspector) || isOwnerName(inspector);
@@ -1895,9 +1903,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             )}
           </div>
         );
-      })()}
-      {/* ★ 5.39-01: 캔슬 의심 — 터미널 계획에도 최신 리스트에도 없는 옛 EDI 번호(대수에서 뺌 · 완료 기록 있는 번호는 남김). 검수사 2026-12-05 17:53. */}
-      {(() => {
+      })();
+      /* ★ 5.39-01: 캔슬 의심 — 터미널 계획에도 최신 리스트에도 없는 옛 EDI 번호(대수에서 뺌 · 완료 기록 있는 번호는 남김). 검수사 2026-12-05 17:53. */
+  const boxCancelSusp = (() => {
         const cs = cancelSuspOf(voyage, mode);
         if (!cs) return null;
         return (
@@ -1907,9 +1915,9 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             <div className="text-xxs text-amber-100 mt-0.5 font-mono break-all">{cs.rows.slice(0, 20).map((r) => `${r.cn}${r.pos ? `(${r.pos})` : ''}`).join(' ')}</div>
           </div>
         );
-      })()}
-      {/* ★ 5.39: 터미널 자료로 EDI 고침 — 검수사 2026-12-05 09:49 «두터미널 자료로 EDI를 다시 생성합니다». 원래 EDI 번호를 같이 보인다. */}
-      {(() => {
+      })();
+      /* ★ 5.39: 터미널 자료로 EDI 고침 — 검수사 2026-12-05 09:49 «두터미널 자료로 EDI를 다시 생성합니다». 원래 EDI 번호를 같이 보인다. */
+  const boxTermFix = (() => {
         const tf = termFixOf(voyage, mode);
         if (!tf) return null;
         return (
@@ -1918,15 +1926,15 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             <div className="text-xxs text-cyan-100 mt-0.5 font-mono break-all">{tf.rows.slice(0, 20).map((r) => `${r.from || '?'}→${r.cn}`).join(' ')}{tf.n > 20 ? ` … 외 ${tf.n - 20}대` : ''}</div>
           </div>
         );
-      })()}
-
-      {/* ★ 5.29: 카톡 방 글 — 수집기(MailPilot 2.56)가 열린 카톡 창에서 읽어 voyages/{키}/kakao 에 둔다. */}
-      <KakaoLiveBox voyage={voyage} inspector={inspector} />   {/* 5.35-01: 소유자·클로드만 */}
-
-      {/* ★ 5.18: 확정전 플랜 — 수집기(MailPilot 2.53)가 보낸메일함의 PRE PLAN 을 읽어 loading/prePlan 에 판정을 둔다.
+      })();
+      /* ★ 5.29: 카톡 방 글 — 수집기(MailPilot 2.56)가 열린 카톡 창에서 읽어 voyages/{키}/kakao 에 둔다. */
+  const boxKakao = (
+      <KakaoLiveBox voyage={voyage} inspector={inspector} />
+      );
+      /* ★ 5.18: 확정전 플랜 — 수집기(MailPilot 2.53)가 보낸메일함의 PRE PLAN 을 읽어 loading/prePlan 에 판정을 둔다.
            검수사 2026-11-21 «컨펌중인 플랜을 먼저 적용해서 예상을 할수있게 하고 받은 메일함에 확정 플랜이 오면 확정을 마무리» · «확정전으로 표기 바랍니다».
-           pending = 사무실이 보낸 새 판을 지금 그린다(본선·터미널 확정 전) · pending_pdf = 고친 판이 PDF 뿐이라 플랜은 앞 판(재컨펌 요청 중) · confirmed = 표시 없음. */}
-      {mode === 'loading' && (() => {
+           pending = 사무실이 보낸 새 판을 지금 그린다(본선·터미널 확정 전) · pending_pdf = 고친 판이 PDF 뿐이라 플랜은 앞 판(재컨펌 요청 중) · confirmed = 표시 없음. */
+  const boxPrePlan = mode === 'loading' && (() => {
         const pp = voyage?.loading?.prePlan;
         const stt = pp && pp.state;
         if (stt !== 'pending' && stt !== 'pending_pdf') return null;
@@ -1942,11 +1950,10 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             </div>
           </div>
         );
-      })()}
-
-      {/* V9.17: 출항 임박 마감 경고 — ETD 2시간 전인데 미완·X-RAY·리퍼 온도가 남아 있으면 붉은 배너.
-          데이터(ETD·미완 판정)는 전부 있었는데 능동 경고가 0이었다(전면 점검 §6). */}
-      {(() => {
+      })();
+      /* V9.17: 출항 임박 마감 경고 — ETD 2시간 전인데 미완·X-RAY·리퍼 온도가 남아 있으면 붉은 배너.
+          데이터(ETD·미완 판정)는 전부 있었는데 능동 경고가 0이었다(전면 점검 §6). */
+  const boxDepart = (() => {
         try {
           const info = voyage?.info || {};
           //  ★ 2.78: 콜사인+IMO 손매칭 → 베이매트릭스 신원(공용 매처 한 벌).
@@ -1980,6 +1987,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           if (undone) parts.push(`미완 ${undone}대`);
           if (xrayPend) parts.push(`X-RAY 미처리 ${xrayPend}대`);
           if (rfMiss) parts.push(`리퍼 온도 미입력 ${rfMiss}대`);
+          departInfo = { mins, parts, line: `출항 ${mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : `${mins}분`} 전 — ${parts.join(' · ')}` };
           return (
             <button onClick={() => setClosingOpen(true)}
               className="w-full mb-3 bg-red-950/70 border-2 border-red-600 rounded-pill px-3 py-2.5 text-left active:scale-[0.99]">
@@ -1990,12 +1998,11 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             </button>
           );
         } catch (e) { console.warn('[출항 임박 배너] 계산 실패', e); return null; }
-      })()}
-
-      {/*  3.25: 리퍼 온도 — **큰 화면 대신 상단 한 줄.** 검수사 확정 2026-09-07
+      })();
+      /*  3.25: 리퍼 온도 — **큰 화면 대신 상단 한 줄.** 검수사 확정 2026-09-07
            «상단에 리퍼 검수여부를 알림으로 작게 보여주고 완료시 다시 한번 묻는걸로 대치»
-           작업을 막지 않는다. 누르면 그때 자세히 본다. */}
-      {!_sideCanc && !rfSkipShip && rfSummary.total > 0 && (
+           작업을 막지 않는다. 누르면 그때 자세히 본다. */
+  const boxReefer = !_sideCanc && !rfSkipShip && rfSummary.total > 0 && (
         <button onClick={() => setShowReefer(true)}
           className={'w-full mb-2 px-3 py-2 rounded-pill text-left flex items-center gap-2 border '
             + (rfSummary.tone === 'ok'  ? 'bg-emerald-900/25 border-emerald-700/40'
@@ -2012,15 +2019,14 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             </span>
           )}
         </button>
-      )}
-
-      {/* M5.0: 항차 요약 카드 — 진입 시 즉시 상황 파악 */}
-      {!_sideCanc && <VoyageSummaryCard voyage={voyage} mode={mode} voyageKey={voyageKey} rfSkip={rfSkipShip}
+      );
+      /* M5.0: 항차 요약 카드 — 진입 시 즉시 상황 파악 */
+  const boxSummary = <>{!_sideCanc && <VoyageSummaryCard voyage={voyage} mode={mode} voyageKey={voyageKey} rfSkip={rfSkipShip}
         reeferCheck={reefers.length > 0
           ? { total: reefers.length, unchecked: rfSkipShip ? 0 : rfUnchecked, onOpen: () => setShowReefer(true) }   // 1.86: rfSkip 배는 미확인 배지 끔
-          : null} />}
-
-      {/* M5.1 G: 작업 보고 + 마감 점검 두 큰 버튼 */}
+          : null} />}</>;
+      /* M5.1 G: 작업 보고 + 마감 점검 두 큰 버튼 */
+  const boxWork = (
       <div className="grid grid-cols-2 gap-3 mb-4">
         <button onClick={() => setShowWorkReport(true)}
           className="pop-btn pop-green">
@@ -2031,16 +2037,16 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           🏁 마감 점검
         </button>
       </div>
-
-      {/* V9.15: 진단 경고는 탭 바 위(눈에 띄어야 하는 경고) — PORT-MIS 카드는 탭 본문 아래로 내림(전면 점검 2-1) */}
-      {/* M3.5.4: 자동 진단 경고 패널 */}
-      {(diagAlerts.length > 0 || (!diagDismissed && (containers || []).length > 0)) && (   /* 4.22: 경고가 없으면 «이상없음 (세관 코드 OKY)» 한 줄 */
+      );
+      /* V9.15: 진단 경고는 탭 바 위(눈에 띄어야 하는 경고) — PORT-MIS 카드는 탭 본문 아래로 내림(전면 점검 2-1) */
+      /* M3.5.4: 자동 진단 경고 패널 */
+  const boxDiag = (diagAlerts.length > 0 || (!diagDismissed && (containers || []).length > 0)) && (   /* 4.22: 경고가 없으면 «이상없음 (세관 코드 OKY)» 한 줄 */
         <div className="mb-3">
           <DiagnosticsPanel
             showOk
             listRows={diagListRowCount(recMap)}   /* 4.22: 비교한 리스트·세관 행 — 0 이면 OKY 대신 «비교할 리스트 없음» */
             alerts={diagAlerts}
-            autoSpeak={diagAutoSpeak}
+            autoSpeak={diagAutoSpeak} onceKey={findUi ? `${voyageKey}|${mode}` : ''}
             onToggleSpeak={() => setDiagAutoSpeak(v => !v)}
             onDismiss={() => setDiagDismissed(true)}
             onOpenContainer={(cn) => {
@@ -2050,8 +2056,190 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
             onOpenMfnList={() => openMfnList(voyage.discharge?.mfnList, voyageKey, voyage.info, inspector, voyage)}   /* 4.58: 주의 박스 MFN 그룹의 «MFN 목록 출력» */
           />
         </div>
+      );
+
+  //  ═══ 5.73 «돌아오기와 찾기» — 새 화면을 켠 기기에서만 부른다. 저장·판정은 지금 함수 그대로, 상자는 위에서 만든 것 그대로. ═══
+  const segCount = (m) => {
+    try { const x = voyageSummaryOf(voyage, m, shiftSplitOf(voyageKey || voyage?.info?.vsl || '', voyage)); return <span className="ml-1 mono text-xs2" data-find-seg={`${x.done}/${x.total}`}>{x.done}/{x.total}</span>; }
+    catch (e) { console.warn('[5.73] 양하·선적 칸 대수 실패', e); return null; }
+  };
+  //  나61 — «자료 대기» 칸을 누르면 그쪽으로 가면서, 보여 줄 예보가 있을 때만 «알릴 것» 판(지금 예보 카드)을 연다. 목록 판에는 카드가 이미 있어 열지 않는다.
+  const pickSide = (m) => {
+    setMode(m);
+    if (!findUi || tab === 'list' || (m === 'loading' ? hasLoa : hasDis) || sideCancelled(voyage?.info, m)) return;
+    const f = voyage?.info?.forecast;
+    if (f && (f.mode || 'loading') === m && !Object.keys(voyage?.[m]?.ediContainers || {}).length && (f.image || forecastLegendOf(voyage, m))) setNoticeOpen(true);
+  };
+  const openList = (filter, seed = '') => { setListSeed(seed); setListFilter(filter); setNoticeOpen(false); setTab('list'); };
+  //  «알릴 것» — 상자와 같은 판정 함수의 값을 noticesOf 한 벌에 넣는다. 끈 화면에서는 부르지 않는다.
+  let notice = null, findValid = null;
+  if (findUi) {
+    try {
+      const sum = voyageSummaryOf(voyage, mode, shiftSplitOf(voyageKey || voyage?.info?.vsl || '', voyage));
+      const lh = liveHoldOf(voyage, mode);
+      const keys = mode === 'discharge' ? keySuspectsOf(voyage) : null;
+      const recs = Object.values(recMap);
+      if (containers.length || (mode === 'loading' && voyage?.catosPlan?.load)) {   // 컨 자료가 없어도 «선적 예정 ↔ 리스트» 대조는 판에 보여야 줄의 대수가 열린다
+        const ls = vbListsOf(sec.ediContainers || {}, recMap, voyage?.info?.vsl);
+        findValid = ls;
+      }
+      const v = findValid && validationRowsOf({ ediContainers: findValid.edi, records: findValid.rec, mode, shiftingList, dischargeEdi: voyage?.discharge?.ediContainers || null,
+        bookingFill: bookingFillOfSec(sec, mode), keepOnboard: mode === 'discharge' ? keepOnboardOf(voyage) : null, mfnCns: mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null, bundleRestCns });
+      const pc = planCompareOf(mode, mode === 'loading' ? (voyage?.catosPlan?.load || null) : null, recs);
+      const pp = mode === 'loading' ? voyage?.loading?.prePlan?.state : '';
+      const fc = voyage?.info?.forecast;
+      const hasFc = !!fc && (fc.mode || 'loading') === mode && !Object.keys(sec.ediContainers || {}).length;
+      notice = noticesOf({
+        cancelled: _sideCanc, hasData: containers.length > 0, summary: sum, depart: departInfo,
+        keySuspectN: keys ? keys.suspects.size : 0, keyDoubtN: keys && lh ? [...keys.doubts].filter((cn) => lh.cns.includes(cn)).length : 0,
+        liveHold: lh, ckBad: ckBadOf(voyage, mode), madeLeft: madeOnlyLeftOf(voyage, mode), cancelSusp: cancelSuspOf(voyage, mode), termFix: termFixOf(voyage, mode),
+        prePlan: pp === 'pending' || pp === 'pending_pdf', rf: rfSummary.total > 0 ? rfSummary : null, rfSkip: rfSkipShip, alerts: diagAlerts,
+        valid: v || pc ? { missing: v ? v.missingCount : 0, extra: v ? v.extraCount : 0, listOnly: pc ? pc.listOnly.length : 0, planOnly: pc ? pc.planOnly.length : 0 } : null,
+        esealMissing: mode === 'loading' && !!esealInfo && !esealInfo.ranges.length, lugN: containers.filter((c) => c._deckOnly).length,
+        mfnN: mode === 'discharge' ? containers.filter((c) => c._mfn).length : 0, forecastN: hasFc ? (forecastLegendOf(voyage, mode)?.n || 0) : null,
+      });
+      if (notice.line === '알릴 것 없음' && containers.length && !diagListRowCount(recMap)) notice = { ...notice, line: '알릴 것 없음 · 비교할 리스트 없음' };
+    } catch (e) { console.warn('[5.73] 알릴 것 셈 실패', e); }
+  }
+  const openNotice = () => {
+    if (notice && departInfo && notice.items[0]?.key === 'depart') { setClosingOpen(true); return; }   // 나40: 출항 빨강은 줄을 누르면 마감 점검 — 다른 알림은 줄 오른쪽 «▾»
+    setNoticeOpen(true);
+  };
+  const noticeSheet = () => (
+    <Sheet title="알릴 것" name="notice" onClose={() => setNoticeOpen(false)}>
+      {boxDepart}
+      {mode === 'discharge' && <KeySuspectLine voyage={voyage} where="list" className="text-xs mb-2" />}
+      {boxDiag}
+      {boxLiveHold}{boxCkBad}{boxMade}{boxCancelSusp}
+      {boxReefer}{boxSummary}
+      {findValid && (
+        <div className="mb-3" data-find-valid="1">
+          <ValidationBox ediContainers={findValid.edi} records={findValid.rec} bookingFill={bookingFillOfSec(sec, mode)} mode={mode} shiftingList={shiftingList} voyageKey={voyageKey}
+            dischargeEdi={voyage?.discharge?.ediContainers || null} keepOnboard={mode === 'discharge' ? keepOnboardOf(voyage) : null}
+            mfnCns={mode === 'discharge' ? Object.keys(mfnItemsOf(voyage)) : null} bundleRestCns={bundleRestCns} planLoad={mode === 'loading' ? (voyage?.catosPlan?.load || null) : null} />
+        </div>
+      )}
+      {boxTermFix}{boxPrePlan}
+      {!_sideCanc && <ForecastCard voyage={voyage} mode={mode} inspector={inspector} />}
+    </Sheet>
+  );
+  const resumeWork = () => {
+    if (isLoloShip) { setTab('lolo'); return; }
+    const last = readBayLast(voyageKey, mode, inspector);
+    if (last && last.bay != null) { setBvResume(last); setWorkStyle('bayview'); }
+    setTab('search');
+  };
+  const findPanel = () => {
+    const done = containers.filter((c) => compMap[c.cn]).length;
+    const last = isLoloShip ? null : readBayLast(voyageKey, mode, inspector);
+    let start = startButtonOf({ cancelled: _sideCanc, hasData: containers.length > 0, last, eta: etaTextOf(voyage, voyageKey) });
+    if (isLoloShip && start.kind === 'start' && done > 0) start = { kind: 'resume', text: '작업 이어서 LOLO' };
+    const base = containers.filter((c) => !c._shift && !c._deckOnly);
+    const nDone = base.filter((c) => compMap[c.cn]).length;
+    const nShift = containers.filter((c) => !c._keep && (c._shift || shiftCnSet.has(c.cn))).length;
+    const chips = [
+      { k: 'undone', t: '미완', n: base.length - nDone },
+      { k: 'done', t: '완료', n: nDone },
+      ...(mode === 'discharge' ? [{ k: 'xray', t: 'X-RAY', n: base.filter((c) => xrayMap[c.cn]).length }] : []),
+      { k: 'reefer', t: '리퍼', n: containers.filter(isFullReefer).length, red: !rfSkipShip && (rfSummary.nNoBase + rfSummary.nUnverified) > 0 },
+      ...(mode === 'loading' ? [{ k: 'all', t: '전체', n: base.length }] : []),
+      ...(nShift > 0 ? [{ k: 'shift', t: '◆시프팅', n: nShift }] : []),
+    ];
+    const other = mode === 'loading' ? 'discharge' : 'loading';
+    return (
+      <FindPanel
+        voyageKey={voyageKey} mode={mode} voyage={voyage} inspector={inspector} containers={containers}
+        compMap={compMap} xrayMap={xrayMap} xraySeals={xraySeals}
+        otherCns={[...new Set([...Object.keys(voyage?.[other]?.ediContainers || {}), ...Object.keys(voyage?.[other]?.records || {})])]}
+        search={findSearch} setSearch={setFindSearch} autoRead={findRead}
+        start={start} onStart={resumeWork} cancelled={_sideCanc}
+        chips={chips} onChip={(k) => openList(k)}
+        notice={notice} onNotice={openNotice} onNoticeMore={() => setNoticeOpen(true)}
+        onReport={() => setShowWorkReport(true)} onClosing={() => setClosingOpen(true)}
+        onOpenContainer={(c) => setDetailC(c)}
+        onShowInBay={isLoloShip ? null : (c) => { window.__findGoBay = parseInt(c.bay, 10); setTab('bay'); }}
+        onOtherMode={() => setMode(other)} onMany={(q) => openList(null, q)}
+        onOpenPlan={_mirOpenPlan} onAsk={(q) => { setRelayQ(q); setTab('search'); }}
+        vsl={voyage?.info?.vsl || ''} pier={voyage?.info?.pier || ''} briefCtx={briefCtx} bowStern={_bowStern}
+        detailPanel={detailPanelHere ? renderDetail('panel') : null}
+      />
+    );
+  };
+  const findTabs = () => {
+    const go = (k) => () => { setNoticeOpen(false); setWorkStyle('classic'); setTab(k); };
+    const xk = mode === 'discharge' ? 'xray' : 'eseal';
+    return [
+      { k: 'find', t: '찾기', e: '🔎', on: tab === 'find', onClick: go('find') },
+      isLoloShip ? { k: 'lolo', t: 'LOLO', e: '🏗️', on: tab === 'lolo', onClick: go('lolo') } : { k: 'bay', t: '베이', e: '🚢', on: tab === 'bay', onClick: go('bay') },
+      { k: 'print', t: '출력', e: '🖨️', on: false, onClick: () => setShowPrintHub(true) },
+      { k: xk, t: mode === 'discharge' ? 'X-RAY' : '엠티실', e: mode === 'discharge' ? '🔍' : '🔖', on: tab === xk, onClick: go(xk) },
+      { k: 'more', t: '더보기', e: '➕', on: ['more', 'stats', 'report', 'data'].includes(tab), onClick: go('more') },
+    ];
+  };
+  const moreMenu = () => {
+    const row = (k, t, onClick) => <button key={k} type="button" onClick={onClick} data-find-more={k} className="w-full h-12 px-3 rounded-btn bg-ink-850 border border-line text-left text-sm2 font-bold text-dim-100">{t}</button>;
+    return (
+      <div className="space-y-1.5 mb-3" data-find-more-menu="1">
+        {row('who', `👤 ${inspector || '—'} · 바꾸기`, () => { window.location.hash = '#/login'; })}
+        {row('list', `📋 ${mode === 'discharge' ? '양하' : '선적'} 검수 목록`, () => openList(null))}
+        {!isExecOnly(inspector) && row('data', '📤 업로드', () => setTab('data'))}
+        {row('stats', '📊 통계', () => setTab('stats'))}
+        {row('report', '📋 결과 · 보낸 보고', () => setTab('report'))}
+        {mode === 'loading' && !_sideCanc && row('sheet', '📷 기록지 사진으로 선적 자리 넣기', () => setShowSheetPhoto(true))}
+        {row('sound', `🔊 소리 — 결과 읽어 주기 ${findRead ? '켬' : '끔'}`, () => setFindRead((v) => !v))}
+        {boxKakao}
+        <div className="text-center text-xs2 text-dim-400 py-1" data-find-version="1">{APP_VERSION}</div>
+        <div className="text-xs2 font-bold text-dim-300 pt-1">배 정보</div>
+      </div>
+    );
+  };
+  return (
+    <div className="max-w-6xl mx-auto px-3 py-2">
+      {/* 모드 탭 (둘 다 있을 때만) */}
+      {showDis && showLoa && (
+        <div className="seg mb-3">
+          <button
+            onClick={() => pickSide('discharge')} aria-pressed={mode === 'discharge'}
+            className={`seg-btn ${mode === 'discharge' ? 'on-dis' : ''}`}
+          >
+            <ArrowDown className="w-5 h-5"/>양하{!hasDis && <span className="text-2xs font-normal opacity-70">(자료 대기)</span>}{findUi && hasDis && segCount('discharge')}
+          </button>
+          <button
+            onClick={() => pickSide('loading')} aria-pressed={mode === 'loading'}
+            className={`seg-btn ${mode === 'loading' ? 'on-lod' : ''}`}
+          >
+            <ArrowUp className="w-5 h-5"/>선적{findUi && ['pending', 'pending_pdf'].includes(voyage?.loading?.prePlan?.state) ? ' 예정' : ''}{!hasLoa && <span className="text-2xs font-normal opacity-70">(자료 대기)</span>}{findUi && hasLoa && segCount('loading')}
+          </button>
+        </div>
+      )}
+      {!showDis && !showLoa && <ModeSetup voyageKey={voyageKey} />}
+
+      {/* 모드 라벨 (한 모드만 있을 때) */}
+      {(showDis !== showLoa) && (
+        <div className="mb-2">
+          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-black ${
+            mode === 'discharge' ? 'bg-blue-900/50 text-blue-200' : 'bg-amber-900/50 text-amber-200'
+          }`}>
+            {mode === 'discharge' ? <><ArrowDown className="w-3 h-3"/>양하</> : <><ArrowUp className="w-3 h-3"/>선적</>}
+          </span>
+        </div>
       )}
 
+      {/* 5.73: 상자들은 위에서 한 번 만든 것을 쓴다. 새 화면에서는 이 줄에 그리지 않고 «알릴 것» 판에 그대로 모은다. */}
+      {!findUi && (<>
+      {boxLiveHold}
+      {boxCkBad}
+      {boxMade}
+      {boxCancelSusp}
+      {boxTermFix}
+      {boxKakao}
+      {boxPrePlan}
+      {boxDepart}
+      {boxReefer}
+      {boxSummary}
+      {boxWork}
+      {boxDiag}
+      </>)}
 
       {/* ★ 4.00 — 탭 줄을 «독»(아이콘 + 글자, 게임 메뉴처럼)으로 바꾸고 **자주 쓰는 자리를 앞으로** 꺼냈다.
           검수사 2026-10-04 — «업로드 안에 검수리스트 출력과 카고플랜 베이상세를 출력하는 곳도 있습니다. 베이를 누르면 거기에도 있습니다. 이걸 정리하여야 합니다»
@@ -2061,7 +2249,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           ⚠ tab state·점프 경로(jumpTo 8곳)는 불변 — 표시만 바뀌었다. 키: list·search·bay|lolo·data·stats·report·xray. */}
       {ownerPick && <OwnerWorkPick voyageKey={voyageKey} voyage={voyage} name={inspector}
         shipLabel={`${(voyage && voyage.info && voyage.info.vsl) || ''} ${(voyage && voyage.info && voyage.info.voy) || ''}`.trim()} onClose={closeOwnerPick} />}
-      <nav className="hud-dock mb-3 sticky top-[calc(var(--hdr-h,52px)_+_var(--bc-h,0px))] z-20" role="tablist" aria-label="항차 메뉴">{/* 4.87-10: 수석 공지 띠가 떠 있으면 그 높이(--bc-h, BroadcastMarquee 가 잰다)만큼 더 내린다 */}{/* 4.23 2차: 머리띠 실제 높이(--hdr-h, Header 가 잰다 — 보통 53 · 크게 57 · 컴 61) 바로 밑 */}
+      {!findUi && <nav className="hud-dock mb-3 sticky top-[calc(var(--hdr-h,52px)_+_var(--bc-h,0px))] z-20" role="tablist" aria-label="항차 메뉴">{/* 4.87-10: 수석 공지 띠가 떠 있으면 그 높이(--bc-h, BroadcastMarquee 가 잰다)만큼 더 내린다 */}{/* 4.23 2차: 머리띠 실제 높이(--hdr-h, Header 가 잰다 — 보통 53 · 크게 57 · 컴 61) 바로 밑 */}
         {[
           { k: 'list', t: mode === 'discharge' ? '양하' : '선적', e: '📋' },
           { k: 'search', t: '작업 시작', e: '🚀' },
@@ -2090,8 +2278,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           <span className="hud-ico" aria-hidden="true">{['stats', 'report', 'xray'].includes(tab) ? ({ stats: '📊', report: '📋', xray: '🔍' })[tab] : '➕'}</span>
           {['stats', 'report', 'xray'].includes(tab) ? ({ stats: '통계', report: '결과', xray: 'X-RAY' })[tab] : '더보기'}
         </button>
-      </nav>
-      {moreTabs && (
+      </nav>}
+      {moreTabs && (!findUi) && (
         <div className="flex gap-2 mb-3 -mt-1">
           {/* 2.26: X-RAY 는 양하에서만 — 세관 검사 대상은 내리는 화물이다 */}
           {[['stats', '📊 통계'], ['report', '📋 결과'],
@@ -2164,6 +2352,15 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           </div>
         </div>
       )}
+      {findUi && !_sideCanc && tab === 'list' && listFilter === 'reefer' && (
+        <button type="button" onClick={() => setShowReefer(true)} data-find-reefer-check="1" className="w-full h-12 mb-2 rounded-btn bg-cyan-700 text-white text-sm2 font-black">🌡 온도 확인</button>
+      )}
+      {findUi && resumeSpot && resumeSpot.heldBy && <HeldLine spot={resumeSpot} />}
+      {findUi && !noticeOpen && diagAutoSpeak && <div hidden>{boxDiag}</div>}{/* 자동 읽기를 켠 기기 — 판이 닫혀 있어도 새 경고를 읽는다 */}
+      {findUi && tab === 'find' && findPanel()}
+      {findUi && tab === 'eseal' && !(esealInfo && mode === 'loading') && <div className="text-center text-sm2 text-dim-300 py-8">엠티실 부착 대상이 없습니다.</div>}
+      {findUi && !_sideCanc && tab === 'eseal' && mode === 'loading' && esealInfo && <EsealRangeCard voyageKey={voyageKey} info={esealInfo} inspector={inspector} voyInfo={voyage?.info} />}
+      {findUi && tab === 'more' && moreMenu()}
       {!_sideCanc && tab === 'list' && <ForecastCard voyage={voyage} mode={mode} inspector={inspector} />}
       {!_sideCanc && tab === 'list' && mode === 'loading' && esealInfo && (
         <EsealRangeCard voyageKey={voyageKey} info={esealInfo} inspector={inspector} voyInfo={voyage?.info} />
@@ -2188,6 +2385,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           bookingFill={bookingFillOfSec(sec, mode)}   /* 3.26: 부킹 자리 ↔ 실번호 채움 상태 — 검증박스가 «채움»으로 말한다 */
           onOpenContainer={(c) => setDetailC(c)}
           externalFilter={listFilter}
+          initialSearch={listSeed}
           shiftingList={shiftingList} shiftInfo={shiftInfo}
           keepOnboard={mode === 'discharge' ? keepOnboardOf(voyage) : null}   /* 4.48-02: 자료 점검 상자 «앱 예상» 줄의 메일 근거 */
           briefCtx={briefCtx}
@@ -2230,7 +2428,8 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           allEdiContainers={bayDrawContainers} xrayMap={xrayMap} xraySeals={xraySeals} shiftingMap={shiftingMap} preGoneInfo={preGoneInfo}
           onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}
           autoOpen={bvAuto === mode} onAutoOpened={() => setBvAuto(null)}   /* 5.62 */
-          onClose={() => { setBvAuto(null); setWorkStyle('classic'); }}
+          resume={bvResume} onResumed={() => setBvResume(null)}   /* 5.73 [작업 이어서] */
+          onClose={() => { setBvAuto(null); setWorkStyle('classic'); if (findUi) setTab('find'); }}
           onOpenReport={() => setShowWorkReport(true)}   /* 4.63-02: 베이뷰 안에서 작업 보고(자동 가이드를 끄지 않는다) */
           listPlace={mode === 'loading' ? listPlace : null}   /* 5.29-01: 리스트만 선적 — 아래 그림 빈 칸 ＋ · 그릴 베이가 없을 때 장 칩 */
           searchPanelProps={{
@@ -2333,7 +2532,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         /* ⛔ 2.94-07: displaced 계산 제거 — 화면이 안 쓴다(위 사이드바와 함께 내렸다). */
 
         return (
-          <div className="space-y-2">
+          <div className="space-y-2" style={findUi ? { '--dock-h': lastSwapFix ? '76px' : '0px' } : undefined}>{/* 5.73 — 새 화면에는 위 독이 없다. 그림 도구줄을 머리띠 밑(맞교환 줄이 있으면 그 밑)에 붙인다. */}
             {/* V9.57: BayDictStatusWidget 제거 — bayNum 결함으로 오표시, 기능은 자료 탭 BayDictVerifyWidget으로 이관(팀I) */}
             {/* ⛔ 2.94-07: 「계획 자리를 내준 컨」 사이드바 제거 (검수사 확정 2026-08-31)
                 원문 — *"야적장 표기도 필요 없는거고 20대든 18대든 목록이 필요 없는것입니다"*
@@ -2348,8 +2547,10 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
                 ⚠ 수석 대시보드(BayGridEditor·ChiefBayEdit)의 창고 탭은 그대로 둔다 — 거기서는 쓰는 개념이다.
                 아래 블록은 `false &&` 로 재우지 않고 통째로 지운다 — 죽은 화면을 남기지 않는다. */}
             {/* TallyOne 2.89: 맞교환 직후 되돌리기 — 되돌릴 창을 화면에 보인다(§2-0-B) */}
+            {/* 5.73 나102 — 새 화면에서는 머리띠(+공지 띠) 바로 밑 붙박이. 아래로 내려 본 자리에서 맞교환해도 [되돌리기]가 보인다. 지금 화면은 그대로. */}
             {lastSwapFix && (
-              <div className="bg-violet-700 text-white rounded-pill p-3 flex items-center gap-3 mb-2 border-2 border-violet-300">
+              <div className={`bg-violet-700 text-white rounded-pill p-3 flex items-center gap-3 mb-2 border-2 border-violet-300${findUi ? ' sticky top-[calc(var(--hdr-h,52px)_+_var(--bc-h,0px))] z-30 shadow-lg' : ''}`} data-swap-undo={findUi ? '1' : undefined}
+                ref={findUi ? (e) => { if (e) e.parentElement.style.setProperty('--dock-h', `${e.offsetHeight}px`); } : undefined}>{/* 좁은 폰은 줄이 더 높다 — 도구줄을 잰 높이 밑에 */}
                 <span className="text-xl">⇄</span>
                 <div className="flex-1 text-xs font-bold leading-tight">
                   <span className="mono">{lastSwapFix.a}</span> ⇄ <span className="mono">{lastSwapFix.b}</span> 맞교환했습니다 — 양하·선적 기록에 함께 적용됩니다.
@@ -2411,7 +2612,7 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
         <XrayTab voyage={voyage} voyageKey={voyageKey} mode={mode} containers={containers}
                  inspector={inspector}
                  xrayMap={xrayMap} xraySeals={xraySeals} compMap={compMap} portMisData={portMisData}
-                 onOpenContainer={(c) => setDetailC(c)} onBack={() => setTab('list')}/>
+                 onOpenContainer={(c) => setDetailC(c)} onBack={() => setTab(findUi ? 'find' : 'list')}/>
       )}
       {!_sideCanc && tab === 'report' && (
         <div className="space-y-3">
@@ -2469,14 +2670,14 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
       />
 
       {/* V9.18: 선박 소개 · 이름 유래 — 하단 정보 구역 */}
-      <ShipIntroCard info={voyage?.info} inspector={inspector} portMisData={portMisData}/>
+      {(!findUi || tab === 'more') && <ShipIntroCard info={voyage?.info} inspector={inspector} portMisData={portMisData}/>}
 
       {/* V9.37-01: ⚡ 지금 처리 버튼은 **홈 카드로 이동**(사용자 지시 2026-08-01) — 여기 중복 제거. */}
       {/* V9.15: PORT-MIS 카드 — 탭을 눌러도 이 카드 때문에 내용이 안 보이던 문제로 본문 아래 이동 */}
       {/* M5.21: PORT-MIS 입출항 정보 (Chrome 확장이 자동 수집한 데이터) */}
       {/* M5.23: 매칭 로직 강화 — 콜사인 prefix + IMO 매칭 fallback 추가 */}
       {/* M5.87: voyage.info의 callsign + vslFull 우선 사용 (베이사전 의존도 제거, EDI 자동 추출) */}
-      {(() => {
+      {(!findUi || tab === 'more') && (() => {
         const vsl = (voyage?.info?.vsl || '').toUpperCase();
         const vslFull = (voyage?.info?.vslFull || '').toUpperCase();  // M5.87: EDI에서 자동 추출된 풀네임
         const dictData = (() => {
@@ -2801,36 +3002,42 @@ export default function VoyagePage({ voyageKey, voyage, inspector, inspectors, p
           if (target.filter) setListFilter(target.filter);   // V9.14: reeferTemp 필터 추가 — 리퍼 온도 미입력만
         }}
       />
-      <ScrollTopButton />   {/* 2.82-02: 스크롤이 긴 화면엔 TOP (검수사 지시 2026-08-29) */}
+      {findUi && noticeOpen && noticeSheet()}
+      {findUi && !mirPlan && tab === 'list' && <BackToFind onClose={() => setTab('find')} />}{/* 5.73: 칩으로 연 목록의 뒤로가기는 [찾기]로 */}
+      {findUi && <FindTabs items={findTabs()} />}
+      {findUi && <div className="h-16" aria-hidden="true"/>}
+      {(!findUi || tab === 'list') && <ScrollTopButton />}   {/* 2.82-02: 스크롤이 긴 화면엔 TOP (검수사 지시 2026-08-29) · 5.73: 새 화면은 목록 판에만(아래 탭 위) */}
       <CraneAskHost voyageKey={voyageKey} voyage={voyage} />   {/* 4.85: 완료 직전 호기 한 번 묻기 */}
     </div>
   );
 }
 
+//  검증 상자에 넘길 EDI·리스트 사본(배별 선사 별칭) — 검수 목록과 «알릴 것» 판이 같이 쓴다.
+function vbListsOf(ediMap, recMap, vsl) {
+  const edi = Object.values(ediMap), rec = Object.values(recMap);
+  const sp = shipOpMapper(String(vsl || '').toUpperCase(), [...edi.map((c) => c && c.op), ...rec.map((r) => r && r.op)]);
+  const list = (arr) => arr.map((c) => {
+    if (!c || !c.op) return c;
+    const o = sp(c.op);
+    return o === c.op ? c : { ...c, op: o };
+  });
+  return { edi: list(edi), rec: list(rec) };
+}
+
+//  5.73 «하던 배로» 인데 내 호기를 남이 쥐었다 — 호기를 고를 때까지 한 줄로 남긴다.
+function HeldLine({ spot }) {
+  const [, setTick] = useState(0);
+  useEffect(() => { const f = () => setTick((n) => n + 1); window.addEventListener('equipChanged', f); return () => window.removeEventListener('equipChanged', f); }, []);
+  if (getEquipNumber()) return null;
+  return <div className="mb-2 px-3 py-2 rounded-pill border border-red-500 bg-red-950/70 text-sm2 font-bold text-red-100 break-keep" data-find-held="1">{spot.equip}를 {koJosa(spot.heldBy, '이')} 쥐었습니다.</div>;
+}
+
 // === 리스트 탭 ===
-export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null, voyageForKey = null }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
+//  ★ 5.73 — 검수 목록(ListTab)과 «돌아오기와 찾기» 장이 같이 쓰는 두 훅. 안의 저장·판정은 ListTab 에 있던 그대로다(한 벌).
+function useAskSaves({ ask, voyageKey, inspector, bowStern, vsl }) {
   //  ★ 2.68: «3갱으로 기억해» — 이 탭에서 물어도 같은 한 벌로 이 항차에 저장한다(SearchPanel 과 동일).
   //    ⚠ 이 파일은 컴포넌트가 여럿이다 — `ask` 를 가진 **이 컴포넌트 안**에 둔다(2.50-01·2.66-01 교훈).
   const gangSetRef = useRef('');   // 2.01: briefCtx — 인라인 브리핑 재료
-  //  4.48-02: 시프팅 목록 머리는 확정 시프팅만 배정표·서류와 맞댄다 — 선사 지시 본선 잔류 예보(노란 ◆)는 따로(항차 화면이 넘긴 shiftInfo.confN · 없으면 목록에서 센다)
-  const _shKeepN = shiftInfo && shiftInfo.keepN != null ? shiftInfo.keepN : (shiftingList || []).filter((x) => x && x.keep).length;
-  const _shConfN = shiftInfo && shiftInfo.confN != null ? shiftInfo.confN : (shiftingList || []).length - _shKeepN;
-  //  4.53: 확정 시프팅 중 선적 EDI 가 확정한 본선 잔류(파란 ◆) — 서류·배정표와 맞대는 수(_shPureN)는 그것을 뺀다.
-  const _shConfKeepN = shiftInfo && shiftInfo.confKeepN != null ? shiftInfo.confKeepN : (shiftingList || []).filter((x) => x && x.confKeep).length;
-  const _shPureN = _shConfN - _shConfKeepN;
-  const [filter, setFilter] = useState(null); // 1.84: null=목록 닫힘 — 평소엔 안 보여주고 필요할 때만(검수사 확정)
-  /* ★ 2.92 (검수사 «이렇게 강제적으로 화면을 띄우면 사용자는 불편해 합니다. 한번은 그렇다고 하더라도
-       반복해서 보이면 짜증납니다. 강조문구와 볼려면 클릭하게 만들어 주세요») —
-     시프팅 목록 95줄이 늘 펼쳐져 있어 그 아래 것을 보려면 매번 지나쳐야 했다. 접어 두고 눌러서 연다.
-     ⚠ 이 파일은 컴포넌트가 여럿이다 — 이 목록을 그리는 **ListTab 안**에 둔다(위 filter 와 같은 자리). */
-  //  ★ 4.13 — 미확정·불일치인 작은 목록(10대 이하)은 처음부터 펼쳐 위치를 보인다(검수사 «미확정이면 위치도 보여줘야 합니다»).
-  //    2.92 의 «큰 목록(95줄)을 강제로 펼치지 않는다» 는 그대로 — 11대 이상은 접어 두고 눌러서 연다. 사용자가 한 번 누르면 그 뜻을 따른다(null = 자동).
-  const [shiftOpenUser, setShiftOpen] = useState(null);
-  const _ev0 = shiftInfo && shiftInfo.evid;
-  const shiftOpen = shiftOpenUser !== null ? shiftOpenUser
-    : !!(_ev0 && (_ev0.status === '미확정' || _ev0.status === '불일치') && _ev0.count > 0 && _ev0.count <= 10);
-  // 1.84-01: 통합검색줄 상태 — 숫자판/문자 자판, 음성, 자동 읽기
-  const [ask, setAsk] = useState(null);           // 1.85-05: 인라인 즉답 {q, stack[]} — 질문한 탭에서 바로 답
   useEffect(() => {
     const q = String(ask?.q || '').trim();
     if (!q || !voyageKey) return;
@@ -2893,10 +3100,10 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
       .then((txt) => { try { speak(`${sk.key}조 ${koJosa(String(txt), '으로')} 기억했어요`, { conversational: true }); } catch (e) { /* 소리 꺼짐 */ } })
       .catch((e) => { console.warn('[3.8] 호기 검수원 저장 실패', e); crewSetRef.current = ''; try { speak('호기 검수원 저장이 안 됐어요 — 다시 말해 주세요'); } catch (e2) { /* 소리 꺼짐 */ } });
   }, [ask, voyageKey]);
-  const [kb, setKb] = useState('numeric');        // 폰 자판: 작업(숫자) 기본, ⌨로 질문(문자)
+  return swapSaid;
+}
+function useVoiceAsk({ voyageKey, inspector, setSearch, setAsk }) {
   const [listening, setListening] = useState(false);
-  const [autoRead, setAutoRead] = useState(true);  // 조회 결과 1건이면 위치를 읽어준다
-  const searchRef = useRef(null);
   const srRef = useRef(null);
   const toggleListen = () => {
     if (listening) { try { srRef.current?.stop(); } catch (e) { /* 무시 */ } return; }
@@ -2919,7 +3126,82 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
     srRef.current = r; setListening(true);
     try { r.start(); } catch (e) { setListening(false); }
   };
-  const [search, setSearch] = useState('');
+  return { listening, toggleListen };
+}
+
+//  5.73 «돌아오기와 찾기» — 찾기 칸·결과의 상태. 답·등록·음성은 ListTab 과 같은 훅, 그림은 find2/FindHome.
+//  뒤로가기 겹 하나 — 걸려 있는 동안 폰 뒤로가기는 배 밖이 아니라 onClose 로 간다(history 되감기는 backHandler 가 한다).
+function BackToFind({ onClose }) {
+  useBackLayer(onClose);
+  return null;
+}
+
+function FindPanel({ voyageKey, mode, voyage, inspector, containers, compMap, xrayMap, xraySeals, otherCns, search, setSearch, autoRead, onOpenContainer, onOpenPlan, onAsk, vsl, pier, briefCtx, bowStern, onMany, ...view }) {
+  const [ask, setAsk] = useState(null);
+  const swapSaid = useAskSaves({ ask, voyageKey, inspector, bowStern, vsl });
+  const [kb, setKb] = useState('numeric');
+  const { listening, toggleListen } = useVoiceAsk({ voyageKey, inspector, setSearch, setAsk });
+  const q = isSentenceQuery(search) ? '' : String(search || '').trim().toUpperCase();
+  const hits = useMemo(() => (q.length >= 2 ? findHitsOf(containers, q) : []), [containers, q]);
+  const shape = resultShapeOf({ q, hits, isDone: (c) => !!compMap[c.cn], otherHits: findOtherOf(otherCns, q) });
+  const dupSeals = useMemo(() => dupSealMap(containers), [containers]);
+  const xSealCk = useMemo(() => xraySealCheckOf(mode === 'discharge' ? (xraySeals || {}) : {}), [xraySeals, mode]);
+  useEffect(() => { logQuerySettled('lookup', search, { voyageKey, mode }); }, [search, voyageKey, mode]);
+  const readRef = useRef('');
+  useEffect(() => {
+    if (!autoRead || q.length < 4 || hits.length !== 1) { if (q.length < 4) readRef.current = ''; return; }
+    const c = hits[0];
+    if (readRef.current === c.cn + q) return;
+    readRef.current = c.cn + q;
+    try { speakContainer(c, { xray: !!xrayMap[c.cn] }); } catch (e) { console.warn('[5.73] 결과 읽기 실패', e); }
+  }, [autoRead, q, hits, xrayMap]);
+  const onEnter = () => {
+    const t = String(search || '').trim();
+    if (!((t.length >= 2 || mirThreadAlive({ voyageKey, inspector })) && isSentenceQuery(t))) return;
+    setSearch('');
+    if (summonMirIfCalled(t, parseNaturalQuery(t), 'voyage-type')) return;
+    setAsk({ q: t, stack: [], at: Date.now() });
+  };
+  return (
+    <FindHome {...view} mode={mode} voyageKey={voyageKey} inspector={inspector} voyageInfo={voyage?.info}
+      search={search} kb={kb} listening={listening} onMic={toggleListen} onEnter={onEnter}
+      onKb={() => setKb((k) => (k === 'numeric' ? 'text' : 'numeric'))}
+      onSearch={(v) => { const u = String(v).toUpperCase(); setSearch(u); setAsk((a) => (a && u !== a.q ? null : a)); }}
+      shape={shape} hits={hits} compMap={compMap} xrayMap={xrayMap} xraySeals={xraySeals} xSealOf={(cn) => xSealCk.byCn[cn] || null} dupSeals={dupSeals}
+      onMany={() => onMany(q)} onOpenContainer={onOpenContainer}
+      suspectLine={null}
+      unknownBox={<KeyUnknownBox voyage={voyage} q={isSentenceQuery(search) ? '' : search} mode={mode} say={autoRead} />}
+      answer={ask && <InlineAnswerCard ask={ask} setAsk={setAsk} containers={containers} xrayMap={xrayMap} mode={mode} onFallback={onAsk} onOpenPlan={onOpenPlan} vsl={vsl} pier={pier} briefCtx={{ ...(briefCtx || {}), bowStern, swapSaid }} />}
+    />
+  );
+}
+
+export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, containers, ediMap, recMap, xrayMap, xraySeals, compMap, inspector, onOpenContainer, externalFilter, shiftingList = [], shiftInfo = null, onAsk = null , vsl = '', pier = '', briefCtx = null, detailPanel = null, dischargeEdi = null, voyageInfo = null, bookingFill = null, keepOnboard = null, mfnCns = null, bundleRestCns = null, mgnCandN = 0, loadingEdi = null, shiftCands = [], planLoad = null, voyageForKey = null, initialSearch = '' }) {   // 5.23: planLoad — 선적 예정 대조 · 4.83: loadingEdi·shiftCands — 선적 화면 시프팅 추가 · 4.59-04: mfnCns — MFN 컨번호 목록 · 4.48-02: keepOnboard — 선사 지시 본선 잔류(메일 근거) · 3.9: voyageInfo — X-RAY 봉인자를 조 등록으로(voyage 통째는 안 받는다, 1.98 교훈) · 3.26: bookingFill — 부킹 자리 채움
+  //  4.48-02: 시프팅 목록 머리는 확정 시프팅만 배정표·서류와 맞댄다 — 선사 지시 본선 잔류 예보(노란 ◆)는 따로(항차 화면이 넘긴 shiftInfo.confN · 없으면 목록에서 센다)
+  const _shKeepN = shiftInfo && shiftInfo.keepN != null ? shiftInfo.keepN : (shiftingList || []).filter((x) => x && x.keep).length;
+  const _shConfN = shiftInfo && shiftInfo.confN != null ? shiftInfo.confN : (shiftingList || []).length - _shKeepN;
+  //  4.53: 확정 시프팅 중 선적 EDI 가 확정한 본선 잔류(파란 ◆) — 서류·배정표와 맞대는 수(_shPureN)는 그것을 뺀다.
+  const _shConfKeepN = shiftInfo && shiftInfo.confKeepN != null ? shiftInfo.confKeepN : (shiftingList || []).filter((x) => x && x.confKeep).length;
+  const _shPureN = _shConfN - _shConfKeepN;
+  const [filter, setFilter] = useState(null); // 1.84: null=목록 닫힘 — 평소엔 안 보여주고 필요할 때만(검수사 확정)
+  /* ★ 2.92 (검수사 «이렇게 강제적으로 화면을 띄우면 사용자는 불편해 합니다. 한번은 그렇다고 하더라도
+       반복해서 보이면 짜증납니다. 강조문구와 볼려면 클릭하게 만들어 주세요») —
+     시프팅 목록 95줄이 늘 펼쳐져 있어 그 아래 것을 보려면 매번 지나쳐야 했다. 접어 두고 눌러서 연다.
+     ⚠ 이 파일은 컴포넌트가 여럿이다 — 이 목록을 그리는 **ListTab 안**에 둔다(위 filter 와 같은 자리). */
+  //  ★ 4.13 — 미확정·불일치인 작은 목록(10대 이하)은 처음부터 펼쳐 위치를 보인다(검수사 «미확정이면 위치도 보여줘야 합니다»).
+  //    2.92 의 «큰 목록(95줄)을 강제로 펼치지 않는다» 는 그대로 — 11대 이상은 접어 두고 눌러서 연다. 사용자가 한 번 누르면 그 뜻을 따른다(null = 자동).
+  const [shiftOpenUser, setShiftOpen] = useState(null);
+  const _ev0 = shiftInfo && shiftInfo.evid;
+  const shiftOpen = shiftOpenUser !== null ? shiftOpenUser
+    : !!(_ev0 && (_ev0.status === '미확정' || _ev0.status === '불일치') && _ev0.count > 0 && _ev0.count <= 10);
+  // 1.84-01: 통합검색줄 상태 — 숫자판/문자 자판, 음성, 자동 읽기
+  const [ask, setAsk] = useState(null);           // 1.85-05: 인라인 즉답 {q, stack[]} — 질문한 탭에서 바로 답
+  const swapSaid = useAskSaves({ ask, voyageKey, inspector, bowStern, vsl });   // 2.68 갱 수 · 2.73 시작 시각 · 3.8 호기 검수원 · 5.22 교대
+  const [kb, setKb] = useState('numeric');        // 폰 자판: 작업(숫자) 기본, ⌨로 질문(문자)
+  const [autoRead, setAutoRead] = useState(true);  // 조회 결과 1건이면 위치를 읽어준다
+  const searchRef = useRef(null);
+  const [search, setSearch] = useState(initialSearch);
+  const { listening, toggleListen } = useVoiceAsk({ voyageKey, inspector, setSearch, setAsk });
 
   // M5.1: 외부 filter (마감 체크리스트 점프) 동기화
   useEffect(() => {
@@ -2941,6 +3223,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
     if (filter === 'done') arr = arr.filter(c => compMap[c.cn]);
     else if (filter === 'undone') arr = arr.filter(c => !compMap[c.cn]);
     else if (filter === 'xray') arr = arr.filter(c => xrayMap[c.cn]);
+    else if (filter === 'reefer') arr = arr.filter(isFullReefer);   // 5.73: 새 찾기 장 «리퍼» 칩 — 풀 리퍼 한 벌
     else if (filter === 'shift') arr = arr.filter(_isShiftRow);   // 1.76-05: 시프팅만 보기 · 4.16: 시프팅 리스트(내림·실음 완료는 여기서)
     else if (filter === 'lugg') arr = arr.filter(c => c._deckOnly || c.lugg);   // 2.06-04: 수화물(미정)만 보기
     else if (filter === 'mfn') arr = arr.filter(c => c._mfn);   // 4.58: MFN 만 보기
@@ -2957,7 +3240,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
     //    숫자·컨번호는 종전대로 즉답 — 갑판에서 쓰는 빠른 길이라 막지 않는다.
     if (search && !isSentenceQuery(search)) {
       const q = search.toUpperCase();
-      arr = arr.filter(c => c.cn?.includes(q) || c.l4?.includes(q) || c.bay?.includes(q));
+      arr = arr.filter(c => cnSearchOf(c, q));   // 5.73: 컨 번호 일치 한 벌(찾기 장과 같이)
     }
     return arr;
   }, [containers, filter, search, compMap, xrayMap, _shCnL]);
@@ -3010,15 +3293,7 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
   //    ⚠ 매퍼는 **EDI ∪ 리스트 합집합으로 한 번만** 만든다(재감사 지적). 목록마다 따로 만들면
   //      `opAliasNeeds`(CSC 가 있어야 DWS→DSL) 가 한쪽에만 걸려 두 표가 같은 선사를 다르게 적는다.
   //      다른 호출부(tallyReport:58 · mirCtx:29 · ChiefDashboard:2271 · 이 파일 885)도 전부 합집합 한 벌이다.
-  const _vbEdi = Object.values(ediMap);
-  const _vbRec = Object.values(recMap);
-  const _vbSp = shipOpMapper(String(vsl || voyageInfo?.vsl || '').toUpperCase(),
-    [..._vbEdi.map((c) => c && c.op), ..._vbRec.map((r) => r && r.op)]);
-  const _vbList = (arr) => arr.map((c) => {
-    if (!c || !c.op) return c;
-    const o = _vbSp(c.op);
-    return o === c.op ? c : { ...c, op: o };
-  });
+  const _vb = vbListsOf(ediMap, recMap, vsl || voyageInfo?.vsl);
 
   return (
     /* 2.18 — **PC 는 2단, 폰은 1단.** 검수사 «컴용은 여백이 많은곳이 많다» 에 대한 답이다.
@@ -3029,8 +3304,8 @@ export function ListTab({ onOpenPlan = null, bowStern = null, voyageKey, mode, c
       {mode === 'discharge' && <KeySuspectLine voyage={voyageForKey} where="list" className="text-xs" />}{/* 5.64 */}
       <ValidationBox
         /* 3.51-02: 자료 점검 상자의 «선사별 누락·추가» 도 같은 선사를 본다 — 여기만 원본을 받아 SOC 로 섰다(감사 지적). */
-        ediContainers={_vbList(_vbEdi)}
-        records={_vbList(_vbRec)}
+        ediContainers={_vb.edi}
+        records={_vb.rec}
         bookingFill={bookingFill}
         mode={mode}
         shiftingList={shiftingList}
