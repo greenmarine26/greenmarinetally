@@ -8,7 +8,9 @@ import { rzorSeqPlanOfVoyage } from '../rzorLoad.js';   // 5.37: RZOR 수석 선
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { sizeLenKnown, sizeLenOf } from '../tallyReport.js';   // 4.88: 규격 길이 한 벌
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
-import { equipGateText, canWorkNow, workGateText, mirWorkCtx, canRecordWorkNow, recordGateText } from '../workChoice.js';   // 3.51: 호기 없음 안내 + «조회만은 보기만» 게이트 · 4.38: mirWorkCtx — 작업 중 사담 미루기
+import { equipGateText, canWorkNow, workGateText, mirWorkCtx, canRecordWorkNow, recordGateText } from '../workChoice.js';
+import { viewCraneNow } from '../viewCrane.js';
+import { useViewCrane } from '../useViewCrane.js';   // 5.76: 관리자 호기 보기   // 3.51: 호기 없음 안내 + «조회만은 보기만» 게이트 · 4.38: mirWorkCtx — 작업 중 사담 미루기
 import { askRecordSwitch, switchedAt } from '../modeSwitch.js';   // 5.26: 관리자로 막힌 자리에서 그 자리 작업자 바꾸기(검수사 본인)
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { shipOpMapper } from '../data/tallyFormats.js';   // 3.51-02: 배별 선사 별칭 — 이 패널도 제 목록을 따로 병합하므로 같은 한 벌을 지나야 한다(§4-4)
@@ -81,7 +83,8 @@ function useEquipNo() {
     window.addEventListener('equipChanged', h);
     return () => window.removeEventListener('equipChanged', h);
   }, []);
-  return equip;
+  const viewEq = useViewCrane();   // 5.76: 관리자가 보는 호기가 있으면 화면은 그 호기
+  return viewEq || equip;
 }
 
 // ── TallyOne 1.55: 조회창은 **전체 컨번호**도 받는다 ────────────────────
@@ -130,6 +133,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
   // 5.61 — ⑧ 작업 보고 창(뮤즈)이 쏘는 window 이벤트 gm-handover-open 을 받으면 인계서 초안을 바로 연다.
   //   detail.voyageKey 가 이 항차와 다르면 무시한다. 위 «질문 답변» 칸(askMode)의 SingleSearch 에 «인계서» 질문으로 접수한다.
   const [handoverOpen, setHandoverOpen] = useState(null);
+  const [hatchN, setHatchN] = useState(0);   // 5.73: 해치 알림 줄 수(새 작업 화면 상태 줄)
   useEffect(() => {
     const onHandoverOpen = (e) => {
       const vk = e?.detail?.voyageKey;
@@ -640,6 +644,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
     //  되살린 그 커밋의 값은 옛 키(앞 모드)의 것이라 적지 않는다 — 다음 커밋부터 적는다.
     if (_wctxReadyRef.current === 'pending:' + _wctxKey) { _wctxReadyRef.current = _wctxKey; return; }
     if (_wctxReadyRef.current !== _wctxKey) return;
+    if (viewCraneNow()) return;   // 5.76: 보는 동안의 자리는 남기지 않는다
     try { sessionStorage.setItem(_wctxKey, JSON.stringify({ guide: !!guideMode, bay: manualBay, tier: manualTier })); } catch (e) { /* 저장소 막힘 — 기억만 못 할 뿐 */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [_wctxKey, guideMode, manualBay, manualTier]);
@@ -714,9 +719,14 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
     info: { ...(voyage?.info || {}), ...voyageReportSpan(voyage) },
     voyageDoneAts: voyageDoneAts(voyage) };   // 3.6: 페이스 문지기가 갱 수를 봐야 상한이 맞다 — 종전 ctx.info.gangs 는 아무도 안 넣던 죽은 값이었다(감사 지적)
 
-  return (
-    <div className="space-y-3">
-      {askMode && (
+  //  5.73 — 새 작업 화면(베이뷰 자동 가이드)이면 이 패널은 자동 가이드만 그린다. 질문 답·초과분·해치 알림은 요소째 넘긴다(한 벌).
+  const w2Pane = !!(bayView && bayView.work2 && guideMode && workFilter !== 'completed' && !isLoloShip);
+  const openExtraAdd = () => {
+    if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
+    setExtraModalOpen(true);
+  };
+  //  5.73 — 세 덩어리를 상수로(지금 자리 그대로 그린다. 새 작업 화면은 같은 요소를 판에 옮겨 그린다)
+  const askEl = askMode ? (
         <div className="bg-ink-900 border border-amber-700/40 rounded-pill p-2 space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs2 font-bold text-amber-300">💬 질문 답변</span>
@@ -725,49 +735,8 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
           {/* 5.61 — ⑧ gm-handover-open 으로 열면 relayQuery 를 «인계서» 로 바꿔 초안 질문을 바로 접수한다 */}
           <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
         </div>
-      )}
-
-      {/* ★ 1.84 (검수사 확정 2026-08-19): **지금 모드 것만 크게.** 종전엔 양하·선적 카드가 나란히 서서
-          *"잘못해서 선적인데 양하를 누르고 안된다고 할 수 있죠"* — 선택지가 아닌 것을 선택지처럼 보였다.
-          모드 전환은 화면 위 양하/선적 토글이 맡는다(검수사: *"따로 선적/양하 모드 변경탭은 필요합니다"* — 이미 있음).
-          완료 보기는 작은 칸으로 유지. pickWorkFilter·setWorkFilter 배선은 그대로(표시만 줄임). */}
-      {!(bayView && bayView.compact) && (
-      <div className="bg-ink-900 border border-line rounded-pill p-1.5 flex gap-1 items-stretch">
-        {workFilter !== 'completed' ? (
-          <div className={`flex-[3] py-2.5 rounded text-center font-bold ${
-            workFilter === 'loading' ? 'bg-sky-800/70 text-sky-100' : 'bg-rose-800/70 text-rose-100'
-          }`}>
-            <span className="text-sm">{workFilter === 'loading' ? '⬆ 선적 시작' : '⬇ 양하 시작'}</span>
-            <span className="block text-xxs opacity-80">대기 {workFilter === 'loading' ? loadCount : dischCount}대</span>
-          </div>
-        ) : (
-          <button onClick={() => pickWorkFilter(mode === 'loading' ? 'loading' : 'discharge')}
-            className="flex-[3] py-2.5 rounded text-center font-bold bg-ink-800 text-dim-200 text-sm2">
-            ← {mode === 'loading' ? '선적' : '양하'} 작업으로 돌아가기
-          </button>
-        )}
-        <button onClick={() => setWorkFilter(workFilter === 'completed' ? (mode === 'loading' ? 'loading' : 'discharge') : 'completed')}
-          className={`flex-1 py-2 rounded text-xxs font-bold flex flex-col items-center justify-center ${
-            workFilter === 'completed' ? 'bg-emerald-700 text-emerald-100' : 'text-dim-300 hover:bg-ink-750'
-          }`}>
-          <span>✓ 완료</span>
-          <span className="text-2xs opacity-80 whitespace-nowrap" data-done-split="1">⬇{completedByMode.d} · ⬆{completedByMode.l}</span>
-        </button>
-      </div>
-      )}
-      {/* V7.99-16 / V8.04: 양하 — 신고 리스트에 없는데 내려진 컨(초과) 기록 (모달) */}
-      {workFilter === 'discharge' && !(bayView && bayView.mini) && (
-        <button
-          onClick={() => {
-            if (!inspector) { alert('검수원을 먼저 선택하세요'); return; }
-            setExtraModalOpen(true);
-          }}
-          className="w-full mt-1.5 py-2 rounded-pill font-bold text-xs bg-ink-900 hover:bg-amber-900 text-amber-300 border border-amber-800 flex items-center justify-center gap-1.5">
-          ➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)
-        </button>
-      )}
-      {/* V8.04: 초과분 별도 집계·제출 (검수리스트처럼) + 잘못 넣은 것 삭제 */}
-      {workFilter === 'discharge' && extraList.length > 0 && (
+      ) : null;
+  const extraEl = (workFilter === 'discharge' && extraList.length > 0) ? (
         <div className="bg-amber-950/20 border border-amber-700/50 rounded-pill p-2.5 mt-1.5">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-amber-300">초과분 {extraList.length}건 (신고 대상)</span>
@@ -805,13 +774,57 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
             ))}
           </div>
         </div>
-      )}
-      {/* 3.49: 해치커버 알림 — 따라가기가 아닐 때만. 따라가기는 위 효과가 조용히 적는다. */}
-      {!_hatchFollow && hatchPending.length > 0 && (
+      ) : null;
+  const hatchEl = (!_hatchFollow && hatchPending.length > 0) ? (
         <HatchAlertBanner events={hatchPending} voyageKey={voyageKey} vsl={_hatchShipName} voyOf={hatchVoyFor}
-          equip={equipNo || ''} inspector={inspector} panelCountOf={hatchPanelCountFor} />
+          equip={equipNo || ''} inspector={inspector} panelCountOf={hatchPanelCountFor} onListChange={w2Pane ? setHatchN : null} />
+      ) : null;
+
+  return (
+    <div className="space-y-3">
+      {!w2Pane && askEl}
+
+      {/* ★ 1.84 (검수사 확정 2026-08-19): **지금 모드 것만 크게.** 종전엔 양하·선적 카드가 나란히 서서
+          *"잘못해서 선적인데 양하를 누르고 안된다고 할 수 있죠"* — 선택지가 아닌 것을 선택지처럼 보였다.
+          모드 전환은 화면 위 양하/선적 토글이 맡는다(검수사: *"따로 선적/양하 모드 변경탭은 필요합니다"* — 이미 있음).
+          완료 보기는 작은 칸으로 유지. pickWorkFilter·setWorkFilter 배선은 그대로(표시만 줄임). */}
+      {!(bayView && bayView.compact) && (
+      <div className="bg-ink-900 border border-line rounded-pill p-1.5 flex gap-1 items-stretch">
+        {workFilter !== 'completed' ? (
+          <div className={`flex-[3] py-2.5 rounded text-center font-bold ${
+            workFilter === 'loading' ? 'bg-sky-800/70 text-sky-100' : 'bg-rose-800/70 text-rose-100'
+          }`}>
+            <span className="text-sm">{workFilter === 'loading' ? '⬆ 선적 시작' : '⬇ 양하 시작'}</span>
+            <span className="block text-xxs opacity-80">대기 {workFilter === 'loading' ? loadCount : dischCount}대</span>
+          </div>
+        ) : (
+          <button onClick={() => pickWorkFilter(mode === 'loading' ? 'loading' : 'discharge')}
+            className="flex-[3] py-2.5 rounded text-center font-bold bg-ink-800 text-dim-200 text-sm2">
+            ← {mode === 'loading' ? '선적' : '양하'} 작업으로 돌아가기
+          </button>
+        )}
+        <button onClick={() => setWorkFilter(workFilter === 'completed' ? (mode === 'loading' ? 'loading' : 'discharge') : 'completed')}
+          className={`flex-1 py-2 rounded text-xxs font-bold flex flex-col items-center justify-center ${
+            workFilter === 'completed' ? 'bg-emerald-700 text-emerald-100' : 'text-dim-300 hover:bg-ink-750'
+          }`}>
+          <span>✓ 완료</span>
+          <span className="text-2xs opacity-80 whitespace-nowrap" data-done-split="1">⬇{completedByMode.d} · ⬆{completedByMode.l}</span>
+        </button>
+      </div>
       )}
-      {workFilter !== 'completed' && !isLoloShip && !(bayView && bayView.mini) && (
+      {/* V7.99-16 / V8.04: 양하 — 신고 리스트에 없는데 내려진 컨(초과) 기록 (모달) */}
+      {!w2Pane && workFilter === 'discharge' && !(bayView && bayView.mini) && (
+        <button
+          onClick={openExtraAdd}
+          className="w-full mt-1.5 py-2 rounded-pill font-bold text-xs bg-ink-900 hover:bg-amber-900 text-amber-300 border border-amber-800 flex items-center justify-center gap-1.5">
+          ➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)
+        </button>
+      )}
+      {/* V8.04: 초과분 별도 집계·제출 (검수리스트처럼) + 잘못 넣은 것 삭제 */}
+      {!w2Pane && extraEl}
+      {/* 3.49: 해치커버 알림 — 따라가기가 아닐 때만. 따라가기는 위 효과가 조용히 적는다. */}
+      {!w2Pane && hatchEl}
+      {!w2Pane && workFilter !== 'completed' && !isLoloShip && !(bayView && bayView.mini) && (
         <div className={`rounded-pill p-1.5 flex gap-1 border-2 ${guideMode ? 'bg-violet-950/60 border-violet-600' : 'bg-amber-950/40 border-amber-700'}`}>
           <button onClick={() => setGuideMode(true)}
             className={`flex-1 ${bayView && bayView.compact ? 'py-1 text-xs' : 'py-2.5 text-sm'} rounded font-bold flex items-center justify-center gap-1.5 ${
@@ -839,6 +852,8 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
           listOnlyN={listOnlyN} onListPlaceBay={onListPlaceBay}   /* 5.29-01: 리스트만 선적 — 빈 베이 칩·안내 카드 */
           workCtx={{ bay: manualBay, tier: manualTier, setBay: setManualBay, setTier: setManualTier, presetSeq: _presetApplied }}   // 3.48: presetSeq — 베이뷰 프리셋으로 온 그룹 변경인지 GuidedWorkPanel 이 가린다
           onPlaceUnassigned={onPlaceUnassigned}
+          w2={w2Pane ? bayView.work2 : null}
+          w2Extra={w2Pane ? { askEl, closeAsk: () => { setAskMode(false); setHandoverOpen(null); }, extraN: workFilter === 'discharge' ? extraList.length : 0, extraEl, openExtraAdd, hatchN: hatchEl ? hatchN : 0, hatchEl } : null}
           onOpenPlan={onOpenPlan}
           voyage={voyage} voyageKey={voyageKey} inspector={inspector}
           allContainers={allContainers} workFilter={workFilter}

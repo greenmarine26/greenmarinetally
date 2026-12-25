@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { crewShiftKey, getEquipNumber } from '../utils.js';
 import { fbClaimCraneAsAdmin } from '../firebase.js';   // 5.26 감사 중2·중4: 서버 칸을 다시 읽어 남의 등록이면 거절 · 다른 배 내 등록에 떠난 표시
+import { clearViewCrane } from '../viewCrane.js';
 import { equipHolderOf } from '../equipHold.js';   // 5.26 감사 중2: 조 등록 없이 로그인으로 호기를 쥔 사람도 막는다(헤더와 같은 판정)
 import { serverNow } from '../workShift.js';   // 조 키는 App(adminWorkOf)과 같은 서버 시각으로 잰다
 import { parseHash } from '../backHandler.js';   // 지금 그 배 화면인가 — App 의 viewingKey 와 같은 판정(route.name 'voyage' · voyageKey)
@@ -39,6 +40,7 @@ export default function AdminWorkStart({ voyageKey, voyage, name, onDone = null,
     try {
       const others = voyages ? Object.keys(voyages).filter((k) => { const c = voyages[k] && voyages[k].info && voyages[k].info.craneCrew && voyages[k].info.craneCrew[sk]; return k !== voyageKey && c && Object.values(c).some((v) => v && String(typeof v === 'object' ? v.name || '' : v).trim() === me && !(typeof v === 'object' && Number(v.leftAt) > 0)); }) : [];
       await fbClaimCraneAsAdmin(voyageKey, sk, no, me, others);
+      clearViewCrane('reg');   // 5.76: 등록이 서면 «보기»를 끝낸다 — 곧바로 문이 열려 하던 일이 이어진다
       //  등록이 서면 App 이 곧 이 배를 작업 선박으로 보고 이 창이 보고 화면으로 바뀐다. 바뀌지 않으면 안내를 남기고 단추를 푼다(조용한 실패 금지).
       setBusy(0); setDone(`${no}호기 ${me} 로 등록했습니다. 몇 초 안에 작업자로 바뀌지 않으면 창을 닫았다 다시 열어 주세요.`);
       if (onDone) onDone(no);

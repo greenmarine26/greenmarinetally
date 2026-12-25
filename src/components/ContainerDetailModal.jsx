@@ -79,7 +79,7 @@ const ISO_OPTIONS = [
   { iso: '45T1', label: '40HC 탱크',                  flags: { tk: true } },
 ];
 
-export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, isXray, xraySeal, xraySeals = null, mode, voyageKey, voyageInfo, inspector, onClose, sealMode, allContainers = [], workBay = null, workTier = null, onStartSwap = null, records = null, shiftCns = null, mfnList = null, mfnVoyage = null }) {   // 3.2-01: records·shiftCns — 통과분 문지기 재료(리스트 등재·시프팅은 작업분)
+export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, isXray, xraySeal, xraySeals = null, mode, voyageKey, voyageInfo, inspector, onClose, sealMode, allContainers = [], workBay = null, workTier = null, onStartSwap = null, records = null, shiftCns = null, mfnList = null, mfnVoyage = null , undoOnly = false, undoReason = '', undoWith = '', onUndone = null }) {   // 3.2-01: records·shiftCns — 통과분 문지기 재료(리스트 등재·시프팅은 작업분)
   const c = useMemo(() => bbLive(c0, mfnVoyage && mfnVoyage[mode]), [c0, mfnVoyage, mode]);   // 5.67: 열어 둔 채 BB 등록·되돌리기·FR 사진을 해도 풀·엠티와 사진 표시가 바로 맞는다
   const [editingSeal, setEditingSeal] = useState(false);
   const keyInfo = useKeyInfo(mfnVoyage);   // 5.64: 키자리
@@ -270,10 +270,11 @@ export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, i
       //   그런데 여기서는 무조건 미완료로 되돌려, **배에 실려 있는 컨이 마감에서 안 실린 것으로 세어졌다.**
       //   그리고 반환값을 통째로 버려 원자리 점유(origOccupied)·실패(ok:false)를 아무도 몰랐다.
       const verb = mode === 'discharge' ? '양하확인' : '선적확인';
-      const pick = await askChoice(doneCancelAskOf(mode, c.cn));   // 5.70-02: 물음 글 한 벌(utils) — 양하·선적 글이 다르다
+      const pick = undoReason || await askChoice(doneCancelAskOf(mode, undoWith ? `${c.cn} · ${undoWith}` : c.cn));   // 5.70-02: 물음 글 한 벌(utils) — 양하·선적 글이 다르다 · 5.73 undoReason: 앞 대의 답을 뒤 대에 그대로
       if (!pick) return;
       if (!canWorkNow()) { alert(workGateText('완료 취소')); return; }   // 3.51: 조회만은 보기만 — 조용히 사라지지 않게 먼저 말한다
       const r = await fbCancelComplete(voyageKey, mode, c.cn, { reason: pick });
+      onUndone?.({ cn: c.cn, pick, ok: !(!r || r.ok === false) });
       if (!r || r.ok === false) {
         { const _m = cancelFailNotice(c.cn, r); notify(_m.title, _m.body); }   // 5.38-01 (02d): 기록이 없어 못 한 취소는 사실대로(신호 탓 아님) — utils 한 벌
       } else if (r.keptCompleted) {
@@ -593,6 +594,20 @@ export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, i
     if (mode !== 'discharge') return;
     await fbToggleXray(voyageKey, c.cn);
   };
+
+  //  5.73 — undoOnly: 새 작업 화면의 [되돌리기]. 상세는 그리지 않고 위 handleComplete 의 «취소» 길(같은 물음·저장·알림)만 한 번 돌린다. 알림까지 닫히면 끝.
+  const undoRan = useRef(false);
+  const [undoDone, setUndoDone] = useState(false);
+  useEffect(() => {
+    if (!undoOnly || undoRan.current) return;
+    undoRan.current = true;
+    if (!isDone) { setUndoDone(true); return; }
+    handleComplete().catch((e) => { console.error('[5.73] 되돌리기 실패', c.cn, e); alert(`\u26a0 취소 실패\n\n${(e && e.message) || e}`); }).finally(() => setUndoDone(true));
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (undoOnly && undoDone && !confirmState.open && !choiceState.open) onClose?.();
+  }, [undoDone, confirmState.open, choiceState.open]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (undoOnly) return (<><ConfirmModal {...confirmState} /><ChoiceModal {...choiceState} /></>);
 
   return (
     /* 2.18: variant — 같은 내용을 **어디에 담을지**만 다르다.

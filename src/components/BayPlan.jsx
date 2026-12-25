@@ -23,7 +23,7 @@ import { KeyX } from './KeyX.jsx';
 import { isoShown } from '../utils.js';   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { isUserOwnedBayDict, isPtk as _isPtkOne, isPredShift, isKeepShift } from '../utils.js';
 import { listOnlyCellKeysOf, listOnlyCellKey, unplacedTargetBayOf } from '../utils.js';   // 5.29-01: 선적 EDI 오기 전(리스트만) 빈 칸 넣기 — 칸·베이 판정 한 벌   // TallyOne 1.11-01: 정본 판정 단일 소스   // 3.60-19 (다수결 V1 · 진단 M1): 평택분 판정은 utils.isPtk 한 벌 — 3.14 «EDI 가 통과화물이라 하면 리스트 등재라도 평택 아님»(DJCF 0151S 24대: 종전 62 ↔ 화면 38)
-import { buildEmptyBayRenderData, buildBayGrid, buildBayPagesFromSummary, buildPosMap, hatchEvenOf, widenBayDefForDrawing } from '../cargoPlanCore.js';   // ★ 2.56: 격자·짝은 cargoPlanCore 한 벌
+import { buildEmptyBayRenderData, buildBayGrid, buildBayPagesFromSummary, ediBayPagesOf, buildPosMap, hatchEvenOf, widenBayDefForDrawing } from '../cargoPlanCore.js';   // ★ 2.56: 격자·짝은 cargoPlanCore 한 벌
 import ShipProfileView from './ShipProfileView.jsx';
 import SlotPickerModal from './SlotPickerModal.jsx';
 import UnassignedListModal from './UnassignedListModal.jsx';
@@ -424,31 +424,13 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
         }
       }
     } else {
-      // 폴백: 기존 M3.89.1 로직 (EDI 기반)
-      const maxBay = Math.max(...bayInts);
-      for (let n = 1; n <= maxBay; n++) {
-        if (n % 2 === 0) {
-          const evenKey = keyBay(n);
-          const oddKey = keyBay(n + 1);
-          const evenDisp = dispBay(n);
-          const oddDisp = dispBay(n + 1);
-          const oddInRange = (n + 1) <= maxBay;
-          out.push({
-            title: oddInRange ? `BAY (${evenDisp})${oddDisp}` : `BAY ${evenDisp}`,
-            evenBay: evenKey,
-            oddBay: oddInRange ? oddKey : null,
-          });
-          if (oddInRange) usedOddBays.add(oddKey);
-        } else {
-          const oddKey = keyBay(n);
-          if (!usedOddBays.has(oddKey)) {
-            out.push({
-              title: `BAY ${dispBay(n)}`,
-              evenBay: null,
-              oddBay: oddKey,
-            });
-          }
-        }
+      // 폴백: 기존 M3.89.1 로직 (EDI 기반) — 짝 짓기는 cargoPlanCore.ediBayPagesOf 한 벌
+      for (const p of ediBayPagesOf(bayInts)) {
+        const evenKey = p.even != null ? keyBay(p.even) : null;
+        const oddKey = p.odd != null ? keyBay(p.odd) : null;
+        const title = p.even == null ? `BAY ${dispBay(p.odd)}` : (p.odd != null ? `BAY (${dispBay(p.even)})${dispBay(p.odd)}` : `BAY ${dispBay(p.even)}`);
+        out.push({ title, evenBay: evenKey, oddBay: oddKey });
+        if (oddKey && evenKey) usedOddBays.add(oddKey);
       }
     }
 

@@ -19,7 +19,8 @@ import { getEquipNumber, setEquipNumber, getPierFromBerth, equipNumbersForPier }
 import { crewShiftKey } from '../utils.js';   // 4.85: 교대 — 내 조의 조 등록 칸
 import { equipHoldersOf, equipHolderOf, crewPoolNamesOf, blockingHolderOf } from '../equipHold.js';   // 4.85: 이 항차·내 조에서 호기를 쥔 사람들
 import { fbRelieveCrane, fbPoolTakeCrane } from '../firebase.js';   // 4.85: 교대 기록
-import { canWorkNow, canRecordWorkNow, isAdminNow, adminWorkRegNow } from '../workChoice.js';
+import { canWorkNow, canRecordWorkNow, isAdminNow, adminWorkRegNow, craneGoesToView, lookCrane } from '../workChoice.js';
+import { useViewCrane } from '../useViewCrane.js';   // 5.76: 관리자 호기 보기
 import { openModeSwitch } from '../modeSwitch.js';   // 5.26: 헤더 [🛠 관리자] → 그 자리 호기 창
 import { fbLeaveCraneAsAdmin } from '../firebase.js';   // 5.26: [🏗 작업자] → 관리자로 돌아가기(그 조 내 칸에 떠난 표시)
 import DisplaySettingsModal from './DisplaySettingsModal.jsx';   // 2.40: 화면 밝기·소리
@@ -47,7 +48,8 @@ export default function Header({ version, inspector, online, route, voyages, onC
   }, [equipOpen]);
   const [menuOpen, setMenuOpen] = useState(false);   // V9.15: 부가 버튼(도움말·종료)을 ⋯ 메뉴로 — 선박명 자리 확보
   const [dispOpen, setDispOpen] = useState(false);   // 2.40: 화면·소리 설정
-  const [equipNo, setEquipNoState] = useState(getEquipNumber());
+  const [ownNo, setEquipNoState] = useState(getEquipNumber());
+  const viewEq = useViewCrane(); const equipNo = (route.name === 'voyage' && viewEq) || ownNo;   // 5.76: 배 화면에서 관리자가 보는 호기
   // M3.74: confirm() → ConfirmModal
   const [confirmState, askConfirm] = useConfirm();
 
@@ -134,6 +136,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
       .catch((e) => { console.warn('[5.23-03] 호기 중복 처리 실패', d, why, e); try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `호기를 바꾸지 못했습니다 — ${e && e.message ? e.message : '다시 눌러 주세요.'}` } })); } catch (x) { console.warn(x); } });
   };
   const handleSelectEquip = (num) => {
+    if (route.name === 'voyage' && craneGoesToView()) { lookCrane(route.voyageKey, num); setEquipOpen(false); return; }   // 5.76: 등록 없는 관리자는 «보기»
     const _holder = holderOfNum(num);
     if (_holder) { setEquipOpen(false); setDupAsk({ num, holder: _holder }); return; }
     //  5.67-01: 어느 배에서 고른 호기인지 — 보고 있는 배, 홈이면 내 작업 배
@@ -503,9 +506,9 @@ export default function Header({ version, inspector, online, route, voyages, onC
           <div className="bg-ink-900 border border-st-lod rounded-card shadow-card w-full max-w-sm p-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-3">
               <Truck className="w-5 h-5 text-st-lod"/>
-              <span className="font-bold text-st-lodHi">장비 번호 선택</span>
+              <span className="font-bold text-st-lodHi">{route.name === 'voyage' && craneGoesToView() ? '볼 호기 고르기' : '장비 번호 선택'}</span>
             </div>
-            <div className="text-xxs text-dim-300 mb-3">현재 작업 중인 장비를 선택하세요. 작업 보고에 자동 포함됩니다.</div>
+            <div className="text-xxs text-dim-300 mb-3">{route.name === 'voyage' && craneGoesToView() ? '보기만 합니다. 등록되지 않습니다.' : '현재 작업 중인 장비를 선택하세요. 작업 보고에 자동 포함됩니다.'}</div>
             <div className="grid grid-cols-2 gap-2">
               {equipNumbers.map(num => (
                 <button key={num} onClick={() => handleSelectEquip(num)}
@@ -533,7 +536,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
             {equipNo && (
               <button onClick={() => handleSelectEquip('')}
                 className="w-full mt-2 py-2 bg-ink-750 hover:bg-ink-700 text-dim-200 rounded-pill text-xs">
-                장비 번호 해제
+                {route.name === 'voyage' && viewEq ? '보기 끝' : '장비 번호 해제'}
               </button>
             )}
             {/* 5.23-04: 닫기 단추 — 종전엔 바깥을 눌러야만 닫혔다(Esc 도 안 먹음) */}

@@ -6,6 +6,7 @@ import ErrorBoundary from '../components/ErrorBoundary.jsx';
 import '../index.css';
 import '../brightLight.css';
 import '../skinText.css';
+import '../work2/work2.css';
 import { getBrightness, applyBrightness, getTextSize, applyTextSize } from '../utils.js';
 import { getSkin, applySkin } from '../skin.js';
 import { installToastAlert } from '../toast.js';

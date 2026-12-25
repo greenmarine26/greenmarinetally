@@ -49,20 +49,21 @@ const related = (a, b) => { const x = parts(a).join('/'), y = parts(b).join('/')
 function notify(path) {
   for (const s of S.subs.slice()) { if (!s.dead && related(s.path, path)) Promise.resolve().then(() => { if (!s.dead) { try { s.cb(snap(s.path)); } catch (e) { console.error('[시험장] 구독 콜백 오류', s.path, e); } } }); }
 }
-const logW = (op, path) => { S.log.push({ op, path, at: Date.now() }); if (S.log.length > 5000) S.log.shift(); };
+//  5.73: 두 화면의 쓰기를 값까지 견주려고 val 을 남긴다(set·update 는 넘긴 값 · transaction 은 다음 값). 항차를 끝까지 누르는 시험이라 20만 줄까지 둔다.
+const logW = (op, path, val) => { S.log.push({ op, path, val: clone(val), at: Date.now() }); if (S.log.length > 200000) S.log.shift(); };
 
 export function initializeApp() { return { name: 'sandbox' }; }
 export function getDatabase() { return { sandbox: true }; }
 export function ref(_db, path = '') { const p = parts(path).join('/'); return { path: p, key: keyOf(p), toString: () => 'sandbox:/' + p }; }
 export function child(r, p) { return ref(null, [r.path, p].filter(Boolean).join('/')); }
 export async function get(r) { await ensure(r.path); return snap(r.path); }
-export async function set(r, v) { await ensure(r.path); logW('set', r.path); setAt(r.path, v); notify(r.path); }
+export async function set(r, v) { await ensure(r.path); logW('set', r.path, v); setAt(r.path, v); notify(r.path); }
 export async function update(r, patch) {
-  await ensure(r.path); logW('update', r.path);
+  await ensure(r.path); logW('update', r.path, patch);
   for (const [k, v] of Object.entries(patch || {})) setAt([r.path, k].filter(Boolean).join('/'), v);
   notify(r.path);
 }
-export async function remove(r) { await ensure(r.path); logW('remove', r.path); setAt(r.path, null); notify(r.path); }
+export async function remove(r) { await ensure(r.path); logW('remove', r.path, null); setAt(r.path, null); notify(r.path); }
 export function push(r, v) {
   S.seq += 1; const k = '-Sbx' + Date.now().toString(36) + String(S.seq).padStart(4, '0');
   const nr = ref(null, [r.path, k].join('/'));
@@ -82,7 +83,7 @@ export function off(r) { if (r && r.path != null) { S.subs.forEach((x) => { if (
 export async function runTransaction(r, fn) {
   await ensure(r.path); const cur = getAt(r.path); const next = fn(cur === undefined ? null : clone(cur));
   if (next === undefined) return { committed: false, snapshot: snap(r.path) };
-  logW('transaction', r.path); setAt(r.path, next); notify(r.path); return { committed: true, snapshot: snap(r.path) };
+  logW('transaction', r.path, next); setAt(r.path, next); notify(r.path); return { committed: true, snapshot: snap(r.path) };
 }
 export function goOffline() {}
 export function goOnline() {}

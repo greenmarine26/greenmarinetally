@@ -31,7 +31,7 @@ ok('이미 켠 폰은 그대로 켜져 있다', S.isScreenOn('home') && !S.isScr
 S.setScreenOn('home', false);
 ok('끄면 칸을 지운다', !localStorage.m.has('t1_newHome'));
 ok('바뀜을 알린다(홈 화면이 듣는 t1-newhome 포함)', events.includes('t1-screen') && events.includes('t1-newhome'));
-ok('표에 없는 이름은 늘 꺼짐', !S.setScreenOn('work', true) && !S.isScreenOn('work'));
+ok('표에 없는 이름은 늘 꺼짐', !S.setScreenOn('nosuch', true) && !S.isScreenOn('nosuch'));   // 5.73: 'work' 가 표에 들어와 본보기 이름만 바꿈
 
 const L = load('src/lastPlace.js');
 const K = (h, m = 0, d = 25) => Date.parse(`2026-12-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+09:00`);

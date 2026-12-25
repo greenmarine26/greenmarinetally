@@ -5,6 +5,8 @@
 //   [관리자] = 이 배·이 조 동안 다시 묻지 않는다(이 기기 sessionStorage).
 import React, { useState } from 'react';
 import AdminWorkStart from './AdminWorkStart.jsx';
+import { lookCrane } from '../workChoice.js';
+import { equipNumbersForPier, getPierFromBerth } from '../utils.js';
 
 export default function OwnerWorkPick({ voyageKey, voyage, name, shipLabel, onClose }) {
   const [step, setStep] = useState('pick');
@@ -21,7 +23,15 @@ export default function OwnerWorkPick({ voyageKey, voyage, name, shipLabel, onCl
               <button data-owner-pick="admin" onClick={() => onClose('admin')}
                 className="py-3 rounded-pill border-2 border-violet-300 bg-violet-800 text-white font-black text-base">관리자</button>
             </div>
-            <div className="text-2xs text-dim-400">작업자는 이 배에 내 이름·호기로 기록됩니다. 관리자는 기록 없이 보고 고치기만 합니다.</div>
+            {/* 5.76: 등록 없이 그 호기 보기 — 관리자로 넘어가며 보는 호기만 고른다 */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-sky-300">👁 등록 없이 보기</span>
+              {equipNumbersForPier(getPierFromBerth(voyage?.info?.berth || '')).map((no) => (
+                <button key={no} type="button" data-view-crane={no} onClick={() => { lookCrane(voyageKey, no); onClose('admin'); }}
+                  className="px-2.5 py-1.5 rounded-pill border border-sky-500 bg-ink-800 text-sky-200 text-xs font-bold">{no}</button>
+              ))}
+            </div>
+            <div className="text-2xs text-dim-400">작업자는 이 배에 내 이름·호기로 기록됩니다. 관리자는 등록 없이 모든 호기를 오가며 보고, 고칠 때는 [보기 끝]을 누릅니다.</div>
           </>
         ) : (
           <>

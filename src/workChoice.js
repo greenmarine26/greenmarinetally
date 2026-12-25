@@ -17,6 +17,7 @@ import { canOpenChief, isHiddenStaff, isExecOnly } from './staffList.js';   // 5
 import { isOwnerName } from './adminGuard.js';
 import { getMeToday, ymdKST } from './meToday.js';
 import { loginStorage } from './sharedPc.js';   // 5.58-02: 공용 PC 에서는 브라우저를 닫으면 잊는다
+import { viewCraneNow, setViewCrane, clearViewCrane } from './viewCrane.js';   // 5.76: 관리자가 등록 없이 보는 호기
 import { isNoShiftShip, shiftAt, serverNow } from './workShift.js';   // 4.79: 주야 근무조 한 벌(순수 모듈)
 import { getEquipNumber, equipPickOf, clearEquipPicks, laterEquip, craneCrewOf, crewShiftKey, shipHasShifts } from './utils.js';   // 5.20: 관리자 작업 선박 — 호기 검수원 등록(craneCrew) 한 벌로 읽는다(utils 는 workChoice 를 부르지 않아 순환 없음)   // 4.38: mirWorkCtx — 내 호기(utils 는 workChoice 를 부르지 않아 순환 없음)
 
@@ -80,6 +81,8 @@ export function clearWorkChoice() {
 
 /** 지금 이 기기의 오늘 본인이 «조회만» 으로 들어와 있는가 — 호기 저장·활동 기록 문지기가 부른다(로그인 화면에서는 false). */
 export function isViewOnlyNow() {
+  //  5.76: 관리자가 호기를 «보기만» 하는 동안은 등록한 배라도 쓰지 않는다 — 쓰는 자리 문지기가 전부 이 함수를 본다.
+  if (viewCraneNow()) return true;
   //  5.54 임원진(isExecOnly)은 무엇을 골랐든 늘 조회만이다 — 쓰는 자리 문지기가 전부 이 함수를 보므로 여기 한 곳에서 막는다.
   if (_active !== undefined) return !!(_active && (_active.mode === 'view' || isExecOnly(_active.name)));
   const me = getMeToday();
@@ -183,6 +186,20 @@ export function isAdminWorkingNow() {
   return !!(c && c.mode === 'work' && c.adminWork);
 }
 
+//  ★ 5.76 관리자 호기 보기 — 검수사 2026-12-25 «관리자는 모든 호기를 왔다갔다 해야 합니다. 등록을 안해도 볼수있어야 합니다».
+//    보는 호기는 viewCrane.js 의 메모리 한 칸뿐이다. 등록·명단·기기 호기(gm_equip_no)·통계에 아무것도 적지 않는다.
+/** 호기를 등록 없이 볼 수 있는 사람 — 관리자(소유자·클로드)이고 관리자로 들어왔거나 제 작업 선박에 있을 때. */
+export function canViewCranes() { return isAdminUser(activeChoiceName()) && (isAdminNow() || isAdminWorkingNow()); }
+/** 호기 단추를 누르면 «보기»인가 — 등록 없는 관리자, 또는 이미 다른 호기를 보는 중. */
+export function craneGoesToView() { return canViewCranes() && (isAdminNow() || !!viewCraneNow()); }
+/** 호기를 본다. 등록한 배에서 제 호기를 누르거나 빈 호기를 주면 보기를 끝낸다. 볼 수 없는 사람이면 false. */
+export function lookCrane(voyageKey, equip) {
+  if (!canViewCranes()) return false;
+  if (!equip || (!isAdminNow() && equip === getEquipNumber())) { clearViewCrane(); return true; }
+  setViewCrane(voyageKey, equip);
+  return true;
+}
+
 /** 작업자가 아닌가 — 조회만 또는 관리자. 호기·작업중·활동 기록 문지기가 부른다(쓰기 문지기 isViewOnlyNow 와 다르다). */
 export function isNotWorkerNow() { return isViewOnlyNow() || isAdminNow(); }
 
@@ -247,7 +264,7 @@ export function canWorkNow() { return !isViewOnlyNow(); }
 /** 지금 이 기기에서 검수 작업 기록(완료·보고·해치…)을 내 이름으로 남겨도 되는가 — 조회만·관리자는 아니다. */
 export function canRecordWorkNow() { return !isNotWorkerNow(); }
 /** 작업 기록이 막혔을 때의 문구 — 관리자면 관리자 문구, 조회만이면 조회만 문구(화면 미리 막기가 부른다). */
-export function recordGateText(what) { return isAdminNow() ? adminWorkGateText(what) : workGateText(what); }
+export function recordGateText(what) { return (isAdminNow() && !viewCraneNow()) ? adminWorkGateText(what) : workGateText(what); }
 /** 관리자라서 작업 기록이 막혔을 때 사람에게 보이는 문구 한 벌. */
 export function adminWorkGateText(what) {
   //  5.20: 헤더의 관리자 칩은 뺐다(검수사 2026-11-22 15:06 «아 헤더에서 관리자는 뺴주세요») — 작업은 이 배 호기 등록으로 시작한다.
@@ -256,6 +273,7 @@ export function adminWorkGateText(what) {
 
 /** 조회만이라 막혔을 때 사람에게 보이는 문구 한 벌. what 을 주면 무엇이 막혔는지 앞에 붙는다. */
 export function workGateText(what) {
+  if (viewCraneNow()) return `👁 ${viewCraneNow()}를 보기만 하고 있습니다.\n\n«${what || '작업'}» 은 기록되지 않습니다. 보기를 끝내면 고칠 수 있습니다 — «작업 시작»의 «👁 보기만» 줄에서 [보기 끝]을 누르세요.`;
   return `🔍 조회만으로 들어와 있습니다 — 보기만 됩니다.\n\n«${what || '작업'}» 은 기록되지 않습니다. 작업하려면 헤더의 [🔍 조회만]을 눌러 작업자(선박·호기)로 바꾸세요.`;
 }
 

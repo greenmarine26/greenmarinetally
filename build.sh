@@ -922,6 +922,10 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_homegap57502.cjs . "$BUILT_CSS" || { echo "✗ 새 홈 빈틈 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #19: 폰 360·390·412 × 보통·크게에서 단추 줄·배 상세 단추·베이 표 끝이 칸 끝과 1px 안 · 1280 단추는 제 폭
   # 5.72: «돌아오기와 찾기» — 화면 고르기 한 벌 · 마지막 자리 · 이어서 열지 않는 경우 · 찾은 결과 꼴 · «알릴 것» 한 줄. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?».
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
+  # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
+  TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+  # 5.76: 관리자 호기 보기 — 1→2→3호기를 오가도 쓰기 0 · 등록 종전대로 · 보는 동안 기록 문 닫힘 · 배 끝에 홀드 선적이 남으면 «양하 끝» 먼저.
+  TZ=Asia/Seoul node tools/smoke_adminview576.cjs || { echo "✗ 5.76 관리자 호기 보기 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
   node tools/smoke_conevoy30002.cjs || { echo "✗ 콘앱 3.00-02 항차 목록(양하·선적 번호 다른 배) 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-02: STMJ 2671E/2672W 꼴 · 못 읽은 것과 없는 것을 가른다
   node tools/smoke_conemir30003.cjs || { echo "✗ 콘앱 3.00-03 미르 단추 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-03: 아래 줄 오른쪽 끝 «🐱 미르»

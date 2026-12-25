@@ -50,6 +50,9 @@ import ValidationBox, { validationRowsOf, planCompareOf } from '../components/Va
 import SearchPanel from '../components/SearchPanel.jsx';
 import BayViewWork from '../components/BayViewWork.jsx';
 import { canWorkNow, isAdminUser, isAdminNow, activeChoiceName } from '../workChoice.js';
+import { viewCraneNow, clearViewCrane, viewCraneEndWhy } from '../viewCrane.js';   // 5.76: 관리자 호기 보기
+import { useViewCrane } from '../useViewCrane.js';
+import ViewCraneBar from '../components/ViewCraneBar.jsx';
 import OwnerWorkPick from '../components/OwnerWorkPick.jsx';
 import { serverNow } from '../workShift.js';   // 5.23-02: 조 키는 서버 시각으로(감사 지적)   // 5.23-02: 검수사가 관리자로 «작업 시작»을 열면 작업자/관리자 선택   // 3.60: 조회만은 쓰는 단추를 안 그린다(3.55-01 규칙)
 import EsealPhotoModal from '../components/EsealPhotoModal.jsx';
@@ -116,6 +119,7 @@ import { exportSectionToCSV } from '../components/CSVExport.jsx';
 import { lazyScreen } from '../lazyScreen.jsx';   // 4.89 판 C: 출력 센터는 처음 열 때 받는다
 const PrintHubModal = lazyScreen('출력 센터', () => import('../components/PrintHubModal.jsx'));   // 4.89: 출력 센터(베이 상세 인쇄 포함)는 처음 열 때 받는다
 import { useBackLayer, takePendingDo } from '../backHandler.js';
+import { useWorkNew, isWorkNew } from '../work2/workPick.js';
 import { isAscHead } from '../autoRegApi.js';   // 5.65: TXT 로 온 ASC 머리 판정 한 벌
 import { splitDroppedFiles, describeSplit } from '../dropRoute.js';   // 4.34: 등록 한 칸 — 놓은 파일을 세 칸으로 나눔   // 4.34: 자료 센터가 넘긴 «바로 할 일»
 import TestLabModal from '../components/TestLabModal.jsx';   // V9.25: 검증 모드 — 성일님 전용
@@ -215,6 +219,12 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
   const [dcBack, setDcBack] = useState(false);    // 자료 센터에서 바로 열었는가 — 닫으면 자료 센터로
   const [showPrintHub, setShowPrintHub] = useState(false);   // 4.00: 출력 센터(독의 「출력」 단추 · 베이 탭 「출력」 단추 · 한 곳)
   const [detailC, setDetailC] = useState(null); // 컨테이너 상세 (넓은 화면 = 우측 고정 칼럼 / 폰 = 바텀시트)
+  //  5.73 새 작업 화면 — 보고 함수 자리 · 되돌리기 요청({cns, onDone}) · 켜짐
+  const workNewOn = useWorkNew();
+  const reportApi = useRef(null);
+  if (!workNewOn) reportApi.current = null;
+  const [undoReq, setUndoReq] = useState(null);
+  const undoNext = useRef(null);
   const isWide = useIsWide();   // 2.18: **어디에 그릴지**를 JS 로 정한다 — 인스턴스는 하나(구독 중복 방지)
   const [procState, setProcState] = useState('');  // V9.37(판6): ⚡ 지금 처리 상태 ''|run|ok|fail|timeout
   const [procMsg, setProcMsg] = useState('');
@@ -440,7 +450,7 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
   //  5.73 «지금 여기» — 새 화면을 켠 폰에서만 App 이 onSpot 을 준다. 내 마지막 완료 시각이 «마지막 확인» 이 된다(터미널이 채운 완료는 by 가 비어 안 섞인다).
   const myDoneAt = onSpot ? Object.values(compMap).reduce((m, v) => (v && v.by === inspector && Number(v.at) > m ? Number(v.at) : m), 0) : 0;
   useEffect(() => {
-    if (!onSpot || mirPlan || !voyageKey) return undefined;
+    if (!onSpot || mirPlan || !voyageKey || viewCraneNow()) return undefined;   // 5.76: 보기만 하는 동안의 자리는 «지금 여기»에 남기지 않는다
     const screen = tab === 'search' && workStyle === 'bayview' ? 'bayview' : ['search', 'bay', 'lolo'].includes(tab) ? tab : 'list';
     const put = () => onSpot({ voyageKey, mode, screen, vsl: voyage?.info?.vsl || '', doneAt: myDoneAt });
     put();
@@ -1353,6 +1363,18 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
     const hints = [voyage?.info?.voy, voyage?.info?.voyage, voyage?.info?.callsign].filter(Boolean);
     return isLoloShipByPolicy(vsl, extraPolicies, hints);
   }, [voyage, extraPolicies]);
+  //  5.76 관리자 호기 보기 — 이 배를 나가면 끝난다. 기존 방식에서 호기를 고르면 그 호기의 베이를 보이게 베이뷰로 옮기고, 끝내면 되돌린다.
+  const viewEq = useViewCrane();
+  const _fromClassic = useRef(false);
+  useEffect(() => () => clearViewCrane(), [voyageKey]);
+  useEffect(() => {
+    if (viewEq) {
+      if (tab === 'search' && workStyle === 'classic' && !isLoloShip) { _fromClassic.current = true; setBvAuto(null); setWorkStyle('bayview'); }
+      return;
+    }
+    if (_fromClassic.current) { _fromClassic.current = false; if (viewCraneEndWhy() !== 'reg') setWorkStyle('classic'); }
+  }, [viewEq, tab]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   //  ★ 4.40 — 미르 [이동](guideGoto.js): 이 항차 요청이면 «작업 시작» 탭 · 기존 방식 · 그 모드로 열고 SearchPanel → 자동 가이드가 그 베이로 가게 넘긴다.
   //    화면이 열리는 순간(홈·다른 화면에서 눌러 App 이 옮겨 온 때)과 열려 있는 동안(알림) 둘 다 꺼내 간다. 미르 플랜 덮개(mirPlan)는 꺼내 가지 않는다.
   //    LOLO 배(셀 좌표 없음)는 자동 가이드가 없다 — 옮기지 않고 앱 띠 한 줄로 알린다. ⚠ isLoloShip 아래에 둔다(의존이 아니라 ref 로 읽지만 순서를 지킨다).
@@ -1365,7 +1387,8 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
       const g = mirGotoTake(voyageKey);
       if (!g) return;
       if (_loloRef.current) { try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: '이 배는 자동 가이드가 없어 베이로 옮길 수 없어요(덱플랜 배).' } })); } catch (e) { /* 알릴 화면 없음 */ } return; }
-      setMode(g.mode); setWorkStyle('classic'); setTab('search'); setMirGoto(g);
+      //  5.73 — 새 작업 화면 안에서 부른 이동은 새 화면에 머문다(BV 가 SearchPanel 에 mirGoto 를 넘긴다).
+      setMode(g.mode); if (!(isWorkNew() && _hoRef.current.workStyle === 'bayview' && !_loloRef.current)) setWorkStyle('classic'); setTab('search'); setMirGoto(g);
       //  자동 가이드가 끝내 맡지 못하면(가이드가 안 열림 — 완료 보기·수동 기억 등) 미르가 «옮길게요» 한 뒤 조용히 끝나지 않게 한 줄(감사 상-2). 맡았으면(busy·done) 가이드가 알린다.
       setTimeout(() => {
         if (mirGotoState(g.seq) !== 'taken') return;
@@ -1386,7 +1409,7 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
       const d = (e && e.detail) || {};
       if (d.relay || (d.voyageKey && String(d.voyageKey) !== String(voyageKey))) return;
       const c = _hoRef.current;
-      if (c.tab === 'search' && c.workStyle !== 'bayview') return;   // 이미 떠 있다 — SearchPanel 이 바로 받는다
+      if (c.tab === 'search' && (c.workStyle !== 'bayview' || isWorkNew())) return;   // 이미 떠 있다 — SearchPanel 이 바로 받는다
       setWorkStyle('classic'); setTab('search');
       setTimeout(() => window.dispatchEvent(new CustomEvent('gm-handover-open', { detail: { voyageKey, relay: true } })), 400);
     };
@@ -1745,7 +1768,9 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
   const _panelWasRef = useRef(null);
   useLayoutEffect(() => { if (_panelWasRef.current && _panelWasRef.current === detailC) setDetailC(null); }, [tab, mode]);   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { _panelWasRef.current = detailPanelHere ? detailC : null; });
-  const renderDetail = (variant) => {
+  //  5.73 — ofC·extra 는 새 작업 화면의 [되돌리기]가 쓴다(상세 창을 띄우지 않고 그 취소 길만 — prop 셈은 이 한 벌).
+  const renderDetail = (variant, ofC = detailC, extra = null) => {
+        const detailC = ofC;
         // 검색에서 온 경우 _mode 사용, 아니면 현재 mode
     //  ★ 3.53 — `_mode` 는 등록 때 붙는 값이라 **통과화물이면 `'transit'`** 이다. 그대로 쓰면
     //    `voyage['transit']` 가 없어 **`records`·`completed`·`xrayList` 가 통째로 빈 채** 상세가 열리고,
@@ -1786,8 +1811,21 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
         records={recMap}
         shiftCns={shiftCnSet}
         onStartSwap={(cc) => { setDetailC(null); setTab('bay'); setPendingSwap({ cn: cc.cn, bay: cc.bay || '', row: cc.row || '', tier: cc.tier || '' }); }}
+        {...extra}
       />
     );
+  };
+
+  //  5.73 — 되돌리기: 그 컨의 상세를 «취소만» 꼴로 띄운다. 두 대면 첫 대의 답을 그대로 뒤 대에 쓴다(첫 대가 실패하면 멈춘다).
+  const renderUndo = (u) => {
+    const cn = u.cns[0];
+    const c = containers.find((x) => x.cn === cn) || { cn };
+    //  5.73 — 되돌리기 창은 상세 창과 나란히 뜰 수 있어 자리에 따로 이름표를 준다(같은 컨이어도 key 가 겹치지 않게)
+    return <React.Fragment key="undo">{renderDetail('modal', { ...c, _mode: mode }, {
+      undoOnly: true, undoReason: u.reason || '', undoWith: u.cns[1] || '',
+      onUndone: (r) => { if (!r.ok) return; u.onDone?.(r.cn); if (u.cns[1]) undoNext.current = { cns: u.cns.slice(1), reason: r.pick, onDone: u.onDone }; },
+      onClose: () => { const next = undoNext.current; undoNext.current = null; setUndoReq(next); },
+    })}</React.Fragment>;
   };
 
   /* ★ 2.87-01 — 플랜 덮개를 한 군데서 만든다.
@@ -2414,6 +2452,8 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
       {/* ★ 4.01 — 처음 작업 시작할 때의 예상 작업 시간(무브 ÷ (갱 수 × 시간당 25 또는 30무브)). 완료 10대 전까지만 보인다. */}
       {!_sideCanc && tab === 'search' && <ExpectedTimeLine voyage={voyage} voyageKey={voyageKey} />}
       {/* ★ 3.48 베이뷰 — «작업 시작» 탭에서 고른다. 베이뷰면 아래 SearchPanel 블록 대신 덮개를 그린다(인스턴스 하나). LOLO 배는 베이 그림이 없어 안 보인다. */}
+      {/* 5.76: 관리자 «보기만» 줄 — 베이뷰는 덮개 안에 제 줄이 있다 */}
+      {!_sideCanc && tab === 'search' && !(workStyle === 'bayview' && !isLoloShip) && <ViewCraneBar voyageKey={voyageKey} info={voyage?.info} className="mb-2" />}
       {!_sideCanc && tab === 'search' && !isLoloShip && (
         <div className="flex gap-1.5 mb-2" data-workstyle={workStyle}>
           <button onClick={() => setWorkStyle('classic')} className={`flex-1 py-2 rounded-pill text-xs2 font-black border ${workStyle === 'classic' ? 'bg-amber-700 border-amber-300 text-white' : 'bg-ink-900 border-line text-dim-200'}`}>기존 방식</button>
@@ -2433,6 +2473,9 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
           onOpenContainer={(c) => { if (pendingSwap) { handleSwapTarget(c); return; } setDetailC(c); }}
           autoOpen={bvAuto === mode} onAutoOpened={() => setBvAuto(null)}   /* 5.62 */
           resume={bvResume} onResumed={() => setBvResume(null)}   /* 5.73 [작업 이어서] */
+          mirGoto={mirGoto}
+          work2Page={{ reportApi, openClosing: () => setClosingOpen(true), openPrint: () => setShowPrintHub(true), openSheetPhoto: () => setShowSheetPhoto(true),
+            openContainer: (c) => setDetailC(c), undo: (u) => setUndoReq(u) }}   /* 5.76 새 작업 화면이 부르는 항차 화면 쪽 일 */
           onClose={() => { setBvAuto(null); setWorkStyle('classic'); if (findUi) setTab('find'); }}
           onOpenReport={() => setShowWorkReport(true)}   /* 4.63-02: 베이뷰 안에서 작업 보고(자동 가이드를 끄지 않는다) */
           listPlace={mode === 'loading' ? listPlace : null}   /* 5.29-01: 리스트만 선적 — 아래 그림 빈 칸 ＋ · 그릴 베이가 없을 때 장 칩 */
@@ -2645,6 +2688,7 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
 
       {/* 컨테이너 상세 모달 */}
       {detailC && !detailPanelHere && renderDetail('modal')}
+      {undoReq && renderUndo(undoReq)}
 
       {/* M3.5.5: 새 선박 정책 등록 모달 */}
       <ShipPolicyModal
@@ -2656,12 +2700,16 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
         onClose={() => setShowPolicyModal(false)}
       />
 
+      {/* 5.76(02g 9): 새 작업 화면에서 보고 창이 열려 있으면 뒤로가기는 창부터 닫는다(겹 한 벌) */}
+      {showWorkReport && workNewOn && tab === 'search' && workStyle === 'bayview' && <BackToFind onClose={() => { setShowWorkReport(false); setResumeReq(null); }} />}
+
       {/* M3.5.6: 작업 보고 모달 (양하/선적/해치/콘박스 + 카톡 공유) */}
       <WorkReportModal
         open={showWorkReport}
         voyageKey={voyageKey}
         voyage={voyage}
         lastEquip={getEquipNumber()}
+        apiRef={workNewOn ? reportApi : null}   // 5.73: 새 작업 화면이 창을 닫아 둔 채 완료 보고를 부른다
         pageMode={mode}   // 4.45-01: 호기의 진행 중 작업이 하나가 아니면 보고 모드·항차를 지금 보고 있는 작업으로
         inspector={inspector || ''}   // 4.46: 보고에 보낸 사람 이름 · 내가 보낸 보고 고치기
         onClose={() => { setShowWorkReport(false); setResumeReq(null); }}

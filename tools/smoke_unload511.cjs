@@ -114,7 +114,7 @@ const sig = (q) => q.map((c) => c.main.cn + (c.twin ? '+' + c.twin.cn : '')).joi
       const P = rd('src/components/GuidedWorkPanel.jsx');
       ok('싱글 패널 «이것부터» 는 handleConfirmOne(k, { single: true })', /onClick=\{\(\) => handleConfirmOne\(k, \{ single: true \}\)\}/.test(P));
       ok('single 이면 resumeCns 를 비우고 그 베이를 bayFirst 로 · 아니면 종전 짝 고정', /if \(opt\.single && Number\.isFinite\(_bOne\)\) \{\s*setConsecFix\(0\); setFixOpen\(false\); setFixQuery\(''\); setSingleMode\(false\); setResumeCns\(\[\]\); setBayFirst\(_bOne\);\s*\} else \{\s*setConsecFix\(0\); setFixOpen\(false\); setFixQuery\(''\); setSingleMode\(false\); setResumeCns\(mate && mate\.cn \? \[mate\.cn\] : \[\]\);\s*\}/.test(P));
-      ok('트윈 카드 예외 줄에 [앞 N번 먼저] [뒤 N번 먼저](data-gw-bayfirst-row) — 같은 bayFirst 길', /data-gw-bayfirst-row="1"/.test(P) && /setBayFirst\(b\); \}, on, 'sky'\)/.test(P));
+      ok('트윈 카드 예외 줄에 [앞 N번 먼저] [뒤 N번 먼저](data-gw-bayfirst-row) — 같은 bayFirst 길', /data-gw-bayfirst-row="1"/.test(P) && /pickBayFirst\(b, on\), on, 'sky'\)/.test(P) && /const pickBayFirst = \(b, on\) => \{[^\n]*setBayFirst\(b\); \};/.test(P));   // 5.73: 누름이 함수 pickBayFirst 로 옮겨감(새 화면 순서 판과 한 벌)
     }
 
     console.log('■ ① 보류 — 되묻지 않는다');

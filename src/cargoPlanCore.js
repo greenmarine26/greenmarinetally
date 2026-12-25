@@ -1088,6 +1088,22 @@ export function hatchEvenOf(bayNo, pages) {
   return paired ? b - 1 : b + 1;
 }
 
+//  5.73 — 사전이 없는 배의 장 짝(EDI 베이 번호 기반). BayPlan 안에 있던 M3.89.1 규칙 그대로 옮긴 것 — 그림과 새 작업 화면의 장 이름이 이것 하나를 쓴다.
+export function ediBayPagesOf(bayInts) {
+  const list = (bayInts || []).filter((n) => Number.isFinite(n));
+  if (!list.length) return [];
+  const maxBay = Math.max(...list);
+  const out = []; const usedOdd = new Set();
+  for (let n = 1; n <= maxBay; n++) {
+    if (n % 2 === 0) {
+      const has = (n + 1) <= maxBay;
+      out.push({ even: n, odd: has ? n + 1 : null });
+      if (has) usedOdd.add(n + 1);
+    } else if (!usedOdd.has(n)) out.push({ even: null, odd: n });
+  }
+  return out;
+}
+
 export function buildBayPagesFromSummary(shipBayDef) {
   const matrixBays = summaryToMatrixBays(shipBayDef);
   if (matrixBays.length === 0) return null;

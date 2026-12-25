@@ -12,6 +12,7 @@ import {
 } from '../kakaoShare.js';
 import { fbAddWorkReport, fbUpdateVoyageInfo, fbUpdateVoyageInfoAck, fbSetAckOrQueue } from '../firebase.js';
 import { canWorkNow, canRecordWorkNow, isAdminNow } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
+import { viewCraneNow } from '../viewCrane.js';   // 5.76: 관리자 호기 보기
 import AdminWorkStart from './AdminWorkStart.jsx';   // 5.20: 관리자 작업 선박 등록하고 시작
 // TallyOne 1.8-09: 수동 해치 보고도 자동 유도와 **같은** 그룹 계산·같은 표시를 쓰게 한다.
 import { bayGroupCenter } from '../swapGrade.js';
@@ -31,7 +32,7 @@ import ReportEditRow from './ReportEditRow.jsx';   // 4.46: 내가 보낸 보고
 
 // 활성 작업 Firebase 경로: /activeWork/{voyageKey}/{equipNo} = { mode, startedAt, ... }
 
-export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '', onStarted = null, resumeReq = null }) {   // 5.62: onStarted(모드) — 시작 보고가 끝났음(베이뷰 저절로 열기)   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
+export default function WorkReportModal({ open, voyageKey, voyage, onClose, lastEquip, pageMode = '', inspector = '', onStarted = null, resumeReq = null, apiRef = null }) {   // 5.62: onStarted(모드) — 시작 보고가 끝났음(베이뷰 저절로 열기)   // 4.46: inspector — 보고에 보낸 사람 이름(보고 고치기는 보낸 사람만)   // 4.45-01: pageMode — 항차 화면에서 지금 보고 있는 작업(양하·선적)
   // M5.79: view에 'manual' 추가 — 시작 안 눌러도 중단/재개/완료 직접 보고
   //  사유: (1) 전 작업을 이어받을 때 (다른 검수원이 시작한 작업) (2) 한 갱 먼저 작업 완료
   const [view, setView] = useState('main');  // main | start | pause | hatch | conbox | external | manual | daynight
@@ -249,14 +250,16 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     return () => window.removeEventListener('equipChanged', onEq);
   }, []);
 
-  if (!open) return null;
+  //  5.73 — apiRef: 새 작업 화면이 창을 닫아 둔 채 아래 함수(runDoneNext)를 그대로 부른다(옮겨 적지 않는다). 안 넘기면 종전 그대로.
+  if (!open && !apiRef) return null;
+  if (!open && !canRecordWorkNow()) { apiRef.current = null; return null; }
   //  ★ 3.51: 조회만은 보고를 쓰지 않는다 — 열어서 채우다 저장이 막히면 «보냈다»고 오해한다. 들어올 때 말한다(검수사 «조회만으로는 아무 작업을 할수 없습니다. 보기만 할뿐»).
   if (!canRecordWorkNow()) {   // 5.12: 관리자도 보고를 내 이름으로 남기지 않는다(검수사 2026-11-18)
     return (
       <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4" onClick={onClose} data-view-only-report="1">
         <div className="bg-ink-900 border-2 border-sky-700 rounded-card p-5 max-w-sm w-full space-y-3 text-center" onClick={(e) => e.stopPropagation()}>
-          <div className="text-base font-black text-sky-200">{isAdminNow() ? '🛠 관리자로 들어와 있습니다' : '🔍 조회만으로 들어와 있습니다'}</div>
-          <div className="text-xs text-dim-300 leading-relaxed">{isAdminNow() ? '이 배는 작업자로 등록돼 있지 않아 보고가 이름·호기로 남지 않습니다. 관리자 권한은 그대로입니다.' : <>보고는 기록되지 않습니다. 화면과 호기는 그대로 보실 수 있고, 작업하려면 헤더의 [🔍 조회만]을 눌러 작업자(선박·호기)로 바꾸세요.</>}</div>
+          <div className="text-base font-black text-sky-200">{isAdminNow() ? '🛠 관리자로 들어와 있습니다' : viewCraneNow() ? `👁 ${viewCraneNow()}를 보기만 하고 있습니다` : '🔍 조회만으로 들어와 있습니다'}</div>
+          <div className="text-xs text-dim-300 leading-relaxed">{isAdminNow() ? '이 배는 작업자로 등록돼 있지 않아 보고가 이름·호기로 남지 않습니다. 관리자 권한은 그대로입니다.' : viewCraneNow() ? '보고는 기록되지 않습니다. 보기를 끝내면 고칠 수 있습니다. 내 호기로 돌아가 보고하세요.' : <>보고는 기록되지 않습니다. 화면과 호기는 그대로 보실 수 있고, 작업하려면 헤더의 [🔍 조회만]을 눌러 작업자(선박·호기)로 바꾸세요.</>}</div>
           {isAdminNow() && <AdminWorkStart voyageKey={voyageKey} voyage={voyage} name={inspector} />}   {/* 5.20: 관리자 — 이 배 N호기로 등록하고 시작 */}
           <button onClick={onClose} className="w-full py-3 rounded-pill bg-ink-800 border border-line text-dim-100 font-bold">닫기</button>
         </div>
@@ -581,14 +584,15 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     const has = (o) => !!o && typeof o === 'object' && Object.keys(o).some((k) => k && !String(k).startsWith('_'));
     return has(L.ediContainers) || has(L.records) || has(L.completed);
   })();
-  const runDoneNext = async (withStart) => {
-    const c = doneNext;
-    if (!c || doneNextBusy || doneNextLock.current) return;
+  //  5.73 — ctx({equip, mode}): 새 작업 화면의 두 번 누름이 넘긴다. 창 안 단추 둘은 안 넘겨 종전과 글자까지 같다. 돌려주는 값은 ctx 를 넘긴 쪽만 읽는다.
+  const runDoneNext = async (withStart, ctx = null) => {
+    const c = ctx || doneNext;
+    if (!c || doneNextBusy || doneNextLock.current) return false;
     doneNextLock.current = true;   // 같은 순간 두 번 눌러도 한 번만(state 는 다음 그림에서야 바뀐다)
     setDoneNextBusy(true);
     try {
-      const m1 = await doneCore(c.equip, 'discharge');
-      if (m1 == null) return;
+      const m1 = await doneCore(c.equip, c.mode || 'discharge');
+      if (m1 == null) return { ok: false };
       //  누르는 순간 다시 본다 — 그 사이 다른 폰에서 이 호기 선적을 이미 시작했으면 시작을 두 번 쓰지 않는다
       const lw = withStart ? (activeWork?.[c.equip]?.loading || null) : null;
       const m2 = withStart && !(lw && (lw.status === 'running' || lw.status === 'paused')) ? await startCore(c.equip, 'loading') : '';
@@ -597,9 +601,11 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       if (msg) await shareText(msg, '검수 보고');
       setDoneNext(null); setView('main'); onClose();
       if (withStart && m2 != null) started('loading', c.equip);   // 5.62
+      return { ok: true, started: !!(withStart && m2 != null) };
     } catch (e) {
       console.error('[5.60] 양하 완료·선적 시작 보고 실패', c, e);
       alert('\u26a0 보고 저장 실패\n\n' + (e && e.message ? e.message : e));
+      return { ok: false };
     } finally { setDoneNextBusy(false); doneNextLock.current = false; }
   };
 
@@ -736,6 +742,14 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
     return [`📍 ${vsl}\n📋 ${shift} 작업보고 — 배 전체`, line('양하', repD), line('선적', repL)].join('\n\n');
   };
   const handleDayNightShare = async () => { await shareText(dnShareText(dnGang, dnActiveShift, dnReportD, dnReportL), '주야간 작업보고'); };
+
+  if (apiRef) {   // 5.73
+    apiRef.current = { runDoneNext, myEquip, myDone, activeWork, hasLoadingWork, busy: doneNextBusy };
+    //  창이 닫혀 있어도 값이 바뀌면 새 작업 화면이 다시 그리게 알린다(바뀐 때만)
+    const sig = JSON.stringify([myEquip, !!myDone, activeWork?.[myEquip] || null, !!hasLoadingWork, !!doneNextBusy]);
+    if (apiRef.sig !== sig) { apiRef.sig = sig; setTimeout(() => window.dispatchEvent(new Event('t1-reportapi')), 0); }
+  }
+  if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 p-0 md:p-4" onClick={onClose}>

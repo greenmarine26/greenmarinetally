@@ -1,5 +1,6 @@
 // 그린마린 평택항 검수 — Master V1.1
 // TallyOne 1.0 (판2 팀K): 로그인 화면 강제 · 역할 게이트 · 해시 라우팅 수리(B-1/6/8/12)
+import { clearViewCrane } from './viewCrane.js';   // 5.76
 import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';   // 1.41: useMemo — 접근 판정
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber, equipPickOf, myCraneOf } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
@@ -441,6 +442,7 @@ export default function App() {
   }, [effChoice, voyagesAll, inspector, awTick]);   // eslint-disable-line react-hooks/exhaustive-deps — awTick: 조가 시작하는 시각을 따라간다
   const awEqSig = effChoice && effChoice.adminWork ? `${effChoice.voyageKey}|${awEquip}` : '';
   const adminRegSig = adminWork ? `${adminWork.voyageKey}|${adminWork.equip}|${adminWork.shift}` : '';
+  useEffect(() => { clearViewCrane('reg'); }, [inspector, adminRegSig]);   // 5.76: 등록·관리자로 돌아가기·조·이름이 바뀌면 «호기 보기»를 끝낸다
   //  5.20: 작업 선박 화면에 들어오면 헤더·완료·보고가 쓰는 기기 호기를 등록된 호기로 맞춘다(다른 검수원이 호기를 고른 것과 같다).
   useEffect(() => {
     if (!effChoice || !effChoice.adminWork || !effChoice.equip) return;

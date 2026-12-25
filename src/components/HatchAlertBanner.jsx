@@ -12,7 +12,7 @@ import { speak } from '../voice.js';
 import { formatHatchBays } from '../utils.js';
 import { useHatchCountConfirm } from './HatchCountConfirm.jsx';
 
-export default function HatchAlertBanner({ events, voyageKey, vsl, voyOf = null, equip, inspector, panelCountOf = null, onRecorded = null, mute = false }) {
+export default function HatchAlertBanner({ events, voyageKey, vsl, voyOf = null, equip, inspector, panelCountOf = null, onRecorded = null, mute = false, onListChange = null }) {   // 5.73 onListChange — 새 작업 화면 상태 줄의 «해치 알림 N»
   //  dismissed = [무시] · recorded = [보고] 성공 — 보관소 스냅샷이 돌아오기 전에도 그 줄을 바로 치워 두 번 적지 않는다(감사 지적).
   const [dismissed, setDismissed] = useState(() => new Set());
   const [busy, setBusy] = useState('');
@@ -32,6 +32,7 @@ export default function HatchAlertBanner({ events, voyageKey, vsl, voyOf = null,
     try { speak(`${fresh.map((e) => `${e.bays.join(' ')}번 베이 커버 ${e.action === 'open' ? '열림' : '닫힘'}`).join(', ')} 확인`); } catch (x) { /* 소리 못 내도 배너는 남는다 */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.map((e) => `${e.hatch}|${e.action}`).join(',')]);
+  useEffect(() => { if (onListChange) onListChange(list.length); }, [list.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  4.10: 보고 단추를 누르기 전에 «앱이 센 장수» 를 보인다(검수사 2026-10-07 «보고 직전에 커버 장수를 맞는지 확인»). 보고 때도 이 값을 그대로 쓴다 — 화면 값과 보고 값이 만들어지는 방식부터 같다(감사 하-1).
   //    세는 일은 raw EDI 를 다시 읽어 비싸므로 사건 목록이나 계산 함수(= 부르는 쪽 자료)가 바뀔 때만 다시 센다(재감사 중-1: 검색창 글자마다 다시 세면 입력이 느려진다).
   //    못 센 사건(0)은 베이 개수로 대신 적지 않는다(옛 6장 오류와 같은 모양, 감사 중-2) — 단추를 누르면 «장수 확인» 창에서 검수사가 직접 고른다.

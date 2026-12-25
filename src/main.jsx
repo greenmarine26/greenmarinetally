@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
 import './brightLight.css';   // 2.40: «4 사무실»(흰 바탕)에서 Tailwind 기본 팔레트 스톱 뒤집기 — 기계 생성본
 import './skinText.css';   // 5.00: 화면 고르기 세 안 글자색 대비 보정 — 기계 생성본(tools/gen_skin_text.cjs) · brightLight 뒤에 둔다
+import './work2/work2.css';   // 5.73: 검수원 작업 새 화면(켠 기기에서만 그 자리가 생긴다)
 import { getBrightness, applyBrightness, getTextSize, applyTextSize } from './utils.js';
 import { getSkin, applySkin } from './skin.js';   // 5.00 화면 고르기
 import { mountSkinIntro } from './components/SkinIntro.jsx';   // 5.00 새 판 첫 안내(하루 한 번)

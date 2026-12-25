@@ -6,6 +6,7 @@ import { canRecordWorkNow, recordGateText, isAdminNow, activeChoiceName, activeC
 import { getEquipNumber, setEquipNumber } from './utils.js';
 import { isOwnerName } from './adminGuard.js';
 import { parseHash } from './backHandler.js';
+import { viewCraneNow } from './viewCrane.js';
 
 export const MODE_SWITCH_EVT = 'modeSwitchAsk';
 
@@ -40,12 +41,14 @@ export function openModeSwitch(what, opts = {}) {   // opts.again — 하던 일
 export async function askRecordSwitch(what) {
   if (canRecordWorkNow()) return true;
   if (canSwitchHere()) {
-    const r = await openModeSwitch(what);
+    //  5.76(02h 2): 호기를 «보기만» 하는 중에 누른 것은 잇지 않는다 — 보던 카드의 컨이 다른 호기 완료로 적힌다. 바꾼 뒤 한 번 더 누른다.
+    const fromView = !!viewCraneNow();
+    const r = await openModeSwitch(what, { again: fromView });
     if (r === true) {
       //  재감사 중B — 돌려주기 전에 기기 호기를 등록 호기로 맞춘다(이어지는 완료가 옛 호기·빈 호기로 적히지 않게).
       const eq = activeChoiceEquip();
       if (eq && getEquipNumber() !== eq) { try { setEquipNumber(eq); window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[5.26] 기기 호기 맞춤 실패', e); } }
-      return canRecordWorkNow();
+      return fromView ? false : canRecordWorkNow();
     }
     if (r === false) return false;   // 사람이 취소 — 창에서 이미 말했다
   }

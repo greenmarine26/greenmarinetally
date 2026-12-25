@@ -32,7 +32,8 @@ import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
 import { isChief, isExecOnly } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
-import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
+import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';
+import { viewCraneNow } from './viewCrane.js';   // 5.76: 관리자가 보기만 하는 중   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
 import { workOrderKey, workOrderRecord } from './workOrder.js';
 import { sameRtdbVal } from './workReportParse.js';
 import { timedCrewPlanOf } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.13: 미르 보고 취소 — 쓴 값 그대로인가(키 순서·null 칸 무시)   // 4.09: 양하 순서 조건 한 벌(순수 함수 — 순환 없음)
@@ -3203,6 +3204,7 @@ export function fbSubscribeBroadcastReads(id, callback) {
   return onValue(r, (snap) => callback(snap.val() || {}));
 }
 export async function fbSetInspectorActivity(name, voyageKey, mode, detail = null) {
+  if (viewCraneNow()) { if (name) await update(ref(db, `inspectors/${name}`), { lastActive: Date.now() }); return; }   // 5.76: 관리자가 호기를 보는 동안은 접속 시각 한 칸만 — 보는 호기·베이가 명단에 안 적힌다
   // V7.99-8 (메모6): detail = { equip, bayLabel, tier('hold'|'deck'), remain, auto } —
   //   수석이 "몇 호기가 어느 베이의 홀드/데크를 작업 중·몇 개 남음"을 실시간으로 보게 함.
   //  ★ 3.50 문지기(데이터 들어오는 자리) — «조회만» 으로 들어온 사람은 항차·호기·베이를 안 적는다(검수사 «단순 조회로 접속을 하면 호기에 기록이 안되게»).

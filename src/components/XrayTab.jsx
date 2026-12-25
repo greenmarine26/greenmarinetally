@@ -23,6 +23,7 @@
 //       *«앱에서 컨번호를 조회하면 실번호와 XRAY번호를 둘다 볼수 있기 때문»* ← 미리 넣는 진짜 이유
 //
 //   ⛔ 앱 전반의 X-RAY 표시 판정은 건드리지 않았다(검수사 확정). 화물구분은 여기서만 쓴다.
+import { viewCraneNow } from '../viewCrane.js';   // 5.76: 관리자 호기 보기
 import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer, Search as SearchIcon, X } from 'lucide-react';
@@ -537,7 +538,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
         <datalist id="xray-sealer-list">{sealerChoices.map((n) => <option key={n} value={n}/>)}</datalist>
         <button type="button" data-testid="xray-rest-btn" onClick={onRestClick}
           disabled={!canBulk || bulk.run || bulk.ask || !partner.trim() || !restRows.length}
-          title={!canEdit ? '양하 화면에서만 등록할 수 있습니다' : viewOnly ? '조회만 로그인에서는 등록할 수 없습니다' : !partner.trim() ? '파트너 이름을 먼저 넣으십시오' : !restRows.length ? '봉인번호가 입력됐고 봉인자가 비어 있는 컨이 없습니다' : bulk.ask ? '아래 확인 상자에서 고르십시오' : ''}
+          title={!canEdit ? '양하 화면에서만 등록할 수 있습니다' : viewOnly ? (viewCraneNow() ? '호기를 보기만 하고 있습니다. 보기를 끝내면 고칠 수 있습니다' : '조회만 로그인에서는 등록할 수 없습니다') : !partner.trim() ? '파트너 이름을 먼저 넣으십시오' : !restRows.length ? '봉인번호가 입력됐고 봉인자가 비어 있는 컨이 없습니다' : bulk.ask ? '아래 확인 상자에서 고르십시오' : ''}
           className="w-full min-h-10 px-4 py-2 rounded-pill bg-emerald-500 text-ink-950 font-bold disabled:opacity-40">
           {partner.trim() ? `남은 ${restRows.length}대를 ${partner.trim()} 몫으로 등록` : `남은 ${restRows.length}대 등록 (파트너 이름 먼저)`}
         </button>
@@ -562,7 +563,7 @@ export default function XrayTab({ voyage, voyageKey, mode, containers = [], insp
             </div>
           </div>
         )}
-        {viewOnly && <div className="text-2xs text-dim-400" data-testid="xray-rest-viewonly">조회만으로 들어와 있어 등록할 수 없습니다. 작업자로 다시 들어오십시오.</div>}
+        {viewOnly && <div className="text-2xs text-dim-400" data-testid="xray-rest-viewonly">{viewCraneNow() ? '호기를 보기만 하고 있습니다. 보기를 끝내면 고칠 수 있습니다.' : '조회만으로 들어와 있어 등록할 수 없습니다. 작업자로 다시 들어오십시오.'}</div>}
         {bulk.msg && <div className="text-2xs text-emerald-300" data-testid="xray-rest-msg"><CnInline text={bulk.msg} /></div>}
         {noNumCount > 0 && <div className="text-2xs text-dim-400">봉인번호가 아직 없는 {noNumCount}대는 번호를 넣은 뒤 등록됩니다.</div>}
       </div>
