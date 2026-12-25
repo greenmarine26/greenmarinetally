@@ -13,6 +13,7 @@ import { gateBayDictWrite } from './bayDictGuard.js';   // V9.05: 베이사전 �
 import {
   getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject, listAll
 } from 'firebase/storage';
+import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
 import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
@@ -1327,17 +1328,18 @@ export async function fbSetXraySeal(voyageKey, cn, seal, eseal, by, sealerOpt) {
 //    못 읽으면 null — 종전 갈래(기록 자리 → 계획)로 간다(완료는 이미 저장됐고, 자리 기록만 종전과 같아진다).
 //    반환 { bay, row, tier, byCn, warn } | null — warn 은 3.13 `_assign_warn`(규격·풀엠티·항구가 다른 맞교환).
 //    3.13 원문 «속성 같으면 비운 자리로 자동 맞교환» · «다르면 ⚠ 로 보인다» — 다르면 앱이 자리를 정하지 않는다(4.23-01 2차, 부르는 쪽이 적지 않는다).
-async function _autoSwapPosOf(voyageKey, mode, cn, cns, recFix = null) {   // 5.64 recFix: 키자리 자리를 걷어 낸 이 컨의 기록(화면이 본 것과 같게)
+async function _autoSwapPosOf(voyageKey, mode, cn, cns, recFix = null, swapFix = null) {   // 5.64 recFix: 키자리 자리를 걷어 낸 이 컨의 기록(화면이 본 것과 같게) · 5.70-04 swapFix: 부른 쪽이 읽은 맞교환 줄
   try {
     const base = `voyages/${voyageKey}/${mode}`;
     const [e, r0, c, tw] = await Promise.all(['ediContainers', 'records', 'completed', 'termWork']
       .map((k) => get(ref(db, `${base}/${k}`)).then((s) => s.val())));
     const r = recFix ? { ...(r0 || {}), [cn]: recFix } : r0;
-    if (!e || !e[cn]) return null;                                   // 계획이 없는 컨은 맞교환 대상이 아니다(applyAutoSwap 과 같은 조건)
+    const plan = applySwapFix(e || {}, swapFixList({ swapFix }));   // 5.70-04: 화면과 같은 계획 자리(맞교환 상대가 EDI 에 없으면 자리가 그 컨에 넘어가 있다)
+    if (!e || !plan[cn]) return null;                                // 계획이 없는 컨은 맞교환 대상이 아니다(applyAutoSwap 과 같은 조건)
     const comp = { ...(((foldCnChange({ [mode]: { ediContainers: e, records: r || {}, completed: c || {} } })[mode] || {}).completed) || {}) };   // 5.38-01 (02c): 화면과 같은 칸
     for (const x of (Array.isArray(cns) && cns.length ? cns : [cn])) delete comp[x];
     const sec = { ediContainers: e, records: r || {}, completed: comp, ...(tw ? { termWork: tw } : {}) };
-    const v = applyAutoSwap(applyCatosPos({ [mode]: sec }));
+    const v = applyAutoSwap(applyCatosPos({ swapFix, [mode]: sec }));
     const rr = v && v[mode] && v[mode].records ? v[mode].records[cn] : null;
     if (rr && rr._assign_src === 'autoswap' && rr.bay_assign && rr.row_assign && rr.tier_assign) {
       return { bay: String(rr.bay_assign), row: String(rr.row_assign), tier: String(rr.tier_assign), byCn: rr._assign_byCn || '', warn: rr._assign_warn || '' };
@@ -1371,7 +1373,7 @@ async function _keyLoadGuard(voyageKey, mode, cells) {
 
 //  자료를 못 읽어 실린 자리를 못 적었다 — 완료는 저장됐으니 자리만 다시 고르라고 알린다.
 function _posUnread(cn) {
-  console.warn('[5.64 키자리] 자료를 못 읽어 실린 자리를 적지 않습니다', cn);
+  console.warn('[5.64·5.70-04] 자료(키자리·맞교환)를 못 읽어 실린 자리를 적지 않습니다', cn);
   _writeNotice(`${cn} 선적 완료는 저장됐습니다. 자료를 읽지 못해 실은 자리는 적지 못했습니다. 자리를 다시 골라 주세요.`);
 }
 function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
@@ -1379,10 +1381,22 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
   (async () => {
     try {
       const recR = ref(db, `voyages/${voyageKey}/${mode}/records/${cn}`);
-      const [recSnap, ediSnap] = await Promise.all([
+      //  5.70-04: 맞교환 줄도 같이 읽는다(항차 본문 구독 캐시). 못 읽음(undefined)은 «맞교환 없음»과 다르다.
+      const [recSnap, ediSnap, swapRaw] = await Promise.all([
         get(recR), get(ref(db, `voyages/${voyageKey}/${mode}/ediContainers/${cn}`)),
+        get(ref(db, `voyages/${voyageKey}/swapFix`)).then((s) => s.val() || null).catch((e) => { console.warn('[5.70-04] 맞교환 줄 읽기 실패', cn, e); return undefined; }),
       ]);
-      let cur = recSnap.val() || {}; const edi = ediSnap.val() || {};
+      let cur = recSnap.val() || {}; let edi = ediSnap.val() || {};
+      const ediRaw = edi;   // 5.70-04: «처음 계획»(bay_orig)은 맞교환을 얹지 않은 EDI 값 — 맞교환을 풀어도 취소가 원래 칸으로 돌린다
+      //  5.70-04: 맞교환에 든 컨의 계획 자리는 EDI 에 맞교환을 얹은 자리다 — 카드와 같은 applySwapFix 한 벌(상대가 EDI 에 없으면 지도 전체가 있어야 안다).
+      const swapCns = swapCnSetOf(swapFixList({ swapFix: swapRaw }));
+      let swapUnread = swapRaw === undefined;
+      if (swapCns.has(cn)) {
+        try {
+          const all = (await get(ref(db, `voyages/${voyageKey}/${mode}/ediContainers`))).val() || {};
+          edi = applySwapFix(all, swapFixList({ swapFix: swapRaw }))[cn] || {};
+        } catch (e) { console.warn('[5.70-04] 맞교환 계획 자리 읽기 실패', cn, e); swapUnread = true; }
+      }
       //  ★ 5.64 — 앱에서 키자리로 골라 둔 자리는 없는 것으로 본다(완료는 막지 않는다). 화면도 같은 손질(keySlots.foldKeyPos)로 그 자리를 안 보이므로 «보이는 자리 = 저장되는 자리» 그대로다.
       let _keyHit = false;
       if (keyCellMaybe(voyageKey, cur.bay_actual, cur.row_actual, cur.tier_actual) || keyCellMaybe(voyageKey, cur.bay_assign, cur.row_assign, cur.tier_assign) || keyCellMaybe(voyageKey, cur.bay, cur.row, cur.tier)) {
@@ -1408,20 +1422,24 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
       //    창고 표식(`__`)은 아래 1.54 흐름대로 간다.
       const _oa0 = String(cur.bay_actual ?? '');
       if (!hasAssign && _oa0 && !_oa0.startsWith('__')) return;
+      //  5.70-04: 맞교환을 못 읽었으면 계획·기록 자리를 적지 않는다 — 조용히 옛 자리가 남는다. 사람이 정한 자리(assign)는 맞교환과 무관해 그대로 적는다. 완료는 이미 저장됐다.
+      if (swapUnread && !hasAssign) { _posUnread(cn); return; }
       //  ★ 4.23-01 — **화면이 보인 맞교환 자리로 적는다.** 3.13 자동 맞교환은 메모리에만 있어서, 화면(자동 가이드 카드·베이 그림·큰 카드)은
       //    이 컨을 «다른 컨이 비운 계획 칸»에 그렸는데 [선적확인] 은 DB 의 기록 자리·계획 칸을 적었다 — 계획 칸에는 이미 다른 컨이 실려
       //    «한 칸에 두 대», 기록 자리가 비어 있으면(«자리 없음») 자리 없이 완료됐다(모의 작업 MCAP 2호기 2차 seq 23 — MRSU3244990).
       //    사람이 정한 자리(assign)·실자리(actual)가 있으면 종전 그대로다(그때는 화면도 그 자리를 그린다).
-      let auto = hasAssign ? null : await _autoSwapPosOf(voyageKey, mode, cn, cns, _keyHit ? cur : null);
+      let auto = hasAssign ? null : await _autoSwapPosOf(voyageKey, mode, cn, cns, _keyHit ? cur : null, swapRaw || null);
       //  ★ 4.23-01 2차 — **규격·풀엠티·항구가 다른 맞교환(`_assign_warn`)은 실자리로 적지 않는다.** 3.13 원문 «속성 같으면 비운 자리로
       //    자동 맞교환» — 다르면 앱이 자리를 정하지 않는다. 모의 작업 2차 시뮬(OBWH FBIU5779479 풀 리퍼 CNYYY)에서 엠티 CNYNT 계획 칸
       //    14-05-82 가 확인 한 번에 실자리로 저장됐다(마감텔리 14-04-82). 종전 갈래(기록 자리 → 계획)도 쓰지 않는다 — 계획 칸에는 이미
       //    남이 실려 있어 그 칸을 적으면 «한 칸에 두 대» 다. 자리 없이 완료로 두고 마감 점검 «📍 자리 없이 완료» 가 알린다.
       //    화면은 이 컨에서 [선적확인] 대신 위치 지정을 연다(GuidedWorkPanel·BigResultCard)·리스트·상세는 utils.loadingNoPosAsk 가 먼저 묻는다.
       if (auto && auto.warn) { console.info('[4.23-01] 규격·풀엠티·항구가 다른 맞교환 — 실자리를 적지 않습니다', cn, auto.warn); await _keyClear(); return; }
-      let b = hasAssign ? cur.bay_assign  : auto ? auto.bay  : (cur.bay  !== undefined ? cur.bay  : (edi.bay  || ''));
-      let r = hasAssign ? cur.row_assign  : auto ? auto.row  : (cur.row  !== undefined ? cur.row  : (edi.row  || ''));
-      let t = hasAssign ? cur.tier_assign : auto ? auto.tier : (cur.tier !== undefined ? cur.tier : (edi.tier || ''));
+      const planWins = planPosWins(mode, cn, edi, swapCns);   // 5.70-04: 맞교환에 든 컨은 기록 자리(취소가 적어 둔 옛 계획 등)가 아니라 맞교환 계획 자리 — 카드와 같은 규칙
+      const from = (k) => (planWins ? (edi[k] || '') : (cur[k] !== undefined ? cur[k] : (edi[k] || '')));
+      let b = hasAssign ? cur.bay_assign  : auto ? auto.bay  : from('bay');
+      let r = hasAssign ? cur.row_assign  : auto ? auto.row  : from('row');
+      let t = hasAssign ? cur.tier_assign : auto ? auto.tier : from('tier');
       if (!b || !r || !t) { await _keyClear(); return; }   // 자리 없이 완료된 건은 손대지 않는다
       //  ★ 5.64 (검수 중1) — **어디서 온 자리든 적기 직전 마지막 값을 여기 한 곳에서 본다**(정한 자리·자동 맞교환·기록 자리·계획 자리 — 수석이 확정 플랜으로 키자리에 옮긴 것까지).
       //    막힌 키자리면 원래(EDI) 자리로 적고, 원래 자리가 없거나 이미 다른 컨이 실려 있으면 적지 않고 알린다. 선사 EDI 가 정말 그 칸에 계획했으면 막힌 칸이 아니라 종전대로다.
@@ -1458,9 +1476,10 @@ function _markLoadedPos(voyageKey, mode, cn, by, cns = null) {
                    to: pos(b, r, t), why: 'loaded', byCn: auto ? auto.byCn : '' });   // 4.23-01: 맞교환 자리면 그 계획 칸을 차지한 컨(«어떤 컨테이너로 바뀌어서» — 1.50)
       //  4.23-01: 맞교환 자리로 적을 때는 기록 자리(records bay/row/tier)도 같이 옮긴다 — 재배정의 칸 판정(fbReassignContainerPosition)이
       //    이 컨을 계획 칸에 있는 것으로 읽지 않게. 검수원이 자리를 정해 실었을 때(_updatePositionFields)와 같은 모양이고, 처음 계획(_orig)은 처음 한 번만 남긴다.
+      const orig = (k) => (swapCns.has(cn) ? (ediRaw[k] || '') : (cur[k] !== undefined ? cur[k] : (edi[k] || '')));
       const _mirror = auto ? {
         bay: bI, row: r, tier: t,
-        ...(cur.bay_orig === undefined ? { bay_orig: cur.bay !== undefined ? cur.bay : (edi.bay || ''), row_orig: cur.row !== undefined ? cur.row : (edi.row || ''), tier_orig: cur.tier !== undefined ? cur.tier : (edi.tier || '') } : {}),
+        ...(cur.bay_orig === undefined ? { bay_orig: orig('bay'), row_orig: orig('row'), tier_orig: orig('tier') } : {}),
       } : _base;
       await update(recR, {
         bay_actual: bI, row_actual: r, tier_actual: t,

@@ -77,6 +77,7 @@ import { workOrderOf, workOrderText, modeOrderOf, DEFAULT_ROW_FROM } from './wor
 import { findTwinCandidate, getBayPairs } from './twin.js';
 import { bayGroupCenter } from './swapGrade.js';
 import { mirKnowledge, mirKnowledgeMulti } from './data/mirKnowledge.js';
+import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
 import { isoCheckDigit, isoFixLastDigit, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
 import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테스터(«클로드»·«클로드2») 말은 사전에 익히지 않는다(검수사 2026-11-27 «테스터는 익히지 않음»)   // 5.27: 묶음 답의 컨번호 검산(nlSearch 가 쓰는 것과 같은 한 벌)
 import { PORT_CODE_KR } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
@@ -684,7 +685,8 @@ export function flattenVoyages(voyages) {
       if (!sec) return;
       //  2.66-01: 전량 캔슬된 쪽 컨은 검색에서도 빠진다(다른 배에 실리므로 끝 4자리 조회에 두 배가 걸린다).
       if (sideCancelled(v.info, mode)) return;
-      const ediMap = sec.ediContainers || {};
+      const _sw = swapFixList(v), _swCns = swapCnSetOf(_sw);
+      const ediMap = applySwapFix(sec.ediContainers || {}, _sw);   // 5.70-04: 맞교환 겹침 — 카드·베이 그림과 같은 한 벌
       const recMap = sec.records || {};
       const xrayMap = sec.xrayList || {};
       const xraySeals = sec.xraySeals || {};
@@ -737,6 +739,7 @@ export function flattenVoyages(voyages) {
             delete safeR[k];
           }
         }
+        if (planPosWins(mode, r.cn, _ebM, _swCns)) { delete safeR.bay; delete safeR.row; delete safeR.tier; }   // 5.70-04: 카드와 같은 계획 자리(utils 한 벌)
         if (_ebM && _ebM.sl) safeR.slEdi = String(_ebM.sl);   // 4.49 감사(중-2): EDI 실은 «다른 자료 실»로(항차 화면·작업 목록 병합과 같은 칸 — 미르·홈 실오류·양하신고·인계가 같은 답)
         if (_ebM && r.iso_pick) safeR.oog = isoPickOog(r, _ebM.oog);   // 4.15 (§7.8-⑨ Fable 판정): 검수사가 고른 규격이면 규격초과(oog) 표식도 고른 규격을 따른다(utils.isoPickOog 한 벌 — 드라이로 골랐으면 OT·FR·규격초과 없음)
         merged[r.cn] = { ...(merged[r.cn] || {}), ...safeR, _src: merged[r.cn] ? 'both' : 'list' };

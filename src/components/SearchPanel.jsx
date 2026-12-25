@@ -16,7 +16,7 @@ import { Search as SearchIcon, X, Volume2, VolumeX, Mic, MicOff, Truck, Check, S
 import { parseSpokenDigits, speak, speakLong, stopSpeak, spellKo, cnSpoken, cnRate, pickSpeechAlternative, speakDone, speakDoneMany, spokenDigitsInText } from '../voice.js';   // 2.65: speakLong — 브리핑 낭독
 import { deckCoordMap } from '../rzorPlan.js';   // 4.04-02: 덱플랜 좌표 «덱_줄_칸»
 import { isTransitContainer, canCompleteContainer, isoCheckDigit, isoFixLastDigit, dropFilledBookingSlots, isPtk, pickCarrierOp, pickDischargePol, EDI_PROTECTED_KEYS, EDI_EMPTY_FILL_KEYS, ediCoreEmpty, isReeferContainer, plausibleListWtKg, ediWtField, isoPickOog, ptkDischargeUnitsOf, markDischargeUnit, dischargeUnitBareRow, degText } from '../utils.js';   // 3.2-01: 통과분 판정 한 벌
-import { isoToLabel, fmtPos, isPyeongtaekPort, computeShiftingMapCached, restowDisSigOf, shiftingMapForDisplay, isShiftOffPtk, effectivePos, formatWt, seqFullConfirmText, buildSlotUniverse, buildOccupancy, getEquipNumber, ediMapFromRaw, applySwapFix, swapFixList, fullContainerNo, isSentenceQuery, gangKeyFromWords, parseSpokenTimeMs, crewShiftKey, resolveCrewSides, koJosa} from '../utils.js';   // TallyOne 1.53: 위치 판정은 effectivePos 하나로 · 트윈 안내 무게   // 1.54: 시퀀스 되묻기 문구(한 벌)
+import { planPosWins, swapCnSetOf, isoToLabel, fmtPos, isPyeongtaekPort, computeShiftingMapCached, restowDisSigOf, shiftingMapForDisplay, isShiftOffPtk, effectivePos, formatWt, seqFullConfirmText, buildSlotUniverse, buildOccupancy, getEquipNumber, ediMapFromRaw, applySwapFix, swapFixList, fullContainerNo, isSentenceQuery, gangKeyFromWords, parseSpokenTimeMs, crewShiftKey, resolveCrewSides, koJosa} from '../utils.js';   // TallyOne 1.53: 위치 판정은 effectivePos 하나로 · 트윈 안내 무게   // 1.54: 시퀀스 되묻기 문구(한 벌)
 import { parseNaturalQuery, applyNLFilter, describeQuery, hasAnyCondition, briefingVoiceLines, needsModeChoice, voyageDoneAts, voyageReportSpan} from '../nlSearch.js';   // 1.23: answerAboutAlert · 1.65: generateHowToAnswer · 2.41: 선박 연락처
 import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 «미르야» 하면 미르 시트를 부른다(호출어 없는 말은 검색 그대로)
 import { useCarrierContacts, useShipSpeed } from '../useCarrierContacts.js';   // 1.89·1.92
@@ -173,6 +173,7 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
 
   const allContainersData = useMemo(() => {   // 4.48-03: 자료대로(_ptk = 평택 양하 유닛 한 벌) — 미르 대수 답이 이것을 받는다
     const _sw = swapFixList(voyage);   // 2.89-05: 맞교환 겹침 — 이 풀만 안 겹쳐 «자리 뺏김 20» 허깨비 그룹이 떴다
+    const _swCns = swapCnSetOf(_sw);
     const _shSetAll = new Set(Object.keys(shiftMapAll || {}).filter((k) => k && !k.startsWith('_')));   // 4.16: 시프팅 분리 문지기 재료(확정 지도 — 작업 카드와 같은 것)
     const arr = [];
     //  ★ 5.52-04 — 맞바꿈(3.13 applyAutoSwap — 밀려난 계획 컨 → 비운 칸)을 이 목록에서도 한 번 더 얹는다. 구독 손질본이 아닌 항차가 들어오면
@@ -207,9 +208,9 @@ export default function SearchPanel({ onOpenPlan, voyage, voyageKey, inspector, 
         Object.keys(r).forEach(k => {
           const v = r[k];
           if (v === '' || v === 0 || v === null || v === undefined || (Array.isArray(v) && v.length === 0)) return;
-          //  5.70-02: 양하 — 계획(EDI, 맞교환을 얹은 자리)이 있으면 records 의 bay·row·tier 는 덮지 못한다. 베이 그림·리스트·인쇄와 같은 규칙.
-          //    완료 취소가 records 에 적어 둔 옛 계획 자리가 맞교환 자리를 덮어 카드와 그림이 갈렸다. 사람이 고친 실자리(bay_actual 등)는 뒤에서 그대로 이긴다. 선적은 종전대로.
-          if (m === 'discharge' && hasEdi && (k === 'bay' || k === 'row' || k === 'tier') && merged[r.cn].bay) return;
+          //  5.70-02 · 5.70-04: 계획(EDI, 맞교환을 얹은 자리)이 이기는 컨은 records 의 bay·row·tier 가 덮지 못한다(utils.planPosWins 한 벌 — 양하 전부 · 선적은 맞교환에 든 컨).
+          //    완료 취소가 records 에 적어 둔 옛 계획 자리가 맞교환 자리를 덮어 카드와 그림이 갈렸다. 사람이 고친 실자리(bay_actual 등)는 뒤에서 그대로 이긴다.
+          if ((k === 'bay' || k === 'row' || k === 'tier') && planPosWins(m, r.cn, merged[r.cn], _swCns)) return;
           //  4.08-02: 무게는 톤 보정 + 컨 하나 40톤 초과(B/L 합계 — STSE 2677E 232톤)는 무게 없음 — VoyagePage·PrintHubModal 과 같은 한 벌(utils.plausibleListWtKg).
           if (k === 'wt') { const _w = plausibleListWtKg(v); if (_w > 0) safeR.wt = _w; return; }
           //  3.47: **검수사가 실물을 보고 고른 규격은 EDI 를 이긴다.** 서류보다 실물이 정본이다.

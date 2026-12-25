@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.70-03'   // 5.70-03 끊긴 출입 결과 알림 되살리기 — 잠근 판의 요청서(db_req)는 지금까지와 같은 몸통으로 먼저 보내고, 알림 허락(누름 안에서 먼저 묻는다)과 주소가 나오면 tok 한 칸만 붙인다(dbPass.putDbReqTok · useReq.useReqAttachTok · DbReqScreen · cone.html 3.12-04). 저절로 보내는 요청은 이미 허락한 폰만 · 규칙 한 칸 · 수집기 MailPilot 2.62-13
+// (앞 판) APP_VERSION = 'TallyOne 5.70-03'   // 5.70-03 끊긴 출입 결과 알림 되살리기 — 잠근 판의 요청서(db_req)는 지금까지와 같은 몸통으로 먼저 보내고, 알림 허락(누름 안에서 먼저 묻는다)과 주소가 나오면 tok 한 칸만 붙인다(dbPass.putDbReqTok · useReq.useReqAttachTok · DbReqScreen · cone.html 3.12-04). 저절로 보내는 요청은 이미 허락한 폰만 · 규칙 한 칸 · 수집기 MailPilot 2.62-13
+export const APP_VERSION = 'TallyOne 5.70-04'   // 5.70-04 컨 맞교환(swapFix) 자리 한 벌 — 선적확인이 카드에 보이는 맞교환 자리로 저장(_markLoadedPos·_autoSwapPosOf) · 양하 추정과 자동 맞교환이 맞교환을 얹은 계획을 읽음 · 미르도 같은 자리(utils.planPosWins). 옛 기록은 그대로.
 // (앞 판) APP_VERSION = 'TallyOne 5.70-02'   // 5.70-02 작업 화면 수리 일곱 — 선적 [해치커버 클로즈] 뒤 데크 단(closeThenDeck) · 이미 닫았거나 해치 보고를 안 하는 배는 홀드가 끝나면 저절로 데크 · 확인 뒤 0.8초 실번호 단추 잠금(utils.confirmTapLocked) · [내 호기 그대로]를 장에 적어 첫 확인에서 다시 안 묻기(craneAsk.keepCraneFor) · 중단 뒤 재개 보고가 없으면 띠에 [재개 보고](mir.workPauseOf untilResume) · 양하 완료 취소 물음 글(utils.doneCancelAskOf) · 베이모드에 들어간 순간 첫 카드 칸 테두리 · 완료 취소한 컨을 맞교환해도 카드 자리가 맞교환 자리를 따른다(SearchPanel 병합이 양하 records 의 옛 계획 자리로 덮지 않는다)
 // (앞 판) APP_VERSION = 'TallyOne 5.70-01'   // 5.70-01 폰 알림이 끊기면 앱이 스스로 되살린다 — 서버 명단에서 지워졌거나 7일 갱신이 «없는 번호»로 거절되면 구독을 끊고 새 번호를 받는다(push.js · pushRefresh.js 판정 한 벌) · 껐다 켜도 새 번호 · 다시 볼 때 5분 간격으로 내 칸 하나만 확인 · 칸은 실제로 올 수 있을 때만 «켜짐» · 까닭은 activity_log push. 검수사 2026-12-24 «켜기 끄기 반응이 없음 색만 바뀔뿐». 연막 pushrevive.
 // (앞 판) APP_VERSION = 'TallyOne 5.70'   // 5.70 RZOR 선적 중 자동 덱플랜 — 순번 재료를 완료 기록(시각 + 실제 자리)에서도 얻는다(rzorDeckPredict.rzorSeqSourceOf 한 벌) · 크레인 베이 22/14 가르기(rzorCraneBayOf) · 예측 칸은 조회창에서 [이 칸에 선적]을 눌러야 적힌다 · 가3~가7(호기 물음 단추 크기 · 맞교환 알림 · 마감 점검 리퍼 글 · «시작 전» · 지난달 Console 숫자). 연막 rzorseq570.
@@ -157,7 +158,8 @@ export const APP_VERSION = 'TallyOne 5.70-03'   // 5.70-03 끊긴 출입 결과 
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.70 보완 — 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 허락하지 않아도 요청은 바로 갑니다.';
+// (앞 판) APP_NOTE = '5.70 보완 — 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 허락하지 않아도 요청은 바로 갑니다.';
+export const APP_NOTE = '5.70 보완 — 컨을 맞교환한 뒤 선적확인을 누르면 카드에 보이는 자리 그대로 저장됩니다. 미르도 바뀐 자리를 답합니다.';
 // (앞 판) APP_NOTE = '5.70 보완 — 선적 해치커버를 닫으면 바로 데크로 가고, 확인을 두 번 눌러도 한 번만 됩니다. 재개 보고를 빠뜨리면 [재개 보고] 줄이 남습니다.';
 // (앞 판) APP_NOTE = '5.70 RZOR 선적 중에도 덱플랜에 실은 컨이 보입니다. 덱은 짐작이고 예측 칸을 누르면 컨과 칸을 확인한 뒤 [이 칸에 선적]으로 적습니다.';
 // (앞 판) APP_NOTE = '5.69 지난 기항의 PORT-MIS 신고가 이번 항차에 붙지 않습니다. 이번 신고가 아직 없으면 선석과 신고 번호가 빈칸으로 나오고, 신고가 올라오면 저절로 채워집니다.';
@@ -11210,6 +11212,12 @@ export function applySwapFix(map, swaps) {
   return m;
 }
 
+//  5.70-04 — **맞교환 «계획 자리» 한 벌**(카드·미르·선적확인 저장이 같이 쓴다). 계획 = EDI 에 맞교환(applySwapFix)을 얹은 자리.
+//    이 함수가 참이면 records 의 bay·row·tier 는 계획 자리를 덮지 못한다(사람이 고친 bay_actual·bay_assign 은 그 뒤에서 그대로 이긴다).
+//    양하 — 계획 자리가 있으면 늘(5.70-02). 선적 — 맞교환에 든 컨만. 선적에는 계획과 다른 records.bay 를 가진 컨이 있어 그 밖은 종전대로 둔다.
+export const swapCnSetOf = (swaps) => new Set((swaps || []).flatMap((s) => [s.a, s.b]));
+export const planPosWins = (mode, cn, planRow, swCns) => !!(planRow && planRow.bay && (mode === 'discharge' || (swCns && swCns.has(cn))));
+
 //  맞교환 게이트 — 검수사 확정 그대로. 판정은 이 한 벌만 쓴다(화면·검사 공용).
 export function swapFixGate(a, b) {
   if (!a || !b) return { ok: false, reason: '컨 정보를 찾지 못했습니다' };
@@ -13818,7 +13826,7 @@ export function applyCatosPos(voyage) {
 export function inferDischargePos(voyage) {
   const sec = voyage && typeof voyage === 'object' ? voyage.discharge : null;
   if (!sec || typeof sec !== 'object' || !sec.ediContainers || !sec.completed) return voyage;
-  const edi = sec.ediContainers; const comp = sec.completed; const recs0 = sec.records || {};
+  const edi = applySwapFix(sec.ediContainers, swapFixOfVoyage(voyage)); const comp = sec.completed; const recs0 = sec.records || {};   // 5.70-04: 계획 자리는 맞교환을 얹은 것
   const pad2 = (v) => String(v ?? '').padStart(2, '0');
   //  ★ 5.44-01 — 터미널이 내린 MFN 의 «내린 자리»(터미널 양하 계획 catosPlan.dis — mfnTermItemsOf 한 벌)는 그 MFN 이 비운 칸이다.
   //    라이브 확인 2026-12-07 09:25 MCSN 647N 44-01 데크 — MGN 후보(안 내린 목록 컨)의 계획 칸 86 을 «위에서 두 번째로 열린 칸»으로 읽어
@@ -13839,19 +13847,23 @@ export function inferDischargePos(voyage) {
     const tier = parseInt(e.tier, 10); const bay = parseInt(e.bay, 10);
     if (!Number.isFinite(tier) || !Number.isFinite(bay)) continue;
     const sk = `${bay}_${pad2(e.row)}_${tier >= 80 ? 'D' : 'H'}`;
-    (stacks[sk] = stacks[sk] || []).push({ cn, bay, row: pad2(e.row), tier, at: (comp[cn] && comp[cn].at) || 0 });
+    (stacks[sk] = stacks[sk] || []).push({ cn, bay, row: pad2(e.row), tier, at: (comp[cn] && comp[cn].at) || 0, one: !!e._swapFix });
   }
+  //  5.70-04 — **한쪽이 EDI 에 없는 맞교환(MGN↔MFN)으로 자리를 넘겨받은 컨이 이미 내렸으면 그 칸은 확정이다.** 사람(수석)이 «이 칸에서 나온 것은 이 컨» 이라고 정했다 —
+  //    순서 추정에 다시 넣으면 늦게 완료된 MFN 이 맨 아래로 밀리고 다른 컨이 한 칸씩 올라간다(MCSN 647N 44-01). 사람이 찍은 칸처럼 «찬 칸» 으로 두고 옮기지 않는다. 한쪽 맞교환이 없는 배는 해당 컨이 없다.
+  const pinned = (m) => m.one && !!m.at;
   let recs = null;
   for (const members of Object.values(stacks)) {
     if (members.length < 2) continue;
     const claimed = new Set();                                   // 사람이 찍은 칸이 이 묶음 안이면 그 칸은 이미 찼다
     for (const m of members) { const k = `${m.bay}_${m.row}_${m.tier}`; if (mfnClaim.has(k) && !m.at) claimed.add(k); }   // 5.44-01: 터미널 MFN 이 비운 칸(그 칸 계획 컨은 안 내림 — MGN 후보)
+    for (const m of members) { if (pinned(m) && !known(m.cn)) claimed.add(`${m.bay}_${m.row}_${m.tier}`); }
     for (const m of members) {
       if (!known(m.cn)) continue;
       const r = recs0[m.cn]; claimed.add(`${parseInt(r.bay_actual, 10)}_${pad2(r.row_actual)}_${parseInt(r.tier_actual, 10)}`);
     }
     const slots = members.filter((m) => !claimed.has(`${m.bay}_${m.row}_${m.tier}`)).sort((a, b) => b.tier - a.tier);
-    const done = members.filter((m) => m.at && !known(m.cn)).sort((a, b) => (a.at - b.at) || (b.tier - a.tier));
+    const done = members.filter((m) => m.at && !known(m.cn) && !pinned(m)).sort((a, b) => (a.at - b.at) || (b.tier - a.tier));
     if (!done.length || done.length > slots.length) continue;
     done.forEach((m, i) => {
       const s = slots[i];
@@ -13873,7 +13885,7 @@ export function inferDischargePos(voyage) {
     const tier = parseInt(e.tier, 10); const bay = parseInt(e.bay, 10);
     if (!Number.isFinite(tier) || !Number.isFinite(bay)) continue;
     const lk = `${bay}_${tier >= 80 ? 'D' : 'H'}`;
-    (layers[lk] = layers[lk] || []).push({ cn, bay, row: pad2(e.row), tier, at: (comp[cn] && comp[cn].at) || 0 });
+    (layers[lk] = layers[lk] || []).push({ cn, bay, row: pad2(e.row), tier, at: (comp[cn] && comp[cn].at) || 0, one: !!e._swapFix });
   }
   for (const mem of Object.values(layers)) {
     if (mem.length < 2 || mem.some((m) => !m.at)) continue;               // 한 층이 다 내려온 뒤에만
@@ -13889,6 +13901,7 @@ export function inferDischargePos(voyage) {
     const sw = (r) => { const i = sweep.indexOf(r); return i < 0 ? 99 + parseInt(r, 10) : i; };
     const free = new Set(slotKeys); const place = {};
     for (const m of byAt) if (known(m.cn)) { const r = recs0[m.cn]; const k = cur(m.cn); place[m.cn] = k; free.delete(k); }
+    for (const m of byAt) if (pinned(m) && !known(m.cn)) { place[m.cn] = planKey(m); free.delete(planKey(m)); }   // 5.70-04: 넘겨받은 칸은 한 층 다시 맞춤에서도 그대로
     for (const m of byAt) {
       if (place[m.cn]) continue;
       const slots = [...free].map((k) => { const [b, r, t] = k.split('_'); return { k, row: r, tier: parseInt(t, 10) }; });
@@ -13899,7 +13912,7 @@ export function inferDischargePos(voyage) {
       place[m.cn] = pick.k; free.delete(pick.k);
     }
     for (const m of byAt) {
-      const k = place[m.cn]; if (!k || known(m.cn)) continue;
+      const k = place[m.cn]; if (!k || known(m.cn) || pinned(m)) continue;
       const [b, r, t] = k.split('_');
       if (k === planKey(m)) { if (recs && recs[m.cn] && recs[m.cn]._pos_src === 'infer') { delete recs[m.cn]; } continue; }
       recs = recs || { ...recs0 };
@@ -13976,10 +13989,11 @@ export function applyAutoSwap(voyage) {
   const feP = (x) => S(x._bbOn ? x._bbOn.fe0 : x.fe);   // 5.67: 자리 맞교환은 실을 때의 풀·엠티로 견준다(BB 등록은 실은 뒤 일)
   const isoP = (x) => S(x._bbOn && x._bbOn.iso0 !== undefined ? x._bbOn.iso0 : x.iso);
   const sameAttr = (a, b) => isoP(a) === isoP(b) && feP(a) === feP(b) && S(a.pod) === S(b.pod) && S(a.pol) === S(b.pol);
+  const swaps = swapFixOfVoyage(voyage);   // 5.70-04: 밀려난 컨·빈 칸은 맞교환을 얹은 계획 자리로 센다(맞교환이 없으면 같은 지도 그대로)
   for (const mode of ['discharge', 'loading']) {
     const sec = voyage[mode];
     if (!sec || typeof sec !== 'object' || !sec.ediContainers) continue;
-    const edi = sec.ediContainers; const recs = { ...(sec.records || {}) }; const comp = sec.completed || {};
+    const edi = applySwapFix(sec.ediContainers, swaps); const recs = { ...(sec.records || {}) }; const comp = sec.completed || {};
     const plan = {};                       // cn → 계획 자리 키
     const planAt = {};                     // 계획 자리 키 → cn
     for (const [cn, e] of Object.entries(edi)) {
