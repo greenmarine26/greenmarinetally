@@ -298,18 +298,20 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
   const [actLog, setActLog] = useState({ rows: null, err: '' });
   const [actBusy, setActBusy] = useState(false);
   const actAsked = useRef(false);
-  const loadActLog = useCallback(async (force) => {
+  const actCleaned = useRef(false);
+  const loadActLog = useCallback(async (force, clean = true) => {   // clean = false — «출입»은 읽기만 한다(정리는 «활동» 탭 몫)
+    if (clean && !actCleaned.current) { actCleaned.current = true; fbCleanupActivityLog(30); }   // 처음 한 번 — 30일 지난 버킷 정리(실패 무해 · fb 함수가 경고 한 줄)
     if (actAsked.current && !force) return;
-    if (!actAsked.current) fbCleanupActivityLog(30);   // 처음 한 번 — 30일 지난 버킷 정리(실패 무해 · fb 함수가 경고 한 줄)
     actAsked.current = true;
     setActBusy(true);
     try { setActLog({ rows: await fbGetActivityDays(OWNER_ACT_DAYS), err: '' }); }
-    catch (e) { console.warn('[활동 기록] 읽기 실패', e); setActLog((a) => ({ rows: a.rows, err: String((e && e.message) || e) })); }
+    catch (e) { console.warn('[활동 기록] 읽기 실패', e); actAsked.current = false; setActLog((a) => ({ rows: a.rows, err: String((e && e.message) || e) })); }
     setActBusy(false);
   }, []);
   useEffect(() => {
     if ((tab === 'gate' && (gateNew || gateSide === 'cone')) || tab === 'act' || tab === 'cost') loadAcc(false);
     if (tab === 'act') loadActLog(false);
+    else if (tab === 'gate' && gateNew) loadActLog(false, false);
   }, [tab, gateSide, gateNew, loadAcc, loadActLog]);
 
   const [busyReq, setBusyReq] = useState('');
@@ -417,8 +419,8 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
 
   const isT = gateSide === 'tally';
   //  5.71 새 출입 장의 재료(now 는 화면 시계가 붙인다)
-  const gateSrc = useMemo(() => ({ useTree: reqTree, reqLog: reqLog.tree, acc: acc.rows, owner: inspector, hidden: HIDDEN_STAFF, staffOff: act.staffOff, deleted: deletedStaff, roleOf: displayRole, cmp: compareStaff }),
-    [reqTree, reqLog.tree, acc.rows, inspector, act.staffOff, deletedStaff]);
+  const gateSrc = useMemo(() => ({ useTree: reqTree, reqLog: reqLog.tree, acc: acc.rows, actRows: actLog.rows, actErr: actLog.err, owner: inspector, hidden: HIDDEN_STAFF, staffOff: act.staffOff, deleted: deletedStaff, roleOf: displayRole, cmp: compareStaff }),
+    [reqTree, reqLog.tree, acc.rows, actLog, inspector, act.staffOff, deletedStaff]);
   const phoneOf = gateNew ? (name) => staffPhoneText(name, { list: gate.list, now: Date.now(), owner: inspector }) : null;
   const switchGate = (on) => { setShowOff(false); setShowConeOff(false); setShowHist(false); setSelDev(''); setSel(''); setGateNotice(null); setGateNewOn(on); };
   const toStaff = (name) => { setTab('staff'); pickPerson(people.open.some((p) => p.name === name) || people.blocked.some((p) => p.name === name) ? name : ''); };
@@ -438,7 +440,7 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
       <GoogleOwnerBar compact hideOk={gateNew && tab === 'gate'} />   {/* 5.57 «검수사 구글 계정으로 들어가기» — 모든 탭 맨 위(들어와 있으면 한 줄 · 새 출입 장에서는 [내 기기] 안) */}
 
       {tab === 'gate' && gateNew && <GateBoard data={gate} src={gateSrc} onDecide={decideReq} reqErr={reqErr} reqReady={reqReady} logErr={reqLog.err} accErr={acc.err}
-        onRetry={() => { loadLog(); loadAcc(true); }} onStaff={toStaff} myUid={dbPassUid()} />}
+        onRetry={() => { loadLog(); loadAcc(true); loadActLog(true, false); }} onStaff={toStaff} myUid={dbPassUid()} />}
 
       {tab === 'gate' && !gateNew && (
         <div data-owner-gate="1" ref={gateRef} className="flex flex-col" style={{ height: gateH || undefined, gap: 6 }}>

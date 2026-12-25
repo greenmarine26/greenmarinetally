@@ -297,7 +297,7 @@ export default function HomePage({
         onClick={() => setMeOpen((o) => !o)}
         aria-expanded={meOpen}
         title="오늘 내 처리량 — 누르면 배별 양하·선적 · 시간당 · 마지막 완료"
-        className="inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-ok bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink hover:bg-t1-panel-2"
+        className="max-sm:grow max-sm:justify-center inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-ok bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink hover:bg-t1-panel-2"
       >
         <User aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0 text-t1-ok-hi" />
         <span className="whitespace-nowrap">
@@ -529,12 +529,12 @@ export default function HomePage({
 
       {/* 상태 띠 */}
       <div className="mt-t1-3 min-w-0 space-y-t1-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-t1-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-t1-2 max-sm:items-stretch">
           <button
             type="button"
             onClick={() => onOpenAux && onOpenAux()}
             title={hbTitle}
-            className="inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-line bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink-2 hover:bg-t1-panel-2"
+            className="max-sm:w-full max-sm:justify-center inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-line bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink-2 hover:bg-t1-panel-2"
           >
             <span aria-hidden="true" className={cx('inline-block h-t1-2 w-t1-2 shrink-0 rounded-t1-pill', hbDot)} />
             <span className={cx('break-keep', hb.state === 'down' ? 'text-t1-danger-hi' : hb.state === 'none' ? 'text-t1-ink-3' : '')}>
@@ -559,6 +559,7 @@ export default function HomePage({
             tone="neutral"
             icon={Ship}
             label={`항차 ${visible.length} · 작업 중 ${workCount}`}
+            className="max-sm:grow max-sm:justify-center"
             title={`자료 있는 항차 ${mainRows.length} · 자료 대기 ${waitList.length}`}
           />
 
@@ -569,7 +570,7 @@ export default function HomePage({
               type="button"
               onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
               title={`오답 ${feedbackCount}건 — 아직 회신 안 함 · 눌러서 보기`}
-              className="inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-danger bg-t1-danger-soft px-t1-3 text-t1-sm font-semibold text-t1-danger-hi hover:bg-t1-panel-3"
+              className="max-sm:grow max-sm:justify-center inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-danger bg-t1-danger-soft px-t1-3 text-t1-sm font-semibold text-t1-danger-hi hover:bg-t1-panel-3"
             >
               <AlertCircle aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
               <span className="whitespace-nowrap">
@@ -582,7 +583,7 @@ export default function HomePage({
             <Button
               variant="chief"
               icon={BarChart3}
-              className="ml-auto"
+              className="ml-auto max-sm:ml-0 max-sm:grow"
               onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
               title="수석 상황판 — 전체 검수원 진행률·통계"
             >
@@ -596,7 +597,7 @@ export default function HomePage({
 
       {/* 조작 줄 — 부두 거르기 · 새 항차 · 새로고침 */}
       <div className="mt-t1-3 min-w-0 space-y-t1-2">
-        <div className="flex min-w-0 flex-wrap items-stretch gap-t1-2">
+        <div className="flex min-w-0 flex-wrap items-stretch gap-t1-2 max-sm:flex-nowrap">
           <button
             type="button"
             onClick={() => {
@@ -607,7 +608,7 @@ export default function HomePage({
             aria-haspopup="menu"
             title="부두 거르기 — 자동 · PCTC · PNCT · 전체"
             className={cx(
-              'inline-flex min-h-[48px] max-w-full min-w-0 items-center justify-center gap-t1-2 rounded-t1-btn border-2 px-t1-3 py-t1-2 text-t1-md font-semibold transition-colors duration-t1',
+              'max-sm:grow max-sm:basis-1/3 max-sm:py-t1-1 max-sm:px-t1-2 max-sm:gap-t1-1 inline-flex min-h-[48px] max-w-full min-w-0 items-center justify-center gap-t1-2 rounded-t1-btn border-2 px-t1-3 py-t1-2 text-t1-md font-semibold transition-colors duration-t1',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-t1-accent',
               pierTone === 'dis'
                 ? 'border-t1-dis bg-t1-dis-soft text-t1-dis-hi'
@@ -616,7 +617,7 @@ export default function HomePage({
                   : 'border-t1-accent bg-t1-accent-soft text-t1-accent-hi',
             )}
           >
-            <MapPin aria-hidden="true" strokeWidth={2.25} className="h-t1-5 w-t1-5 shrink-0" />
+            <MapPin aria-hidden="true" strokeWidth={2.25} className="h-t1-5 w-t1-5 shrink-0 max-[430px]:hidden" />
             <span className="min-w-0 break-keep">{pierCur}</span>
             <ChevronDown
               aria-hidden="true"
@@ -637,7 +638,7 @@ export default function HomePage({
               }}
               aria-expanded={newOpen}
               aria-haspopup="menu"
-              className="min-w-0"
+              className="min-w-0 max-sm:grow max-sm:basis-1/3 max-sm:px-t1-2 max-sm:gap-t1-1 max-sm:min-h-[48px] max-sm:py-t1-1 max-[430px]:[&>svg:first-child]:hidden"
             >
               새 항차
             </Button>
@@ -650,7 +651,7 @@ export default function HomePage({
             onClick={() => onRefreshData && onRefreshData()}
             aria-label={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''}`}
             title={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''} — 로그인이 풀리지 않습니다`}
-            className="ml-auto px-t1-3"
+            className="ml-auto px-t1-3 max-sm:ml-0 max-sm:shrink-0 max-sm:px-t1-3"
           />
         </div>
 

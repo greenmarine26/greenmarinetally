@@ -654,19 +654,19 @@ export function HomeShipDetail({
             {v.dictMissing ? <StatusChip tone="neutral" label="사전에 없음" /> : null}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-t1-2">
+        <div className="flex flex-wrap items-center gap-t1-2 max-sm:w-full">
           {dis ? (
-            <Button variant="disSolid" icon={ArrowDown} onClick={() => onOpenVoyage && onOpenVoyage(v.key, 'discharge')}>
+            <Button className="max-sm:grow max-sm:basis-1/3" variant="disSolid" icon={ArrowDown} onClick={() => onOpenVoyage && onOpenVoyage(v.key, 'discharge')}>
               양하 열기
             </Button>
           ) : null}
           {loa ? (
-            <Button variant="lodSolid" icon={ArrowUp} onClick={() => onOpenVoyage && onOpenVoyage(v.key, 'loading')}>
+            <Button className="max-sm:grow max-sm:basis-1/3" variant="lodSolid" icon={ArrowUp} onClick={() => onOpenVoyage && onOpenVoyage(v.key, 'loading')}>
               선적 열기
             </Button>
           ) : null}
           {!dis && !loa ? (
-            <Button variant="secondary" iconRight={ChevronRight} onClick={() => onOpenVoyage && onOpenVoyage(v.key)}>
+            <Button className="max-sm:grow max-sm:basis-1/3" variant="secondary" iconRight={ChevronRight} onClick={() => onOpenVoyage && onOpenVoyage(v.key)}>
               항차 열기
             </Button>
           ) : null}
@@ -741,7 +741,7 @@ export function HomeShipDetail({
             disabled={viewOnly}
             onClick={() => onEditShipPolicy && onEditShipPolicy({ vsl: v.vsl, ...v.policy })}
             title={viewOnly ? '보기만' : '눌러서 이 배의 실 정책 고치기'}
-            className="ml-auto inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-line bg-t1-panel-2 px-t1-3 text-t1-xs font-semibold text-t1-ink-2 hover:bg-t1-panel-3 disabled:opacity-60"
+            className="ml-auto max-sm:grow max-sm:justify-center inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-line bg-t1-panel-2 px-t1-3 text-t1-xs font-semibold text-t1-ink-2 hover:bg-t1-panel-3 disabled:opacity-60"
           >
             <Lock aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
             <span className="break-keep">실 정책 · {v.policy.label || '일반'} ›</span>
@@ -760,7 +760,7 @@ export function HomeShipDetail({
               평택분 {bay.total}대 · {(bay.rows || []).length}개 베이
             </span>
             {bayModes.length > 1 ? (
-              <span className="ml-auto flex flex-wrap gap-t1-2">
+              <span className="ml-auto flex flex-wrap gap-t1-2 max-sm:ml-0 max-sm:w-full max-sm:[&>*]:flex-1">
                 {bayModes.map((m) => (
                   <FilterChip
                     key={m}
@@ -819,6 +819,7 @@ export function HomeShipDetail({
         <div className="flex min-w-0 flex-wrap items-center gap-t1-2 border-t border-t1-line pt-t1-3">
           <Button
             variant={zapVariant}
+            className="max-sm:grow max-sm:basis-1/3"
             icon={Zap}
             disabled={zap === 'run'}
             onClick={() => onRequestProcessNow && onRequestProcessNow(v)}
@@ -832,6 +833,7 @@ export function HomeShipDetail({
               tone="ok"
               icon={CheckCircle2}
               label="검수 완료 · 수석 대기"
+              className="max-sm:order-first max-sm:basis-full max-sm:justify-center"
               title="모든 작업 완료 — 수석검수사 최종 확인 대기 중"
             />
           ) : null}
@@ -840,6 +842,7 @@ export function HomeShipDetail({
             v.modeDone.d ? (
               <Button
                 variant="dis"
+                className="max-sm:grow max-sm:basis-1/3"
                 icon={CheckCircle2}
                 onClick={() => onUndoComplete && onUndoComplete(v.key, 'discharge')}
                 title="양하 완료됨 — 누르면 취소 (수석 확인 전까지)"
@@ -849,6 +852,7 @@ export function HomeShipDetail({
             ) : (
               <Button
                 variant="dis"
+                className="max-sm:grow max-sm:basis-1/3"
                 icon={ArrowDown}
                 onClick={() => onCompleteRequest && onCompleteRequest(v, 'discharge')}
                 title="양하 작업 완료 표시 — 삭제 안 됨"
@@ -862,6 +866,7 @@ export function HomeShipDetail({
             v.modeDone.l ? (
               <Button
                 variant="lod"
+                className="max-sm:grow max-sm:basis-1/3"
                 icon={CheckCircle2}
                 onClick={() => onUndoComplete && onUndoComplete(v.key, 'loading')}
                 title="선적 완료됨 — 누르면 취소 (수석 확인 전까지)"
@@ -871,6 +876,7 @@ export function HomeShipDetail({
             ) : (
               <Button
                 variant="lod"
+                className="max-sm:grow max-sm:basis-1/3"
                 icon={ArrowUp}
                 onClick={() => onCompleteRequest && onCompleteRequest(v, 'loading')}
                 title="선적 작업 완료 표시 — 삭제 안 됨"
@@ -883,7 +889,7 @@ export function HomeShipDetail({
           <Button
             variant="dangerSoft"
             icon={Trash2}
-            className="ml-auto"
+            className="ml-auto max-sm:ml-0 max-sm:grow max-sm:basis-1/3"
             onClick={() => onDeleteRequest && onDeleteRequest(v)}
             title="항차 삭제 (기록 없이 제거 — 양하만·선적만·전체를 고르고 한 번 더 묻습니다)"
           >

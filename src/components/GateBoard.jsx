@@ -1,7 +1,7 @@
 // 관리앱 «출입» 새 장 — 위에서부터 기다리는 요청 · 검수앱 N명 · 공용 PC · 콘앱 N대 · [끝난 기록] [내 기기]. 판정·글은 ownerGate.js, 창구 읽기·누름은 useGateData.js 가 하고 여기는 그리기만 한다
 //   그림 Main.dc.html(관리앱 출입 새 버전)의 크기·색·글. 못 읽은 것은 «없음»«0»으로 쓰지 않는다.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gateView, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef } from '../ownerGate.js';
+import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef } from '../ownerGate.js';
 import { fmtUseReqAt, USE_REQ_TEXT } from '../useReq.js';
 import { coneDevFromHash } from '../coneAllow.js';
 import { googleOwner } from '../googleOwner.js';
@@ -269,9 +269,11 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
     const cur = view.tally ? view.tally.chips.flatMap((c) => c.phones) : [];
     const phones = sheet.snap.phones.map((p) => cur.find((x) => x.row.uid === p.row.uid) || p);
     const name = sheet.snap.name, off = !!(base.staffOff || {})[name];
+    const u = personUse(sheet.snap.person, src);
     panel = (
       <Sheet line={C.G} title={sheet.snap.label} sub="검수앱 · 열림" onClose={() => setSheet(null)} tag={`gb:tally:${name}`}>
         {notice}
+        <div style={{ fontSize: 14, fontWeight: 900, color: C.SUB, flex: 'none' }}>이 폰</div>
         {phones.map((p, i) => {
           const row = findRow(p.row), live = isLive(row, now), locked = busy.has(rowKey(p.row)), also = p.cone && findRow(p.cone.row), both = live && isLive(also, now);
           return (
@@ -299,6 +301,10 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
             </div>
           );
         })}
+        <div style={{ fontSize: 14, fontWeight: 900, color: C.SUB, flex: 'none' }}>사람</div>
+        <div data-gb-person={u.state} style={{ flex: 'none' }}>
+          <Rows rows={[['마지막 쓴 때', u.text, u.state === 'fail' ? C.Y : C.FG], u.at && ['기기', u.kind === 'pc' ? '공용 PC' : u.kind === 'phone' ? (phones.length > 1 ? '폰' : '이 폰') : '알 수 없음']]} />
+        </div>
         <div style={FOOT}>{off ? '이름은 막혀 있습니다(이름 막기). 폰은 따로 열려 있습니다.' : '이름은 막히지 않았습니다. 여기서 막는 것은 폰입니다.'}</div>
         <button type="button" data-gb-tostaff={name} onClick={() => { setSheetState(null); onStaff(name); }} style={{ ...BTN_LINE, minHeight: 48, flex: 'none', fontWeight: 700 }}>인원 관리에서 보기</button>
         <div style={FOOT}>{CUT_FOOT}</div>
@@ -382,7 +388,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
         {view.ok && (
           <>
             <div className="flex flex-col" style={{ gap: 6, flex: 'none' }}>
-              <H2 data-gb-tallyn={view.tally.n} color={C.G} sub="마지막으로 들어온 때">검수앱 {view.tally.n}명</H2>
+              <H2 data-gb-tallyn={view.tally.n} color={C.G} sub="마지막으로 들어오거나 쓴 때">검수앱 {view.tally.n}명</H2>
               <div style={GRID}>
                 {view.tally.chips.map((c) => {
                   const t = TONE[c.tone];
@@ -396,6 +402,28 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
                 })}
               </div>
             </div>
+            {view.users.state !== 'ok' || view.users.stale ? (
+              <div data-gb-actstate={view.users.stale ? 'stale' : view.users.state} role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, flex: 'none', fontSize: 13, color: view.users.state === 'loading' ? C.DIM : C.Y, wordBreak: 'keep-all' }}>
+                <span>{view.users.stale ? '활동을 다시 읽지 못해 앞서 읽은 것을 보입니다.' : view.users.state === 'fail' ? '활동을 못 읽었습니다' : '활동을 읽고 있습니다…'}</span>
+                {view.users.state !== 'loading' && <button type="button" data-gb-actretry="1" onClick={onRetry} style={{ ...BTN_LINE, flex: 'none' }}>활동 다시 읽기</button>}
+              </div>
+            ) : null}
+            {view.users.list.length > 0 && (
+              <div style={{ flex: 'none', borderRadius: 12, background: C.BOX, padding: '8px 12px', fontSize: 14, lineHeight: '22px' }}>
+                {/* 공용 PC 로 가른 사람만 «공용 PC» 머리글에 둔다. 가를 수 없는 사람은 따로 */}
+                {[['pc', '공용 PC로 쓴 사람', view.users.list.filter((x) => x.kind === 'pc')], ['nophone', '열린 폰 없이 쓴 사람', view.users.list.filter((x) => x.kind !== 'pc')]].map(([k, head, list]) => (list.length ? (
+                  <div key={k} {...(k === 'pc' ? { 'data-gb-pcusers': list.length } : { 'data-gb-nophone': list.length })}>
+                    <b style={{ color: C.Y }}>{head}</b>{' '}
+                    {list.map((x, i) => (
+                      <React.Fragment key={x.name}>
+                        {i ? ' · ' : ''}
+                        <span style={{ whiteSpace: 'nowrap', color: x.retired ? '#ff9a9a' : C.FG }}>{x.name}{x.retired ? '(퇴사)' : ''} {x.when}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ) : null))}
+              </div>
+            )}
             {view.pcs.length > 0 && (
               <div className="flex flex-col" style={{ gap: 6, flex: 'none' }}>
                 <H2 color={C.Y}>공용 PC {view.pcs.length}대</H2>

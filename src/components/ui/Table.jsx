@@ -239,10 +239,12 @@ export function BayProgressTable({ rows = [], mode = 'discharge', className = ''
     },
   ];
 
+  //  폰 폭에서는 칸 좌우 여백을 좁힌다 — 표가 테두리보다 넓어 오른쪽이 잘리고 바닥 줄 끝이 표와 어긋나던 것(총괄 지시 #19)
+  const narrow = 'max-sm:px-t1-1';
   return (
     <Table
       className={className}
-      columns={columns}
+      columns={columns.map((c) => ({ ...c, className: [c.className, narrow].filter(Boolean).join(' '), headClassName: [c.headClassName, narrow].filter(Boolean).join(' ') }))}
       rows={rows}
       rowKey={(r) => r.id || r.label}
       caption={`베이별 진행 (${sideLabel})`}

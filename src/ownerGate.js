@@ -181,6 +181,52 @@ export function lastRequestText(src) {
 }
 
 // ── 2. 검수앱 칩 · 공용 PC · 내 기기 ──
+//  ★ 총괄 지시 #16~#18 — 칩은 «그 폰이 들어온 때»만 알고 «활동»은 사람이 쓴 때를 안다(공용 PC 에서 자기 이름으로 쓴 사람이 «안 들어옴»으로 보였다).
+//    src.actRows = activity_log 최근 7일 줄(못 읽었거나 읽는 중이면 null) · src.actErr = 못 읽은 까닭. 활동 기록에는 기기 번호가 없어 때로만 가른다.
+export const USE_NEAR_MS = 10 * 60e3;   // 창구가 들어온 때를 5분에 한 번만 적는다(admit.js SEEN_EVERY_MS) — 그 두 배까지를 «맞는다»로
+const USE_TYPES = ['login', 'logout', 'view', 'lookup', 'nls', 'work'];   // 'push'(알림 까닭)는 앱이 저절로 적는다
+const USE_DAYS_MS = 7 * 24 * H;
+const useState_ = (src) => (src.actRows ? 'ok' : src.actErr ? 'fail' : 'loading');
+/** 사람마다 마지막 쓴 때 — 소유자·숨김 계정·내 기기 이름과 저절로 나간 것(idle)은 뺀다 */
+function lastUses(src) {
+  const out = new Map(), skip = new Set([src.owner, ...(src.hidden || []), ...Object.values(MY_UID_HEADS)]);
+  for (const a of src.actRows || []) {
+    if (!a || !USE_TYPES.includes(a.type) || (a.type === 'logout' && a.via === 'idle')) continue;
+    const who = String(a.who || '').trim(), at = Math.max(num(a.at), num(a.last));
+    if (!who || skip.has(who) || !at || at < src.now - USE_DAYS_MS) continue;
+    if (at > (out.get(who) || 0)) out.set(who, at);
+  }
+  return out;
+}
+/** 그때 열려 있었을 수 있는 «지금은 막혔거나 끝난» 출입증이 있는가 — 요청 목록의 끝난 줄과 창구 기록(past) */
+function otherPass(name, at, src) {
+  const rows = rowsOf(src.list) || [], mine = rows.filter((r) => r.app === 'tally' && r.name === name && !r.owner && !sharedReqOf(r));
+  if (mine.some((r) => !isLive(r, src.now) && ((num(r.openAt) && r.openAt <= at && !(num(r.exp) && r.exp < at)) || (r.st === 'revoked' && num(r.doneAt) >= at)))) return true;
+  const lines = (linesOf(src.past) || []).filter((l) => l.app === 'tally' && l.name === name);
+  const pass = (a, b) => a.uid === b.uid && num(a.openAt) === num(b.openAt);
+  return lines.some((l) => (l.act === 'revoke' ? l.at >= at && !(num(l.openAt) > at)
+    : (l.act === 'ok' || l.act === 'renew') && num(l.openAt) && l.openAt <= at && !mine.some((r) => isLive(r, src.now) && pass(r, l)) && !lines.some((x) => x.act === 'revoke' && pass(x, l))));
+}
+/** 그 사용이 어디서였나 — 'phone'(열린 폰이 들어온 때와 맞음) · 'pc'(공용 PC — 열린 폰이 모두 들어온 적 없거나 열기 전) · ''(가를 수 없음) */
+function useKind(name, at, src) {
+  const phones = livePhonesOf(name, src.list, src.now).filter((r) => !mineOf(r));
+  if (phones.some((p) => num(p.seenAt) && Math.abs(at - p.seenAt) <= USE_NEAR_MS)) return 'phone';
+  if (!phones.every((p) => !num(p.seenAt) || at < p.openAt)) return '';
+  return !linesOf(src.past) || otherPass(name, at, src) ? '' : 'pc';
+}
+/** 사람 하나 — { state:'ok'|'loading'|'fail', at, kind, text } · text 는 «마지막 쓴 때» 칸 글 */
+export function personUse(name, src, uses = lastUses(src)) {
+  const state = useState_(src), at = state === 'ok' ? uses.get(name) || 0 : 0;
+  const text = state === 'loading' ? '읽는 중…' : state === 'fail' ? '활동을 못 읽었습니다' : at ? whenText(at, src.now) : '최근 7일 기록 없음';
+  return { state, at, kind: at ? useKind(name, at, src) : '', text };
+}
+/** 열린 폰이 없는데 최근 7일에 쓴 사람 — { state, stale(다시 못 읽어 앞서 것), list:[{ name, at, when, kind, retired }] 늦게 쓴 차례 }. 칩 수에는 섞지 않는다 */
+export function pcUsers(src) {
+  const state = useState_(src), gone = retiredSet(src), uses = lastUses(src);
+  const list = !rowsOf(src.list) ? [] : [...uses].filter(([name]) => !livePhonesOf(name, src.list, src.now).length).sort((a, b) => b[1] - a[1])
+    .map(([name, at]) => ({ name, at, when: whenText(at, src.now), kind: useKind(name, at, src), retired: gone.has(name) }));
+  return { state, stale: state === 'ok' && !!src.actErr, list };
+}
 /** 검수앱 폰과 콘앱 기기가 같은가 — 'uid'(같은 출입 번호) · 'dev'(같은 기기인식번호 · 폰이 스스로 적는 값) · '' */
 const pairBy = (c, p) => (c.uid === p.uid ? 'uid' : p.dev && c.dev === p.dev ? 'dev' : '');
 /** 이 폰에서 콘앱도 열려 있는가 — 같은 출입 번호(by 'uid') 또는 같은 기기인식번호(by 'dev' — 폰이 스스로 적는 값). 없으면 null */
@@ -194,7 +240,7 @@ function coneAlso(r, rows, now) {
  */
 export function tallyChips(src) {
   const rows = rowsOf(src.list), now = src.now; if (!rows) return null;
-  const gone = retiredSet(src), groups = new Map();
+  const gone = retiredSet(src), groups = new Map(), uses = lastUses(src);
   for (const r of rows) {
     if (r.app !== 'tally' || !isLive(r, now) || r.owner || sharedReqOf(r) || mineOf(r)) continue;
     const k = nameCheck(r).k === 'same' ? `n/${r.name}` : `u/${r.uid}`;
@@ -203,7 +249,13 @@ export function tallyChips(src) {
   const chips = [...groups].map(([key, list]) => {
     const phones = list.sort((a, b) => num(b.seenAt) - num(a.seenAt) || b.openAt - a.openAt).map((r) => ({ row: r, devText: upDev(r.dev), openAt: r.openAt, seenAt: num(r.seenAt), open: whenText(r.openAt, now), seen: whenText(r.seenAt, now), who: nameCheck(r), cone: coneAlso(r, rows, now) }));
     const r = list[0], out = phones.filter((p) => !p.seenAt).length, retired = gone.has(r.name), name = titleOf(r);
-    return { key, name, label: list.length > 1 ? `${name} · ${list.length}대` : name, tone: retired ? 'bad' : out ? 'out' : 'in', when: out ? (list.length > 1 ? `${out}대 안 들어옴` : '안 들어옴') : phones[0].seen, who: phones[0].who, retired, phones };
+    //  폰은 안 들어왔는데 사람은 썼거나, 들어온 때보다 한참 뒤에도 썼으면 쓴 때를 본다(공용 PC 로 가려지면 그 말도). 이름 다름 폰은 남의 폰일 수 있어 붙이지 않는다
+    const u = personUse(r.name, src, uses), seen = Math.max(...phones.map((p) => p.seenAt));
+    const used = !!u.at && u.kind !== 'phone' && phones[0].who.k !== 'diff' && (out > 0 || u.at > seen + USE_NEAR_MS);
+    //  안 들어온 폰이 있으면 들어온 때와 쓴 때 가운데 늦은 쪽
+    const none = list.length > 1 ? `${out}대 안 들어옴` : u.state === 'fail' ? '폰 안 들어옴' : '안 들어옴';
+    const when = used ? (seen > u.at ? phones[0].seen : `${u.text}${u.kind === 'pc' ? ' 공용 PC' : ''}`) : out ? none : phones[0].seen;
+    return { key, name, label: list.length > 1 ? `${name} · ${list.length}대` : name, tone: retired ? 'bad' : out ? 'out' : 'in', when, use: u, person: r.name, who: phones[0].who, retired, phones };
   });
   const cmp = src.cmp || ((a, b) => a.localeCompare(b, 'ko'));
   chips.sort((a, b) => Number(b.retired) - Number(a.retired) || cmp(a.name, b.name) || (a.key < b.key ? -1 : 1));
@@ -388,5 +440,5 @@ export function cutLineOf(past, before) {
 /** 화면이 한 번에 받는 묶음 — ok 가 false 면 «못 읽었습니다» 판(why). 기다리는 이름 요청은 그때도 wait.show 에 남는다 */
 export function gateView(src, topKey = '') {
   const ok = !!rowsOf(src.list);
-  return { ok, why: ok ? '' : String((src.list && src.list.why) || ''), wait: waitRows(src, topKey), last: lastRequestText(src), tally: tallyChips(src), pcs: sharedPcs(src), cone: coneChips(src), mine: myDevices(src), ended: endedRecords(src), nextClose: nextCloseAt(src) };
+  return { ok, why: ok ? '' : String((src.list && src.list.why) || ''), wait: waitRows(src, topKey), last: lastRequestText(src), tally: tallyChips(src), users: pcUsers(src), pcs: sharedPcs(src), cone: coneChips(src), mine: myDevices(src), ended: endedRecords(src), nextClose: nextCloseAt(src) };
 }

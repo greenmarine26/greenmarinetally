@@ -919,6 +919,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules" node tools/smoke_skin500.cjs "$BUILT_CSS" 6/6 || { echo "✗ 화면 고르기 세 안 연막검사 실패(6/6) — 배포 금지"; exit 1; }
   # 5.59: 새 화면 홈(화면 개편 1판) — 스위치 켠 기기에서 실제 사본 17척을 12조합으로 그려 오류 0 · 옆 넘침 0 · 숫자 한 벌 · 스위치 끄면 옛 홈 그대로. 검수사 2026-12-21 «검수앱 화면 전면 개편».
   NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_newhome559.cjs . "$BUILT_CSS" || { echo "✗ 5.59 새 화면 홈 연막검사 실패 — 배포 금지"; exit 1; }
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" node tools/smoke_homegap57502.cjs . "$BUILT_CSS" || { echo "✗ 새 홈 빈틈 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #19: 폰 360·390·412 × 보통·크게에서 단추 줄·배 상세 단추·베이 표 끝이 칸 끝과 1px 안 · 1280 단추는 제 폭
   # 5.72: «돌아오기와 찾기» — 화면 고르기 한 벌 · 마지막 자리 · 이어서 열지 않는 경우 · 찾은 결과 꼴 · «알릴 것» 한 줄. 검수사 2026-12-25 «화면 선택에 4개를 다 넣고 선택하게 하면?».
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
@@ -1924,6 +1925,7 @@ fi
     node tools/smoke_admit_gate.cjs "$(pwd)" || { echo "✗ 창구 2.0 승인 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 admit.js 가 지금 상태를 보고 처리하는가(가짜 RTDB REST · ETag 412 · 크로뮴)
     TZ=Asia/Seoul node tools/smoke_gate571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 창구 목록 → 화면 판정(ownerGate.js) · 못 읽음에 0·«없음» 안 씀
     TZ=Asia/Seoul node tools/smoke_gateboard571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 실소스 화면(jsdom) + 진짜 admit.js + 메모리 DB — 열기·거부·두 번 눌러 막기·409·늦은 목록·QR·끝난 기록·👑·스위치 꺼짐이면 옛 화면 그대로
+    TZ=Asia/Seoul node tools/smoke_gateact57502.cjs "$(pwd)" || { echo "✗ 관리앱 출입·활동 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #16~#18: 칩에 사람의 마지막 사용 · 공용 PC로 쓴 사람 · 활동 못 읽음
     node tools/smoke_owner557.cjs "$(pwd)" || { echo "✗ 5.57 관리앱 독립(주인 일은 검수사 구글 계정) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.57: 창구 admit·guard 구글 ID 토큰 확인(위조·다른 계정·만료·aud·iss·email_verified·비밀번호 표·관리자·클로드 거절) · 낮은 틈 넷 · googleOwnerCore 팝업·redirect·실패 글 · 연결 구조
     node tools/smoke_uidkeep55801.cjs "$(pwd)" || { echo "✗ 5.58-01 출입 번호 유지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-01: 실제 firebase/auth + 가짜 네트워크(크로뮴) — 계정 확인 503·429·IndexedDB 비움에 같은 uid · 죽은 열쇠만 새 uid · 구글에서 나가기 뒤 안 되살아남 · 두 탭 · 까닭 한 줄
     node tools/smoke_sharedpc55802.cjs "$(pwd)" || { echo "✗ 5.58-02 회사 공용 PC 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-02: 실소스 앱 + 실제 창구 admit.js(가짜 DB · 크로뮴) — 공용 신청·승인·묶음 · 비밀번호 매번 · 신뢰 기기 없음 · 닫으면 로그아웃·새로 고침 유지 · 개인 기기 앞 판 그대로
