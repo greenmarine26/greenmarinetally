@@ -21,10 +21,39 @@ import { shipOpMapper } from './data/tallyFormats.js';   // 같은 판: 그 배 
 let _root = null;
 let _host = null;
 
+//  ★ ConeOne 3.13 (검수사 2026-12-24 «플랜이 폰화면보다 확대 되어 있는것입니다. 자동조정이 안되고요») — 확대해 끌어 둔 채 폰을 돌리면
+//    도면이 화면 밖에 남았다. 배율은 V2 가 다시 맞추지만 끌어 둔 자리(.cpv2-overlay 의 스크롤)는 그대로였다. 방향이 바뀔 때만 그 자리를 되돌린다.
+//    V2 는 검수앱과 같이 쓰므로 안 건드리고 콘앱 입구인 여기서 한다. 다시 맞춤(rAF · 250ms · 900ms)이 끝나는 동안 몇 번 더 되돌린다.
+let _turnFn = null;
+let _turnTimers = [];
+function watchTurn() {
+  unwatchTurn();
+  let tall = window.innerHeight > window.innerWidth;
+  const rewind = () => { const o = document.querySelector('.cpv2-overlay'); if (o) { o.scrollLeft = 0; o.scrollTop = 0; } };
+  _turnFn = () => {
+    const now = window.innerHeight > window.innerWidth;
+    if (now === tall) return;
+    tall = now;
+    _turnTimers.forEach(clearTimeout);
+    _turnTimers = [0, 120, 400, 1000].map((ms) => setTimeout(rewind, ms));
+    rewind();
+  };
+  window.addEventListener('resize', _turnFn);
+  window.addEventListener('orientationchange', _turnFn);
+}
+function unwatchTurn() {
+  _turnTimers.forEach(clearTimeout); _turnTimers = [];
+  if (!_turnFn) return;
+  window.removeEventListener('resize', _turnFn);
+  window.removeEventListener('orientationchange', _turnFn);
+  _turnFn = null;
+}
+
 function close(opts) {
   try { if (_root) _root.unmount(); } catch (e) { /* 이미 내려간 화면의 해제 실패는 무해 */ }
   if (_host && _host.parentNode) _host.parentNode.removeChild(_host);
   _root = null; _host = null;
+  unwatchTurn();
   unlockOrientation();   // ConeOne 2.60: 첫 화면(양하|선적)이 걸어 둔 가로 잠금은 닫을 때 반드시 푼다 — 콘 계산기는 세로
   const o = opts || {};   // 단추의 onClick 으로 불리면 이벤트가 들어온다 — 아래 두 키는 없으니 그냥 지나간다
   if (!o.keepGuard) dropBackGuard(!o.fromPop);
@@ -90,6 +119,7 @@ function open(props) {
   _host = document.createElement('div');
   document.body.appendChild(_host);
   _root = createRoot(_host);
+  watchTurn();
   _root.render(
     //  ★ 3.33 — 콘앱 카고플랜은 **줄을 통째로 뒤집어** 낮은 베이부터 높은 베이로 간다(선수가 왼쪽).
     //    검수사 확정 2026-09-08 «콘앱은 검수 카고플랜을 뒤집은 형태» · «우측으로» · «낮은베이부터 높은베이로».
@@ -250,6 +280,7 @@ function openDuo(data) {
   document.body.appendChild(_host);
   _root = createRoot(_host);
   lockLandscape();
+  watchTurn();
   raiseBackGuard();
   _root.render(<DuoBoundary onClose={close}><DuoHost data={d} onClose={close} /></DuoBoundary>);
   return true;

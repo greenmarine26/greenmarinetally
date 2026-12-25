@@ -33,18 +33,22 @@ const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/conelive27
       state.voyageKey = ''; render(); grab('목록');
       state.voyageKey = 'A'; state.voyPickOpen = false; render(); grab('목록 — 고른 배');
       const now0 = Date.now; Date.now = () => at;
-      let card = document.getElementById('ct-card'), strip = document.getElementById('ct-strip');
-      if (!card) { card = ctCard(); document.body.appendChild(card); } if (!strip) { strip = ctStrip(); document.body.appendChild(strip); }
+      let card = document.getElementById('ct-card');
+      if (!card) { card = ctCard(); document.body.appendChild(card); }
+      //  3.13: 위 고정 띠 자리는 신호 탭 호기 카드(cxCardsHtml)가 대신한다 — 지나간 베이·작업량·창고 줄은 다른 탭 칸(cx-old·cx-count)에 그려지므로 함께 담는다
+      const side = () => ['cx-old', 'cx-count', 'cx-stg'].map((i) => { const e = document.getElementById(i); return e ? e.innerHTML : ''; }).join('');
+      const cards = (r) => '<div>' + cxCardsHtml(r) + '</div>';
+      state.shipType = 'container'; state.voyageKey = 'ATPR_2646E';
       CT.tw = { discharge: {}, loading: {} }; CT.comp = { discharge: cut(v.discharge.completed), loading: cut(v.loading.completed) }; CT.rec = { discharge: v.discharge.records || {}, loading: v.loading.records || {} };
       CT.pier = 'PNCT'; CT.key = 'ATPR_2646E'; CT.code = 'ATPR'; CT.vsl = 'ATPR'; CT.voy = '2646E'; CT._oldOpen = true;
-      ctRender(); keep('실자료', strip.outerHTML + card.outerHTML);
+      ctRender(); keep('실자료', cards(ctCompute()) + card.outerHTML + side());
       const real = ctCompute, r0 = real(), c0 = r0.cranes[0];
       //  터미널 실적만 있는 칸(점선)도 나오게 — 완료 셋을 터미널 실적으로 옮긴다
       const cns = Object.keys(CT.comp.discharge).slice(-3); for (const cn of cns) { CT.tw.discharge[cn] = { at }; delete CT.comp.discharge[cn]; }
       ctCompute = () => ({ ...r0, finished: false, needReload: [], cranes: [...['warn', 'act', 'ok', 'keep'].map((cls, i) => ({ ...c0, eq: (i + 1) + '호기', cls, stale: false, trio: null })), { ...c0, eq: '5호기', cls: 'keep', stale: true }] });
-      ctRender(); keep('신호 네 갈래', strip.outerHTML.replace('</div></div>', '</div>' + '<div class="ct-s act"><span>4호기</span><b>확인</b></div></div>') + card.outerHTML);
+      ctRender(); keep('신호 네 갈래', cards(ctCompute()) + card.outerHTML + side());
       ctCompute = () => ({ ...r0, finished: true, needReload: [], have: ['discharge'] });
-      ctRender(); keep('작업 완료', strip.outerHTML + card.outerHTML);
+      ctRender(); keep('작업 완료', cards(ctCompute()) + card.outerHTML);
       ctCompute = real; Date.now = now0;
       keep('빈칸 모양', '<div class="ct-card"><div class="ct-crane"><div class="ct-row"><div class="ct-slot x">11</div><div class="ct-slot none"></div><div class="ct-slot void"></div><div class="ct-slot">3</div><div class="ct-slot on">5</div><div class="ct-slot term">7</div></div></div></div>');
       //  그려 둔 사본은 앱의 30초 갱신이 다시 그리지 못하게 이름표를 떼고 시계를 멈춘다
@@ -52,7 +56,7 @@ const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/conelive27
       document.body.innerHTML = ''; document.body.appendChild(out);
       const st = document.createElement('style'); st.textContent = '*{transition:none !important;animation:none !important}'; document.head.appendChild(st);   // 색이 바뀌는 중간 값을 재지 않는다
       const q = (s) => out.querySelectorAll(s).length;
-      return { list: q('.voy-item'), sel: q('.voy-item.sel'), crane: q('.ct-crane'), slot: q('.ct-slot.on'), strip: q('.ct-s'), done: q('.ct-done-w'), term: q('.ct-slot.term'), big: q('.ct-big'), old: q('.ct-old .ct-crane'), now: q('.ct-tlab.now'), raw: [...out.querySelectorAll('.voy-item [style]')].map((x) => x.getAttribute('style')).filter((x, i, a) => a.indexOf(x) === i) };
+      return { list: q('.voy-item'), sel: q('.voy-item.sel'), crane: q('.ct-crane'), slot: q('.ct-slot.on'), strip: q('.cx-card'), done: q('.ct-done-w'), term: q('.ct-slot.term'), big: q('.ct-big'), old: q('.ct-old .ct-crane'), now: q('.ct-tlab.now'), raw: [...out.querySelectorAll('.voy-item [style]')].map((x) => x.getAttribute('style')).filter((x, i, a) => a.indexOf(x) === i) };
     }, FX);
     ok('콘앱 자기 함수로 목록·고른 배·호기 카드·띠·지나간 베이·완료 화면이 모두 그려졌다', shot.list >= 5 && shot.sel >= 1 && shot.crane >= 6 && shot.slot >= 2 && shot.strip >= 5 && shot.done >= 1 && shot.term >= 2 && shot.big >= 1 && shot.old >= 1 && shot.now >= 1, JSON.stringify(shot));
     //  인라인 색 선택자([style*="#c4b5fd"])가 브라우저에서 실제로 걸리는가 — 글자로 그린 속성은 소문자 hex 그대로 남는다

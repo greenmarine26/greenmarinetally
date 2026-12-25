@@ -32,7 +32,7 @@ while ((m = re.exec(html))) {
 }
 
 // ③ ★ 실제로 매달리는 서버에 붙여 본다 — 코드는 소스에서 그대로 꺼낸다(베껴 적지 않는다).
-const grab = html.match(/const FB_TIMEOUT_MS = \d+;[\s\S]*?\n}\n/);
+const grab = html.match(/const FB_TIMEOUT_MS = \d+;[\s\S]*?\nasync function _fbFetchOnce[\s\S]*?\n}\n/);   // 3.13: fbFetch(출입증·401) + _fbFetchOnce(타임아웃) 두 함수
 T(!!grab, 'fbFetch 를 소스에서 못 찾았다 — 이름이 바뀌었나?');
 if (!grab) { console.error('✗ 콘앱 약신호 연막검사 실패'); process.exit(1); }
 
@@ -40,8 +40,8 @@ const srv = http.createServer(() => { /* 일부러 응답하지 않는다 — �
 srv.listen(0, async () => {
   const FB_BASE = 'http://127.0.0.1:' + srv.address().port;
   const code = grab[0].replace(/const FB_TIMEOUT_MS = \d+;/, 'const FB_TIMEOUT_MS = 1200;');
-  const fbFetch = new Function('FB_BASE', 'fetch', 'AbortController', 'setTimeout', 'clearTimeout', 'Promise',
-    code + '; return fbFetch;')(FB_BASE, fetch, AbortController, setTimeout, clearTimeout, Promise);
+  const fbFetch = new Function('FB_BASE', 'fetch', 'AbortController', 'setTimeout', 'clearTimeout', 'Promise', 'window',
+    code + '; return fbFetch;')(FB_BASE, fetch, AbortController, setTimeout, clearTimeout, Promise, {});
   const t0 = Date.now();
   try {
     await fbFetch('voyages.json?shallow=true');

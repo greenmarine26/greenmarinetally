@@ -12,14 +12,13 @@ const fs = require('fs');
   const src = fs.readFileSync(path.resolve('public/cone.html'), 'utf8');
 
   console.log('[1] 배선');
-  ok(/const _fold = !!_cur && !state\.voyPickOpen;/.test(src), '고른 배가 있고 안 펼쳤으면 접힘(_fold)');
-  ok(/const _items = _fold \? \[_cur\] : state\.voyages;/.test(src), '접히면 그 배 한 장만 그린다');
-  ok(/for\(const v of _items\)\{/.test(src), '목록 루프가 _items 를 돈다(state.voyages 를 통째로 돌지 않는다)');
-  ok(/id="voyPickOpen"/.test(src) && /다른 선박 고르기/.test(src), '«다른 선박 고르기» 버튼이 있다');
-  ok(/state\.voyageKey===vk && !state\.voyPickOpen\)\{ state\.voyPickOpen=true; render\(\); return; \}/.test(src),
-     '접힌 카드를 누르면 목록이 펼쳐진다(검수사 «선박선택화면을 클릭하면»)');
-  ok(/state\.voyPickOpen=false;/.test(src), '배를 고르면 다시 접힌다');
-  ok(/눌러서 다른 선박/.test(src), '접힌 카드에 «눌러서 다른 선박» 안내가 붙는다');
+  //  3.13: 목록은 «배 고르는 판»에만 있다. 2.4 의 뜻(고른 배만 남는다 · 눌러서 다른 배)은 판 닫기/머리 단추가 지킨다.
+  ok(/P\.pick\.hidden = !\(state\.voyPickOpen \|\| !state\.voyageKey\);/.test(src), '배를 골랐으면 목록 판이 닫혀 있다');
+  ok(/colA=P\.pick|const colA=P\.pick/.test(src), '작업 목록은 고르는 판 안에만 그린다');
+  ok(/id="voyPickOpen"/.test(src) && (src.match(/id="voyPickOpen"/g) || []).length === 1, '머리의 배 이름 단추(하나)가 있다');
+  ok(/e\.target\.closest\('#voyPickOpen'\)\)\{ state\.voyPickOpen=true;/.test(src), '배 이름을 누르면 목록이 펼쳐진다(검수사 «선박선택화면을 클릭하면»)');
+  ok(/state\.voyPickOpen=false;/.test(src), '배를 고르면 다시 닫힌다');
+  ok(/id="cxPickX"/.test(src), '고른 배가 있으면 판을 그냥 닫을 수 있다(✕)');
   //  ⚠ 버전을 숫자로 박지 않는다 — 다음 판마다 이 검사가 막힌다(2.5 올릴 때 실제로 걸렸다).
   //    이 기능이 들어간 2.4 **이상**이면 통과. 폰 캐시 갱신은 build.sh 가 __CONEV 로 처리한다.
   {
@@ -69,31 +68,28 @@ const fs = require('fs');
     ok(/const _workN = _ptkCount \+ shiftCount - _keepPtkN;/.test(cpv2) && /작업분 \{_workN\}/.test(cpv2), '검수앱 문구는 «작업분»(검수사 확정)');
   }
 
-  console.log('[2] 규칙 재현 — 15척에서 몇 장이 그려지는가');
-  //   화면 함수를 통째로 못 부르므로 그 판정 두 줄만 그대로 옮겨 돌린다.
-  const voyages = [...Array(15)].map((_, i) => ({ key: `SHIP${i}_100${i}E`, vsl: `SHIP${i}` }));
-  const draw = (state) => {
-    const _cur = state.voyageKey ? voyages.find(v => v.key === state.voyageKey) : null;
-    const _fold = !!_cur && !state.voyPickOpen;
-    return { n: (_fold ? [_cur] : voyages).length, fold: _fold };
-  };
-  {
-    const r = draw({ voyageKey: '', voyPickOpen: false });
-    ok(r.n === 15 && !r.fold, `아직 안 골랐으면 15장 전부 (${r.n})`);
+  console.log('[2] 실제로 그려 센다 — 15척에서 몇 장이 그려지는가');
+  //   화면의 목록 그리는 소스 토막(작업 중 가르기 → 카드 루프)과 판을 여는 식을 그대로 꺼내 돌린다.
+  const loop = src.match(/const _busy = v =>[\s\S]*?listHtml\+='<\/div>';/);
+  const openExpr = src.match(/P\.pick\.hidden = !\((.*)\);/);
+  const ended = src.match(/function cxEnded\(v\)\{[\s\S]*?\n\}/);
+  ok(!!(loop && openExpr && ended), '목록 그리는 토막·판 여는 식·끝난 배 판정을 소스에서 꺼냈다');
+  if (loop && openExpr && ended) {
+    const voyages = [...Array(15)].map((_, i) => ({ key: `SHIP${i}_100${i}E`, vsl: `SHIP${i}`, hasD: true, noEdi: i >= 13, planDate: '', ediD: 1, ediL: 1 }));
+    const draw = (state) => {
+      const html = new Function('state', '_planMs', '_planEnd', '_pfShort', ended[0] + '\nlet listHtml="";\n' + loop[0] + '\nreturn listHtml;')(state, () => null, () => null, (x) => x);
+      const shown = !(!new Function('state', 'return !(' + openExpr[1] + ');')(state));
+      return { n: (html.match(/data-vk="/g) || []).length, hidden: shown, html };
+    };
+    const a0 = draw({ voyages, voyageKey: null, voyPickOpen: false, pilotForecast: {} });
+    ok(!a0.hidden && a0.n === 15, `아직 안 골랐으면 판이 열리고 15장 전부 (${a0.n})`);
+    ok(/EDI 없는 배 2척/.test(a0.html), 'EDI 없는 배 2척은 아래로 접는다');
+    const a1 = draw({ voyages, voyageKey: 'SHIP7_1007E', voyPickOpen: false, pilotForecast: {} });
+    ok(a1.hidden, '골랐으면 판이 닫혀 14장을 굴리지 않는다');
+    const a2 = draw({ voyages, voyageKey: 'SHIP7_1007E', voyPickOpen: true, pilotForecast: {} });
+    ok(!a2.hidden && a2.n === 15 && (a2.html.match(/voy-item sel/g) || []).length === 1, `머리 단추를 누르면 다시 15장 · 고른 배 하나만 표시 (${a2.n})`);
   }
-  {
-    const r = draw({ voyageKey: 'SHIP7_1007E', voyPickOpen: false });
-    ok(r.n === 1 && r.fold, `골랐으면 그 배 1장 (${r.n}) — 14장을 굴리지 않는다`);
-  }
-  {
-    const r = draw({ voyageKey: 'SHIP7_1007E', voyPickOpen: true });
-    ok(r.n === 15 && !r.fold, `«다른 선박»을 누르면 다시 15장 (${r.n})`);
-  }
-  {
-    //  고른 배가 목록에서 사라진 경우(새로고침으로 항차가 빠짐) — 접지 않고 전체를 보인다.
-    const r = draw({ voyageKey: 'GONE_9999E', voyPickOpen: false });
-    ok(r.n === 15 && !r.fold, `고른 배가 목록에 없으면 전체 (${r.n}) — 빈 화면이 되지 않는다`);
-  }
+  ok(/const cur=\(state\.voyages\|\|\[\]\)\.find\(x=>x\.key===L\.k\);[\s\S]{0,160}cxDropShip\(\)/.test(src), '기억한 배가 목록에 없으면 고르는 판으로 — 빈 화면이 되지 않는다');
 
   console.log('[3] 대수 재현 — MCSC 633N 모양에서 374 / 308 이 되는가');
   {

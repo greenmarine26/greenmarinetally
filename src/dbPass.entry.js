@@ -63,6 +63,10 @@ window.DbPass = {
   },
   /** 막힌 화면에서 [다시 확인]·대기 중 다시 보기 — 저장된 허락 없이 창구에 다시 묻는다 */
   recheck() { return opts ? startDbPass(opts, true) : Promise.resolve(null); },
+  /** ConeOne 3.13: DB 가 401 일 때 토큰을 강제로 새로 받는다(폰 시계가 어긋나면 낡은 줄 모른다) — 판정·창구는 안 건드린다 */
+  refresh() { return src ? src(true) : Promise.resolve(''); },
+  /** ConeOne 3.13: 지금 쓸 토큰(없으면 새로 받는다 · 못 받으면 거절) — 콘앱이 토큰 없이 DB 에 보내지 않게 */
+  token() { return src ? src(false) : Promise.resolve(''); },
   uid: dbPassUid, state: dbPassState, on: onDbPass, enforce: DB_GATE_ENFORCE,
   sendReq: (o) => sendDbReq(o), myReq: (app) => readMyDbReq(app), putTok: (app, tok) => putDbReqTok(app, tok),   // 02c — 잠근 뒤 막힌 화면의 사용 요청서(uid 칸)
 };

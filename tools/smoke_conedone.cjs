@@ -214,7 +214,7 @@ T(RN('PCTC', new Date(2026, 8, 6, 12, 30).getTime()).rest === true, '부두를 �
         const rR = ctxG.__pg({ isEDI: true, ediRows: rowsD }, {});
         T(Object.keys(rR).length === 1 && called === 1, '실 EDI 는 종전대로 콘 작업표를 낸다');
       }
-      for (const need of ['가상 EDI(리스트', '받침 미상 · 홀드콘 확인', '_virt ? `${nOn}칸`', 'const _newRow = ', 'strip.innerHTML = _newRow + (', 'async function ctEdiUnchanged', "'If-None-Match': prev", '받침 미상 ${k.holdU}', '완성본이 오면 띠에 새로고침 안내가 뜹니다', '<b>가상 EDI</b>(2.47)'])
+      for (const need of ['은 리스트만 받은 배(리스트 ${__n}대)', '받침 미상 · 홀드콘 확인', '_virt ? `${nOn}칸`', 'id="cxNew"', '(CT.planNew && CT.planNew.length) ||', 'async function ctEdiUnchanged', "'If-None-Match': prev", '받침 미상 ${k.holdU}', '완성본이 오면 머리 오른쪽에 [새 자료 받기]가 뜹니다</div>', '<b>리스트만 받은 배</b>(2.47)'])
         T(html.includes(need), `소스에 «${need}» 가 있다(안내 줄·받침 미상·쌓은 그림 분모·띠 덧붙임·EDI ETag 대조·작업량·결과 안내·사용 안내)`);
       //  ⑩ 재감사 지적 — Firebase 는 shallow 와 ETag 를 섞으면 400 이다. ctGet(ETag 헤더를 늘 붙인다)으로 shallow 를 읽는 줄이 없어야 한다.
       T(!/ctGet\([^\n]*shallow=true/.test(html), 'ctGet 으로 shallow 를 읽는 줄이 없다(ETag 와 섞으면 400 — 재감사 실측)');

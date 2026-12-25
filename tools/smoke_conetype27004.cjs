@@ -11,7 +11,7 @@ let bad = 0, n = 0; const T = (ok, why) => { n++; console.log((ok ? '  ✓ ' : '
 console.log('콘앱 선종 — 배마다 한 번 (2.70-04)');
 
 const blk = html.match(/const _coneTypeKey=[\s\S]*?\nfunction setShipType\(t\)\{[\s\S]*?\n\}\n/);
-const sel = html.match(/async function selectVoyage\(voyageKey\)\{[\s\S]*?\n\}\n/);
+const sel = html.match(/async function selectVoyage\(voyageKey(?:, opt)?\)\{[\s\S]*?\n\}\n/);
 T(!!blk, '선종 블록(_coneTypeKey ~ setShipType)을 소스에서 꺼냈다');
 T(!!sel && /_tcode=_coneTypeKey\(v\.vsl\), _tp=coneTypeShared\(_tcode\)/.test(sel[0]) && /state\.vslCode=_tcode/.test(sel[0]) && /await coneTypeResolve\(_tcode, _tp\)/.test(sel[0]) && !/\n\s*applyVessel\(state\.shipName\);\n\s*ctStart/.test(sel[0]),
   '배를 고르면(selectVoyage) 배 코드로 보관소 선종을 받아 적용한다 — 끝의 applyVessel 이 coneTypeResolve 로 바뀌었다');

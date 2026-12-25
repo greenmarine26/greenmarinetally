@@ -27,7 +27,7 @@ const ok = (c, m, d = '') => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m 
   const hub = rd('src/components/PrintHubModal.jsx');
   ok(/'\(DISCHARGING\)PLAN'/.test(hub) && /'\(STOWAGE\)PLAN'/.test(hub) && /className="block text-xs2/.test(hub), '출력 센터 타일 — 고른 쪽 이름, 한글 위·영어 아래 두 줄');
   const cone = rd('public/cone.html');
-  ok(/id="cpD">📥 양하\(DISCHARGING\)PLAN</.test(cone) && /id="cpL">📤 선적\(STOWAGE\)PLAN</.test(cone), '콘앱 고르기 단추 두 개');
+  ok(/id="cargoViewBtn"[^>]*>📊 양하\(DISCHARGING\)PLAN<br>선적\(STOWAGE\)PLAN 보기</.test(cone), '콘앱 [플랜] 탭 단추 — 두 이름');
   ok(/'📐 양하\(DISCHARGING\)PLAN · 선적\(STOWAGE\)PLAN'/.test(rd('src/pages/DataCenterPage.jsx')), '자료 센터 할 일 이름');
 
   console.log('③ 미르 알아듣기 — 옛 말·새 말 모두 같은 화면(양하·선적 맞게)');

@@ -528,15 +528,15 @@ function afterT8(){
 
 /* ===================== 콘앱 ===================== */
 function stageC1(){
-  var h = '<div class="tabs3"><div class="tb" id="tb0"><b>📋 콘 작업표</b><span>③ 콘 계산하기를 누르면 나오는 표 — 베이별 콘 가감, 총 작업량</span></div><div class="tb" id="tb1"><b>📊 PLAN</b><span>양하/선적 PLAN 전체 화물 비교 — 검수앱과 같은 도면</span></div><div class="tb" id="tb2"><b>🗺️ 베이플랜</b><span>양하 · 선적 비교, 컨 번호와 자리까지, 베이별 콘 개수</span></div></div>';
-  h += '<div class="path">' + ["① 작업(선박) 선택", "② 선종 확인(컨테이너선)", "③ 콘 계산하기"].map(function(p, i){ return '<div class="pth" id="ph' + i + '"><span class="n">' + (i + 1) + "</span>" + p + "</div>"; }).join('<div class="arw">→</div>') + "</div>";
+  var h = '<div class="tabs3"><div class="tb" id="tb0"><b>📋 콘 작업표</b><span>③ [콘 개수] 탭을 누르면 나오는 표 — 베이별 콘 가감, 총 작업량</span></div><div class="tb" id="tb1"><b>📊 PLAN</b><span>양하/선적 PLAN 전체 화물 비교 — 검수앱과 같은 도면</span></div><div class="tb" id="tb2"><b>🗺️ 베이플랜</b><span>양하 · 선적 비교, 컨 번호와 자리까지, 베이별 콘 개수</span></div></div>';
+  h += '<div class="path">' + ["① 작업(선박) 선택", "② 선종 확인(컨테이너선)", "③ [콘 개수] 탭"].map(function(p, i){ return '<div class="pth" id="ph' + i + '"><span class="n">' + (i + 1) + "</span>" + p + "</div>"; }).join('<div class="arw">→</div>') + "</div>";
   return h + '<div class="say" id="say"></div>';
 }
 function afterC1(){
   seq([
     { sel: "#ph0", cap: "① 작업 선택", say: "<b>작업 선택</b> 목록에서 선박(DXQD)을 누릅니다. 검수앱에 올라온 EDI 를 그대로 읽어 옵니다. 파일을 올릴 필요가 없습니다." },
     { sel: "#ph1", cap: "② 선종", say: "<b>선종</b>(컨테이너선 / 복합선)을 확인합니다. 홀드콘 개수가 선종에 따라 달라집니다." },
-    { sel: "#ph2,#tb0", cap: "③ 콘 계산하기 → 콘 작업표", say: "<b>콘 작업표</b>가 나옵니다. 현장에서 가장 많이 보는 화면입니다." },
+    { sel: "#ph2,#tb0", cap: "③ [콘 개수] 탭 → 콘 작업표", say: "<b>콘 작업표</b>가 나옵니다. 현장에서 가장 많이 보는 화면입니다." },
     { sel: "#tb1", cap: "PLAN", say: "<b>PLAN</b> 탭은 검수앱과 <b>같은 도면</b>입니다. 이 설명서의 베이 상자 읽는 법이 그대로 적용됩니다." },
     { sel: "#tb2", cap: "베이플랜", say: "<b>베이플랜</b>은 칸마다 컨 번호까지 보이고 베이별 콘 개수가 적힌 화면입니다." }
   ], 3400);
@@ -719,7 +719,7 @@ var STEPS_T = [
   { nav: "확인 문제", title: "확인 문제", lead: "이 도면에서 바로 답할 수 있는 문제입니다.", pts: [], stage: stageQ, after: afterQ }
 ];
 var STEPS_C = [
-  { nav: "콘앱 화면", title: "콘앱에서 도면 여는 길", lead: "콘앱은 같은 도면을 콘 기준으로 읽습니다. 먼저 화면 순서를 봅니다.", pts: ["① 작업 선택 → ② 선종 → ③ 콘 계산하기", "탭: 콘 작업표 · PLAN · 베이플랜"], stage: stageC1, after: afterC1 },
+  { nav: "콘앱 화면", title: "콘앱에서 도면 여는 길", lead: "콘앱은 같은 도면을 콘 기준으로 읽습니다. 먼저 화면 순서를 봅니다.", pts: ["① 작업 선택 → ② 선종 → ③ [콘 개수] 탭", "탭: 콘 작업표 · PLAN · 베이플랜"], stage: stageC1, after: afterC1 },
   { nav: "대상 베이", title: "어떤 베이가 양하(선적) 대상인가", lead: "베이플랜 위 번호 줄이 이 작업의 대상 베이입니다. 베이를 누르면 대수와 콘 개수가 나옵니다.", pts: ["번호가 있는 베이만 작업 대상", "머리글: 양하 N대 · 홀드콘 N개", "양하 평택 / 선적 평택 색 구분, 통과분은 그리지 않음"], stage: stageC2, after: afterC2 },
   { nav: "콘이 붙는 칸", title: "콘은 어느 칸에 붙나", lead: "홀드 칸에서 직접 세어 봅니다. 규칙은 하나입니다 — 컨 바로 아래에 컨이 있을 때만 콘.", pts: ["맨 아래 단은 콘 없음", "홀드콘 = 컨테이너선 20ft 1개, 40ft 0개", "베이 묶음 합계 = 콘 작업표의 줄"], stage: stageC3, after: afterC3 },
   { nav: "싱글·트윈 콘", title: "싱글 · 트윈 칸마다 콘 몇 개", lead: "데크콘 · 코끼리콘 · 홀드콘이 언제 어디에 쓰이는지 칸 종류별로 정리합니다.", pts: ["20ft 데크(트윈·싱글): 데크 2 + 코끼리 2", "20ft 전용 데크: 데크 4 / 40ft 데크: 데크 4", "홀드: 20ft 1개(컨테이너선)", "데크콘 4개 = 1곳, 코끼리콘 2개 = 1곳"], stage: stageC4, after: afterC4 },

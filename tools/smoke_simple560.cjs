@@ -27,6 +27,6 @@ ok(/\(g\.local \|\| g\.quiet\) \? '' : '미르가 '/.test(G), '② 사람이 누
 ok(/act\.quiet \? \{ quiet: true \}/.test(T), '② guideGoto 가 quiet 를 넘긴다');
 ok(/APP_VERSION = 'TallyOne 5\.60'/.test(U), '판 5.60');
 const note = (U.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
-ok(/^(?:\[관리\] 5\.\d\d(-\d\d)?|5\.68|5\.69|5\.70) /.test(note) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
+ok(/^(?:\[관리\] 5\.\d\d(-\d\d)?|5\.68|5\.69|5\.70|5\.71) /.test(note) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
 ok(/5\.60~ \*\*양하 완료하고 바로 선적 시작\*\*/.test(H) && /5\.60~ \*\*양하 홀드가 끝난 그 자리에서 바로 선적\*\*/.test(H), '매뉴얼 두 줄');
 console.log(bad ? `✗ ${bad}건 실패` : '✓ 전부 통과'); process.exit(bad ? 1 : 0);
