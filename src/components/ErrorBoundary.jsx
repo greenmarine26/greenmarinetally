@@ -4,6 +4,30 @@
 import React from 'react';
 import { APP_VERSION } from '../utils.js';   // 3.60-06: 크래시 신고에 판 번호를 싣는다(종전엔 콘앱만 세팅하는 window.__APPV 라 늘 빈칸)
 import { tmoSignal } from '../fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
+import { onNewScreens, allNewScreensOff } from '../newScreens.js';   // 5.77 새 화면에서 돌아오는 길
+import { stashForUpdate, liveLogin } from '../updateResume.js';   // 다시 열어도 로그인과 보던 자리를 지킨다
+import { isSharedPc } from '../sharedPc.js';
+
+const BACK_KEY = 'gm_oldscreen_at';   // [지금 화면으로 돌아가기]를 누른 때 — 다시 연 뒤에도 멈추면 홈으로
+//  다시 열기 직전 — **지금 로그인해 있는 사람**만 맡긴다(저장소의 이름 칸은 앱을 닫아도 남아 믿지 않는다). 판정은 주소를 바꾸기 전에 한다.
+//  로그인해 있지 않으면 주소를 로그인 화면으로 둔다 — 그래야 공용 PC 의 새로 고침 되살리기도 이름을 버린다. 공용 PC 는 이름을 따로 남기지 않는다.
+function prepareReload(toHome) {
+  try {
+    const name = /^#\/login/.test(window.location.hash) ? '' : liveLogin();
+    if (!name) { window.history.replaceState(null, '', '#/login'); return; }
+    if (toHome) window.location.hash = '#/';
+    if (!isSharedPc()) stashForUpdate(name);
+  } catch (e) { console.warn('[오류 화면] 로그인을 맡기지 못함', e && e.name); }
+}
+function goHomeIfStillBroken() {
+  try {
+    const at = Number(sessionStorage.getItem(BACK_KEY)) || 0;
+    if (!at) return;
+    sessionStorage.removeItem(BACK_KEY);   // 한 번만 — 홈에서도 멈추면 그대로 오류 화면
+    if (Date.now() - at > 60000) return;
+    setTimeout(() => { prepareReload(true); window.location.reload(); }, 800);   // 신고가 나갈 틈
+  } catch (e) { console.warn('[오류 화면] 홈으로 못 보냄', e && e.name); }
+}
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -18,15 +42,18 @@ export default class ErrorBoundary extends React.Component {
   componentDidCatch(error, errorInfo) {
     console.error(`[ErrorBoundary:${this.props.name || 'unknown'}]`, error, errorInfo);
     this.setState({ errorInfo });
+    if (this.props.onError) this.props.onError(error);
+    if (this.props.reloadButton) goHomeIfStillBroken();
     //  ★ 2.70-02 (검수사 «앱 전체 크러쉬» — 나는 재현을 못 했고 검수사는 일하는 중이었다):
     //    크래시가 **스스로 신고**한다. 검수사가 화면을 옮겨 적지 않아도 다음 클로드가 스택을 본다.
     //    ⚠ 조용히 실패해도 화면은 그대로 — 신고 실패가 크래시 화면을 덮지 않게 전부 감싼다.
     try {
+      const fresh = onNewScreens().map((s) => s.label);   // 켜져 있던 새 화면 — 신고 칸은 늘리지 않고 msg 뒤에 적는다
       const body = {
         kind: 'crash',
         at: Date.now(),
         where: this.props.name || 'unknown',
-        msg: String(error?.message || error || '').slice(0, 300),
+        msg: String(error?.message || error || '').slice(0, 300) + (fresh.length ? ` [새 화면: ${fresh.join(' · ')}]` : ''),
         stack: String(error?.stack || '').split('\n').slice(0, 6).join('\n').slice(0, 1200),
         comp: String(errorInfo?.componentStack || '').split('\n').slice(0, 6).join('\n').slice(0, 800),
         route: (typeof window !== 'undefined' && window.location ? String(window.location.hash || '') : ''),
@@ -48,8 +75,10 @@ export default class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) return this.props.fallback;   // 새 화면 — 크래시 창 대신 받은 것(지금 화면)을 그린다
       const name = this.props.name || '컴포넌트';
       const errMsg = this.state.error?.message || String(this.state.error || '알 수 없는 에러');
+      const fresh = this.props.reloadButton ? onNewScreens() : [];   // 앱 전체 오류 화면에서만 — 켜진 새 화면이 있을 때
       return (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
           <div className="bg-ink-900 border-2 border-red-700 rounded-card max-w-md w-full p-6">
@@ -91,6 +120,12 @@ export default class ErrorBoundary extends React.Component {
                 </button>
               )}
             </div>
+            {fresh.length > 0 && (   /* 5.77 — 새 화면만 모두 끄고 다시 연다. 저장 자료는 건드리지 않고 로그인·보던 자리는 맡겨 둔다. */
+              <button data-eb-oldscreen="1" onClick={() => { allNewScreensOff(); prepareReload(false); try { sessionStorage.setItem(BACK_KEY, String(Date.now())); } catch (e) { console.warn('[오류 화면] 표시 실패', e && e.name); } window.location.reload(); }}
+                className="w-full mt-2 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded">
+                지금 화면으로 돌아가기
+              </button>
+            )}
             {/* ★ 4.86-02 (정밀 검토 2026-11-10): 한 화면에서 난 오류가 «다시 시도»·새로고침 뒤에도 같은 주소라 또 나면 빠져나갈 길이 없었다 — 홈으로 나가는 단추. */}
             {this.props.reloadButton && typeof window !== 'undefined' && String(window.location.hash || '').replace(/^#\/?/, '') !== '' && (
               <button data-eb-home="1" onClick={() => { window.location.hash = '#/'; this.reset(); }}

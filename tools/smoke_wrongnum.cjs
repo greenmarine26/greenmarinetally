@@ -86,7 +86,7 @@ const H = 3600000, KST = 9 * H;
     ok(typeof f === 'function' && f({ mode: 'discharge', lod: 0, dis: 0, done: 7 }).text === '작업 7대', '어느 방향인지 모르는 수는 «작업 N대»');
     ok(typeof f === 'function' && f({ mode: '', lod: 147, dis: 110, done: 257 }).text === '작업 257대', '지금 방향이 없고 두 방향이 다 있으면(동방 QC 합계) «작업 N대» 로 모두');
     const cd = rd('src/pages/ChiefDashboard.jsx');
-    ok(!/'선적' : '양하'\} \{c\.done\}대/.test(cd) && !/`\$\{c\.no\}호기 \$\{c\.done\}대`\)\.join/.test(cd) && (cd.match(/craneCountOf\(c\)/g) || []).length >= 3, '호기 상자·베이 묶음 머리줄이 이 한 벌을 부른다(철수·램프 줄은 방향 말 없이 그 호기 모두)');
+    ok(!/'선적' : '양하'\} \{c\.done\}대/.test(cd) && !/`\$\{c\.no\}호기 \$\{c\.done\}대`\)\.join/.test(cd) && ((cd + rd('src/components/BoardParts.jsx') + rd('src/boardCore.js')).match(/craneCountOf\(c\)/g) || []).length >= 3, '호기 상자·베이 묶음 머리줄이 이 한 벌을 부른다(철수·램프 줄은 방향 말 없이 그 호기 모두)');
   });
 
   await part('[2] AI 비용 — 적은 값이 없으면 만료라고 말하지 않는다', async () => {

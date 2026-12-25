@@ -348,6 +348,12 @@ done
 echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·vendor·baydict·css)"
 
 #@ 검사
+# 5.76 수석 상황판 새 화면 — 지금 화면이 앞 판과 글자까지 같은가 · 미르 «몇 시에 끝나» 답이 앞 판과 같은가 · 새 화면의 셈
+node tools/smoke_board2.cjs "$PWD" || { echo "✗ 수석 상황판 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+node tools/regress_board2head.cjs "$PWD" || { echo "✗ 수석 상황판 머리 한 줄 검사 실패 — 배포 금지"; exit 1; }
+node tools/regress_board2tiles.cjs "$PWD" || { echo "✗ 수석 상황판 숫자판 검사 실패 — 배포 금지"; exit 1; }
+# 5.77 새 화면에서 지금 화면으로 돌아오는 길
+node tools/smoke_screenback577.cjs "$PWD" || { echo "✗ 새 화면에서 돌아오는 길 연막검사 실패 — 배포 금지"; exit 1; }
 # V9.23-06: 렌더 연막검사 — 실제로 한 번 그려 본다.
 #   빌드 성공·번들 grep 통과에도 앱이 죽은 사고(hidden→issues TDZ)를 겪었다.
 echo "[+] 렌더 연막검사 (BayGridEditor)..."

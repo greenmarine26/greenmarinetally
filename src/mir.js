@@ -66,6 +66,7 @@ import {
   sealPredictOf,   // 4.39-02: 예상 실오류(주의 박스와 같은 판정) — 실번호 점검·브리핑·작업 분석
   isBayTidyAsk,   // 4.81-01: 배 이름 없는 «N번 베이 정리해줘» 도 일하는 배 규칙을 탄다
   isNoRestShip,   // 4.86-02: 카페리 휴게 없음 한 벌
+  etaCoreOf,   // 5.76: 끝나는 시각의 셈(미르 답과 수석 상황판 한 벌)
 } from './nlSearch.js';
 import { shipOpMapper } from './data/tallyFormats.js';
 import {
@@ -2339,6 +2340,53 @@ function _normalize(ctx) {
   return c;
 }
 
+//  항차 평택분 대수·완료 한 벌 — 미르 답(_vcOf)과 수석 상황판(voyageEtaOf)이 같이 부른다. c = _normalize 를 지난 ctx. 센 값은 c 에 기억한다.
+export function voyageEtaCountsOf(c) {
+  const cs = c.containers || [];
+  const info = c.info || {};
+  if (c.voyageCounts === undefined || c.voyageCounts === null) { try {
+    //  시프팅 집합은 홈 카드와 같은 출처(utils shiftCnSetOf = computeShiftingMapCached 키 — 표시용 shiftMap 은 예측분이 섞여 다르다, 감사 M2)
+    //  + 콘앱이 «시프팅분» 으로 표시한 컨(_shift — 콘앱 voyage 엔 EDI 가 없어 shiftCnSetOf 가 빈다, 2차 시뮬 1: MCSN 637N 481 ↔ 521).
+    const _ss = shiftSetOfVoyage(c.voyage || null, c.voyageKey || '', cs);   // 4.02: 무브 계산과 같은 한 벌
+    c.voyageCounts = voyageCountsOf(c.voyage || null, c.voyageKey ? cs.filter((x) => !x || !x.voyageKey || x.voyageKey === c.voyageKey) : cs, _ss);
+    if (Array.isArray(c.voyageCounts.doneAts) && c.voyageCounts.total > 0) c.voyageDoneAts = c.voyageCounts.doneAts;
+    //  ★ 3.74 (검수사 2026-10-03 «미르는 언제끝나 라는 질문과 작업계산은 각 터미널 본선현황보고 계산하도록») — 터미널 본선현황이 있으면
+    //    총량·완료·잔여와 페이스 재료를 그것으로 갈아 끼운다(PCTC info.termStat · 동방 info.qcWork). 없으면(예정·수집 전·낡음) 위 완료 기록 계산 그대로다.
+    //    «몇 시에 끝나»·«작업 속도»·«얼마나 남았어» 가 모두 voyageCounts 한 곳을 읽으므로 세 답이 같은 수를 말한다.
+    try {
+      const _T = termProgressOf(info, Number(c.etaNow) || Date.now());
+      if (_T) {
+        const _ats = termDoneAts(_T, Number(c.etaNow) || Date.now());
+        c.voyageCounts = { total: _T.total, done: _T.done, byMode: _T.byMode, doneAts: _ats, term: _T.src };
+        c.voyageDoneAts = _ats;
+      }
+    } catch (e) { console.warn('[미르] 터미널 본선현황 읽기 실패 — 완료 기록으로:', e); }
+    //  ★ 4.17 (§7.8-⑫): 선적이 리스트뿐이고 아직 안 실은 배 — 총 잔여는 «자료 수집중»(dataReadiness.loadingCollecting 한 벌). 터미널 본선현황으로 센 수는 그대로.
+    if (!c.voyageCounts.term) { try { if (loadingCollecting(c.voyage || null, cs)) c.voyageCounts.collecting = 'loading'; } catch (e) { console.warn('[미르] 자료 수집중 판정 실패:', e); } }
+  } catch (e) { console.warn('[미르] 항차 대수 세기 실패:', e); c.voyageCounts = { total: 0, done: 0, byMode: {}, doneAts: [] }; } }
+  return c.voyageCounts;
+}
+
+//  ★ 수석 상황판의 «몇 시에 끝나» — 미르 답과 같은 재료(대수 · 무브 · 근무별 갱 수)를 싣고 같은 셈(nlSearch.etaCoreOf)을 부른다. 답 글을 읽지 않는다.
+//    opt.now = 세는 시각 · opt.yard = 야드 상황 · opt.containers = 이미 펴 둔 컨 행. 돌려주는 값은 etaCoreOf 의 것에 collecting(선적 자료 수집중)을 더한 것.
+export function voyageEtaOf(voyage, key, opt = {}) {
+  if (!voyage) return null;
+  const now = Number(opt.now) || Date.now();
+  const vsl = String((voyage.info && voyage.info.vsl) || String(key || '').split('_')[0]);
+  const c = _normalize({ voyage, voyageKey: key || '', vsl, info: voyage.info || {}, containers: opt.containers || flattenVoyages({ [key]: voyage }), _now: now });
+  c.etaNow = now;
+  const cs = c.containers || [];
+  const info = c.info || {};
+  const vc = voyageEtaCountsOf(c);
+  const g = { voyage, voyageKey: c.voyageKey, vsl: c.vsl, vslFull: c.vslFull, pier: c.pier, info, voyageCounts: vc, voyageDoneAts: c.voyageDoneAts || null, etaNow: now };
+  try { g.gangPlan = gangPlanOf(c.voyageKey, c.vsl, now); } catch (e) { g.gangPlan = null; }
+  try { Object.assign(g, etaExtrasOf(voyage, c.voyageKey, cs, vc, info, opt.yard || _yard)); } catch (e) { console.warn('[끝나는 시각] 무브·야드 재료 실패 — 대수로 셉니다:', e); }
+  //  «지난 1시간 N대» 는 화면의 대수와 같은 집합(앱 완료 기록) — 터미널 본선현황으로 갈아 끼우기 전 것.
+  const app = voyageCountsOf(voyage, cs.filter((x) => !x.voyageKey || x.voyageKey === c.voyageKey), shiftSetOfVoyage(voyage, c.voyageKey, cs));
+  const last60 = (app.doneAts || []).filter((t) => t > now - 3600000 && t <= now).length;
+  return { ...etaCoreOf(cs.filter((x) => x._ptk !== false), g), last60, collecting: (vc && vc.collecting) || '' };
+}
+
 /** 질문 하나에 답한다(말투 없음). 못 내면 null. */
 /*  ★ 3.42 (판 B) — `ctx._trace` 를 주면 **어느 길에서 답이 나왔는지** 적어 준다(`_trace.via`).
       «잡아채는 길»(사용법 매뉴얼·현재 시각·되묻기·베이사전 타령·진행 잡답·지식 추측·콘 안내)은 규칙이 자신 없이 낸 답이라,
@@ -2437,26 +2485,7 @@ function _answerOneRawCore(query, ctx) {
   //  3.53-12: 항차 전체 평택분(양하+선적) 대수·완료 — «몇 시에 끝나»·«작업 속도»·«얼마나 남았어» 가 같은 총 잔여를 말하게 한다. 한 번 세면 기억한다.
   //    다른 항차 컨이 섞여 와도 이 항차 것만 센다(voyageKey 문지기 — 감사 경 2).
   //  3.60-18: 분모는 리스트(+시프팅) — 시프팅 키는 shiftMap 에서. 세고 나면 페이스 재료(voyageDoneAts)도 그 분모 안의 완료 시각으로 바꾼다(다수결 V5 — 한 벌).
-  const _vcOf = () => { if (c.voyageCounts === undefined || c.voyageCounts === null) { try {
-    //  시프팅 집합은 홈 카드와 같은 출처(utils shiftCnSetOf = computeShiftingMapCached 키 — 표시용 shiftMap 은 예측분이 섞여 다르다, 감사 M2)
-    //  + 콘앱이 «시프팅분» 으로 표시한 컨(_shift — 콘앱 voyage 엔 EDI 가 없어 shiftCnSetOf 가 빈다, 2차 시뮬 1: MCSN 637N 481 ↔ 521).
-    const _ss = shiftSetOfVoyage(c.voyage || null, c.voyageKey || '', cs);   // 4.02: 무브 계산과 같은 한 벌
-    c.voyageCounts = voyageCountsOf(c.voyage || null, c.voyageKey ? cs.filter((x) => !x || !x.voyageKey || x.voyageKey === c.voyageKey) : cs, _ss);
-    if (Array.isArray(c.voyageCounts.doneAts) && c.voyageCounts.total > 0) c.voyageDoneAts = c.voyageCounts.doneAts;
-    //  ★ 3.74 (검수사 2026-10-03 «미르는 언제끝나 라는 질문과 작업계산은 각 터미널 본선현황보고 계산하도록») — 터미널 본선현황이 있으면
-    //    총량·완료·잔여와 페이스 재료를 그것으로 갈아 끼운다(PCTC info.termStat · 동방 info.qcWork). 없으면(예정·수집 전·낡음) 위 완료 기록 계산 그대로다.
-    //    «몇 시에 끝나»·«작업 속도»·«얼마나 남았어» 가 모두 voyageCounts 한 곳을 읽으므로 세 답이 같은 수를 말한다.
-    try {
-      const _T = termProgressOf(info);
-      if (_T) {
-        const _ats = termDoneAts(_T);
-        c.voyageCounts = { total: _T.total, done: _T.done, byMode: _T.byMode, doneAts: _ats, term: _T.src };
-        c.voyageDoneAts = _ats;
-      }
-    } catch (e) { console.warn('[미르] 터미널 본선현황 읽기 실패 — 완료 기록으로:', e); }
-    //  ★ 4.17 (§7.8-⑫): 선적이 리스트뿐이고 아직 안 실은 배 — 총 잔여는 «자료 수집중»(dataReadiness.loadingCollecting 한 벌). 터미널 본선현황으로 센 수는 그대로.
-    if (!c.voyageCounts.term) { try { if (loadingCollecting(c.voyage || null, cs)) c.voyageCounts.collecting = 'loading'; } catch (e) { console.warn('[미르] 자료 수집중 판정 실패:', e); } }
-  } catch (e) { console.warn('[미르] 항차 대수 세기 실패:', e); c.voyageCounts = { total: 0, done: 0, byMode: {}, doneAts: [] }; } } return c.voyageCounts; };
+  const _vcOf = () => voyageEtaCountsOf(c);
   const v = c.voyage || null;
   const info = c.info || {};
   const ship = c.vslFull || c.vsl || '';

@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (m, c) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (c) pass++; else fail++; };
 console.log('TallyOne 5.02-04 — 별첨3·4 그림');
 const lm = fs.readFileSync(path.join(ROOT, 'src/components/LegendMotion.jsx'), 'utf8');
-const cd = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8');
+const cd = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx', 'src/boardCore.js'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
 ok('LegendFE 를 내보낸다', /export function LegendFE\(/.test(lm));
 ok('LegendFE 는 xp-bar 부품과 mo-grow 를 쓴다(별첨1·2와 같은 부품)', /className="xp-bar xp-sm/.test(lm) && /mo-grow/.test(lm));
 ok('안 끝난 규격만 펼치고 끝난 규격은 ✓ 칩(data-legend-done)', /data-legend-open=/.test(lm) && /data-legend-done=/.test(lm));

@@ -5,6 +5,7 @@
 //   ⚠ 판정은 전부 한 벌을 부른다 — 완료 지도·불일치 utils.bayViewOverlayOf · 따라가기 utils.bayViewFollowOf(수석 보드 craneBoardOf) ·
 //     베이·단 게이트는 SearchPanel 것(bayView prop 으로 초기값만 넣고 보고만 받는다) · 그림은 BayPlan onlyBay(수석 보드와 같은 갈래) + FitBox.
 //   ⚠ 인스턴스 하나 — VoyagePage 가 «작업 시작» 탭 자리에 이 덮개를 **대신** 그린다(SearchPanel 이 두 벌 돌지 않게).
+import { layoutScales, pickLayout } from '../bayLayoutPick.js';   // 3.49-01 장 배치 셈 한 벌
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { OwnerDoorChip, useOwnerDoor } from './OwnerOver.jsx';   // 5.55: 작업 줄 👑 — 소유자에게만
 import ChiefMirBar from './ChiefMirBar.jsx';   // 5.01-01: 베이뷰·베이모드 위 줄 미르 문(검수사 «양하에서 베이모드에서는 미르를 부르지 못합니다»)
@@ -346,14 +347,9 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
       const kids = [...lay.children]; if (!kids.length) return;
       const box = lay.parentElement && lay.parentElement.parentElement; if (!box) return;
       const ws = kids.map((k) => k.offsetWidth), hs = kids.map((k) => k.offsetHeight);
-      if (ws.some((w) => !(w > 0)) || hs.some((h) => !(h > 0))) return;
-      const gapRow = 48 * (kids.length - 1), gapCol = 4 * (kids.length - 1);
-      const maxW = Math.max(...ws), maxH = Math.max(...hs), sumH = hs.reduce((a, b) => a + b, 0) + gapCol;
-      const rowW = (lay.getAttribute('data-only-layout') === 'row' ? ws.reduce((a, b) => a + b, 0) : maxW * kids.length) + gapRow;
       const bw = box.clientWidth; const bh = Math.floor(pane.getBoundingClientRect().bottom - box.getBoundingClientRect().top) - 6 - (pane.scrollTop || 0);
-      if (!(bw > 0) || !(bh > 0)) return;
-      const sCol = Math.min(bw / maxW, bh / sumH), sRow = Math.min(bw / rowW, bh / maxH);
-      setLayoutPick(sRow > sCol * 1.02 ? 'row' : 'col');
+      const pick = pickLayout(layoutScales({ ws, hs, bw, bh, nowRow: lay.getAttribute('data-only-layout') === 'row' }));
+      if (pick) setLayoutPick(pick);
     };
     calc();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(calc) : null;

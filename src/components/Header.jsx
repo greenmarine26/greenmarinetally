@@ -1,5 +1,8 @@
 import { logWork } from '../activityLog.js';   // 5.66 «한 일»
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { setScreenOn } from '../screenPick.js';
+import { getHdrSlot, subscribeHdrSlot } from '../board2/hdrSlot.js';   // 새 머리줄이 내준 자리가 있으면 단추를 그리로 옮겨 그린다
 // TallyOne 1.0 (K4): 미사용 아이콘 임포트 제거(Cloud·RefreshCw·Power) + 보조기능 아이콘 추가
 // TallyOne 1.1: 클로드에게 메모 아이콘(NotebookPen) 추가
 import { CloudOff, Home, HelpCircle, Truck, LogOut, MoreVertical, Wrench, DoorOpen, Sun } from 'lucide-react';
@@ -50,6 +53,10 @@ export default function Header({ version, inspector, online, route, voyages, onC
   const [dispOpen, setDispOpen] = useState(false);   // 2.40: 화면·소리 설정
   const [ownNo, setEquipNoState] = useState(getEquipNumber());
   const viewEq = useViewCrane(); const equipNo = (route.name === 'voyage' && viewEq) || ownNo;   // 5.76: 배 화면에서 관리자가 보는 호기
+  //  수석 상황판 새 화면 — 자리(slot)가 있으면 이 머리 줄은 감추고(떼지 않는다 — 폭 재는 고리가 살아 있게) [이름] 쪽 단추만 그 자리에 그린다. 창·듣기는 여기 그대로다.
+  const slot = useSyncExternalStore(subscribeHdrSlot, getHdrSlot, () => null);
+  const [meOpen, setMeOpen] = useState(false);
+  useEffect(() => { setMeOpen(false); setMenuOpen(false); }, [slot]);
   // M3.74: confirm() → ConfirmModal
   const [confirmState, askConfirm] = useConfirm();
 
@@ -249,9 +256,135 @@ export default function Header({ version, inspector, online, route, voyages, onC
     return () => ro.disconnect();
   }, []);
 
+  //  아래 셋은 지금 머리와 새 머리줄의 [이름] 쪽이 같이 쓴다(글을 두 벌로 두지 않는다).
+  const viewButtons = (
+    <>
+          {/*  ★ 3.51 (검수사 «조회만으로 로그인해도 모든 기능 장비 지정등을 사용하게 해야만») — 조회만도 **호기 단추를 그대로 쓴다**(화면을 그 호기 관점으로 보려고).
+               그 앞에 [🔍 조회만] 칩이 서서 «보기만 된다» 를 알리고, 누르면 작업자(선박·호기)로 바꾼다. 작업자면 칩 없이 호기 단추 + 작은 [변경].
+               4.23: 폰은 «🔍 조회» 로 줄인다(같은 칩·같은 동작). 2차: 360px 미만은 🔍 만(뜻은 title·aria-label). */}
+          {workChoice && workChoice.mode === 'view' && (
+            <button onClick={() => onChangeWork && onChangeWork()} title="조회만 — 보기만 됩니다(완료·보고가 기록되지 않습니다). 누르면 작업자(선박·호기)로 전환" data-work-mode="view"
+              aria-label="조회만 — 누르면 작업자로 전환"
+              className={`${chipH} shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 bg-ink-800 text-sky-200 border border-sky-700 whitespace-nowrap`}>
+              <span aria-hidden="true">🔍</span><span className="sm:hidden max-[359px]:hidden" data-hdr-viewlabel="1">조회</span><span className="hidden sm:inline">조회만</span>
+            </button>
+          )}
+          {workChoice && workChoice.mode === 'view' && workChoice.offShift && onSwitchWorker && (
+            <button onClick={() => askConfirm({
+              title: '작업자로 전환',
+              message: `지금은 ${workChoice.shift === 'day' ? '야간' : '주간'}조 근무시간입니다. 고른 ${workChoice.shift === 'day' ? '주간조' : '야간조'}의 근무시간 밖에 접속해 조회만으로 들어와 있습니다.\n\n그래도 작업자로 전환하겠습니까?`,
+              confirmLabel: '작업자로 전환', cancelLabel: '조회만 유지',
+              onConfirm: () => { onSwitchWorker(); },
+            })} title="근무시간 밖이라 조회만입니다 — 누르면 확인 뒤 작업자로 전환" data-shift-switch="1"
+              className={`${chipH} shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 bg-amber-700 text-white border border-amber-400 whitespace-nowrap`}>
+              <span className="sm:hidden" aria-hidden="true">작업</span><span className="hidden sm:inline">작업자로 전환</span>
+            </button>
+          )}
+    </>
+  );
+  const ownerButton = (
+    <>
+          {onOpenOwner && (   /* 4.63: 관리앱 입구 — 소유자에게만(App 이 소유자일 때만 넘긴다) · 어느 화면에서든 한 번 */
+            <button onClick={onOpenOwner} title="관리앱 — 소유자 메뉴" aria-label={ownerReqErr ? '관리앱 열기 — 사용 요청 숫자를 읽지 못했습니다' : ownerReqCount > 0 ? `관리앱 열기 — 사용 요청 ${ownerReqCount}건` : '관리앱 열기'} data-hdr-owner="1"
+              className={`${chipH} relative shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 border whitespace-nowrap ${route.name === 'owner' ? 'bg-fuchsia-800 text-fuchsia-100 border-fuchsia-500' : 'bg-ink-800 text-fuchsia-200 border-fuchsia-700'}`}>
+              <span aria-hidden="true">👑</span><span className="hidden sm:inline">관리앱</span>
+              {ownerReqErr ? (   /* 5.43: 요청 목록 구독이 실패하면 숫자 대신 노란 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦) · 누르면 관리앱 «출입»이 같은 이유를 빨간 줄로 보인다 */
+                <span data-hdr-owner-err="1" title={`사용 요청 숫자를 읽지 못했습니다 — ${ownerReqErr}`}
+                  style={{ position: 'absolute', top: -6, right: -5, minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 5px', borderRadius: 10, background: '#f0c040', color: '#1a1300', fontSize: 13, fontWeight: 900, lineHeight: '20px', textAlign: 'center' }}>!</span>
+              ) : ownerReqCount > 0 && (   /* 5.42: 대기 중인 사용 요청 수(검수앱+콘앱) — 있을 때만, 처리하면 사라진다(검수사 2026-12-06 17:57) */
+                <span data-hdr-owner-n={ownerReqCount} aria-hidden="true"
+                  style={{ position: 'absolute', top: -6, right: -5, minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 5px', borderRadius: 10, background: '#e5342b', color: '#ffffff', fontSize: 12, fontWeight: 900, lineHeight: '20px', textAlign: 'center' }}>{ownerReqCount > 99 ? '99+' : ownerReqCount}</span>
+              )}
+            </button>
+          )}
+    </>
+  );
+  const closeMenus = () => { setMenuOpen(false); setMeOpen(false); };
+  const menuItems = (me) => (
+    <>
+                  <button data-me={me ? 'help' : undefined} onClick={() => { closeMenus(); setHelpOpen(true); }}
+                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+                    <HelpCircle className="w-5 h-5 text-st-lodHi shrink-0"/>
+                    <span className="text-sm text-dim-100 font-bold">사용 매뉴얼</span>
+                  </button>
+                  {/* 2.40: 화면 밝기·소리 — 검수사 «사무실 컴에서 너무 어둡고 캄캄합니다» · 4.23: 글자 «보통 / 크게»도 이 창에서(노안) */}
+                  <button data-me={me ? 'display' : undefined} onClick={() => { closeMenus(); setDispOpen(true); }}
+                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+                    <Sun className="w-5 h-5 text-st-lodHi shrink-0"/>
+                    <span className="text-sm text-dim-100 font-bold">화면 · 소리 · 글자</span>
+                  </button>
+                  {/* 5.55: [AI 검색 키]·[인원 관리]는 관리앱 안으로 옮겼다(검수사 2026-12-14 «인원관리를 그곳에서 빼서 관리앱안에» · «AI 검색키도 뺴야 합니다») */}
+                  {/* TallyOne 1.1: 클로드에게 메모 — 발견한 문제·요청을 claude_inbox로 보낸다 (전 화면 접근) */}
+                  <button data-me={me ? 'memo' : undefined} onClick={() => { closeMenus(); setMemoOpen(true); }}
+                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+                    <span className="text-sm text-dim-100 font-bold">📝 개발 요청 · 미르에게 원함</span>
+                  </button>
+                  {/* TallyOne 2.03: 데미지 예약 — 자료 도착 전 컨번호로 사전 등록 (전 화면 접근) */}
+                  {!isExecOnly(inspector) && (
+                  <button data-me={me ? 'damage' : undefined} onClick={() => { closeMenus(); setDmgResvOpen(true); }}
+                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+                    <span className="text-sm text-dim-100 font-bold">📷 데미지 예약</span>
+                  </button>
+                  )}
+                  {/* TallyOne 1.0 (K4): 보조기능(#/aux) 진입 — 건강 점검·맛집 수첩 등 */}
+                  {onOpenAux && (
+                    <button data-me={me ? 'aux' : undefined} onClick={() => { closeMenus(); onOpenAux(); }}
+                      className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+                      <Wrench className="w-5 h-5 text-sky-300 shrink-0"/>
+                      <span className="text-sm text-dim-100 font-bold">보조기능</span>
+                    </button>
+                  )}
+                  <div className="border-t border-line"/>
+                  {/* TallyOne 1.0 (K3): 로그아웃/앱 종료 2메뉴 분리 — 각각 확인 후 실행 */}
+                  {onLogout && (
+                    <button data-me={me ? 'logout' : undefined} onClick={() => { closeMenus(); handleLogoutClick(); }}
+                      className="w-full flex items-center gap-3 px-4 text-left hover:bg-red-950/40 active:bg-red-950/60" style={{ minHeight: 48 }}>
+                      <LogOut className="w-5 h-5 text-red-300 shrink-0"/>
+                      <span className="text-sm text-red-200 font-bold">로그아웃</span>
+                    </button>
+                  )}
+                  <button data-me={me ? 'exit' : undefined} onClick={() => { closeMenus(); handleExitClick(); }}
+                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-red-950/40 active:bg-red-950/60" style={{ minHeight: 48 }}>
+                    <DoorOpen className="w-5 h-5 text-red-300 shrink-0"/>
+                    <span className="text-sm text-red-200 font-bold">앱 종료</span>
+                  </button>
+    </>
+  );
+  const meRow = (key, label, run) => (
+    <button data-me={key} onClick={() => { closeMenus(); run(); }} className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
+      <span className="text-sm text-dim-100 font-bold">{label}</span>
+    </button>
+  );
+  const slotButtons = slot && createPortal(
+    <>
+      {viewButtons}
+      {ownerButton}
+      <div className="relative shrink-0">
+        <button type="button" onClick={() => setMeOpen((v) => !v)} aria-expanded={meOpen} title={whoLabel} data-hdr-me="1"
+          className={`${chipH} px-3 rounded-pill text-sm font-bold text-dim-100 bg-ink-800 hover:bg-ink-750 border border-line-strong whitespace-nowrap`}>
+          {inspector || '검수원'}{equipNo ? ` · ${equipNo}` : ''} ▾
+        </button>
+        {meOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setMeOpen(false)} />
+            <div className="absolute right-0 top-full mt-1 z-50 w-[calc(var(--fs-sm)*16)] max-w-[calc(100vw-16px)] bg-ink-850 border border-line-strong rounded-card shadow-card overflow-y-auto" data-hdr-menu="1"
+              ref={(el) => { if (el) el.style.maxHeight = `${Math.max(120, window.innerHeight - el.getBoundingClientRect().top - 8)}px`; }}>
+              {meRow('home', '홈', () => onGoHome && onGoHome())}
+              {meRow('name', '이름 바꾸기', () => onChangeInspector && onChangeInspector())}
+              {meRow('equip', '호기 고르기', () => setEquipOpen(true))}
+              {meRow('oldscreen', '지금 화면으로', () => setScreenOn('board', false))}{/* 5.77 — 이 판은 새 상황판에서만 뜬다 */}
+              {workChoice && workChoice.mode === 'work' && onChangeWork && meRow('change', '선박·호기 변경', onChangeWork)}
+              <div className="border-t border-line-strong" />
+              {menuItems(true)}
+            </div>
+          </>
+        )}
+      </div>
+    </>, slot);
+
   return (
     <header ref={hdrRef} className="bg-ink-900 border-b border-line sticky top-0 z-40" data-app-header="1" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>{/* 4.87-10: 아이폰 윗막대(viewport-fit=cover) 만큼 내린다 — 위 --hdr-h 측정이 이 여백까지 잰다 */}
-      <div className="max-w-6xl mx-auto px-2 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2" data-hdr-row="1">
+      <div className="max-w-6xl mx-auto px-2 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2" data-hdr-row="1" style={slot ? { display: 'none' } : undefined}>
         {/* 2.29-01: 로고를 **왼쪽 큰 자리**로 올린다 — 검수사 «너무 작아서 안보여요»
             → «로고를 홈화면 버튼으로 사용해주셔도 됩니다»(승인).
             ⇒ 홈이 아닐 때는 **그것이 곧 홈 버튼**이다(모서리에 🏠 배지). 4.23: 폰은 40px · 컴 44px. */}
@@ -299,41 +432,9 @@ export default function Header({ version, inspector, online, route, voyages, onC
         {/* V9.15: 상시 노출은 호기·이름, 도움말·로그아웃은 ⋮ 메뉴로(키·인원 관리는 5.55 에 관리앱으로). 오프라인은 헤더 아래 빨간 띠(하단 렌더).
             4.23: 단추 높이 한 벌(--tap-chip) — 폰에서 한 줄에 같은 크기로 선다. 이름 단추만 줄어든다(판 번호 자리를 먼저 지킨다). */}
         <div className="flex items-center gap-1 min-[400px]:gap-1.5 min-w-0" data-hdr-right="1">
-          {/*  ★ 3.51 (검수사 «조회만으로 로그인해도 모든 기능 장비 지정등을 사용하게 해야만») — 조회만도 **호기 단추를 그대로 쓴다**(화면을 그 호기 관점으로 보려고).
-               그 앞에 [🔍 조회만] 칩이 서서 «보기만 된다» 를 알리고, 누르면 작업자(선박·호기)로 바꾼다. 작업자면 칩 없이 호기 단추 + 작은 [변경].
-               4.23: 폰은 «🔍 조회» 로 줄인다(같은 칩·같은 동작). 2차: 360px 미만은 🔍 만(뜻은 title·aria-label). */}
-          {workChoice && workChoice.mode === 'view' && (
-            <button onClick={() => onChangeWork && onChangeWork()} title="조회만 — 보기만 됩니다(완료·보고가 기록되지 않습니다). 누르면 작업자(선박·호기)로 전환" data-work-mode="view"
-              aria-label="조회만 — 누르면 작업자로 전환"
-              className={`${chipH} shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 bg-ink-800 text-sky-200 border border-sky-700 whitespace-nowrap`}>
-              <span aria-hidden="true">🔍</span><span className="sm:hidden max-[359px]:hidden" data-hdr-viewlabel="1">조회</span><span className="hidden sm:inline">조회만</span>
-            </button>
-          )}
-          {workChoice && workChoice.mode === 'view' && workChoice.offShift && onSwitchWorker && (
-            <button onClick={() => askConfirm({
-              title: '작업자로 전환',
-              message: `지금은 ${workChoice.shift === 'day' ? '야간' : '주간'}조 근무시간입니다. 고른 ${workChoice.shift === 'day' ? '주간조' : '야간조'}의 근무시간 밖에 접속해 조회만으로 들어와 있습니다.\n\n그래도 작업자로 전환하겠습니까?`,
-              confirmLabel: '작업자로 전환', cancelLabel: '조회만 유지',
-              onConfirm: () => { onSwitchWorker(); },
-            })} title="근무시간 밖이라 조회만입니다 — 누르면 확인 뒤 작업자로 전환" data-shift-switch="1"
-              className={`${chipH} shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 bg-amber-700 text-white border border-amber-400 whitespace-nowrap`}>
-              <span className="sm:hidden" aria-hidden="true">작업</span><span className="hidden sm:inline">작업자로 전환</span>
-            </button>
-          )}
+          {!slot && viewButtons}
           {/* 5.20: 관리자 칩은 뺐다 — 검수사 2026-11-22 15:06 «아 헤더에서 관리자는 뺴주세요» · «그냥 다른 검수원과 동일하게». 관리자의 작업은 그 배 호기 등록(미르·작업 보고 창)으로 시작한다. */}
-          {onOpenOwner && (   /* 4.63: 관리앱 입구 — 소유자에게만(App 이 소유자일 때만 넘긴다) · 어느 화면에서든 한 번 */
-            <button onClick={onOpenOwner} title="관리앱 — 소유자 메뉴" aria-label={ownerReqErr ? '관리앱 열기 — 사용 요청 숫자를 읽지 못했습니다' : ownerReqCount > 0 ? `관리앱 열기 — 사용 요청 ${ownerReqCount}건` : '관리앱 열기'} data-hdr-owner="1"
-              className={`${chipH} relative shrink-0 px-1.5 sm:px-2.5 rounded-pill text-sm font-bold flex items-center justify-center gap-1 border whitespace-nowrap ${route.name === 'owner' ? 'bg-fuchsia-800 text-fuchsia-100 border-fuchsia-500' : 'bg-ink-800 text-fuchsia-200 border-fuchsia-700'}`}>
-              <span aria-hidden="true">👑</span><span className="hidden sm:inline">관리앱</span>
-              {ownerReqErr ? (   /* 5.43: 요청 목록 구독이 실패하면 숫자 대신 노란 «!»(조용히 멈추지 않게 — 5.42 검수 결함 ⑦) · 누르면 관리앱 «출입»이 같은 이유를 빨간 줄로 보인다 */
-                <span data-hdr-owner-err="1" title={`사용 요청 숫자를 읽지 못했습니다 — ${ownerReqErr}`}
-                  style={{ position: 'absolute', top: -6, right: -5, minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 5px', borderRadius: 10, background: '#f0c040', color: '#1a1300', fontSize: 13, fontWeight: 900, lineHeight: '20px', textAlign: 'center' }}>!</span>
-              ) : ownerReqCount > 0 && (   /* 5.42: 대기 중인 사용 요청 수(검수앱+콘앱) — 있을 때만, 처리하면 사라진다(검수사 2026-12-06 17:57) */
-                <span data-hdr-owner-n={ownerReqCount} aria-hidden="true"
-                  style={{ position: 'absolute', top: -6, right: -5, minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 5px', borderRadius: 10, background: '#e5342b', color: '#ffffff', fontSize: 12, fontWeight: 900, lineHeight: '20px', textAlign: 'center' }}>{ownerReqCount > 99 ? '99+' : ownerReqCount}</span>
-              )}
-            </button>
-          )}
+          {!slot && ownerButton}
           {/*  ★ 5.26 관리자 ⇄ 작업자 그 자리 바꾸기 — 검수사(소유자) 본인 · 배 화면에서만. 검수사 2026-11-27 07:45 «제가 적업을 관리자 모드에서 작업자 모드로 상황에 따라 그자리에서 아무문제없이 바꿀수 있게» · 07:51 «네 이대로 해주세요»(미리보기).
                ⚠ 5.20 «헤더에서 관리자는 뺴주세요» 와 다르다 — 그때는 관리자를 늘 알리는 칩이었고, 이것은 검수사 본인에게만 보이는 바꾸기 단추다(다른 검수원 헤더는 그대로). */}
           {isOwnerName(inspector) && route.name === 'voyage' && workChoice && workChoice.mode === 'admin' && (
@@ -414,58 +515,14 @@ export default function Header({ version, inspector, online, route, voyages, onC
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)}/>
                 <div className="absolute right-0 top-full mt-1 z-50 w-[calc(var(--fs-sm)*16)] max-w-[calc(100vw-16px)] bg-ink-850 border border-line-strong rounded-card shadow-card overflow-hidden" data-hdr-menu="1">
-                  <button onClick={() => { setMenuOpen(false); setHelpOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                    <HelpCircle className="w-5 h-5 text-st-lodHi shrink-0"/>
-                    <span className="text-sm text-dim-100 font-bold">사용 매뉴얼</span>
-                  </button>
-                  {/* 2.40: 화면 밝기·소리 — 검수사 «사무실 컴에서 너무 어둡고 캄캄합니다» · 4.23: 글자 «보통 / 크게»도 이 창에서(노안) */}
-                  <button onClick={() => { setMenuOpen(false); setDispOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                    <Sun className="w-5 h-5 text-st-lodHi shrink-0"/>
-                    <span className="text-sm text-dim-100 font-bold">화면 · 소리 · 글자</span>
-                  </button>
-                  {/* 5.55: [AI 검색 키]·[인원 관리]는 관리앱 안으로 옮겼다(검수사 2026-12-14 «인원관리를 그곳에서 빼서 관리앱안에» · «AI 검색키도 뺴야 합니다») */}
-                  {/* TallyOne 1.1: 클로드에게 메모 — 발견한 문제·요청을 claude_inbox로 보낸다 (전 화면 접근) */}
-                  <button onClick={() => { setMenuOpen(false); setMemoOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                    <span className="text-sm text-dim-100 font-bold">📝 개발 요청 · 미르에게 원함</span>
-                  </button>
-                  {/* TallyOne 2.03: 데미지 예약 — 자료 도착 전 컨번호로 사전 등록 (전 화면 접근) */}
-                  {!isExecOnly(inspector) && (
-                  <button onClick={() => { setMenuOpen(false); setDmgResvOpen(true); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                    <span className="text-sm text-dim-100 font-bold">📷 데미지 예약</span>
-                  </button>
-                  )}
-                  {/* TallyOne 1.0 (K4): 보조기능(#/aux) 진입 — 건강 점검·맛집 수첩 등 */}
-                  {onOpenAux && (
-                    <button onClick={() => { setMenuOpen(false); onOpenAux(); }}
-                      className="w-full flex items-center gap-3 px-4 text-left hover:bg-ink-750 active:bg-ink-700" style={{ minHeight: 48 }}>
-                      <Wrench className="w-5 h-5 text-sky-300 shrink-0"/>
-                      <span className="text-sm text-dim-100 font-bold">보조기능</span>
-                    </button>
-                  )}
-                  <div className="border-t border-line"/>
-                  {/* TallyOne 1.0 (K3): 로그아웃/앱 종료 2메뉴 분리 — 각각 확인 후 실행 */}
-                  {onLogout && (
-                    <button onClick={() => { setMenuOpen(false); handleLogoutClick(); }}
-                      className="w-full flex items-center gap-3 px-4 text-left hover:bg-red-950/40 active:bg-red-950/60" style={{ minHeight: 48 }}>
-                      <LogOut className="w-5 h-5 text-red-300 shrink-0"/>
-                      <span className="text-sm text-red-200 font-bold">로그아웃</span>
-                    </button>
-                  )}
-                  <button onClick={() => { setMenuOpen(false); handleExitClick(); }}
-                    className="w-full flex items-center gap-3 px-4 text-left hover:bg-red-950/40 active:bg-red-950/60" style={{ minHeight: 48 }}>
-                    <DoorOpen className="w-5 h-5 text-red-300 shrink-0"/>
-                    <span className="text-sm text-red-200 font-bold">앱 종료</span>
-                  </button>
+                  {menuItems(false)}
                 </div>
               </>
             )}
           </div>
         </div>
       </div>
+      {slotButtons}
       {/* V9.15: 오프라인은 14px 아이콘 대신 놓칠 수 없는 띠로 */}
       {!online && (
         <div className="bg-st-bad/80 text-white text-xs2 font-bold text-center py-1">

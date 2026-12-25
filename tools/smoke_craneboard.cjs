@@ -78,7 +78,8 @@ ok(rows.concat(r2, r3, r4, r5).every(r => !/CATOS|카토스|터미널/.test(r.na
 //    부두 정본은 PCTC 4호기 · 동방 5호기다 — 상한 3 만 있고 여는 길이 없으면 25~40%가 화면에서 없어진다.
 {
   const fs2 = require('fs'), path2 = require('path');
-  const cd = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'pages', 'ChiefDashboard.jsx'), 'utf8');
+  const cd = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'pages', 'ChiefDashboard.jsx'), 'utf8') + ['src/components/BoardParts.jsx', 'src/boardCore.js'].map((f) => '\n' + fs2.readFileSync(path2.join(__dirname, '..', f), 'utf8')).join('')   // 5.76: 카드의 판정·그림이 두 파일로 옮겨 갔다
+  ;
   ok(/const \[craneOpen, setCraneOpen\] = useState\(false\);/.test(cd), '호기 펼침 상태가 있다(기본은 접힘 — 칸이 안 좁아진다)');
   ok(/const shown = craneOpen \? cranes\.slice\(0, 5\) : cranes\.slice\(0, 3\);/.test(cd), '⛔ 접으면 3칸·펴면 5칸이 아니다');
   ok(/setCraneOpen\(\(o\) => !o\)/.test(cd), '⛔ «+N칸 더»를 누를 수 없다 — 안내만 있고 여는 길이 없다');

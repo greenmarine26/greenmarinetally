@@ -151,7 +151,7 @@ for (const f of ['src/pages/VoyagePage.jsx', 'src/components/SearchPanel.jsx', '
     '⛔ VoyagePage 는 병합 경로가 둘이다 — 한 곳만 고치면 화면 본류로 샌다(감사 실측 17대)');
   //  ⛔ 수석 보드도 병합 경로가 둘이다(보드 카드 · 컨 상세). 파일에 `shipOpMapper` 가 한 번만 있으면
   //    컨 상세가 배별 사전을 안 지나 그 화면만 딴 선사를 보인다(재감사 실측 DXQD 250대).
-  const cd = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8');
+  const cd = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   ok((cd.match(/shipOpMapper\(/g) || []).length >= 2,
     '⛔ ChiefDashboard 는 shipOpMapper 를 두 곳에서 부른다(보드 카드 · 컨 상세)');
   ok((cd.match(/pickCarrierOp\(/g) || []).length >= 1, 'ChiefDashboard 가 pickCarrierOp 도 지난다');
@@ -280,7 +280,7 @@ for (const f of ['src/pages/VoyagePage.jsx', 'src/components/SearchPanel.jsx', '
     const kept = out.rowsAll.filter((r) => r.op).length;
     ok(withOp > 0 && kept === withOp, `콘앱 masterRowsAdapter 가 선사를 싣는다 — 실물 ASC ${res.containers.length}대 중 선사 ${withOp}대 → 행 ${kept}대`, `src ${src.map((x) => !!x).join(',')}`);
   }
-  const CD = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8');
+  const CD = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   ok(/const _opB = \(rec\.op \|\| e\.op\) \? pickCarrierOp\(rec\.op, e\.op,/.test(CD), '수석 보드 그림·별첨도 리스트 선사를 고르기 한 벌로(컨 상세와 같은 답)');
 }
 

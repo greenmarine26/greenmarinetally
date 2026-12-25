@@ -1,29 +1,25 @@
 import { logWork, logOutput } from '../activityLog.js';   // 5.66 «한 일»
-import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { LegendHero, LegendRows, LegendFE, LegendCompactRow } from '../components/LegendMotion.jsx';   // 5.02: 별첨1·2 모션 그림 + 4척 한 줄 요약
+import React, { useMemo, useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import ChiefIdleBoard from '../components/ChiefIdleBoard.jsx';   // 5.33: 상황판 대기 화면(예정 선박 자료 상태 · 미르 브리핑)
 import { buildIdleRows } from '../chiefIdle.js';
 import ChiefMirBar, { HUD_TIGHT, useBarTight } from '../components/ChiefMirBar.jsx';   // 5.00-02: 탭 줄 안 넷째 칸 [미르](검수사 «이안에 넣으세요»)
 import { ymdKST } from '../meToday.js';   // 4.88: 화면·인쇄·파일 이름 날짜는 KST 한 벌
-import { FitBox } from '../components/FitBox.jsx';   // 3.48: 한 벌 — 베이뷰 작업과 공용
 import { Users, Clock, Library, Ship, AlertTriangle, CheckCircle2, Trash2, Lock, FileSpreadsheet, Truck, Send } from 'lucide-react';   // 4.24: Anchor 는 옛 보드 머리와 함께 뺐다
 import { fbGetMyArchivedToday, fbApplyTermWork, fbSubscribeShipLibrary, fbSubscribeFeedback, fbResolveFeedback, fbDeleteFeedback, fbClearFeedback, db, fbSubscribeAllReports, fbDeleteWorkReport, fbArchiveVoyageBeforeDelete, fbDeleteVoyage, fbSubscribeBroadcast, fbSetBroadcast, fbClearBroadcast, fbSubscribeBroadcastReads, fbListArchive, fbListTallyPending, fbRestoreVoyageFromArchive, fbCleanupArchive, fbIsOnline } from '../firebase.js';   
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.3: 활동 로그는 소유자 전용(판2 "저만 다 볼수있게")
 import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLoloShipByPolicy } from '../shipPolicies.js';
 import { matchPortMis, shownInfo } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
-import { KeySuspectLine, useKeyInfo } from '../components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
-import { resolvedPod, ptkDischargeUnitsOf, keepInShiftOf, mfnInPtkOf, mfnSwapSuspectsOf, swapSuspectRowsOf, swapPlacesText, mgnLeftNote, mgnCountsOf, mgnWord, mgnActionsOf, mgnSaveErrText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
+import { KeySuspectLine } from '../components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
+import { resolvedPod, ptkDischargeUnitsOf, mfnSwapSuspectsOf, swapPlacesText, mgnCountsOf, mgnWord, mgnActionsOf, mgnSaveErrText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
 import { ferryReportCuts } from '../utils.js';   // 4.24 2차: 상황판 상태 줄 «📋 보고 보관 N» — 카페리 창(Ferry1700Alert audience chief)과 같은 한 벌
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 상황판 «검수원 N명» — 로그인 현황판과 같은 한 벌(검수사 2026-12-04 04:30 «검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?»)
-import { clockText } from '../spokenClock.js';   // 5.68: 철수한 시각
-import { craneCountOf } from '../utils.js';   // 호기 줄의 «말 + 수» 한 벌
 import { inspectorWorkOf, keepGoneVoyages, kstDayStart } from '../inspectorBoard.js';   // «검수원 활동» 셈(지금 항차 + 오늘 보관한 항차)
 import { craneMoveStateOf, CRANE_MOVE_KO, reportFootText } from '../utils.js';   // 4.77: 호기 이동 보고(철수·이동·복귀)를 멈춘 호기·호기별 집계에 반영
 import { canSeeKakaoRoom } from '../kakaoLive.js';   // 5.35-06: AI 표기·AI 대기 줄은 검수사·클로드만(검수사 14:45 «AI건은 클로드와 저만 알아야» · 14:46 «수석도 사용자이고 검수원도 사용자일뿐입니다. 전부 알아야 하는건 아닙니다»)
-import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, bookingFillOfSec, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply , shiftSplitOf, isShiftOffPtk, progressOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, boardBaysOf, legendLiveOf, bayDoneSplitOf, bayDoneTextOf, emptySplitLabel, completedByLabel, fullEdiMapOf, applySwapFix, swapFixList, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
+import { aiCrewOf, isPyeongtaekPort, ownDirCns, inspectorAllDone, isBookingSlot, emptySealSpec, equipReportBoard, parsePortMisDateTime, computeTermApply, shiftSplitOf, isWorkingNow, craneBoardOf, craneBoardSplit, termFinishedCranesOf, berthAltOf, completedByLabel, pickCarrierOp, pickDischargePol } from '../utils.js';   // 3.10: 작업 보드는 «작업 중»만 · 3.11: 보이는 베이 + 별첨 실시간   // V9.57: 장비 표 동적화(I1) // TallyOne 1.0: 일정 파싱(L3)  // 1.40-01: planWorkStart 제거(🛠 줄 삭제로 미사용)
 import { healthSummary, heartbeatState } from '../health.js';  // TallyOne 1.0(L1): 수집기 상태 배너 — HomePage 204행과 같은 판정 헬퍼
 // TallyOne 1.7: 마감 서류 폴더 직결 — 다운로드를 거치지 않고 TALLYBOX에 바로 쓴다.
 import { isTallyboxSupported, pickTallyboxRoot, getSavedTallybox, requestWritePermission, readyRoot, writeTallyboxFile } from '../tallyboxFs.js';
@@ -46,19 +42,23 @@ import { fbSubscribeShipBayDict } from '../firebase.js';
 import { fbSetMgnPick, fbClearMgnPick, fbConfirmSwapPair, fbUndoSwapPair } from '../firebase.js';   // 5.45: 맞바꿈 알림의 MGN 확정·맞교환 확정·풀기   // 1.66: 선사를 베이사전에서 보강
 import ConfirmModal, { useConfirm } from '../components/ConfirmModal.jsx';
 import ChiefBayEdit from '../components/ChiefBayEdit.jsx';
-import BayPlan from '../components/BayPlan.jsx';   // 3.11: 실시간 작업 보드 — 호기가 지금 작업 중인 베이 한 장(onlyBay)
-import { getShipBayDictData } from '../shipStructure.js';   // ★ 3.15: 보드가 세는 해치를 그림과 같은 장으로 묶으려면 베이사전이 필요하다
-import { buildBayPagesFromSummary } from '../cargoPlanCore.js';   // ★ 3.15: 장 목록 — BayPlan 이 쓰는 것과 같은 한 벌
 import ContainerDetailModal from '../components/ContainerDetailModal.jsx';   // 3.11: 보드 그림의 칸을 누르면 컨 상세(베이플랜과 같은 모달 — 검수사 «베이플랜과 동일하게»)
 import LoadingPlanEdit from '../components/LoadingPlanEdit.jsx';
 import { shipOpMapper } from '../data/tallyFormats.js';
 import GlobalSearchPage from './GlobalSearchPage.jsx';   // 2.03-02: 대시보드 안 인라인 통합검색(화면 전환 없음)
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: TOP 버튼 공용 한 벌(여기 있던 것을 올렸다)
 import Ferry1700Alert from '../components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 수석은 작업 중인 배 모아 보기
-import TermBoardPanel, { hasTermBoard } from '../components/TermBoardPanel.jsx';   // 4.03: 검수원이 호기를 안 찍어 그림이 안 그려질 때 터미널 본선 현황(PCTC·동방)을 보인다
+import { nextTexts } from '../board2/TileBoard.jsx';
+import Board2 from '../board2/Board2.jsx';
+import { isScreenOn, subscribeScreens } from '../screenPick.js';
 import CnText from '../components/CnText.jsx';   // 5.00 컨 번호 한 벌
 
 // TallyOne 1.0: null 방어용 고정 빈 객체 — prop이 null로 와도 참조가 안 바뀌어 useMemo가 헛돌지 않는다
+//  수석 상황판의 셈·판정은 boardCore.js, 그림 조각은 components/BoardParts.jsx 한 벌. 연막검사 여럿이 여기서 가져가므로 종전 이름으로 다시 내보낸다.
+import { computeStats, pctOf, lastCompletedAt, voyPairOf, boardWorkingOf, boardTitlePx, BOARD_APP_STALE_MS, stoppedTextOf, rampTextOf } from '../boardCore.js';
+import { useBoardShip, useCranePanel, LegendBlock, compactLegendLine } from '../components/BoardParts.jsx';
+export { computeStats, pctOf, lastCompletedAt, voyPairOf, boardWorkingOf, boardTitlePx, BOARD_APP_STALE_MS, compactLegendLine };
+
 const _EMPTY_OBJ = {};
 
 // TallyOne 1.0(L2/L3): 항차 일정 합성 — 우선순위는 HomePage 258행과 동일(선석배정 > 도선 예보).
@@ -111,6 +111,10 @@ export function tallyTargetState(v, pfMap, now = Date.now()) {
 //   사람이 수기로 만들어 보낸 것들이다. 전부 '미작성'으로 띄우면 목록이 거짓말을 한다.
 //   → 이 기능 도입일 이후 완료 저장된 것만 올린다. 그 이전 것은 [완료 보관소] 메뉴에서 본다.
 export const TALLY_LIST_SINCE = new Date('2026-08-04T00:00:00+09:00').getTime();
+
+//  새 화면을 켜는 가장 좁은 폭.
+const BOARD2_MIN_W = 1000;
+const subscribeWidth = (cb) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
 
 export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenVoyage, onGoHome, onOpenGlobalSearch,
   onMirPlan = null,   // 2.87: 미르 플랜 덮개 — 이 화면을 떠나지 않는다
@@ -749,6 +753,29 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     return n;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voyages, Math.floor(hbNow / 60000)]);
+  //  새 화면이 죽었는가 · [자료 볼 배]·«다음 배» 에 쓰는 예정 줄(5분에 한 번 · 등록 배 수가 바뀔 때) — 훅이라 문지기 앞에 둔다.
+  const [board2Dead, setBoard2Dead] = useState(false);
+  const [board2Idle, setBoard2Idle] = useState(null);
+  const board2Voy = React.useRef(voyages); board2Voy.current = voyages;
+  const board2Count = Object.keys(voyages || {}).length;
+  //  새 화면은 머리줄과 큰 수가 제대로 들어가는 폭(1000 이상)에서만 켠다. 그보다 좁으면 골랐어도 지금 화면이다.
+  const board2Wide = useSyncExternalStore(subscribeWidth, () => window.innerWidth >= BOARD2_MIN_W, () => false) && wideUI;
+  const board2Want = isScreenOn('board') && tab === 'board' && board2Wide;
+  const board2Tick = Math.floor(hbNow / 300000);
+  const board2Keys = boardRows.map((r) => r.key).join(',');
+  useEffect(() => {
+    if (!board2Want || !board2Keys) return undefined;
+    const t = setTimeout(() => {
+      try { setBoard2Idle(buildIdleRows(board2Voy.current, { schedOf: (i) => scheduleOf(i, pfMap), workingKeys: board2Keys.split(','), infoOf: (i) => shownInfo(portMisData, i) })); }
+      catch (e) { console.warn('[상황판] 예정 배를 못 읽었다', e); }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [board2Want, board2Keys, board2Count, board2Tick, pfMap, portMisData]);
+  //  수석 상황판 새 화면(화면 고르기 «board») — 켜고 폭 1000 이상일 때만. 훅이라 문지기(return) 앞에 둔다.
+  const newBoard = useSyncExternalStore(subscribeScreens, () => isScreenOn('board'), () => false) && board2Wide;
+  useEffect(() => { if (!newBoard) setBoard2Dead(false); }, [newBoard]);   // 껐다 켜거나 폭이 돌아오면 다시 그려 본다(새 머리와 옛 판이 섞이지 않게)
+  //  «검증 필요» — 지금 화면의 칩과 같은 판정(healthSummary) 한 벌에서 깃발이 선 항차만. 새 화면일 때만 센다.
+  const board2Flagged = useMemo(() => (newBoard ? new Set(healthSummary(voyages).list.filter((x) => x.flags.length > 0).map((x) => x.key)) : null), [newBoard, voyages]);
   // ★ V9.44(사용자 확정 2026-08-02): **수석검수사만 진입한다.**
   //   종전엔 isChief 가 '완료 저장' 버튼에만 걸려 있어(V7.94-18) 일반 검수원도 화면에 들어와
   //   전체 통계·자료보관소·완료보관소·오답·공지작성·편집·항차삭제를 다 볼 수 있었다.
@@ -879,6 +906,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
       </div>
       </Fold>
       {/* TallyOne 1.60 (검수사 지시 2026-08-13): 베이매트릭스를 업로드 화면에서 **분리**해 여기로 — «업로드를 누르면 일반 검수사도 보이기 때문에 건드릴수 있습니다» */}
+      {newBoard && <div data-chief-health-door="1"><DoorBtn id="health" title="🩺 항차 건강 점검" sub="자료가 어긋난 항차 찾기" onClick={goHealth} /></div>}
       {!execOnly && <DoorBtn id="baymatrix" title="🧱 베이매트릭스" sub="항차 없이 선박 조회·수정 · 조회가 안 되는 선박은 새로 만들기" onClick={() => setShowBayMatrix(true)} />}
       {/* V9.42: 홈 상단 3카드를 없애면서 옮겨 온 PORT-MIS 캡처 */}
       {!execOnly && <DoorBtn id="portmis" title="📸 PORT-MIS 캡처" sub="입출항·부두 자료 올리기" onClick={() => setShowPortMis(true)} />}
@@ -1132,45 +1160,42 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
   ) : null;
   const sheetRow = !wideUI && phoneSheet ? boardRows.find((r) => r.key === phoneSheet) : null;
 
-  return (
-    <div className={`px-2 pt-2 space-y-2 ${tab === 'board' && wideUI ? '' : 'pb-4'}`} data-chief-root="1" data-chief-cur={tab} data-chief-layout={wideUI ? 'pc' : 'phone'}>
-      {/* 1.81-01(검수사 요청 2026-08-17): TOP 버튼 — 대시보드가 길어서 맨 위로 한 번에. 4.24: 상황판 탭(컴)은 스크롤이 없어 안 뜬다 · 진행·관리 탭엔 뜬다(A19) */}
-      <ScrollTopButton />
-
-      {/* ★ 4.24 상태 줄 — «수석 상황판» · 수집기 점+«N분 전» · 검증 · 오답 · 누락 · 시각 · 탭 셋. 칩은 전부 문이다(수집기·검증 → 항차 건강 점검 · 오답 → 관리 › 사람·알림 · 누락 → 관리 › 자료).
-          수집기가 끊기면(주기×2분) 점이 빨갛고 «숫자 갱신 정지» 를 그 자리에서 말한다(종전 배너와 같은 판정 heartbeatState). */}
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm2 font-bold text-dim-200" style={barTight ? { columnGap: 4 } : undefined} data-chief-strip="1">
-        <span className="text-lg font-black text-dim-100 whitespace-nowrap px-1">수석 상황판</span>
-        {sep}
+  //  상태 줄의 칩·탭 — 지금 상태 줄과 새 머리줄(board2/HeadBar)이 같은 것을 놓는다. 새 머리줄은 칸막이(sep) 없이, 좁으면 짧은 글로 부른다.
+  const chipCollector = (
         <button type="button" onClick={goHealth} title={hbTitle} className={chipCls} style={{ minHeight: 36 }} data-chief-chip="collector" data-hb={hbView.state}>
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${hbView.state === 'ok' ? 'bg-emerald-400' : hbView.state === 'down' ? 'bg-red-500 animate-pulse' : 'bg-dim-500'}`} aria-hidden="true" />
           <span className={hbView.state === 'down' ? 'text-red-300' : hbView.state === 'none' ? 'text-dim-400' : ''}>{hbText}</span>
         </button>
-        {sep}
+  );
+  const chipHealth = (short) => (
         <button type="button" onClick={goHealth} title="항차 건강 점검(#/health)으로 이동" className={`${chipCls} ${healthIssueCount > 0 ? 'text-amber-300' : 'text-emerald-300'}`} style={{ minHeight: 36 }} data-chief-chip="health">
-          {healthIssueCount > 0 ? `⚠ 검증 필요 ${healthIssueCount}항차` : '✓ 검증 이상 없음'}
+          {healthIssueCount > 0 ? (short ? `⚠ ${healthIssueCount}` : `⚠ 검증 필요 ${healthIssueCount}항차`) : (short ? '✓' : '✓ 검증 이상 없음')}
         </button>
-        {sep}
+  );
+  const chipFeedback = (
+    <>
         {!execOnly && (<button type="button" onClick={() => goTo('manage', 'people', 'feedback')} className={`${chipCls} ${unansweredCount > 0 ? 'text-red-300' : ''}`} style={{ minHeight: 36 }} data-chief-chip="feedback"
           title={`아직 회신 안 한 오답 ${unansweredCount}건 · 미해결 ${unresolvedCount}건 — 누르면 관리 › 사람·알림 › 오답 리포트`}>
           ❌ 오답 {unansweredCount}
         </button>)}
-        {sep}
+    </>
+  );
+  const chipMissing = (
         <button type="button" onClick={() => goTo('manage', 'data', 'ready')} className={`${chipCls} ${total.missing > 0 ? 'text-red-300' : ''}`} style={{ minHeight: 36 }} data-chief-chip="missing"
           title={`누락(선사 추가 필요) — 평택 ${total.ptkAll}대 중 · 누르면 관리 › 자료 › 자료 현황`}>
           누락 {total.missing}
         </button>
-        {tab === 'board' && wideUI && f1700Count > 0 && (<>{sep}
+  );
+  const chipF1700 = (sep) => tab === 'board' && wideUI && f1700Count > 0 && (<>{sep}
           <button type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent('ferry1700Open')); } catch (e) { console.warn('[상황판] 보고 보관 창을 못 열었다', e); } }}
             className={`${chipCls} text-amber-300`} style={{ minHeight: 36 }} data-chief-chip="f1700" title="카페리 17:00·05:30 작업보고 — 보관한 보고 보기(관리 › 사람·알림 «📋 17시 카페리 작업보고» 와 같은 창)">
             📋 보고 보관 {f1700Count}
-          </button></>)}
-        <span className="hidden min-[700px]:inline-flex items-center gap-1.5">{sep}<span className="whitespace-nowrap px-1" data-chief-clock="1">⏰ {hhmm}</span></span>
-        {tab === 'board' && wideUI && boardRows.length > 0 && (
+          </button></>);
+  const zoomBox = (sep, bare = false) => tab === 'board' && wideUI && boardRows.length > 0 && (
           /* 3.17: 확대 — 2척 이상이면 그림이 작아진다. 누르면 그 칸 안에서 커지고 넘치면 그 칸만 스크롤한다(종전 보드 머리에서 이 줄로) */
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-dim-400 font-bold pl-1" data-chief-zoom="1">
             {sep}
-            <span className="ml-1">작업 중 <b className="text-dim-100">{boardRows.length}</b>척{voyageStats.length > boardRows.length ? <span className="hidden min-[1500px]:inline">{` · 등록 ${voyageStats.length}척`}</span> : ''}</span>
+            {!bare && <span className="ml-1">작업 중 <b className="text-dim-100">{boardRows.length}</b>척{voyageStats.length > boardRows.length ? <span className="hidden min-[1500px]:inline">{` · 등록 ${voyageStats.length}척`}</span> : ''}</span>}
             <span className="ml-1.5 mr-0.5">확대</span>
             <button type="button" onClick={() => bumpZoom(-1)} disabled={boardZoom <= BOARD_ZOOMS[0]}
               className="w-7 h-7 rounded bg-ink-800 border border-line text-dim-200 font-black disabled:opacity-30" title="작게">−</button>
@@ -1179,13 +1204,13 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             <button type="button" onClick={() => bumpZoom(1)} disabled={boardZoom >= BOARD_ZOOMS[BOARD_ZOOMS.length - 1]}
               className="w-7 h-7 rounded bg-ink-800 border border-line text-dim-200 font-black disabled:opacity-30" title="크게">+</button>
           </span>
-        )}
-        {tab === 'board' && wideUI && boardRows.length > 0 && (
+        );
+  const idleBtn = (short) => tab === 'board' && wideUI && boardRows.length > 0 && (
           <button type="button" onClick={() => setIdleOpen((x) => !x)} aria-pressed={idleOpen} data-chief-idle-toggle="1"
             className={`px-2.5 h-7 rounded border text-xs font-black whitespace-nowrap ${idleOpen ? 'bg-amber-500/25 border-amber-500/60 text-amber-200' : 'bg-ink-800 border-line text-dim-200'}`}
-            title="예정 선박 자료 상태와 미르 브리핑을 옆에 엽니다">📋 자료·브리핑</button>
-        )}
-        <span className="flex-1" />
+            title="예정 선박 자료 상태와 미르 브리핑을 옆에 엽니다">{short ? '📋 자료' : '📋 자료·브리핑'}</button>
+        );
+  const tabsNav = (
         <nav className="hud-dock w-full min-[700px]:w-auto" role="tablist" aria-label="수석 상황판 탭" data-chief-tabs="1">
           {TABS.map(([id, ico, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} data-chief-tab={id}
@@ -1197,7 +1222,71 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
                4.89 에 얼굴 단추를 없앤 뒤로 검색줄이 없는 이 화면에서는 미르를 부를 길이 없었다. 탭이 아니라 창을 여는 문(hud-door) — 누르면 다른 화면의 «미르야» 와 같은 미르 시트. */}
           <ChiefMirBar />
         </nav>
+  );
+  const statusStrip = (
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm2 font-bold text-dim-200" style={barTight ? { columnGap: 4 } : undefined} data-chief-strip="1">
+        <span className="text-lg font-black text-dim-100 whitespace-nowrap px-1">수석 상황판</span>
+        {sep}
+        {chipCollector}
+        {sep}
+        {chipHealth(false)}
+        {sep}
+        {chipFeedback}
+        {sep}
+        {chipMissing}
+        {chipF1700(sep)}
+        <span className="hidden min-[700px]:inline-flex items-center gap-1.5">{sep}<span className="whitespace-nowrap px-1" data-chief-clock="1">⏰ {hhmm}</span></span>
+        {zoomBox(sep)}
+        {idleBtn(false)}
+        <span className="flex-1" />
+        {tabsNav}
       </div>
+  );
+  //  새 화면의 배 칸 — 일하는 배가 세 척부터면 숫자판, 한 척·두 척이나 «그 배만»([베이 그림]·[크게])이면 그림판. 출항한 배는 척수에 세지 않는다. 배가 없으면 지금 예정 배 판.
+  const board2On = newBoard && !board2Dead && tab === 'board';
+  const activeN = boardRows.filter((r) => !r._departed).length;
+  const focusKey = boardFocus && boardRows.some((r) => r.key === boardFocus) ? boardFocus : null;
+  const tileMode = board2On && (activeN >= 1 || !!focusKey);
+  const pictureMode = tileMode && (!!focusKey || activeN < 3);
+  //  [자료 볼 배] — 옆 칸 «특이사항» 배(일하는 배 포함) + 일하는 배 가운데 누락이 있는 배(예상EDI 의 누락은 뺀다) + «검증 필요» 배. 배는 한 번씩만.
+  //    옆 칸이 열려 있으면 옆 칸이 그리는 줄(30초 눈금)을 그대로 세어 두 수가 어긋나지 않게 한다. 셋이 모두 0 일 때만 초록 글이다.
+  const issueRows = idlePanel && idleRows.length ? idleRows : board2Idle;
+  const issueN = issueRows && board2Flagged ? new Set([
+    ...issueRows.filter((r) => r.special || board2Flagged.has(r.key)).map((r) => r.key),
+    ...boardRows.filter((r) => (r.dis.forecastEdi ? 0 : r.dis.missing) + (r.loa.forecastEdi ? 0 : r.loa.missing) > 0 || board2Flagged.has(r.key)).map((r) => r.key),
+  ]).size : null;
+  const issuesBtn = (short) => (boardRows.length === 0 || issueN === null ? null : (
+    <button type="button" onClick={() => { const away = tab !== 'board'; setTab('board'); setIdleOpen((x) => away || !x); }} data-head-issues={issueN} className={`${chipCls} ${issueN > 0 ? 'text-amber-300' : 'text-emerald-300'}`} style={{ minHeight: 36 }}>
+      {issueN > 0 ? `${short ? '자료' : '자료 볼 배'} ${issueN}척` : short ? '✓ 자료 정상' : '✓ 자료 이상 없음'}
+    </button>
+  ));
+  const board2Tiles = tileMode ? {
+    picture: pictureMode, focus: focusKey, zoom: boardZoom, onOpenContainer: (key, mode, c) => setBoardDetail({ key, mode, c }),
+    rows: boardRows, voyages, now: hbNow, portMisData, boxRef: boardScrollRef, boxH: boardH, side: idlePanel, idleRows: board2Idle, idleBtn: idleBtn(false),
+    workersOf: (k) => activeByVoyage[k] || [], standbyOf, chiefsOf: chiefOf, crewOf: crewOfVoyage, rosterOf: rosterOfVoyage,
+    lastReport: lastReportByVoyage, alerts: todayAlertsByVoyage, showAi: canSeeKakaoRoom(inspector), collectorDown: hbView.state === 'down',
+    onOpenVoyage, onBay: setBoardFocus,
+    renderWarn: (k) => (<>
+      <SwapSuspectAlert voyage={voyages?.[k]} nowMin={Math.floor(hbNow / 60000)} voyageKey={k} actor={inspector} canAct={chief || owner} />
+      <KeySuspectLine voyage={voyages?.[k]} where="chief" />
+    </>),
+  } : null;
+  //  새 머리줄 재료. 오답은 한 건이라도 있을 때만 · 확대는 베이 그림이 있을 때만(zoomBox 의 조건 그대로).
+  const boardHead = {
+    sig: [hhmm, hbText, issueN, tileMode, pictureMode, focusKey, unansweredCount, f1700Count, boardRows.length, boardZoom, tab].join('|'),
+    hhmm, working: activeN, gone: boardRows.length - activeN, collector: chipCollector, issues: issuesBtn,
+    feedback: unansweredCount > 0 ? chipFeedback : null, f1700: chipF1700(null), zoom: tileMode && !pictureMode ? null : zoomBox(null, true), idle: tileMode && !pictureMode ? () => null : idleBtn,
+    next: pictureMode && !focusKey ? nextTexts(board2Idle) : [], tabs: tabsNav,
+  };
+
+  return (
+    <div className={`px-2 pt-2 space-y-2 ${tab === 'board' && wideUI ? '' : 'pb-4'}`} data-chief-root="1" data-chief-cur={tab} data-chief-layout={wideUI ? 'pc' : 'phone'}>
+      {/* 1.81-01(검수사 요청 2026-08-17): TOP 버튼 — 대시보드가 길어서 맨 위로 한 번에. 4.24: 상황판 탭(컴)은 스크롤이 없어 안 뜬다 · 진행·관리 탭엔 뜬다(A19) */}
+      <ScrollTopButton />
+
+      {/* ★ 4.24 상태 줄 — «수석 상황판» · 수집기 점+«N분 전» · 검증 · 오답 · 누락 · 시각 · 탭 셋. 칩은 전부 문이다(수집기·검증 → 항차 건강 점검 · 오답 → 관리 › 사람·알림 · 누락 → 관리 › 자료).
+          수집기가 끊기면(주기×2분) 점이 빨갛고 «숫자 갱신 정지» 를 그 자리에서 말한다(종전 배너와 같은 판정 heartbeatState). */}
+      {newBoard ? <Board2 head={boardHead} tiles={board2Tiles} fallback={statusStrip} onFail={() => setBoard2Dead(true)} /> : statusStrip}
 
       {/* V9.42: PORT-MIS 캡처 모달 — 홈 상단 3카드 정리로 이리로 옮겨왔다 */}
       {showPortMis && <PortMisCaptureModal onClose={() => setShowPortMis(false)} />}
@@ -1252,7 +1341,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           TallyOne 1.0(L2): boardRows = voyageStats + 터미널 실적(_tw)·출항(_departed) 합성, 출항은 하단
           4.24 — 4.23 의 보드 전체 fs-keep 을 걷었다: 통계 칸의 머리·막대·요약·검수원·합계는 글자 모드를 따르고(크게면 커진다) 행이 낮으면 별첨 표 대신 한 줄 요약(index.css lsc-*).
           그림(FitBox·베이 격자)과 별첨 표는 제 fs-keep 이 그대로 4.22-04 글자로 묶는다 · 베이 제목은 boardTitlePx(모드 무관). */}
-      {tab === 'board' && wideUI && (boardRows.length === 0 ? boardEmpty : (
+      {tab === 'board' && wideUI && !tileMode && (boardRows.length === 0 ? boardEmpty : (
         <div className="flex gap-1.5" data-chief-board-wrap={idlePanel ? 'split' : 'full'}>
         <div ref={boardScrollRef} className="flex flex-col gap-1 overflow-y-auto flex-1 min-w-0" data-chief-board="pc" style={{ height: boardH ? boardH + 'px' : 'calc(100vh - 9rem)', minHeight: '20rem' }}>
           {(() => {
@@ -2390,56 +2479,6 @@ function InspectorRow({ s }) {
   );
 }
 
-// V7.40: 실시간 작업 보드 카드 — 한 선박의 진행·작업자·최근 보고·경고를 한눈에
-// TallyOne 1.0(L2): tw(터미널 실적, ±12h 창 가드 통과분)·departed(터미널 출항 상태) 추가 — 옵셔널
-//  3.11: 별첨 칸 — 완료(오른맞춤)·/전체(왼맞춤) 두 td 라 «/» 가 한 세로줄(검수사 «/ 가 수직으로 같아야 합니다»). 모듈 수준(렌더마다 새 타입이면 td 가 전부 재마운트).
-function LegendCell({ e }) {
-  if (!e || !e.n) return <><td className="pl-1 pr-0 text-right text-dim-600">-</td><td className="pl-0 pr-1"></td></>;
-  return <><td className="pl-1 pr-0 text-right whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}><span className={e.done === e.n ? 'text-emerald-300 font-bold' : e.done ? 'text-dim-100' : 'text-dim-500'}>{e.done}</span></td><td className="pl-0 pr-1 text-left text-dim-500 whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>/{e.n}</td></>;
-}
-//  3.48: FitBox 는 components/FitBox.jsx 로 옮겼다(동작 무변경) — 베이뷰 작업이 같은 상자를 쓰는데, 대시보드에서 가져가면 VoyagePage 가 대시보드 모듈(pdf 파서까지)을 통째로 끌어 연막 번들이 깨진다.
-/*  ★ 3.35 — 실시간 작업 보드의 한 칸. **«BAY (12)13» 을 배율 밖에서 크게 그린다.**
-    검수사 2026-09-09 — «베이표기 글자 이야기 입니다» · «그걸 한눈에 들어 오게 하되 **베이크기 확대 축소에 상관없이** 크게».
-    ⚠ 그림은 `FitBox` 가 `transform: scale()` 로 줄인다. 제목이 그 안에 있으면 같이 줄어
-      실측 **11px × 배율 0.6 ≈ 6.6px** — 수석이 한눈에 못 읽었다. 확대해도 그림과 같은 비율로 커질 뿐이라
-      «확대 축소에 상관없이» 가 안 됐다.
-    ⇒ 제목만 `scale()` **밖**으로 뺀다 — `BayPlan` 이 `onTitles` 로 그 장들의 제목을 올려 주고 여기서 고정 px 로 그린다.
-      배율을 아무리 줄여도 이 글자는 그대로다. 그림 안 제목은 `titleOut` 으로 감춰 두 번 안 나오게 한다.
-    ⚠ 제목은 **BayPlan 이 만든 그것**이다(«BAY (12)13» 짝 표기 포함) — 여기서 다시 짓지 않는다(규범 §4-4). */
-//  칸이 몇이든 같은 자 — 호기 3대까지 24 · 4대 18 · 5대 이상 16px.
-export const boardTitlePx = (n) => (n >= 5 ? 16 : n === 4 ? 18 : 24);
-function BoardBayCell({ px = 24, fit = {}, plan = {} }) {
-  const [titles, setTitles] = useState([]);
-  //  ⚠ 제목은 **BayPlan 이 만든 그것 하나뿐**이다 — 여기서 `c.bay` 로 다시 짓지 않는다(규범 §4-4).
-  //    아직 안 올라왔거나(첫 렌더) 그 장이 사전에 없으면 **아무것도 안 적는다** — 그림이 그 사정을 말한다.
-  const show = titles;
-  return (
-    <>
-      {show.length ? (
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 py-0.5">
-          {show.map((t) => (
-            <span key={t} className="mono font-black text-amber-300" style={{ fontSize: px, lineHeight: 1.05 }}>{t}</span>
-          ))}
-        </div>
-      ) : null}
-      <FitBox {...fit}><BayPlan {...plan} titleOut onTitles={setTitles} /></FitBox>
-    </>
-  );
-}
-//  ★ 4.05 (검수사 2026-10-05 «수석 대쉬보드 OBWH는 앱을 사용하다 멈췄으면 본선작업현황이라도 보여 줘야 하는데 몇시간째 멈춰있습니다») —
-//    4.03 은 «베이 그림을 하나도 못 그릴 때»만 터미널 본선 현황 표를 냈다. 그런데 검수원이 몇 건 찍고 멈추면(실측 OBWH 2757E — 10:36 작업 시작, 앱 완료 2건이 2시간 전)
-//    그 옛 베이 그림이 «지금 작업 중인 베이» 로 계속 남아 터미널 표는 영영 안 나왔다. 앱 입력이 이 시간 넘게 없고 접속 검수원도 없으면 그림 대신 터미널 표를 낸다.
-//    시간이 한 곳이라 바꿀 때는 이 줄만 고친다(30분 — 갱 하나가 베이 하나를 도는 시간보다 길고, 점심·교대 사이 쉼보다 짧다).
-export const BOARD_APP_STALE_MS = 30 * 60 * 1000;
-//  ★ 5.37-02 — 작업 중인 배의 검수원 수 칩(utils.crewHeadOf 한 벌 — 로그인 현황판 5.36-02 와 같은 수). 앱을 안 써도 검수원은 있다.
-//    검수사 2026-12-04 04:30 «앞과 뒤가 맞지 않는 이유 검수앱엔 검수사가 있고 수석앱엔 검수사가 없나요?» — 로그인 현황판은 «검수원 2명», 상황판은 «작업 중 검수원 없음».
-//    작업 중(출항 아님 · 남은 대수 있음)일 때만 그린다. 다 끝난 배·출항한 배는 종전대로.
-//    «작업 중» = 로그인 현황판 rank 0(utils.isWorkingNow — 터미널이 작업 중이라 적음) 이거나 남은 대수가 있는 배(출항 아님). 세 자리(칩·컴 카드·폰 카드) 한 벌.
-export function boardWorkingOf(v, voyage, departed = false) {
-  if (departed) return false;
-  try { if (isWorkingNow(voyage)) return true; } catch (e) { console.warn('[5.37-02] isWorkingNow 실패 — 남은 대수로', e); }
-  return (Number(v && v.totalAll) || 0) > (Number(v && v.totalDone) || 0);
-}
 export function CrewHeadChip({ v, voyage, appCount = 0, departed = false, className = '' }) {
   const working = boardWorkingOf(v, voyage, departed);
   if (!working) return null;
@@ -2458,248 +2497,10 @@ export function LiveShipCard({ portMisData = null, actor = '', canAct = false, n
     lastReport.type === 'seal_error' ? '🚨' :
     lastReport.type === 'external_pause' ? '⛔' : '📋') : null;  // V9.57(I2): 작업중단 아이콘 추가
   //  3.10: 카드 = 한 줄. 왼쪽 통계(진행·터미널 대조·검수원·경고) · 오른쪽 호기별 «지금 작업 베이» — 검수사 «좌측에 통계가 우측에 작업화면».
-  const fmtAgo = (t) => { if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`; };
-  //  ★ 3.11: 오른쪽 = 호기마다 **지금 작업 중인 베이 그림 한 장**(베이플랜과 같은 BayPlan, onlyBay) — 검수사 «앞에 베이를 원한게 아니고 보이는 베이를 원한것».
-  //    컨 목록은 ChiefBayEdit 와 같은 길(fullEdiMapOf + records 실적 자리 — 3.7-08 카토스 자리가 여기 들어 있다). 완료 초록은 completed 한 벌.
-  const modeOfBoard = cranes.find(c => c.mode)?.mode || (v.dis.total > 0 ? 'discharge' : 'loading');
-  //  감사(성능): voyages 구독은 어느 항차든 바뀌면 통째로 새 객체라 객체 참조를 deps 로 두면 틱마다 raw BAPLIE 를 다시 파싱하고 BayPlan 전부가 다시 돈다.
-  //  ⇒ ediMap 은 원시값(uploadedAt·sizeBytes·컨 수·맞교환 수)으로, 실적 자리는 서명 문자열(내용이 같으면 같은 배열)로 붙잡는다.
-  const ediMaps = useMemo(() => {
-    const out = {};
-    for (const mode of ['discharge', 'loading']) { const sec = voyage?.[mode]; out[mode] = sec ? applySwapFix(fullEdiMapOf(sec), swapFixList(voyage)) : {}; }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voyage?.discharge?.raw?.edi?.uploadedAt, voyage?.discharge?.raw?.edi?.sizeBytes, Object.keys(voyage?.discharge?.ediContainers || {}).length,
-      voyage?.loading?.raw?.edi?.uploadedAt, voyage?.loading?.raw?.edi?.sizeBytes, Object.keys(voyage?.loading?.ediContainers || {}).length, swapFixList(voyage).length]);
-  const recSig = ['discharge', 'loading'].map((mode) => { const r = voyage?.[mode]?.records || {}; let sg = mode; const _oc = {}; for (const cn of Object.keys(r)) { const x = r[cn] || {}; if (x.op) _oc[x.op] = (_oc[x.op] || 0) + 1; if (x.bay_actual != null || x.planTaken || x.bay_assign) sg += `|${cn}:${x.bay_actual}-${x.row_actual}-${x.tier_actual}${x.planTaken ? 'T' : ''}${x.bay_assign ? `>${x.bay_assign}-${x.row_assign}-${x.tier_assign}` : ''}`; } return sg + `§${Object.keys(r).length}` + Object.keys(_oc).sort().map((k) => k + _oc[k]).join(','); }).join('#');   // 3.13: 정해 준 자리도 서명에   // 3.66-01(재감사): 리스트 수·선사 분포도 — 세관이 EDI 뒤에 와도 켜 둔 보드의 그림·별첨 선사가 바로 바뀐다
-  //  ★ 3.15: **그 배의 «장(해치)» 목록** — 보드가 세는 묶음과 BayPlan 이 그리는 장을 같게 만든다(`hatchEvenOf` 가 이것을 받는다).
-  //    BayPlan 안에서 하는 두 호출(getShipBayDictData → buildBayPagesFromSummary)과 같은 길이다. 사전이 없으면 null 이고,
-  //    그때는 홀수를 «홀로 선 앞홀수»로 보는 같은 폴백을 양쪽이 함께 쓴다.
-  const boardPages = useMemo(() => {
-    const imo = voyage?.info?.imo, nm = voyage?.info?.vsl;
-    if (!imo && !nm) return null;
-    try {
-      const dict = getShipBayDictData(imo, nm, { vslCode: String(v.key || '').split('_')[0], callsign: voyage?.info?.callsign || '', vslFull: voyage?.info?.vslFull || nm || '' });
-      if (!dict?.bayDef?.baysSummary) return null;
-      return buildBayPagesFromSummary(dict.bayDef) || null;
-    } catch (e) { console.warn('[보드] 베이사전 장 목록 실패 — 해치 묶기는 폴백으로 갑니다', e); return null; }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voyage?.info?.imo, voyage?.info?.vsl, v.key]);
-  //  ★ 5.44-01 — 맞바꿈 의심 판정 한 번(그림 겹치기 · «양하 남은» 줄의 MGN 후보 수가 같은 답).
-  const keyInfo = useKeyInfo(voyage);   // 5.64: 보드 베이 그림의 비어 있는 키자리 «키»
-  const swapBoard = useMemo(() => { try { return voyage ? mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()) : null; } catch (e) { console.warn('[5.44-01 맞바꿈 의심] 상황판 판정 실패 — 계획 자리 그대로 그립니다', e); return null; } }, [voyage, nowMin]);
-  const boardContainers = useMemo(() => {
-    const out = {};
-    //  3.31: 보드 별첨1(선사별)·베이 그림 색도 마감텔리와 같은 선사 코드로(감사 지적).
-    const _spOpB = shipOpMapper(String(voyage?.info?.vsl || '').toUpperCase(),
-      ['discharge', 'loading'].flatMap((m) => [
-        ...Object.values(voyage?.[m]?.ediContainers || {}), ...Object.values(voyage?.[m]?.records || {}),
-      ]).map((c) => c && c.op));
-    const pad2 = (x) => String(x ?? '').padStart(2, '0');
-    for (const mode of ['discharge', 'loading']) {
-      const sec = voyage?.[mode]; if (!sec) { out[mode] = []; continue; }
-      const recAll = sec.records || {};
-      const recMap = {}; for (const cn of ownDirCns(recAll, mode)) recMap[cn] = recAll[cn];   // 감사: 반대 방향 오염 기록은 베이플랜 탭처럼 거른다
-      out[mode] = Object.values(ediMaps[mode]).map((e) => {
-        const rec = recMap[e.cn] || {};
-        const gone = rec.bay_actual === '__STG__' || !!rec.planTaken;   // 감사: 임시창고·자리를 내준 컨은 탭처럼 격자에서 뺀다(한 칸 두 대 방지)
-        const hasA = !gone && rec.bay_actual !== undefined && rec.bay_actual !== '' && rec.bay_actual !== null && !String(rec.bay_actual).startsWith('__');
-        const hasG = !gone && !hasA && rec.bay_assign && rec.row_assign && rec.tier_assign && !String(rec.bay_assign).startsWith('__');   // 3.13: 자동 맞교환 자리
-        //  3.66-01 (감사): 리스트 선사를 보지 않고 EDI 선사만 찍어, 같은 보드의 컨 상세(pickCarrierOp)와 선사가 갈렸다(DXQD 세관 SKR 이 여기만 DWS).
-        const _opB = (rec.op || e.op) ? pickCarrierOp(rec.op, e.op, String(voyage?.info?.vsl || '').toUpperCase()) : e.op;
-        return { ...e, op: _opB ? _spOpB(_opB) : _opB, _inList: !!recMap[e.cn] || !!e._inList, _assigned: !!hasG, _assign_warn: hasG ? (rec._assign_warn || '') : '',
-          bay: gone ? '' : pad2(hasA ? rec.bay_actual : hasG ? rec.bay_assign : e.bay), row: gone ? '' : pad2(hasA ? rec.row_actual : hasG ? rec.row_assign : e.row), tier: gone ? '' : pad2(hasA ? rec.tier_actual : hasG ? rec.tier_assign : e.tier) };
-      });
-    }
-    //  ★ 5.43-01 덧붙임 — 양하 그림에 맞바꿈 의심을 겹친다(항차 화면 베이 그림과 같은 swapSuspectRowsOf 한 벌 — 남은 목록 컨은 MFN 의 입항 원래 자리에 «MGN», 계획 자리는 양하된 칸 «MFN»).
-    //  5.44-01 — MFN 행(입항 원문의 타항 행)에 양하 유닛 표식·평택 POD 를 얹어 별첨·게이지·«남은» 줄이 머리줄(computeStats — ptkDischargeUnitsOf)과 같은 유닛으로 센다.
-    try { if (out.discharge && out.discharge.length && swapBoard) out.discharge = swapSuspectRowsOf(out.discharge, swapBoard); }
-    catch (e) { console.warn('[5.43-01 맞바꿈 의심] 상황판 베이 그림 겹치기 실패 — 계획 자리 그대로 그립니다', e); }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ediMaps, recSig, voyage?.info?.vsl, voyage?.discharge?.completed, voyage?.discharge?.termWork, swapBoard]);   // 3.31: 배가 바뀌면 선사 별칭도 다시 · 5.43-01: 완료·실적이 바뀌면 맞바꿈 의심도 다시
-  //  그림에 줄 수 있는 높이 — 보드 높이(100vh − 9rem)를 줄 수(최대 4)로 나누고 카드·호기 머리(≈ 60px)를 뺀다. 포커스(그 배만)면 한 줄 전부.
-  const wide = typeof window !== 'undefined' && window.innerWidth >= 640;   // sm 이상 = 가로 배치(줄 높이가 정해짐) → 칸 높이를 재서 채운다
-  const fitMaxH = React.useCallback(() => {
-    const boardH = Math.max(320, window.innerHeight - 144);
-    const perRow = boardH / Math.max(1, Math.min(focused ? 1 : rows, 4));
-    //  ★ 3.35 — 베이 표기 줄이 그림 **위**에 새로 생겼으므로 그만큼 빼야 예산이 맞다(감사 지적).
-    //    안 빼면 칸이 줄 예산보다 그 높이만큼 커져 검수사 «스크롤 없는 상태에서 최적의 화면»(3.11)이 깎인다.
-    //    PC 경로(fill)는 `boundsRef` 를 FitBox 제 상단에서 재므로 저절로 빠진다 — 여기는 폰 경로다.
-    const titleRow = Math.ceil(24 * 1.05) + 4;   // 고정 px 중 가장 큰 것 + 위아래 여백(py-0.5)
-    return Math.max(120, Math.floor(perRow) - 60 - titleRow);
-  }, [rows, focused]);
+  //  그림의 재료(EDI 펴기 · 실적 자리 · 장 목록 · 맞바꿈 겹치기 · 완료 베이 줄)와 호기·베이 그림 칸은 두 화면이 같이 쓰는 한 벌 — components/BoardParts.jsx
+  const { keyInfo, boardPages, swapBoard, boardContainers, bayLines } = useBoardShip({ voyage, v, nowMin });
   const cardRef = React.useRef(null);   // 3.11: FitBox 가 «카드 바닥까지 남은 높이»를 재는 기준(cranePanel 보다 먼저 선언)
-  //  ★ 3.19 — **호기 칸을 균등 크기로.** 검수사 2026-09-06 «이화면만 균등크기로 조정해주고».
-  //    칸마다 제 그림에 맞춰 배율을 따로 잡으면 그림 크기가 제각각이 된다(실화면 — 4호기만 크게 보였다).
-  //    각 칸이 알려 준 «혼자면 이 배율» 중 **가장 작은 것**을 모두에 되돌려 준다.
-  const fitsRef = React.useRef({});
-  const [groupFit, setGroupFit] = useState(null);
-  //  ★ 3.30 — **호기 칸 상한 3 을 누르면 펴진다**(검수사 확답 2026-09-08 «③3 유지하고 «+N호기 더»를 누르면 펴지게»).
-  //    «최대 3갱까지» 는 2갱 시절 요구인데 부두 정본은 **PCTC 4호기 · 동방 5호기**(utils.equipNumbersForPier)다.
-  //    4갱이면 한 갱(25%), 5갱이면 두 갱(40%)의 작업 베이 그림이 화면에서 통째로 사라졌고,
-  //    동방 경로(boardBaysOf)는 «+N호기 더» 안내조차 없이 조용히 빠졌다(2026-09-08 감사).
-  //    ⇒ 기본은 3칸 그대로 두고(자리가 좁아지는 것을 검수사가 싫어하셨다), 누르면 전부 편다.
-  const [craneOpen, setCraneOpen] = useState(false);
-  const reportFit = React.useCallback((key) => (v) => {
-    if (!(v > 0)) return;
-    const cur = fitsRef.current;
-    if (cur[key] && Math.abs(cur[key] - v) < 0.005) return;
-    cur[key] = v;
-    const min = Math.min(...Object.values(cur));
-    setGroupFit((g) => (g != null && Math.abs(g - min) < 0.005 ? g : min));
-  }, []);
-  //  ★ 4.41 «완료·남은 베이» — 검수사 2026-10-21 05:09 «어디가 완료 되었는지 한눈에 보이질 않습니다 … 작업완료된 베이가 많으면 남은 베이를 보여주거나 이제 시작된것이 라면 완료된 베이를».
-  //    자리 — 오른쪽 그림 칸 머리줄(«호기별 작업 베이» · «터미널 본선 현황» · «지금 작업 중인 베이»)의 늘 비어 있는 오른쪽.
-  //    검수사 06:22 «저는 이곳 우측이 항상 비어 있어서 이곳을 사용할줄 알았는데 지금 사용한곳은 그거 없어도 복잡한곳인데» — 첫 판은 왼쪽 통계 칸에 넣었다가 옮겼다.
-  //    판정은 utils.bayDoneSplitOf 한 벌(분모 = 별첨 · 장 = 그림과 같은 boardPages · 사전 없으면 줄 없음).
-  const bayLines = !voyage ? [] : ['discharge', 'loading'].filter((m) => (boardContainers[m] || []).length).map((m) => {
-    const S = bayDoneSplitOf(boardContainers[m], m, voyage[m]?.completed, boardPages);
-    const _mg = m === 'discharge' && swapBoard && (S.n - S.done) > 0 ? mgnLeftNote(mgnCountsOf(swapBoard.pairs).cand) : '';   // 5.44-01: 남은 컨 가운데 MGN 후보(mfnSwapSuspectsOf 한 벌)
-    const txt = bayDoneTextOf(S) + (_mg && bayDoneTextOf(S) ? ` · ${_mg}` : '');
-    return txt ? { m, S, txt } : null;
-  }).filter(Boolean);
-  const bayHead = bayLines.length ? (
-    <span className="ml-auto min-w-0 flex items-center gap-3 flex-wrap justify-end text-sm font-bold" data-board-baydone="head">
-      {/* 재감사 2026-10-21: 줄마다 nowrap 이면 폰 시트(360·390)에서 긴 줄(«남은 — 데크 16(5)·20(40)… 홀드 …» 약 465px)이 칸을 넘어 가로 스크롤이 생긴다 — 폰은 접고 컴(sm)만 한 줄 */}
-      {bayLines.map(({ m, S, txt }) => (
-        <span key={m} className="min-w-0 sm:whitespace-nowrap [overflow-wrap:anywhere]" data-baydone={m} data-baydone-show={S.show}>
-          <span className={m === 'loading' ? 'text-amber-300' : 'text-blue-300'}>{m === 'loading' ? '선적' : '양하'}</span>{' '}
-          <span className={S.show === 'left' ? 'text-orange-200' : 'text-emerald-300'}>{txt}</span>
-        </span>
-      ))}
-    </span>
-  ) : null;
-  const cranePanel = (() => {
-    //  검수사 «최대 3갱까지 보이게 — 좌측 통계, 1 2 3호기, 그 밑에 다른 선박» → 호기는 옆으로 최대 3칸(그 이상은 +N).
-    //  펼쳐도 상한은 둔다 — 부두 정본이 5호기까지이고, 6칸을 넘으면 격자가 두 줄로 접혀 그림이 뭉갠다.
-    const shown = craneOpen ? cranes.slice(0, 5) : cranes.slice(0, 3);
-    const more = cranes.length - shown.length;
-    //  ★ 3.15: **컨별 자리가 안 오는 배(동방)도 그림을 낸다.** 검수사 2026-09-06 «그림도 보여주세요.
-    //    양하는 맞게 내려오고 있고 선적도 계획된 선적이면 맞게 보일테이고 검수앱을 사용하면 맞게보이니까요».
-    //    호기→베이를 이을 끈이 동방 자료엔 없으므로(적하목록에 pos·equip 없음) 칸을 **호기가 아니라 베이**로 세운다 —
-    //    방금 완료된 컨들의 계획 자리를 해치로 묶은 것(utils.boardBaysOf). 호기별 대수는 머리줄에 그대로 둔다.
-    //    ⚠ 게이트는 «동방이냐»가 아니라 «자리를 모르는 호기가 하나라도 있느냐»다(규범 §4-2 — 선박 전용 로직을 앞단에 두지 않는다 · 4.22-03 전에는 «호기 자리가 하나도 없느냐»).
-    //    ⚠ 호기 자료(QC 합계)가 **아예 없을 때도** 그린다 — 동방 피드는 완료가 먼저 오고 QC 합계가 늦거나 안 올 수 있다
-    //      (실측 ATPR 2640E — 양하 EDI 131대·자리 131, qcWork 아직 없음). 그때는 두 칸으로 본다(동방 기본 2갱).
-    //  ★ 4.22-03 감사(중 1) — **호기별 그림은 일한 호기 줄 전부(QC 합계 줄 포함)에 숫자 베이가 있을 때만**(3.38 «전부 아니면 전무»). 하나라도 없으면 «베이로 묶음».
-    //    4.22-03 부터 앱 완료가 있는 호기는 계획 EDI 자리를 얻지만 QC 합계만 있는 호기는 자리가 비어, «자리가 하나라도 있으면 호기별» 이던 종전 게이트로는
-    //    보관 100척 2173점 중 29점에서 그림이 줄었다(ATPR 2644E 19:47 «양하 28·24» 두 장 → 2호기 24 한 장 + 1호기 «완료 기록이 와야 그림이 뜹니다»).
-    //    «일한» = 대수가 있는 줄(done > 0). 호기를 찍은 완료가 터미널 실적에서 다른 호기로 세어져 대수 0 으로만 선 줄(실측 STMJ 2659E 3호기)은 자리를 모르는 «일한 호기» 가 아니다 —
-    //    그 줄까지 세면 보관 재생 73점이 호기별에서 묶음으로 바뀌고 그중 1점은 1·2호기 두 장(터미널 자리)이 묶음 한 장으로 줄었다.
-    const _hasPos = (c) => !!(c.bay && /\d/.test(String(c.bay)));
-    const notAllCranePos = !cranes.some(_hasPos) || cranes.some((c) => c.done > 0 && !_hasPos(c));
-    //  3.30: 펼치면 갱 수만큼 낸다 — 접혀 있을 때만 3칸으로 자른다(종전에는 언제나 3이라 4·5갱이 조용히 빠졌다).
-    //  3.30: **총량을 먼저 뽑고 화면에서 자른다.** boardBaysOf 는 정렬 뒤 slice(0, want) 만 하므로
-    //    크게 뽑아 뒤에서 자르는 것과 작게 뽑는 것이 같은 배열이다 — 접힘 결과가 3.29 와 한 글자도 안 달라진다.
-    const bayCapShut = Math.min(3, Math.max(2, cranes.length));   // 감사: QC 가 한 대만 올라온 시점에도 두 갱을 본다(동방 기본 2갱)
-    const allBays = notAllCranePos && voyage ? boardBaysOf(voyage, Math.max(2, cranes.length || 2), 30, boardPages) : [];
-    const bays = craneOpen ? allBays : allBays.slice(0, bayCapShut);
-    const bayMore = allBays.length - bays.length;
-    //  ★ 4.05 — 앱 입력이 멈췄는가. 접속 검수원(workers)이 하나라도 있으면 아니다. 마지막 앱 완료 시각은 베이 묶음(lastAt)과 호기(lastAt·«앱 접속»)에서 가장 늦은 것.
-    //    시각을 하나도 모르면(앱 완료 0건) 멈춤이 아니라 «아직 입력 없음» — 종전 분기(그림 없음 → 4.03 표)가 맡는다.
-    //    ★ 감사(4.05): 호기를 안 고른 완료는 베이 묶음·호기 어느 쪽에도 안 잡힌다 — 항차 전체 완료의 가장 늦은 시각(boardRows 의 lastCompAt 과 같은 기준)을 같이 본다.
-    const _lastComp = (() => { let t = 0; for (const m of ['discharge', 'loading']) for (const r of Object.values(voyage?.[m]?.completed || {})) { const a = Number(r && r.at) || 0; if (a > t) t = a; } return t; })();
-    const _lastApp = Math.max(0, _lastComp, ...allBays.map((b) => Number(b.lastAt) || 0), ...cranes.map((c) => (c.src === 'live' ? Date.now() : Number(c.lastAt) || 0)));
-    const _appStale = !(workers && workers.length) && _lastApp > 0 && (Date.now() - _lastApp) > BOARD_APP_STALE_MS && hasTermBoard(voyage?.info);
-    //  단추는 **두 갈래가 함께 쓰는 한 벌**이다 — 종전에는 호기 갈래에만 있어서 동방 배는
-    //  «+N 더»를 눌러 볼 길이 아예 없었다(감사가 잡은 «절반 미배송»).
-    const openBtn = (hidden) => ((hidden > 0 || craneOpen) && (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); setCraneOpen((o) => !o); }}
-        className="px-1.5 py-0.5 rounded-btn border border-line bg-ink-900/60 text-cyan-200 font-bold hover:bg-ink-800"
-        title={craneOpen ? '칸을 셋으로 되돌립니다' : `안 보이는 ${hidden}칸까지 폅니다`}
-      >{craneOpen ? '↩ 접기' : `+${hidden}칸 더 ▾`}</button>
-    ));
-    if (bays.length && !_appStale) return (
-      <div className="sm:w-[75%] sm:h-full sm:min-h-0 sm:border-l sm:border-line sm:pl-1 flex flex-col gap-0.5">
-        <div className="text-2xs text-dim-400 font-bold flex items-center gap-1.5 flex-wrap">
-          <span>지금 작업 중인 베이</span>
-          <span className="text-dim-500 font-normal"> · {cranes.length ? `${cranes.map((c) => `${c.no}호기 ${craneCountOf(c).text}`).join(' · ')} — ` : ''}호기별 자리가 안 와 베이로 묶었습니다</span>
-          {openBtn(bayMore)}
-          {bayHead}
-        </div>
-        <div className={`grid gap-1 items-start sm:items-stretch sm:flex-1 sm:min-h-0 grid-cols-1 ${bays.length >= 5 ? 'sm:grid-cols-5' : bays.length === 4 ? 'sm:grid-cols-4' : bays.length >= 3 ? 'sm:grid-cols-3' : bays.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-1'}`}>{/* 4.24: 폰(시트)은 베이 그림을 세로로 한 칸씩 — 컴(sm 이상)은 종전 그대로 N칸 */}
-          {bays.map((b) => (
-            <div key={`${b.mode}-${b.bay}`} className="flex flex-col gap-0 bg-ink-900/60 border border-line rounded-btn px-0.5 py-0.5 min-w-0 sm:min-h-0" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-baseline gap-1.5 mono text-2xs flex-wrap">
-                <span className="text-sm font-black text-cyan-200">베이 {b.bay}</span>
-                <span className={b.mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{b.mode === 'loading' ? '선적' : '양하'} {b.n}대</span>
-                <span className={`ml-auto ${(Date.now() - (b.lastAt || 0)) < 10 * 60000 ? 'text-emerald-300' : 'text-amber-300'}`}>{fmtAgo(b.lastAt)}</span>
-              </div>
-              <BoardBayCell px={boardTitlePx(bays.length)}
-                fit={{ fill: wide, boundsRef: cardRef, maxH: wide ? null : fitMaxH, boost: zoom, onFit: reportFit(`b${b.mode}-${b.bay}`), force: groupFit }}
-                plan={{ keyInfo, containers: boardContainers[b.mode] || [], compMap: voyage?.[b.mode]?.completed || {},
-                  xrayMap: voyage?.[b.mode]?.xrayList || {}, mode: b.mode,
-                  shipImo: voyage?.info?.imo, shipName: voyage?.info?.vsl, voyageInfo: voyage?.info, voyageKey: v.key,
-                  onOpenContainer: (cc) => { if (onOpenContainer && cc?.cn) onOpenContainer(cc, b.mode); else onOpen(); },
-                  onlyBay: b.bay, compactZoom: 0.36 }} />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-    //  ★ 4.03 — 이 줄까지 왔다 = 베이 묶음 그림(bays)이 없다. 호기 칸에도 그릴 자리가 하나도 없으면 터미널 본선 현황 표를 낸다.
-    const _canDraw = (c) => !!(c.bay && /\d/.test(String(c.bay)) && voyage);
-    const _termOnly = (!cranes.some(_canDraw) || _appStale) && hasTermBoard(voyage?.info);   // 접혀서 안 보이는 호기까지 본다 — 그림이 그려질 호기가 하나라도 있으면 종전 화면 그대로 · 4.05: 앱 입력이 멈췄으면 그림이 있어도 표
-    const termBlock = _termOnly ? <TermBoardPanel info={shownInfo(portMisData, voyage.info)} /> : null;
-    const boxes = _appStale ? [] : _termOnly ? shown.filter((c) => !(c.qc && !_canDraw(c))) : shown;   // 4.05: 멈췄으면 옛 호기 그림을 치우고 표만
-    return (
-      <div className="sm:w-[75%] sm:h-full sm:min-h-0 sm:border-l sm:border-line sm:pl-1 flex flex-col gap-0.5">   {/* 2갱이면 75/2 · 3갱이면 75/3 (grid-cols-N) · PC 는 줄 높이를 다 쓴다 */}
-        <div className="text-2xs text-dim-400 font-bold flex items-center gap-1.5 flex-wrap">
-          <span>{_appStale ? '터미널 본선 현황' : '호기별 작업 베이'}</span>
-          {_appStale && <span className="text-amber-300 font-normal">· 앱 입력 마지막 {fmtAgo(_lastApp)} — 멈춘 동안은 터미널 표를 보입니다</span>}
-          {openBtn(_termOnly && boxes.length === 0 ? 0 : more)}   {/* 4.03: 표가 호기 칸을 대신하면 «+N칸 더» 가 펼칠 것이 없다 */}
-          {bayHead}
-        </div>
-        {/* ★ 4.03 — 검수사 2026-10-04 «수석대쉬보드의 실시간 작업 현황과 콘앱의 실시간 작업 현황이 검수사가 찍지 않으면 안보일 경우 PCTC의 선박별 본선 작업 현황과 동방의 선박별 본선작업 현황을 보여줄수 있게 해주세요».
-            호기별 베이 그림을 하나도 못 그릴 때(= 검수원이 호기·자리를 안 찍음)만 터미널 현황 표를 채운다. 그림이 그려지는 배는 종전 그대로.
-            동방은 QC 합계로 만든 «완료 기록이 와야 그림이 뜹니다» 칸이 이미 있는데, 그 숫자가 표에 다 들어 있어 표로 대신한다. */}
-        {termBlock}
-        {boxes.length === 0 ? (
-          termBlock ? null : <div className="text-2xs text-dim-500">호기별 실적이 아직 없습니다 — 터미널 자료가 오면 여기 그 베이 그림이 뜹니다</div>
-        ) : (
-          <div className={`grid gap-1 items-start sm:items-stretch sm:flex-1 sm:min-h-0 grid-cols-1 ${boxes.length >= 5 ? 'sm:grid-cols-5' : boxes.length === 4 ? 'sm:grid-cols-4' : boxes.length >= 3 ? 'sm:grid-cols-3' : boxes.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-1'}`}>{/* 4.24: 폰(시트)은 세로 한 칸씩 · 컴은 종전 N칸 */}
-            {boxes.map(c => (
-              <div key={c.no} className="flex flex-col gap-0 bg-ink-900/60 border border-line rounded-btn px-0.5 py-0.5 min-w-0 sm:min-h-0" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-baseline gap-1.5 mono text-2xs flex-wrap">
-                  <span className="text-sm font-black text-cyan-200">{c.no}호기</span>
-                  <span className={`font-bold ${c.name ? 'text-emerald-200' : 'text-dim-500'}`}>{c.name ? `검수원 ${c.name}` : '검수원'}{/* 5.37-02: 이름 모르는 호기도 검수원은 있다 — 접속하면 «검수원 홍길동», 접속 안 하면 «검수원»(검수사 2026-12-04 04:30 · 04:53 «검수원 홍길동 접속한경우 검수원 접속안한 경우») */}</span>
-                  {showAi && (!c.name || c.nameAi) && <span className="text-2xs text-dim-400" data-crane-ai={c.no} title={c.name ? '로그인 안 함 — 카톡·미르 등록으로 앱이 적은 작업자' : (c.nameGone ? `작업자 모름 — 마지막 ${c.nameGone}` : '작업자 모름')}>AI</span>}   {/* 5.35-05 검수사 2026-12-02 13:43 «2호기는 작업자 옆에 AI표기» · 13:45 «작업자를 모르는 선박들은 검수원 없음이 아니고 없음에 AI를 붙여주세요 예) 1호기 검수원 AI … AI를 크게 강조할 필요는 없습니다» */}
-                  <span className={craneCountOf(c).mode === 'loading' ? 'text-amber-200' : 'text-blue-200'}>{craneCountOf(c).text}</span>
-                  {/* 한 방향의 수만 보이는데 아래 두 글은 두 방향을 함께 센 수라, 보이는 수와 다를 때는 모두 몇 대인지 먼저 적는다 */}
-                  {((c.fold && c.fold.length > 0) || (c.relab && c.relab.n > 0)) && craneCountOf(c).n !== craneCountOf(c).total && <span className="text-dim-400" data-crane-total={c.no}>(양하·선적 모두 {craneCountOf(c).total}대)</span>}
-                  {/* 4.58: 호기 교체 — 옛 호기는 줄에서 빠지고 여기에 «옛 호기 작업대수 N대 포함»으로 남는다 */}
-                  {c.fold && c.fold.length > 0 && <span className="text-dim-400" data-crane-fold={c.no}>{c.fold.map((f) => `(${f.from}호기 작업대수 ${f.n}대 포함)`).join(' ')}</span>}
-                  {/* 4.84: 사람이 고른 호기가 터미널 베이와 달라 이 호기로 읽은 입력 — 저장값은 그대로 */}
-                  {c.relab && c.relab.n > 0 && <span className="text-amber-300" data-crane-relab={c.no}>{`(입력 호기와 다름 ${c.relab.n}건 · ${Object.entries(c.relab.from).map(([k, n]) => `${k}호기로 입력 ${n}`).join(' ')})`}</span>}
-                  {/* 3.38: 동방도 시각으로 호기·베이를 갈랐으면 그 자리를 말한다 — 자리가 붙은 뒤에도 «자리 없음»이 남으면 화면이 거짓말을 한다 */}
-                  {c.qc ? <span className="text-dim-400">양 {c.dis} · 선 {c.lod}{c.bay && /\d/.test(String(c.bay)) ? ` · 베이 ${c.bay}` : ' · 자리 없음(동방)'}</span> : (c.row || c.tier) ? <span className="text-dim-400">{c.bay ? `베이 ${c.bay}` : ''} {c.row || '--'}-{c.tier || '--'}</span> : null}
-                  <span className={`ml-auto ${(Date.now() - (c.lastAt || 0)) < 10 * 60000 ? 'text-emerald-300' : 'text-amber-300'}`}>{c.src === 'live' ? '앱 접속' : fmtAgo(c.lastAt)}</span>
-                </div>
-                {c.bay && /\d/.test(String(c.bay)) && voyage ? (
-                  <BoardBayCell px={boardTitlePx(boxes.length)}
-                    fit={{ fill: wide, boundsRef: cardRef, maxH: wide ? null : fitMaxH, boost: zoom, onFit: reportFit(`c${c.no}`), force: groupFit }}
-                    plan={{ keyInfo, containers: boardContainers[c.mode || modeOfBoard] || [], compMap: voyage?.[c.mode || modeOfBoard]?.completed || {},
-                      xrayMap: voyage?.[c.mode || modeOfBoard]?.xrayList || {}, mode: c.mode || modeOfBoard,
-                      shipImo: voyage?.info?.imo, shipName: voyage?.info?.vsl, voyageInfo: voyage?.info, voyageKey: v.key,
-                      onOpenContainer: (cc) => { if (onOpenContainer && cc?.cn) onOpenContainer(cc, c.mode || modeOfBoard); else onOpen(); },
-                      onlyBay: c.bay, compactZoom: 0.36 }} />
-                ) : (
-                  <div className="text-2xs text-dim-500 py-3 text-center">{c.qc ? '완료 기록이 와야 그림이 뜹니다' : '베이 미상'}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  })();
-  //  ★ 3.20-04 — 검수사 2026-09-06 «두척이니 작게 보이고 원할때는 한척 작업하는것처럼 크게 보고 닫음 처음처럼 두척이 보이게» ·
-  //    «가고 싶을때 가야 하는데 클릭한번 실수로» · «수석에서 일반 검수앱을 왔다 갔다 하면 안됩니다».
-  //    3.10 은 «배가 하나뿐이면 눌러서 항차로»(onOpen 폴백)를 뒀는데, 그 탓에 카드를 누르면 검수원 화면으로 빠져
-  //    작업 보드를 못 보게 됐다. ⇒ **카드 클릭은 크게 보기 하나**다. 항차로 가는 길은 [항차 열기 →] 버튼뿐 — 눌러야 가는 것이지 스쳐서 가는 것이 아니다.
+  const cranePanel = useCranePanel({ voyage, v, workers, showAi, cranes, rows, focused, zoom, portMisData, onOpen, onOpenContainer, cardRef, keyInfo, boardPages, boardContainers, bayLines });
   const clickCard = () => { if (canFocus && onFocus) onFocus(); };
   return (
     <div ref={cardRef} role="button" tabIndex={0} onClick={clickCard} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); clickCard(); } }}
@@ -2752,81 +2553,7 @@ export function LiveShipCard({ portMisData = null, actor = '', canAct = false, n
           3.20 이 대수를 빼자 꼬리(「지연」·«← 방금»)만 남아 뜻이 안 통했고, 카드마다 한 줄을 그냥 먹고 있었다.
           ⚠ 조용히 사라지는 것이 아니다(규범 §4-3) — 터미널 자료가 멎은 것은 **보드 머리의 수집기 경고**(«수집기가 멈춰 …»)와
             healthcheck 가 말하고, 그 배의 지연·진행은 항차 화면·미르가 답한다. 여기서 없앤 만큼이 그림 높이로 간다. */}
-      {/* ★ 3.11: 별첨 표 실시간 — 검수사 «통계는 선박 밑에 빈공간에 별첨 자료처럼 실시간으로 채워 지는걸» · «/ 가 수직으로 같아야» · «통계 글씨는 작고».
-          입력은 그림과 같은 목록(boardContainers — 리스트 등재 _inList 포함, 감사: 인쇄 별첨 ptkContainers 와 같은 분모). 칸마다 완료/전체. */}
-      {voyage && (() => {
-        const modes = ['discharge', 'loading'].filter(m => (boardContainers[m] || []).length);
-        if (!modes.length) return null;
-        const has45All = modes.some(m => { const L = legendLiveOf(boardContainers[m], m, voyage[m]?.completed); return L.fe['45'].F.n + L.fe['45'].E.n > 0; });
-        const ncol = has45All ? 4 : 3;   // 20' 40' (45') 계 — 표 셋이 같은 열 수·같은 colgroup 이라 «/» 가 표 사이에서도 한 줄
-        //  검수사 «통계가 항목간 간격이 너무 넓습니다. 조금 줄이면 글자를 조금 키워도» — 라벨 28%, 값 쌍은 «완료|/전체» 붙여 쓰고 줄 여백 0
-        //  4.24: 45' 가 있어 값 칸이 여덟이면 라벨 28% → 22% · 글자 16 → 13px(아래 lsc-tables) — 25% 칸(1440 컴 340px)·폰 시트(360~390)에서 «106/106» 이 칸을 넘어 옆 칸과 겹쳤다(R34 실측 OBWH 45칸 · 4.22-04 부터 있던 것). 45' 없는 표는 종전 그대로.
-        const lblPct = has45All ? 22 : 28;
-        const colgroup = <colgroup><col style={{ width: `${lblPct}%` }} />{Array.from({ length: ncol * 2 }).map((_, i) => <col key={i} style={{ width: `${(100 - lblPct) / (ncol * 2)}%` }} />)}</colgroup>;
-        //  제목은 표 위 한 줄(첫 열 안에 넣으면 좁은 폭에서 «20'» 과 겹친다 — 미리보기 실측)
-        const head = (labels) => <thead><tr className="text-dim-400"><th className="text-left px-1"></th>{labels.map((l, i) => <th key={i} className="px-0 text-center" colSpan={2}>{l}</th>)}</tr></thead>;
-        return (<>
-          {/* ★ 4.24 한 줄 요약 — 컴에서 행이 낮으면(통계 칸 높이 210px 미만 · index.css lsc-*) 별첨 표 대신 모드마다 한 줄. 표 전체는 [⤢ 크게]·한 척일 때.
-              숫자는 아래 표와 같은 L(legendLiveOf) 한 벌 — 선사별 · 화물 종류(일반 밖) · 규격별 계(별첨3 계 열). 폰(시트)과 높은 행은 표만 보인다. */}
-          {/* 줄은 눌리지 않는다(shrink-0 — 낮은 칸(1366×768 «크게» 4척)에서 두 줄이 반씩 눌려 겹쳐 보였다, R34 ①-4).
-              4.24 2차(감사 하-1 · 모의 확인 중하-2): 칸에 다 안 들어가는 줄을 칸 밖으로 넘겨(flex-wrap) 숨겼더니 «요약 없는 배» 로 읽혔다 —
-              칸 안에서 위아래로 스크롤한다(4.23-01 별첨 표가 칸 안에서 스크롤되던 것과 같다). 줄은 사라지지 않는다. */}
-          <div className="lsc-compact flex-1 min-h-0 overflow-y-auto flex-col gap-px text-xs leading-snug" style={{ scrollbarWidth: 'thin' }} data-board-compact="1">
-            {modes.map(m => {
-              const L = legendLiveOf(boardContainers[m], m, voyage[m]?.completed);
-              if (!L.n) return null;
-              const line = compactLegendLine(L);
-              return <LegendCompactRow key={m} L={L} mode={m} line={`${m === 'loading' ? '선적' : '양하'} ${line}`} />;
-            })}
-          </div>
-          <div className={`lsc-tables fs-keep flex-1 min-h-0 overflow-auto space-y-1 leading-tight ${has45All ? 'text-sm2' : 'text-base'}`}>{/* 4.24: 별첨 표는 그림처럼 4.22-04 글자(fs-keep) — «크게»에서 18px 로 키우면 25% 칸·폰 시트에서 «106/106» 이 칸을 넘었다(R34 실측). 머리·막대·요약·검수원·합계는 글자 모드를 따른다 */}
-            {modes.map(m => {
-              const L = legendLiveOf(boardContainers[m], m, voyage[m]?.completed);
-              if (!L.n) return null;
-              const tot = (arr) => { const t = { '20': { n: 0, done: 0 }, '40': { n: 0, done: 0 }, '45': { n: 0, done: 0 }, total: { n: 0, done: 0 } }; for (const [, e] of arr) for (const k of ['20', '40', '45', 'total']) { t[k].n += e[k].n; t[k].done += e[k].done; } return t; };
-              const sizes = has45All ? ['20', '40', '45', 'total'] : ['20', '40', 'total'];
-              const mk = (title, rowsIn) => (
-                <div key={title}>
-                  <div className="font-bold text-dim-300 px-1">{title}</div>
-                  <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
-                    {colgroup}{head(has45All ? ["20'", "40'", "45'", '계'] : ["20'", "40'", '계'])}
-                    <tbody>{rowsIn.map(([k, e]) => <tr key={k} className="border-t border-line/60"><td className="px-1 text-dim-200 whitespace-nowrap truncate">{k}</td>{sizes.map(sz => <LegendCell key={sz} e={e[sz]}/>)}</tr>)}</tbody>
-                  </table>
-                </div>
-              );
-              const feRows = ['20', '40', '45'].filter(sz => sz !== '45' || has45All).map(sz => [sz + "'", [L.fe[sz].F, L.fe[sz].E, ...(has45All ? [{ n: 0, done: 0 }] : []), { n: L.fe[sz].F.n + L.fe[sz].E.n, done: L.fe[sz].F.done + L.fe[sz].E.done }]]);
-              const modeK = m === 'loading' ? '선적' : '양하';
-              return (
-                <div key={m} className="space-y-1">
-                  {/* 5.02 (검수사 2026-11-14 «복잡해서 눈에 잘 들어오지 않습니다 — 모션그래픽으로») : 별첨1·2 는 그림(고리·남음·안 끝난 줄만 펼침)이 먼저, 옛 표는 «표로 보기» 안에 그대로 둔다(숫자는 같은 L 한 벌). */}
-                  <LegendHero L={L} rows={L.carriers} mode={m} />
-                  <LegendRows title={`별첨1 · 선사별 (${modeK}) ${L.done}/${L.n}`} rows={L.carriers} mode={m} />
-                  <LegendRows title={`별첨2 · 화물 종류별 (${modeK})`} rows={L.cargos} mode={m} />
-                  <LegendFE title={`별첨3 · 규격별 F/E (${modeK})`} fe={L.fe} mode={m}
-                    emptyLine={L.emptyRf.n > 0 ? emptySplitLabel(L.fe['20'].E.n + L.fe['40'].E.n + L.fe['45'].E.n, L.emptyRf.n) : ''} />
-                  {/* 3.12: 선적은 표 넷 — 검수사 «선적은 표4개가 필요합니다 양하처럼 + 포트별». 5.02-04: 별첨3·4 도 그림으로, 옛 표는 «표로 보기» 안에 그대로(숫자는 같은 L 한 벌). */}
-                  {m === 'loading' && L.pods.length > 0 && <LegendRows title={`별첨4 · 목적지별 (${modeK})`} rows={L.pods} mode={m} />}
-                  <details data-legend-oldtables={m} className="px-1">
-                    <summary className="text-xs text-dim-400 cursor-pointer select-none" style={{ minHeight: 'var(--tap-chip-pc)' }}>표로 보기 (별첨1~4)</summary>
-                    {mk(`별첨1 · 선사별 (${modeK}) ${L.done}/${L.n}`, L.carriers.concat([['합계', tot(L.carriers)]]))}
-                    {mk(`별첨2 · 화물 종류별 (${modeK})`, L.cargos.concat([['합계', tot(L.cargos)]]))}
-                    <div>
-                      <div className="font-bold text-dim-300 px-1">{`별첨3 · 규격별 F/E (${modeK})`}</div>
-                      <table className="w-full border-collapse" style={{ tableLayout: 'fixed' }}>
-                        {colgroup}{head(has45All ? ['Full', 'Empty', '', '계'] : ['Full', 'Empty', '계'])}
-                        <tbody>{feRows.map(([k, cells]) => <tr key={k} className="border-t border-line/60"><td className="px-1 text-dim-200">{k}</td>{cells.map((e, i) => <LegendCell key={i} e={e}/>)}</tr>)}</tbody>
-                      </table>
-                      {/* 4.15-01 (검수사 2026-10-09 15:37): 리퍼 엠티가 있으면 «엠티 N(일반 · 리퍼 엠티)» — 인쇄 별첨3 과 같은 한 줄(utils.emptySplitLabel) */}
-                      {L.emptyRf.n > 0 && <div className="px-1 text-dim-300">{emptySplitLabel(L.fe['20'].E.n + L.fe['40'].E.n + L.fe['45'].E.n, L.emptyRf.n)}</div>}
-                    </div>
-                    {m === 'loading' && L.pods.length > 0 && mk(`별첨4 · 목적지별 (${modeK})`, L.pods.concat([['합계', tot(L.pods)]]))}
-                  </details>
-                </div>
-              );
-            })}
-          </div>
-        </>);
-      })()}
+      <LegendBlock voyage={voyage} boardContainers={boardContainers} />
       {/* 작업 중 검수원 */}
       <div className="flex items-center gap-1 flex-wrap min-h-[18px]">
         <CrewHeadChip v={v} voyage={voyage} appCount={(workers || []).length + (standby || []).length + (chiefs || []).length} departed={departed} className="text-2xs" />
@@ -2864,8 +2591,8 @@ export function LiveShipCard({ portMisData = null, actor = '', canAct = false, n
       </div>
       </div>
       {cranePanel}
-      {rampCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-ramp="1">{rampCranes.map((c) => `램프(105) ${c.done}대${c.name ? ' · ' + c.name : ''}`).join(' / ')}</div>}
-      {stoppedCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-stopped={stoppedCranes.map((c) => c.no).join(',')}>{stoppedCranes.map((c) => c.withdrawn ? `${c.no}호기 ${c.done}대 · ${c.moveAt ? `${clockText(c.moveAt, Date.now())} ` : ''}${CRANE_MOVE_KO[c.moveKind] || '철수'}` : c.finished ? `${c.no}호기 ${c.done}대 · 작업 끝 철수` : `${c.no}호기 ${c.done}대 · 작업 없음 ${c.idleMin}분`).join(' / ')}</div>}
+      {rampCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-ramp="1">{rampCranes.map(rampTextOf).join(' / ')}</div>}
+      {stoppedCranes.length > 0 && <div className="text-xxs text-dim-400 px-1 pb-1" data-crane-stopped={stoppedCranes.map((c) => c.no).join(',')}>{stoppedCranes.map((c) => stoppedTextOf(c)).join(' / ')}</div>}
     </div>
   );
 }
@@ -2948,61 +2675,7 @@ function timeAgo(ts) {
   return `${Math.floor(sec/86400)}일 전`;
 }
 
-export function computeStats(section, mode, shiftSet, keepOnboard) {   // 2.89-06 · 4.48 keepOnboard · 4.53: 연막검사가 동작으로 재도록 내보낸다(HomePage.computeStats 와 같은 사정)
-  // V7.40: 평택분 판정을 모드별로 정확히 (지침 7.1 — 양하=POD평택, 선적=POL평택).
-  //   이전: POL∨POD 평택이면 카운트 → 양하 EDI에서 평택발 타항행 컨까지 평택분으로 잡혀 과대 집계.
-  //  ★ 4.24 (NaN 수리) — 구역이 없을 때도 아래 끝 줄과 **같은 모양**을 돌려준다. 종전엔 workTotal·workDone 이 없어
-  //    voyageStats 의 totalDone·totalAll 이 undefined + 수 = NaN 이 됐다(한쪽 구역 없는 항차 — 사본 17항차 중 11항차):
-  //    「전체 확인」 «NaN / NaN대» · 보드 카드 하단 «NaN /NaN (0%)». 합산하는 쪽(voyageStats·total·LiveShipCard)은 이 값만 더한다 — 판정은 여기 한 곳.
-  if (!section) return { total: 0, done: 0, workTotal: 0, workDone: 0, extra: 0, ptk: 0, matched: 0, missing: 0, forecastEdi: false, planSlots: 0 };
-  const ediContainers = section.ediContainers || {};
-  const records = section.records || {};
-  const completed = section.completed || {};
-  const ediValues = Object.values(ediContainers);
-  const ptkCns = new Set();
-  // V9.37-02: 홈 카드(HomePage.computeStats)와 **같은 규칙**. 플랜 가상 EDI는 cn 이 없어(확답 ④)
-  //   c.cn 으로 넣으면 undefined 가 Set에서 1개로 합쳐진다(TMPZ 370 → 1). 키를 폴백 식별자로.
-  Object.entries(ediContainers).forEach(([key, c]) => {
-    if (!c) return;
-    const isPtk = mode === 'discharge' ? isPyeongtaekPort(c.pod)
-      : mode === 'loading' ? isPyeongtaekPort(c.pol)
-      : (isPyeongtaekPort(c.pol) || isPyeongtaekPort(c.pod));
-    if (isPtk) ptkCns.add(c.cn || key);
-  });
-  // TallyOne 1.11: 모수에서 **반대 방향 리스트**를 뺀다. 항차번호가 방향까지 같은 배(N_N 타입)는
-  //   메일함 폴더가 하나라 양하·선적 리스트가 섞여 들어와, 양하 카드가 두 리스트를 합산해
-  //   `평택 778`(= 양하 371 + 선적 407) 로 나왔다(SWSP 2606N, 2026-08-06 실측).
-  //   POL/POD 로 확정된 것만 뺀다 — 근거 없는 레코드는 그대로 센다.
-  const recordCns = new Set(ownDirCns(records, mode).filter((cn) => !isShiftOffPtk(shiftSet, records, mode, cn)));   // 2.89-06 · 4.16: 문지기 한 벌
-  //  3.26: 부킹 자리를 실번호가 다 채운 모드 — 자리를 빼고 실번호를 EDI 평택 대상으로(홈 카드 HomePage.computeStats 와 같은 규칙).
-  const _bfill = bookingFillOfSec(section, mode);
-  if (_bfill && _bfill.filled) {
-    [...ptkCns].filter(cn => String(cn).startsWith('__')).forEach(cn => ptkCns.delete(cn));
-    recordCns.forEach(cn => ptkCns.add(cn));
-  }
-  //  ★ 4.53 — 선적 EDI 가 확정한 본선 잔류(시프팅 집합에 든 지시 컨)는 EDI 평택분에서 뺀다(홈 computeStats 와 같은 한 벌 — 안 빼면 보드에 «누락 2»).
-  if (mode === 'discharge') for (const cn of keepInShiftOf(keepOnboard, shiftSet)) ptkCns.delete(cn);
-  //  4.48-03: 선사 지시 본선 잔류는 예정 — 평택분 합계에서 빼지 않는다(홈 computeStats 와 같은 한 벌
-  const _mfnPtk = mode === 'discharge' ? mfnInPtkOf(section, ptkCns) : new Set();   // 4.62-05: MFN 은 매칭도 누락도 아니다 — 홈 카드와 같은 함수 한 벌(검수사 2026-11-01 19:17 «44와 43» · 19:25 «매칭 234 → 235»)
-  const matched = [...ptkCns].filter(cn => recordCns.has(cn) && !_mfnPtk.has(cn)).length;
-  // V9.37-02: 플랜 슬롯(자리)은 누락이 아니다 — 컨번호는 NOLIST 담당. 3.26: 부킹 자리 `__BOOK_` 도 자리다.
-  const planSlots = [...ptkCns].filter(cn => String(cn).startsWith('__')).length;
-  const missing = Math.max(0, ptkCns.size - matched - planSlots - _mfnPtk.size);
-  //  2.89-07: 작업량·완료는 progressOf 한 벌(홈 카드·현황 요약과 같은 숫자) —
-  //    작업량 = 리스트+시프팅 · 완료 = 리스트완료+이 모드 모브 · extra = 분모 밖 완료(V9.57 I4 유지).
-  const prog = progressOf(section, mode, shiftSet, ptkCns, keepOnboard);   // 4.48: 본선 잔류(양하만 쓴다)
-  //  ★ 4.16: 막대 = 평택분(홈 카드와 같은 한 벌). 작업량(평택분 + 이 모드 모브)은 workTotal·workDone — 보드 전체 % 가 쓴다.
-  const total = prog.ptk.total;
-  const done = prog.ptk.done;
-  const workTotal = prog.total, workDone = prog.done;
-  const extra = prog.extra;
-  // V8.90: 예상 EDI 판정(홈 카드와 동일 규칙) — 리스트가 있는데 매칭 0이면 예상(프리스토우) EDI.
-  const virtual = ediValues.some(c => c && (c._virtualFromList || c._virtualFromPlan));
-  const forecastEdi = !virtual && ptkCns.size > 0 && recordCns.size > 0 && matched === 0;
-  return { total, done, workTotal, workDone, extra, ptk: ptkCns.size, matched, missing, forecastEdi, planSlots };  // V9.57(I4): extra 추가 · 4.16: 작업량
-}
 
-// ── V9.17: 완료 보관소 (archive 노드) — 열람·복원·1년 정리. 수석 전용 조작. ──
 function ArchiveRestoreSection({ chief }) {
   const [items, setItems] = useState(null);   // null=아직 안 불러옴
   const [busy, setBusy] = useState(false);
@@ -3352,32 +3025,7 @@ export function Fold({ id, title, open, onToggle, children }) {   // 4.39: 위�
 }
 
 // ── 4.24 수석 상황판 조각 ─────────────────────────────────────────────
-//  막대 % 한 벌 — MiniBar(보드 행) · LiveShipCard 아래 합계 · 폰 카드가 같은 식으로 센다(100% 클램프 V9.57 I4).
-export function pctOf(done, total) { return total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0; }
-//  그 항차의 가장 늦은 완료 시각(양하·선적) — 보드에 올리는 «30분 안에 완료» 판정과 폰 카드 «최근 완료 N분 전» 이 같이 쓴다.
-export function lastCompletedAt(voyage) {
-  let t = 0;
-  for (const m of ['discharge', 'loading']) for (const r of Object.values(voyage?.[m]?.completed || {})) if (r && r.at > t) t = r.at;
-  return t;
-}
-//  항차 표기 «양하 / 선적» — 보드 카드 머리·폰 카드·폰 시트 머리 한 벌(종전 LiveShipCard 안 식 그대로).
-export function voyPairOf(info) {
-  const d = info?.voy_d, l = info?.voy_l, vv = info?.voy;
-  if (d && l && d !== l) return `${d} / ${l}`;
-  return d || l || vv || '';
-}
-//  보드 통계 칸 «한 줄 요약» — 별첨 표와 같은 L(legendLiveOf) 에서: 선사별 · 화물 종류(일반 밖) · 규격별 계(20'·40'·45' — 별첨3 계 열과 같은 수).
-export function compactLegendLine(L) {
-  const parts = [];
-  for (const [k, e] of L.carriers || []) parts.push(`${k} ${e.total.done}/${e.total.n}`);
-  for (const [k, e] of L.cargos || []) if (k !== '일반') parts.push(`${k} ${e.total.done}/${e.total.n}`);
-  for (const sz of ['20', '40', '45']) {
-    const f = L.fe?.[sz]; if (!f) continue;
-    const n = f.F.n + f.E.n; if (!n) continue;
-    parts.push(`${sz}' ${f.F.done + f.E.done}/${n}`);
-  }
-  return parts.join(' · ');
-}
+
 //  창을 여는 문 / 화면을 옮기는 문 — 접힘(Fold) 머리와 같은 규격(높이 44 · 같은 글자). 종전 소유자 메뉴 «👥 인원 관리» 단추와 같은 모양.
 function DoorBtn({ id, title, sub = '', onClick, label = '창 열기 ▶' }) {
   return (

@@ -4069,11 +4069,11 @@ export function termGangsOf(info, voyage = null) {
   const L = voyage ? craneLeftNowOf(voyage) : null;
   return Object.entries(gc).filter(([k, g]) => g && (Number(g.disRest) || 0) + (Number(g.lodRest) || 0) > 0 && !(L && L.left.has(crewCraneNo(g.qc || g.gc || k)))).length;
 }
-function formatEta(parsed, allContainers, ctx) {
-  //  ★ 4.40-01 (검수사 2026-10-20 20:07 «몇시에 끝나 같은 질문을 검수앱과 콘앱에 하면 답변이 틀리게 나옵니다 검수앱은 자세히 시간 설명까지 콘앱은 남은 갯수만») —
-  //    이 답이 나갔다는 표식을 부른 쪽 ctx 에 남긴다. 미르(mir.js)는 이것과 «끝나는 시각을 묻는 말»(ETA_ASK_RE)을 함께 보고 강한 답(via 'eta')으로 친다 —
-  //    «몇 시쯤 끝나»·«끝날까»·«끝날 것 같아» 처럼 사전에 없는 낱말이 붙었다고 모델로 보내면, 모델 답이 앱마다 달라졌다(콘앱 «남은 대수만»).
-  if (ctx && typeof ctx === 'object') { try { ctx._etaAnswered = true; } catch (e) { /* 얼린 ctx 면 표식 없이 — 답은 그대로 */ } }
+//  ★ «몇 시에 끝나» 의 셈 — 미르 답(formatEta)과 수석 상황판(mir.voyageEtaOf)이 같이 부른다. 글은 만들지 않는다.
+//    kind: 'eta'(시각이 나옴) · 'ask'(다음 근무 갱 수를 물어야 함 — askKind) · 'done' · 'early'(시작 전·기록 2건 미만 — stage) · 'none'(페이스를 못 잼).
+//    ctx.etaNow 를 주면 그 시각으로 센다(안 주면 지금).
+export function etaCoreOf(allContainers, ctx) {
+  const _now = () => Number(ctx && ctx.etaNow) || Date.now();
   // allContainers는 호출부에서 이미 평택분만 넘어옴(SearchPanel _ptk 필터).
   //   반환은 다른 답변과 동일하게 '문자열' — 첫 줄이 음성으로 읽히므로 첫 줄에 대화체 한 문장.
   //  3.53-12 (검수사 «총 잔여갯수를 그날 시간당 처리갯수와 갱수로 나눠서») — 잔여는 **항차 전체(양하+선적 평택분)** 다.
@@ -4089,7 +4089,57 @@ function formatEta(parsed, allContainers, ctx) {
   const _split = _vc && _vc.byMode ? ['discharge', 'loading'].filter((m) => _vc.byMode[m] && _vc.byMode[m].total > 0)
     .map((m) => `${m === 'loading' ? '선적' : '양하'} ${_vc.byMode[m].total - _vc.byMode[m].done}`).join(' · ') : '';
 
-  if (total > 0 && remain === 0) {
+  const base = { total, doneCount, remain, split: _split, vc: _vc };
+  if (total > 0 && remain === 0) return { kind: 'done', ...base };
+  if (doneCount === 0) return { kind: 'early', stage: 'start', ...base };
+  //  3.53-12: 페이스 재료는 항차 전체 완료 시각이다 — 열린 탭(예: 선적 0대)만 보고 «기록 부족»이라 하지 않는다.
+  const _atsAll = (Array.isArray(ctx?.voyageDoneAts) && ctx.voyageDoneAts.length) ? ctx.voyageDoneAts : doneAts;
+  if (_atsAll.length < 2) return { kind: 'early', stage: 'few', ...base };
+
+  //  ★ 3.6 — 최근 20대 «간격»이 아니라 **전체 실작업 시간**으로 잰다(몰아 입력 방어). 위 paceFromRecords 참조.
+  //  3.6-01: 페이스는 **이 배 전체**(양하+선적)로 잰다 — 분모가 접안~이안이므로 분자도 그래야 한다.
+  //    항차 전체 완료를 못 받았으면(옛 호출) 이 화면 것으로라도 잰다.
+  const _paceAts = _atsAll;
+  //  ⚠ 여기서 **키를 골라 리터럴을 짜지 마라.** 감사가 두 번 잡은 자리다 —
+  //    고를 때마다 하나씩 빠뜨려 통계탭과 미르가 다른 답을 냈다(43.7 vs 17.8, 2.46배).
+  //    항차 info 를 통째로 깔고 ctx 의 평평한 키로 덮는다. 그러면 새 키가 늘어도 저절로 따라온다.
+  const _info = _infoOf(ctx);   // 3.53-12: 작업 속도(speedFromRecords)와 같은 분모 — 보고 구간·첫 터미널 완료는 paceNowOf 가 얹는다
+  const _P = paceNowOf(_paceAts, _info, ctx && ctx.voyage, _now());   // 3.6: 부두·선석·갱 수를 한 덩어리로 / 4.76: 지금 일하는 호기 수·최근 120 실작업분 속도로 덮는다
+  if (!_P.ok) return { kind: 'none', ...base, P: _P, info: _info };
+  //  갱당 시간당 × **지금 조의** 갱 수 — 잰 구간의 갱 수(조마다 gangsShift)와 지금 갱 수가 다르면 여기서 갈린다(같으면 perHour 와 같다).
+  const perHour = _P.perGangHour * _P.gangs;
+  //  ★ 5.49 끝나는 시각은 **무브**로 센다(검수사 2026-12-10 07:57 «대수가 아니고 무브수로») — 남은 무브 = 남은 대수 − 남은 트윈 쌍(mir.js 가 twinSplitOf 한 벌로 ctx.etaMoves 에 실음).
+  //    갱당 시간당 무브 = 미르 규칙 25·30(gangRateOf — 검수사 2026-10-04 «정상적인 작업일때 무브수로 계산해서 1시간당 갱당 30무브»). 최근 실측 무브는 참고로만 보인다
+  //    (양하 풀컨 실측으로 트윈 엠티 선적을 재면 크게 늦게 나온다 — PCSZ 2637E 실측 13.5 ↔ 규칙 30). 쉬는 시간은 종전대로 근무표로 건너뛴다.
+  const _EM = (ctx && ctx.etaMoves && ctx.etaMoves.remainMoves > 0 && remain > 0) ? ctx.etaMoves : null;
+  const _mvGang = _EM ? _EM.ruleRate : 0;
+  //  5.49-03 주간·야간 갱 수 — 지금 근무 안에 못 끝나면 다음 근무 갱 수를 되묻고(ctx.gangPlan 이 없을 때), 답을 받으면 근무마다 그 갱 수로 센다.
+  const _KO = { day: '주간', night: '야간' };
+  let _SH = null;
+  const _g0 = _EM ? Math.max(_P.gangs, termGangsOf(_info, ctx && ctx.voyage)) : _P.gangs;
+  if (_EM && !isNoRestShip(_info)) {
+    try { _SH = shiftEtaOf(_now(), Math.min(_EM.remainMoves, remain), _mvGang, _P.pier || ctx?.pier, _g0, (ctx && ctx.gangPlan) || null); } catch (e) { console.warn('[미르] 근무별 갱 수 계산 실패 — 지금 갱 수로 셉니다:', e); _SH = null; }
+  }
+  if (_SH && _SH.ask) {
+    return { kind: 'ask', askKind: _SH.ask, ...base, moves: Math.min(_EM.remainMoves, remain), gangs: _P.gangs, recent: _P.recent || null, P: _P, EM: _EM, mvGang: _mvGang, SH: _SH, g0: _g0, info: _info };
+  }
+  const remainMin = _SH && _SH.eta ? _SH.workMin : _EM ? Math.round((Math.min(_EM.remainMoves, remain) / (_mvGang * _P.gangs)) * 60) : Math.round((remain / perHour) * 60);
+  // 1.68: 중식·야식·티타임·조 사이 공백을 건너뛰어 계산한다(터미널별 근무시간표 — 검수사 확정).
+  const eta = _SH && _SH.eta ? _SH.eta : addWorkMinutes(_now(), remainMin, _P.pier || ctx?.pier, { noRest: isNoRestShip(_info) });
+  const _gangWord = _SH && _SH.used ? ['day', 'night'].filter((k) => _SH.used[k]).map((k) => `${_KO[k]} ${_SH.used[k]}갱`).join(' → ') : '';   // ★ 일괄수리(2026-11-10): 휴게 없는 배(OBWH·RZOR)는 쉬는 창을 건너뛰지 않는다   // 3.6: 잰 부두와 그리는 부두를 같게(재감사 P2-1)
+  return { kind: 'eta', etaMs: eta.getTime(), workMin: remainMin, ...base, moves: _EM ? Math.min(_EM.remainMoves, remain) : remain, gangs: _P.gangs, recent: _P.recent || null,
+    P: _P, EM: _EM, mvGang: _mvGang, gangWord: _gangWord, perHour, info: _info };
+}
+
+function formatEta(parsed, allContainers, ctx) {
+  //  ★ 4.40-01 (검수사 2026-10-20 20:07 «몇시에 끝나 같은 질문을 검수앱과 콘앱에 하면 답변이 틀리게 나옵니다 검수앱은 자세히 시간 설명까지 콘앱은 남은 갯수만») —
+  //    이 답이 나갔다는 표식을 부른 쪽 ctx 에 남긴다. 미르(mir.js)는 이것과 «끝나는 시각을 묻는 말»(ETA_ASK_RE)을 함께 보고 강한 답(via 'eta')으로 친다 —
+  //    «몇 시쯤 끝나»·«끝날까»·«끝날 것 같아» 처럼 사전에 없는 낱말이 붙었다고 모델로 보내면, 모델 답이 앱마다 달라졌다(콘앱 «남은 대수만»).
+  if (ctx && typeof ctx === 'object') { try { ctx._etaAnswered = true; } catch (e) { /* 얼린 ctx 면 표식 없이 — 답은 그대로 */ } }
+  const C = etaCoreOf(allContainers, ctx);
+  const { total, doneCount, remain, vc: _vc } = C;
+  const _split = C.split;
+  if (C.kind === 'done') {
     return `작업 다 끝났어요. 수고 많으셨습니다.\n🎉 평택분 ${total}대 전부 완료했어요.`;
   }
   // 1.93-01 (검수사 실측 «미르야 얼마나 걸릴까?» 가 «몇 대 진행되면…»으로 끝남): 시작 전·페이스 부족이면
@@ -4117,49 +4167,27 @@ function formatEta(parsed, allContainers, ctx) {
     return `${label} 크레인 ${cr}대가 같이 하면 약 ${hh ? hh + '시간 ' : ''}${mm}분 예상이에요.${cr > 1 ? ` (1대면 약 ${h1}시간 ${m1}분)` : ''}\n${src_} ${rec.movesPerCraneHour}무브/크레인h · ${remain}대=무브로 계산(트윈 미반영 — 20피트 트윈이 많으면 실제는 더 빨라요) · 해치커버·식사 별도`;
   };
   const _spFail = ctx?.shipSpeed?.__error ? '\n작업 속도 자료는 읽지 못했습니다.' : '';
-  if (doneCount === 0) {
+  if (C.kind === 'early' && C.stage === 'start') {
     const g = _speedGuess('아직 시작 전인데,');
     if (g) return g;
     return `아직 시작 전이에요. 평택분 ${total}대 남았어요.\n몇 대 진행되면 페이스를 보고 완료 시각을 알려드릴게요.${_spFail}`;
   }
-  //  3.53-12: 페이스 재료는 항차 전체 완료 시각이다 — 열린 탭(예: 선적 0대)만 보고 «기록 부족»이라 하지 않는다.
-  const _atsAll = (Array.isArray(ctx?.voyageDoneAts) && ctx.voyageDoneAts.length) ? ctx.voyageDoneAts : doneAts;
-  if (_atsAll.length < 2) {
+  if (C.kind === 'early') {
     const g = _speedGuess(`${remain}대 남았어요.`);
     if (g) return g;
     return `${remain}대 남았어요. 조금 더 진행되면 끝날 시각을 알려드릴게요.\n완료 ${doneCount}대 · 남은 ${remain}대 — 아직 페이스를 잴 기록이 부족해요.${_spFail}`;
   }
 
-  //  ★ 3.6 — 최근 20대 «간격»이 아니라 **전체 실작업 시간**으로 잰다(몰아 입력 방어). 위 paceFromRecords 참조.
-  //  3.6-01: 페이스는 **이 배 전체**(양하+선적)로 잰다 — 분모가 접안~이안이므로 분자도 그래야 한다.
-  //    항차 전체 완료를 못 받았으면(옛 호출) 이 화면 것으로라도 잰다.
-  const _paceAts = _atsAll;
-  //  ⚠ 여기서 **키를 골라 리터럴을 짜지 마라.** 감사가 두 번 잡은 자리다 —
-  //    고를 때마다 하나씩 빠뜨려 통계탭과 미르가 다른 답을 냈다(43.7 vs 17.8, 2.46배).
-  //    항차 info 를 통째로 깔고 ctx 의 평평한 키로 덮는다. 그러면 새 키가 늘어도 저절로 따라온다.
-  const _info = _infoOf(ctx);   // 3.53-12: 작업 속도(speedFromRecords)와 같은 분모 — 보고 구간·첫 터미널 완료는 paceNowOf 가 얹는다
-  const _P = paceNowOf(_paceAts, _info, ctx && ctx.voyage);   // 3.6: 부두·선석·갱 수를 한 덩어리로 / 4.76: 지금 일하는 호기 수·최근 120 실작업분 속도로 덮는다
-  if (!_P.ok) {
+  if (C.kind === 'none') {
+    const _P = C.P;
     const why = _P.why === 'dirty'
       ? '완료 시각 기록이 고르지 않아 페이스를 못 재요.'
       : '아직 페이스를 잴 만큼 시간이 안 지났어요. 조금 더 진행되면 다시 물어봐 주세요.';
     return `${remain}대 남았어요.\n${why}\n완료 ${doneCount} / 전체 ${total}`;
   }
-  //  갱당 시간당 × **지금 조의** 갱 수 — 잰 구간의 갱 수(조마다 gangsShift)와 지금 갱 수가 다르면 여기서 갈린다(같으면 perHour 와 같다).
-  const perHour = _P.perGangHour * _P.gangs;
-  //  ★ 5.49 끝나는 시각은 **무브**로 센다(검수사 2026-12-10 07:57 «대수가 아니고 무브수로») — 남은 무브 = 남은 대수 − 남은 트윈 쌍(mir.js 가 twinSplitOf 한 벌로 ctx.etaMoves 에 실음).
-  //    갱당 시간당 무브 = 미르 규칙 25·30(gangRateOf — 검수사 2026-10-04 «정상적인 작업일때 무브수로 계산해서 1시간당 갱당 30무브»). 최근 실측 무브는 참고로만 보인다
-  //    (양하 풀컨 실측으로 트윈 엠티 선적을 재면 크게 늦게 나온다 — PCSZ 2637E 실측 13.5 ↔ 규칙 30). 쉬는 시간은 종전대로 근무표로 건너뛴다.
-  const _EM = (ctx && ctx.etaMoves && ctx.etaMoves.remainMoves > 0 && remain > 0) ? ctx.etaMoves : null;
-  const _mvGang = _EM ? _EM.ruleRate : 0;
-  //  5.49-03 주간·야간 갱 수 — 지금 근무 안에 못 끝나면 다음 근무 갱 수를 되묻고(ctx.gangPlan 이 없을 때), 답을 받으면 근무마다 그 갱 수로 센다.
-  const _KO = { day: '주간', night: '야간' };
-  let _SH = null;
-  const _g0 = _EM ? Math.max(_P.gangs, termGangsOf(_info, ctx && ctx.voyage)) : _P.gangs;
-  if (_EM && !isNoRestShip(_info)) {
-    try { _SH = shiftEtaOf(Date.now(), Math.min(_EM.remainMoves, remain), _mvGang, _P.pier || ctx?.pier, _g0, (ctx && ctx.gangPlan) || null); } catch (e) { console.warn('[미르] 근무별 갱 수 계산 실패 — 지금 갱 수로 셉니다:', e); _SH = null; }
-  }
-  if (_SH && _SH.ask) {
+  if (C.kind === 'ask') {
+    const { EM: _EM, mvGang: _mvGang, SH: _SH, g0: _g0 } = C;
+    const _KO = { day: '주간', night: '야간' };
     const k = _KO[_SH.ask], g0 = (ctx && ctx.gangPlan && ctx.gangPlan[_SH.curKind]) || _g0, alt = g0 >= 3 ? g0 - 1 : g0 + 1;
     return (
       `${remain}대 남았어요. 트윈 ${_EM.twinPairs}쌍을 빼면 ${Math.min(_EM.remainMoves, remain)}무브예요. 지금은 ${g0}갱인데 ${k}도 ${g0}갱인가요? ${alt}갱인가요? 또는 계속 ${g0}갱인가요?\n` +
@@ -4170,10 +4198,8 @@ function formatEta(parsed, allContainers, ctx) {
       + (_vc && _vc.term ? `\n📡 ${_vc.term} 본선현황 기준 — 양하 ${_vc.byMode.discharge.done}/${_vc.byMode.discharge.total} · 선적 ${_vc.byMode.loading.done}/${_vc.byMode.loading.total}` : '')
     ).replace(/\n$/, '');
   }
-  const remainMin = _SH && _SH.eta ? _SH.workMin : _EM ? Math.round((Math.min(_EM.remainMoves, remain) / (_mvGang * _P.gangs)) * 60) : Math.round((remain / perHour) * 60);
-  // 1.68: 중식·야식·티타임·조 사이 공백을 건너뛰어 계산한다(터미널별 근무시간표 — 검수사 확정).
-  const eta = _SH && _SH.eta ? _SH.eta : addWorkMinutes(Date.now(), remainMin, _P.pier || ctx?.pier, { noRest: isNoRestShip(_info) });
-  const _gangWord = _SH && _SH.used ? ['day', 'night'].filter((k) => _SH.used[k]).map((k) => `${_KO[k]} ${_SH.used[k]}갱`).join(' → ') : '';   // ★ 일괄수리(2026-11-10): 휴게 없는 배(OBWH·RZOR)는 쉬는 창을 건너뛰지 않는다   // 3.6: 잰 부두와 그리는 부두를 같게(재감사 P2-1)
+  const { P: _P, EM: _EM, mvGang: _mvGang, gangWord: _gangWord, perHour, workMin: remainMin } = C;
+  const eta = new Date(C.etaMs);
   const hh = eta.getHours(), mm = eta.getMinutes();
   const ampm = hh < 12 ? '오전' : '오후';
   const h12 = hh % 12 === 0 ? 12 : hh % 12;

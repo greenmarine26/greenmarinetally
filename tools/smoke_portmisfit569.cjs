@@ -191,7 +191,10 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
         if (q !== '우리가 작업해야 하는 배야') { const b = run('TMPZ_2044E', q, cone, '동부두 13번선석'); ok(`${w} TMPZ 2044E «${q === '자료' ? '모델에 넘기는 자료' : q}» — 선석이 다르면(13번) 그대로 말한다`, /13번선석/.test(b), b.slice(0, 300)); }
       } }
     //  홈에서 «오늘 브리핑»(배 여럿) — 그 갈래도 같은 판정
-    const info = { ...clone(FX.live.TMPZ_2044E), planDate: '2026-12-24 18:00 ~ 2026-12-25 09:00' }, v = { info, discharge: { ediContainers: {} }, loading: {} };
+    //  5.77: 브리핑의 «오늘·내일»은 new Date() 를 읽어 Date.now 를 묶어도 진짜 날이다 — 12-25 로 못 박아 두니 12-26 부터 떨어졌다. 진짜 오늘 18시부터 내일 9시로 만든다.
+    const _dk = (o) => { const d = new Date(realNow()); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const BRIEF_PLAN = `${_dk(0)} 18:00 ~ ${_dk(1)} 09:00`;
+    const info = { ...clone(FX.live.TMPZ_2044E), planDate: BRIEF_PLAN }, v = { info, discharge: { ediContainers: {} }, loading: {} };
     const h = String(M.answerOneRaw('오늘 브리핑', { app: 'tally', voyages: { TMPZ_2044E: v }, flat: [], containers: [], pilotForecast: {}, portMisData: PM, matchPortMis: M.matchPortMis, lookPortMis: M.lookPortMis, isChief: true, _trace: {} }) || '');
     ok('홈 «오늘 브리핑» — 배별 개요도 지난 선석을 말하지 않는다', /부두: PNCT/.test(h) && !/15번선석/.test(h), h.slice(0, 300));
     //  수석 대기 화면 줄 · 본선 현황 표

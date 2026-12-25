@@ -310,11 +310,11 @@ ok('없는 배 · 자료 없음 — 아무것도 안 그린다', h2 === '' && h3
 
 console.log('[14] 화면 소스 자리 — 판정은 utils 한 벌, 화면은 결과만');
 const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const home = src('src/pages/HomePage.jsx'), cdm = src('src/components/ContainerDetailModal.jsx'), dp = src('src/components/DiagnosticsPanel.jsx'), chief = src('src/pages/ChiefDashboard.jsx'), wb = src('src/workBays.js');
+const home = src('src/pages/HomePage.jsx'), cdm = src('src/components/ContainerDetailModal.jsx'), dp = src('src/components/DiagnosticsPanel.jsx'), chief = src('src/pages/ChiefDashboard.jsx') + src('src/components/BoardParts.jsx'), wb = src('src/workBays.js');
 ok('홈 베이 카드 — mfnSwapSuspectsOf · bayCardSwapOf · planBayIndexOf · 카드 안 data-bay-swap 표식', /mfnSwapSuspectsOf\(voyage, null, nowMin/.test(home) && /nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/.test(home) && /bayCardSwapOf\(g, _sw/.test(home) && /planBayIndexOf\(section, fb\)/.test(home) && /data-bay-swap=/.test(home) && /\{g\.sw\.pairs\.every\(\(p\) => p\.confirmed\) \? 'MGN' : 'MGN 후보'\} −/.test(home) && /MFN \+/.test(home));
 ok('컨 상세 — MGN 후보 상자(data-mgn-box) · MFN 짝 줄(data-mfn-swap) · 터미널 계획 자리', /data-mgn-box=/.test(cdm) && /data-mfn-swap=/.test(cdm) && /data-mfn-termpos=/.test(cdm) && /mfnSwapSuspectsOf\(mfnVoyage, _mfnU, _swMin/.test(cdm) && /useMinuteNow\(\)/.test(cdm));
 ok('자료 점검 상자 — 맞바꿈 의심 묶음(data-recon-group="swap")', /data-recon-group="swap"/.test(dp) && /mgnSwapText\(p\)/.test(dp));
-ok('수석 상황판 — 컴 카드·폰 카드 둘 다 SwapSuspectAlert · 상황판 시계(hbNow)를 분으로 넘김', (chief.match(/<SwapSuspectAlert voyage=\{voyage\} nowMin=\{nowMin\}/g) || []).length === 2 && (chief.match(/nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/g) || []).length === 3);
+ok('수석 상황판 — 컴 카드·폰 카드 둘 다 SwapSuspectAlert · 새 숫자판 경고 판까지 상황판 시계(hbNow)를 분으로 넘김', (chief.match(/<SwapSuspectAlert voyage=\{voyage\} nowMin=\{nowMin\}/g) || []).length === 2 && (chief.match(/nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/g) || []).length === 4);
 const mc = src('src/minuteClock.js');
 ok('새 분 시계는 한 곳(src/minuteClock.js)에 setInterval 하나', (mc.match(/setInterval\(/g) || []).length === 1 && ['src/pages/VoyagePage.jsx', 'src/components/ContainerDetailModal.jsx'].every((f) => /from '\.\.\/minuteClock\.js'/.test(src(f))));
 const vp = src('src/pages/VoyagePage.jsx'), bp = src('src/components/BayPlan.jsx');
@@ -382,7 +382,7 @@ console.log('[15] 5.44-01 — 라이브 확인(09:25) 결함 손질 · 덧붙임
   const n30 = U.mfnNote(1, cs.total, 0, U.mgnCountsOf(S.pairs));
   ok(`0930 총계 글 «${cs.total} ${n30}» — 리스트 393 + MFN 1 · MGN 후보 1(후보는 빼지 않음)`, n30 === '(리스트 393 + MFN 1 · MGN 후보 1)', n30);
   ok('남은 수 옆 글 «MGN 후보 1» 한 벌 · 0 이면 빈 글', U.mgnLeftNote(S.pairs.length) === 'MGN 후보 1' && U.mgnLeftNote(0) === '');
-  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), chief = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8');
+  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), chief = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8') + fs.readFileSync(path.join(ROOT, 'src/components/BoardParts.jsx'), 'utf8');
   ok('홈 «남음» 옆 · 수석 «양하 남은» 줄 옆이 mgnLeftNote 한 벌(판정 mfnSwapSuspectsOf)', /data-side-rem-mgn=\{mgnN\}/.test(home) && /mgnLeftNote\(mgnN\)/.test(home) && /mgnLeftNote\(mgnCountsOf\(swapBoard\.pairs\)\.cand\)/.test(chief) && /bayDoneTextOf\(S\) \+ \(_mg/.test(chief));
   //  ⑥ 메모 의존 — 제자리 수정(dis 값만 바뀜)도 다시 센다
   const vm = clone(f30); vm.key = 'MCSN_647N';

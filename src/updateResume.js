@@ -21,6 +21,11 @@ import { isSharedPc, sharedResumeName } from './sharedPc.js';
 const KEY = 'gm_update_resume';
 const TTL_MS = 60000;
 
+//  «이번에 연 앱에서 지금 로그인해 있는 사람» — 메모리에만 있다(다시 열면 빈칸). 오류 화면은 이 값만 믿는다.
+let liveName = '';
+export function setLiveLogin(name) { liveName = name || ''; }
+export function liveLogin() { return liveName; }
+
 /** 업데이트로 새로고침하기 직전에 부른다. 검수원과 보던 해시를 맡아 둔다. */
 export function stashForUpdate(inspector) {
   try {

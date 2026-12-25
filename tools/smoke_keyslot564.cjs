@@ -333,7 +333,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('검수리스트·그림 격자 계산은 건드리지 않는다 · 인쇄는 선적에만 넘긴다', !['src/inspectionList.js', 'src/cargoPlanCore.js'].some((f) => /keySlots|KeySlot/.test(read(f))) && (read('src/components/PrintHubModal.jsx').match(/keyInfo=\{mode === 'loading' \? keyInfo : null\}/g) || []).length === 2);
     ok('묻는 창(예·아니오)은 없다', !/askKeyLoad|그래도 여기에/.test(['src/components/KeySlotNotice.jsx', 'src/components/SearchPanel.jsx', 'src/components/PositionEditModal.jsx', 'src/pages/VoyagePage.jsx'].map(read).join('')));
     ok('화면 글에 콜론이 없다', !Object.entries(S).filter(([k, v]) => /^KEY_/.test(k) && typeof v === 'string').some(([, v]) => v.includes(':')));
-    ok('App 에 띠·물음 창 하나 · 수석 상황판 · 매뉴얼', /<KeySlotHost voyages=\{voyages\}/.test(read('src/App.jsx')) && (read('src/pages/ChiefDashboard.jsx').match(/<KeySuspectLine /g) || []).length === 2 && /5\.64 — \*\*키자리/.test(read('src/data/helpData.js')));
+    ok('App 에 띠·물음 창 하나 · 수석 상황판 · 매뉴얼', /<KeySlotHost voyages=\{voyages\}/.test(read('src/App.jsx')) && (read('src/pages/ChiefDashboard.jsx').match(/<KeySuspectLine /g) || []).length === 3 && /5\.64 — \*\*키자리/.test(read('src/data/helpData.js')));
     ok('구독 문지기와 보관소 읽기에 물렸다', (read('src/firebase.js').match(/foldKeySuspects\(/g) || []).length === 2);
     ok('판 TallyOne 5.64 이상', /export const APP_VERSION = 'TallyOne (5\.(6[4-9]|[7-9]\d)|[6-9]\.\d\d)/.test(read('src/utils.js')));
   }

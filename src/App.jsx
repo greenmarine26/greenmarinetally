@@ -34,7 +34,7 @@ import { blockingHolderOf } from './equipHold.js';   // 5.73: 새 판 뒤 자동
 import { serverNow } from './workShift.js';
 import { isScreenOn, subscribeScreens } from './screenPick.js';
 import ResumeBand from './find2/ResumeBand.jsx';
-import { consumeUpdateResume } from './updateResume.js';   // 3.7-04: 업데이트 새로고침이면 로그인·화면을 되살린다
+import { consumeUpdateResume, setLiveLogin } from './updateResume.js';   // 3.7-04: 업데이트 새로고침이면 로그인·화면을 되살린다
 import LoginPage from './pages/LoginPage.jsx';     // TallyOne 1.0: 로그인 전용 화면 (구 InspectorModal 승격)
 import Header from './components/Header.jsx';
 import { FrPhotoHost } from './components/BbFrBox.jsx';   // 5.67
@@ -147,6 +147,9 @@ export default function App() {
   const rechoiceRef = useRef('');       // 3.50: [변경] 을 누른 사람 이름 — 같은 사람이 다시 고르면 로그인 절차를 다시 타지 않는다(handleSelectInspector 는 deps [] 라 state 를 못 본다)
   //  3.7-04: 업데이트 새로고침으로 되살릴 검수원 — handleSelectInspector 가 준비되면 그것으로 로그인한다.
   const resumeRef = useRef('');
+  //  5.77: 오류 화면에서 다시 열 때 맡길 «지금 로그인해 있는 사람». 그리는 중에 적는다 — 자식이 죽는 그림에서도 남는다. 로그아웃을 확인하면 그때부터 없다.
+  const loggingOutRef = useRef(false);
+  setLiveLogin(loggingOutRef.current ? '' : inspector);
   const holdCheckRef = useRef('');   // 5.73: 새 판 뒤 자동 재로그인 — 접속 목록이 온 뒤 호기 판정을 한 번 거칠 이름
   const [resumeSpot, setResumeSpot] = useState(null);   // 5.73 하던 자리로 — VoyagePage 가 그 화면을 열고 띠가 한 번 뜬다
   const findOn = useSyncExternalStore(subscribeScreens, () => isScreenOn('find'), () => false);
@@ -682,6 +685,7 @@ export default function App() {
   const handleSelectInspector = useCallback(async (name, choice = null, opts = null) => {   // 5.66 opts.pool — 공동 담당은 부른 쪽이 «호기 넘겨받기» 로 남긴다 · 5.67-01 opts.kept — 새로 고른 것이 아니라 기억한 선택
     //  3.76: 접근 오프 — 로그인 확정의 단일 입구에서 한 번 더 막는다(화면이 놓쳐도·업데이트 재개여도 여기서 걸린다).
     if (isStaffOff(name) && !isOwnerName(name)) { logDeniedAttempt(name); setDeniedName(name); return; }   // 로그인을 시키지 않는다 — 자물쇠 화면만 뜬다
+    loggingOutRef.current = false;
     //  3.50: choice = { mode:'work', voyageKey, equip } | { mode:'view' } — LoginPage 선택 단계가 준다. 없으면(업데이트 재개 등) 오늘 기억한 것.
     const ch = choice ? saveWorkChoice({ ...choice, name }) : (() => { const r = readWorkChoice(name); const q = reshiftChoice(r); return (q && q !== r) ? saveWorkChoice(q) : r; })();   // 4.79-01: 기억한 선택도 지금 조로 다시 판정
     if (!ch) { setInspector(name); setWorkChoice(null); return; }   // 아직 안 골랐다 — 선택 화면이 선다(로그인 상태이지만 진입 전)
@@ -796,6 +800,7 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     if (!inspector) return;
     // TallyOne 1.3: 수동 로그아웃 기록 — Header ConfirmModal 확인을 거쳐 여기 도달한 시점이 확정
+    loggingOutRef.current = true; setLiveLogin('');
     logActivity('logout', { via: 'manual' });
     shutLastPlace(); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
     fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));   // V7.94-14: 서버에 로그아웃 즉시 마킹
@@ -814,6 +819,7 @@ export default function App() {
       // 실제 로그아웃 진행 → TallyOne 1.0: #/login으로
       clearLoginTime();
       _storage.set(SK.activeInspector, '');
+      loggingOutRef.current = false;
       setInspector('');
       clearWorkChoice(); setWorkChoice(null); prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 다음 로그인 때 다시 고른다
       clearLastPlace();   // 5.73

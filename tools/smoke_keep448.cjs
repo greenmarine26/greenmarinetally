@@ -169,7 +169,7 @@ const bundle = process.argv[3];
   const cs0 = T.computeStats(vA.discharge, 'discharge', vA.info, VK, ssA), cs1 = T.computeStats(vA.discharge, 'discharge', vA.info, VK, ssA, vA.keepOnboard);
   ok(cs1.total === cs0.total && cs1.ptk === cs0.ptk, `홈 카드 computeStats — 막대 ${cs0.total} → ${cs1.total} · 완료 확인 창 평택분 ${cs0.ptk} → ${cs1.ptk}(자료대로)`, JSON.stringify({ a: [cs0.total, cs0.ptk], b: [cs1.total, cs1.ptk] }));
   const src = (f) => fs.readFileSync(require('path').join(root, f), 'utf8');
-  const hp = src('src/pages/HomePage.jsx'), cd = src('src/pages/ChiefDashboard.jsx'), vsc = src('src/components/VoyageSummaryCard.jsx');
+  const hp = src('src/pages/HomePage.jsx'), cd = src('src/pages/ChiefDashboard.jsx') + src('src/boardCore.js'), vsc = src('src/components/VoyageSummaryCard.jsx');
   ok(/computeStats\(dis, 'discharge', voyage\.info, voyage\.key, _shiftSet, voyage\.keepOnboard\)/.test(hp) && /computeStats\(v\?\.discharge, 'discharge', undefined, undefined, (?:undefined|v \? shiftCnSetOf\(completeTarget\.key, v\) : undefined), v\?\.keepOnboard\)/.test(hp)
     && /computeStats\(v\.discharge, 'discharge', _ss, v\.keepOnboard\)/.test(cd) && /progressOf\(section, mode, shiftSet, ptkCns, keepOnboard\)/.test(cd) && /progressOf\(sec, mode, _shiftSet, undefined, voyage && voyage\.keepOnboard\)/.test(vsc),
     '배선 — 홈 카드·완료 확인 창·수석 보드·현황 요약이 voyage.keepOnboard 를 넘긴다');

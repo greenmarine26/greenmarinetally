@@ -137,7 +137,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   //    · «수석에서 일반 검수앱을 왔다 갔다 하면 안됩니다». 3.10 의 onOpen 폴백을 걷은 자리다.
   if ((W.__calls || []).some(c => c.fn === 'open')) fail('카드를 눌렀는데 항차 화면으로 넘어간다');
   {
-    const src = fs.readFileSync(require('path').resolve('src/pages/ChiefDashboard.jsx'), 'utf8');
+    const src = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx', 'src/boardCore.js'].map((f) => fs.readFileSync(require('path').resolve(f), 'utf8')).join('\n');   // 5.76: 판정·그림이 옮겨 갔다
     if (/const clickCard[^\n]*onOpen\(\)/.test(src)) fail('clickCard 에 onOpen 폴백이 남아 있다');
   }
   t = txt();
@@ -178,7 +178,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   //  ★ 3.35 — **크기 자는 한 벌**이고 호기가 늘면 작아진다(24·18·16). 접힌 기본은 3칸까지라 24 만 보이므로
   //    자 자체를 소스에서 꺼내 잰다 — 4·5호기 갈래를 아무도 안 재던 구멍이었다(감사 실측 S9).
   {
-    const src2 = fs.readFileSync(require('path').resolve('src/pages/ChiefDashboard.jsx'), 'utf8');
+    const src2 = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx', 'src/boardCore.js'].map((f) => fs.readFileSync(require('path').resolve(f), 'utf8')).join('\n');   // 5.76: 판정·그림이 옮겨 갔다
     const m = src2.match(/export const boardTitlePx = \(n\) => \(([^;]+)\);/);
     if (!m) fail('boardTitlePx 자를 소스에서 못 찾았다');
     const f = new Function('n', 'return (' + m[1] + ');');
@@ -193,7 +193,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   //    안 빼면 칸이 예산보다 그 높이만큼 커져 검수사 «스크롤 없는 상태에서 최적의 화면»(3.11)이 깎인다(감사 지적).
   //    ⚠ jsdom 은 레이아웃이 없어 이 차이를 그림으로는 못 잰다 — 그래서 **소스 모양**으로 못 박는다.
   {
-    const src3 = fs.readFileSync(require('path').resolve('src/pages/ChiefDashboard.jsx'), 'utf8');
+    const src3 = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx', 'src/boardCore.js'].map((f) => fs.readFileSync(require('path').resolve(f), 'utf8')).join('\n');   // 5.76: 판정·그림이 옮겨 갔다
     const fm = src3.match(/const fitMaxH = React\.useCallback\(\(\) => \{[\s\S]*?\n  \}, \[[^\]]*\]\);/);
     if (!fm) fail('fitMaxH 를 소스에서 못 찾았다');
     if (!/titleRow/.test(fm[0])) fail('⛔ fitMaxH 가 베이 표기 줄 높이를 안 뺀다 — 칸이 예산보다 커진다');

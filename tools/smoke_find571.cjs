@@ -39,6 +39,9 @@ const place = { name: '김검수', voyageKey: 'STSE_2699E', mode: 'discharge', s
 ok('새 화면을 끈 폰에는 아무것도 적지 않고 읽지도 않는다', !L.writeLastPlace(place) && localStorage.m.size === 0 && L.readLastPlace() === null, [...localStorage.m.keys()].join());
 S.setScreenOn('find', true);
 ok('켠 폰에는 때와 함께 적는다', L.writeLastPlace(place, 1000) && L.readLastPlace().at === 1000);
+localStorage.setItem('t1_scr_board', '1');   // 5.77 — 상황판 새 화면을 같이 켜도 «하던 자리로»는 그대로다
+ok('상황판 새 화면을 켜도 마지막 자리를 그대로 적고 읽는다', L.writeLastPlace(place, 1000) && L.readLastPlace().voyageKey === place.voyageKey && L.placeHash(L.readLastPlace()) === L.placeHash(place));
+localStorage.removeItem('t1_scr_board');
 L.touchLastPlace(5000); L.touchLastPlace(3000);
 ok('만진 때는 앞으로만 간다', L.readLastPlace().at === 5000);
 L.openLastPlace('김검수');

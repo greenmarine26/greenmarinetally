@@ -59,7 +59,7 @@ const comp = { AAAU0000001: { at: T2('11:00'), equip: '1호기', by: '', src: 't
 const vb = { info: infoB, discharge: { completed: comp, records: {} } };
 const bd = craneBoardOf(vb, [{ name: '이형출', equip: '1호기' }], null, T2('13:40'), { roster: { 이형출: { loggedIn: true, here: true, no: 1 } } });
 ok(bd.find((c) => c.no === 2)?.name === '이종부' && bd.find((c) => c.no === 2)?.nameAi === true && bd.find((c) => c.no === 1)?.name === '이형출' && !bd.find((c) => c.no === 1)?.nameAi, '상황판 2호기 이종부 AI(카톡 등록 · 로그인 안 함) · 1호기 이형출(로그인 · AI 표기 없음)');
-ok(/showAi && \(!c\.name \|\| c\.nameAi\) && <span[^>]*data-crane-ai/.test(fs.readFileSync(new URL('../src/pages/ChiefDashboard.jsx', import.meta.url), 'utf8')), '상황판 호기 칸에 AI 표기');
+ok(/showAi && \(!c\.name \|\| c\.nameAi\) && <span[^>]*data-crane-ai/.test(fs.readFileSync(new URL('../src/components/BoardParts.jsx', import.meta.url), 'utf8')), '상황판 호기 칸에 AI 표기');   // 호기 칸은 두 화면이 같이 쓰는 BoardParts
 // 검수사 예 — «ATPR 4호기 김성일 2호기 송제욱»(미르 등록): 김성일 로그인 · 송제욱 로그인 안 함 → 송제욱만 AI
 const vb3 = { info: { ...infoB, craneCrew: { '12-02 주간': { '4호기': { name: '김성일', at: T2('08:00'), src: 'mir' }, '2호기': { name: '송제욱', at: T2('08:00'), src: 'mir' } } } }, discharge: { completed: { AAAU0000003: { at: T2('11:00'), equip: '4호기', by: '', src: 'term' }, AAAU0000004: { at: T2('11:05'), equip: '2호기', by: '', src: 'term' } }, records: {} } };
 const bd3 = craneBoardOf(vb3, [], null, T2('13:40'), { roster: { 김성일: { loggedIn: true, here: true, no: 4 } } });

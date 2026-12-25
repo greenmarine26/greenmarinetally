@@ -109,8 +109,8 @@ ok(/\.tbx\{/.test(TB.TERM_BOARD_CSS) && typeof TB.ensureTermBoardCss === 'functi
 }
 
 console.log('⑦ 배선 — 수석 보드·콘앱·미르 번들·매뉴얼·버전');
-const CD = rd('src/pages/ChiefDashboard.jsx'), CONE = rd('public/cone.html'), ENTRY = rd('src/mirCore.entry.js'), U = rd('src/utils.js');
-ok(/import TermBoardPanel, \{ hasTermBoard \} from '\.\.\/components\/TermBoardPanel\.jsx'/.test(CD), '수석 보드가 TermBoardPanel 을 쓴다');
+const CD = ['src/pages/ChiefDashboard.jsx', 'src/components/BoardParts.jsx', 'src/boardCore.js'].map(rd).join('\n'), CONE = rd('public/cone.html'), ENTRY = rd('src/mirCore.entry.js'), U = rd('src/utils.js');
+ok(/import TermBoardPanel from '\.\.\/components\/TermBoardPanel\.jsx'/.test(CD) && /import \{ hasTermBoard \} from '\.\/components\/TermBoardPanel\.jsx'/.test(CD), '수석 보드가 TermBoardPanel 을 쓴다');
 ok(/const _canDraw = \(c\) => !!\(c\.bay && \/\\d\/\.test\(String\(c\.bay\)\) && voyage\)/.test(CD) && /const _termOnly = \(!cranes\.some\(_canDraw\) \|\| _appStale\) && hasTermBoard\(voyage\?\.info\)/.test(CD), '수석: 호기 그림을 하나도 못 그릴 때(또는 4.05 앱 입력이 30분 넘게 멈췄을 때)만 표를 낸다(접혀 안 보이는 호기까지 본다 — 그려지는 배는 종전 그대로)');
 ok(/openBtn\(_termOnly && boxes\.length === 0 \? 0 : more\)/.test(CD), '수석: 표가 호기 칸을 대신하면 «+N칸 더» 단추가 서지 않는다(펼칠 것이 없다)');
 ok(/termBlock \? null : <div className="text-2xs text-dim-500">호기별 실적이 아직 없습니다/.test(CD), '수석: 표가 없을 때만 종전 안내 한 줄이 남는다');
