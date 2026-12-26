@@ -64,7 +64,7 @@ export function HomeShipPolicyPanel({
                   <div className="flex min-w-0 flex-1 flex-wrap gap-t1-2">
                     {map[k].map((p) => (
                       <button
-                        key={p.vsl}
+                        key={p.id || p.vsl}
                         type="button"
                         disabled={viewOnly}
                         onClick={() => onEditShipPolicy && onEditShipPolicy(p)}

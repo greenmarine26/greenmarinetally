@@ -21,7 +21,7 @@ const fs = require('fs');
   console.log('[2] 스크롤이 긴 화면 넷에 다 붙었는가');
   const PAGES = ['HomePage', 'VoyagePage', 'GlobalSearchPage', 'ChiefDashboard'];
   for (const name of PAGES) {
-    const src = read(`src/pages/${name}.jsx`);
+    const src = name === 'HomePage' ? require('./home_src.cjs').homeSrc() : read(`src/pages/${name}.jsx`);
     const used = (src.match(/<ScrollTopButton\s*\/>/g) || []).length;
     const imported = /import ScrollTopButton from '\.\.\/components\/ScrollTopButton\.jsx'/.test(src);
     ok(used === 1 && imported, `${name} — 붙음 ${used}개 · import ${imported ? 'O' : 'X'}`);
@@ -33,7 +33,7 @@ const fs = require('fs');
   //   버튼은 우하단 고정. 같은 자리를 쓰는 다른 «항상 떠 있는» 요소가 있으면 손가락이 헷갈린다.
   //   모달 안(fixed inset-0 …)은 화면을 덮으므로 대상이 아니다 — 상시 요소만 본다.
   for (const name of PAGES) {
-    const src = read(`src/pages/${name}.jsx`);
+    const src = name === 'HomePage' ? require('./home_src.cjs').homeSrc() : read(`src/pages/${name}.jsx`);
     const others = (src.match(/fixed bottom-\d+ right-\d+/g) || []).filter((s) => !/bottom-5 right-4/.test(s));
     ok(others.length === 0, `${name} — 우하단을 다투는 상시 버튼 ${others.length}개`);
   }

@@ -132,7 +132,7 @@ console.log('④ 업로드 충돌 창 실번호 비교 — sealSameLoose 한 벌
   const loose = P.filter((x) => x.pairs.some((a, i) => x.pairs.some((b, j) => j > i && !U.sealSameLoose(a, b)))).length;
   ok(`TMPZ 2038E 양하 선사↔세관 실 ${P.length}쌍 — 글자 그대로 ${lit}건 다름 → 한 벌 0건`, P.length === 17 && lit === 17 && loose === 0, `${lit}→${loose}`);
   ok('알파벳이 다르거나 앞자리 0 이 빠진 실은 여전히 다름', !U.sealSameLoose('ES02273964', 'EA02273964') && !U.sealSameLoose('01234567', '1234567'));
-  ok('VoyagePage 충돌 창이 sealSameLoose 를 부른다', /if \(ediSl && lrSl && !sealSameLoose\(ediSl, lrSl\)\)/.test(src('src/pages/VoyagePage.jsx')) && !/ediSl !== lrSl/.test(src('src/pages/VoyagePage.jsx')));
+  ok('VoyagePage 충돌 창이 sealSameLoose 를 부른다', /if \(ediSl && lrSl && !sealSameLoose\(ediSl, lrSl\)\)/.test(src('src/data-tab/useDataTab.js')) && !/ediSl !== lrSl/.test(src('src/data-tab/useDataTab.js') + src('src/pages/VoyagePage.jsx')));
 }
 
 console.log('⑤ 평택 판정 — 수집기 합본(merge_entry)이 utils.isPyeongtaekPort 한 벌');
@@ -172,7 +172,7 @@ console.log('⑥ X-RAY 실 점검 — 중복·앞 세 자리·자릿수만');
   const ans = U.answerVoyageFacts({ factQuery: 'cutSeal' }, { info: { vsl: 'OBWH' }, voyage: { info: { vsl: 'OBWH' }, discharge: { xrayList: xl, xraySeals: xsm } }, containers: [] });
   const ansS = String((ans && ans.text) || ans || '');
   ok('미르 커트씰 답 — «X-RAY 실 확인 6대» 와 앞 세 자리 줄', /X-RAY 실 확인 6대/.test(ansS) && (ansS.match(/앞 세 자리 확인/g) || []).length === 6, ansS.slice(0, 300));
-  const S2 = ['src/components/XrayTab.jsx', 'src/components/ContainerDetailModal.jsx', 'src/components/ContainerList.jsx', 'src/mir.js'].filter((f) => !/xraySealCheckOf\(/.test(src(f)));
+  const S2 = ['src/xray/useXray.js', 'src/components/ContainerDetailModal.jsx', 'src/components/ContainerList.jsx', 'src/mir.js'].filter((f) => !/xraySealCheckOf\(/.test(src(f)));
   ok('X-RAY 탭·컨 상세·컨 목록·미르가 같은 함수를 부른다', !S2.length, S2.join());
   ok('컨 상세·컨 목록에 처음 값과 글자 그대로 견주던 xSealError 가 없다', !/xSeal !== xSealOrig/.test(src('src/components/ContainerDetailModal.jsx') + src('src/components/ContainerList.jsx')));
   ok('매뉴얼(helpData)에 X-RAY 실 점검 규칙(4.88)', /X-RAY 실 점검은 세 가지만 알립니다\(4\.88/.test(src('src/data/helpData.js')));

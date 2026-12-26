@@ -4,7 +4,7 @@ const eh = require('./loadEquipHold.cjs')('.');
 const { equipHolderOf } = new Function(eh + '; return { equipHolderOf };')();
 const bv = fs.readFileSync('src/components/BayViewWork.jsx', 'utf8');
 const vp = fs.readFileSync('src/pages/VoyagePage.jsx', 'utf8');
-const home = fs.readFileSync('src/pages/HomePage.jsx', 'utf8');
+const home = require('./home_src.cjs').homeSrc();
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };
 const now = 1_000_000_000_000;

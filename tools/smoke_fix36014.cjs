@@ -90,7 +90,7 @@ try { Object.defineProperty(global, 'navigator', { value: { userAgent: 'node', l
       const i = fb.indexOf('export async function fbRestoreVoyageFromArchive');
       const body = i >= 0 ? fb.slice(i, fb.indexOf('\n}\n', i)) : '';
       ok('fbRestoreVoyageFromArchive 가 info.restoredAt·lastActive 를 같은 시각으로 남긴다(옛 판 폰의 자동 정리도 lastActive 를 센다)', /restored\.info\s*=\s*\{\s*\.\.\.\(restored\.info \|\| \{\}\),\s*restoredAt:\s*_now,\s*lastActive:\s*_now\s*\}/.test(body) && /const _now = Date\.now\(\);/.test(body));
-      const hp = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8');
+      const hp = require('./home_src.cjs').homeSrc();
       const j = hp.indexOf('function lastWorkAt(v) {');
       const src = j >= 0 ? hp.slice(j, hp.indexOf('\n}\n', j) + 2) : '';
       let lastWorkAt = null;

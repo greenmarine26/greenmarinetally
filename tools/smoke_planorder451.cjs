@@ -61,7 +61,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (c) pass++
   }
 
   console.log('② 소스 배선 — 두 화면이 한 벌을 쓴다');
-  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8');
+  const home = require('./home_src.cjs').homeSrc();
   const login = fs.readFileSync(path.join(ROOT, 'src/pages/LoginPage.jsx'), 'utf8');
   ok(/planIsPast, planIsLive, planEndCompare/.test(home), '홈: planIsPast·planIsLive·planEndCompare 를 utils 에서 가져온다');
   ok(/if \(planIsLive\(eta, etd, now\)\) return \[0, eta\];/.test(home), '홈: 정렬 ⓪등급 = planIsLive');

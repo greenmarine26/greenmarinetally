@@ -49,7 +49,7 @@ const verifyNames = Object.values(all).filter((p) => p.mode === 'verify').map((p
 T(keysOld.length === Object.keys(all).length + 1, `척수 ${keysOld.length} → ${Object.keys(all).length}`);
 T(verifyNames.filter((x) => x === 'TNJP').length === 1, `«엠티실 확인» 에 TNJP 한 번 (${verifyNames.join('·')})`);
 T(all.TNJP && all.TNJP.name === 'TEN JUPITER' && all.TNJP.mode === saved.TNJP.mode && !all['TEN JUPITER'], '열쇠는 저장본(TNJP) · 이름은 기본표 · 값은 저장본');
-T(/shipPols && shipPols\[k\]\) \? k : \(pol\.name \|\| k\)/.test(src('src/pages/HomePage.jsx')), '[수정] 은 저장본 열쇠로 다시 저장');
+T(/shipPols && shipPols\[k\]\) \? k : \(pol\.name \|\| k\)/.test(require('./home_src.cjs').homeSrc()), '[수정] 은 저장본 열쇠로 다시 저장');
 T(SP.matchShipPolicy('TNJP', saved) && SP.matchShipPolicy('TEN JUPITER', saved), '정책 판정(matchShipPolicy) 그대로');
 
 console.log('③ 일반 물음 — 배를 되묻지 않음 · ④ 추천 단추');

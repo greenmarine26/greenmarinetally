@@ -4,7 +4,7 @@ const fs = require('fs');
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };
 const R = (f) => fs.readFileSync(f, 'utf8');
-const U = R('src/utils.js'), H = R('src/pages/HomePage.jsx'), V = R('src/pages/VoyagePage.jsx');
+const U = R('src/utils.js'), H = require('./home_src.cjs').homeSrc(), V = R('src/pages/VoyagePage.jsx');
 //  판정 함수 본문만 떼어 돌린다(외부 의존 없음)
 const m = U.match(/export function liveHoldOf\(voyage, mode\) \{[\s\S]*?\n\}/);
 ok(!!m, 'utils.liveHoldOf 가 있다');

@@ -11,7 +11,7 @@ const fs = require('fs');
   const U = await import(path.resolve('src/utils.js'));
   let fail = 0;
   const ok = (c, m) => { console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) fail++; };
-  const home = fs.readFileSync(path.resolve('src/pages/HomePage.jsx'), 'utf8');
+  const home = require('./home_src.cjs').homeSrc();
   const login = fs.readFileSync(path.resolve('src/pages/LoginPage.jsx'), 'utf8');
 
   console.log('[1] 배선 — 두 화면 다 6개를 바닥으로 깐다');

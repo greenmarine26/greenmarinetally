@@ -68,7 +68,7 @@ const bundle = process.argv[3];
   ok(/const base = `voyages\/\$\{voyageKey\}\/\$\{mode\}`/.test(apCode) && (apCode.match(/patch\[/g) || []).length === 1 && /patch\[`\$\{base\}\/completed\/\$\{cn\}`\]/.test(apCode) && !/termWork|bayWork|\/info/.test(apCode), '반영이 건드리는 곳은 completed/{컨} 하나뿐이다(patch 한 줄)');
   ok(/mode !== 'discharge' && mode !== 'loading'/.test(ap), '모드 값이 틀리면 던진다');
   const noCmt = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');   // 주석은 노드 이름을 말해도 읽는 코드가 아니다
-  const others = ['src/pages/HomePage.jsx', 'src/pages/ChiefDashboard.jsx', 'src/App.jsx', 'src/utils.js'].map(read).map(noCmt).join('\n');
+  const others = [...require('./home_src.cjs').HOME_FILES, 'src/pages/ChiefDashboard.jsx', 'src/App.jsx', 'src/utils.js'].map(read).map(noCmt).join('\n');
   ok(!/term_snapshot/.test(others), 'term_snapshot 노드 이름은 firebase.js 한 곳에만 있다(다른 화면이 몰래 읽지 않는다 — 주석 제외)');
 
   console.log('[3] 실제 화면 — 실데이터 스냅샷으로 패널을 그린다');

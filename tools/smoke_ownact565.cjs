@@ -236,7 +236,7 @@ const names = (a) => a.map((f) => f.name).join('|');
 
   // ═════════ 4. 연결 구조
   console.log('[4] 연결 구조');
-  const vp = read('src/pages/VoyagePage.jsx'), dr = read('src/dropRoute.js'), ow = read('src/pages/OwnerPage.jsx'), ob = read('src/ownerBoard.js');
+  const vp = read('src/data-tab/useDataTab.js') + '\n' + read('src/pages/VoyagePage.jsx'), dr = read('src/dropRoute.js'), ow = read('src/pages/OwnerPage.jsx'), ob = read('src/ownerBoard.js');
   ok('EDI 칸·자료 재처리가 ASC 머리를 같은 한 벌(isAscHead)로 본다', (vp.match(/\.asc\$\/i\.test\([^)]*\) \|\| isAscHead\(/g) || []).length === 2 && !/\/\^\\\$60/.test(vp));
   ok('가르기 부르는 곳은 기다린다(await)', (vp.match(/[^.\w]splitDroppedFiles\(/g) || []).length === 1 && /await splitDroppedFiles\(/.test(vp));
   ok('가르기 판정은 classifyTallyFile 한 벌 — dropRoute 는 시각 메모(00:)만 덜어 낸다', /EDI_KINDS\.has\(classifyTallyFile\(name, head\)\)/.test(dr) && !/UNB|\$60|startsWith/.test(dr));

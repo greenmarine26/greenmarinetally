@@ -14,9 +14,9 @@ T(PM.matchPortMis(fx, { callsign: 'V7A5455', vslFull: 'SAWASDEE SHANGHAI', planD
 // ③ ★ 2.78 — **부르는 곳이 한 벌인가.** 손매칭이 여덟 벌이라 화면마다 다르게 찾던 것을 모았다.
 //    (검수사 «포트미스 호출 자료를 베이메트릭스 자료로 호출 바랍니다. 자꾸 틀리게 호출하니
 //     포트미스에 등록이 안되었다고 합니다» · «약자로 조회하는 오류는 없었으면 합니다»)
-const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const src = (f) => f === 'src/pages/HomePage.jsx' ? require('./home_src.cjs').homeSrc() : fs.readFileSync(path.join(ROOT, f), 'utf8');   // 홈은 갈라진 파일을 이어 읽는다
 for (const f of ['src/pages/VoyagePage.jsx', 'src/pages/HomePage.jsx', 'src/pages/ChiefDashboard.jsx',
-                 'src/components/XrayTab.jsx', 'src/components/ShipIntroCard.jsx']) {
+                 'src/xray/useXray.js', 'src/components/ShipIntroCard.jsx']) {
   const t = src(f);
   T(/(?:match|look)PortMis\(/.test(t), `${f} 가 공용 매처를 안 쓴다 — 화면마다 다르게 찾으면 «등록 없음» 이 갈린다`);
   //  ⛔ 콜사인 변수로 레코드를 직접 꺼내는 손매칭만 금지한다.

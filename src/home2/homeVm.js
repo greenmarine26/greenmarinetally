@@ -105,8 +105,8 @@ export function voyageVm(v, sv, extra = {}) {
     dictMissing: false,
     modeDone: extra.modeDone || { hasD: !!dis, hasL: !!loa, d: false, l: false },
     inspectorDone: !!extra.inspectorDone,
-    zapState: '',
-    zapMessage: '',
+    zapState: extra.zapState || '',
+    zapMessage: extra.zapMessage || '',
     policy: extra.policy || null,
   };
 }

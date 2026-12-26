@@ -164,7 +164,7 @@ const evOf = (v) => U.shiftEvidenceOf(KEY, v, U.shiftingMapForDisplay(KEY, v));
   ok(U.shiftWordOf('확정') === '' && U.shiftWordOf('미확정') === '예정' && U.shiftWordOf('예측') === '예정' && U.shiftWordOf('예정') === '예정' && U.shiftWordOf('불일치') === '불일치' && U.shiftWordOf('') === '', '5.23-05 shiftWordOf — 확정 빈칸 · 예정 · 불일치');
   ok(/ConeParse = \{[^}]*shiftEvidenceCore/.test(R('src/coneCargoPlan.entry.jsx')) && /ctShiftEvid\(_v\)/.test(R('public/cone.html')) && !/\bshiftEvid\s*:/.test(R('public/cone.html')), '콘앱은 번들 shiftEvidenceCore 로 카고플랜 머리에만 상태를 내고 미르 답에는 근거를 싣지 않는다(검수사 2026-10-09 05:50 «근거는 검수앱에만»)');
   ok(/근거 — \$\{_ev\.line\}/.test(R('src/nlSearch.js')) && /c\.shiftEvid = shiftEvidenceOf/.test(R('src/mir.js')), '미르의 시프팅 답에 상태와 근거가 붙는다(검수앱 mir.js 만 — 콘앱은 싣지 않는다)');
-  ok(/shiftEvidenceOf\(voyage\.key, voyage, _shiftMap, \{ light: true \}\)/.test(R('src/pages/HomePage.jsx')), '항차 목록 카드도 같은 판정(light)으로 상태를 낸다');
+  ok(/shiftEvidenceOf\(voyage\.key, voyage, _shiftMap, \{ light: true \}\)/.test(require('./home_src.cjs').homeSrc()), '항차 목록 카드도 같은 판정(light)으로 상태를 낸다');
   ok(/4\.13~ \*\*시프팅 N대에는 근거와 상태가 붙는다/.test(R('src/data/helpData.js')), '매뉴얼에 4.13 설명이 있다');
 
   // ⑦ 미르 답 — 실소스(mir.answerOneRaw → nlSearch.formatShifting). 검수앱 경로(ctx 에서 근거를 만든다)와 콘앱 경로(콘앱이 만든 근거를 싣는다)

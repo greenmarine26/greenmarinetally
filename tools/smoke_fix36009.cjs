@@ -66,7 +66,7 @@ const src = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
     ok('App 띠가 writeNotice 도 받는다', /addEventListener\('writeNotice', h\)/.test(src('src/App.jsx')) && /removeEventListener\('writeNotice', h\)/.test(src('src/App.jsx')));
 
     console.log('■ T11 — 항차 삭제 확인에 완료 기록 수');
-    const H = src('src/pages/HomePage.jsx');
+    const H = require('./home_src.cjs').homeSrc();
     ok('삭제 대상에 양하·선적 완료 수를 싣는다', /const doneD = Object\.keys\(v\?\.discharge\?\.completed \|\| \{\}\)\.length;/.test(H) && /setDeleteTarget\(\{ key, vsl, voy, hasD, hasL, doneD, doneL \}\)/.test(H));
     ok('확인 단계가 지울 쪽 완료 수를 말한다(0 이면 안 띄움)', /const doneN = confirming === 'discharge' \? doneD : confirming === 'loading' \? doneL : doneD \+ doneL;/.test(H) && /\{doneN > 0 && \(/.test(H) && /완료 기록 \{doneN\}대가 있습니다/.test(H));
   } catch (ex) { bad += 1; console.log('  ✘ 검사 중 오류 — ' + (ex && ex.stack || ex)); }

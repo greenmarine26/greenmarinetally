@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardPaste, Image as ImageIcon, X } from 'lucide-react';
 
 import { Button, ButtonRow } from '../components/ui/Button.jsx';
@@ -13,21 +13,29 @@ import { cx, fmtCn, fmtSpec } from './homeShared.js';
    HomePage.jsx 안에 있던 카톡 물량 예보 붙여넣기 창을 따로 나눈 파일.
    - 카톡 원문을 붙여넣거나 그림(덱 그림·물량표 사진)을 넣으면,
      넘겨받은 parseForecast(text) 결과로 미리보기(배·항차·대수·TEU 검산·긴급·수화물)를 그린다.
-   - «예보 저장» 을 누르면 onSave({ key, mode, text, imageName }) 를 부른다.
+   - «예보 저장» 을 누르면 onSave({ key, mode, text, imageName, image }) 를 부른다(false 를 돌려주면 창을 안 닫는다).
    - 색 · 글자 크기 · 간격은 tailwind.config.js theme 의 t1 이름만.
    ========================================================================== */
 
 /* ── 창(모달) 2 — 물량 예보 붙여넣기 ───────────────────────────────────────── */
-export function HomeForecastModal({ open, onClose, onSave, parseForecast, initialText = '' }) {
+export function HomeForecastModal({ open, onClose, onSave, parseForecast, readImage, initialText = '' }) {
   const [text, setText] = useState('');
   const [imageName, setImageName] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [image, setImage] = useState('');          // 저장에 담을 그림(readImage 가 줄여 준 base64)
+  const [busy, setBusy] = useState(false);         // 저장 중
+  const [reading, setReading] = useState(false);   // 그림 줄이는 중 — 이 동안 [예보 저장]을 잠근다(그림이 말없이 빠지지 않게)
+  const readNo = useRef(0);                        // 그림 읽기 번호 — 빼기·닫기·다시 열기·다른 그림 고르기 뒤에 늦게 온 앞 결과는 버린다
 
   useEffect(() => {
+    readNo.current += 1;
+    setReading(false);
     if (open) {
       setText(initialText || '');
       setImageName('');
       setImageUrl('');
+      setImage('');
+      setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -45,8 +53,27 @@ export function HomeForecastModal({ open, onClose, onSave, parseForecast, initia
     [imageUrl],
   );
 
+  const dropImage = () => {   // 빼기 · 못 읽음 — 읽던 것도 버리고 미리보기·파일 이름·담은 그림을 함께 지운다
+    readNo.current += 1;
+    setReading(false);
+    setImageName('');
+    setImageUrl('');   // 지난 미리보기 주소는 위의 정리(effect)가 거둔다
+    setImage('');
+  };
+
   const takeImage = (file) => {
     if (!file) return;
+    const no = (readNo.current += 1);
+    setImage('');
+    setReading(!!readImage);
+    if (readImage) {
+      Promise.resolve(readImage(file)).catch((e) => { console.warn('[예보 그림] 읽기 실패', e); return ''; }).then((b64) => {
+        if (no !== readNo.current) return;
+        if (!b64) { dropImage(); return; }
+        setImage(b64);
+        setReading(false);
+      });
+    }
     setImageName(file.name || '그림');
     setImageUrl((prev) => {
       if (prev) {
@@ -61,7 +88,7 @@ export function HomeForecastModal({ open, onClose, onSave, parseForecast, initia
   };
 
   const fc = parseForecast && text.trim() ? parseForecast(text) : null;
-  const canSave = !!(fc && fc.matchOk);
+  const canSave = !!(fc && fc.matchOk) && !busy && !reading;
 
   return (
     <Modal
@@ -79,10 +106,12 @@ export function HomeForecastModal({ open, onClose, onSave, parseForecast, initia
           <Button
             variant="primary"
             disabled={!canSave}
-            onClick={() => {
+            onClick={async () => {
               if (!canSave) return;
-              if (onSave) onSave({ key: fc.key, mode: fc.mode, text, imageName });
-              if (onClose) onClose();
+              setBusy(true);
+              const ok = onSave ? await onSave({ key: fc.key, mode: fc.mode, text, imageName, image }) : true;
+              setBusy(false);
+              if (ok !== false && onClose) onClose();   // 저장에 실패하면 창과 글을 그대로 둔다
             }}
           >
             예보 저장
@@ -136,22 +165,16 @@ export function HomeForecastModal({ open, onClose, onSave, parseForecast, initia
             variant="secondary"
             icon={X}
             className="ml-auto"
-            onClick={() => {
-              if (imageUrl) {
-                try {
-                  URL.revokeObjectURL(imageUrl);
-                } catch (e) {
-                  /* 미리보기 주소 정리 실패는 무시 */
-                }
-              }
-              setImageName('');
-              setImageUrl('');
-            }}
+            onClick={dropImage}
           >
             그림 빼기
           </Button>
         ) : null}
       </div>
+
+      {reading ? (
+        <div className="text-t1-xs font-semibold break-keep text-t1-warn-hi" data-fc-reading="1">그림을 읽는 중입니다 — 다 읽으면 [예보 저장]이 눌립니다.</div>
+      ) : null}
 
       {imageUrl ? (
         <img
@@ -181,9 +204,11 @@ export function HomeForecastModal({ open, onClose, onSave, parseForecast, initia
             {fc.date ? <span className="text-t1-xs text-t1-ink-3">{fc.date}</span> : null}
             <span className="text-t1-sm font-bold text-t1-warn-hi">
               {fc.vans.full + fc.vans.empty}대{fc.vans.luggage ? ` + 수화물 ${fc.vans.luggage}대` : ''} ·{' '}
-              {fc.teu && fc.teu.total != null
-                ? fc.teu.total
-                : (fc.fullTeu || 0) + (fc.emptyTeu || 0)}
+              {fc.totalTeu != null
+                ? fc.totalTeu
+                : fc.teu && fc.teu.total != null
+                  ? fc.teu.total
+                  : (fc.fullTeu || 0) + (fc.emptyTeu || 0)}
               TEU
             </span>
             {fc.teu ? (

@@ -23,7 +23,7 @@ const nop = B.departAtOf({ ...pcsz, planEta: null, planEtd: null, pilotLeadMs: 9
 ok(nop && nop.src === 'pilot' && nop.at === pcsz.pfDep, '선석배정이 없어도 도선 창(입항+90분 ~ 도선 출항)으로 도선 21:00 — 홈과 같은 답');
 ok(/if \(_pEta == null && _pEtd == null\) return null;/.test(fs.readFileSync('src/pages/VoyagePage.jsx', 'utf8')), '선석배정이 없는 항차는 출항 임박 배너를 띄우지 않는다(같은 선박 다른 항차 가드)');
 ok(B.departOk(K('2026-11-21 09:59'), pcsz.planEta, pcsz.planEtd) === false && B.departOk(K('2026-11-21 10:01'), pcsz.planEta, pcsz.planEtd) === true, '작업 시작 경계');
-const vp = fs.readFileSync('src/pages/VoyagePage.jsx', 'utf8'), hp = fs.readFileSync('src/pages/HomePage.jsx', 'utf8');
+const vp = fs.readFileSync('src/pages/VoyagePage.jsx', 'utf8'), hp = require('./home_src.cjs').homeSrc();
 ok(/const dp = departAtOf\(\{/.test(vp) && !/const etd = parsePortMisDateTime\(pm\.etd\);/.test(vp), '출항 임박 배너는 departAtOf 한 벌(PORT-MIS 단독 아님)');
 ok((hp.match(/departOk\(t, voyage\._etaMs, voyage\._etdMs\)/g) || []).length === 2, '홈 카드 도선·PORT-MIS 출항도 같은 판정');
 console.log(`${n - bad}/${n}`);

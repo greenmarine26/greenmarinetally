@@ -135,7 +135,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
     const h = M.portMisMissText({ rec: null, why: 'past', near: { eta: '2026-12-20 10:00', etd: '' } });
     ok('출항 칸이 비면 «미정» 으로', /12-20 10:00 ~ 미정/.test(h), h);
     ok('번호의 선사 부호 — 입항·출항 어느 번호에서나 · 꼴이 아니면 빈 글', M.portMisCarrierOf(PM.HOAG) === 'HTFR' && M.portMisCarrierOf({ mrnIn: '', mrnOut: '26SNKO4349E' }) === 'SNKO' && M.portMisCarrierOf({ mrn: '없음' }) === '' && M.portMisCarrierOf(null) === '');
-    ok('글이 한 벌 — 화면과 미르에 따로 적은 까닭 글이 없다', ['src/mir.js', 'src/pages/VoyagePage.jsx', 'src/components/XrayTab.jsx'].every((f) => !/이 항차 신고가 아직 없습니다|신고는 아직\)|다음 기항 신고로 바뀌/.test(src(f).replace(/\/\/.*$/gm, '')) && /portMisMissText\(/.test(src(f))));
+    ok('글이 한 벌 — 화면과 미르에 따로 적은 까닭 글이 없다', ['src/mir.js', 'src/pages/VoyagePage.jsx', 'src/xray/useXray.js'].every((f) => !/이 항차 신고가 아직 없습니다|신고는 아직\)|다음 기항 신고로 바뀌/.test(src(f).replace(/\/\/.*$/gm, '')) && /portMisMissText\(/.test(src(f))) && ['src/old/XrayOld.jsx', 'src/new/XrayNew.jsx', 'src/xray2/Xray2.jsx', 'src/components/XrayTab.jsx'].every((f) => !/이 항차 신고가 아직 없습니다|신고는 아직\)|다음 기항 신고로 바뀌/.test(src(f).replace(/\/\/.*$/gm, ''))));
   }
 
   console.log('■ ⑥ 선박 이름 — 지난 기항 신고라도 그 배의 이름은 이름이다(종전 답 그대로)');
@@ -301,7 +301,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   }
   {
     //  선석을 보이거나 말하는 자리가 판정을 거치는가 — 새 자리가 생기면 여기서 걸린다(인쇄물 셋과 부두만 고르는 자리는 뺀다)
-    const OK = { 'src/pages/HomePage.jsx': 1, 'src/chiefAnswers.js': 1, 'src/nlSearch.js': 1, 'src/termBoard.js': 1, 'src/pages/VoyagePage.jsx': 1, 'src/portMisCore.js': 1, 'src/portMisMatch.js': 1 }, OUT = { 'src/tallyReport.js': 1, 'src/workingReport.js': 1, 'src/components/PrintHubModal.jsx': 1 };
+    const OK = { 'src/home/useHome.js': 1, 'src/chiefAnswers.js': 1, 'src/nlSearch.js': 1, 'src/termBoard.js': 1, 'src/pages/VoyagePage.jsx': 1, 'src/portMisCore.js': 1, 'src/portMisMatch.js': 1 }, OUT = { 'src/tallyReport.js': 1, 'src/workingReport.js': 1, 'src/components/PrintHubModal.jsx': 1 };
     const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d + '/' + e.name) : /\.jsx?$/.test(e.name) ? [d + '/' + e.name] : []));
     const left = []; for (const f of walk('src')) { if (OK[f] || OUT[f]) continue; src(f).split('\n').forEach((ln, i) => { const code = ln.replace(/\/\/.*$/, ''); if (/\b(?:info|inf|i|_info)\)?\??\.berth\b/.test(code) && !/getPierFromBerth|voyagePierOf|normPier|shownInfo|infoOf|동부두\|PCTC|piers = \[/.test(code)) left.push(`${f}:${i + 1} ${code.trim().slice(0, 90)}`); }); }
     ok('소스 — 판정을 안 거치고 선석(info.berth)을 읽는 자리가 남아 있지 않다', !left.length, left.join(' ▏'));

@@ -49,14 +49,17 @@ ok(!/카고 플랜 V2 · M6\.81/.test(code(BP)) && !/M6\.81 회귀/.test(code(PH
 ok(/검수 자료 출력/.test(PH) && /VGM 리스트/.test(PH) && /FINAL WORKING REPORT/.test(PH), '출력 센터 — 검수 리스트·카고플랜·베이 상세·VGM·작업 보고서');
 
 // ── 3. 업로드 탭은 올리기 전용
-const dtAt = V.indexOf('function DataTab(');
-const dtEnd = dtAt > 0 ? V.indexOf('\nfunction ', dtAt + 20) : -1;
-const dt = dtAt > 0 ? V.slice(dtAt, dtEnd > 0 ? dtEnd : undefined) : '';
-ok(dt.length > 2000, '업로드 탭(DataTab) 본문을 찾았다');
-ok(/📤 자료 올리기/.test(dt) && /quest-card/.test(dt), '업로드 탭 — 「📤 자료 올리기」 머리와 카드');
-ok(/EDI 파일 고르기/.test(dt) && /리스트 파일 고르기/.test(dt) && /X-RAY 파일 고르기/.test(dt), '업로드 탭 — EDI · 리스트 · X-RAY 올리기 카드');
-ok(!/<PrintHubModal/.test(dt) && !/setShowPrintHub/.test(code(dt)), '업로드 탭에 출력 센터 카드·단추가 없다');
-ok(!/📋 검수 리스트|📐 카고플랜|📐 양하\(DISCHARGING\)PLAN|🚢 베이 상세/.test(code(dt)), '업로드 탭에 검수 리스트·카고플랜·베이 상세 출력이 없다');
+//  업로드 탭은 문패(VoyagePage DataTab) + 속(data-tab) + 옛·새 그림 — 두 그림을 다 재고, «없어야 한다»는 속까지 본다.
+ok(V.indexOf('function DataTab(') > 0 && /useDataTab\(/.test(V), '업로드 탭(DataTab) 문패가 속을 부른다');
+const DH = rd('src/data-tab/useDataTab.js');
+for (const [nm, f] of [['옛', 'src/old/DataOld.jsx'], ['새', 'src/new/DataNew.jsx']]) {
+  const dt = rd(f), all = dt + '\n' + DH;
+  ok(dt.length > 2000, nm + ' — 업로드 탭(DataTab) 본문을 찾았다');
+  ok(/📤 자료 올리기/.test(dt) && /quest-card/.test(dt), nm + ' — 업로드 탭 — 「📤 자료 올리기」 머리와 카드');
+  ok(/EDI 파일 고르기/.test(dt) && /리스트 파일 고르기/.test(dt) && /X-RAY 파일 고르기/.test(dt), nm + ' — 업로드 탭 — EDI · 리스트 · X-RAY 올리기 카드');
+  ok(!/<PrintHubModal/.test(all) && !/setShowPrintHub/.test(code(all)), nm + ' — 업로드 탭에 출력 센터 카드·단추가 없다');
+  ok(!/📋 검수 리스트|📐 카고플랜|📐 양하\(DISCHARGING\)PLAN|🚢 베이 상세/.test(code(all)), nm + ' — 업로드 탭에 검수 리스트·카고플랜·베이 상세 출력이 없다');
+}
 
 // ── 4. 매뉴얼·색인·미르 — 옛 낱말 잔재(주석 제외)
 const docs = ['src/data/helpData.js', 'src/data/helpDataChief.js', 'src/data/featureIndex.js', 'src/nlSearch.js', 'src/mir.js'];

@@ -90,7 +90,7 @@ try { Object.defineProperty(global, 'navigator', { value: { userAgent: 'node', l
         ['CLL XTPG EAS 539W.xls', 'EAS'], ['XTPG0539W_KRPTK_CLL 천경.xlsx', ''], ['JXTP0540W_CLL.xlsx', ''], ['XTPG 540W CLL PTK.xlsx', ''], ['CDL XTPG 0541E TCL.xlsx', 'TCL'], ['_문서_XTPG0539W TYS.xls', 'TYS']];   // 감사 M-3·N-1: SOC 는 선사가 아니다 · 순수 자식 우선(토큰 순서 무관)
       const _ar = fs.readFileSync(path.join(ROOT, 'src/autoRegApi.js'), 'utf8');
       ok('감사 M-1: 자동등록(autoRegApi) 리스트 분기에도 파일명 선사 규칙', /opFromListFileName\(name\)/.test(_ar) && /_opFromFile/.test(_ar));
-      const _vp = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8');
+      const _vp = ['src/data-tab/useDataTab.js', 'src/pages/VoyagePage.jsx'].map((p) => fs.readFileSync(path.join(ROOT, p), 'utf8')).join('\n');
       ok('감사 M-2: 파일명 선사가 기존 선사(세관 선사부호)를 덮지 않는다(VoyagePage 병합)', /k === 'op' && r\._opFromFile && prev\.op/.test(_vp));
       const _ma = fs.readFileSync(path.join(ROOT, 'src/mergeApi.js'), 'utf8');
       ok('감사 M-2: mergeApi 도 같은 보존', /_pv\._opFromFile/.test(_ma));

@@ -106,9 +106,11 @@ const lp = rd('pages/LoginPage.jsx');
 ok(lp.includes("if (isExecOnly(name) && !isAdminUser(name)) { onSelect(name, { mode: 'view' }); return; }") && lp.indexOf('isExecOnly(name)') < lp.indexOf('if (prev) { onSelect'), '로그인 — 임원진은 고르지 않고 조회만(어제 기억보다 먼저)');
 ok(lp.includes("{!(isExecOnly(choiceName) && !isAdminUser(choiceName)) && ("), '역할 화면에 «작업자» 단추가 임원진에게는 없다');
 ok(rd('App.jsx').includes('isFreeRoamer(inspector) && !isExecOnly(inspector)'), '솜이 부탁 쓰기는 임원진 기기에서 돌지 않는다');
-const hp = rd('pages/HomePage.jsx'); const vp = rd('pages/VoyagePage.jsx');
-ok(hp.includes('{polEdit && !isExecOnly(inspector) && (') && hp.includes('onEditPolicy={isExecOnly(inspector) ? null :'), '홈 선박 실 정책 수정은 임원진에게 닫힘');
-ok(vp.includes('{!isExecOnly(inspector) && <VoyFixWidget') && vp.includes('if (isExecOnly(inspector)) return;') && vp.includes('&& !isExecOnly(inspector)) || isAdminUser(inspector)'), '항차 번호 정정·실 정책 묻기·RZOR 선적 입력은 임원진에게 닫힘');
+const hOld = rd('old/HomeOld.jsx'), hNew = rd('new/HomeNew.jsx'); const vp = rd('pages/VoyagePage.jsx');   // 홈: 옛 그림·새 그림을 따로 잰다(이어 붙이면 한쪽에만 있어도 통과한다)
+const dtHook = rd('data-tab/useDataTab.js'), dtPics = [rd('old/DataOld.jsx'), rd('new/DataNew.jsx')];   // 업로드 탭: 판정은 속, 가리는 자리는 옛·새 그림
+ok(hOld.includes('{polEdit && !isExecOnly(inspector) && (') && hOld.includes('onEditPolicy={isExecOnly(inspector) ? null :'), '옛 홈 — 선박 실 정책 수정 창과 상세의 [수정]은 임원진에게 닫힘');
+ok(hNew.includes('{polEdit && !isExecOnly(inspector) && (') && hNew.includes('if (isExecOnly(inspector)) return;') && hNew.includes('policyReadOnly={isExecOnly(inspector)}') && hNew.includes('policy: _pol && !isExecOnly(inspector) ?'), '새 홈 — 선박 실 정책 수정 창·누름·정책 판·상세 정책 줄은 임원진에게 닫힘');
+ok(dtHook.includes('const execOnly = isExecOnly(inspector);') && dtPics.every((t) => t.includes('{!execOnly && <VoyFixWidget')) && vp.includes('if (isExecOnly(inspector)) return;') && vp.includes('&& !isExecOnly(inspector)) || isAdminUser(inspector)'), '항차 번호 정정·실 정책 묻기·RZOR 선적 입력은 임원진에게 닫힘');
 ok(vp.includes("{!_sideCanc && tab === 'data' && !isExecOnly(inspector) && (") && rd('components/Ferry1700Alert.jsx').includes('&& !isExecOnly(activeChoiceName())') && rd('components/Header.jsx').includes('{!isExecOnly(inspector) && ('), '업로드 탭·카페리 보고 수정·데미지 예약은 임원진에게 닫힘');
 ok(rd('pages/OwnerPage.jsx').includes('<PermRow label="임원진"') && rd('components/OwnerStaff.jsx').includes('<Tag>임원진</Tag>') && /<OwnerStaff [^\n]*onPick=\{pickPerson\}/.test(rd('pages/OwnerPage.jsx')), '자격부여란(관리앱 «출입»·«인원 관리»가 같이 여는 사람 판)에 «임원진» · 인원 관리 줄에 표시');
 console.log(fail ? `✗ 5.54 임원진 연막검사 실패 ${fail}건` : '✓ 5.54 임원진 연막검사 통과');

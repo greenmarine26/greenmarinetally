@@ -44,6 +44,8 @@ const doneOf = (sec, set) => Object.keys((sec && sec.completed) || {}).filter((c
   const NOW = F.now;
   const VOY = {};
   for (const [k, v] of Object.entries(F.voyages)) { const c = JSON.parse(JSON.stringify(v)); const rm = (H.raw_meta || {})[k]; if (rm) for (const m of Object.keys(rm)) if (c[m]) c[m].raw = rm[m]; VOY[k] = c; }
+  //  5.77: 저절로 나가는 기록이 적어도 하나 나오게 — 첫 항차를 터미널 출항 처리로 둔다(출항 유지값 기록).
+  { const k0 = Object.keys(VOY).sort()[0]; VOY[k0].info.terminalStatus = 'departed'; delete VOY[k0].info.departBadgeAt; }
   Object.assign(VOY, JSON.parse(JSON.stringify(H.add_voyages)));
   const want = {};
   for (const [k, v] of Object.entries(VOY)) {
@@ -96,6 +98,9 @@ const doneOf = (sec, set) => Object.keys((sec && sec.completed) || {}).filter((c
     };
     //  옛 화면 — 스위치를 안 켜면 종전 홈 그대로(새 화면 뿌리 0)
     await mount({ w: 1280, h: 900, newHome: false });
+    //  5.77: 저절로 나가는 기록(출항 유지·자동 완료)은 문패가 두 화면 공통으로 그린다 — 옛 화면에서 나간 항차 쓰기를 적어 두고 새 화면과 견준다.
+    const autoWrites = () => pg.evaluate(() => (window.__memlog || []).filter((l) => /^voyages\//.test(l.path)).map((l) => l.op + ' ' + l.path).sort().join(' | '));
+    const oldAuto = await autoWrites(); console.log('    저절로 나간 항차 쓰기(옛 화면):', oldAuto || '(없음)');
     ok('스위치 꺼짐 — 옛 홈 그대로(data-home-layout pc · 새 화면 뿌리 0)', await pg.evaluate(() => !!document.querySelector('[data-home-layout="pc"]') && !document.querySelector('.t1-root')));
     for (const [w, h] of [[360, 780], [400, 860], [1280, 900]]) {
       for (const large of [false, true]) {
@@ -119,7 +124,7 @@ const doneOf = (sec, set) => Object.keys((sec && sec.completed) || {}).filter((c
             if (!r.txt.includes(x.vsl)) miss.push(`${x.vsl} 이름`);
           }
           ok('1280px — 자료 있는 배 이름이 모두 보인다', miss.length === 0, miss.join(', '));
-          ok('숨긴 옛 배 줄(출항 유지·자동 완료 기록)이 함께 붙어 있다', r.effects);
+          const newAuto = await autoWrites(); ok('출항 유지·자동 완료 기록이 옛 화면과 같게 나간다(숨긴 옛 배 줄 없이)', !!oldAuto && newAuto === oldAuto && !r.effects, `옛 ${oldAuto} / 새 ${newAuto}`);
           if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); }
         }
         if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `home_${w}_${large ? 'large' : 'normal'}.png`), fullPage: false });

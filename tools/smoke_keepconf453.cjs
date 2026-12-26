@@ -234,7 +234,7 @@ const bundle = process.argv[3];
   const ht = String(T.generateHowToAnswer ? '' : '');
   const SP = src('src/components/SearchPanel.jsx'), VP = src('src/pages/VoyagePage.jsx');
   ok(/keepConfirmedOf/.test(SP) && /_keepConf: _keepC\[c\.cn\]/.test(SP) && /_keepConf: _kcf\[cn\]/.test(VP) && /filter === 'keepconf'/.test(VP), '배선 — 작업 화면(SearchPanel)·항차 화면 리스트 행이 _keepConf 를 단다 · 칩 필터 keepconf');
-  const HP = src('src/pages/HomePage.jsx'), CD = src('src/pages/ChiefDashboard.jsx') + src('src/boardCore.js');
+  const HP = require('./home_src.cjs').homeSrc(), CD = src('src/pages/ChiefDashboard.jsx') + src('src/boardCore.js');
   ok(/for \(const cn of keepInShiftOf\(keepOnboard, shiftSet\)\) ptkCns\.delete\(cn\)/.test(HP) && /for \(const cn of keepInShiftOf\(keepOnboard, shiftSet\)\) ptkCns\.delete\(cn\)/.test(CD) && /computeStats\(v\?\.discharge, 'discharge', undefined, undefined, v \? shiftCnSetOf\(completeTarget\.key, v\) : undefined, v\?\.keepOnboard\)\.ptk/.test(HP),
     '배선 — 홈 카드·수석 보드 computeStats 가 같은 줄로 확정 본선 잔류를 평택분에서 뺀다 · 홈 «완료 확인» 창도 시프팅 집합을 넘긴다');
   ok(/keepConfirmedOf\(voyage\)/.test(U) && /const _kc = keepConfirmedOf\(voyage\);\s*\n?\s*for \(const cn of Object\.keys\(_kc\)\) if \(!map\[cn\]\) map\[cn\] = _kc\[cn\];/.test(U.replace(/\r/g, '')), '배선 — 확정 시프팅 지도(computeShiftingMapCached)가 서류에 없는 확정 컨만 얹는다');

@@ -5,7 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = process.argv[2] || process.cwd();
 let bad = 0; const T = (ok, why) => { if (!ok) { bad++; console.error('  ✗ ' + why); } };
-const src = fs.readFileSync(path.join(ROOT, 'src/components/XrayTab.jsx'), 'utf8');
+const rdS = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const PICS = ['src/old/XrayOld.jsx', 'src/new/XrayNew.jsx'].map(rdS);   // 그림 두 벌
+const src = [rdS('src/xray/useXray.js'), ...PICS].join('\n');   // 판정·저장은 속 · 화면 글은 그림
 
 //  소스에서 규칙 한 벌을 그대로 떼어 돌린다(화면을 띄우지 않고 판정만 잰다).
 const mk = (mode, pm, info) => {
@@ -38,7 +40,7 @@ T(/_legOK/.test(src) && /info\.mrnOut : info\.mrnIn/.test(src), 'XrayTab 이 레
 //  ④ 2.89-08(§0-Y-2) — «없음» 분기가 어디를 봤는지(mrnWhy)를 말하는가
 /*  ★ 2.90-02 병합 — 사유 필드 이름 한 벌(mrnWhy → mrnDiag). 내용은 더 센 쪽을 요구한다:
     왜(why) · 본 곳(looked) · 채울 길(how) 셋을 다 말해야 §0-Y-2 를 지킨 것이다. */
-T(/mrnDiag/.test(src) && /head\.mrnDiag/.test(src), 'MRN 빈칸 사유(mrnDiag)가 화면에 배선돼 있지 않다');
+T(/mrnDiag/.test(src) && PICS.every((t) => /head\.mrnDiag/.test(t)), 'MRN 빈칸 사유(mrnDiag)가 화면에 배선돼 있지 않다');
 T(/looked/.test(src) && /how/.test(src) && /why/.test(src), '«왜·본 곳·채울 길» 셋이 다 있어야 한다(§0-Y-2)');
 T(!/setMrnEdit\(head\.mrnDiag\?\.cand/.test(src), '⛔ 레그 어긋난 값을 입력칸에 미리 채우면 안 된다(세관 서류 오기)');
 if (bad > 0) { console.error(`✗ MRN 연막검사 실패 ${bad}건`); process.exit(1); }

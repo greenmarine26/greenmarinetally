@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -150,6 +150,8 @@ export default function HomePage({
   onSaveForecast,
   parseForecast,
   forecastInitialText = '',
+  readImage,
+  policyReadOnly,
   onRequestProcessNow,
   onComplete,
   onUndoComplete,
@@ -175,6 +177,29 @@ export default function HomePage({
   const [forecastOpen, setForecastOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  /* 컴 화면(1024px 이상) — 화면 한 장. 두 칸 높이를 «칸 위 끝 → 화면 바닥 − 28px» 로 잰다(바닥에 붙는 띠가 단추를 가리지 않게).
+     위 띠가 줄거나 늘 수 있어 창 크기·본문 크기·1초마다 다시 잰다(옛 홈과 같은 수법). 앱 본문 아래 여백·바닥글은 그때만 접는다(data-home-fill). */
+  const panesRef = useRef(null);
+  const [paneH, setPaneH] = useState(0);
+  useEffect(() => {
+    if (!wide) return undefined;
+    const root = document.documentElement;
+    root.setAttribute('data-home-fill', '1');
+    const fit = () => {
+      const el = panesRef.current; if (!el) return;
+      const h = Math.floor(window.innerHeight - Math.max(0, el.getBoundingClientRect().top) - 28);
+      if (h > 240) setPaneH((old) => (Math.abs(h - old) > 1 ? h : old));
+    };
+    fit();
+    const iv = setInterval(fit, 1000);
+    window.addEventListener('resize', fit);
+    let ro = null;
+    try {
+      if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(fit); ro.observe(document.body); }
+    } catch (e) { console.warn('[새 홈] 칸 높이 관찰자를 못 걸었다 — 창 크기·1초마다로만 다시 잽니다', e); }
+    return () => { clearInterval(iv); window.removeEventListener('resize', fit); if (ro) ro.disconnect(); root.removeAttribute('data-home-fill'); };
+  }, [wide]);
 
   /* 부두 거르기 — 'auto' 이고 현 부두를 알면 그 부두만 */
   const visible = useMemo(() => {
@@ -401,6 +426,7 @@ export default function HomePage({
       onUndoComplete={onUndoComplete}
       onDeleteRequest={(voy) => setDeleteTarget(voy)}
       onEditShipPolicy={onEditShipPolicy}
+      pinActs={wide}
     />
   );
 
@@ -487,13 +513,208 @@ export default function HomePage({
       ) : null}
 
       {/* 선박 실 정책 입구 · 미리보기 판 (HomeShipPolicyPanel.jsx) */}
-      <HomeShipPolicyPanel shipPolicies={shipPolicies} viewOnly={viewOnly} onEditShipPolicy={onEditShipPolicy} />
+      <HomeShipPolicyPanel shipPolicies={shipPolicies} viewOnly={policyReadOnly != null ? policyReadOnly : viewOnly} onEditShipPolicy={onEditShipPolicy} />
     </div>
+  );
+
+  /* ── 상태 띠 조각 · 조작 단추 조각 — 컴은 한 줄, 폰은 두 줄 ── */
+  const statusItems = (
+    <>
+      <button
+        type="button"
+        onClick={() => onOpenAux && onOpenAux()}
+        title={hbTitle}
+        className="max-sm:w-full max-sm:justify-center inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-line bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink-2 hover:bg-t1-panel-2"
+      >
+        <span aria-hidden="true" className={cx('inline-block h-t1-2 w-t1-2 shrink-0 rounded-t1-pill', hbDot)} />
+        <span className={cx('break-keep', hb.state === 'down' ? 'text-t1-danger-hi' : hb.state === 'none' ? 'text-t1-ink-3' : '')}>
+          {hbText}
+        </span>
+        <span className="text-t1-ink-3">·</span>
+        <span className={cx('inline-flex items-center gap-t1-1 break-keep', healthIssueCount > 0 ? 'text-t1-warn-hi' : 'text-t1-ok-hi')}>
+          {healthIssueCount > 0 ? (
+            <>
+              <AlertTriangle aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />검증 필요 {healthIssueCount}건
+            </>
+          ) : (
+            <>
+              <CheckCircle2 aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
+              자료 정상
+            </>
+          )}
+        </span>
+      </button>
+
+      <StatusChip
+        tone="neutral"
+        icon={Ship}
+        label={`항차 ${visible.length} · 작업 중 ${workCount}`}
+        className="max-sm:grow max-sm:justify-center"
+        title={`자료 있는 항차 ${mainRows.length} · 자료 대기 ${waitList.length}`}
+      />
+
+      {meChip}
+
+      {isOwner && feedbackCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
+          title={`오답 ${feedbackCount}건 — 아직 회신 안 함 · 눌러서 보기`}
+          className="max-sm:grow max-sm:justify-center inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-danger bg-t1-danger-soft px-t1-3 text-t1-sm font-semibold text-t1-danger-hi hover:bg-t1-panel-3"
+        >
+          <AlertCircle aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
+          <span className="whitespace-nowrap">
+            오답 <b className="tabular-nums">{feedbackCount}</b>
+          </span>
+        </button>
+      ) : null}
+
+      {canOpenChief ? (
+        <Button
+          variant="chief"
+          icon={BarChart3}
+          className="ml-auto max-sm:ml-0 max-sm:grow"
+          onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
+          title="수석 상황판 — 전체 검수원 진행률·통계"
+        >
+          수석 상황판
+        </Button>
+      ) : null}
+    </>
+  );
+  const ctrlItems = (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setPierOpen((o) => !o);
+          setNewOpen(false);
+        }}
+        aria-expanded={pierOpen}
+        aria-haspopup="menu"
+        title="부두 거르기 — 자동 · PCTC · PNCT · 전체"
+        className={cx(
+          'max-sm:grow max-sm:basis-1/3 max-sm:py-t1-1 max-sm:px-t1-2 max-sm:gap-t1-1 inline-flex min-h-[48px] max-w-full min-w-0 items-center justify-center gap-t1-2 rounded-t1-btn border-2 px-t1-3 py-t1-2 text-t1-md font-semibold transition-colors duration-t1',
+          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-t1-accent',
+          pierTone === 'dis'
+            ? 'border-t1-dis bg-t1-dis-soft text-t1-dis-hi'
+            : pierTone === 'chief'
+              ? 'border-t1-chief bg-t1-chief-soft text-t1-chief-hi'
+              : 'border-t1-accent bg-t1-accent-soft text-t1-accent-hi',
+        )}
+      >
+        <MapPin aria-hidden="true" strokeWidth={2.25} className="h-t1-5 w-t1-5 shrink-0 max-[430px]:hidden" />
+        <span className="min-w-0 break-keep">{pierCur}</span>
+        <ChevronDown
+          aria-hidden="true"
+          strokeWidth={2.25}
+          className={cx('h-t1-4 w-t1-4 shrink-0 transition-transform duration-t1', pierOpen && 'rotate-180')}
+        />
+      </button>
+
+      {!viewOnly ? (
+        <Button
+          variant="primary"
+          size="lg"
+          icon={Plus}
+          iconRight={ChevronDown}
+          onClick={() => {
+            setNewOpen((o) => !o);
+            setPierOpen(false);
+          }}
+          aria-expanded={newOpen}
+          aria-haspopup="menu"
+          className="min-w-0 max-sm:grow max-sm:basis-1/3 max-sm:px-t1-2 max-sm:gap-t1-1 max-sm:min-h-[48px] max-sm:py-t1-1 max-[430px]:[&>svg:first-child]:hidden"
+        >
+          새 항차
+        </Button>
+      ) : null}
+
+      <Button
+        variant="secondary"
+        icon={RefreshCw}
+        disabled={refreshing}
+        onClick={() => onRefreshData && onRefreshData()}
+        aria-label={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''}`}
+        title={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''} — 로그인이 풀리지 않습니다`}
+        className="ml-auto px-t1-3 max-sm:ml-0 max-sm:shrink-0 max-sm:px-t1-3"
+      />
+    </>
+  );
+  const popups = (
+    <>
+    {/* 부두 거르기 펼침 */}
+    {pierOpen ? (
+      <Card tone="sunken" className="space-y-t1-2">
+        <div className="flex flex-wrap items-center gap-t1-2">
+          {pierOptions.map((b) => (
+            <FilterChip
+              key={b.id}
+              active={pierFilter === b.id}
+              tone={b.id === 'PCTC' ? 'dis' : b.id === 'PNCT' ? 'chief' : 'accent'}
+              onClick={() => {
+                if (onPierFilterChange) onPierFilterChange(b.id);
+                setPierOpen(false);
+              }}
+            >
+              {b.label}
+            </FilterChip>
+          ))}
+        </div>
+        <MenuRow
+          icon={LocateFixed}
+          label="위치 다시 재기"
+          sub="현재 부두를 다시 확인해 «자동» 거르기에 반영"
+          onClick={() => {
+            if (onMeasureGps) onMeasureGps();
+            if (onPierFilterChange) onPierFilterChange('auto');
+            setPierOpen(false);
+          }}
+        />
+      </Card>
+    ) : null}
+
+    {/* 새 항차 펼침 — 양하 항차 · 선적 항차 · 물량 예보 붙여넣기 */}
+    {newOpen && !viewOnly ? (
+      <Card tone="sunken" className="space-y-t1-2">
+        <MenuRow
+          tone="dis"
+          icon={ArrowDown}
+          label="양하 항차"
+          sub="선박명 · 항차를 넣어 양하 항차를 만든다"
+          onClick={() => {
+            setNewOpen(false);
+            setCreateMode('discharge');
+          }}
+        />
+        <MenuRow
+          tone="lod"
+          icon={ArrowUp}
+          label="선적 항차"
+          sub="선박명 · 항차를 넣어 선적 항차를 만든다"
+          onClick={() => {
+            setNewOpen(false);
+            setCreateMode('loading');
+          }}
+        />
+        <MenuRow
+          tone="warn"
+          icon={ClipboardPaste}
+          label="물량 예보 붙여넣기"
+          sub="카톡으로 받은 물량 예보 — EDI 도착 전 개수 먼저 등록"
+          onClick={() => {
+            setNewOpen(false);
+            setForecastOpen(true);
+          }}
+        />
+      </Card>
+    ) : null}
+    </>
   );
 
   return (
     <div
-      className="mx-auto w-full min-w-0 max-w-t1-wide px-t1-3 pb-t1-8 font-t1 text-t1-md text-t1-ink"
+      className={cx('w-full min-w-0 font-t1 text-t1-md text-t1-ink', wide ? 'px-4' : 'mx-auto max-w-t1-wide px-t1-3 pb-t1-8')}
       data-t1-home="1"
     >
       {/* 머리줄 — 앱 안에서는(embedded) 앱 머리줄을 쓴다 */}
@@ -527,210 +748,51 @@ export default function HomePage({
       />
       )}
 
-      {/* 상태 띠 */}
-      <div className="mt-t1-3 min-w-0 space-y-t1-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-t1-2 max-sm:items-stretch">
-          <button
-            type="button"
-            onClick={() => onOpenAux && onOpenAux()}
-            title={hbTitle}
-            className="max-sm:w-full max-sm:justify-center inline-flex min-h-[48px] max-w-full min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-0 rounded-t1-btn border-2 border-t1-line bg-t1-panel px-t1-3 py-t1-1 text-t1-sm font-semibold text-t1-ink-2 hover:bg-t1-panel-2"
-          >
-            <span aria-hidden="true" className={cx('inline-block h-t1-2 w-t1-2 shrink-0 rounded-t1-pill', hbDot)} />
-            <span className={cx('break-keep', hb.state === 'down' ? 'text-t1-danger-hi' : hb.state === 'none' ? 'text-t1-ink-3' : '')}>
-              {hbText}
-            </span>
-            <span className="text-t1-ink-3">·</span>
-            <span className={cx('inline-flex items-center gap-t1-1 break-keep', healthIssueCount > 0 ? 'text-t1-warn-hi' : 'text-t1-ok-hi')}>
-              {healthIssueCount > 0 ? (
-                <>
-                  <AlertTriangle aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />검증 필요 {healthIssueCount}건
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
-                  자료 정상
-                </>
-              )}
-            </span>
-          </button>
-
-          <StatusChip
-            tone="neutral"
-            icon={Ship}
-            label={`항차 ${visible.length} · 작업 중 ${workCount}`}
-            className="max-sm:grow max-sm:justify-center"
-            title={`자료 있는 항차 ${mainRows.length} · 자료 대기 ${waitList.length}`}
-          />
-
-          {meChip}
-
-          {isOwner && feedbackCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
-              title={`오답 ${feedbackCount}건 — 아직 회신 안 함 · 눌러서 보기`}
-              className="max-sm:grow max-sm:justify-center inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-danger bg-t1-danger-soft px-t1-3 text-t1-sm font-semibold text-t1-danger-hi hover:bg-t1-panel-3"
-            >
-              <AlertCircle aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
-              <span className="whitespace-nowrap">
-                오답 <b className="tabular-nums">{feedbackCount}</b>
-              </span>
-            </button>
-          ) : null}
-
-          {canOpenChief ? (
-            <Button
-              variant="chief"
-              icon={BarChart3}
-              className="ml-auto max-sm:ml-0 max-sm:grow"
-              onClick={() => onOpenChiefDashboard && onOpenChiefDashboard()}
-              title="수석 상황판 — 전체 검수원 진행률·통계"
-            >
-              수석 상황판
-            </Button>
-          ) : null}
+      {wide ? (
+        /* 컴 — 상태 띠와 조작 줄을 한 줄로 */
+        <div className="mt-t1-2 min-w-0 space-y-t1-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-t1-2" data-home2-strip="pc">
+            {statusItems}
+            <span className="flex-1" />
+            {ctrlItems}
+          </div>
+          {mePanel}
+          {popups}
         </div>
-
-        {mePanel}
-      </div>
-
-      {/* 조작 줄 — 부두 거르기 · 새 항차 · 새로고침 */}
-      <div className="mt-t1-3 min-w-0 space-y-t1-2">
-        <div className="flex min-w-0 flex-wrap items-stretch gap-t1-2 max-sm:flex-nowrap">
-          <button
-            type="button"
-            onClick={() => {
-              setPierOpen((o) => !o);
-              setNewOpen(false);
-            }}
-            aria-expanded={pierOpen}
-            aria-haspopup="menu"
-            title="부두 거르기 — 자동 · PCTC · PNCT · 전체"
-            className={cx(
-              'max-sm:grow max-sm:basis-1/3 max-sm:py-t1-1 max-sm:px-t1-2 max-sm:gap-t1-1 inline-flex min-h-[48px] max-w-full min-w-0 items-center justify-center gap-t1-2 rounded-t1-btn border-2 px-t1-3 py-t1-2 text-t1-md font-semibold transition-colors duration-t1',
-              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-t1-accent',
-              pierTone === 'dis'
-                ? 'border-t1-dis bg-t1-dis-soft text-t1-dis-hi'
-                : pierTone === 'chief'
-                  ? 'border-t1-chief bg-t1-chief-soft text-t1-chief-hi'
-                  : 'border-t1-accent bg-t1-accent-soft text-t1-accent-hi',
-            )}
-          >
-            <MapPin aria-hidden="true" strokeWidth={2.25} className="h-t1-5 w-t1-5 shrink-0 max-[430px]:hidden" />
-            <span className="min-w-0 break-keep">{pierCur}</span>
-            <ChevronDown
-              aria-hidden="true"
-              strokeWidth={2.25}
-              className={cx('h-t1-4 w-t1-4 shrink-0 transition-transform duration-t1', pierOpen && 'rotate-180')}
-            />
-          </button>
-
-          {!viewOnly ? (
-            <Button
-              variant="primary"
-              size="lg"
-              icon={Plus}
-              iconRight={ChevronDown}
-              onClick={() => {
-                setNewOpen((o) => !o);
-                setPierOpen(false);
-              }}
-              aria-expanded={newOpen}
-              aria-haspopup="menu"
-              className="min-w-0 max-sm:grow max-sm:basis-1/3 max-sm:px-t1-2 max-sm:gap-t1-1 max-sm:min-h-[48px] max-sm:py-t1-1 max-[430px]:[&>svg:first-child]:hidden"
-            >
-              새 항차
-            </Button>
-          ) : null}
-
-          <Button
-            variant="secondary"
-            icon={RefreshCw}
-            disabled={refreshing}
-            onClick={() => onRefreshData && onRefreshData()}
-            aria-label={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''}`}
-            title={refreshing ? '새로고침 중…' : `데이터 새로고침${refreshedAtLabel ? ` (${refreshedAtLabel})` : ''} — 로그인이 풀리지 않습니다`}
-            className="ml-auto px-t1-3 max-sm:ml-0 max-sm:shrink-0 max-sm:px-t1-3"
-          />
-        </div>
-
-        {/* 부두 거르기 펼침 */}
-        {pierOpen ? (
-          <Card tone="sunken" className="space-y-t1-2">
-            <div className="flex flex-wrap items-center gap-t1-2">
-              {pierOptions.map((b) => (
-                <FilterChip
-                  key={b.id}
-                  active={pierFilter === b.id}
-                  tone={b.id === 'PCTC' ? 'dis' : b.id === 'PNCT' ? 'chief' : 'accent'}
-                  onClick={() => {
-                    if (onPierFilterChange) onPierFilterChange(b.id);
-                    setPierOpen(false);
-                  }}
-                >
-                  {b.label}
-                </FilterChip>
-              ))}
+      ) : (
+        <>
+          {/* 상태 띠 */}
+          <div className="mt-t1-3 min-w-0 space-y-t1-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-t1-2 max-sm:items-stretch">
+              {statusItems}
             </div>
-            <MenuRow
-              icon={LocateFixed}
-              label="위치 다시 재기"
-              sub="현재 부두를 다시 확인해 «자동» 거르기에 반영"
-              onClick={() => {
-                if (onMeasureGps) onMeasureGps();
-                if (onPierFilterChange) onPierFilterChange('auto');
-                setPierOpen(false);
-              }}
-            />
-          </Card>
-        ) : null}
 
-        {/* 새 항차 펼침 — 양하 항차 · 선적 항차 · 물량 예보 붙여넣기 */}
-        {newOpen && !viewOnly ? (
-          <Card tone="sunken" className="space-y-t1-2">
-            <MenuRow
-              tone="dis"
-              icon={ArrowDown}
-              label="양하 항차"
-              sub="선박명 · 항차를 넣어 양하 항차를 만든다"
-              onClick={() => {
-                setNewOpen(false);
-                setCreateMode('discharge');
-              }}
-            />
-            <MenuRow
-              tone="lod"
-              icon={ArrowUp}
-              label="선적 항차"
-              sub="선박명 · 항차를 넣어 선적 항차를 만든다"
-              onClick={() => {
-                setNewOpen(false);
-                setCreateMode('loading');
-              }}
-            />
-            <MenuRow
-              tone="warn"
-              icon={ClipboardPaste}
-              label="물량 예보 붙여넣기"
-              sub="카톡으로 받은 물량 예보 — EDI 도착 전 개수 먼저 등록"
-              onClick={() => {
-                setNewOpen(false);
-                setForecastOpen(true);
-              }}
-            />
-          </Card>
-        ) : null}
-      </div>
+            {mePanel}
+          </div>
+
+          {/* 조작 줄 — 부두 거르기 · 새 항차 · 새로고침 */}
+          <div className="mt-t1-3 min-w-0 space-y-t1-2">
+            <div className="flex min-w-0 flex-wrap items-stretch gap-t1-2 max-sm:flex-nowrap">
+              {ctrlItems}
+            </div>
+            {popups}
+          </div>
+        </>
+      )}
 
       {/* 목록 + (넓은 화면) 오른쪽 상세 */}
-      <div className="mt-t1-4">
+      <div className={wide ? 'mt-t1-2' : 'mt-t1-4'}>
         {wide ? (
-          <div className="grid min-w-0 grid-cols-[minmax(340px,420px)_minmax(0,1fr)] items-start gap-t1-4">
-            <div className="min-w-0">{listBody}</div>
-            <div className="min-w-0">
+          <div
+            ref={panesRef}
+            className="grid min-w-0 grid-cols-[minmax(340px,420px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-t1-4"
+            style={{ height: paneH ? `${paneH}px` : 'calc(100vh - 12rem)' }}
+            data-home2-panes="1"
+          >
+            <div className="min-h-0 min-w-0 overflow-y-auto" style={{ scrollbarWidth: 'thin' }} data-home2-list="1">{listBody}</div>
+            <div className="min-h-0 min-w-0">
               {detailV ? (
-                <Card className="p-t1-4">{renderDetail(detailV)}</Card>
+                <Card key={detailKey} className="flex h-full min-h-0 flex-col p-t1-4">{renderDetail(detailV)}</Card>
               ) : (
                 <Card padded={false} className="p-t1-8 text-center text-t1-sm text-t1-ink-2">
                   배를 고르면 여기에 자세히 나옵니다
@@ -755,6 +817,7 @@ export default function HomePage({
         onClose={() => setForecastOpen(false)}
         onSave={onSaveForecast}
         parseForecast={parseForecast}
+        readImage={readImage}
         initialText={forecastInitialText}
       />
       <HomeCompleteModal

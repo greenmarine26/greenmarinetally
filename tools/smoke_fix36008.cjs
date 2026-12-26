@@ -63,7 +63,7 @@ try { Object.defineProperty(global, 'navigator', { value: { userAgent: 'node', l
     const CDM = fs.readFileSync(path.join(ROOT, 'src/components/ContainerDetailModal.jsx'), 'utf8');
     ok('컨 상세 «수정 위치 삭제» 실패를 말한다(조회만 막힘은 띠가 알린다)', /try \{ await fbClearActualPosition\(voyageKey, mode, c\.cn\); \}\s*catch \(e\) \{ if \(!e\?\.viewOnly\) alert\('수정 위치 삭제 실패/.test(CDM));
 
-    const VP = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8');
+    const VP = ['src/data-tab/useDataTab.js', 'src/pages/VoyagePage.jsx'].map((p) => fs.readFileSync(path.join(ROOT, p), 'utf8')).join('\n');
     ok('충돌 해결 저장 실패를 말한다 — 상태 글 + 알림(검토 창에 안 가려지게)', /try \{ await fbSaveListRecords\(voyageKey, mode, finalMap\); \}\s*catch \(e\) \{\s*const _m = `❌ 리스트 저장 실패[^`]*`;\s*setStatus\(_m\); alert\(_m/.test(VP));
     ok('충돌 해결은 컨 기록을 제자리에서 고치지 않는다(다시 누를 때 앞 선택이 남지 않게)', !/finalMap\[a\.cn\]\.(wt|sl) =/.test(VP) && /finalMap\[a\.cn\] = \{ \.\.\.finalMap\[a\.cn\], wt: a\.ediW \}/.test(VP));
   } catch (ex) { bad += 1; console.log('  ✘ 검사 중 오류 — ' + (ex && ex.stack || ex)); }

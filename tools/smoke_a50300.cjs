@@ -52,7 +52,7 @@ console.log('건7 — 3척 날: 배별 합 = 총합, 자정 걸친 한 배 = 한
   ok(none.count === 0 && none.ships.length === 0, '내 기록이 없으면 0대 · 줄 없음');
 }
 {
-  const src = rd('src/pages/HomePage.jsx');
+  const src = require('./home_src.cjs').homeSrc();
   ok(/data-home-me-chipships/.test(src) && /\{o\.vsl\} 양 <b/.test(src) && /· 선 <b/.test(src), '칩에 배마다 «배이름 양 N · 선 N» 을 그린다');
   ok(/fbGetMyArchivedToday\(myTodayWindowStart\(/.test(src), '보관 배 읽기도 같은 창으로 합산한다');
 }
@@ -90,11 +90,11 @@ console.log('건1 — 양하·선적이 모두 끝나면 자동 완료(순수 �
   ok(modes({ info: {} }, { remD: 0, remL: 0 }) === '', '자료가 없는 배는 쓰지 않는다');
 }
 {
-  const hp = rd('src/pages/HomePage.jsx'), cd = rd('src/pages/ChiefDashboard.jsx');
+  const hp = require('./home_src.cjs').homeSrc(), cd = rd('src/pages/ChiefDashboard.jsx');
   ok(/fbUpdateVoyageInfo\(key, completeFieldsOf\(mode, Date\.now\(\), false\)\)/.test(hp), '수동 performComplete 와 자동이 같은 completeFieldsOf 한 벌을 쓴다');
   ok(/dischargeDoneCancelled: true/.test(hp) && /loadingDoneCancelled: true/.test(hp), '사람이 완료를 취소하면(undoInspectorDone) 취소 표식을 남긴다');
   ok(/dischargeDoneAuto: null, dischargeDoneCancelled: null/.test(hp) && /loadingDoneAuto: null, loadingDoneCancelled: null/.test(hp), '양하/선적 구역을 지울 때 자동·취소 표식도 같이 지운다');
-  ok(/autoDone=\{!!inspector && !_viewOnly && !HIDDEN_STAFF\.includes\(inspector\) && !isTester\(inspector\)\}/.test(hp), '조회만·클로드 테스터 계정·테스터 직급은 자동 쓰기 끔');
+  ok(/const autoDone = !!inspector && !_viewOnly && !HIDDEN_STAFF\.includes\(inspector\) && !isTester\(inspector\);/.test(hp) && /<ShipEffects key=\{v\.key\} voyage=\{v\} pilotForecast=\{pilotForecast\} autoDone=\{h\.autoDone\} \/>/.test(hp), '조회만·클로드 테스터 계정·테스터 직급은 자동 쓰기 끔');
   ok(/autoCompleteTargets\(voyage, \{ remD: _aRemD, remL: _aRemL, canWrite: true \}\)/.test(hp) && /\[배지\] sticky/.test(hp) && /\[자동 완료\] 저장 실패/.test(hp), 'ShipRow useEffect(departBadgeAt 방식) · 실패는 console.warn');
   ok(/const doComplete = \(row\) => completeVoyage\(row, /.test(cd) && /export async function completeVoyage\(row, /.test(require('fs').readFileSync(require('path').join(process.argv[3], 'src/doneCore.js'), 'utf8')) && /onClick=\{\(\) => setConfirmKey\(r\.key\)\}/.test(cd) && /수석 완료 저장/.test(cd), '수석 완료 저장 단추·doComplete 는 지우지 않았다(수동 안전망)');
   ok(/자동 완료됨/.test(cd) && /검수 진행 중/.test(cd) && /dischargeDoneAuto/.test(cd), '수석 대시보드가 «자동 완료됨 / 검수 진행 중» 을 보인다');

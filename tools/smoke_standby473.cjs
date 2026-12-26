@@ -3,7 +3,7 @@ const fs = require('fs');
 const eh = require('./loadEquipHold.cjs')('.');
 const { standbyNamesOf, equipHoldUntil } = new Function(eh + '; return { standbyNamesOf, equipHoldUntil };')();
 const chief = fs.readFileSync('src/pages/ChiefDashboard.jsx', 'utf8');
-const home = fs.readFileSync('src/pages/HomePage.jsx', 'utf8');
+const home = require('./home_src.cjs').homeSrc();
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };
 const now = 1_000_000_000_000;

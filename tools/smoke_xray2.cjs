@@ -20,6 +20,8 @@ const plugin = {
       contents: `export * from './tools/fb_stub_search.js';\nexport const fbSubscribeInspectCheck = (cb) => { cb({}); return () => {}; };\nexport const fbSubscribeShipBayDict = () => () => {};`,
       resolveDir: ROOT, loader: 'js',
     }));
+    //  바탕(BASE) XrayTab 은 옛 자리를 부른다 — 옮긴 두 파일은 새 자리로 잇는다(저장 줄은 한 벌이어야 한다).
+    b.onResolve({ filter: /xray2\/(xrayPick|xraySaves)\.js$/ }, (a) => ({ path: path.join(ROOT, 'src/xray', path.basename(a.path)) }));
     b.onResolve({ filter: /^base:XrayTab$/ }, () => ({ path: 'XrayTab', namespace: 'base' }));
     b.onLoad({ filter: /.*/, namespace: 'base' }, () => ({
       contents: cp.execFileSync('git', ['show', `${BASE}:src/components/XrayTab.jsx`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }),
@@ -39,7 +41,7 @@ const plugin = {
   //  3차 — 저장 줄 세우기(xraySaves)를 씨앗 고정으로 마구 섞어 돌린다. 흉내 DB 는 진짜처럼 «먼저 비치고, 거절되면 되돌아간다».
   {
     console.log('■ 3차 1·2 — 저장 섞어 돌리기');
-    const lib = await esbuild.build({ entryPoints: [path.join(ROOT, 'src/xray2/xraySaves.js')], bundle: true, write: false, format: 'cjs', logLevel: 'error' });
+    const lib = await esbuild.build({ entryPoints: [path.join(ROOT, 'src/xray/xraySaves.js')], bundle: true, write: false, format: 'cjs', logLevel: 'error' });
     let timers = new Map(), tid = 0;
     const m = { exports: {} };
     new Function('module', 'exports', 'setTimeout', 'clearTimeout', 'console', lib.outputFiles[0].text)(m, m.exports, (f) => { timers.set(++tid, f); return tid; }, (i) => timers.delete(i), { warn() {} });

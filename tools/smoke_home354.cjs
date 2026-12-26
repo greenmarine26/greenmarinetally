@@ -10,7 +10,7 @@ const strip = (s) => s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/(^|\s)\/\*[
 let n = 0, bad = 0;
 const T = (ok, name, detail = '') => { n += 1; if (ok) console.log('  ✔ ' + name); else { bad += 1; console.log('  ✘ ' + name + (detail ? ' — ' + detail : '')); } };
 
-const H = strip(rd('src/pages/HomePage.jsx'));
+const H = strip(require('./home_src.cjs').homeSrc());
 T(!/통합검색 · 미르에게 질문|homeQ|onOpenGlobalSearch/.test(H), '홈에 검색창이 없다(질문은 미르가 받는다)');
 T(!/여기를 PCTC로 등록|여기를 PNCT로 등록|현재 좌표|다시 측정|평택항 외부/.test(H), '홈에 부두 위치 카드가 없다');
 T(/measureGps\(false\)/.test(H) && /detectPierByGps\(/.test(H), 'GPS 자동 판별은 뒤에서 그대로 돈다');

@@ -1,10 +1,10 @@
-// X-RAY 봉인 새 화면 — 번호 넣기(뒤 세 자리)와 현장에서 봉인 두 단계. 자료·판정·저장·출력은 XrayTab 의 한 벌을 넘겨받아 쓰고 여기서는 그리기와 손놀림만 한다.
+// X-RAY 봉인 새 화면 — 번호 넣기(뒤 세 자리)와 현장에서 봉인 두 단계. 자료·판정·저장·출력은 src/xray/useXray.js 의 한 벌을 넘겨받아 쓰고 여기서는 그리기와 손놀림만 한다.
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown, ChevronUp, Printer } from 'lucide-react';
 import { xraySealCheckOf } from '../utils.js';
 import { partnerChoices, setPartnerName, setPartnerName2 } from '../workerPrint.jsx';
 import CnText, { CnInline } from '../components/CnText.jsx';
-import { subscribeXraySaves, xraySaveOf, xrayUnsavedCount, queueXraySave, reconcileXraySaves, xrayShownNum, xrayWhoName, xrayFillOf, setXrayFill } from './xraySaves.js';
+import { subscribeXraySaves, xraySaveOf, xrayUnsavedCount, queueXraySave, reconcileXraySaves, xrayShownNum, xrayWhoName, xrayFillOf, setXrayFill } from '../xray/xraySaves.js';
 
 const SIX = /^\d{6}$/;
 //  전각 글자는 반각으로, 띄어쓰기와 줄표는 없앤다(붙여넣기·자판 추천·받아쓰기).

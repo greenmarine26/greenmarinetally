@@ -123,7 +123,7 @@ ok('빈 FR 묶음은 빨강이 아니다', no({ summary: { frBundles: [1, 2] } }
 ok('판에 참고만 있어도 누를 수 있다', no({ termFix: { n: 1 } }).canOpen === true);
 
 console.log('■ 배선');
-ok('newHomeSwitch 는 화면 고르기 한 벌을 부른다', /from '\.\.\/screenPick\.js'/.test(read('src/home2/newHomeSwitch.js')) && !/localStorage/.test(read('src/home2/newHomeSwitch.js')));
+ok('newHomeSwitch 는 화면 고르기 한 벌을 부른다', /from '\.\.\/screenPick\.js'/.test(read('src/home/newHomeSwitch.js')) && !/localStorage/.test(read('src/home/newHomeSwitch.js')));
 ok('설정 «화면»은 표를 돈다 · «지금 화면 / 새 화면»', /SCREENS\.map/.test(read('src/components/DisplaySettingsModal.jsx')) && /'지금 화면'/.test(read('src/components/DisplaySettingsModal.jsx')));
 const app = read('src/App.jsx'), lp = read('src/pages/LoginPage.jsx'), vp = read('src/pages/VoyagePage.jsx'), bv = read('src/components/BayViewWork.jsx');
 ok('[그림에서 보기]는 베이 번호로 장을 찾는다(미르 신호의 «장 차례 = 베이 번호» 길을 타지 않는다)', /window\.__findGoBay = parseInt\(c\.bay, 10\)/.test(fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8')) && /window\.__findGoBay[\s\S]{0,400}pages\.findIndex/.test(fs.readFileSync(path.join(ROOT, 'src/components/BayPlan.jsx'), 'utf8')));
@@ -249,8 +249,8 @@ safe('확인 단추 — 저장을 부르고, 연달아 두 번 눌러도 한 번
 //  ⑥~⑩ 배 화면
 const boxes = Object.fromEntries(['boxDepart', 'boxDiag', 'boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxTermFix', 'boxKakao', 'boxPrePlan', 'boxReefer', 'boxSummary'].map((k) => [k, k]));
 safe('«알릴 것» 판에 보류·출항 상자를 비롯한 상자가 다 있다', () => {
-  const t = walk(run(cut(vps, 'const noticeSheet = () => (', '\n  );'), 'noticeSheet()', { ...boxes, findValid: null, mode: 'discharge', voyage: {}, Sheet: 'Sheet', KeySuspectLine: 'K', ValidationBox: 'VB', setNoticeOpen: () => {} }));
-  const miss = ['boxDepart', 'boxDiag', 'boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxReefer', 'boxSummary'].filter((k) => !t.includes(k));
+  const t = walk(run(cut(vps, 'const noticeSheet = () => (', '\n  );'), 'noticeSheet()', { ...boxes, findValid: null, wideFind: false, boxValid: 'boxValid', mode: 'discharge', voyage: {}, Sheet: 'Sheet', KeySuspectLine: 'K', ValidationBox: 'VB', setNoticeOpen: () => {} }));
+  const miss = ['boxDepart', 'boxDiag', 'boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxReefer', 'boxSummary', 'boxValid'].filter((k) => !t.includes(k));
   return !miss.length || miss;
 });
 safe('끈 화면에 상자 열 개가 다 있다', () => {
@@ -351,6 +351,23 @@ safe('X-RAY 새 화면의 ◀ — 켠 폰은 [찾기], 끈 폰은 목록', () =>
   const f = new Function('findUi', `return ${m[1]};`);
   return (f(true) === 'find' && f(false) === 'list') || m[1];
 });
+
+console.log('■ 컴의 [찾기] 세 칸 — 왼쪽 찾기 · 가운데 데이터 검증 · 오른쪽 상세');
+safe('1024px 이상 · 새 화면 · [찾기] 탭일 때만', () => {
+  const line = (vps.match(/const wideFind = [^;]*;/) || [''])[0];
+  const go = (isWide, findUi, tab) => run(line, 'wideFind', { isWide, findUi, tab });
+  return (go(true, true, 'find') === true && !go(false, true, 'find') && !go(true, false, 'find') && !go(true, true, 'list') && /wideFind \? 'max-w-\[1600px\]' : 'max-w-6xl'/.test(vps)) || line;
+});
+safe('컴의 [찾기]에서 연 «알릴 것» 판에도 데이터 검증 · 자료 점검 · 현황 요약이 다 있다(판을 연 사람이 그 자리에서 다 본다)', () => {
+  const t = walk(run(cut(vps, 'const noticeSheet = () => (', '\n  );'), 'noticeSheet()', { ...boxes, findValid: {}, wideFind: true, boxValid: 'boxValid', mode: 'discharge', voyage: {}, Sheet: 'Sheet', KeySuspectLine: 'K', setNoticeOpen: () => {} }));
+  const miss = ['boxDepart', 'boxDiag', 'boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxTermFix', 'boxReefer', 'boxPrePlan', 'boxSummary', 'boxValid'].filter((k) => !t.includes(k));
+  const twice = ['boxDiag', 'boxSummary', 'boxValid'].filter((k) => t.filter((x) => x === k).length > 1);
+  return (!miss.length && !twice.length && !t.includes('화면 가운데에 있습니다')) || { miss, twice };
+});
+ok('가운데 칸은 데이터 검증 · 자료 점검 · 현황 요약 — «알릴 것» 판이 열린 동안은 쉰다(같은 상자를 두 곳에 함께 그리지 않는다)', /middle=\{wideFind \? <>\{!noticeOpen && <>\{boxValid\}\{boxDiag\}\{boxSummary\}<\/>\}<\/> : null\}/.test(vps));
+ok('데이터 검증 상자는 한 벌(findValid)', (vps.match(/<ValidationBox ediContainers=\{findValid\.edi\}/g) || []).length === 1);
+ok('자동 읽기용 숨은 진단 줄은 가운데에 보일 때 그리지 않는다', /\{findUi && !noticeOpen && !wideFind && diagAutoSpeak && <div hidden>\{boxDiag\}<\/div>\}/.test(vps));
+ok('오른쪽 상세 칸은 늘 있다(고르기 전에는 안내) · 새 화면의 안내는 find2 한 벌', /data-find-side="1">\{detailPanel \|\| <DetailHint \/>\}/.test(fhs) && /function DetailHint\(\)[\s\S]{0,400}컨테이너를 고르면 여기 열립니다/.test(fhs));
 
 Promise.all(waits).then(() => {
 fs.rmSync(TMP, { recursive: true, force: true });

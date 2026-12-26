@@ -134,7 +134,7 @@ const norm = (s) => String(s == null ? '(null)' : s).replace(/\s+/g, ' ').trim()
 
     console.log('■ ⑧⑨⑩ 정적 검사');
     {
-      const hp = src('src/pages/HomePage.jsx');
+      const hp = require('./home_src.cjs').homeSrc();
       const i1 = hp.indexOf('if (isViewOnlyNow()) { setAutoCleanDone(true); return; }'), i2 = hp.indexOf('const expired = entries.filter');
       ok('홈 자동 정리 — 조회만 가드가 항차 훑기 앞에 있다', i1 > 0 && i2 > i1);
       const sw = src('sw.js'), swp = src('public/sw.js');

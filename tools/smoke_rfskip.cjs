@@ -223,7 +223,7 @@ execSync(`npx esbuild src/mirCore.entry.js --bundle --platform=node --format=cjs
 
   console.log('■ ⑤ 배선 — 알람을 만드는 모든 입구가 같은 한 벌(rfSkipShip)을 읽는다');
   const src = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-  const vp = src('src/pages/VoyagePage.jsx');
+  const vp = ['src/pages/VoyagePage.jsx', 'src/data-tab/useDataTab.js', 'src/old/DataOld.jsx', 'src/new/DataNew.jsx'].map((f) => src(f)).join('\n');
   ok('VoyagePage — 판정은 isReeferCheckSkipped 한 곳(rfSkipShip)이고 선사 사전도 넘긴다(그 선언문 안에서)', (() => { const m = vp.match(/const rfSkipShip = isReeferCheckSkipped\([\s\S]*?\);\n/); return !!m && /voyage\?\.info, shipPolicy,/.test(m[0]) && /__fbShipBayDict\[String\(voyage\?\.info\?\.vsl \|\| ''\)\.toUpperCase\(\)\]\?\.carrier/.test(m[0]); })());
   ok('VoyagePage — 정책 스위치를 직접 읽는 곳이 없다(shipPolicy?.rfSkip 0곳)', !/shipPolicy\?\.rfSkip/.test(vp), String((vp.match(/shipPolicy\?\.rfSkip/g) || []).length));
   ok('진단 호출이 rfSkip 를 넘기고 의존에 rfSkipShip', /rfSkip: rfSkipShip,\s+\/\/ 3\.72-02: 리퍼 체크 안 하는 배는 «풀 리퍼 온도 미입력»/.test(vp) && /voyage, shipPolicy, rfSkipShip\]\);\s+\/\* ★ 3\.41/.test(vp));

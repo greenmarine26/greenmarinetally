@@ -1,7 +1,7 @@
 // «돌아오기와 찾기» 새 배 화면의 그림(5.73) — [작업 이어서] → 찾기 칸 → 결과 → 칩 → «알릴 것» → [작업 보고][마감 점검] · «알릴 것» 판 · 아래 탭 다섯의 [더보기] 판.
 //   저장·판정은 하지 않는다. 확인·취소는 검수 목록의 컨 줄(ContainerCard)이, 등록·미르 답은 부른 쪽(VoyagePage)이 지금 함수 그대로 한다.
 import React, { useCallback, useState } from 'react';
-import { Search as SearchIcon, X } from 'lucide-react';
+import { Search as SearchIcon, X, Package as PackageIcon } from 'lucide-react';
 import { ContainerCard } from '../components/ContainerList.jsx';
 import { confirmTapLocked } from '../utils.js';
 import CnText from '../components/CnText.jsx';
@@ -45,6 +45,22 @@ function Actions({ c, mode, done, onShow, complete, onDetail }) {
   );
 }
 
+/** 오른쪽 상세 칸의 빈 안내 — 컴의 [찾기]에서 컨을 고르기 전. */
+function DetailHint() {
+  return (
+    <div className="card-v2 bg-ink-900 p-5 text-center">
+      <PackageIcon className="ico-l mx-auto text-dim-500 mb-2.5"/>
+      <div className="text-sm2 font-bold text-dim-200 mb-1.5">컨테이너를 고르면 여기 열립니다</div>
+      <div className="text-xs2 text-dim-300 leading-relaxed">
+        선내 위치 · 실번호 · 규격 · 무게 · 리퍼 온도를 보고<br/>그 자리에서 고칠 수 있습니다.
+      </div>
+      <div className="text-xxs text-dim-500 mt-3 pt-3 border-t border-line">
+        목록을 훑는 동안 <b className="text-dim-200">닫히지 않고 붙어 있습니다</b>
+      </div>
+    </div>
+  );
+}
+
 export default function FindHome({
   mode, voyageKey, inspector, voyageInfo,
   start, onStart, onData = null,      // { kind, text } · onData — 자료 없는 배의 «자료를 기다립니다»를 누르면 업로드로(임원진은 null)
@@ -57,6 +73,7 @@ export default function FindHome({
   notice, onNotice, onNoticeMore,
   onReport, onClosing,
   detailPanel = null,
+  middle = null,                      // 컴(1024px 이상)의 [찾기]에서만 — 가운데 칸(데이터 검증 · 자료 점검 · 현황 요약)
 }) {
   const card = (c, big) => (
     <ContainerCard key={c.cn} c={c} comp={compMap[c.cn]} isXray={!!xrayMap[c.cn]} xraySeal={xraySeals?.[c.cn]} xSealCk={xSealOf(c.cn)}
@@ -70,8 +87,8 @@ export default function FindHome({
   };
   const departFirst = !!(notice && notice.items && notice.items[0] && notice.items[0].key === 'depart');   // 나40: 줄은 마감 점검, 다른 알림은 «▾»
   return (
-    <div className={detailPanel ? 'lg:flex lg:gap-5 lg:items-start' : ''} data-find-home={mode}>
-      <div className="lg:flex-1 lg:min-w-0 pb-40">
+    <div className={middle ? 'flex gap-3 xl:gap-5 items-start' : detailPanel ? 'lg:flex lg:gap-5 lg:items-start' : ''} data-find-home={mode}>
+      <div className={middle ? 'w-[330px] xl:w-[400px] shrink-0' : 'lg:flex-1 lg:min-w-0 pb-40'} data-find-left="1">
         {cancelled ? null : start.kind !== 'none' && (
           <button type="button" onClick={start.kind === 'wait' ? onData : onStart} disabled={start.kind === 'wait' && !onData} data-find-start={start.kind}
             className={`w-full h-14 mb-2 rounded-card text-base font-black break-keep px-3 ${start.kind === 'wait' ? 'bg-ink-800 text-dim-400 border border-line' : 'bg-gradient-to-r from-act-dn to-act-hi text-act-on'}`}>
@@ -152,7 +169,11 @@ export default function FindHome({
           <button type="button" onClick={onClosing} data-find-closing="1" className="h-11 pop-btn pop-amber">🏁 마감 점검</button>
         </div>
       </div>
-      {detailPanel && <div className="hidden lg:block lg:w-[340px] lg:shrink-0 lg:sticky lg:top-4">{detailPanel}</div>}
+      {middle && <div className="flex-1 min-w-0" data-find-mid="1">{middle}</div>}
+      {middle ? (
+        //  머리띠 밑에 붙고, 상세가 길면 칸 안에서 내려간다 — 아래 붙박이 탭에 가리지 않게 높이를 줄인다(양하·선적 칸 자리까지 뺀 값).
+        <div className="w-[300px] xl:w-[360px] shrink-0 sticky top-[calc(var(--hdr-h,52px)_+_var(--bc-h,0px)_+_8px)] [&>div>.card-v2]:max-h-[calc(100vh_-_var(--hdr-h,52px)_-_var(--bc-h,0px)_-_200px)]" data-find-side="1">{detailPanel || <DetailHint />}</div>
+      ) : detailPanel && <div className="hidden lg:block lg:w-[340px] lg:shrink-0 lg:sticky lg:top-4">{detailPanel}</div>}
     </div>
   );
 }

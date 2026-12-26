@@ -50,7 +50,7 @@ ok(_both.perHour === _pcszOnly.perHour, '두 배를 뛴 날 시간당 = 기록 �
 
 console.log('소스 — 화면·읽기 연결');
 const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const home = rd('src/pages/HomePage.jsx'), fb = rd('src/firebase.js');
+const home = require('./home_src.cjs').homeSrc(), fb = rd('src/firebase.js');
 ok(/fbGetMyArchivedToday\(/.test(home) && /_meVoyages/.test(home) && /computeMyToday\(_meVoyages/.test(home), '홈이 보관소 읽기를 합쳐 부른다');
 ok(/data-home-me-chipships/.test(home) && /myTodayWindowStart/.test(home), '5.03 칩에 배마다 «양 N · 선 N» · 창은 조 시작까지(건7)');
 ok(me.count === (me.ships || []).reduce((a, o) => a + o.dis + o.lod, 0), '5.03 총 대수는 배별 합 하나로 낸다');

@@ -107,7 +107,7 @@ module.exports = async function r35({ ROOT, TMP, ok, head, fx, stub, css = '', s
   if (!pw || !CHROME) { ok('playwright·크로뮴이 있다 — 모양을 잴 수 없으면 올리지 않는다', false, `${!!pw} · ${CHROME || '없음'}`); return; }
 
   //  소스 — 글자는 토큰만(크게 모드가 먹게) · 처리기 배선(자리만 옮김)
-  const HP = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8');
+  const HP = require('./home_src.cjs').homeSrc();
   const strip = (s) => s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1').replace(/^\s*\/\/.*$/gm, '');
   const HPc = strip(HP);
   ok('소스 — 홈은 글자 크기를 토큰(text-xs…)으로만 준다(임의 text-[Npx] · 인라인 fontSize 0 — 크게 모드가 안 먹는 자리 없음)', !/text-\[\d+(\.\d+)?px\]/.test(HPc) && !/fontSize\s*:/.test(HPc), (HPc.match(/text-\[\d+(\.\d+)?px\]|fontSize\s*:[^,}]+/g) || []).slice(0, 5).join(' | '));

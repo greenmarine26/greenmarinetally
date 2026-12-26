@@ -44,13 +44,13 @@ try {
   const V2 = U.dropOtherPortRecords(V);
   ok(`⑥ 읽어 올 때 가림 — 리스트 ${Object.keys(V2.discharge.records).length}대 · 가린 수 ${V2.discharge._otherPortHidden}`, Object.keys(V2.discharge.records).length === 170 && V2.discharge._otherPortHidden === 658);
   ok('⑥ 보관할 때 되돌린다 — restoreStaleRawEdi 뒤 리스트 828대', Object.keys(U.restoreStaleRawEdi(V2).discharge.records).length === 828 && !('_otherPortRows' in U.restoreStaleRawEdi(V2).discharge));
-  ok('⑥ 홈 상세 자료 줄이 «타항 N 제외»를 밝힌다(조용히 가리지 않음)', /data-ship-otherport=\{sec\._otherPortHidden\}/.test(read('src/pages/HomePage.jsx')));
+  ok('⑥ 홈 상세 자료 줄이 «타항 N 제외»를 밝힌다(조용히 가리지 않음)', /data-ship-otherport=\{sec\._otherPortHidden\}/.test(require('./home_src.cjs').homeSrc()));
   ok('⑥ 원본 객체는 건드리지 않는다', Object.keys(V.discharge.records).length === 828);
   const u = U.ptkDischargeUnitsOf(V, new Set());
   ok(`⑥ 평택 양하분(콘앱·검수앱 한 벌) — 가리기 전 자료를 줘도 ${u.set.size}대`, u.set.size === 170, u.set.size);
   ok('⑥ 타항분이 없는 배는 그대로 돌려준다', U.dropOtherPortRecords({ discharge: { records: { A: { cn: 'A', pod: 'KRPTK' } } } }).discharge.records.A.pod === 'KRPTK');
   //  ⑤ 화면 — 올리기가 이 한 벌을 부르고, ⚡ 지금 처리가 방향마다 그 방향 항차를 보낸다
-  const vp = read('src/pages/VoyagePage.jsx'), hp = read('src/pages/HomePage.jsx');
+  const vp = read('src/data-tab/useDataTab.js'), hp = require('./home_src.cjs').homeSrc();
   ok('⑤ 들어오는 자리(_postVoyage·보관 항차)가 dropOtherPortRecords 를 부른다', (read('src/firebase.js').match(/dropOtherPortRecords\(/g) || []).length >= 2);
   ok('⑤ 리스트 올리기가 listOtherPortDrops 를 부른다', /listOtherPortDrops\(cnMap, mode, sec\.ediContainers, sec\.completed\)/.test(vp));
   ok('⑤ ⚡ 지금 처리 — 양하 voy_d||voy · 선적 voy_l 을 자료 있는 방향마다(선적 항차 먼저 고르던 줄 없음)', /modeDone\?\.hasD \? _dV/.test(hp) && /modeDone\?\.hasL \? _lV/.test(hp) && !/const _voy = voyage\?\.info\?\.voy_l \|\|/.test(hp));

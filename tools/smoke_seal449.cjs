@@ -285,7 +285,7 @@ const bundle = process.argv[3];
     ok((g.sl_conflict || []).find((h) => h.sl === 'PH2222222')?.src === CUS && (g.sl_conflict || []).length === 2, '저장 합치기(nv.sl_conflict) — 같은 값 줄을 세관으로 올림 · 같은 실 두 줄 없음', JSON.stringify(g.sl_conflict));
   }
   //  중-1 · 하-1 · 하-7 배선
-  ok(/action: decisions\['seal:' \+ c\.cn\] \|\| 'list'/.test(src('src/components/ConflictReviewModal.jsx')) && /sl: a\.ediSl, sl_orig: a\.ediSl, sl_src: 'EDI', sl_conflict: hist/.test(src('src/pages/VoyagePage.jsx')),
+  ok(/action: decisions\['seal:' \+ c\.cn\] \|\| 'list'/.test(src('src/components/ConflictReviewModal.jsx')) && /sl: a\.ediSl, sl_orig: a\.ediSl, sl_src: 'EDI', sl_conflict: hist/.test(src('src/data-tab/useDataTab.js')),
     '충돌 창 실번호 기본 «리스트» · EDI 를 고르면 sl·sl_orig·출처 EDI · 리스트 값은 다른 자료 실(감사 중-1)');
   ok(/slEdi = String\(merged\[r\.cn\]\.sl\)/.test(src('src/components/SearchPanel.jsx')) && /if \(_ebM && _ebM\.sl\) safeR\.slEdi = String\(_ebM\.sl\)/.test(src('src/mir.js')), 'EDI 실(slEdi) — 작업 목록·미르 재료 병합에도(감사 중-2)');
   ok(/const slAct = _k\.error \? \(_k\.actual \|\| c\.sl \|\| ''\) : \(c\.sl \|\| ''\)/.test(src('src/components/CSVExport.jsx')), '결재용 CSV — 실오류면 원실번호 = 신고 실 · 실제실번호 = 실물(감사 하-1)');
@@ -337,7 +337,7 @@ const bundle = process.argv[3];
   ok(/MMAU1264907,MLPH046339,MLPH0463390,O/.test(_csv), `결재용 CSV — «${T7},MLPH046339,MLPH0463390,O»(원실번호 신고 · 실제 실물 · 실오류 O · 감사 하-1)`, _csv.split('\n').slice(0, 2).join(' / '));
 
   console.log('⑨ 배선 — 판정은 한 벌 · 입구마다 같은 줄');
-  const vp = src('src/pages/VoyagePage.jsx');
+  const vp = src('src/data-tab/useDataTab.js') + '\n' + src('src/pages/VoyagePage.jsx');
   ok(/Object\.assign\(merged, mergeUploadSeal\(prev, r, file\.name\)\)/.test(vp) && !/a\.length > b\.length && a\.startsWith\(b\)\) merged\.sl = a/.test(vp), '올리기 병합 — utils.mergeUploadSeal 한 벌(«긴 쪽 채택» 없음)');
   ok(/'sl_alt',/.test(vp) && (vp.match(/slEdi = String\(/g) || []).length === 2, '항차 화면 병합 — sl_alt 통과 · EDI 실(slEdi)을 두 병합에서 남긴다');
   for (const f of ['src/components/ContainerList.jsx', 'src/components/ContainerDetailModal.jsx', 'src/components/BigResultCard.jsx', 'src/components/GuidedWorkPanel.jsx']) ok(/<SealKnownLine /.test(src(f)), `${f.split('/').pop()} — 실번호 아래 SealKnownLine`);

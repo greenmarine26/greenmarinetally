@@ -1,4 +1,5 @@
 // 항차 목록 시간 표시·출항 배지 오판 연막검사 (TallyOne 4.64-04) — 시작이 한참 남은 배는 출항이 될 수 없고, 줄은 늘 시작~종료를 적는다.
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { decideBadge, notStartedYet } from '../src/badgeRule.js';
 let n = 0, bad = 0;
@@ -17,7 +18,7 @@ T(decideBadge({ ...run, remainLoad: 300 }).kind === 'work', '잔여 300 → 작�
 T(decideBadge({ ...run, remainLoad: 300, terminalStatus: 'departed' }).kind === 'depart', '터미널 DEPARTED → 출항');
 T(decideBadge({ eta: now + 3 * H, etd: now + 20 * H, pfDep: now + 20 * H, remainLoad: 0, hasLoad: true }).kind === 'depart', '3시간 뒤 시작 배는 종전 판정');
 console.log('③ 줄 모양 — 상태가 무엇이든 시작 ~ 종료');
-const src = fs.readFileSync(new URL('../src/pages/HomePage.jsx', import.meta.url), 'utf8');
+const src = createRequire(import.meta.url)('./home_src.cjs').homeSrc();
 T(/시작 미정/.test(src) && /종료 미정/.test(src) && /sTxt/.test(src) && /eTxt/.test(src) && /\$\{_isDep \? '출항 ' : ''\}/.test(src), '줄 오른쪽에 시작 ~ 종료(없는 쪽 미정 · 출항이면 «출항»)');
 T(/stLead && <span className="st-lead">/.test(src) && /st-s/.test(src) && /st-e/.test(src), '접속 검수원·본선 작업중도 시각을 함께 적는다');
 T(/🚢 \{voyage\._etaMs != null/.test(src), '상세 출항 배지도 시작 시각을 함께 적는다');

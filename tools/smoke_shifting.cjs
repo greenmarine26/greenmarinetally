@@ -53,7 +53,7 @@ T(!U.isPyeongtaekPort('CNTXG') && !U.isPyeongtaekPort('CNTSN') && !U.isPyeongtae
   '남의 항구를 평택으로 본다');
 
 //  ── 화면 배선 ──
-const V = rd('src/pages/VoyagePage.jsx');
+const V = ['src/pages/VoyagePage.jsx', 'src/data-tab/useDataTab.js', 'src/old/DataOld.jsx', 'src/new/DataNew.jsx'].map(rd).join('\n');   // 업로드 탭이 옮겨 간 파일까지 같이 본다
 //  ★ 검수사 확정 «양하갯수가 평택항에서 확정이 되었습니다 … 47개만 비교하면 됩니다»
 //    배정표 확정 양하 − EDI 평택분 = 모자란 수. 그 수와 리스트에서 되찾은 수가 같으면 확정.
 T(/export function ptkCountCheck/.test(S), '대조가 한 벌로 없다 — 화면마다 따로 세면 갈린다');

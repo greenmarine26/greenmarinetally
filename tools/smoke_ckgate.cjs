@@ -110,9 +110,9 @@ const BAD = 'DYSU0061696', GOOD = 'DSYU0061696';
   ok(cb && cb.n === 1 && cb.cns[0] === BAD, `«검산 틀림 ${cb && cb.n}대 — ${cb && cb.cns.join(' ')}»`);
   ok(tf && tf.n === 1 && tf.rows[0].from === BAD && tf.rows[0].cn === GOOD, `«터미널 자료로 EDI 고침 ${tf && tf.n}대»`);
   ok(!U.ckBadOf({ loading: { ckBad: a.p.ckBad, completed: { [BAD]: { at: 1 } } } }, 'loading'), '그 번호로 완료가 찍혔으면 표시하지 않는다');
-  const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'VoyagePage.jsx'), 'utf8');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'data-tab', 'useDataTab.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'VoyagePage.jsx'), 'utf8');   // 업로드 입구는 속(useDataTab) · 띠는 항차 화면
   ok((SRC.match(/ediGateForSave\(/g) || []).length >= 2 && /listGateForSave\(/.test(SRC) && /data-ck-bad/.test(SRC) && /data-term-fix/.test(SRC), '앱 입구 셋(EDI 올리기·자료 재처리·리스트 올리기)이 한 벌을 부르고 항차 화면 띠가 있다');
-  const HP = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'HomePage.jsx'), 'utf8');
+  const HP = require('./home_src.cjs').homeSrc();
   ok(/ckBadOf\(voyage, 'loading'\)/.test(HP) && /data-ck-bad/.test(HP), '홈 카드 «검산 틀림 N대»');
 
   console.log('⑧ 제작컨만 남음(madeOnlyLeftOf) — RZOR R134E 양하 실자료(SAWTBP004 · 140/141) · 앱이 스스로 적지 않는다');

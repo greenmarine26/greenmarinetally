@@ -18,7 +18,7 @@ ok(r2.vsl === 'OBWH' && r2.guessedVsl === true && r2.vans.full === 24, '배·항
 ok(U.forecastVslBySender('[이다희] [10:38] FULL 20GPX6') === 'OBWH' && U.forecastVslBySender('[김지태] [09:00] x') === 'RZOR', '기존 담당자 그대로');
 const r3 = U.parseCargoForecast('[이다희] [10:38] FULL 20GPX6 + 40HQX11\nEMPTY 20GPX3');
 ok(r3.vans.full === 17 && r3.vans.empty === 3, '옛 꼴(머리말 뒤 바로 FULL) 그대로 17대');
-const hp = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8');
+const hp = require('./home_src.cjs').homeSrc();
 ok(/data-fc-total="1">\{fc\.vans\.full \+ fc\.vans\.empty\}대\{fc\.vans\.luggage \? ` \+ 수화물 \$\{fc\.vans\.luggage\}대` : ''\} · \{totalTeu\}TEU/.test(hp) && /data-fc-mixed="1"/.test(hp), '예보 창 머리에 대수 합계(수화물 따로 · 홈 카드 «예상 N대» 와 같은 셈) · 항차 둘 경고');
 const r4 = U.parseCargoForecast('[동민] [18:45]OBWH 2803E EMPTY 20GPX3\n[동민] [18:46]OBWH 2804W FULL 20GPX10');
 ok(r4.voy === '2803E' && r4.vans.empty === 3 && r4.vans.full === 0 && JSON.stringify(r4.mixedVoy) === '["2804W"]', `감사 1 — 다른 항차 줄은 합치지 않고 알림 (${JSON.stringify({v: r4.voy, vans: r4.vans, m: r4.mixedVoy})})`);

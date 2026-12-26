@@ -75,7 +75,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ───────────────── [3] 소스 — 호출부 · 판 표시 · build.sh
   console.log('[3] 호출부·판 표시');
-  const cdSrc = rd('src/pages/ChiefDashboard.jsx'), hp = rd('src/pages/HomePage.jsx'), ut = rd('src/utils.js'), bs = rd('build.sh');
+  const cdSrc = rd('src/pages/ChiefDashboard.jsx'), hp = require('./home_src.cjs').homeSrc(), ut = rd('src/utils.js'), bs = rd('build.sh');
   ok(/chiefDeskOf\(i, i\.lastVoyage\)/.test(cdSrc) && /chiefDeskOf\(i, i\.lastVoyage\)/.test(hp), '상황판 activeByVoyage·홈 activeInspectors 가 호기 없는 수석을 작업자 목록에서 뺀다(이름 두 번 금지)');
   ok((cdSrc.match(/chiefs=\{chiefOf\(/g) || []).length === 3, '상황판 카드 셋(보드·폰·시트)이 chiefs 를 받는다');
   ok((hp.match(/chiefNames=\{chiefDeskNamesOf\(/g) || []).length === 2, '홈 줄·상세가 chiefNames 를 받는다');

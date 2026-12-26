@@ -53,7 +53,7 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('④ 예보 없으면 null', B.forecastLegendOf({ info: {} }, 'loading') === null);
 
     // ⑤ 화면 — 예보 카드 두 표 · 홈 «예상 N대» 가 같은 함수를 부른다
-    const vp = rd('src/pages/VoyagePage.jsx'), hp = rd('src/pages/HomePage.jsx');
+    const vp = rd('src/pages/VoyagePage.jsx'), hp = require('./home_src.cjs').homeSrc();
     ok('⑤ 예보 카드 «별첨3 · 규격별 F/E»·«별첨2 · 화물 종류별» 두 표', /별첨3 · 규격별 F\/E/.test(vp) && /별첨2 · 화물 종류별/.test(vp) && /forecastLegendOf\(voyage, mode\)/.test(vp));
     ok('⑤ 옛 «구분·규격·대수» 아홉 줄 표가 없다', !/>구분<\/th>/.test(vp.slice(vp.indexOf('function ForecastCard'), vp.indexOf('function ForecastCard') + 9000)));
     ok('⑤ 홈 선적·양하 칸에 «예상 N대»(SideBox·MissingSideNote·목록 줄 RowBar)', (hp.match(/fc=\{forecastLegendOf\(voyage, '(loading|discharge)'\)\}/g) || []).length === 6 && /data-side-forecast/.test(hp) && /data-row-forecast=\{fc\.n\}/.test(hp));

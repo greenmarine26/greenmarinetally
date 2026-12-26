@@ -60,7 +60,7 @@ T(/sideCancelled\(v\.info, mode\)/.test(rd('src/mir.js')),   // 3.41: 통합검�
 
 //  2.67-01 (검수사 «저걸로 인해 선적카드를 눌러보게 됩니다. 그후에야 캔슬사실을 알게 되죠»):
 //    홈 항차 카드에서도 숫자를 지우고 캔슬 한 줄만 — 누르기 **전에** 알아야 한다.
-const hp = rd('src/pages/HomePage.jsx');
+const hp = require('./home_src.cjs').homeSrc();
 T(/function CancelledSide/.test(hp) && /전량 캔슬/.test(hp), '홈 항차 카드에 캔슬 줄이 없다');
 T(/sideCancelled\(voyage\.info, 'loading'\)/.test(hp), '홈 카드가 선적 캔슬을 모른다 — «선적평택 81·예상EDI 80» 이 그대로 뜬다');
 T(/sideCancelled\(voyage\.info, 'discharge'\)/.test(hp), '홈 카드가 양하 캔슬을 모른다');

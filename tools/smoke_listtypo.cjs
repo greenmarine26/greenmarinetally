@@ -61,7 +61,7 @@ const J = (x) => JSON.stringify(x);
   ok(Object.keys(pF.records).length === 190 && !(pF.perFile || []).some((x) => /번호 오타/.test(x.name)), '최종 한 판만 오면 190대 · 오타 제외 없음(종전 그대로)');
 
   console.log('③ 배선 — 앱 리스트 올리기도 같은 한 벌을 부른다');
-  const vp = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'VoyagePage.jsx'), 'utf8');
+  const vp = fs.readFileSync(path.join(__dirname, '..', 'src', 'data-tab', 'useDataTab.js'), 'utf8');
   ok(/listTypoTwins\(cnMap, _typoKeep\)/.test(vp) && /new Set\(Object\.keys\(sec\.completed \|\| \{\}\)\)/.test(vp) && /_virtualFromList\)\) _typoKeep\.add\(k\)/.test(vp) && /delete cnMap\[t\.typo\]/.test(vp),
     'VoyagePage 리스트 올리기 — 완료 기록·실 EDI 번호는 keep, 그 뒤 cnMap 에서 뺀다');
   ok(vp.indexOf('listTypoTwins(cnMap, _typoKeep)') > vp.indexOf('if (_allCancel) {') && vp.indexOf('listTypoTwins(cnMap, _typoKeep)') < vp.indexOf('// M3.5.4-fix2: 충돌 검출'),

@@ -10,7 +10,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (c) pass++; else fail++; };
 
 console.log('4.01 홈 — 자료 대기 접기');
-const H = rd('src/pages/HomePage.jsx');
+const H = require('./home_src.cjs').homeSrc();
 const css = rd('src/index.css');
 
 ok(/const _isWaitData = \(v\) => !v\._hasData && !v\.info\?\.forecast;/.test(H), '자료 대기 판정은 카드 문구와 같은 _hasData + 카톡 물량 예보(info.forecast)');
@@ -24,7 +24,7 @@ ok(bar > 0 && /자료 대기 \$\{waitList\.length\}척/.test(barSeg) && /waitOpe
 const at = H.indexOf('{waitList.length > 0 && (\n');
 const seg = at > 0 ? H.slice(at, at + 900) : '';
 ok(at > 0 && /className=\{waitOpen \? [^}]*: 'hidden'\}/.test(seg) && /data-home-wait="1"/.test(seg), '접어도 언마운트하지 않는다(hidden) — 출항 표시 sticky 기록 보호');
-ok(/\{waitList\.map\(rowOf\)\}/.test(seg) && /const rowOf = \(v\) => \(\s*<ShipRow /.test(H) && /useEffect\(\(\) => \{\s*if \(!_isDepart \|\| voyage\.info\?\.departBadgeAt\) return;/.test(H.slice(H.indexOf('export function ShipRow('), H.indexOf('export function ShipOpenButtons'))), '펼치면 다른 묶음과 같은 배 줄(ShipRow — 출항 sticky 기록을 줄이 한다)');
+ok(/\{waitList\.map\(rowOf\)\}/.test(seg) && /const rowOf = \(v\) => \(\s*<ShipRow /.test(H) && /useEffect\(\(\) => \{\s*if \(!_isDepart \|\| voyage\.info\?\.departBadgeAt\) return;/.test(H.slice(H.indexOf('export function useShipEffects('), H.indexOf('export function ShipEffects('))) && /\[\.\.\.h\.list, \.\.\.h\.waitList\]\.map\(\(v\) => <ShipEffects /.test(H), '펼치면 다른 묶음과 같은 배 줄(ShipRow) · 출항 sticky 기록은 자료 대기 배까지 문패가 배마다 그리는 ShipEffects 가 한다');
 ok((H.match(/onDelete=\{_viewOnly \? null :/g) || []).length === 1 && (H.match(/onComplete=\{_viewOnly \? null :/g) || []).length === 1 && /const detailOf = /.test(H), '조회만이면 삭제·완료 단추 없음(자료 대기 배도 같은 상세 한 벌로)');
 ok(/const \[waitOpen, setWaitOpen\] = useState\(false\)/.test(H), '기본은 접힘');
 ok(/\.fold-bar\b/.test(css), '접는 줄 모양(.fold-bar)이 CSS 에 있다');

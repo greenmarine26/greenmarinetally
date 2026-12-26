@@ -5,9 +5,9 @@ import { flushSync } from 'react-dom';
 import XrayTab from '../src/components/XrayTab.jsx';
 import BaseXrayTab from 'base:XrayTab';
 import DisplaySettingsModal from '../src/components/DisplaySettingsModal.jsx';
-import { isNewXrayOn, setNewXrayOn } from '../src/xray2/xrayPick.js';
+import { isNewXrayOn, setNewXrayOn } from '../src/xray/xrayPick.js';
 import { setExecView } from '../src/staffList.js';
-import { resetXraySaves } from '../src/xray2/xraySaves.js';
+import { resetXraySaves } from '../src/xray/xraySaves.js';
 import voys from './fixtures/xray2_voys.json';
 
 const roots = {};

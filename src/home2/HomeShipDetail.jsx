@@ -325,6 +325,7 @@ export function HomeShipDetail({
   onUndoComplete,
   onDeleteRequest,
   onEditShipPolicy,
+  pinActs = false,   // 컴 — 내용은 칸 안에서 내려가고 동작 단추 줄은 칸 아래에 붙박이
 }) {
   const [bayPick, setBayPick] = useState('');
   const dis = hasSide(v, 'discharge') ? v.discharge : null;
@@ -625,8 +626,8 @@ export function HomeShipDetail({
   const chief = (crew && crew.chiefNames) || [];
   const standby = (crew && crew.standbyNames) || [];
 
-  return (
-    <div className="min-w-0 space-y-t1-3" data-home2-detail={v.key}>
+  const body = (
+    <>
       {/* ① 머리 */}
       <div className="flex min-w-0 flex-wrap items-start gap-x-t1-3 gap-y-t1-2">
         <button
@@ -741,9 +742,8 @@ export function HomeShipDetail({
         {v.policy ? (
           <button
             type="button"
-            disabled={viewOnly}
             onClick={() => onEditShipPolicy && onEditShipPolicy({ vsl: v.vsl, ...v.policy })}
-            title={viewOnly ? '보기만' : '눌러서 이 배의 실 정책 고치기'}
+            title="눌러서 이 배의 실 정책 고치기"
             className="ml-auto max-sm:grow max-sm:justify-center inline-flex min-h-[48px] items-center gap-t1-1 rounded-t1-btn border-2 border-t1-line bg-t1-panel-2 px-t1-3 text-t1-xs font-semibold text-t1-ink-2 hover:bg-t1-panel-3 disabled:opacity-60"
           >
             <Lock aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
@@ -816,10 +816,14 @@ export function HomeShipDetail({
 
       {/* ⑧ 자료 대수 */}
       {renderDataCounts()}
+    </>
+  );
 
-      {/* ⑨ 동작 */}
+  /* ⑨ 동작 */
+  const acts = (
+    <>
       {!viewOnly ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-t1-2 border-t border-t1-line pt-t1-3">
+        <div className={cx('flex min-w-0 flex-wrap items-center gap-t1-2 border-t border-t1-line pt-t1-3', pinActs && 'pr-[4.5rem]')}>
           <Button
             variant={zapVariant}
             className="max-sm:grow max-sm:basis-1/3"
@@ -900,6 +904,22 @@ export function HomeShipDetail({
           </Button>
         </div>
       ) : null}
+    </>
+  );
+
+  if (pinActs) {
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-col gap-t1-3" data-home2-detail={v.key}>
+        <div className="min-h-0 flex-1 space-y-t1-3 overflow-y-auto pr-t1-1" style={{ scrollbarWidth: 'thin' }} data-home2-detail-body="1">{body}</div>
+        {/* 오른쪽 아래 떠 있는 미르 얼굴이 [삭제]를 덮지 않게 오른쪽을 비운다 */}
+        <div className="shrink-0" data-home2-acts="1">{acts}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="min-w-0 space-y-t1-3" data-home2-detail={v.key}>
+      {body}
+      {acts}
     </div>
   );
 }

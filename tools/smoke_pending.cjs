@@ -10,12 +10,13 @@ let bad = 0; const T = (ok, why) => { if (!ok) { bad++; console.error('  ✗ ' +
 const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 //  ── ① X-RAY MRN 입력 ──
-const X = rd('src/components/XrayTab.jsx');
+const XPICS = ['src/old/XrayOld.jsx', 'src/new/XrayNew.jsx'].map(rd);   // 그림 두 벌
+const X = [rd('src/xray/useXray.js'), ...XPICS].join('\n');   // 판정·저장은 속 · 화면 글은 그림
 T(/fbUpdateVoyageInfo/.test(X), 'MRN 을 항차에 저장하지 않는다');
 T(/const mrnField = mode === 'loading' \? 'mrnOut' : 'mrnIn';/.test(X), '양하·선적 레그를 안 가린다');
 T(/async function saveMrn/.test(X), '저장 함수가 없다');
-T(/여기를 눌러 적어 넣으십시오/.test(X), '아직 «엑셀을 다시 올리세요» 라고만 한다 — 원천이 없는 배는 몇 번을 올려도 안 채워진다');
-T(/고치기 ✏/.test(X), '이미 있는 MRN 을 고칠 길이 없다');
+T(XPICS.every((t) => /여기를 눌러 적어 넣으십시오/.test(t)), '아직 «엑셀을 다시 올리세요» 라고만 한다 — 원천이 없는 배는 몇 번을 올려도 안 채워진다');
+T(XPICS.every((t) => /고치기 ✏/.test(t)), '이미 있는 MRN 을 고칠 길이 없다');
 //  ⚠ 손입력은 레그 검사로 버리지 않는다 — 버리면 «분명히 쳤는데 안 나온다» 가 된다
 T(!/_legOK\(mode === 'loading' \? info\.mrnOut : info\.mrnIn\)/.test(X),
   '손으로 적은 MRN 을 레그 검사로 조용히 버린다');

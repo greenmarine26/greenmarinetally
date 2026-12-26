@@ -287,7 +287,7 @@ const KST = (hm) => Date.parse(`2026-12-07T${hm}:00+09:00`);
 {
   //  ⑥ 총계 옆 글 — MGN 후보가 있으면 «· MGN 후보 N»
   ok('총계 글 «(리스트 393 + MFN 1 · MGN 후보 1)» · 없으면 종전 글', U.mfnNote(1, 394, 0, 1) === '(리스트 393 + MFN 1 · MGN 후보 1)' && U.mfnNote(1, 394, 0) === '(리스트 393 + MFN 1)' && U.mfnNote(44, 279, 1, 2) === '(리스트 234 + 추가분 1 + MFN 44 · MGN 후보 2)', U.mfnNote(1, 394, 0, 1));
-  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), vp = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8'), dp = fs.readFileSync(path.join(ROOT, 'src/components/DiagnosticsPanel.jsx'), 'utf8');
+  const home = require('./home_src.cjs').homeSrc(), vp = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8'), dp = fs.readFileSync(path.join(ROOT, 'src/components/DiagnosticsPanel.jsx'), 'utf8');
   ok('총계 옆 글 세 곳이 mfnNote 한 벌에 MGN 후보 수를 넘긴다(홈 양하 상자 · 목록 탭 «전체» · 자료 점검)', /mfnNote\(stats\.mfn, stats\.total, stats\.mfnExtra, mgnC \|\| mgnN\)/.test(home) && /mgnN=\{_swAll \? mgnCountsOf\(_swAll\.pairs\)\.cand : 0\} mgnC=\{_swAll \? mgnCountsOf\(_swAll\.pairs\) : null\}/.test(home) && /mgnCandN=\{swapS \? mgnCountsOf\(swapS\.pairs\) : 0\}/.test(vp) && /mfnNote\(d\.mfn\.n, d\.app, d\.mfn\.extraN, mgnCountsOf\(d\.swap \|\| \[\]\)\)/.test(dp));
   ok('자료 점검도 분 시계로 다시 센다 — 진단 메모가 _swDiagMin 을 의존·nowMs 로 넘김', /nowMs: _swDiagMin \?/.test(vp) && /shiftingList, _swDiagMin, voyage, shipPolicy, rfSkipShip\]/.test(vp));
 }
@@ -310,7 +310,7 @@ ok('없는 배 · 자료 없음 — 아무것도 안 그린다', h2 === '' && h3
 
 console.log('[14] 화면 소스 자리 — 판정은 utils 한 벌, 화면은 결과만');
 const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const home = src('src/pages/HomePage.jsx'), cdm = src('src/components/ContainerDetailModal.jsx'), dp = src('src/components/DiagnosticsPanel.jsx'), chief = src('src/pages/ChiefDashboard.jsx') + src('src/components/BoardParts.jsx'), wb = src('src/workBays.js');
+const home = require('./home_src.cjs').homeSrc(), cdm = src('src/components/ContainerDetailModal.jsx'), dp = src('src/components/DiagnosticsPanel.jsx'), chief = src('src/pages/ChiefDashboard.jsx') + src('src/components/BoardParts.jsx'), wb = src('src/workBays.js');
 ok('홈 베이 카드 — mfnSwapSuspectsOf · bayCardSwapOf · planBayIndexOf · 카드 안 data-bay-swap 표식', /mfnSwapSuspectsOf\(voyage, null, nowMin/.test(home) && /nowMin=\{Math\.floor\(hbNow \/ 60000\)\}/.test(home) && /bayCardSwapOf\(g, _sw/.test(home) && /planBayIndexOf\(section, fb\)/.test(home) && /data-bay-swap=/.test(home) && /\{g\.sw\.pairs\.every\(\(p\) => p\.confirmed\) \? 'MGN' : 'MGN 후보'\} −/.test(home) && /MFN \+/.test(home));
 ok('컨 상세 — MGN 후보 상자(data-mgn-box) · MFN 짝 줄(data-mfn-swap) · 터미널 계획 자리', /data-mgn-box=/.test(cdm) && /data-mfn-swap=/.test(cdm) && /data-mfn-termpos=/.test(cdm) && /mfnSwapSuspectsOf\(mfnVoyage, _mfnU, _swMin/.test(cdm) && /useMinuteNow\(\)/.test(cdm));
 ok('자료 점검 상자 — 맞바꿈 의심 묶음(data-recon-group="swap")', /data-recon-group="swap"/.test(dp) && /mgnSwapText\(p\)/.test(dp));
@@ -320,7 +320,7 @@ ok('새 분 시계는 한 곳(src/minuteClock.js)에 setInterval 하나', (mc.ma
 const vp = src('src/pages/VoyagePage.jsx'), bp = src('src/components/BayPlan.jsx');
 ok('베이 그림 — 항차 화면 베이 탭 둘·베이뷰 작업이 bayDrawContainers(swapSuspectRowsOf) · BayPlan 표식 · 상황판 호기 그림도 같은 한 벌', (vp.match(/containers=\{bayDrawContainers\}/g) || []).length === 2 && /allEdiContainers=\{bayDrawContainers\}/.test(vp) && /mfnSwapSuspectsOf\(voyage, null, _swMin \* 60000/.test(vp) && /swapSuspectRowsOf\(allEdiContainers, swapS\)/.test(vp) && /useMinuteNow\(\)/.test(vp) && /data-swap-mark=\{c\._swapMark\}/.test(bp) && /swapSuspectRowsOf\(out\.discharge, swapBoard\)/.test(chief) && /const swapBoard = useMemo\(\(\) => \{ try \{ return voyage \? mfnSwapSuspectsOf\(voyage, null, nowMin/.test(chief));
 ok('workBays 에 베이 묶음 본문이 두 벌로 남지 않았다', !/export function bayGroupsOf/.test(wb) && /export \{ bayGroupsOf \} from '\.\/utils\.js'/.test(wb));
-const srcAll = ['src/utils.js', 'src/pages/HomePage.jsx', 'src/components/ContainerDetailModal.jsx', 'src/components/DiagnosticsPanel.jsx', 'src/pages/ChiefDashboard.jsx', 'src/sourceRecon.js', 'src/mfnList.js', 'src/pages/VoyagePage.jsx', 'src/components/BayPlan.jsx'].map(src).join('\n');
+const srcAll = ['src/utils.js', ...require('./home_src.cjs').HOME_FILES, 'src/components/ContainerDetailModal.jsx', 'src/components/DiagnosticsPanel.jsx', 'src/pages/ChiefDashboard.jsx', 'src/sourceRecon.js', 'src/mfnList.js', 'src/pages/VoyagePage.jsx', 'src/components/BayPlan.jsx'].map(src).join('\n');
 ok('사건 컨번호를 소스에 박지 않았다', !srcAll.includes(MFN) && !srcAll.includes(MGN));
 //  5.44: 다음 판이 올라가면 5.43-01 은 앞 판 주석이 된다 — 판은 5.43-01 이후 · 5.43-01 알림 글(지금 또는 앞 판 주석)이 두 문장
 {
@@ -382,7 +382,7 @@ console.log('[15] 5.44-01 — 라이브 확인(09:25) 결함 손질 · 덧붙임
   const n30 = U.mfnNote(1, cs.total, 0, U.mgnCountsOf(S.pairs));
   ok(`0930 총계 글 «${cs.total} ${n30}» — 리스트 393 + MFN 1 · MGN 후보 1(후보는 빼지 않음)`, n30 === '(리스트 393 + MFN 1 · MGN 후보 1)', n30);
   ok('남은 수 옆 글 «MGN 후보 1» 한 벌 · 0 이면 빈 글', U.mgnLeftNote(S.pairs.length) === 'MGN 후보 1' && U.mgnLeftNote(0) === '');
-  const home = fs.readFileSync(path.join(ROOT, 'src/pages/HomePage.jsx'), 'utf8'), chief = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8') + fs.readFileSync(path.join(ROOT, 'src/components/BoardParts.jsx'), 'utf8');
+  const home = require('./home_src.cjs').homeSrc(), chief = fs.readFileSync(path.join(ROOT, 'src/pages/ChiefDashboard.jsx'), 'utf8') + fs.readFileSync(path.join(ROOT, 'src/components/BoardParts.jsx'), 'utf8');
   ok('홈 «남음» 옆 · 수석 «양하 남은» 줄 옆이 mgnLeftNote 한 벌(판정 mfnSwapSuspectsOf)', /data-side-rem-mgn=\{mgnN\}/.test(home) && /mgnLeftNote\(mgnN\)/.test(home) && /mgnLeftNote\(mgnCountsOf\(swapBoard\.pairs\)\.cand\)/.test(chief) && /bayDoneTextOf\(S\) \+ \(_mg/.test(chief));
   //  ⑥ 메모 의존 — 제자리 수정(dis 값만 바뀜)도 다시 센다
   const vm = clone(f30); vm.key = 'MCSN_647N';
@@ -505,7 +505,7 @@ console.log('[16] 5.44-01 덧붙임 10:33 — 출항 실적(ATD) 뒤(02f-4 — �
     const hd = det(A, v, rows);
     ok('상세 카드(확정 · 그림 칸) — MFN 짝 줄에 «후보»·«의심» 없음', /data-mfn-swap="/.test(hd) && !/MGN 후보|맞바꿈 의심/.test(hd), hd.slice(0, 200));
     const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-    ok('화면 소스 — 수석 알림 짝 줄·자료 점검 글·그림 칸 표지·홈 카드가 확정 여부(p.confirmed · _swapConf)로 낱말을 고른다', /\{mgnWord\(p\)\} <span className="text-sky-200">\{p\.mgn\}/.test(src('src/pages/ChiefDashboard.jsx')) && /mgnWord\(p\)\} \$\{p\.mgn\}/.test(src('src/diagnostics.js')) && /c\._swapConf \? 'MGN' : 'MGN 후보'/.test(src('src/components/BayPlan.jsx')) && /swapWord\(g\.sw\.pairs\.find/.test(src('src/pages/HomePage.jsx')));
+    ok('화면 소스 — 수석 알림 짝 줄·자료 점검 글·그림 칸 표지·홈 카드가 확정 여부(p.confirmed · _swapConf)로 낱말을 고른다', /\{mgnWord\(p\)\} <span className="text-sky-200">\{p\.mgn\}/.test(src('src/pages/ChiefDashboard.jsx')) && /mgnWord\(p\)\} \$\{p\.mgn\}/.test(src('src/diagnostics.js')) && /c\._swapConf \? 'MGN' : 'MGN 후보'/.test(src('src/components/BayPlan.jsx')) && /swapWord\(g\.sw\.pairs\.find/.test(require('./home_src.cjs').homeSrc()));
   }
   //  ★ 02f-2 — 목록·검색(입항 원문 행 · 표식 없음 · POD 톈진)으로 연 MFN·MGN 컨도 그림 칸으로 연 것과 같은 자리(내린 자리) · 입항 원래 자리는 따로 적힌 줄에만
   {

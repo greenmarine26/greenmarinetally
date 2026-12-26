@@ -204,8 +204,9 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   const VOY = { NSDC_2612N: { ...voy('NSDC', PP.NSDC), key: 'NSDC_2612N' }, DJCT_0231E: { ...voy('DJCT', PP.DJCT), key: 'DJCT_0231E' }, SWSR_2613N: { ...voy('SWSR', undefined), key: 'SWSR_2613N' } };
   for (const [nm, nw] of [['옛 홈', false], ['새 화면 홈', true]]) {
     const H = await boot((W) => W.__home(clone(VOY)), VOY, nw);
+    //  새 화면에서 자료 없는 배는 «자료 대기» 접힘 안에 있다 — 펴고 본다(5.77 부터 숨겨 그리던 옛 줄이 없다).
+    if (nw) { const f = [...H.W.document.querySelectorAll('button')].find((b) => /자료 대기 \d+척/.test(b.textContent)); if (f) { f.click(); await sleep(250); } }
     const inRow = (k) => { const r = H.row(k); if (!r) return '(줄 없음)'; const e = [...H.W.document.querySelectorAll(`[data-ship-row="${k}"] [data-prevport]`)].pop(); return e ? e.textContent.trim() : ''; };
-    //  새 화면에서는 옛 줄이 숨겨진 채 함께 그려진다 — 보이는 새 줄(마지막)까지 확인한다.
     const rowsOf = (k) => [...H.W.document.querySelectorAll(`[data-ship-row="${k}"]`)];
     ok(`${nm} NSDC 줄`, /인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤\(어림\)/.test(inRow('NSDC_2612N')) && rowsOf('NSDC_2612N').every((r) => r.querySelector('[data-prevport]')), inRow('NSDC_2612N') + ` · 줄 ${rowsOf('NSDC_2612N').length}`);
     ok(`${nm} DJCT 줄`, /인천 25일 15:00 입항 예정/.test(inRow('DJCT_0231E')), inRow('DJCT_0231E'));
