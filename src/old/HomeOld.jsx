@@ -11,7 +11,8 @@ import { shiftWordOf, formatBerth, isPyeongtaekPort, parsePortMisDateTime, dayLa
 import { CountUp } from '../components/MotionBits.jsx';   // 5.02: 숫자가 올라가는 큰 숫자
 import { workBaysOf, bayGroupsOf, twinSingleOf, twinSingleParts } from '../workBays.js';   // 5.02: 지금 작업중인 베이(호기별 — craneBoardOf 한 벌)
 import { DEPART_REMAIN_MAX } from '../badgeRule.js';   // V9.57: ±12h 창 가드 단일화(inWindow)
-import { prevPortLine } from '../prevPort.js';   // 5.74: 앞 항구 출항 한 줄
+import { prevPortNotice } from '../prevPort.js';   // 5.74: 앞 항구 출항 한 줄 · 5.81 늦는 배
+import PrevPortNote, { LateMark } from '../components/PrevPortNote.jsx';
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5: 화면 데이터만 새로고침
 import { standbyNamesOf, chiefDeskNamesOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { isVisibleStaff, isExecOnly } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
@@ -182,7 +183,7 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
   else if (_s0 == null && _e0 == null) stCls = 'text-dim-500';
   const st = stLead ? `${stLead} · ${schedTxt}` : schedTxt;
   const podCns = disStats.podIssueCns || [];
-  const prevTxt = prevPortLine(voyage);   // 5.74: 앞 항구(인천) 출항 — 있을 때만 줄 아래 한 줄
+  const prevNote = prevPortNotice(voyage);   // 5.74: 앞 항구(인천) 출항 — 있을 때만 줄 아래 한 줄(늦는 배는 색 상자)
   //  알림 줄 — 목적지 확인 · 사전에 없음 · 누락 · 예상(3.55 «누락은 접혀 있어도 보인다»). 없으면 줄을 안 만든다.
   const alertOf = (st0, lbl) => [
     !st0.forecastEdi && !st0.listOnly && !st0.partialEdi && st0.missing > 0 ? <span key={lbl + 'm'} className="text-xs font-bold text-red-300 whitespace-nowrap">{lbl} 누락 {st0.missing}</span> : null,
@@ -213,6 +214,7 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
         <span className={`home-row-st text-xs font-bold ${stCls}`} title={stTitle || st} data-row-status="1">
           {stLead && <span className="st-lead">{stLead}</span>}<span className="st-s">{sTxt}</span>{eTxt && <>{' '}<span className="st-e">{eTxt}</span></>}
         </span>
+        <LateMark note={prevNote} />
         {/* 감싸개는 늘 그린다 — 비면 CSS(.home-row-al:empty)가 숨긴다. «사전에 없음» 딱지가 베이사전이 늦게 와도 그 자리에서 뜬다(딱지가 스스로 다시 그린다 · 4.25 2차 감사 기록). */}
         <span className="home-row-al" data-row-alerts="1">
           <PodIssueChip voyage={voyage} cns={podCns} onOpen={(m) => { if (onOpen) onOpen(m); }} />
@@ -220,7 +222,7 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
           {alerts}
         </span>
       </span>
-      {prevTxt && <span className="min-w-0 text-left text-xs font-bold text-sky-300 break-keep" style={{ gridColumn: '2 / -1' }} data-prevport="1">🚢 {prevTxt}</span>}
+      <PrevPortNote note={prevNote} as="span" className="min-w-0 text-left text-xs font-bold text-sky-300 break-keep" style={{ gridColumn: '2 / -1' }} />
     </button>
   );
 }
@@ -249,7 +251,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
   // V9.37-01: ⚡ 지금 처리 상태 ''|run|ok|fail|timeout — 4.25: 배마다 HomePage 가 들고 있다(상세를 다른 배로 바꿔도 남는다)
   const { zap, setZap, zapMsg, setZapMsg } = zapSt || { zap: '', zapMsg: '', setZap: () => {}, setZapMsg: () => {} };
   const sv = shipViewOf(voyage, pilotForecast);
-  const prevTxt = prevPortLine(voyage);
+  const prevNote = prevPortNotice(voyage);
   const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge } = sv;
   //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌) 한 번 — 양하 총계 옆 «· MGN 후보 N»(02d)과 «베이별 진행» 카드가 같이 쓴다. 시각은 홈 30초 시계(hbNow)를 분으로 자른 nowMin.
   let _swAll = null;
@@ -301,13 +303,13 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
             const late = _b.delayed;
             const _why = { departed: '터미널 출항 처리됨', sticky: '이미 출항 표시로 전환됨' }[_b.reason]
               || `선적 잔여 ${String(_b.reason).replace('remain', '')}개 이하 (기준 ${DEPART_REMAIN_MAX}개 · 갱당 시간당 20개 ≈ 1시간분)`;
-            return (
+            return (<>
               <span title={`출항 표시 이유: ${_why}`} data-ship-depart="1"
                 className={`${TAG} ${dep < Date.now() ? 'bg-ink-800 border-line-strong text-dim-300' : 'bg-amber-900/60 border-amber-700/50 text-amber-200'}`}>
                 🚢 {voyage._etaMs != null ? `${dayLabel(voyage._etaMs)} ${_hm2(voyage._etaMs)} ~ ` : '시작 미정 ~ '}출항 {day} {_hm2(dep)} {src}
                 {late ? <span className="text-red-300 ml-1">· 지연</span> : ''}
-              </span>
-            );
+              </span><LateMark note={prevNote} />
+            </>);
           }
           const eta = voyage._etaMs, etd = voyage._etdMs;
           //  종전 카드의 «🗓 작업 … 일정 미상» 줄 — 일정이 없으면 이 배지가 그 말을 한다.
@@ -343,6 +345,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
                 className={`${TAG} ${past ? 'bg-ink-800 border-line-strong text-dim-300' : 'bg-sky-900/60 border-sky-700/50 text-sky-200'}`}>
                 📅 {body}{srcMark ? ` ${srcMark}` : ''}{_alt && _pilotFirst ? ' 확정' : ''}
               </span>
+              <LateMark note={prevNote} />
               {_alt && (
                 <span title={`터미널 선석배정이 정한 작업예정입니다(${voyage.info.planBerth}). 위 시각은 도선·메일 등에서 환산한 값이라 둘이 다릅니다.`} data-ship-berth={_alt.st}
                   className={`${TAG} bg-violet-900/50 border-violet-700/50 text-violet-200`}>
@@ -414,7 +417,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
       </div>
 
       {/* 5.76-01: 앞 항구(인천) 출항 — 일정 배지 줄 바로 아래. 줄·항차 화면·미르와 같은 한 벌(prevPort.prevPortLine) */}
-      {prevTxt && <div className="text-sm font-bold text-sky-300 break-keep" data-prevport="1">🚢 {prevTxt}</div>}
+      <PrevPortNote note={prevNote} className="text-sm font-bold text-sky-300 break-keep" />
 
       {/* ── 2.09 (검수사 지시 2026-08-23 «각선박의 자세히 항로 약자와 항로 전체를 홈화면 각선박에 등록») — 4.25 상세는 늘 기항 순서까지 ── */}
       {laneRow && laneRow.lane && (

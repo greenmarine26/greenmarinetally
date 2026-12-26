@@ -1,0 +1,86 @@
+{
+ "at": 1798246316940,
+ "voyages": {
+  "NSDC_2612N": {
+   "info": {
+    "vsl": "NSDC",
+    "vslFull": "STARSHIP DRACO",
+    "voy": "2612N",
+    "voy_d": "2612N",
+    "voy_l": "2613S",
+    "lane": "KMV",
+    "pier": "PNCT",
+    "berth": "동부두 15번선석",
+    "planDate": "2026-12-26 13:00 ~ 2026-12-27 03:00",
+    "terminalStatus": "planned",
+    "workStartAt": "",
+    "workEndAt": "",
+    "createdAt": 1796915219190,
+    "prevPort": {
+     "arr": "2026-12-25 09:00",
+     "arrDone": true,
+     "atd": "2026-12-26 07:00",
+     "berth": "ICT 1B",
+     "disDone": 362,
+     "disTot": 362,
+     "etd": "2026-12-26 02:00",
+     "etdSrc": "터미널",
+     "lodDone": 298,
+     "lodTot": 309,
+     "name": "인천",
+     "pct": 98,
+     "port": "KRINC",
+     "readAt": 1798244704225,
+     "sailMin": 420,
+     "sailN": 4,
+     "src": "psa"
+    }
+   }
+  },
+  "DJCT_0231E": {
+   "info": {
+    "vsl": "DJCT",
+    "vslFull": "DONGJIN CONTINENTAL",
+    "voy": "0231E",
+    "voy_d": "0231E",
+    "voy_l": "0232W",
+    "lane": "IHP",
+    "pier": "PCTC",
+    "planDate": "2026-12-26 19:00 ~ 2026-12-27 22:00",
+    "terminalStatus": "planned",
+    "workStartAt": "",
+    "workEndAt": "",
+    "createdAt": 1797205134996,
+    "prevPort": {
+     "arr": "2026-12-26 08:00",
+     "arrDone": true,
+     "atd": "",
+     "berth": "HJIT1",
+     "etd": "2026-12-26 23:59",
+     "etdSrc": "도선",
+     "name": "인천",
+     "port": "KRINC",
+     "readAt": 1798244704225,
+     "sailN": 0,
+     "src": "pilot"
+    }
+   }
+  },
+  "PCSZ_2639E": {
+   "info": {
+    "vsl": "PCSZ",
+    "vslFull": "PACIFIC SHENZHEN",
+    "voy": "2639E",
+    "voy_d": "2639E",
+    "voy_l": "2641W",
+    "lane": "PSS",
+    "pier": "PCTC",
+    "planDate": "2026-12-27 22:00 ~ 2026-12-28 15:00",
+    "terminalStatus": "working",
+    "workStartAt": "",
+    "workEndAt": "",
+    "createdAt": 1797731657463
+   }
+  }
+ }
+}

@@ -68,6 +68,7 @@ export const fbDeleteVoyage = async () => true;
 export const fbDeleteWorkReport = async () => true;
 export const fbEditFoodSpot = async () => true;   // 5.41
 export const fbEditWorkReport = async () => true;   // 4.46
+export const fbFetchPrevPorts = async () => ({ rows: {}, failed: [] });   // 5.80: 다른 항차의 앞 항구 — 빈 결과
 export const fbFetchVoyageBoxCounts = async () => ({});   // 4.08-01: 선택 화면 «N대» — 빈 결과(항차마다 못 셌음)로 둔다
 export const fbFoodListen = async () => true;
 export const fbGetAccessLog = async () => true;
@@ -93,6 +94,7 @@ export const fbHasPushToken = async () => true;
 export const fbHoldContainers = async () => true;
 export const fbIsOnline = async () => true;
 export const fbIsTrashedShipBayDict = async () => true;
+export const fbIsVoyageOpen = async () => false;
 export const fbLeaveCraneAsAdmin = async () => true;
 export const fbListArchive = async () => true;
 export const fbListTallyPending = async () => true;
@@ -130,8 +132,6 @@ export const fbRequestTermSnapshot = async (by) => { window.__calls.push({ fn: '
 export const fbResolveFeedback = async () => true;
 export const fbRestorePlanFromEdi = async () => true;
 export const fbRestoreVoyageFromArchive = async () => true;
-export const fbIsVoyageOpen = async () => false;
-export const fbVoyageRestoredAt = async () => 0;
 export const fbRetryUseReqLogFix = async () => true;
 export const fbRzorListSet = async () => true;
 export const fbRzorSeqAdd = async () => true;
@@ -233,6 +233,7 @@ export const fbUpdateRecordField = async () => true;
 export const fbUpdateRecordSeal = async () => true;
 export const fbUpdateVoyageInfo = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };
 export const fbUpdateVoyageInfoAck = async (vk, patch) => { window.__calls.push({ fn: 'updateInfo', vk, patch }); return true; };   // 5.31-01: 해치 표시 8초 규칙 판(같은 기록)
+export const fbVoyageRestoredAt = async () => 0;
 export const fbWatchServerOffset = async () => true;
 export const fbWriteMirLexicon = async () => true;
 function resolveSeqMode(info) {

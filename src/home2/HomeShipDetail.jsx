@@ -25,6 +25,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { FilterChip, StatusChip } from '../components/ui/Chip.jsx';
 import { BayProgressTable, ProgressBar } from '../components/ui/Table.jsx';
 import { agoText, cx, dayDiff, dayLabel, fmtCn, hasSide, hm, mdhm, pad2, sideVoy, srcMark, voyPair } from './homeShared.js';
+import PrevPortNote, { LateMark } from '../components/PrevPortNote.jsx';
 
 /* ============================================================================
    TallyOne — 홈 «배 상세» 조각 (의뢰 20261219-01 · 미르 독자안 · 교체본 -2)
@@ -359,6 +360,7 @@ export function HomeShipDetail({
         title="출항 배지 — 선적 잔여가 적어지면 출항 시각으로 바뀝니다."
       />,
     );
+    tags.push(<LateMark key="late" note={v.prevPort} />);
   } else if (v.eta == null && v.etd == null) {
     tags.push(<StatusChip key="sched" tone="neutral" icon={CalendarDays} label="일정 미상" />);
   } else {
@@ -386,6 +388,7 @@ export function HomeShipDetail({
         title={`작업 ${v.eta != null ? mdhm(v.eta) : '시작 미정'} ~ ${v.etd != null ? mdhm(v.etd) : '종료 미정'}`}
       />,
     );
+    tags.push(<LateMark key="late" note={v.prevPort} />);
   }
   if (v.planAlt) {
     tags.push(
@@ -677,8 +680,8 @@ export function HomeShipDetail({
       {/* ② 딱지 */}
       <div className="flex min-w-0 flex-wrap items-center gap-t1-2" data-ship-tags="1">{tags}</div>
 
-      {/* 앞 항구(인천) 출항 — 일정 줄 바로 아래. 글은 homeVm 이 prevPort.prevPortLine 으로 만든 것 그대로 */}
-      {v.prevPort ? <div className="break-keep text-t1-sm font-semibold text-t1-info-hi" data-prevport="1">🚢 {v.prevPort}</div> : null}
+      {/* 앞 항구(인천) 출항 — 일정 줄 바로 아래. 글은 homeVm 이 prevPort.prevPortNotice 로 만든 것 그대로 */}
+      <PrevPortNote note={v.prevPort} className="break-keep text-t1-sm font-semibold text-t1-info-hi" />
 
       {/* ③ 항로 */}
       {renderLane()}

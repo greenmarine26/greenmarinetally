@@ -17,7 +17,7 @@ import { summonMirIfCalled } from '../faceDock.js';   // 4.89: 검색줄에서 �
 import { buildGangShift, gangBriefLines, answerGangShift } from '../chiefAnswers.js';   // 2.62: 조 단위 갱 배분 — 계산 한 벌
 import GangStrip from '../components/GangStrip.jsx';   // 2.63: 카고플랜 조감 스트립   // 1.85-05: 질문한 탭에서 바로 답(인라인 즉답 카드) · 2.01: 브리핑·실번호 점검도 그 자리에서
 import { departAtOf } from '../badgeRule.js';   // 5.17-01: 출항 임박 배너 — 홈과 같은 출항 시각 한 벌
-import { prevPortLine } from '../prevPort.js';   // 5.74: 앞 항구 출항 한 줄
+import { LivePrevPortNote } from '../components/PrevPortNote.jsx';   // 5.74: 앞 항구 출항 한 줄 · 5.81 늦는 배
 import { NO_PORTMIS, portMisFitOf, portMisMissText, portMisMissHow } from '../portMisCore.js';   // 5.69: 이 항차 신고인가 · 까닭 글(판정 한 벌)
 import { matchPortMis, lookPortMis } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌(베이매트릭스 신원)   // 4.55-02: shipIdentityOf — EDI 올리기가 선박 사전 콜사인을 같이 본다
 import { getBayPairs } from '../twin.js';   // 2.01: 인라인 브리핑의 트윈 무게 예견
@@ -2258,8 +2258,8 @@ export default function VoyagePage({ onSpot = null, voyageKey, voyage, inspector
         </div>
       )}
 
-      {/* 5.74: 앞 항구(인천) 출항 한 줄 — 홈 카드와 같은 한 벌(prevPort.prevPortLine) */}
-      {(() => { const s = prevPortLine(voyage); return s ? <div className="mb-2 text-sm font-bold text-sky-300 break-keep" data-prevport="1">🚢 {s}</div> : null; })()}
+      {/* 5.74: 앞 항구(인천) 출항 한 줄 — 홈 카드와 같은 한 벌(prevPort.prevPortNotice) */}
+      <LivePrevPortNote voyage={voyage} className="mb-2 text-sm font-bold text-sky-300 break-keep" style={{ marginBottom: 8 }} />
 
       {/* 5.73: 상자들은 위에서 한 번 만든 것을 쓴다. 새 화면에서는 이 줄에 그리지 않고 «알릴 것» 판에 그대로 모은다. */}
       {!findUi && (<>

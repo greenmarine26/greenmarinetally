@@ -75,6 +75,7 @@ export { parseViewCommand, pickVoyageKey };
 export { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP };
 export { mirKnowledge, mirTone, mirSmallTalk };
 export { speak, stopSpeak, runDeviceCmd };
+export { prevPortNotice, notePrevPortFleet } from './prevPort.js';   // 5.81 / ConeOne 3.15: 늦는 배 알림 — 콘앱도 검수앱과 같은 판정·글 한 벌
 export { getSkin, applySkin, SKINS } from './skin.js';   // 5.00 / ConeOne 3.00: 화면 고르기 — 미르 밝기 명령(runDeviceCmd)이 콘앱에서도 같은 안으로 간다
 export { mirMoodNow, currentMirMood, noteMirAsk, noteMirOpen, mirMoodEvent, subscribeMirMood, MIR_MOODS } from './mir.js';
 export { isReeferContainer, isFullReefer, isEmptyReefer, isoPickOog } from './utils.js';   // 4.15-01 / ConeOne 2.67: 콘앱 행의 리퍼 판정도 검수앱 utils 한 벌(cone.html coneIsReefer — 정규식 사본 없음)

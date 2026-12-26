@@ -945,6 +945,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_conevoy30002.cjs || { echo "✗ 콘앱 3.00-02 항차 목록(양하·선적 번호 다른 배) 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-02: STMJ 2671E/2672W 꼴 · 못 읽은 것과 없는 것을 가른다
   node tools/smoke_conemir30003.cjs || { echo "✗ 콘앱 3.00-03 미르 단추 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-03: 아래 줄 오른쪽 끝 «🐱 미르»
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conehome313.cjs || { echo "✗ ConeOne 3.13 첫 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.13: 실제 cone.html 을 크로뮴에 띄워 호기 카드·아래 탭·401·플랜 맞춤·막힌 화면을 본다
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_lateship.cjs || { echo "✗ 늦는 배 알림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.81 콘앱·검수앱의 늦는 배 알림
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conegate314.cjs || { echo "✗ ConeOne 3.14 승인 전 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.14: 처음 폰·10초 끊김·보내기 실패·거부·한 번에 다시 요청·약속 위반·만료·저절로 열림(02c G1~G24)
   node tools/smoke_legend50204.cjs || { echo "✗ 5.02-04 별첨3·4 그림 연막검사 실패 — 배포 금지"; exit 1; }   # TallyOne 5.02-04: 별첨3 규격별·별첨4 목적지별 모션
   # 2.27: 매뉴얼 연막검사 — 두 권을 **눌러서** 열어 본다.

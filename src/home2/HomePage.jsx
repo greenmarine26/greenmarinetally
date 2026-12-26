@@ -224,6 +224,7 @@ export default function HomePage({
     const out = new Map();
     const groupOf = (v) => {
       if (v.workingNow) return { id: 'work', rank: -100, icon: Anchor, label: '작업 중' };
+      if (v.delayedToday) return { id: 'd0', rank: 0, icon: CalendarDays, label: '오늘' };   // 5.81: 판정은 homeVm(utils.planDelayedLive)
       if (v.eta == null && v.etd == null) return { id: 'nodate', rank: 9999, icon: CalendarDays, label: '일정 미상' };
       const t = v.eta != null ? v.eta : v.etd;
       const n = dayDiff(t, now);

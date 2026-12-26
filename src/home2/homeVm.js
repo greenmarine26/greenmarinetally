@@ -1,7 +1,8 @@
 // 5.59 새 화면 홈 — 앱의 실제 항차 자료를 미르 결과-2 화면(src/home2/HomePage.jsx)이 받는 모양으로 바꾼다(계산은 옛 홈 함수 한 벌 그대로).
 //   숫자는 옛 홈과 같은 shipViewOf·computeStats 결과만 옮긴다 — 새로 세지 않는다(판정 두 벌 금지).
 //   옛 홈에만 있는 드문 알림(검산 틀림·캔슬 의심·제작컨만 남음 등)은 이 판에서 넘기지 않는다(다음 판).
-import { prevPortLine } from '../prevPort.js';
+import { prevPortNotice } from '../prevPort.js';
+import { planDelayedLive } from '../utils.js';   // 5.81: 밀린 배는 «오늘» — 옛 홈·로그인 현황판과 한 벌
 
 const _sideKeys = ['total', 'done', 'ptk', 'matched', 'missing', 'luggage', 'recCount', 'planSlots',
   'forecastEdi', 'listOnly', 'partialEdi', 'planOnly', 'dummyE', 'emptyConfirmed', 'emptyConfirmedAdd', 'virtualFromList', 'mfn'];
@@ -78,7 +79,8 @@ export function voyageVm(v, sv, extra = {}) {
     pier: sv.pier || '',
     berth: sv.berth || '',
     workingNow: !!sv._termWorking,
-    prevPort: prevPortLine(v, now),   // 5.74: 앞 항구 출항 한 줄
+    delayedToday: planDelayedLive(v._etaMs, v._etdMs, v, now),   // 5.81: 작업 예정 날이 지났지만 아직 안 끝난 배 — «오늘» 묶음
+    prevPort: prevPortNotice(v, now),   // 5.74: 앞 항구 출항 알림(늦는 배면 late)
     eta: v._etaMs ?? null,
     etd: v._etdMs ?? null,
     etaSrc: v._etaSrc || '',

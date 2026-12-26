@@ -2,6 +2,8 @@
 // TallyOne 1.0 (판2 팀K): 로그인 화면 강제 · 역할 게이트 · 해시 라우팅 수리(B-1/6/8/12)
 import { clearViewCrane } from './viewCrane.js';   // 5.76
 import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';   // 1.41: useMemo — 접근 판정
+import { notePrevPortFleet, needsPrevPortFleet } from './prevPort.js';
+import { watchPrevPortFleet } from './prevPortFleet.js';   // 5.81: body 범위에서 다른 배의 걸리는 시간 읽기
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber, equipPickOf, myCraneOf } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
 import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg, isAdminUser, isShiftExempt } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
@@ -335,12 +337,18 @@ export default function App() {
   const liveVoy = voyState.scope === voyScope ? voyState : NO_VOY;
   const voyagesAll = liveVoy.all;
   const voyagesLoaded = liveVoy.loaded;
+  //  5.81: body 범위(고른 배 하나만 받음)는 그 배에 sailMin 이 없을 때만 다른 항차의 info/prevPort 를 읽는다. 도착하면 voyages 를 새로 내 화면을 다시 그린다.
+  const [fleetRev, setFleetRev] = useState(0);
+  const fleetKey = voyScope.startsWith('body:') && needsPrevPortFleet(liveVoy.all[voyScope.slice(5)]) ? voyScope.slice(5) : '';
+  useEffect(() => (fleetKey ? watchPrevPortFleet(fleetKey, () => setFleetRev((x) => x + 1)) : undefined), [fleetKey]);
   const voyages = useMemo(() => {
     if (!liveVoy.keys) return liveVoy.all;
     const o = {};
     for (const k of liveVoy.keys) if (liveVoy.all[k]) o[k] = liveVoy.all[k];
     return o;
-  }, [liveVoy]);
+  }, [liveVoy, fleetRev]);
+  //  5.80: 앞 항구(인천) 걸리는 시간을 빌릴 전체 항차 — 홈·항차 화면·미르가 같은 글을 내게(새 읽기 없음, 받아 둔 것).
+  useMemo(() => notePrevPortFleet(liveVoy.all), [liveVoy]);
 
   //  5.46 미르 → 솜이 — 자유 열람 이름(isFreeRoamer)으로 로그인해 전체 항차를 받는 기기만(로그인 화면 제외) 10분마다 조용히 세관 자료 부탁(somiAsk.js · 판정 utils.somiNeedOf). 화면에는 아무것도 없다.
   const somiOn = !!inspector && isFreeRoamer(inspector) && !isExecOnly(inspector) && !onLoginRoute && voyScope === 'all' && voyagesLoaded;

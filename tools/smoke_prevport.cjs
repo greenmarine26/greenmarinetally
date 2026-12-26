@@ -16,6 +16,9 @@ const src = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 //  한국 시각 글자 → 그 순간(ms). 검사 기계의 시간대에 기대지 않는다.
 const K = (s) => Date.parse(s.replace(' ', 'T') + ':00+09:00');
 const NOW = K('2026-12-25 12:00');
+//  5.80: 작업 예정보다 늦는 배는 종전 «…쯤(어림) · 늦게 …» 꼬리 대신 검수사가 정한 한 문장이 된다(작업지시서 2026-12-26). 아래 기대 글은 그 뜻으로 바꿨다.
+const LATE_NSDC = 'NSDC 2612N 인천 출항 예정이 내일 00:00라 내일 05:30정도로 예상됩니다.';
+const GONE_NSDC = 'NSDC 2612N 인천에서 오늘 00:20에 출항해 오늘 05:50정도로 예상됩니다.';
 
 const INFO = {
   NSDC: { vsl: 'NSDC', vslFull: 'STARSHIP DRACO', voy: '2612N', voy_d: '2612N', voy_l: '2613S', lane: 'KMV', pier: 'PNCT', mode: 'discharge', planDate: '2026-12-26 00:00 ~ 2026-12-26 17:00', terminalStatus: 'planned', workStartAt: '', workEndAt: '' },
@@ -43,18 +46,17 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   const L = (v, now = NOW) => M.prevPortLine(v, now);
 
   console.log('■ ① 보여야 할 모습');
-  eq('작업 중 — 진행·출항 예정·평택 어림', L(voy('NSDC', PP.NSDC)), '인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤(어림) · 평택에 작업 예정보다 늦게 닿을 듯합니다');
-  //  어림의 날짜(26일)가 출항 날짜(26일)와 같아 날짜를 빼었다.
+  eq('작업 중 — 진행·출항 예정·평택 어림', L(voy('NSDC', PP.NSDC)), LATE_NSDC);
   eq('진행을 모르면 «접안 중»(걸리는 시간 모름)', L(voy('NSDC', { ...PP.NSDC, pct: null, sailMin: null, etd: '2026-12-26 10:00' }, { planDate: '2026-12-26 19:00 ~ 2026-12-27 10:00' })), '인천 접안 중 · 26일 10:00 출항 예정');
   eq('진행 0% 도 «접안 중»', L(voy('NSDC', { ...PP.NSDC, pct: 0, sailMin: null })), '인천 접안 중 · 26일 00:00 출항 예정');
   eq('아직 인천에 안 들어감', L(voy('DJCT', PP.DJCT)), '인천 25일 15:00 입항 예정 · 26일 10:00 출항 예정', NOW);
   eq('입항 예정 시각이 지났는데 안 들어갔으면 «예정이었음»', L(voy('DJCT', { ...PP.DJCT, readAt: K('2026-12-25 15:50') }), K('2026-12-25 16:00')), '인천 25일 15:00 입항 예정이었음 · 26일 10:00 출항 예정');
   const dep = { ...PP.NSDC, atd: '2026-12-26 00:20', pct: 100, sailMin: 330 };
-  eq('떠남(오늘) — 날짜 없이 · 작업 예정보다 늦게 떠남', L(voy('NSDC', dep), K('2026-12-26 01:00')), '인천 00:20 출항 · 평택 05:50쯤(어림) · 작업 예정보다 늦게 떠났습니다');
-  eq('떠남(어제) — 날짜를 적고 평택 날짜가 다르면 그것도', L(voy('NSDC', { ...dep, atd: '2026-12-25 23:00' }), K('2026-12-26 01:00')), '인천 25일 23:00 출항 · 평택 26일 04:30쯤(어림) · 평택에 작업 예정보다 늦게 닿을 듯합니다');
+  eq('떠남(오늘) — 날짜 없이 · 작업 예정보다 늦게 떠남', L(voy('NSDC', dep), K('2026-12-26 01:00')), GONE_NSDC);
+  eq('떠남(어제) — 날짜를 적고 평택 날짜가 다르면 그것도', L(voy('NSDC', { ...dep, atd: '2026-12-25 23:00' }), K('2026-12-26 01:00')), 'NSDC 2612N 인천에서 어제 23:00에 출항해 오늘 04:30정도로 예상됩니다.');
   eq('예정 시각이 지났는데 실제 출항이 없으면 단정하지 않는다(도선)', L(voy('DJCT', { ...PP.DJCT, arrDone: true, sailMin: 300, readAt: K('2026-12-26 10:50') }), K('2026-12-26 11:00')), '인천 26일 10:00 출항 예정이었음(도선 예보)');
   eq('같은 것 — 터미널 자료', L(voy('NSDC', { ...PP.NSDC, pct: null, etdSrc: '터미널', readAt: K('2026-12-25 17:00') }, { planDate: '2026-12-26 08:00' }), K('2026-12-26 01:00')), '인천 26일 00:00 출항 예정이었음(터미널 예정) · 8시간 전 자료');
-  eq('작업 예정보다 늦게 떠남(예정 값은 그대로)', L(voy('DJCT', PP.DJCT, { planDate: '2026-12-26 09:00 ~ 2026-12-26 20:00' })), '인천 25일 15:00 입항 예정 · 26일 10:00 출항 예정 · 작업 예정보다 늦게 떠납니다');
+  eq('작업 예정보다 늦게 떠남(예정 값은 그대로)', L(voy('DJCT', PP.DJCT, { planDate: '2026-12-26 09:00 ~ 2026-12-26 20:00' })), 'DJCT 0231E 인천 출항 예정이 내일 10:00라 작업 예정보다 늦습니다.');
   eq('자료가 두 시간 넘게 오래됨', L(voy('DJCT', { ...PP.DJCT, readAt: NOW - 3 * 3600000 - 60000 })), '인천 25일 15:00 입항 예정 · 26일 10:00 출항 예정 · 3시간 전 자료');
   eq('두 시간까지는 안 붙인다', L(voy('DJCT', { ...PP.DJCT, readAt: NOW - 2 * 3600000 })), '인천 25일 15:00 입항 예정 · 26일 10:00 출항 예정');
   eq('떠난 뒤에는 오래된 자료라고 안 한다', L(voy('NSDC', { ...dep, readAt: NOW - 9 * 3600000 }, { planDate: '2026-12-26 08:00' }), K('2026-12-26 01:00')), '인천 00:20 출항 · 평택 05:50쯤(어림)');
@@ -62,23 +64,22 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   console.log('■ ①-1 평택에 늦게 닿음 — 평택 도착 어림(인천 출항 + sailMin)을 작업 예정 앞자리와 견준다');
   {
     const base = '인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤(어림)';
-    const LATE = '평택에 작업 예정보다 늦게 닿을 듯합니다';
     const at = (plan, o, now = NOW) => L(voy('NSDC', { ...PP.NSDC, ...(o || {}) }, { planDate: plan }), now);
     eq('도착 어림이 예정보다 앞', at('2026-12-26 08:00 ~ 2026-12-26 17:00'), base);
     eq('도착 어림과 예정이 같은 시각이면 안 붙인다', at('2026-12-26 05:30 ~ 2026-12-26 17:00'), base);
-    eq('1분 늦음', at('2026-12-26 05:29 ~ 2026-12-26 17:00'), `${base} · ${LATE}`);
-    eq('출항이 예정과 같고 도착만 늦음', at('2026-12-26 00:00'), `${base} · ${LATE}`);
-    eq('출항부터 늦으면 «늦게 떠납니다» 하나만', at('2026-12-25 23:00 ~ 2026-12-26 17:00'), `${base} · 작업 예정보다 늦게 떠납니다`);
+    eq('1분 늦음', at('2026-12-26 05:29 ~ 2026-12-26 17:00'), LATE_NSDC);
+    eq('출항이 예정과 같고 도착만 늦음', at('2026-12-26 00:00'), LATE_NSDC);
+    eq('출항부터 늦어도 같은 한 문장', at('2026-12-25 23:00 ~ 2026-12-26 17:00'), LATE_NSDC);
     eq('걸리는 시간을 모르면 안 붙인다', at('2026-12-26 00:00', { sailMin: null }), '인천 작업 중 40% · 26일 00:00 출항 예정');
     eq('걸리는 시간 0 이면 안 붙인다', at('2026-12-26 00:00', { sailMin: 0 }), '인천 작업 중 40% · 26일 00:00 출항 예정');
     eq('작업 예정이 없으면 안 붙인다', at(''), base);
     const gone = { ...PP.NSDC, atd: '2026-12-26 00:20', pct: 100 };
-    eq('떠난 뒤 도착만 늦음', at('2026-12-26 05:00', gone, K('2026-12-26 01:00')), `인천 00:20 출항 · 평택 05:50쯤(어림) · ${LATE}`);
-    eq('떠난 뒤 출항부터 늦음 — 하나만', at('2026-12-26 00:00', gone, K('2026-12-26 01:00')), '인천 00:20 출항 · 평택 05:50쯤(어림) · 작업 예정보다 늦게 떠났습니다');
+    eq('떠난 뒤 도착만 늦음', at('2026-12-26 05:00', gone, K('2026-12-26 01:00')), GONE_NSDC);
+    eq('떠난 뒤 출항부터 늦어도 같은 한 문장', at('2026-12-26 00:00', gone, K('2026-12-26 01:00')), GONE_NSDC);
     eq('떠난 뒤 같은 시각', at('2026-12-26 05:50', gone, K('2026-12-26 01:00')), '인천 00:20 출항 · 평택 05:50쯤(어림)');
-    eq('출항 예정이 지났는데 실제 출항 없음 — 도착 어림이 없으니 안 붙인다', at('2026-12-26 05:00', { readAt: K('2026-12-26 00:50') }, K('2026-12-26 01:00')), '인천 작업 중 40% · 26일 00:00 출항 예정이었음(터미널 예정)');
-    eq('아직 인천에 안 들어감 — 출항 예정 + 걸리는 시간으로 견준다', L(voy('DJCT', { ...PP.DJCT, sailMin: 600 }, { planDate: '2026-12-26 19:00 ~ 2026-12-27 10:00' })), '인천 25일 15:00 입항 예정 · 26일 10:00 출항 예정 · 평택에 작업 예정보다 늦게 닿을 듯합니다');
-    eq('오래된 자료 표시는 맨 뒤', at('2026-12-26 05:00', { readAt: NOW - 3 * 3600000 }), `${base} · ${LATE} · 3시간 전 자료`);
+    eq('출항 예정이 지났는데 실제 출항 없음 — 도착 시각을 짓지 않는다', at('2026-12-26 05:00', { readAt: K('2026-12-26 00:50') }, K('2026-12-26 01:00')), 'NSDC 2612N 인천 출항 예정이 오늘 00:00였는데 아직 출항 기록이 없어 작업 예정보다 늦습니다.');
+    eq('아직 인천에 안 들어감 — 출항 예정 + 걸리는 시간으로 견준다', L(voy('DJCT', { ...PP.DJCT, sailMin: 600 }, { planDate: '2026-12-26 19:00 ~ 2026-12-27 10:00' })), 'DJCT 0231E 인천 출항 예정이 내일 10:00라 내일 20:00정도로 예상됩니다.');
+    eq('오래된 자료 표시는 맨 뒤', at('2026-12-26 05:00', { readAt: NOW - 3 * 3600000 }), `${LATE_NSDC} · 3시간 전 자료`);
     const v = voy('NSDC', PP.NSDC, { planDate: '2026-12-26 05:00 ~ 2026-12-26 17:00' }), was = JSON.stringify(v);
     L(v);
     eq('예정 값도 자료도 고치지 않는다', JSON.stringify(v), was);
@@ -122,7 +123,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   console.log('■ ④ 기기 시간대에 흔들리지 않는다');
   for (const tz of ['UTC', 'America/Los_Angeles', 'Pacific/Auckland']) {
     const got = execFileSync(process.execPath, ['-e', `global.window={addEventListener(){}};const M=require(${JSON.stringify(core)});process.stdout.write(M.prevPortLine(${JSON.stringify(voy('NSDC', dep))},${K('2026-12-26 01:00')}))`], { env: { ...process.env, TZ: tz }, encoding: 'utf8' });
-    eq(`TZ=${tz}`, got, '인천 00:20 출항 · 평택 05:50쯤(어림) · 작업 예정보다 늦게 떠났습니다');
+    eq(`TZ=${tz}`, got, GONE_NSDC);
   }
 
   console.log('■ ④-1 알아듣기 — 잡을 말과 남의 말');
@@ -145,7 +146,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
     const VS = { NSDC_2612N: voy('NSDC', PP.NSDC), DJCT_0231E: voy('DJCT', PP.DJCT) };
     const ctxOf = (k, more) => ({ app: 'tally', voyageKey: k, voyage: VS[k], info: VS[k] && VS[k].info, containers: [], voyages: VS, flat: [], pilotForecast: {}, portMisData: {}, mode: 'discharge', _now: NOW, _trace: {}, ...(more || {}) });
     const home = () => ({ app: 'tally', voyages: VS, flat: [], pilotForecast: {}, portMisData: {}, _now: NOW, _trace: {} });
-    const nsdc = '인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤(어림)';
+    const nsdc = LATE_NSDC;
     const realNow = Date.now; Date.now = () => NOW;
     for (const q of ['NSDC 인천에서 언제 떠나', 'NSDC 언제 인천에서 출항해', 'NSDC 2612N 인천에서 언제 떠나', 'NSDC 2612N 인천 출항 언제야', 'NSDC 인천에서 언제 평택으로 출항예정인지 알수 있어?']) {
       for (const [nm, c] of [['홈', home()], ['항차 화면', ctxOf('NSDC_2612N')]]) {
@@ -159,7 +160,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
     const all = String(M.answerOne('인천에서 언제 떠나', home()) || '');
     ok('배를 안 대면 인천 자료가 있는 배를 모두', all.includes('NSDC') && all.includes('DJCT'), all);
     const lt = String(M.answerOne('NSDC 인천에서 언제 떠나', home()) || '');
-    ok('미르 답에도 «늦게 닿을 듯» 이 같이 온다', /평택에 작업 예정보다 늦게 닿을 듯(합니다|해요)/.test(lt), lt);
+    eq('미르 답도 늦는 배 문장 그대로(말투를 바꾸지 않는다)', lt, `🚢 ${LATE_NSDC}`);
     VS.SWSR_2613N = voy('SWSR', undefined);
     const no = String(M.answerOne('SWSR 인천 출항 언제', ctxOf('SWSR_2613N')) || '');
     ok('자료가 없으면 정직하게', /SWSR/.test(no) && /인천 출항 시각은 아직 없(습니다|어요)/.test(no), no);
@@ -208,14 +209,14 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
     if (nw) { const f = [...H.W.document.querySelectorAll('button')].find((b) => /자료 대기 \d+척/.test(b.textContent)); if (f) { f.click(); await sleep(250); } }
     const inRow = (k) => { const r = H.row(k); if (!r) return '(줄 없음)'; const e = [...H.W.document.querySelectorAll(`[data-ship-row="${k}"] [data-prevport]`)].pop(); return e ? e.textContent.trim() : ''; };
     const rowsOf = (k) => [...H.W.document.querySelectorAll(`[data-ship-row="${k}"]`)];
-    ok(`${nm} NSDC 줄`, /인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤\(어림\)/.test(inRow('NSDC_2612N')) && rowsOf('NSDC_2612N').every((r) => r.querySelector('[data-prevport]')), inRow('NSDC_2612N') + ` · 줄 ${rowsOf('NSDC_2612N').length}`);
+    ok(`${nm} NSDC 줄`, inRow('NSDC_2612N') === `🚢 ${LATE_NSDC}` && rowsOf('NSDC_2612N').every((r) => r.querySelector('[data-prevport]')), inRow('NSDC_2612N') + ` · 줄 ${rowsOf('NSDC_2612N').length}`);
     ok(`${nm} DJCT 줄`, /인천 25일 15:00 입항 예정/.test(inRow('DJCT_0231E')), inRow('DJCT_0231E'));
     ok(`${nm} 자료 없는 배는 줄이 없다`, rowsOf('SWSR_2613N').length > 0 && !rowsOf('SWSR_2613N').some((r) => r.querySelector('[data-prevport]')));
     ok(`${nm} 새로 누를 것이 없고 오류 0 · prevPort 쓰기 0`, !H.W.document.querySelector('[data-prevport] button, [data-prevport] a') && !H.errs.length && !H.log().some((l) => /prevPort/.test(JSON.stringify(l))), H.errs.join(' | '));
     H.end();
   }
   //  홈에서 배를 누른 «배 상세» — 일정 줄 바로 아래 같은 한 줄(옛·새 · 컴 오른쪽 칸·폰)
-  const FULL = '🚢 인천 작업 중 40% · 26일 00:00 출항 예정 · 평택 05:30쯤(어림) · 평택에 작업 예정보다 늦게 닿을 듯합니다';
+  const FULL = `🚢 ${LATE_NSDC}`;
   for (const [nm, nw] of [['옛', false], ['새', true]]) for (const [dev, narrow] of [['컴', false], ['폰', true]]) {
     const H = await boot((W) => W.__home(clone(VOY)), VOY, nw, narrow);
     const sel = nw ? '[data-home2-detail="%"]' : '[data-ship-detail="%"]';
@@ -244,7 +245,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
     ok(`${nm} 홈 ${dev} 배 상세 — 오류 0 · prevPort 쓰기 0`, !H.errs.length && !H.log().some((l) => /prevPort/.test(JSON.stringify(l))), H.errs.join(' | '));
     H.end();
   }
-  for (const [k, want] of [['NSDC_2612N', /인천 작업 중 40%/], ['DJCT_0231E', /26일 10:00 출항 예정/], ['SWSR_2613N', null]]) {
+  for (const [k, want] of [['NSDC_2612N', /NSDC 2612N 인천 출항 예정이 내일 00:00라/], ['DJCT_0231E', /26일 10:00 출항 예정/], ['SWSR_2613N', null]]) {
     const H = await boot((W) => W.__voy(k, clone(VOY[k])), VOY);
     const l = H.lines();
     ok(`항차 화면 ${k}`, !H.errs.length && H.W.document.body.textContent.length > 100 && (want ? l.length === 1 && want.test(l[0]) : l.length === 0), JSON.stringify(l) + H.errs.join(' | '));

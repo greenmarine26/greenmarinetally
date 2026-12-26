@@ -11,6 +11,7 @@ import { detectPierByGps, getPierFromBerth, isValidBerth, isPyeongtaekPort, ownD
 import { myTodayWindowStart } from '../nlSearch.js';   // 5.31-03: termProgressOf 는 자동 완료에서 뺐다
 import { isViewOnlyNow } from '../workChoice.js';   // 3.55-01: 조회만이면 쓰는 버튼을 아예 안 그린다   // 3.6-01: 페이스 한 벌 — 분모는 배가 일한 시간
 import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 건강 요약
+import { notePrevPortFleet } from '../prevPort.js';   // 5.81: 앞 항구 걸리는 시간을 빌릴 전체 항차
 import { chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
@@ -47,6 +48,7 @@ export async function runProcessNow(voyage, _voys, inspector, { zap, setZap, set
 }
 
 export default function useHome({ voyages, inspectors, inspector, portMisData, pilotForecast, heartbeat }) {
+  useMemo(() => notePrevPortFleet(voyages), [voyages]);   // 5.81: 그림이 줄을 그리기 전에 적어 둔다
   const [currentPier, setCurrentPier] = useState(null);    // { code, distance, name }
   const [gpsState, setGpsState] = useState('idle');         // 'idle' | 'loading' | 'denied' | 'ok' | 'far'
   const [pierFilter, setPierFilter] = useState('auto');     // 'auto' | 'PCTC' | 'PNCT' | 'all'

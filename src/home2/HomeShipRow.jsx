@@ -4,6 +4,7 @@ import { AlertCircle, AlertTriangle, CalendarDays, ChevronDown, ChevronRight } f
 import { StatusChip } from '../components/ui/Chip.jsx';
 import { ProgressBar } from '../components/ui/Table.jsx';
 import { crewLine, cx, hasSide, scheduleText, sideVoy, voyPair } from './homeShared.js';
+import PrevPortNote, { LateMark } from '../components/PrevPortNote.jsx';
 
 /* ============================================================================
    TallyOne — 항차 홈 «배 목록» 조각 (의뢰 20261219-01 · 미르 독자안 · 교체본 -2)
@@ -209,12 +210,13 @@ function ShipRow({ v, crew, now, selected, expanded, onSelect }) {
           ) : null}
         </span>
 
-        <span className="flex min-w-0 items-center gap-t1-1 text-t1-xs text-t1-ink-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-t1-1 text-t1-xs text-t1-ink-3">
           <CalendarDays aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
           <span className="break-keep">{sched}</span>
+          <LateMark note={v.prevPort} />
         </span>
 
-        {v.prevPort ? <span className="block break-keep text-t1-xs font-semibold text-t1-info-hi" data-prevport="1">🚢 {v.prevPort}</span> : null}
+        <PrevPortNote note={v.prevPort} as="span" className="block break-keep text-t1-xs font-semibold text-t1-info-hi" />
 
         {hasLines ? (
           <span className="block space-y-t1-2">

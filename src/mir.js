@@ -53,7 +53,7 @@ import {
   crewNamesOf, otherShipAsk,   // 5.68: 그 배 조 등록에 있는 이름 · 말한 배가 열린 배인가,
   craneMoveEventsOf, crewCraneNo,
 } from './utils.js';
-import { prevPortLine, isPrevPortAsk, prevPortAnswer } from './prevPort.js';   // 5.74: 앞 항구(인천) 출항 — 판정·글 한 벌
+import { prevPortLine, isPrevPortAsk, prevPortAnswer, PREVPORT_LATE_RE } from './prevPort.js';   // 5.74: 앞 항구(인천) 출항 — 판정·글 한 벌
 import { foldBbCargo } from './bbCargo.js';   // 5.67: 지난 항차 견주기에도 BB 등록 FR 은 풀
 import {
   TWIN_MAX_TOTAL_KG, TWIN_CAUTION_TOTAL_KG, twinWtOf, twinDiffLimit, buildTwinPairs, analyzeTwinPairs, parseNaturalQuery, applyNLFilter, generateLocalAnswer, generateBriefing, generateIntroAnswer,
@@ -333,6 +333,9 @@ function _yo(ch) {
 
 export function mirTone(s) {
   if (!s || typeof s !== 'string') return s;
+  //  늦는 배 알림 줄은 검수사가 정한 글자 그대로다 — 그 줄만 건너뛴다(화면과 미르가 같은 글).
+  if (PREVPORT_LATE_RE.test(s) && s.includes('\n')) return s.split('\n').map(mirTone).join('\n');
+  if (PREVPORT_LATE_RE.test(s)) return s;
   let t = s;
   for (const [re, to] of RULES) t = t.replace(re, to);
   t = t.replace(PAST, (m, ch) => (((ch.codePointAt(0) - 0xAC00) % 28) === 20 ? ch + '어요' : m));
@@ -2513,7 +2516,7 @@ function _answerOneRawCore(query, ctx) {
   if (!p) return null;
 
   //  ★ 5.74 — «인천에서 언제 떠나» 는 앞 항구 출항이다(아래 입출항 갈래의 평택 출항 답보다 먼저). 홈 카드·항차 화면과 같은 한 줄.
-  if (isPrevPortAsk(q)) { _via('prevPort'); return prevPortAnswer(q, v, c.voyages, Number(c._now) || Date.now()); }
+  if (isPrevPortAsk(q)) { _via('prevPort'); return prevPortAnswer(q, v, c.voyages || c.prevPortVoyages, Number(c._now) || Date.now()); }
 
   //  ★ 5.28-05 — 이 항차 자료에 컨이 한 대도 없는 베이를 물으면 «0대»·«완료 0/0»·«단수 데이터 없음» 대신 그렇다고 말한다(2026-11-27 클로드2 시험 — 82·34·46베이).
   //    40피트 짝수 베이는 앞뒤 홀수(33·35)도, 홀수 베이는 겹치는 짝수도 같은 자리로 본다. 기록을 남기는 말·뜻을 묻는 말·갈래 다시 부르기는 건드리지 않는다.

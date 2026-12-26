@@ -3057,6 +3057,30 @@ export function fbSubscribeVoyageInfos(callback) {
   };
 }
 
+//  5.81 — 늦는 배 알림: 일반 검수원(body 범위)이 걸리는 시간을 빌릴 다른 항차의 `info/prevPort` 작은 칸만 읽는다(본문·info 전체는 받지 않는다). 쓰기 없음.
+//    rows = { 항차키: prevPort } · failed = 못 읽은 항차(까닭을 붙인 글). 키 목록을 못 받으면 던진다.
+export async function fbFetchPrevPorts(skipKey) {
+  const get1 = async (path) => {
+    const res = await fetch(`${firebaseConfig.databaseURL}/${path}`, { signal: tmoSignal(12000) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  };
+  const keys = Object.keys((await get1('voyages.json?shallow=true')) || {}).filter((k) => k !== skipKey);
+  const rows = {}, failed = [];
+  let i = 0;
+  const worker = async () => {
+    while (i < keys.length) {
+      const k = keys[i++];
+      try {
+        const p = await get1(`voyages/${encodeURIComponent(k)}/info/prevPort.json`);
+        if (p && typeof p === 'object') rows[k] = p;
+      } catch (e) { failed.push(`${k}(${(e && e.message) || e})`); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return { rows, failed };
+}
+
 //  ★ 4.08-01 — 선택 화면의 «N대»(검수사 규칙 «되던 것이 안 될 때 되던 상태로 되돌린다»).
 //    4.08 이 일반 검수원에게 항차 본문을 안 받게 하면서 선택 화면 배지(그 배의 EDI 컨 수 = 양하+선적 ediContainers 키 수)가 사라졌다.
 //    본문을 받지 않고 **키만** 센다 — REST shallow(`{컨번호:true,…}`)라 컨 한 대당 약 19B, 항차 18개 합쳐 약 66KB(실측 2026-10-07 라이브).
