@@ -1,11 +1,12 @@
 // 검수앱·콘앱 미르·솜이의 AI 대리 창구 — 클로드(CLAUDE_KEY)·제미나이(GEMINI_KEY) 키는 이 서버에만 두고, 앱은 키 없이 여기로 묻는다(검수사 2026-12-11 «키위치 바꾸기» «네» · «마저 하시죠»).
 // GET /             → { ok, ver } 만(2.1 — 쓴 돈과 부른 수는 보이지 않는다)
-// POST /            → 클로드 messages · 부르기 전에 DB 셈 칸에 예상 비용을 잡는다(하루 DAY_USD · 한 달 MONTH_USD · 셈이 안 되면 부르지 않고 403) — spend.js (2.1)
+// POST /            → 클로드 messages · 문지기(2.2) — x-api-key 의 로그인 증표(401)와 출입증 db_allow/{uid}(403)를 부를 때마다 본다 · 부르기 전에 DB 셈 칸에 예상 비용을 잡는다(하루 DAY_USD · 한 달 MONTH_USD · 셈이 안 되면 부르지 않고 403) — spend.js (2.1)
 // POST /guard       → 관리앱·이름 잠금 비밀번호 확인·바꾸기(DB admin_guard 는 이 서버만)
 // POST /gemini/<모델>:<동작> → 제미나이 generateContent·streamGenerateContent(동작은 그 둘만)
 // POST /admit      → DB 출입증(익명 로그인 토큰 확인 → 소유자가 승인한 uid 인가 · db_allow/{uid}) · 사용 요청 목록·승인(5.57 — 검수사 구글 계정 ID 토큰 gid) — admit.js (TallyOne 5.56 · 02c · 5.57)
 const functions = require('@google-cloud/functions-framework');
 const { makeSpend, readBody, estimateU, actualU } = require('./spend.js');
+const { makeAdmit, makeCertCache, verifyIdToken, passOk, ALLOW_NODE } = require('./admit.js');
 // 관리앱·이름 잠금 비밀번호 창구는 guard.js(5.56 에 꺼냄) — 해시·솔트·남의 기기 번호는 앱에 나가지 않는다.
 const DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app';
 let tok = { v: '', exp: 0 };
@@ -27,18 +28,20 @@ async function dbPatch(path, body) {
   if (!r.ok) throw new Error('DB 쓰기 실패 ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return true;
 }
-const admitApi = require('./admit.js').makeAdmit({ access, fetch: (...a) => fetch(...a) });   // 5.56 DB 출입증 · 5.57 주인 확인은 검수사 구글 계정 ID 토큰(gid)으로만
+const out = (...a) => fetch(...a), getCerts = makeCertCache(out);   // 구글 공개키 기억은 /admit 과 문지기가 한 벌
+const admitApi = makeAdmit({ access, fetch: out, getCerts });   // 5.56 DB 출입증 · 5.57 주인 확인은 검수사 구글 계정 ID 토큰(gid)으로만
 const guard = require('./guard.js').makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });   // 5.57 — 주인 일(관리자 지정·회수·소유자 칸·복구 코드)은 같은 구글 확인 한 벌로
 
 // ── 여기까지 비밀번호 창구 ──
 
-const VER = '2.1';                                                   // 창구 번호
+const VER = '2.2';                                                   // 창구 번호
 const ORIGINS = ['https://greenmarine26.github.io'];                 // 검수앱·콘앱 주소
 const MODELS = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5, [0.5, 2.5]] };   // 앱이 쓰는 모델만 · 100만 토큰당 [입력, 출력] 달러 · 셋째는 입력이 10만 토큰을 넘은 부름의 값(하이쿠만 — 문서 about-claude/pricing 2026-12-26)
 const DAY_USD = Number(process.env.DAY_USD || 3);                    // 이 창구 하루 상한(DB 셈 칸 — 모든 인스턴스가 같이 지킨다)
 const MONTH_USD = Number(process.env.MONTH_USD || 30);               // 한 달 상한(한국 시각 1일부터)
-const spend = makeSpend({ access, fetch: (...a) => fetch(...a), db: DB, dayUsd: DAY_USD, monthUsd: MONTH_USD });
+const spend = makeSpend({ access, fetch: out, db: DB, dayUsd: DAY_USD, monthUsd: MONTH_USD });
 const MAX_TOKENS = 8000;
+const GATE_MS = 4000;                                                // 문지기가 증표와 출입증을 확인하는 끝(넘으면 닫는다)
 const COUNT_MS = 5000;                                               // 문서 토큰 세기를 기다리는 끝
 const GEM_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-3.8-flash-lite-tts'];   // 앱·솜이가 쓰는 제미나이만
 const GEM_PER_DAY = Number(process.env.GEM_PER_DAY || 2000);   // 제미나이 하루 호출 상한(무료 키 몫을 남이 다 쓰지 않게)
@@ -58,6 +61,22 @@ function cors(req, res) {
 }
 function fail(res, status, msg) { res.status(status).json({ type: 'error', error: { type: 'proxy_error', message: msg } }); }
 
+/** 클로드 길 문지기(2.2) → null(열림) · [번호, 까닭]. 출입증은 기억하지 않는다 — 거두면 다음 부름부터 막힌다. 503 을 쓰지 않는다(앱이 세 번 되풀이한 뒤 오류로 끝난다. 401·403 이면 제미나이로 답한다) */
+async function gate(req) {
+  const t = Date.now(); let timer;
+  const look = async () => {
+    const { uid } = await verifyIdToken(req.get('x-api-key'), getCerts, t);
+    const read = () => admitApi.rest('GET', `${ALLOW_NODE}/${uid}`, { timeoutMs: 1800 });
+    const rec = (await read().catch(read)).json;   // 잠깐 끊김은 한 번 더 읽어 넘긴다
+    return ['tally', 'cone', 'somi'].some((a) => passOk(rec, a, t).ok) ? null : [403, '출입증이 없는 기기'];
+  };
+  try { return await Promise.race([look(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('시간 초과')), GATE_MS); })]); } catch (e) {
+    if (e && e.code === 401) return [401, '로그인 증표가 없거나 맞지 않음'];
+    console.error('[gate] 출입증 확인 실패', (e && (e.status || e.code || e.name)) || '');   // 오류 글에는 uid 가 든 주소가 있어 번호만 적는다
+    return [403, '출입증을 확인할 수 없어 클로드를 부르지 않음'];
+  } finally { clearTimeout(timer); }
+}
+
 functions.http('claude', async (req, res) => {
   const okOrigin = cors(req, res);
   if (req.method === 'OPTIONS') return res.status(okOrigin ? 204 : 403).send('');
@@ -68,12 +87,13 @@ functions.http('claude', async (req, res) => {
   if ((req.path || '') === '/admit') return admitApi.handle(req, res);   // 5.56 DB 출입증 — admit.js
   const gm = /^\/gemini\/([a-z0-9.\-]+):(generateContent|streamGenerateContent)$/.exec(req.path || '');
   if (gm) return gemini(req, res, gm[1], gm[2]);
+  const no = await gate(req); if (no) return fail(res, ...no);   // 여기부터 아래는 모두 클로드 길이다
   const key = (process.env.CLAUDE_KEY || '').trim();
   if (!key) return fail(res, 403, '창구에 키가 없음');
   const b = req.body;
   if (!b || typeof b !== 'object') return fail(res, 400, '본문 없음');
   if (JSON.stringify(b).length > MAX_BODY) return fail(res, 400, '본문이 너무 큼');
-  if (!MODELS[b.model]) return fail(res, 403, '허용되지 않은 모델 ' + b.model);
+  if (!Object.hasOwn(MODELS, b.model)) return fail(res, 403, '허용되지 않은 모델 ' + b.model);
   if (b.stream) return fail(res, 400, '흘려 받기 안 됨');
   if (b.tools && !(Array.isArray(b.tools) && b.tools.every((t) => t && t.name === 'web_search' && t.type === 'web_search_20250305' && Number.isInteger(t.max_uses) && t.max_uses >= 1 && t.max_uses <= 5))) return fail(res, 403, '허용되지 않은 도구');   // 앱은 이 도구 하나를 한 번만 쓴다 — 횟수를 모르면 값을 잡을 수 없다
   b.max_tokens = Math.min(Number(b.max_tokens) || 1024, MAX_TOKENS);

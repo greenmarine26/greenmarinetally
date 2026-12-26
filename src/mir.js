@@ -3579,6 +3579,7 @@ const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedataba
 //  5.50: 클로드는 키 없이 대리 창구로만 부른다(검수사 2026-12-11 «키위치 바꾸기» — 키는 구글 클라우드 창구 안에만 · 출처·모델·하루 3달러를 창구가 지킴). mir_config.claudeProxy=true 일 때만 켠다.
 export { CLAUDE_PROXY_URL } from './proxyUrl.js';   // 5.56: 주소는 proxyUrl.js 한 벌(콘앱 출입증 번들도 같이 쓴다)
 import { CLAUDE_PROXY_URL } from './proxyUrl.js';
+import { claudeHeaders } from './claudePass.js';   // 클로드 부름의 머리글(로그인 증표) 한 벌
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
 //  5.51: 제미나이도 키 없이 같은 창구로(검수사 2026-12-11 21:00 «마저 하시죠»). mir_config.geminiProxy=true 면 공용 키 자리에 «proxy» 표식 —
 //  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(AI 검색 키 창)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.
@@ -3793,11 +3794,12 @@ export async function claudeOverDailyCap(cfg) {
   return sp >= lim;
 }
 async function _claude(cfg, prompt, maxOut, json, modelOverride = '') {
+  const headers = await claudeHeaders();   // 증표 기다림은 시간 재기·부름 한도 앞에 둔다
   const t0 = Date.now();
   const model = modelOverride || cfg.claudeModel || DEFAULT_CLAUDE_MODEL;   // 5.36: 번역(창구 고르기)은 하이쿠 — 아래 TRANSLATE_MODEL
   const r = await _fetchJson(CLAUDE_PROXY_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ model, max_tokens: Math.max(maxOut, 400), ...(/sonnet/i.test(String(model)) ? { thinking: { type: 'between_tools' } } : {}), messages: [{ role: 'user', content: prompt }] }),   // 4.65: 오퍼스는 between_tools 를 400 으로 거부한다(4.36 실측)
   }, CLAUDE_TIMEOUT_MS);
   if (!r.ok) { const e = new Error((r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
@@ -3854,10 +3856,11 @@ async function _webSettle(name, usd, extra) {
   } catch (e) { console.warn('[미르 모델] 검색 비용 확정 기록 실패(예상치가 남습니다):', e && e.message); }
 }
 async function _claudeSearch(cfg, prompt, maxOut) {
+  const headers = await claudeHeaders();
   const t0 = Date.now();
   const r = await _fetchJson(CLAUDE_PROXY_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ model: WEB_MODEL, max_tokens: maxOut, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 1 }], messages: [{ role: 'user', content: prompt }] }),
   }, 60000);
   if (!r.ok) { const e = new Error((r.j && r.j.error && r.j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }

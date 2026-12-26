@@ -1,6 +1,7 @@
-// 창구 2.1 연막검사 — 클로드 하루·한 달 셈을 DB 한 칸(db_req/ai_spend)에 적고, 셈이 안 되면 클로드를 부르지 않는가.
+// 창구 돈 셈 연막검사(2.1 에 생김 · 지금 창구 2.2) — 클로드 하루·한 달 셈을 DB 한 칸(db_req/ai_spend)에 적고, 셈이 안 되면 클로드를 부르지 않는가.
 //   가짜 DB 는 실제 Firebase REST 규격으로 답한다 — ETag 는 값의 해시이고 머리글(X-Firebase-ETag)을 보낸 읽기에만 온다 · 빈 칸은 null_etag · 조건부 PUT(if-match) 불일치 412 · PATCH 에 if-match 는 400.
 //   여러 인스턴스는 창구 모듈을 따로 여러 번 불러 흉내 낸다. 바깥으로 나가지 않는다(모르는 주소는 던진다).
+//   2.2 부터 클로드 길 앞에 문지기가 있다 — 부름마다 가짜 공개키로 서명한 증표와 산 출입증을 싣는다(문지기 자체는 smoke_gate22.cjs 가 본다).
 //   실행 — node tools/smoke_spend_gate.cjs <repoRoot> [--only 다른 index.js·묶음(옛 창구와 견줄 때)]
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), os = require('os'), Module = require('module');
@@ -21,6 +22,14 @@ let shift = 0;
 Date.now = () => realNow() + shift;
 const setKst = (s) => { shift = Date.parse(s + '+09:00') - realNow(); };
 
+// ── 문지기를 지나는 증표 — 가짜 공개키로 서명한 익명 로그인 증표(지금 시계 기준) ──
+const KEYS = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } }), UID = 'uidSpendSmoke';
+function goodToken() {
+  const j = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), sec = Math.floor(Date.now() / 1000);
+  const t = j({ alg: 'RS256', kid: 'k' }) + '.' + j({ iss: 'https://securetoken.google.com/greenmarinetally', aud: 'greenmarinetally', sub: UID, iat: sec - 60, exp: sec + 3000 });
+  return t + '.' + crypto.sign('RSA-SHA256', Buffer.from(t), KEYS.privateKey).toString('base64url');
+}
+
 // ── 가짜 바깥 — 메타데이터 토큰 · RTDB REST · 앤트로픽 · 제미나이 ──
 const W = {};
 function reset() {
@@ -33,10 +42,12 @@ const hang = (signal, deaf) => new Promise((_, no) => { if (!deaf && signal) sig
 global.fetch = async (url, opt = {}) => {
   const u = new URL(String(url)), method = opt.method || 'GET', h = new Headers(opt.headers || {});
   if (u.hostname === 'metadata.google.internal') { if (W.onToken) return W.onToken(); return reply(200, { access_token: 'T', expires_in: 3600 }); }
+  if (u.hostname === 'www.googleapis.com' && u.pathname.includes('securetoken@system')) return reply(200, { k: KEYS.publicKey }, { 'cache-control': 'max-age=20000' });
   if (u.hostname.endsWith('firebasedatabase.app')) {
     W.dbHits++;
     const p = decodeURIComponent(u.pathname).replace(/^\//, '').replace(/\.json$/, '');
     if (u.searchParams.get('access_token') !== 'T' && h.get('authorization') !== 'Bearer T') return reply(401, { error: 'Unauthorized' });
+    if (p === 'db_allow/' + UID && method === 'GET') return reply(200, { apps: { tally: 1 } });   // 문지기가 읽는 산 출입증
     if (p !== CELL) return p === 'admin_guard' && method === 'GET' ? reply(200, null) : p === '' ? reply(200, { admin_guard: true, voyages: true }) : reply(400, { error: '연막이 모르는 칸 ' + p });
     if (W.lat) await sleep(W.lat);
     const tag = h.get('x-firebase-etag') === 'true';
@@ -100,15 +111,16 @@ async function inApp(fetchFn, fn) {
 }
 const freshApp = () => { delete require.cache[APPJS]; return require(APPJS); };
 const PROXY = /^https:\/\/claude-proxy-[^/]+\/?$/;
-/** 앱의 진짜 aiCall 로 PDF 한 통 뒤 사진 한 장 — 창구는 h, 지나간 길을 돌려준다 */
+/** 앱의 진짜 aiCall 로 PDF 한 통 뒤 사진 한 장 — 창구는 h, 지나간 길을 돌려준다. 머리글은 앱이 만든 그대로 넘긴다(증표를 싣는 것은 앱의 src/claudePass.js — 없으면 401 로 걸린다) */
 async function pdfThenPhoto(h) {
   const way = [], part = (mt) => ({ contents: [{ parts: [{ text: '읽어라' }, { inline_data: { mime_type: mt, data: 'AAAA' } }] }] });
-  await inApp(async (u, o, out) => {
+  global.DbPass = { token: async () => goodToken() };   // 앱이 증표를 얻는 손(window.DbPass)
+  try { await inApp(async (u, o, out) => {
     if (u.includes('/mir_config.json')) return reply(200, { claudeProxy: true, geminiProxy: true, enabled: true });
-    if (PROXY.test(u)) { const q = await call(h, JSON.parse(o.body)); way.push('클로드 ' + q.status); return reply(q.status, q.body); }
+    if (PROXY.test(u)) { const q = await call(h, JSON.parse(o.body), { headers: o.headers || {} }); way.push('클로드 ' + q.status); return reply(q.status, q.body); }
     if (/^https:\/\/claude-proxy-[^/]+\/gemini\//.test(u)) { way.push('제미나이'); return reply(200, { candidates: [] }); }
-    return u.includes('ai_spend') || !u.includes('firebasedatabase') ? out(u, o) : reply(200, null);
-  }, async () => { const M = freshApp(); way.push('PDF'); await M.aiCall('stowagePdf', part('application/pdf'), { timeoutMs: 180000 }); way.push('사진'); await M.aiCall('sheetPhoto', part('image/jpeg'), { timeoutMs: 90000 }); });
+    return u.includes('ai_spend') || u.includes('db_allow') || !u.includes('firebasedatabase') ? out(u, o) : reply(200, null);
+  }, async () => { const M = freshApp(); way.push('PDF'); await M.aiCall('stowagePdf', part('application/pdf'), { timeoutMs: 180000 }); way.push('사진'); await M.aiCall('sheetPhoto', part('image/jpeg'), { timeoutMs: 90000 }); }); } finally { delete global.DbPass; }
   return way;
 }
 async function appBodies() {
@@ -149,13 +161,14 @@ function fresh(file) {
   for (const k of Object.keys(require.cache)) if (path.dirname(k) === dir) delete require.cache[k];
   caught = null; require(file); return caught;
 }
-/** 부름 하나 → { status, body, ms } */
-function call(h, body, { method = 'POST', p = '/', origin = ORIGIN } = {}) {
+/** 부름 하나 → { status, body, ms } · 증표는 늘 싣는다. headers 를 주면 그 머리글만 그대로 넘긴다 */
+function call(h, body, { method = 'POST', p = '/', origin = ORIGIN, headers = { 'x-api-key': goodToken() } } = {}) {
+  const hd = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   return new Promise((done, no) => {
     const t0 = realNow(); let st = 200;
     const end = (b) => { W.log.push('answer'); done({ status: st, body: b, ms: realNow() - t0 }); };
     const res = { set() { return res; }, status(s) { st = s; return res; }, json(b) { end(JSON.parse(JSON.stringify(b))); return res; }, send(b) { end(b); return res; }, write() {}, end() { end(''); } };
-    Promise.resolve(h({ method, path: p, body: body === undefined ? undefined : JSON.parse(JSON.stringify(body)), get: (k) => (k.toLowerCase() === 'origin' ? origin : '') }, res)).catch(no);
+    Promise.resolve(h({ method, path: p, body: body === undefined ? undefined : JSON.parse(JSON.stringify(body)), get: (k) => (k.toLowerCase() === 'origin' ? origin : hd[k.toLowerCase()]) }, res)).catch(no);
   });
 }
 const ask = (model = OPUS, max = 1000, more = {}) => ({ model, max_tokens: max, messages: [{ role: 'user', content: '안녕' }], ...more });
@@ -173,7 +186,7 @@ async function suite(name, file) {
   console.log('[1] GET — ok 와 창구 번호만');
   reset(); setKst(NOON);
   let h = fresh(file), r = await call(h, undefined, { method: 'GET', origin: '' });
-  check('GET 답은 {ok:true, ver:"2.1"} 뿐이고 DB 를 건드리지 않는다', JSON.stringify(r.body) === '{"ok":true,"ver":"2.1"}' && W.dbHits === 0, r.body);
+  check('GET 답은 {ok:true, ver:"2.2"} 뿐이고 DB 를 건드리지 않는다', JSON.stringify(r.body) === '{"ok":true,"ver":"2.2"}' && W.dbHits === 0, r.body);
 
   console.log('[2] 다시 떠도 셈이 이어진다');
   reset(); setKst(NOON); W.aiReply = usage(250000, 0);   // 1달러
@@ -199,23 +212,11 @@ async function suite(name, file) {
   rs = await Promise.all(Array.from({ length: 20 }, (_, i) => call(hs[i % 2], ask(HAIKU))));
   check('작은 물음 스무 번을 동시에 — DB 가 느려도(60ms) 모두 답한다', rs.every((x) => x.status === 200) && W.ai === 20, rs.map((x) => x.status + '/' + x.ms).join(' '));
   check('스무 번의 실제 값이 모두 셈에 있다', near(dU(), 20 * (1000 * 0.1 + 100 * 0.5) / 1e6, 2e-5), W.cell);
-  const slow = [];   // 앞 부름의 고치기가 막 끝난 틈(마이크로태스크 0~40칸 뒤)에 들어온 부름이 줄에 갇히지 않는가
-  for (let gap = 0; gap <= 40; gap++) {
-    reset(); setKst(NOON); h = fresh(file); let next = null;
-    W.onDb = (m, n) => { if (m === 'PUT' && n === 2) next = (async () => { for (let i = 0; i < gap; i++) await null; return call(h, ask()); })(); return null; };
-    await call(h, ask()); if (next) { const q = await next; if (q.status !== 200 || q.ms > 1000) slow.push(gap); }
-  }
-  for (let gap = 0; gap <= 40; gap++) {
-    reset(); setKst(NOON); h = fresh(file);
-    await call(h, ask()); for (let i = 0; i < gap; i++) await null;
-    const q = await call(h, ask()); if (q.status !== 200 || q.ms > 1000) slow.push('뒤' + gap);
-  }
-  check('줄이 비는 틈에 온 부름도 갇히지 않는다', !slow.length && near(dU(), 0.012), slow);
   r = await one(() => { W.cell = seed(1, 5); let n = 0; W.afterGet = () => { if (n++ === 0) W.cell = seed(2, 6); }; });
   check('읽은 뒤 남이 고치면(412) 다시 읽어 그 위에 더한다', r.status === 200 && near(dU(), 2 + 0.006) && near(mU(), 6.006), W.cell);
 
   console.log('[4] 셈을 못 읽거나 못 적으면 부르지 않는다');
-  const closed = async (n, setup, maxMs = 7000) => { const x = await one(setup); check(`${n} → 403 · 부름 0`, x.status === 403 && W.ai === 0 && x.ms < maxMs, { st: x.status, ai: W.ai, ms: x.ms }); return x; };
+  const closed = async (n, setup, maxMs = 7000) => { const x = await one(setup); check(`${n} → 403 · 부름 0`, x.status === 403 && x.body.error.message.startsWith('창구가 쓴 돈을 셀 수 없어') && W.ai === 0 && x.ms < maxMs, { st: x.status, ai: W.ai, ms: x.ms }); return x; };
   await closed('읽기 500', () => { W.onDb = (m) => (m === 'GET' ? reply(500, { error: 'x' }) : null); });
   await closed('읽기 401', () => { W.onDb = (m) => (m === 'GET' ? reply(401, { error: 'x' }) : null); });
   await closed('읽기 끊김', () => { W.onDb = (m) => { if (m === 'GET') throw new TypeError('fetch failed'); }; });
@@ -224,8 +225,6 @@ async function suite(name, file) {
   await closed('쓰기 끊김', () => { W.onDb = (m) => { if (m === 'PUT') throw new TypeError('fetch failed'); }; });
   await closed('ETag 가 안 옴(조건부 쓰기를 못 함)', () => { W.onDb = (m) => (m === 'GET' ? reply(200, seed(0, 0)) : null); });
   await closed('늘 412', () => { W.onDb = (m) => (m === 'PUT' ? reply(412, null, { etag: 'z' }) : null); });
-  await closed('서비스 계정 토큰 실패', () => { W.onToken = () => reply(500, {}); });
-  await closed('서비스 계정 토큰이 답이 없음', () => { W.onToken = () => hang(null, true); });
   await closed('읽기가 답이 없음', () => { W.onDb = (m, _, o) => (m === 'GET' ? hang(o.signal) : null); });
   await closed('쓰기가 답이 없음(끊기 신호도 안 들음)', () => { W.onDb = (m) => (m === 'PUT' ? hang(null, true) : null); });
   for (const [n, c] of [['글자', 'x'], ['숫자', 3], ['true', true], ['목록', [1]], ['빈 객체에 가까움', { at: 1 }], ['돈이 글자', { ...seed(0, 0), dayU: '0' }], ['돈이 음수', { ...seed(0, 0), dayU: -5 }], ['달 셈 없음', { ...seed(1, 1), monthU: undefined }], ['하루가 달보다 큼', seed(2, 1)], ['날 꼴이 틀림', { ...seed(0, 0), day: '261226' }], ['날과 달이 다름', { ...seed(0, 0), month: '2026-11' }], ['앞날', seed(0, 0, '2099-01-01')]]) await closed(`깨진 칸 — ${n}`, () => { W.cell = JSON.parse(JSON.stringify(c)); });
@@ -347,7 +346,7 @@ async function suite(name, file) {
   }
 
   console.log('[8-3] 본문 — 앱이 쓰는 꼴만');
-  const shut = async (n, body) => { const q = await one(null, body); check(`막음 403 — ${n}`, q.status === 403 && W.ai === 0 && W.count === 0 && W.dbHits === 0, { st: q.status, ai: W.ai, count: W.count }); };
+  const shut = async (n, body) => { const q = await one(null, body); check(`막음 403 — ${n}`, q.status === 403 && W.ai === 0 && W.count === 0 && W.reads === 0, { st: q.status, ai: W.ai, count: W.count }); };
   const fake = { source: { type: 'base64', media_type: 'image/png', data: 'word '.repeat(6e5) } };
   for (const [k, v] of [['output_config', { format: { type: 'json_schema', schema: { default: fake } } }], ['metadata', fake], ['inference_geo', 'us'], ['service_tier', 'auto'], ['speed', 'fast'], ['mcp_servers', []], ['container', 'c'], ['tool_choice', { type: 'auto' }], ['cache_control', { type: 'ephemeral' }], ['stream', false]]) await shut('모르는 맨 위 칸 ' + k, ask(OPUS, 1, { [k]: v }));
   const msg = (...c) => ask(OPUS, 1, { messages: [{ role: 'user', content: c }] });
@@ -395,10 +394,31 @@ async function suite(name, file) {
   r = await call(h, { op: 'waitN' }, { p: '/admit' }); check('/admit 이 그대로 답한다(주인 아님 403)', r.status === 403 && r.body.ok === false, r);
   reset(); const no = [];
   for (const [b, o] of [[ask(), { origin: 'https://x.example' }], [undefined, {}], [{ ...ask(), model: 'gpt' }, {}], [{ ...ask(), stream: true }, {}], [{ ...ask(), tools: [{ name: 'bash' }] }, {}]]) no.push((await call(h, b, o)).status);
-  check('안 되는 부름은 셈 전에 앞 판과 같은 번호로 거절', no.join() === '403,400,403,400,403' && W.dbHits === 0 && W.ai === 0, no);
+  check('안 되는 부름은 셈 전에 앞 판과 같은 번호로 거절', no.join() === '403,400,403,400,403' && W.reads === 0 && W.ai === 0, no);
   process.env.DAY_USD = '엉터리'; r = await one(); delete process.env.DAY_USD;
   check('상한 설정이 숫자가 아니면 열리지 않는다', r.status === 403 && W.ai === 0, r.status);
   check('모르는 바깥 주소를 부르지 않았다', W.badUrl.length === 0, W.badUrl);
+}
+
+/** 셈 한 벌(spend.js)만 — 창구로 부르면 문지기가 앞에 끼어 틈과 토큰 실패를 맞히지 못하는 것들 */
+async function spendAlone(file) {
+  console.log('\n■ 셈 한 벌 spend.js 를 바로 부르기'); setKst('2026-12-26T12:00:00');
+  const { makeSpend } = require(file);
+  const mk = (access = async () => 'T') => makeSpend({ access, fetch: (...a) => fetch(...a), db: 'https://x.firebasedatabase.app', dayUsd: 3, monthUsd: 30 });
+  const U = 6000, use = async (sp) => { const t0 = realNow(), g = await sp.reserve(U); if (g.ok) await sp.settle(g.hold, U - 1000); return g.ok && realNow() - t0 < 1000; };
+  const slow = [], lost = [];   // 앞 부름의 고치기가 막 끝난 틈(마이크로태스크 0~40칸 뒤)에 들어온 부름이 줄에 갇히지 않는가
+  for (const when of ['고치는 중', '끝난 뒤']) for (let gap = 0; gap <= 40; gap++) {
+    reset(); const sp = mk(); let next = null; const later = async () => { for (let i = 0; i < gap; i++) await null; return use(sp); };
+    if (when === '고치는 중') W.onDb = (m, n) => { if (m === 'PUT' && n === 2) next = later(); return null; };
+    const a = await use(sp); if (when === '끝난 뒤') next = later();
+    if (!a || !next || !(await next)) slow.push(when + gap);
+    if (!W.cell || W.cell.dayU !== 2 * (U - 1000) || W.cell.dayN !== 2) lost.push([when + gap, W.cell]);
+  }
+  check('줄이 비는 틈(0~40칸 · 두 자리)에 온 부름도 갇히지 않는다', !slow.length, slow);
+  check('그 여든두 번 모두 두 부름의 셈이 남는다', !lost.length, lost.slice(0, 3));
+  for (const [n, f] of [['실패', async () => { throw new Error('서비스 계정 토큰 실패 500'); }], ['답 없음', () => hang(null, true)]]) {
+    reset(); const t0 = realNow(), g = await mk(f).reserve(U); check(`서비스 계정 토큰 ${n} — 잡지 못한 것으로 닫힌다`, g.ok === false && g.why === 'db' && W.puts === 0 && realNow() - t0 < 7000, g);
+  }
 }
 
 process.exitCode = 1;                 // 끝줄까지 못 가고 끝나면 걸린 것으로 본다
@@ -415,6 +435,7 @@ setInterval(() => {}, 1000);          // AbortSignal.timeout 만 남으면 노�
   else {
     await suite('소스 index.js', path.join(DIR, 'index.js'));
     await suite('묶음 deploy_bundle.js', path.join(DIR, 'deploy_bundle.js'));
+    await spendAlone(path.join(DIR, 'spend.js'));
     console.log('\n■ 규칙과 묶음');
     const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules;
     check('규칙 맨 위에 열림이 없고 db_req 는 읽기·쓰기 닫힘', R['.read'] === undefined && R['.write'] === undefined && R.db_req['.read'] === false && R.db_req['.write'] === false);
@@ -422,7 +443,7 @@ setInterval(() => {}, 1000);          // AbortSignal.timeout 만 남으면 노�
     check('db_req/ai_spend 칸을 여는 규칙이 없다(앱 이름은 tally·cone 만 · 아래 칸은 그 이름의 uid 만)', Object.keys(R.db_req).every((k) => ['.read', '.write', '$app'].includes(k)) && kid['.read'] === undefined && kid['.write'] === undefined && kid['.validate'] === "$app === 'tally' || $app === 'cone'" && kid.$uid['.read'] === 'auth != null && auth.uid === $uid' && /^auth != null && auth\.uid === \$uid && newData\.exists\(\)/.test(kid.$uid['.write']));
     const out = require(path.join(ROOT, 'node_modules/esbuild')).buildSync({ entryPoints: [path.join(DIR, 'index.js')], absWorkingDir: DIR, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     const b = fs.readFileSync(path.join(DIR, 'deploy_bundle.js'), 'utf8'), nl = b.indexOf('\n');
-    check('묶음은 지금 소스를 묶은 그대로이고 머리 줄에 2.1 이 있다', b.slice(nl + 1) === out && /^\/\/ .*창구 2\.1/.test(b.slice(0, nl)));
+    check('묶음은 지금 소스를 묶은 그대로이고 머리 줄에 2.2 가 있다', b.slice(nl + 1) === out && /^\/\/ .*창구 2\.2/.test(b.slice(0, nl)));
   }
   console.error = err0;
   console.log(`\n${bad ? '✗' : '✓'} 창구 셈 연막 — 통과 ${good} · 걸림 ${bad}`);

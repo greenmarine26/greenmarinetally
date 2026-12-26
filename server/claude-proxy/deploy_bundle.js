@@ -1,4 +1,4 @@
-// 검수앱·콘앱 AI 대리 창구 2.1 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-26 · 창구 2.1 — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸 db_req/ai_spend 에 적는다 · GET 은 ok 와 번호만 · guard·admit 은 2.0 그대로)
+// 검수앱·콘앱 AI 대리 창구 2.2 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-26 · 창구 2.2 — 클로드 길은 로그인 증표와 출입증 db_allow/{uid} 가 산 기기만 연다 · 증표 없음 401 · 출입증 없음과 확인 못 함 403 · spend·guard·admit 은 2.1 그대로)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -208,7 +208,7 @@ var require_admit = __commonJS({
     var CERT_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
     var APPS = ["tally", "cone", "somi"];
     var REQ_APPS = ["tally", "cone"];
-    var ALLOW_NODE = "db_allow";
+    var ALLOW_NODE2 = "db_allow";
     var REQ_NODE = "db_req";
     var LOG_NODE = "db_req_log";
     var OWNER = "김성일";
@@ -271,9 +271,9 @@ var require_admit = __commonJS({
     function b64j(s) {
       return JSON.parse(Buffer.from(String(s), "base64url").toString("utf8"));
     }
-    function makeCertCache(fetchImpl) {
+    function makeCertCache2(fetchImpl) {
       let c = { at: 0, ttl: 0, certs: null };
-      return async function getCerts(now) {
+      return async function getCerts2(now) {
         if (c.certs && now - c.at < c.ttl) return c.certs;
         let r;
         try {
@@ -289,7 +289,7 @@ var require_admit = __commonJS({
         return c.certs;
       };
     }
-    async function verifyIdToken(tok2, getCerts, now) {
+    async function verifyIdToken2(tok2, getCerts2, now) {
       const bad = (why) => Object.assign(new Error("토큰 불량 — " + why), { code: 401 });
       const parts = String(tok2 || "").split(".");
       if (parts.length !== 3) throw bad("꼴");
@@ -307,7 +307,7 @@ var require_admit = __commonJS({
       if (!(Number(p.exp) > sec)) throw bad("만료");
       if (!(Number(p.iat) <= sec + 300)) throw bad("iat");
       if (!isUid(p.sub)) throw bad("sub");
-      const certs = await getCerts(now);
+      const certs = await getCerts2(now);
       const pem = certs && certs[h.kid];
       if (!pem) throw bad("kid");
       let key;
@@ -327,7 +327,7 @@ var require_admit = __commonJS({
       if (!Array.isArray(ids) || !ids.length) return "google";
       return "";
     }
-    function passOk(rec, app, now) {
+    function passOk2(rec, app, now) {
       if (!rec || typeof rec !== "object" || !rec.apps || !rec.apps[app]) return { ok: false, why: "not_approved" };
       if (rec.owner === true) return { ok: true, exp: 0, owner: true };
       const ae = rec.appExp && Number(rec.appExp[app]);
@@ -337,17 +337,17 @@ var require_admit = __commonJS({
     }
     function logNamesByDev(logTree, now, days = LOG_DAYS) {
       const from = kstDay2(now - days * 864e5);
-      const out = {};
+      const out2 = {};
       for (const [day2, rows] of Object.entries(logTree || {})) {
         if (!/^\d{6}$/.test(day2) || day2 < from || !rows || typeof rows !== "object") continue;
         for (const r of Object.values(rows)) {
           if (!r || typeof r !== "object" || !isDev(r.d)) continue;
           const n = String(r.n || "").trim();
           if (!n || !["usage", "denied", "skip"].includes(r.t)) continue;
-          (out[r.d] || (out[r.d] = /* @__PURE__ */ new Set())).add(n);
+          (out2[r.d] || (out2[r.d] = /* @__PURE__ */ new Set())).add(n);
         }
       }
-      return Object.fromEntries(Object.entries(out).map(([d, s]) => [d, [...s]]));
+      return Object.fromEntries(Object.entries(out2).map(([d, s]) => [d, [...s]]));
     }
     var openAtOf = (rec, app) => num(rec && obj(rec.apps) && rec.apps[app]);
     function closeAtOf(rec, app) {
@@ -360,16 +360,16 @@ var require_admit = __commonJS({
       return r.t === "usage" && REQ_APPS.includes(r.k) ? r.k : "";
     }
     function entersByDev(logTree, t) {
-      const out = {};
+      const out2 = {};
       for (const [day2, rows] of Object.entries(obj(logTree) || {})) {
         if (!/^\d{6}$/.test(day2)) continue;
         for (const r of Object.values(obj(rows) || {})) {
           if (!obj(r) || !isDev(r.d) || !num(r.at) || num(r.at) > t + REQ_AT_SKEW_MS) continue;
           const app = enteredApp(r);
-          if (app) (out[`${r.d}|${app}`] || (out[`${r.d}|${app}`] = [])).push(num(r.at));
+          if (app) (out2[`${r.d}|${app}`] || (out2[`${r.d}|${app}`] = [])).push(num(r.at));
         }
       }
-      return out;
+      return out2;
     }
     function baseRow(app, uid, q, rec, t) {
       const v = q || { name: rec && rec.n, dev: rec && rec.d };
@@ -382,7 +382,7 @@ var require_admit = __commonJS({
         at: num(v.at),
         ver: String(v.ver || "").slice(0, 30),
         st: String(v.st || ""),
-        passed: passOk(rec, app, t).ok,
+        passed: passOk2(rec, app, t).ok,
         owner: !!(rec && rec.owner === true),
         openAt: openAtOf(rec, app),
         exp: closeAtOf(rec, app),
@@ -394,10 +394,10 @@ var require_admit = __commonJS({
       const same = !!row.name && logNames.includes(row.name);
       return { logNames, same, listed: same && SEED_NAMES.includes(row.name) };
     }
-    function makeAdmit(dep) {
+    function makeAdmit2(dep) {
       const DB2 = dep.db || "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app";
       const now = dep.now || (() => Date.now());
-      const getCerts = dep.getCerts || makeCertCache(dep.fetch);
+      const getCerts2 = dep.getCerts || makeCertCache2(dep.fetch);
       const hits = /* @__PURE__ */ new Map();
       const rateKeys = dep.rateKeys || RATE_KEYS;
       const budgetMs = dep.budgetMs || BUDGET_MS;
@@ -433,9 +433,9 @@ var require_admit = __commonJS({
       const change = (path, cell, patch) => cell.etag ? rest("PUT", path, { body: applied(cell.json, patch), headers: ifTag(cell.etag) }) : rest("PATCH", path, { body: patch });
       const keysOf = async (path) => Object.keys(obj(await get(path, { shallow: "true" })) || {});
       async function getMany(paths) {
-        const out = [];
-        for (let k = 0; k < paths.length; k += 20) out.push(...await Promise.all(paths.slice(k, k + 20).map((p) => get(p))));
-        return out;
+        const out2 = [];
+        for (let k = 0; k < paths.length; k += 20) out2.push(...await Promise.all(paths.slice(k, k + 20).map((p) => get(p))));
+        return out2;
       }
       const newest = (ent) => ent.sort((x, y) => num(y[1].at) - num(x[1].at)).slice(0, REQ_LIST_MAX);
       async function readReqs(t) {
@@ -466,7 +466,7 @@ var require_admit = __commonJS({
         if (!gid) return { ok: false, why: NEED_GOOGLE_WHY };
         let v;
         try {
-          v = await verifyIdToken(gid, getCerts, now());
+          v = await verifyIdToken2(gid, getCerts2, now());
         } catch (e) {
           return { ok: false, why: e && e.code === 503 ? String(e.message) : NEED_GOOGLE_WHY, code: e && e.code === 503 ? 503 : 403 };
         }
@@ -499,7 +499,7 @@ var require_admit = __commonJS({
         }
       }
       async function changePass(uid, pass, patch0) {
-        const path = `${ALLOW_NODE}/${uid}`, next = applied(pass.json, patch0);
+        const path = `${ALLOW_NODE2}/${uid}`, next = applied(pass.json, patch0);
         if (!Object.keys(obj(next.apps) || {}).length) {
           await rest("DELETE", path, { headers: ifTag(pass.etag) });
           return null;
@@ -553,25 +553,25 @@ var require_admit = __commonJS({
       }
       async function admit(b) {
         const t = now();
-        const { uid, claims } = await verifyIdToken(b.idToken, getCerts, t);
+        const { uid, claims } = await verifyIdToken2(b.idToken, getCerts2, t);
         const app = String(b.app || "");
         if (!APPS.includes(app)) throw Object.assign(new Error("앱 종류가 올바르지 않음"), { code: 400 });
         if (!rate(uid, t)) throw Object.assign(new Error("너무 잦은 요청 — 잠시 뒤 다시"), { code: 429 });
         if (!ownerGoogleWhy(claims)) {
           const body = { owner: true, n: OWNER, at: t, "apps/tally": t, "apps/cone": t, "apps/somi": t, appExp: null, exp: null };
-          await rest("PATCH", `${ALLOW_NODE}/${uid}`, { body });
-          const back = await get(`${ALLOW_NODE}/${uid}`);
+          await rest("PATCH", `${ALLOW_NODE2}/${uid}`, { body });
+          const back = await get(`${ALLOW_NODE2}/${uid}`);
           if (!back || back.owner !== true || !back.apps || !back.apps[app]) throw Object.assign(new Error("출입증 되읽기 불일치"), { code: 500 });
           return { ok: true, admitted: true, uid, how: "owner", exp: 0 };
         }
-        const rec = await get(`${ALLOW_NODE}/${uid}`);
-        const d = passOk(rec, app, t);
+        const rec = await get(`${ALLOW_NODE2}/${uid}`);
+        const d = passOk2(rec, app, t);
         if (d.ok) {
           if (!d.owner) {
             const last = Number(rec && rec.seen && rec.seen[app] || 0);
             if (t - last > SEEN_EVERY_MS) {
               try {
-                await rest("PATCH", `${ALLOW_NODE}/${uid}/seen`, { body: { [app]: t } });
+                await rest("PATCH", `${ALLOW_NODE2}/${uid}/seen`, { body: { [app]: t } });
               } catch (e) {
                 console.warn("[admit] seen 쓰기 실패", e && e.message);
               }
@@ -587,12 +587,12 @@ var require_admit = __commonJS({
         const t = now();
         const [{ cut, tree }, allow0, log] = await Promise.all([
           readReqs(t),
-          get(ALLOW_NODE),
+          get(ALLOW_NODE2),
           // 출입증 칸은 창구만 쓴다(승인 수만큼 · 작다)
           get("access_log", { orderBy: '"$key"', startAt: JSON.stringify(kstDay2(t - LOG_DAYS * 864e5)) })
         ]);
         const allow = Object.fromEntries(Object.entries(obj(allow0) || {}).filter(([uid, rec]) => isUid(uid) && obj(rec)));
-        const alive = REQ_APPS.flatMap((app) => Object.keys(allow).filter((uid) => passOk(allow[uid], app, t).ok).map((uid) => ({ app, uid })));
+        const alive = REQ_APPS.flatMap((app) => Object.keys(allow).filter((uid) => passOk2(allow[uid], app, t).ok).map((uid) => ({ app, uid })));
         if (cut) {
           const miss = alive.filter(({ app, uid }) => !tree[app][uid]);
           const got = await getMany(miss.map(({ app, uid }) => `${REQ_NODE}/${app}/${uid}`));
@@ -649,7 +649,7 @@ var require_admit = __commonJS({
       }
       async function approve(b) {
         const until = Date.now() + budgetMs;
-        let timer, out;
+        let timer, out2;
         const over = new Promise((_, no) => {
           timer = setTimeout(() => no(Object.assign(fail2(503, TIME_WHY), { over: true })), budgetMs);
         });
@@ -660,19 +660,19 @@ var require_admit = __commonJS({
           await Promise.race([ownerOf(b), over]);
           if (!isUid(uid) || renew && act !== "ok" || !(act === "unowner" || REQ_APPS.includes(app) && ["ok", "no", "revoke"].includes(act))) throw fail2(400, "요청 자리가 올바르지 않습니다.");
           const w = { app, uid, act, renew, t: now(), at: b.at, st: b.st, why: act === "revoke" && b.why === "promise" ? "promise" : "", pass: "", req: "", fix: "", open: false, known: null, broke: 0 };
-          out = await inLine(uid, over, () => untilDone(w, act === "unowner" ? stepUnowner : stepOne, over, until));
+          out2 = await inLine(uid, over, () => untilDone(w, act === "unowner" ? stepUnowner : stepOne, over, until));
         } finally {
           clearTimeout(timer);
         }
-        const logged = !out.line || await writeDone(uid, out.line);
-        return { ...out.answer, ...logged ? {} : { logLeft: true } };
+        const logged = !out2.line || await writeDone(uid, out2.line);
+        return { ...out2.answer, ...logged ? {} : { logLeft: true } };
       }
       async function untilDone(w, step, over, until) {
         let last = fail2(409, STALE_WHY);
         for (let k = 0; k < LOOKS && w.broke < BROKE_ALL; k++) {
           try {
-            const out = await Promise.race([CALL.run({ until }, () => step(w)), over]);
-            if (out) return out;
+            const out2 = await Promise.race([CALL.run({ until }, () => step(w)), over]);
+            if (out2) return out2;
           } catch (e) {
             if (e.status === 412) continue;
             if (e.code && e.code !== 503) throw e;
@@ -685,7 +685,7 @@ var require_admit = __commonJS({
           }
         }
         if (w.known) return w.known;
-        const gate = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate} 다시 눌러 주십시오`;
+        const gate2 = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate2} 다시 눌러 주십시오`;
         throw fail2(last.code || 503, half ? `${half} — ${last.message}` : last.message);
       }
       async function put(w, key, send, must) {
@@ -710,8 +710,8 @@ var require_admit = __commonJS({
         return { answer: { ok: true, act: w.act, ...w.act === "ok" ? { exp: row.exp } : {}, row }, line: line && { app: w.app, act: w.renew ? "renew" : w.act, at: w.t, ...line } };
       }
       async function look(w, app) {
-        const cell = await getTag(`${REQ_NODE}/${app}/${w.uid}`), pass = await getTag(`${ALLOW_NODE}/${w.uid}`);
-        const rec = obj(pass.json), raw = obj(cell.json), q = validReq(raw, w.t), live = passOk(rec, app, w.t);
+        const cell = await getTag(`${REQ_NODE}/${app}/${w.uid}`), pass = await getTag(`${ALLOW_NODE2}/${w.uid}`);
+        const rec = obj(pass.json), raw = obj(cell.json), q = validReq(raw, w.t), live = passOk2(rec, app, w.t);
         w.known = null;
         w.open = live.ok;
         if (rec && (rec.n || rec.d)) w.who = { name: rec.n, dev: rec.d };
@@ -800,29 +800,29 @@ var require_admit = __commonJS({
       async function stepUnowner(w) {
         const cells = {};
         for (const a of REQ_APPS) cells[a] = await getTag(`${REQ_NODE}/${a}/${w.uid}`);
-        const pass = await getTag(`${ALLOW_NODE}/${w.uid}`), rec = obj(pass.json), owner = !!rec && rec.owner === true;
+        const pass = await getTag(`${ALLOW_NODE2}/${w.uid}`), rec = obj(pass.json), owner = !!rec && rec.owner === true;
         w.known = null;
         w.open = owner;
         if (!owner && !w.pass) throw fail2(404, "소유자로 묶인 기기가 아닙니다.");
         const now2 = {};
         for (const a of REQ_APPS) {
-          const raw = now2[a] = obj(cells[a].json), stuck = !owner && reqLocked(raw, w.t) && !passOk(rec, a, w.t).ok;
+          const raw = now2[a] = obj(cells[a].json), stuck = !owner && reqLocked(raw, w.t) && !passOk2(rec, a, w.t).ok;
           if (raw && (owner && raw.st !== "revoked" || stuck)) now2[a] = await putReq(w, stuck ? "fix" : "req", a, cells[a], reopenBody(w.t), stuck);
         }
         const q = validReq(now2[w.app], w.t);
         if (owner) w.line = { app: REQ_APPS.includes(w.app) ? w.app : "", reqAt: q ? num(q.at) : 0, openAt: openAtOf(rec, w.app) };
-        const out = result(w, null, q, w.line);
-        if (!q) delete out.answer.row;
-        if (!owner) return w.fix && Object.values(cells).some((c) => reqLocked(obj(c.json), w.t)) ? null : out;
-        await put(w, "pass", () => rest("DELETE", `${ALLOW_NODE}/${w.uid}`, { headers: ifTag(pass.etag) }));
+        const out2 = result(w, null, q, w.line);
+        if (!q) delete out2.answer.row;
+        if (!owner) return w.fix && Object.values(cells).some((c) => reqLocked(obj(c.json), w.t)) ? null : out2;
+        await put(w, "pass", () => rest("DELETE", `${ALLOW_NODE2}/${w.uid}`, { headers: ifTag(pass.etag) }));
         w.open = false;
-        w.known = out;
+        w.known = out2;
         return null;
       }
       async function past(b) {
         await ownerOf(b);
         const t = now();
-        const [ids, reqs, allow0] = await Promise.all([keysOf(LOG_NODE), readReqs(t), get(ALLOW_NODE)]);
+        const [ids, reqs, allow0] = await Promise.all([keysOf(LOG_NODE), readReqs(t), get(ALLOW_NODE2)]);
         const allow = obj(allow0) || {}, cut = ids.length > READ_ALL_MAX;
         let tree;
         if (!cut) tree = obj(await get(LOG_NODE)) || {};
@@ -856,7 +856,7 @@ var require_admit = __commonJS({
       }
       return { handle, admit, reqList, waitN, approve, past, rest, verifyOwner };
     }
-    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit, verifyIdToken, passOk, logNamesByDev, kstDay: kstDay2, makeCertCache, PROJECT, ALLOW_NODE, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit: makeAdmit2, verifyIdToken: verifyIdToken2, passOk: passOk2, logNamesByDev, kstDay: kstDay2, makeCertCache: makeCertCache2, PROJECT, ALLOW_NODE: ALLOW_NODE2, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
   }
 });
 
@@ -866,25 +866,25 @@ var require_guard = __commonJS({
     "use strict";
     var crypto = require("crypto");
     function flatNoOverlap(obj) {
-      const out = {};
+      const out2 = {};
       const keys = Object.keys(obj || {}).sort((a, b) => a.split("/").length - b.split("/").length);
       for (const k of keys) {
         const parts = k.split("/");
         let anc = null;
         for (let i = parts.length - 1; i > 0 && anc === null; i--) {
           const a = parts.slice(0, i).join("/");
-          if (Object.prototype.hasOwnProperty.call(out, a)) anc = a;
+          if (Object.prototype.hasOwnProperty.call(out2, a)) anc = a;
         }
         if (anc === null) {
-          out[k] = obj[k] && typeof obj[k] === "object" ? JSON.parse(JSON.stringify(obj[k])) : obj[k];
+          out2[k] = obj[k] && typeof obj[k] === "object" ? JSON.parse(JSON.stringify(obj[k])) : obj[k];
           continue;
         }
-        if (out[anc] === null || typeof out[anc] !== "object") {
-          if (out[anc] === null) continue;
-          out[anc] = { was: out[anc] };
+        if (out2[anc] === null || typeof out2[anc] !== "object") {
+          if (out2[anc] === null) continue;
+          out2[anc] = { was: out2[anc] };
         }
         const rest = k.slice(anc.length + 1).split("/");
-        let o = out[anc];
+        let o = out2[anc];
         for (const r of rest.slice(0, -1)) {
           if (!o[r] || typeof o[r] !== "object") o[r] = {};
           o = o[r];
@@ -892,7 +892,7 @@ var require_guard = __commonJS({
         if (obj[k] === null) delete o[rest[rest.length - 1]];
         else o[rest[rest.length - 1]] = obj[k];
       }
-      return out;
+      return out2;
     }
     function makeGuard({ dbGet: dbGet2, dbPatch: dbPatch2, now = () => Date.now(), newDevId = () => crypto.randomUUID(), verifyOwner = null }) {
       const DB2 = "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -1025,21 +1025,21 @@ var require_guard = __commonJS({
         return actors.some((a) => p === `locks/${a}` || p.startsWith(`locks/${a}/`) || p === `recovery/${a}` || p.startsWith(`recovery/${a}/`));
       }
       function entriesWithDev(g, devId) {
-        const out = [];
-        if (!g || !devId) return out;
-        if (g.devices && g.devices[devId]) out.push({ base: "", e: g });
-        for (const sec of ["admins", "locks"]) for (const [n, e] of Object.entries(g[sec] || {})) if (e && e.devices && e.devices[devId]) out.push({ base: `${sec}/${n}`, e, name: n });
-        return out;
+        const out2 = [];
+        if (!g || !devId) return out2;
+        if (g.devices && g.devices[devId]) out2.push({ base: "", e: g });
+        for (const sec of ["admins", "locks"]) for (const [n, e] of Object.entries(g[sec] || {})) if (e && e.devices && e.devices[devId]) out2.push({ base: `${sec}/${n}`, e, name: n });
+        return out2;
       }
       function tidyMoved(g, nid) {
-        const out = {};
-        if (!g || !nid) return out;
+        const out2 = {};
+        if (!g || !nid) return out2;
         const scan = (base, e) => {
-          for (const [k, r] of Object.entries(e && e.devices || {})) if (r && typeof r === "object" && r.needPw && r.movedTo === nid) out[`${base ? base + "/" : ""}devices/${k}`] = null;
+          for (const [k, r] of Object.entries(e && e.devices || {})) if (r && typeof r === "object" && r.needPw && r.movedTo === nid) out2[`${base ? base + "/" : ""}devices/${k}`] = null;
         };
         scan("", g);
         for (const sec of ["admins", "locks"]) for (const [n, e] of Object.entries(g[sec] || {})) scan(`${sec}/${n}`, e);
-        return out;
+        return out2;
       }
       function firstSetupOk(paths, g) {
         const bases = /* @__PURE__ */ new Set();
@@ -1159,7 +1159,7 @@ var require_guard = __commonJS({
               const { e } = entryOf(g, who);
               if (e && devFresh(e, devId)) actors.push(who);
             }
-            const out = {};
+            const out2 = {};
             for (const [p0, v] of Object.entries(patch)) {
               const p = String(p0).replace(/^\/+|\/+$/g, "");
               if (!p || p.includes("..") || /[.#$\[\]]/.test(p)) return res.json({ ok: false, why: "잘못된 자리" });
@@ -1180,12 +1180,12 @@ var require_guard = __commonJS({
                 if (!hit) return res.json({ ok: false, why: "그 기기가 없음" });
                 real = pre + "devices/" + hit;
               }
-              out[real] = v;
+              out2[real] = v;
             }
-            const paths = Object.keys(out);
-            const allowed = actors.length || gOwner ? paths.every((p) => pathOk(p, actors, g, out[p], gOwner)) : firstSetupOk(paths, g);
+            const paths = Object.keys(out2);
+            const allowed = actors.length || gOwner ? paths.every((p) => pathOk(p, actors, g, out2[p], gOwner)) : firstSetupOk(paths, g);
             if (!allowed) {
-              const ownerOnly = (actors.length || b.gid) && paths.some((p) => !pathOk(p, actors, g, out[p]) && pathOk(p, [], g, out[p], true));
+              const ownerOnly = (actors.length || b.gid) && paths.some((p) => !pathOk(p, actors, g, out2[p]) && pathOk(p, [], g, out2[p], true));
               const why = !ownerOnly ? "권한 없음 — 다시 로그인해 주세요." : b.gid && gv && gv.why ? gv.why : actors.includes(OWNER) ? NEED_GOOGLE_WHY : OWNER_ONLY_WHY;
               return res.status(403).json({ ok: false, why, ownerOnly: !!ownerOnly, needGoogle: !!ownerOnly && why !== OWNER_ONLY_WHY });
             }
@@ -1201,19 +1201,19 @@ var require_guard = __commonJS({
             const t = now();
             for (const p of paths) {
               const m = /^(.*\/)?pwHash$/.exec(p);
-              if (m && out[p]) {
-                out[`${m[1] || ""}pwAt`] = t;
+              if (m && out2[p]) {
+                out2[`${m[1] || ""}pwAt`] = t;
                 const sec = (m[1] || "").replace(/\/$/, "").split("/").filter(Boolean);
                 const ent = sec.length === 2 ? ((g || {})[sec[0]] || {})[sec[1]] : g;
                 const dk = `${m[1] || ""}devices/${devId}`;
-                if (devId && !(dk in out) && ent && ent.devices && ent.devices[devId]) {
-                  if (typeof ent.devices[devId] === "object") out[`${dk}/okAt`] = t;
-                  else out[dk] = { okAt: t, was: ent.devices[devId] };
+                if (devId && !(dk in out2) && ent && ent.devices && ent.devices[devId]) {
+                  if (typeof ent.devices[devId] === "object") out2[`${dk}/okAt`] = t;
+                  else out2[dk] = { okAt: t, was: ent.devices[devId] };
                 }
               }
-              if (/(^|\/)devices\/[^/]+$/.test(p) && out[p] && typeof out[p] === "object") out[p] = { ...out[p], okAt: t };
+              if (/(^|\/)devices\/[^/]+$/.test(p) && out2[p] && typeof out2[p] === "object") out2[p] = { ...out2[p], okAt: t };
             }
-            await dbPatch2("admin_guard", flatNoOverlap({ ...mig, ...out }));
+            await dbPatch2("admin_guard", flatNoOverlap({ ...mig, ...out2 }));
             return res.json({ ok: true, migrated: Object.keys(mig).length > 0 });
           }
           return res.status(400).json({ ok: false, why: "모르는 요청" });
@@ -1231,6 +1231,7 @@ var require_guard = __commonJS({
 // index.js
 var functions = require("@google-cloud/functions-framework");
 var { makeSpend, readBody, estimateU, actualU } = require_spend();
+var { makeAdmit, makeCertCache, verifyIdToken, passOk, ALLOW_NODE } = require_admit();
 var DB = "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app";
 var tok = { v: "", exp: 0 };
 async function access() {
@@ -1251,15 +1252,18 @@ async function dbPatch(path, body) {
   if (!r.ok) throw new Error("DB 쓰기 실패 " + r.status + " " + (await r.text()).slice(0, 200));
   return true;
 }
-var admitApi = require_admit().makeAdmit({ access, fetch: (...a) => fetch(...a) });
+var out = (...a) => fetch(...a);
+var getCerts = makeCertCache(out);
+var admitApi = makeAdmit({ access, fetch: out, getCerts });
 var guard = require_guard().makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });
-var VER = "2.1";
+var VER = "2.2";
 var ORIGINS = ["https://greenmarine26.github.io"];
 var MODELS = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5, [0.5, 2.5]] };
 var DAY_USD = Number(process.env.DAY_USD || 3);
 var MONTH_USD = Number(process.env.MONTH_USD || 30);
-var spend = makeSpend({ access, fetch: (...a) => fetch(...a), db: DB, dayUsd: DAY_USD, monthUsd: MONTH_USD });
+var spend = makeSpend({ access, fetch: out, db: DB, dayUsd: DAY_USD, monthUsd: MONTH_USD });
 var MAX_TOKENS = 8e3;
+var GATE_MS = 4e3;
 var COUNT_MS = 5e3;
 var GEM_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-pro-preview", "gemini-3.8-flash-lite-tts"];
 var GEM_PER_DAY = Number(process.env.GEM_PER_DAY || 2e3);
@@ -1281,6 +1285,27 @@ function cors(req, res) {
 function fail(res, status, msg) {
   res.status(status).json({ type: "error", error: { type: "proxy_error", message: msg } });
 }
+async function gate(req) {
+  const t = Date.now();
+  let timer;
+  const look = async () => {
+    const { uid } = await verifyIdToken(req.get("x-api-key"), getCerts, t);
+    const read = () => admitApi.rest("GET", `${ALLOW_NODE}/${uid}`, { timeoutMs: 1800 });
+    const rec = (await read().catch(read)).json;
+    return ["tally", "cone", "somi"].some((a) => passOk(rec, a, t).ok) ? null : [403, "출입증이 없는 기기"];
+  };
+  try {
+    return await Promise.race([look(), new Promise((_, no) => {
+      timer = setTimeout(() => no(new Error("시간 초과")), GATE_MS);
+    })]);
+  } catch (e) {
+    if (e && e.code === 401) return [401, "로그인 증표가 없거나 맞지 않음"];
+    console.error("[gate] 출입증 확인 실패", e && (e.status || e.code || e.name) || "");
+    return [403, "출입증을 확인할 수 없어 클로드를 부르지 않음"];
+  } finally {
+    clearTimeout(timer);
+  }
+}
 functions.http("claude", async (req, res) => {
   const okOrigin = cors(req, res);
   if (req.method === "OPTIONS") return res.status(okOrigin ? 204 : 403).send("");
@@ -1291,12 +1316,14 @@ functions.http("claude", async (req, res) => {
   if ((req.path || "") === "/admit") return admitApi.handle(req, res);
   const gm = /^\/gemini\/([a-z0-9.\-]+):(generateContent|streamGenerateContent)$/.exec(req.path || "");
   if (gm) return gemini(req, res, gm[1], gm[2]);
+  const no = await gate(req);
+  if (no) return fail(res, ...no);
   const key = (process.env.CLAUDE_KEY || "").trim();
   if (!key) return fail(res, 403, "창구에 키가 없음");
   const b = req.body;
   if (!b || typeof b !== "object") return fail(res, 400, "본문 없음");
   if (JSON.stringify(b).length > MAX_BODY) return fail(res, 400, "본문이 너무 큼");
-  if (!MODELS[b.model]) return fail(res, 403, "허용되지 않은 모델 " + b.model);
+  if (!Object.hasOwn(MODELS, b.model)) return fail(res, 403, "허용되지 않은 모델 " + b.model);
   if (b.stream) return fail(res, 400, "흘려 받기 안 됨");
   if (b.tools && !(Array.isArray(b.tools) && b.tools.every((t) => t && t.name === "web_search" && t.type === "web_search_20250305" && Number.isInteger(t.max_uses) && t.max_uses >= 1 && t.max_uses <= 5))) return fail(res, 403, "허용되지 않은 도구");
   b.max_tokens = Math.min(Number(b.max_tokens) || 1024, MAX_TOKENS);

@@ -4,6 +4,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { signInAnonymously, onIdTokenChanged, initializeAuth, browserSessionPersistence, setPersistence, updateCurrentUser, signOut } from 'firebase/auth';
 import { app, fbPushAccess } from './firebase.js';
 import { tallyAuth, ownerGoogleIdToken } from './tallyAuth.js';   // 5.57 — auth 한 벌(구글 입구와 같이 쓴다)
+import { setClaudeTokenSource } from './claudePass.js';
 import { jwtBody, setDbToken, startDbPass, installDbFetchAuth, keepDbTokenFresh, setDbTokenSource, setDbReAdmit, onDbPass, dbPassReAdmitNow } from './dbPass.js';
 import { FB_CONFIG } from './fbConfig.js';
 import { tmoSignal } from './fetchTimeout.js';
@@ -116,6 +117,16 @@ async function idToken(force, again) {
   throw Object.assign(new Error('기다리는 사이 사용자가 바뀜'), { code: '사용자 바뀜' });
 }
 
+/** 클로드 부름에 실을 증표 — SDK 는 30초 남을 때까지 옛 증표를 주므로, 큰 사진이 올라가는 사이 낡지 않게 5분 안쪽이면 새로 받는다(3초까지 · 안 되면 먼저 받은 것) */
+async function claudeTok() {
+  const t = await sdkIdToken(), j = jwtBody(t);
+  if (j && Number(j.exp) * 1000 - Date.now() > 5 * 60e3) return t;
+  let timer;
+  try { return await Promise.race([sdkIdToken(true), new Promise((r) => { timer = setTimeout(() => r(t), 3000); })]); }
+  catch (e) { console.warn('[클로드 증표] 새로 받기 실패 — 받아 둔 것으로 보냅니다', e && (e.code || e.name)); return t; }
+  finally { clearTimeout(timer); }
+}
+
 const RETRY_S = [30, 45, 60, 120, 180];   // «모름»이면 스스로 다시 묻는 간격(초 · 여기에 0~10초 흔들림) — 다섯 번(약 7분)에서 멈춘다. 이웃한 두 간격이 60초를 넘어 탭 하나가 1분에 많아야 두 번 — 탭 셋이어도 창구 제한(1분 6번) 안
 let _retryN = 0, _retryT = 0;
 function retryWhenUnknown(st) {
@@ -139,6 +150,7 @@ export function startTallyDbPass(version) {
   catch (e) { console.warn('[출입증] 토큰 귀를 못 붙임', e); }
   keepDbTokenFresh(sdkIdToken);
   setDbTokenSource(sdkIdToken);   // P2 — REST 가 낡은 토큰을 붙이기 전에 새로
+  setClaudeTokenSource(claudeTok);   // 클로드 창구 부름의 머리글에 싣는 로그인 증표(claudePass.js)
   setGoogleIdSource(ownerGoogleIdToken);   // 5.57 — 관리앱 바꾸기·출입 승인에 구글 토큰(gid)
   //  5.57 — 홈 화면 앱에서 구글 redirect 로 떠났다 돌아왔으면 그때만 구글 손을 불러와 결과를 받는다(실패 까닭은 관리앱 구글 입구에 보인다)
   try {

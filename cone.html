@@ -1114,7 +1114,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.15</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.15-01</span></div>
 </header>
 <div id="cxHead" class="cx-head"></div>
 <div id="cxLate" class="cx-late" hidden></div>
@@ -1604,8 +1604,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.81';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.15';   // ★ 3.15 (TallyOne 5.81) 늦는 배 알림 — 배 목록의 작업 시각 줄 아래와 고른 배의 맨 위에 검수앱과 같은 앞 항구(인천) 글(판정·글은 mir-core 의 prevPort 한 벌)
+window.__APPV='TallyOne 5.81-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.15-01';   // ★ 3.15-01 (TallyOne 5.81-01) 미르의 클로드 부름에 이 폰의 로그인 증표를 싣는다(mir-core 의 claudePass 한 벌)
+// (앞 판) window.__CONEV='ConeOne 3.15';   // ★ 3.15 (TallyOne 5.81) 늦는 배 알림 — 배 목록의 작업 시각 줄 아래와 고른 배의 맨 위에 검수앱과 같은 앞 항구(인천) 글(판정·글은 mir-core 의 prevPort 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.14';   // ★ 3.14 (TallyOne 5.75) 승인 전 화면 새 모습 — 단추가 첫 화면에, 안내·QR 은 접기 · 18시간 지난 폰은 한 번에 다시 요청 · 약속 위반 까닭과 그때 요청서 · 10초 끊김 · «기기인식번호».
 // (앞 판) window.__CONEV='ConeOne 3.13-01';   // ★ 3.13-01 (TallyOne 5.73-01) 막힌 화면에서 요청을 못 보냈을 때 같은 말과 영어를 되풀이하지 않는다(useReqSendFailText 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.13';   // ★ 3.13 (TallyOne 5.71) 첫 화면 개편 — 머리(배·양하·선적·자료 시각) · 호기 카드 · 아래 탭(신호·콘 개수·플랜·미르·더보기) · 마지막 배 이어 열기 · 첫 열기 401 · 3안 플랜 맞춤 · 막힌 화면 멈춤. 콘 판정·계산은 그대로.

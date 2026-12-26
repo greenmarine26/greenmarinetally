@@ -25,6 +25,7 @@ import { isTermOtL, isLen45Iso } from './utils.js';   // 4.25-01: L 표기 45피
 import { fmtPos, normalizeBay, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel } from './utils.js';   // 3.60-10: 리퍼 판정 한 벌 · 4.15: «리퍼 몇 대» = 풀 리퍼 한 벌
 import { lookupUN } from './dgUnDict.js';
 import { getMirConfig, claudeOverDailyCap, CLAUDE_PROXY_URL, gemEndpoint } from './mir.js';   // 3.43 판 C: 공용 키(검수사 부담) — 미르와 같은 mir_config 한 칸
+import { claudeHeaders } from './claudePass.js';   // 클로드 부름의 머리글(로그인 증표) 한 벌
 import { loginStorage } from './sharedPc.js';   // 5.58-02: 로그인 이름 칸
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 기록 키 한 벌(한국 시각)
 import { tmoSignal } from './fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
@@ -137,6 +138,7 @@ async function _tryClaudeVision(kind, body, timeoutMs, retry = false) {
   if (await claudeOverDailyCap(cfg)) return null;   // 4.68: 오늘 클로드 합계가 하루 한도(기본 3달러)에 닿으면 그날은 제미나이
   if (!_visionMediaOk(body)) return null;   // HEIC 등 클로드가 못 받는 형식은 쉬지 않고 이번만 제미나이로
   const model = tier === 'opus' ? (cfg.claudeOpusModel || DEFAULT_OPUS_MODEL) : DEFAULT_SONNET_MODEL;   // 4.65: 소네트 길은 대화 모델(오퍼스 기본)을 따라가지 않는다
+  const headers = await claudeHeaders();   // 증표 기다림은 시간 재기·사진 한도 앞에 둔다
   const t0 = Date.now();
   const ac = (typeof AbortController === 'function') ? new AbortController() : null;
   const timer = ac ? setTimeout(() => ac.abort(), Math.round(timeoutMs * (kind === 'stowagePdf' ? 0.95 : 0.7))) : null;
@@ -145,7 +147,7 @@ async function _tryClaudeVision(kind, body, timeoutMs, retry = false) {
   try {
     const res = await fetch(CLAUDE_PROXY_URL, {   // 5.50: 키 없이 대리 창구로
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(claudeVisionRequest(body, model, body && body.generationConfig && body.generationConfig.maxOutputTokens)),
       signal: ac ? ac.signal : undefined,
     });

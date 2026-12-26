@@ -350,8 +350,10 @@ echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·ven
 #@ 검사
 # 5.77-01 미르 «몇 시에 끝나» 남은 대수 — 전체는 선석배정(없으면 앱), 야드 준비분은 전체로 쓰지 않는다 · 검수앱 두 길·콘앱 같은 글
 node tools/smoke_mireta577.cjs "$PWD" || { echo "✗ 미르 남은 대수 연막검사 실패 — 배포 금지"; exit 1; }
-# 창구 2.1 — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸에 적고, 셈이 안 되면 부르지 않는가(가짜 RTDB REST · ETag 412 · 소스와 묶음 둘 다)
-node tools/smoke_spend_gate.cjs "$PWD" || { echo "✗ 창구 2.1 돈 셈 연막검사 실패 — 배포 금지"; exit 1; }
+# 창구 돈 셈(2.1부터) — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸에 적고, 셈이 안 되면 부르지 않는가(가짜 RTDB REST · ETag 412 · 소스와 묶음 둘 다)
+node tools/smoke_spend_gate.cjs "$PWD" || { echo "✗ 창구 돈 셈 연막검사 실패 — 배포 금지"; exit 1; }
+# 창구 2.2 — 클로드 길은 로그인 증표가 맞고 출입증이 산 기기만 연다(가짜 공개키·가짜 DB · 소스와 묶음 둘 다)
+node tools/smoke_gate22.cjs "$PWD" || { echo "✗ 창구 2.2 문지기 연막검사 실패 — 배포 금지"; exit 1; }
 # 5.76 수석 상황판 새 화면 — 지금 화면이 앞 판과 글자까지 같은가 · 미르 «몇 시에 끝나» 답이 앞 판과 같은가 · 새 화면의 셈
 node tools/smoke_board2.cjs "$PWD" || { echo "✗ 수석 상황판 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_board2head.cjs "$PWD" || { echo "✗ 수석 상황판 머리 한 줄 검사 실패 — 배포 금지"; exit 1; }
@@ -480,6 +482,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_freemodel54905.cjs || { echo "✗ 5.49-05 무료 제미나이 모델 연막검사 실패 — 배포 금지"; exit 1; }   # 5.49-05: 사진 읽기·엠티실·키 시험 창이 무료 키로 되는 모델만
   node tools/smoke_guard552.cjs "$PWD" || { echo "✗ 5.52 비밀번호 창구 연막검사 실패 — 배포 금지"; exit 1; }   # 5.52: admin_guard 는 창구로만
   node tools/smoke_claudeproxy550.cjs "$PWD" || { echo "✗ 5.50 클로드 대리 창구 연막검사 실패 — 배포 금지"; exit 1; }   # 5.50: 키 없이 창구로만
+  node tools/smoke_claudepass.cjs "$PWD" || { echo "✗ 클로드 창구 로그인 증표 연막검사 실패 — 배포 금지"; exit 1; }   # 검수앱·콘앱의 클로드 부름에 증표 · 못 얻어도 보냄 · 몸통은 앞 판 그대로 · 다른 곳으로 안 샘 · 창구 묶음 200
   node tools/smoke_manual53508.mjs || { echo "✗ 사용 매뉴얼 앱 사용법 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-08
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다
   NODE_PATH="$PWD/node_modules" node tools/smoke_orphanswap456.cjs || { echo "✗ 선적 계획 밖 칸 사슬 닫기 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-03: 실린 컨이 계획 밖·사람 칸과 겹친 칸에 앉으면 사슬이 닫히는 빈 계획 칸으로 돌린다

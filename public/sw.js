@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.81';
-const NOTE = '5.74 에 이어 — 작업 예정보다 늦게 되는 배를 노란 상자로 알려 줍니다. 콘앱에도 같은 글이 나옵니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.81-01';
+const NOTE = '5.74 에 이어 — 미르와 사진 읽기에 기기 확인을 더했습니다. 새로고침을 안 하신 폰은 오늘 밤부터 미르가 다른 AI로 답합니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
