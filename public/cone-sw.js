@@ -5,6 +5,7 @@ self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (/\/card\//.test(new URL(e.request.url).pathname)) return;   // ConeOne 3.17 연말 인사 카드 — 앱 저장분에 남기지 않는다
   //  ConeOne 3.11 (TallyOne 5.56): DB 출입증 토큰(auth=)은 한 시간마다 바뀐다 — 저장·꺼내기 열쇠에서는 빼고 본다(토큰마다 캐시가 쌓이거나 약신호 폴백이 빗나가지 않게)
   const keyOf = (req) => { try { const u = new URL(req.url); if (!u.searchParams.has('auth')) return req; u.searchParams.delete('auth'); return new Request(u.toString()); } catch (err) { return req; } };
   const ck = keyOf(e.request);

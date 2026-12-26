@@ -1,4 +1,4 @@
-// 관리앱 «기타» 탭 — 자주 안 쓰는 것 타일 일곱(2열): 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자 · 백업 · AI 검색 키. 누르면 각자 작은 판이 열린다
+// 관리앱 «기타» 탭 — 자주 안 쓰는 것 타일 여덟(2열): 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자 · 백업 · AI 검색 키 · 인사 카드(5.84, 소유자만). 누르면 각자 작은 판이 열린다
 //   5.43 — 검수사 2026-12-07 00:10 «기타는 위험구역은 없애 주세요» · 00:14 «시험자료삭제는 이제 없어도 됩니다. 클로드의 시험장이 대신 합니다.» ·
 //          23:56 «고현석 안용준은 퇴사자 입니다. 그런데 퇴사자 명단에도 안보입니다.» — 위험 구역(모든 작업 보고 삭제)은 관리앱에서 없앴고,
 //          인원 관리 창은 관리앱에서 걷어 내고 그 기능을 타일로 나눴다(처리기는 useStaffActions 한 벌).
@@ -12,6 +12,8 @@ import { fmtYMD } from '../ownerBoard.js';
 import ShiftSnapPanel from './ShiftSnapPanel.jsx';   // 교대 시각(06:30·17:30) 터미널 기준
 import GeminiKeyModal from './GeminiKeyModal.jsx';   // 5.55: AI 검색 키 창
 import { useBackLayer } from '../backHandler.js';
+import CardHost from '../card/CardHost.jsx';   // 5.84 인사 카드 미리보기
+import ErrorBoundary from './ErrorBoundary.jsx';
 import { C, BTN_LINE, Sheet, BackLayer, GateNotice, Head } from './ownerUi.jsx';
 
 const ICON = {
@@ -21,6 +23,7 @@ const ICON = {
   dev: <><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 18h2" /></>,
   ret: <><circle cx="12" cy="8" r="4" /><path d="M4 20c1-4 4-6 8-6s7 2 8 6M3 3l18 18" /></>,
   bak: <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />,
+  card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
   key: <><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" /></>,
 };
 function Tile({ k, title, sub, onOpen }) {
@@ -134,6 +137,19 @@ function BackupSheet({ act, notice, onNotice, onClose }) {
   );
 }
 
+/** 인사 카드 미리보기 — 날짜와 상관없이 두 장. [확인]은 표시를 남기지 않는다 */
+function CardSheet({ notice, onNotice, onClose }) {
+  const [id, setId] = useState('');
+  return (
+    <Sheet title="인사 카드 미리보기" sub="날짜와 상관없이 봅니다 · 여기서 [확인]을 눌러도 확인한 것으로 남지 않습니다" onClose={onClose} tag="card">
+      <GateNotice notice={notice} onClose={() => onNotice(null)} />
+      <button type="button" onClick={() => setId('bye2026')} data-etc-card="bye2026" style={bigBtn()}>송년 인사 보기</button>
+      <button type="button" onClick={() => setId('new2027')} data-etc-card="new2027" style={bigBtn()}>신년 인사 보기</button>
+      {id && <ErrorBoundary name="인사 카드" fallback={null} onError={() => setId('')}><CardHost id={id} preview onDone={() => setId('')} /></ErrorBoundary>}
+    </Sheet>
+  );
+}
+
 function ShiftSheet({ voyages, by, onClose }) {
   useBackLayer(onClose);
   return (
@@ -167,6 +183,7 @@ export default function OwnerEtc({ act, me, voyages, retired, notice, onNotice }
         <Tile k="ret" title="퇴사자" sub={`${retired.length}명 · 복구`} onOpen={setOpen} />
         <Tile k="bak" title="백업" sub="전체 자료 받기" onOpen={setOpen} />
         <Tile k="key" title="AI 검색 키" sub="Gemini 키 입력 · 시험" onOpen={setOpen} />
+        {isOwnerName(me) && <Tile k="card" title="인사 카드" sub="두 장 미리보기" onOpen={setOpen} />}
       </div>
       {open === 'shift' && <ShiftSheet voyages={voyages} by={me} onClose={close} />}
       {open === 'add' && <AddSheet {...props} />}
@@ -174,6 +191,7 @@ export default function OwnerEtc({ act, me, voyages, retired, notice, onNotice }
       {open === 'dev' && <DevSheet {...props} />}
       {open === 'ret' && <RetiredSheet list={retired} {...props} />}
       {open === 'bak' && <BackupSheet {...props} />}
+      {open === 'card' && <CardSheet {...props} />}
       {open === 'key' && <BackLayer onClose={close}><GeminiKeyModal onClose={close} /></BackLayer>}
     </div>
   );

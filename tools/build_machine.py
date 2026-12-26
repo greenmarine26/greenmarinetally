@@ -23,7 +23,7 @@ os.chdir(ROOT)
 HOME = os.environ.get('GM_BUILD_HOME', '/var/tmp/gm_build')
 TTL = 12 * 3600
 UNIT_TIMEOUT = 2400
-GEN_OUT = {'public/' + f for f in ('cone-cargoplan.js', 'mir-core.js', 'cone-usereq.js', 'cone-push.js', 'db-pass.js')}
+GEN_OUT = {'public/' + f for f in ('cone-cargoplan.js', 'mir-core.js', 'cone-usereq.js', 'cone-push.js', 'db-pass.js', 'cone-card.js')}
 FAIL_RE = re.compile(r'^\s*(✗|✘|⛔|FAIL\b)|^\w*Error:|is not defined|배포 금지|command not found|No such file')
 _print = threading.Lock()
 
@@ -141,7 +141,7 @@ def source_sig():
     h = hashlib.sha256()
     for p in sorted(files_of('.')):
         t = p.split(os.sep)[0]
-        if t in ('assets', 'dist', 'dist_kakao', 'dist_helper', 'tools', 'tally_templates', 'mir_art', 'somi-sprite') or p in GEN_OUT: continue
+        if t in ('assets', 'dist', 'dist_kakao', 'dist_helper', 'tools', 'tally_templates', 'mir_art', 'somi-sprite', 'card') or p in GEN_OUT: continue
         if os.sep not in p and (p in pub or p in ('build.sh', 'index.html', 'index.html.production.bak')): continue   # 루트 사본·산출물
         if is_doc(p): continue   # 글 문서는 앱이 아니다 — 그것을 읽는 검사에만 딸려 간다(Tools)
         h.update(p.encode()); h.update(rd(p))

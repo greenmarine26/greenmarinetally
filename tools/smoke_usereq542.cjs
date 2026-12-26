@@ -390,7 +390,7 @@ const OWNER = '김성일';
   ok(alReads > 0 && reads().filter((x) => /^access_log/.test(x)).length === alReads, '활동 → 비용으로 넘어갈 때 접속 기록을 다시 읽지 않는다(한 번 읽은 것을 같이 쓴다)');
   await tabTo('etc');
   const etc = $('[data-owner-menu]');
-  ok(etc && $$('[data-etc-tile]', etc).map((b) => b.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key' && !$('[data-danger-zone]') && !/인원 관리|모든 작업 보고 삭제|위험 구역/.test(etc.textContent), '5.43 기타 — 타일 일곱(교대 시각·인원 추가·비밀번호·신뢰 기기·퇴사자·백업·5.55 AI 검색 키) · 위험 구역·인원 관리 창 입구 없음');
+  ok(etc && $$('[data-etc-tile]', etc).map((b) => b.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key,card' && !$('[data-danger-zone]') && !/인원 관리|모든 작업 보고 삭제|위험 구역/.test(etc.textContent), '5.43 기타 — 타일 여덟(교대 시각·인원 추가·비밀번호·신뢰 기기·퇴사자·백업·5.55 AI 검색 키·5.84 인사 카드) · 위험 구역·인원 관리 창 입구 없음');
   click($('[data-etc-tile="shift"]')); await until(() => $('[data-etc-shift]'));
   ok(!!$('[data-etc-shift] [data-shiftsnap]'), '기타 — [교대 시각] 타일이 교대 시각 판을 연다');
   click($('[data-etc-shift] [data-owner-sheet-close]')); await until(() => !$('[data-etc-shift]'));

@@ -160,7 +160,9 @@ async function cone(home) {
     });
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('dialog', (d) => d.accept().catch(() => {}));
-    await page.addInitScript((ls) => { if (!sessionStorage.getItem('__seed')) { for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); sessionStorage.setItem('__seed', '1'); } }, S.ls);
+    await page.addInitScript((ls) => { if (!sessionStorage.getItem('__seed')) { for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
+      localStorage.setItem('gmCardSeen', JSON.stringify({ bye2026: { cone: 1 }, new2027: { cone: 1 } }));   // 5.84: 이 기기는 연말 인사 카드를 이미 확인했다 — 진짜 날짜로 열어도 카드가 화면을 덮지 않는다
+      sessionStorage.setItem('__seed', '1'); } }, S.ls);
     await page.clock.install({ time: NOW });
     await page.goto('https://greenmarine26.github.io/greenmarinetally/cone.html', { waitUntil: 'load' });
     return { S, ctx, page, errs };

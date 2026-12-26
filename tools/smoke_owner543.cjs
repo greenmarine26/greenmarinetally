@@ -301,7 +301,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);
   console.log('[6] «기타» — 타일 일곱 · 각자 작은 판');
   await tabTo('etc');
   const tiles = $$('[data-etc-tile]');
-  ok(tiles.map((t) => t.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key' && /repeat\(2,/.test(tiles[0].parentElement.getAttribute('style')) && /퇴사자11명 · 복구/.test($('[data-etc-tile="ret"]').textContent), '타일 일곱(2열) — 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자(11명 · 복구) · 백업 · AI 검색 키(5.55)');
+  ok(tiles.map((t) => t.getAttribute('data-etc-tile')).join() === 'shift,add,pw,dev,ret,bak,key,card' && /repeat\(2,/.test(tiles[0].parentElement.getAttribute('style')) && /퇴사자11명 · 복구/.test($('[data-etc-tile="ret"]').textContent), '타일 여덟(2열) — 교대 시각 · 인원 추가 · 비밀번호 · 신뢰 기기 · 퇴사자(11명 · 복구) · 백업 · AI 검색 키(5.55) · 인사 카드(5.84)');
   ok(!$('[data-danger-zone]') && !/위험 구역|모든 작업 보고 삭제|인원 관리/.test($('[data-owner-menu]').textContent), '위험 구역·모든 작업 보고 삭제·인원 관리 입구가 없다');
   //  교대 시각
   click($('[data-etc-tile="shift"]')); await until(() => $('[data-etc-shift] [data-shiftsnap]'));

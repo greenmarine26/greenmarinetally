@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.83';
-const NOTE = '5.74 에 이어 — 검수원 작업 새 화면을 켠 폰은 [작업 시작]부터 수동까지 모두 새 화면으로 열립니다. 컴에서는 새 화면이 빈 곳 없이 넓게 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.84';
+const NOTE = '5.84 연말 인사 한 장이 뜹니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
@@ -97,6 +97,7 @@ self.addEventListener('fetch', (e) => {
   let sameOrigin = false;
   try { sameOrigin = new URL(e.request.url).origin === self.location.origin; } catch {}
   if (!sameOrigin) return;  // Firebase 등 외부 요청은 관여하지 않음
+  if (/\/card\//.test(new URL(e.request.url).pathname)) return;   // 5.84 연말 인사 카드 — 카드 때만 받고 앱 저장분에 남기지 않는다
   //  ★ 4.87-04 (검수사 2026-11-11 13:14 «평택검수» 띠 아래 흰 화면 · 13:22 «지금은 되네요»): 이름에 판 고유 글자가 붙은 본체 파일(assets/이름-해시.js·css)은 내용이 바뀔 수 없다 —
   //    저장본이 있으면 통신망을 기다리지 않고 바로 준다. 종전에는 열 때마다 6MB 본체를 통신망에서 먼저 받으려 했고, 서버가 답을 **시작**하기만 하면 아래 «N초 뒤 저장본» 장치가 풀려
   //    신호가 약한 곳에서 본체가 다 내려올 때까지 흰 화면이었다. 새 판 알림은 sw.js VERSION 으로 따로 확인하므로 업데이트는 늦어지지 않는다. 저장본이 없으면 종전 그대로 통신망.

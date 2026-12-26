@@ -44,6 +44,7 @@ export async function update(r, patch) {
 export async function remove(r) { LOG().push({ op: 'remove', path: r.path }); setAt(r.path, null); }
 export function onValue(r, cb) { if (typeof global !== 'undefined' && global.__memNoValue && global.__memNoValue(r.path)) return () => {};   // 4.42-01: 구독 값이 안 오는(통신 끊김) 흉내 — 검사가 켤 때만
   if (r.path === '.info/connected' && typeof global !== 'undefined') (global.__connCbs = global.__connCbs || []).push(cb);   // 5.31-01: 연결 끊김·살아남을 검사가 흉내 낸다
+  if (typeof global !== 'undefined' && global.__memlate && global.__memlate(r.path)) { setTimeout(() => cb(snap(getAt(r.path))), 2500); return () => {}; }   // 5.84: 늦게 오는 구독 값(검사가 켤 때만)
   try { cb(snap(getAt(r.path))); } catch (e) { /* 검사 밖 */ } return () => {}; }
 export function off() {}
 export function push(r) { const k = 'k' + Math.random().toString(36).slice(2, 8); return { path: [r.path, k].join('/'), key: k }; }

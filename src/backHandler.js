@@ -75,6 +75,32 @@ const _layerOf = (st) => Number(st && st.backLayer) || 0;
 const _plain = (st) => { const { backLayer, backRun, ...rest } = st || {}; return rest; };
 const _hashOf = (href) => { const i = String(href).indexOf('#'); return i < 0 ? '' : String(href).slice(i); };
 const _sameScreen = (a, b) => { const x = parseHash(_hashOf(a)), y = parseHash(_hashOf(b)); return x.name === y.name && (x.voyageKey || '') === (y.voyageKey || ''); };   // 양하·선적만 바꾼 것은 같은 화면이다
+//  ★ 5.84 «주소를 이어 주는 겹»(carry · 지금은 인사 카드 하나) — 밑 화면이 아직 자리를 잡는 중에 뜨는 덮개. 그동안 밑 화면이 replaceState 로 적는 주소(양하·선적 · 없는 항차에서 첫 화면)는
+//    덮개 칸에 적히는데, 덮개를 걷으면 옛 주소의 밑 칸으로 돌아가 양하·선적이 비고 이름 기록(lastMode)이 지워진다. 덮개 칸에 적힌 것을 적어 두었다가 밑 칸에 닿을 때 그대로 옮겨 적는다.
+//    덮개 위에 밑 화면이 제 칸을 쌓은 뒤에 적는 것은 옮기지 않는다 — 덮개가 없었어도 밑 칸은 안 바뀐다.
+const _carried = new Map();   // 겹 묶음 → { from: 밑 칸의 주소, href·state: 밑 칸에 옮겨 적을 것 }
+let _replace = null;          // 브라우저 replaceState(첫 carry 겹 때 한 번만 감싼다)
+function _carryStart() {
+  const h = window.history;
+  _carried.set(_run, { from: _base.href, href: _base.href, state: h.state });
+  if (_replace) return;
+  _replace = h.replaceState;
+  h.replaceState = function (state, title, url) {
+    const st = h.state, c = _layerOf(st) === 1 ? _carried.get(st.backRun) : null;
+    if (!c) return _replace.call(h, state, title, url);
+    _replace.call(h, { ..._plain(state), backLayer: 1, backRun: st.backRun }, title, url);   // 덮개 칸의 표는 남긴다 — 없어지면 걷을 때 되감지 못한다
+    c.href = window.location.href; c.state = state && _plain(state);
+    return undefined;
+  };
+}
+function _carryBack(run) {
+  const c = _carried.get(run);
+  if (!c || window.location.href !== c.from) return;
+  _carried.delete(run);
+  if (c.href === c.from) return;
+  _replace.call(window.history, c.state, '', c.href);   // popstate 안에서 곧바로 — App 이 hashchange 로 주소를 읽기 전이다
+  if (_base) _base = { state: _plain(c.state), href: c.href };
+}
 function _bury() { if (_pos > 0) _buried.set(_run, true); _pos = 0; _base = null; _go = null; }
 function _closeAll() { for (const l of _layers.slice().reverse()) l.close(); setTimeout(_queueSync, 0); }   // 닫기를 받지 않은 겹이 있으면 칸을 다시 채운다
 function _queueSync() {
@@ -86,7 +112,7 @@ function _syncLayers() {
   if (_go) return;   // 이동이 닿으면 다시 온다
   const want = _layers.length, st = window.history.state;
   if (want > _pos) {
-    if (_pos === 0) { _run += 1; _base = { state: _plain(st), href: window.location.href }; }
+    if (_pos === 0) { _run += 1; _base = { state: _plain(st), href: window.location.href }; if (_layers.some((l) => l.carry)) _carryStart(); }
     for (let n = _pos + 1; n <= want; n++) window.history.pushState({ ...(window.history.state || {}), backLayer: n, backRun: _run }, '');   // 밑 화면의 표(wf·gmHomeGuard)를 이어 적는다
     _pos = want;
   } else if (want < _pos) {
@@ -99,12 +125,17 @@ function _syncLayers() {
 function _skip(k, run) {
   const down = run <= _loadRun || _buried.get(run) !== false;
   if (run > _loadRun && down) _buried.set(run, false);
-  const me = (_go = { skip: true, quiet: false, up: down ? 0 : run });
+  const me = (_go = { skip: true, quiet: false, up: down ? 0 : run, run });
   window.history.go(down ? -k : 1);
-  if (!down) setTimeout(() => { if (_go === me) { _go = { skip: true, quiet: false, up: 0 }; window.history.go(-k); } }, 1000);
+  if (!down) setTimeout(() => { if (_go === me) { _go = { skip: true, quiet: false, up: 0, run }; window.history.go(-k); } }, 1000);
 }
 function _onPop(e) {
   const st = e.state, k = _layerOf(st), run = st && st.backRun, go = _go;
+  if (go && go.up1) {   // carry 겹을 걷고 밑 화면이 위에 쌓았던 칸으로 되돌아왔다 — 아무에게도 넘기지 않는다
+    e.stopImmediatePropagation();
+    _go = null; if (_layers.length) _queueSync();
+    return;
+  }
   if (k > 0 && (_buried.has(run) || run <= _loadRun)) {   // 묻힌 칸
     e.stopImmediatePropagation();
     _pos = 0; _base = null;
@@ -114,6 +145,7 @@ function _onPop(e) {
   }
   if (k === 0 && go && go.skip) {   // 묻힌 칸을 다 건넜다 — 밑 화면에 넘긴다
     if (go.up) _buried.set(go.up, true);
+    _carryBack(go.run);
     _go = null; _pos = 0; if (_layers.length) _queueSync();
     return;
   }
@@ -133,6 +165,7 @@ function _onPop(e) {
   if (go) {   // 우리가 부른 되감기가 닿았다 — 늦게 와도 여기서 받는다
     e.stopImmediatePropagation();
     _go = null; _pos = k;
+    if (k === 0) _carryBack(_run);
     if (go.quiet) _quiet();   // 늦게 닿은 만큼 둘째 손가락을 먹는 시간도 다시 잰다
     _queueSync();
     return;
@@ -143,13 +176,21 @@ function _onPop(e) {
     return;
   }
   _quietUntil = 0;
+  if (k === 0) _carryBack(_run);
   if (!_layers.length) { _pos = k; return; }
   e.stopImmediatePropagation();
+  const above = k > 0 && k === _pos;   // 제 겹 칸에 «내려서» 닿았다 — 밑 화면이 덮개 위에 제 칸을 쌓아 두었다
   _pos = k;
   const keep = Math.min(_pos, _layers.length - 1);   // 뒤로가기 한 번 = 적어도 한 겹
   const shut = _layers.slice(keep).reverse();
   if (shut.some((l) => l.base)) _quiet();
   for (const l of shut) l.close();
+  if (above && keep === 0 && shut.every((l) => l.carry)) {   // 뒤로가기 한 번이 그 칸까지 먹지 않게 도로 올라가고, 덮개 칸은 묻어 둔다(나중에 건너뛴다)
+    _bury();
+    _go = { skip: false, quiet: false, up1: true };
+    window.history.go(1);
+    return;
+  }
   setTimeout(_queueSync, 0);   // 닫기를 받지 않은 겹이 있으면 칸을 다시 채운다
 }
 //  앞으로 가기로 잠깐 밟은 빈 칸의 주소(양하·선적을 바꾸기 전 것일 수 있다)를 App 이 읽고 화면을 바꾸지 않게 한다 — 곧 서 있던 칸으로 돌아간다.
@@ -160,15 +201,15 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('hashchange', _onHash);
 }
 
-/** 겹 하나를 연다 — 마운트 동안 뒤로가기가 onClose 를 부른다. base = 맨 밑 겹(같은 렌더에서 함께 뜬 판이 먼저 등록돼도 밑에 깔린다) · 걷힌 뒤 잠깐은 둘째 뒤로가기를 작업 화면에 넘기지 않는다. */
-export function useBackLayer(onClose, { base = false } = {}) {
+/** 겹 하나를 연다 — 마운트 동안 뒤로가기가 onClose 를 부른다. base = 맨 밑 겹(같은 렌더에서 함께 뜬 판이 먼저 등록돼도 밑에 깔린다) · 걷힌 뒤 잠깐은 둘째 뒤로가기를 작업 화면에 넘기지 않는다. carry = 걷은 뒤 주소를 덮개가 없던 때와 같게(위 _carryStart). */
+export function useBackLayer(onClose, { base = false, carry = false } = {}) {
   const ref = useRef(onClose); ref.current = onClose;
   useEffect(() => {
-    const me = { base, close: () => { if (ref.current) ref.current(); } };
+    const me = { base, carry, close: () => { if (ref.current) ref.current(); } };
     if (base) _layers.unshift(me); else _layers.push(me);
     _queueSync();
     return () => { const i = _layers.indexOf(me); if (i >= 0) _layers.splice(i, 1); if (base) _quiet(); _queueSync(); };
-  }, [base]);
+  }, [base, carry]);
 }
 
 // 4.34: 자료 센터가 «이 선박·이 모드로 이 일을 해라» 를 항차 화면에 넘기는 한 칸. 항차 화면이 마운트하며 한 번 꺼내 쓴다(해시에 싣지 않는다 — 새로고침하면 사라져야 한다).

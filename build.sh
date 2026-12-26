@@ -180,6 +180,10 @@ cp dist/index.html ./
 # 5.47-01: 폰 솜이(검수사 개인 비서 화면, 메뉴에 길 없음) — 루트에도 둬야 Pages 브랜치 서빙에서 열린다.
 [ -f dist/somi.html ] && cp dist/somi.html ./
 [ -d dist/somi-sprite ] && rm -rf ./somi-sprite && cp -r dist/somi-sprite ./   # 5.48 폰 솜이 움직임 그림(PC 솜이와 같은 몰티즈)
+[ -d dist/card ] && rm -rf ./card && cp -r dist/card ./   # 5.84 연말 인사 카드 영상·그림·글꼴(public/card — 카드 때만 받는다 · sw 저장분에 넣지 않는다)
+for _f in bye2026.mp4 bye2026.jpg new2027.mp4 new2027.jpg card400.woff2 card700.woff2; do [ -f "card/$_f" ] || { echo "⛔ card/$_f 가 루트에 없습니다 — 연말 인사 카드가 빈 바탕이 됩니다. 배포 금지"; exit 1; }; done
+#   노래(mp3)는 src/card/cardCore.js 의 sound 줄에 적힌 것만 있어야 한다 — 노래를 빼면 그 줄만 지우면 된다
+for _f in $(sed -n "s/^ *sound: '\([^']*\)'.*/\1/p" src/card/cardCore.js); do [ -f "card/$_f" ] || { echo "⛔ card/$_f(노래)가 없습니다 — public/card 에 넣거나 cardCore 의 sound 줄을 지우십시오. 배포 금지"; exit 1; }; done
 for _f in somi.webmanifest somi-icon-192.png somi-icon-512.png somi-icon-maskable-512.png; do [ -f "dist/$_f" ] && cp "dist/$_f" ./; done   # 5.48 폰 솜이 자기 이름표·아이콘(검수사 사진)
 # V7.46: 콘앱용 본체 카고플랜 V2 번들 — 같은 소스(PrintableCargoPlanV2+cargoPlanCore+사전)를 React째 번들
 echo "[+] 콘앱 카고플랜 V2 번들 생성 (cone-cargoplan.js)..."
@@ -200,6 +204,19 @@ cp public/mir-core.js dist/ 2>/dev/null || true
 cp public/mir-core.js ./
 _MIRKB=$(du -k public/mir-core.js | cut -f1)
 echo "✓ mir-core.js 생성·복사 (${_MIRKB} KB)"
+# ★ ConeOne 3.17 (TallyOne 5.84): 연말 인사 카드 — 검수앱과 같은 판정·화면(src/card)을 콘앱용으로 묶는다(React·firebase 없음).
+echo "[+] 콘앱 인사 카드 번들 생성 (cone-card.js)..."
+node_modules/.bin/esbuild src/card/coneCard.entry.js --bundle --outfile=public/cone-card.js \
+  --format=iife --minify --target=es2017 --log-level=error \
+  --banner:js="// 콘앱 연말 인사 카드(src/card 를 build.sh 가 묶은 것 — 손으로 고치지 않는다)." \
+  || { echo "⛔ cone-card.js 번들 실패 — 콘앱 인사 카드가 뜨지 않습니다. 배포 금지"; exit 1; }
+cp public/cone-card.js dist/ 2>/dev/null || true
+cp public/cone-card.js ./
+_CCKB=$(du -k public/cone-card.js | cut -f1)
+echo "✓ cone-card.js 생성·복사 (${_CCKB} KB)"
+if [ "$_CCKB" -gt 30 ]; then
+  echo "⛔ cone-card.js 가 30KB 를 넘었다 — src/card 가 React·firebase·utils 를 끌어들였는지 확인하십시오. 배포 금지"; exit 1
+fi
 # ★ ConeOne 3.08 (TallyOne 5.42): 사용 요청 글·판정 한 벌 — src/useReq.js(순수 함수)를 그대로 묶어 콘앱 문지기가 쓴다(window.TallyUseReq).
 #   5.75: 입구는 src/coneUseReq.entry.js — 약속 위반 까닭 판정(dbReqCut.cutNoticeOf)을 함께 싣는다(나머지 손은 묶을 때 떨어진다).
 #   콘앱은 번들이 따로라 글·판정을 cone.html 에 다시 적으면 두 벌이 된다 — 그래서 손으로 적지 않고 여기서 묶는다. 막힌 폰에서만 받는다.
@@ -349,6 +366,7 @@ echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·ven
 
 #@ 검사
 # 5.77-01 미르 «몇 시에 끝나» 남은 대수 — 전체는 선석배정(없으면 앱), 야드 준비분은 전체로 쓰지 않는다 · 검수앱 두 길·콘앱 같은 글
+node tools/smoke_card583.cjs "$PWD" || { echo "✗ 연말 인사 카드 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_mireta577.cjs "$PWD" || { echo "✗ 미르 남은 대수 연막검사 실패 — 배포 금지"; exit 1; }
 # 창구 돈 셈(2.1부터) — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸에 적고, 셈이 안 되면 부르지 않는가(가짜 RTDB REST · ETag 412 · 소스와 묶음 둘 다)
 node tools/smoke_spend_gate.cjs "$PWD" || { echo "✗ 창구 돈 셈 연막검사 실패 — 배포 금지"; exit 1; }

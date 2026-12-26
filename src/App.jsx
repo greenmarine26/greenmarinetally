@@ -47,6 +47,8 @@ import MirFab from './components/MirFab.jsx';   // 3.41: 떠 있는 미르 — �
 import { mirMoodEvent, setMirYard } from './mir.js';   // 3.56: 작업 선박을 새로 고르면 미르가 기뻐한다(확정 자리에서 알린다) · 3.69: 야드 상황 재료
 import BroadcastMarquee from './components/BroadcastMarquee.jsx';
 import GreetingModal from './components/GreetingModal.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { cardIdAt } from './card/cardPeriod.js';   // 5.84 연말 인사 카드 — 기간만 본체가 들고, 판정·화면(card/CardHost)은 필요할 때 받는다
 import { fetchPyeongtaekWeather, buildGreetingMessage, buildFarewellMessage, saveLoginTime, getLoginTime, clearLoginTime } from './greeting.js';
 import ContainerDetailModal from './components/ContainerDetailModal.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
@@ -61,6 +63,15 @@ const ChiefDashboard = lazyScreen('수석 상황판', () => import('./pages/Chie
 const OwnerPage = lazyScreen('관리앱', () => import('./pages/OwnerPage.jsx'));   // 4.63: 관리앱(소유자 전용 화면) · 4.89: 처음 열 때 받는다
 const HealthPage = lazyScreen('건강 점검', () => import('./pages/HealthPage.jsx'));  // V8.40: 항차 건강 점검 · 4.89: 처음 열 때 받는다
 const FoodPage = lazyScreen('맛집', () => import('./pages/FoodPage.jsx'));       // V8.60: 맛집 수첩+돌림판 · 4.89: 처음 열 때 받는다
+//  5.84 — 카드 때의 손 로그인에서만 카드 조각을 받는다. { id, Host } 또는 null. 못 받아도(신호·옛 판 파일) 로그인은 그대로이고 다음 로그인에 다시 본다.
+const CARD_CHUNK_MS = 4000;
+function seasonCardFor(name) {
+  if (!cardIdAt(serverNow())) return Promise.resolve(null);
+  let tm;
+  const got = import('./card/CardHost.jsx').then(async (m) => { clearTimeout(tm); const id = await m.loginCard(name); return id ? { id, Host: m.default } : null; });
+  const late = new Promise((_, no) => { tm = setTimeout(() => no(new Error(`카드 조각을 ${CARD_CHUNK_MS / 1000}초 안에 받지 못함`)), CARD_CHUNK_MS); });
+  return Promise.race([got, late]).catch((e) => { clearTimeout(tm); console.warn('[인사 카드] 띄우지 못함:', e && e.message); return null; });
+}
 const AuxPage = lazyScreen('보조기능', () => import('./pages/AuxPage.jsx'));         // TallyOne 1.0: 보조기능 화면(#/aux — 팀M 구현) · 4.89: 처음 열 때 받는다
 
 // TallyOne 1.0 (K2): 수석 전용 라우트(#/chief·#/search) 접근 차단 안내 화면
@@ -181,6 +192,9 @@ export default function App() {
   const [globalDetail, setGlobalDetail] = useState(null);
   // M3.6: 인사 모달
   const [greeting, setGreeting] = useState(null);  // {type: 'login'|'logout', lines, voice, ...}
+  const [seasonCard, setSeasonCard] = useState(null);   // 5.84 연말 인사 카드 { id, name, Host } — 손으로 로그인한 그 사람에게만
+  const loginSeqRef = useRef(0);   // 카드 답을 기다리는 사이 로그아웃·다른 로그인이 있었나
+  const autoLoginRef = useRef(false);   // 새 판 뒤 자동 재로그인 표시 — handleSelectInspector 가 들어서자마자 거둔다
   const [weather, setWeather] = useState(null);
   const [heartbeat, setHeartbeat] = useState(null);  // V8.40: 수집기 하트비트
   // 1.58: 「오래됨」 배너 폐기(보관소가 정본이라 로컬과 대조할 이유가 없다).
@@ -692,6 +706,7 @@ export default function App() {
   //   같은 선박 새 PDF 등록 시 이전 자동 삭제 (덮어쓰기) 정책은 유지 — fbUploadStowagePdf 내부 로직
 
   const handleSelectInspector = useCallback(async (name, choice = null, opts = null) => {   // 5.66 opts.pool — 공동 담당은 부른 쪽이 «호기 넘겨받기» 로 남긴다 · 5.67-01 opts.kept — 새로 고른 것이 아니라 기억한 선택
+    const auto = autoLoginRef.current; autoLoginRef.current = false;   // 5.84
     //  3.76: 접근 오프 — 로그인 확정의 단일 입구에서 한 번 더 막는다(화면이 놓쳐도·업데이트 재개여도 여기서 걸린다).
     if (isStaffOff(name) && !isOwnerName(name)) { logDeniedAttempt(name); setDeniedName(name); return; }   // 로그인을 시키지 않는다 — 자물쇠 화면만 뜬다
     loggingOutRef.current = false;
@@ -726,6 +741,10 @@ export default function App() {
       }
       return;
     }
+    //  5.84 연말 인사 카드 — 손으로 로그인할 때만(이어서 열기 spot · 새 판 뒤 자동 재로그인 auto 는 아니다). 서버 확인은 로그인을 붙잡지 않고 옆에서 묻는다.
+    const seq = ++loginSeqRef.current;
+    setSeasonCard(null);
+    const cardP = spot || auto ? Promise.resolve(null) : seasonCardFor(name);
     openLastPlace(name);   // 5.73: 손 로그아웃의 잠금은 다음 로그인에서 늘 풀린다(끈 폰은 읽고 쓰는 것이 없다) · 다른 이름이면 앞사람 자리를 지운다
     //  5.73: 이름을 세우는 것과 같은 그림에서 함께 준다. 새 판 뒤 자동 재로그인은 주소가 이미 배 화면이라, 아래 서버 마킹을 기다린 뒤에 주면 배 화면이 먼저 떠 하던 화면·베이를 잃는다.
     setResumeSpot(spot ? { ...spot, seq: Date.now(), band: true } : null);
@@ -767,14 +786,18 @@ export default function App() {
     window.history.replaceState(null, '', target);
     setRoute(parseHash(target));
     // M3.6: 날씨 + 인사 (화면 전환 뒤에 조회 — 날씨 응답을 기다리며 로그인이 멈추지 않게)
-    const w = await fetchPyeongtaekWeather();
+    const weatherP = fetchPyeongtaekWeather();
+    const card = await cardP;
+    if (card && seq === loginSeqRef.current && !loggingOutRef.current) setSeasonCard({ ...card, name });
+    const w = await weatherP;
     setWeather(w);
     // M4.2: 인사말 하루 1회 — 같은 날(YYYY-MM-DD) 재로그인 시 인사말 스킵
     //   사용자 요청: 수시로 접속하는데 매번 인사가 나와서 보기 불편
     //   날짜가 바뀌면 다시 표시 (자정 지나면 새로 인사)
     const today = new Date().toISOString().slice(0, 10);
     const lastGreetingDay = _storage.get(SK.lastGreetingDay);
-    if (lastGreetingDay !== today && !spot) {   // 5.73: 이어서 열 때는 인사 창을 띄우지 않는다
+    if (card) _storage.set(SK.lastGreetingDay, today);   // 5.84: 카드가 뜬 로그인에는 그날 인사 창을 띄우지 않는다
+    else if (lastGreetingDay !== today && !spot) {   // 5.73: 이어서 열 때는 인사 창을 띄우지 않는다
       const g = buildGreetingMessage(name, w);
       setGreeting({ type: 'login', ...g });
       _storage.set(SK.lastGreetingDay, today);
@@ -789,6 +812,7 @@ export default function App() {
     if (!resumeRef.current) return;
     const name = resumeRef.current;
     resumeRef.current = '';
+    autoLoginRef.current = true;   // 5.84: 아래 부름은 손 로그인이 아니다(인사 카드 없음)
     //  5.73: 새 판 뒤 자동 재로그인도 «마지막 자리» 와 한 벌 — 보던 주소가 마지막 자리의 배면 그 화면까지 되살린다. 주소는 보던 것 그대로.
     const lp = isScreenOn('find') && (!isSharedPc() || restorePlaceWho(name)) ? readLastPlace() : null;
     const at = parseHash(pendingHashRef.current || '');
@@ -810,6 +834,7 @@ export default function App() {
     if (!inspector) return;
     // TallyOne 1.3: 수동 로그아웃 기록 — Header ConfirmModal 확인을 거쳐 여기 도달한 시점이 확정
     loggingOutRef.current = true; setLiveLogin('');
+    loginSeqRef.current += 1; setSeasonCard(null);   // 5.84
     logActivity('logout', { via: 'manual' });
     shutLastPlace(inspector); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
     fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));   // V7.94-14: 서버에 로그아웃 즉시 마킹
@@ -1221,6 +1246,13 @@ export default function App() {
           workForecast={greeting.workForecast}
           onClose={handleCloseGreeting}
         />
+      )}
+
+      {/* 5.84 연말 인사 카드 — 화면 전체를 덮는다. 카드가 고장 나도 앱은 그대로 */}
+      {seasonCard && seasonCard.name === inspector && (
+        <ErrorBoundary name="인사 카드" fallback={null} onError={() => setSeasonCard(null)}>
+          <seasonCard.Host id={seasonCard.id} name={seasonCard.name} onDone={() => setSeasonCard(null)} />
+        </ErrorBoundary>
       )}
 
       {globalDetail && (() => {
