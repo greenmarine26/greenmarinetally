@@ -6,6 +6,7 @@ export const SCREENS = [
   { name: 'xray', key: 't1_newXray', label: 'X-RAY 봉인' },       // 5.72 의 칸 이름 그대로 — 이미 켠 폰은 켜진 채다
   { name: 'work', key: 't1_scr_work', label: '검수원 작업' },   // 5.76
   { name: 'board', key: 't1_scr_board', label: '수석 상황판(컴)' },
+  { name: 'done', key: 't1_scr_done', label: '끝난 배' },   // 수석 화면의 «진행·마감» 자리
 ];
 export const SCREEN_EVENT = 't1-screen';
 const HOME_EVENT = 't1-newhome';   // 5.59 홈 화면이 듣는 알림

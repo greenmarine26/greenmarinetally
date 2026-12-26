@@ -1,5 +1,6 @@
 // 모든 항차 + 양/선적 통합 검색 + 음성 입력 + AI 자연어 (M1.9)
 import { fbSaveTimedCrew } from '../firebase.js';   // 5.22 시각이 붙은 교대
+import { isScreenOn } from '../screenPick.js';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { parseViewCommand } from '../planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { Search as SearchIcon, X, Volume2, VolumeX, Mic, MicOff, ArrowDown, ArrowUp, MapPin, ChevronRight, Snowflake, SendHorizontal } from 'lucide-react';   // 1.69-05: 전송 버튼
@@ -83,7 +84,7 @@ export default function GlobalSearchPage({ onOpenPlan = null, voyages, onOpenCon
   //   ⚠ fbListArchive 는 키당 메타 4건 GET — 자동 호출 금지(1.6 사고: 요청 1,120건). 질문이 왔을 때만 1회.
   const [chiefData, setChiefData] = useState({});
   const askKey = `${askedAt || 0}|${debouncedQuery}`;   // 못 읽은 것은 다음 물음(다시 누름 포함)에 다시 읽는다 — readMemo 한 벌
-  const chiefView = useMemo(() => readViewAll(chiefData, askKey), [chiefData, askKey]);
+  const chiefView = useMemo(() => ({ ...readViewAll(chiefData, askKey), tallyRecentDays: isScreenOn('done') ? 7 : undefined }), [chiefData, askKey]);   // «끝난 배» 를 켠 기기만 지난 7일로 센다
   useEffect(() => {
     if (!isChief) return;   // 1.69-01: 검수원은 수석 노드(feedback·tally_pending·archive)를 읽지 않는다
     const q = debouncedQuery || '';

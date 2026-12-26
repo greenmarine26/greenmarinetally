@@ -14,8 +14,8 @@ const mem = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ?
 global.localStorage = mem(); global.sessionStorage = mem();
 const events = [];
 global.window = { dispatchEvent: (e) => events.push(e.type), addEventListener() {}, removeEventListener() {} };
-const load = (rel) => {
-  const out = path.join(TMP, rel.replace(/\W/g, '_') + '.cjs');
+const load = (rel, tag = '') => {
+  const out = path.join(TMP, rel.replace(/\W/g, '_') + tag + '.cjs');   // tag — 모듈을 따로 한 벌(공용 표식을 외운 것이 다음 시험에 남지 않게)
   esb.buildSync({ entryPoints: [path.join(ROOT, rel)], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'error' });
   return require(out);
 };
@@ -53,8 +53,8 @@ ok('손 로그아웃 뒤에는 다시 적지 않는다(작별 인사 창 뒤의 
 L.openLastPlace('김검수');
 ok('다시 로그인하면 적는다', L.writeLastPlace(place, 1000));
 localStorage.setItem('gmSharedPc', JSON.stringify({ on: 1 }));
-const L2 = load('src/lastPlace.js');
-ok('공용 PC 에는 적지도 읽지도 않는다', !L2.writeLastPlace({ ...place, name: '박검수' }, 2000) && L2.readLastPlace() === null);
+const L2 = load('src/lastPlace.js', 'shared');
+ok('공용 PC 는 비밀번호를 안 거치면 적지도 읽지도 않는다', !L2.writeLastPlace({ ...place, name: '박검수' }, 2000) && L2.readLastPlace() === null);
 localStorage.removeItem('gmSharedPc');
 L.clearLastPlace();
 ok('지우면 없다', L.readLastPlace() === null);
@@ -69,7 +69,7 @@ const base = { on: true, rolesReady: true, voyagesLoaded: true, inspectorsLoaded
 const V = (ctx, p = P) => L.resumeVerdict(p, { ...base, now: K(21, 31, 24), ...ctx });
 ok('조건이 맞으면 하던 자리로', V({}).kind === 'go');
 ok('자정을 넘겨도 같은 야간조면 이어서', V({ now: K(0, 21) }, { ...P, at: K(23, 50, 24) }).kind === 'go');
-ok('잇지 않음 1 — 공용 PC', V({ shared: true }).why === 'shared');
+ok('잇지 않음 1 — 공용 PC 에서 비밀번호를 안 거쳤다', V({ shared: true }).why === 'shared' && V({ shared: true, pwOk: true }).kind === 'go');
 ok('잇지 않음 2 — 조가 바뀌었다(조부터 묻는다)', V({ now: K(6, 31) }).kind === 'shift' && V({ now: K(6, 31) }).voyageKey === 'STSE_2699E');
 ok('잇지 않음 2b — 다음 날 같은 야간조도 조부터', V({ now: K(21, 31) }).kind === 'shift');
 ok('잇지 않음 2c — 주간 17:20 자리를 17:52 에', V({ now: K(17, 52) }, { ...P, at: K(17, 20), choice: { ...P.choice, shift: 'day' } }).kind === 'shift');
@@ -129,10 +129,10 @@ const app = read('src/App.jsx'), lp = read('src/pages/LoginPage.jsx'), vp = read
 ok('[그림에서 보기]는 베이 번호로 장을 찾는다(미르 신호의 «장 차례 = 베이 번호» 길을 타지 않는다)', /window\.__findGoBay = parseInt\(c\.bay, 10\)/.test(fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8')) && /window\.__findGoBay[\s\S]{0,400}pages\.findIndex/.test(fs.readFileSync(path.join(ROOT, 'src/components/BayPlan.jsx'), 'utf8')));
 ok('초록 단추도 같은 문(handlePick)을 지난다 — onSelect 를 바로 부르지 않는다', /pickBack\(place\.name, 'go'\)/.test(lp) && /nextWantRef\.current = want; handlePick\(name\);/.test(lp) && !/onClick=\{\(\) => onSelect\(place/.test(lp));
 ok('업데이트 재개도 handleSelectInspector(name) 한 문', /handleSelectInspector\(name\); return;/.test(app) && /choiceForResume\(lp\)/.test(app));
-ok('손 로그아웃은 shutLastPlace · 자동 로그아웃은 때만 새로', /shutLastPlace\(\)/.test(app) && /touchLastPlace\(lastInputRef\.current\)/.test(app));
+ok('손 로그아웃은 shutLastPlace · 자동 로그아웃은 때만 새로', /shutLastPlace\(inspector\)/.test(app) && /touchLastPlace\(lastInputRef\.current\)/.test(app));
 ok('남이 쥔 호기는 넘겨준 표시(gone)로 비운다', /spot\.heldBy\) \{ setEquipNumber\('', \{ voyageKey: ch\.voyageKey, by: name, gone: true \}\)/.test(app));
 ok('이어서 열 때 인사 창 없음 · 다시 고르기 길로 안 샌다', /lastGreetingDay !== today && !spot/.test(app) && /!\(opts && opts\.resume\) && rechoiceRef/.test(app));
-ok('베이 칸은 켠 폰·공용 아님·by 와 함께', /!isScreenOn\('find'\) \|\| isSharedPc\(\)\) return;/.test(bv) && /by: inspector/.test(bv));
+ok('베이 칸은 켠 폰·(공용이면 비밀번호를 거친 사람)·by 와 함께', /!spotUsable\(inspector\)\) return;/.test(bv) && /by: inspector/.test(bv));
 ok('새 화면의 «알릴 것»은 noticesOf 한 벌', /noticesOf\(/.test(vp) && !/noticeLineOf|sortNotices/.test(vp));
 ok('지금 화면 상자 차례는 {!findUi && …} 한 곳', /\{!findUi && \(<>\s*\{boxLiveHold\}/.test(vp));
 
@@ -205,7 +205,7 @@ safe('비밀번호 건너뜀 — 초록 단추도 잠긴 이름이면 비밀번�
 });
 const commit = (who) => {
   const calls = [];
-  run(cut(lps, 'const commitSelect = (name) => {', '\n  };'), 'commitSelect', { rememberMe: () => {}, readWorkChoice: () => ({ mode: 'work' }), wantRef: { current: '' }, findOn: false, isSharedPc: () => false, place: null,
+  run(cut(lps, 'const commitSelect = (name, opts) => {', '\n  };'), 'commitSelect', { setSharedSpot: () => {}, setPlaceWho: () => {}, rememberMe: () => {}, readWorkChoice: () => ({ mode: 'work' }), wantRef: { current: '' }, findOn: false, isSharedPc: () => false, place: null,
     isExecOnly: () => who === 'exec', isAdminUser: () => false, reshiftChoice: (x) => x, onSelect: (n2, c) => calls.push(c.mode), openChoice: () => calls.push('ask') })('a');
   return calls.join();
 };
@@ -265,8 +265,8 @@ const noticeRun = (sum, lh) => run(cut(vps, 'let notice = null, findValid = null
   esealInfo: null, departInfo: null, _sideCanc: false, forecastLegendOf: () => null, noticesOf: N.noticesOf, diagListRowCount: () => 1 });
 safe('터미널 완료 보류를 센다', () => { const r = noticeRun(null, { n: 2, cns: [] }); return /터미널 완료 보류 2대/.test(r.line) || r.line; });
 safe('한 칸에 두 대는 빨강', () => { const r = noticeRun({ dupPos: [1] }, null); return (r.tone === 'red' && /한 칸에 두 대 1곳/.test(r.line)) || [r.tone, r.line]; });
-safe('순서 적기의 스위치 — 끈 폰·공용 PC 에는 넘기지 않는다', () => {
-  const memo = (on, shared) => run(cut(bvs, 'const orderOn = ', '}), [orderOn, voyageKey, mode, inspector]);'), 'orderMemo', { isScreenOn: () => on, isSharedPc: () => shared, useMemo: (f) => f(), back: null, readLast: () => null, writeLast: () => {}, voyageKey: 'A', mode: 'discharge', inspector: 'a' });
+safe('순서 적기의 스위치 — 끈 폰·비밀번호를 안 거친 공용 PC 에는 넘기지 않는다', () => {
+  const memo = (on, shared) => run(cut(bvs, 'const orderOn = ', '}), [orderOn, voyageKey, mode, inspector]);'), 'orderMemo', { spotUsable: () => on && !shared, viewCraneNow: () => null, useMemo: (f) => f(), back: null, readBaySpot: () => null, writeBaySpot: () => {}, voyageKey: 'A', mode: 'discharge', inspector: 'a' });
   return (memo(false, false) === null && memo(true, true) === null && !!memo(true, false)) || 'x';
 });
 
@@ -313,14 +313,14 @@ safe('D1 취소 뒤 바로 다시 확인', () => { const t = tapMake(); const lo
 safe('D1 0.8초 안 두 번 누름은 한 번만 — 둘째가 [확인 취소]로 바뀐 단추여도', () => { const t = tapMake(); const log = []; t.press(false, () => { log.push('do'); }); t.clock.now += 200; t.press(false, () => { log.push('do'); }); t.press(true, () => { log.push('cancel'); }); return log.join() === 'do' || log; });
 
 const memoWrite = (cur, o) => { let w = null; run(cut(bvs, "if (step !== 'view' || spotBay == null", 'at: Date.now() });').replace(/^/, 'function fx() { ') + ' } fx();', '0', {
-  step: 'view', spotBay: 7, spotLabel: '7 · (8)9', isScreenOn: () => true, isSharedPc: () => false, voyageKey: 'A', mode: 'discharge', inspector: '장', follow: false, bayMode: null, live: { tier: 'deck' }, readLast: () => cur, writeLast: (a, b, v) => { w = v; }, ...o }); return w; };
+  step: 'view', spotBay: 7, spotLabel: '7 · (8)9', spotUsable: () => true, viewCraneNow: () => null, voyageKey: 'A', mode: 'discharge', inspector: '장', follow: false, bayMode: null, live: { tier: 'deck' }, readBaySpot: () => cur, writeBaySpot: (a, b, v) => { w = v; }, ...o }); return w; };
 const kept = { by: '장', bay: 7, tier: 'deck', label: '7 · (8)9', stream: 'full', bayFirst: 7 };
 safe('D2 순서는 같은 사람·베이·단일 때만 남는다', () => {
   const same = memoWrite(kept), bay = memoWrite(kept, { spotBay: 30, spotLabel: '29 · (30)31' }), who = memoWrite(kept, { inspector: '최' }), tier = memoWrite(kept, { live: { tier: 'hold' } }), mm = memoWrite(kept, { spotBay: 8 });
   return (same.stream === 'full' && same.bayFirst === 7 && !bay.stream && bay.bayFirst == null && !who.stream && !tier.stream && mm.stream === 'full') || [same, bay, who, tier, mm];
 });
 safe('D2 한 번 되살린 뒤에는 딴 장에서 고른 순서도 적는다', () => {
-  const m = run(cut(bvs, 'const orderOn = ', '}), [orderOn, voyageKey, mode, inspector]);'), 'orderMemo', { isScreenOn: () => true, isSharedPc: () => false, useMemo: (f) => f(), useRef: (v) => ({ current: v }), back: { bay: 7, tier: 'deck', stream: 'full' }, readLast: () => null, writeLast: () => {}, voyageKey: 'A', mode: 'discharge', inspector: 'a' });
+  const m = run(cut(bvs, 'const orderOn = ', '}), [orderOn, voyageKey, mode, inspector]);'), 'orderMemo', { spotUsable: () => true, viewCraneNow: () => null, useMemo: (f) => f(), useRef: (v) => ({ current: v }), back: { bay: 7, tier: 'deck', stream: 'full' }, readBaySpot: () => null, writeBaySpot: () => {}, voyageKey: 'A', mode: 'discharge', inspector: 'a' });
   const before = !!m.restore; if (m.done) m.done();
   return (before && m.restore === null && /orderMemo\.done\(\)/.test(gps)) || [before, m.restore];
 });

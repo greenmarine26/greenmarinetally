@@ -760,18 +760,22 @@ export const CONTACT_READ_FAIL = '연락처를 읽지 못했습니다. 잠시 �
 export const SPEED_READ_FAIL = '작업 속도 자료를 읽지 못했습니다. 잠시 뒤 다시 물어 주세요.';
 
 // 마감 미발송(미생성) — tally_pending {key: {vsl, voy_d, voy_l, archivedAt, tallyMadeAt}}
-export function answerTallyPending(tp) {
+//   opts.recentDays — «끝난 배» 새 화면을 켠 기기: 그 날수 안에 보관하고 안 만든 것만 센다.
+export function answerTallyPending(tp, opts = {}) {
   if (tp == null) return '마감 목록을 읽는 중입니다 — 잠시 후 다시 물어봐 주세요.';
   const rows = Object.entries(tp || {});
   if (!rows.length) return '완료 저장된 항차가 없습니다.';
-  const un = rows.filter(([, v]) => !v.tallyMadeAt).sort((a, b) => (b[1].archivedAt || 0) - (a[1].archivedAt || 0));
+  const days = Number(opts.recentDays) || 0;
+  const from = days ? (opts.now || Date.now()) - days * 86400000 : 0;
+  const un = rows.filter(([, v]) => !v.tallyMadeAt && (!days || (v.archivedAt || 0) >= from)).sort((a, b) => (b[1].archivedAt || 0) - (a[1].archivedAt || 0));
+  if (days && !un.length) return `지난 ${days}일 안에 보관한 배의 마감텔리 미생성 0건입니다.`;
   if (!un.length) return `마감텔리 미생성 0건 — 완료 ${rows.length}항차 전부 생성됐습니다.`;
-  const L = [`마감텔리 미생성 ${un.length}건 (완료 ${rows.length}항차 중).`];
+  const L = [days ? `지난 ${days}일 안에 보관한 배의 마감텔리 미생성 ${un.length}건.` : `마감텔리 미생성 ${un.length}건 (완료 ${rows.length}항차 중).`];
   un.slice(0, 15).forEach(([k, v], i) => {
     const md = [v.voy_d ? `양하 ${v.voy_d}` : null, v.voy_l ? `선적 ${v.voy_l}` : null].filter(Boolean).join('·');
     L.push(`${i + 1}. ${v.vsl || k} ${md} — 완료 ${_fmtT(v.archivedAt)}`);
   });
-  L.push('', '수석 대시보드 → 마감 텔리에서 생성할 수 있습니다.');
+  L.push('', days ? '수석 대시보드 → 끝난 배에서 생성할 수 있습니다.' : '수석 대시보드 → 마감 텔리에서 생성할 수 있습니다.');
   return L.join('\n');
 }
 

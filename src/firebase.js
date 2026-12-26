@@ -3365,9 +3365,10 @@ export async function fbGetShipStructure(imo) {
 }
 
 // 모든 선박 라이브러리 조회 (수석 대시보드용)
-export function fbSubscribeShipLibrary(callback) {
+export function fbSubscribeShipLibrary(callback, onErr) {   // onErr — 못 읽은 것과 빈 것을 가르는 화면(끝난 배)만 준다
   const r = ref(db, 'ships');
-  const unsub = onValue(r, (snap) => callback(snap.val() || {}));
+  const next = (snap) => callback(snap.val() || {});
+  const unsub = onErr ? onValue(r, next, onErr) : onValue(r, next);
   return unsub;
 }
 
@@ -3613,10 +3614,26 @@ export async function fbArchiveVoyageBeforeDelete(imo, voyageKey, voyage) {
   return true;               // 백업 완료 — 호출부 삭제 진행 가능
 }
 
+//  그 항차가 지금 열려 있는가 — 구독 중인 자리의 get() 은 서버에 가지 않고 가진 값을 돌려주므로 REST(열쇠 이름만)로도 묻는다. 하나라도 있다고 하면 참, 서버를 못 읽으면 던진다.
+export async function fbIsVoyageOpen(voyageKey) {
+  const res = await fetch(`${firebaseConfig.databaseURL}/voyages/${encodeURIComponent(voyageKey)}.json?shallow=true`, { signal: tmoSignal(15000) });
+  if (!res.ok) throw new Error(`열린 항차 확인 HTTP ${res.status}`);
+  if (await res.json()) return true;
+  return (await get(ref(db, `voyages/${voyageKey}`))).exists();
+}
+
+//  열린 항차에 적힌 «되살린 때» — 답이 끊긴 되돌리기가 내 것인지 맞대어 본다. 서버에 묻고, 못 읽으면 던진다.
+export async function fbVoyageRestoredAt(voyageKey) {
+  const res = await fetch(`${firebaseConfig.databaseURL}/voyages/${encodeURIComponent(voyageKey)}/info/restoredAt.json`, { signal: tmoSignal(15000) });
+  if (!res.ok) throw new Error(`되살린 때 확인 HTTP ${res.status}`);
+  return Number(await res.json()) || 0;
+}
+
 // ── M7.18b: archive에서 항차 복원 ──
 //   완료/자동삭제로 voyages에서 사라진 항차를 archive에서 되살림.
 //   archive 메타(_로 시작하는 키)는 제거하고 원래 voyage 구조만 voyages/{key}로 복원.
-export async function fbRestoreVoyageFromArchive(voyageKey) {
+//   opts.onlyIfClosed — 마지막 쓰기를 «그 자리가 비어 있을 때만»으로 한다(열려 있으면 'open' 을 돌려주고 쓰지 않는다).
+export async function fbRestoreVoyageFromArchive(voyageKey, opts) {
   const snap = await get(ref(db, `archive/${voyageKey}`));
   if (!snap.exists()) return false;
   const data = snap.val() || {};
@@ -3633,6 +3650,10 @@ export async function fbRestoreVoyageFromArchive(voyageKey) {
   //    lastActive 만 센다(감사 지적). 항차 info.lastActive 를 읽는 곳은 HomePage lastWorkAt 하나뿐이다.
   const _now = Date.now();
   restored.info = { ...(restored.info || {}), restoredAt: _now, lastActive: _now };
+  if (opts && opts.onlyIfClosed) {
+    const r = await runTransaction(ref(db, `voyages/${voyageKey}`), (cur) => (cur ? undefined : restored), { applyLocally: false });   // 서버가 받기 전에는 화면에 올리지 않는다
+    return r.committed ? true : 'open';
+  }
   await set(ref(db, `voyages/${voyageKey}`), restored);
   return true;
 }
@@ -3676,11 +3697,30 @@ export async function fbListArchive() {
   }
 }
 
+//  보관본에서 몇 칸(옛 사진 — 한 장이 몇 MB)을 빼고 읽는다. 열쇠만 먼저(REST shallow) 받고, 그것을 못 읽으면 통째로 읽는다.
+async function _archiveWithout(voyageKey, skip) {
+  let keys;
+  try {
+    const res = await fetch(`${firebaseConfig.databaseURL}/archive/${encodeURIComponent(voyageKey)}.json?shallow=true`, { signal: tmoSignal(30000) });
+    if (!res.ok) throw new Error(`shallow HTTP ${res.status}`);
+    keys = Object.keys((await res.json()) || {});
+  } catch (e) {
+    console.warn('[보관본] 열쇠 목록을 못 읽어 통째로 읽는다', voyageKey, e);
+    return get(ref(db, `archive/${voyageKey}`));
+  }
+  const data = {};
+  await Promise.all(keys.filter((k) => !skip.includes(k)).map(async (k) => {
+    const s = await get(ref(db, `archive/${voyageKey}/${k}`));
+    if (s.exists()) data[k] = s.val();
+  }));
+  return { exists: () => keys.length > 0, val: () => data };
+}
+
 // ── TallyOne 1.6: 보관소 항차 한 건 통째 읽기 (마감 텔리 생성용) ──
 //   fbArchiveVoyageBeforeDelete 가 `{...voyage}` 로 통째 복사하므로 구조는 voyages/{key} 와 같다.
 //   메타(_로 시작)만 걷어내면 computeTallyData 가 그대로 먹는다.
-export async function fbGetArchiveVoyage(voyageKey) {
-  const snap = await get(ref(db, `archive/${voyageKey}`));
+export async function fbGetArchiveVoyage(voyageKey, opts) {
+  const snap = opts && opts.skip ? await _archiveWithout(voyageKey, opts.skip) : await get(ref(db, `archive/${voyageKey}`));
   if (!snap.exists()) return null;
   const data = snap.val() || {};
   const out = {};

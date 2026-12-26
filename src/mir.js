@@ -2979,7 +2979,7 @@ function _answerOneRawCore(query, ctx) {
     if (/오답|미회신|피드백/.test(Q)) return _err(cd.feedback) || answerFeedback(cd.feedback ?? null);
     if (RZOR_LEARN_RE.test(Q)) { _via('rzorLearn'); return _err(cd.rzorLearn) || answerRzorLearn(cd.rzorLearn === undefined ? null : cd.rzorLearn); }   // 4.44-01: 길 표시 — «학습»·«현황» 이 사전에 없어도 모델로 안 넘긴다(10-23 실측 — 미르 칸에서 모델이 «배 이름을 붙여» 로 덮었다)
     if (/수집기|메일\s*수집|하트비트|mailpilot/i.test(Q)) return answerCollector(c.heartbeat || null);
-    if (/마감|텔리/.test(Q) && /(안\s*보|미발송|미생성|안\s*만|안\s*나간|빠진|남은|몇\s*건)/.test(Q)) return _err(cd.tallyPending) || answerTallyPending(cd.tallyPending ?? null);
+    if (/마감|텔리/.test(Q) && /(안\s*보|미발송|미생성|안\s*만|안\s*나간|빠진|남은|몇\s*건)/.test(Q)) return _err(cd.tallyPending) || answerTallyPending(cd.tallyPending ?? null, { recentDays: cd.tallyRecentDays });
     if (/이번\s*달|월\s*(?:통계|실적|물량)|선사\s*순위/.test(Q) || /지난\s*달|저번\s*달/.test(Q)) {
       return _err(cd.archiveList) || answerArchiveStats(Array.isArray(cd.archiveList) ? cd.archiveList : null,
         { bayDict: (typeof window !== 'undefined' && window.__fbShipBayDict) || {}, prevMonth: /지난\s*달|저번\s*달/.test(Q) });

@@ -350,14 +350,18 @@ echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·ven
 #@ 검사
 # 5.77-01 미르 «몇 시에 끝나» 남은 대수 — 전체는 선석배정(없으면 앱), 야드 준비분은 전체로 쓰지 않는다 · 검수앱 두 길·콘앱 같은 글
 node tools/smoke_mireta577.cjs "$PWD" || { echo "✗ 미르 남은 대수 연막검사 실패 — 배포 금지"; exit 1; }
+# 창구 2.1 — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸에 적고, 셈이 안 되면 부르지 않는가(가짜 RTDB REST · ETag 412 · 소스와 묶음 둘 다)
+node tools/smoke_spend_gate.cjs "$PWD" || { echo "✗ 창구 2.1 돈 셈 연막검사 실패 — 배포 금지"; exit 1; }
 # 5.76 수석 상황판 새 화면 — 지금 화면이 앞 판과 글자까지 같은가 · 미르 «몇 시에 끝나» 답이 앞 판과 같은가 · 새 화면의 셈
 node tools/smoke_board2.cjs "$PWD" || { echo "✗ 수석 상황판 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_board2head.cjs "$PWD" || { echo "✗ 수석 상황판 머리 한 줄 검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_board2tiles.cjs "$PWD" || { echo "✗ 수석 상황판 숫자판 검사 실패 — 배포 금지"; exit 1; }
-# 5.77 새 화면에서 지금 화면으로 돌아오는 길
 # 5.77-01 오류 화면을 30분 넘게 두면 로그인 이름을 맡기지 않는다(자동 로그아웃이 없는 수석은 그대로)
 node tools/smoke_ebkeep57701.cjs "$PWD" || { echo "✗ 오류 화면 이름 맡김 연막검사 실패 — 배포 금지"; exit 1; }
+# 5.77 새 화면에서 지금 화면으로 돌아오는 길
 node tools/smoke_screenback577.cjs "$PWD" || { echo "✗ 새 화면에서 돌아오는 길 연막검사 실패 — 배포 금지"; exit 1; }
+# 5.77 뒤 «끝난 배» 새 화면 — 옮긴 처리기의 쓰기·파일이 앞 판과 같은가 · 끈 화면이 같은가 · 새 셈
+node tools/smoke_done2.cjs "$PWD" || { echo "✗ «끝난 배» 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 # V9.23-06: 렌더 연막검사 — 실제로 한 번 그려 본다.
 #   빌드 성공·번들 grep 통과에도 앱이 죽은 사고(hidden→issues TDZ)를 겪었다.
 echo "[+] 렌더 연막검사 (BayGridEditor)..."

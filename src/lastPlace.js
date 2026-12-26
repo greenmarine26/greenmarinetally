@@ -10,11 +10,61 @@ const SPAN12 = 12 * 3600000;
 const kstDay = (ms) => new Date(Number(ms) + 9 * 3600000).toISOString().slice(0, 10);
 /** 베이뷰가 배·모드마다 남기는 칸 — BayViewWork 와 이 파일이 같은 이름을 쓴다. */
 export const bayLastKey = (voyageKey, mode) => `gm_bayview_last:${voyageKey}:${mode}`;
-/** 켠 폰이고 공용 PC 가 아닌가 — 적고 읽는 문 하나. */
-const usable = () => isScreenOn('find') && !isSharedPc();
+//  공용 PC — 사람마다 따로 적되 이름은 어디에도 남기지 않는다(이 기기의 무작위 글과 이름을 섞은 짧은 표). 읽는 문은 _who: 비밀번호가 맞은 뒤에만 선다.
+const SHARED_SPOT = 't1_lp:';
+const CHIEF_SHARED = 't1_cs:';
+const CHIEF_KEY = 't1_chiefSpot';
+const STALE = 36 * 3600000;
+let _who = '';
+export function placeTag(name) {
+  let salt = '';
+  try {
+    salt = localStorage.getItem('t1_lp_salt') || '';
+    if (!salt) { salt = Math.random().toString(36).slice(2, 10); localStorage.setItem('t1_lp_salt', salt); }
+  } catch (e) { /* 저장소 없음 — 적을 곳도 없다 */ }
+  let a = 0x811c9dc5, b = 0x1000193;
+  for (const c of `${salt}|${name}`) { a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; b = Math.imul(b + c.codePointAt(0), 0x85ebca6b) >>> 0; }
+  return a.toString(36) + b.toString(36);
+}
+export function setPlaceWho(name) {
+  _who = name || '';
+  try { if (_who && isScreenOn('find')) sessionStorage.setItem('t1_lp_who', placeTag(_who)); else sessionStorage.removeItem('t1_lp_who'); } catch (e) { /* 탭 저장소 없음 */ }
+}
+/** 새 판이 스스로 새로 고친 탭 — 앞서 비밀번호를 거친 그 사람일 때만 다시 세운다. */
+export function restorePlaceWho(name) {
+  try { if (name && sessionStorage.getItem('t1_lp_who') === placeTag(name)) _who = name; } catch (e) { /* 탭 저장소 없음 */ }
+  return !!name && _who === name;
+}
+/** 켠 폰이고, 공용 PC 면 비밀번호를 거친 그 사람인가 — 적고 읽는 문 하나. */
+export const spotUsable = (name) => isScreenOn('find') && (!isSharedPc() || (!!_who && (name === undefined || _who === name)));
+/** 이름별 칸 — 개인 폰은 주어진 칸 하나, 공용 PC 는 접두사 + 표. 읽을 수 없으면 null. */
+export function ownSlot(kind, name) {
+  if (!isSharedPc()) return { key: CHIEF_KEY, by: name };
+  return _who && _who === name ? { key: (kind === 'chief' ? CHIEF_SHARED : SHARED_SPOT) + placeTag(name), by: placeTag(name) } : null;
+}
+function prune(now) {
+  try {
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!(k.startsWith(SHARED_SPOT) || k.startsWith(CHIEF_SHARED) || (k.startsWith('gm_bayview_last:') && k.includes('#')))) continue;
+      let at = 0;
+      try { at = Number(JSON.parse(localStorage.getItem(k)).at) || 0; } catch (e) { /* 깨진 칸은 지운다 */ }
+      if (now - at > STALE) old.push(k);
+    }
+    old.forEach((k) => localStorage.removeItem(k));
+  } catch (e) { console.warn('[마지막 자리] 옛 칸을 못 지웠습니다', e && e.name); }
+}
+const parse = (key) => { try { const o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
+const bayOwnKey = (voyageKey, mode) => `${bayLastKey(voyageKey, mode)}#${placeTag(_who)}`;
 
 /** 베이뷰 칸 — who 를 주면 그 사람이 남긴 자리만 돌려준다(같은 폰의 다음 사람에게 앞사람 베이를 보이지 않는다). */
 export function readBayLast(voyageKey, mode, who) {
+  if (isSharedPc()) {
+    const o = _who ? parse(bayOwnKey(voyageKey, mode)) : null;
+    if (!o || o.by !== placeTag(_who)) return null;
+    return who === undefined || who === _who ? { ...o, by: _who } : null;
+  }
   try {
     const o = JSON.parse(localStorage.getItem(bayLastKey(voyageKey, mode)) || 'null');
     if (!o || typeof o !== 'object') return null;
@@ -22,8 +72,23 @@ export function readBayLast(voyageKey, mode, who) {
   } catch (e) { return null; }
 }
 
+/** 베이뷰가 이어 쓰는 자리 — 개인 폰은 그 배·모드의 칸 그대로, 공용 PC 는 내 칸. */
+export const readBaySpot = (voyageKey, mode) => (isSharedPc() ? readBayLast(voyageKey, mode) : parse(bayLastKey(voyageKey, mode)));
+export function writeBaySpot(voyageKey, mode, v, now = Date.now()) {
+  if (isSharedPc() && (!_who || v.by !== _who)) return;
+  try {
+    if (!isSharedPc()) { localStorage.setItem(bayLastKey(voyageKey, mode), JSON.stringify(v)); return; }
+    prune(now);
+    localStorage.setItem(bayOwnKey(voyageKey, mode), JSON.stringify({ ...v, by: placeTag(_who), at: v.at || now }));
+  } catch (e) { /* 저장소 없음 — 다음에 다시 묻는다 */ }
+}
+
 export function readLastPlace() {
-  if (!usable()) return null;
+  if (!spotUsable()) return null;
+  if (isSharedPc()) {
+    const o = parse(SHARED_SPOT + placeTag(_who));
+    return o && o.voyageKey ? { ...o, name: _who } : null;
+  }
   try {
     const o = JSON.parse(localStorage.getItem(LAST_PLACE_KEY) || 'null');
     return o && o.name && o.voyageKey ? o : null;
@@ -31,23 +96,43 @@ export function readLastPlace() {
 }
 
 let _shut = false;   // 손 로그아웃을 확인한 뒤 다음 로그인까지 적지 않는다(작별 인사 창 뒤의 배 화면이 다시 적지 않게)
+export const isPlaceShut = () => _shut;   // 수석 자리(chiefSpot)도 로그아웃 뒤에는 적지 않는다
 
 /** 켠 폰에서만 적는다. 공용 PC 에는 남기지 않는다. 적었으면 true. */
 export function writeLastPlace(p, now = Date.now()) {
-  if (!p || !p.name || !p.voyageKey || !usable() || _shut) return false;
-  try { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ ...p, at: now })); return true; }
+  if (!p || !p.name || !p.voyageKey || !spotUsable(p.name) || _shut) return false;
+  try {
+    if (!isSharedPc()) { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ ...p, at: now })); return true; }
+    prune(now);
+    const { name, ...rest } = p;
+    localStorage.setItem(SHARED_SPOT + placeTag(name), JSON.stringify({ ...rest, by: placeTag(name), at: now }));
+    return true;
+  }
   catch (e) { console.warn('[마지막 자리] 이 폰에 남기지 못했습니다', e && e.name); return false; }
 }
 
+//  개인 칸을 지운다. 새 화면을 끈 기기면 공용 이름별 칸도 모두 지운다.
 export function clearLastPlace() {
-  try { localStorage.removeItem(LAST_PLACE_KEY); } catch (e) { console.warn('[마지막 자리] 지우지 못했습니다', e && e.name); }
+  try {
+    localStorage.removeItem(LAST_PLACE_KEY); localStorage.removeItem(CHIEF_KEY);
+    if (!isScreenOn('find')) for (let i = (localStorage.length || 0) - 1; i >= 0; i--) { const k = localStorage.key(i); if (k.startsWith(SHARED_SPOT) || k.startsWith(CHIEF_SHARED)) localStorage.removeItem(k); }
+  } catch (e) { console.warn('[마지막 자리] 지우지 못했습니다', e && e.name); }
 }
 
 /** 손 로그아웃 — 지우고, 다음 로그인까지 다시 적지 않는다. */
-export function shutLastPlace() { _shut = true; clearLastPlace(); }
+export function shutLastPlace(name) {
+  _shut = true; clearLastPlace();
+  if (!isSharedPc() || !name || !isScreenOn('find')) return;   // 끈 기기의 이름별 칸은 clearLastPlace 가 이미 지웠다
+  try {   // 그 사람 칸만
+    const tag = placeTag(name);
+    for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k === SHARED_SPOT + tag || k === CHIEF_SHARED + tag || (k.startsWith('gm_bayview_last:') && k.endsWith(`#${tag}`))) localStorage.removeItem(k); }
+  } catch (e) { console.warn('[마지막 자리] 지우지 못했습니다', e && e.name); }
+  setPlaceWho('');
+}
 /** 이름이 확정됐다 — 다시 적을 수 있고, 다른 사람의 자리는 지운다. */
 export function openLastPlace(name) {
   _shut = false;
+  if (_who && _who !== name) setPlaceWho('');
   const p = readLastPlace();
   if (p && p.name !== name) clearLastPlace();
 }
@@ -72,7 +157,7 @@ export function shiftSpanKey(ms) {
 export function resumeVerdict(place, ctx = {}) {
   const no = (why) => ({ kind: 'none', why });
   if (!ctx.on) return no('off');
-  if (ctx.shared) return no('shared');
+  if (ctx.shared && !ctx.pwOk) return no('shared');   // 공용 PC 는 비밀번호를 거친 뒤에만
   if (!place || !place.name || !place.voyageKey || !place.choice) return no('empty');
   if (ctx.blocked) return no('blocked');
   const now = Number(ctx.now) || 0, at = Number(place.at) || 0;

@@ -96,7 +96,7 @@ exports.onValue = () => () => {}; exports.off = () => {}; exports.goOffline = ()
       ok('조회만 → 수석 완료 저장(fbArchiveVoyageBeforeDelete)도 맨 앞에서 막혀 보관소·통계 반쪽 쓰기가 없다(재감사 N1)', !!aErr && aErr.viewOnly === true && !T.root.archive && !T.root.ships && !T.root.tally_pending);
       M.setActiveWorkChoice({ mode: 'work', key: 'TEST_5E' });
       ok('HomePage 홈 삭제 확인창이 performDeleteSafe(실패를 화면에)를 부른다', /onConfirm=\{performDeleteSafe\}/.test(src('src/pages/HomePage.jsx')) && /fbDeleteVoyage\(key, \{ archived: true \}\)/.test(src('src/pages/HomePage.jsx')));
-      ok('수석 완료 저장은 보관소 저장 뒤 { archived: true }', /fbDeleteVoyage\(row\.key, \{ archived: true \}\)/.test(src('src/pages/ChiefDashboard.jsx')));
+      ok('수석 완료 저장은 보관소 저장 뒤 { archived: true }', /fbDeleteVoyage\(row\.key, \{ archived: true \}\)/.test(src('src/doneCore.js')));
     }
 
     console.log('■ V4 업로드 6함수 — 조회만이면 던진다, 작업자는 통과');

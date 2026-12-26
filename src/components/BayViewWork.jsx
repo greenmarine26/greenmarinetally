@@ -25,10 +25,9 @@ import { useBackHandler } from '../backHandler.js';
 import { usePinchZoom } from '../usePinchZoom.js';   // 4.80: 베이 그림 칸 핀치 확대 — 베이플랜·베이 상세와 한 벌
 import { bayModeOkFor, bayPickRequest, bayModeCellsOf, bayModeStepOf, bayModeTierOf, bayModeAutoTierOf, bayModeFollowOf, bayModeHatchesOf } from '../bayMode.js';   // 4.80: 베이모드 양하 — 판정 한 벌
 import useIsWide from '../useIsWide.js';   // 3.49: 넓은 화면(태블릿·컴)은 좌/우 분할 — 리스트 탭 2단과 같은 기준(1024px)
-import { bayLastKey } from '../lastPlace.js';   // 5.73
+import { bayLastKey, spotUsable, readBaySpot, writeBaySpot } from '../lastPlace.js';   // 5.73
 import ConflictText from './ConflictText.jsx';   // 5.76: 불일치 한 줄의 글 — 새 작업 화면과 한 벌
 import { isScreenOn } from '../screenPick.js';
-import { isSharedPc } from '../sharedPc.js';
 import { bayShort } from '../find2/findCore.js';
 import { useWorkNew, isWorkNew, setWorkNew } from '../work2/workPick.js';   // 5.73: 새 작업 화면 고르기
 import Work2Head from '../work2/Work2Head.jsx';
@@ -304,20 +303,20 @@ export default function BayViewWork({ voyage, voyageKey, inspector, inspectors =
   const spotLabel = titles.length ? bayShort(titles) : (spotBay != null ? bayShort(hatchTitleOf(spotBay, pages)) : '');
   useEffect(() => {
     if (settle) return;   // 5.76: 보기를 끝낸 직후의 자리는 남기지 않는다
-    if (step !== 'view' || spotBay == null || !isScreenOn('find') || isSharedPc()) return;
-    const cur = readLast(voyageKey, mode) || {};
+    if (step !== 'view' || spotBay == null || !spotUsable(inspector)) return;   // 공용 PC 는 비밀번호를 거친 사람의 칸에만
+    const cur = readBaySpot(voyageKey, mode) || {};
     //  순서 고른 것(stream·bayFirst)은 그 사람이 그 장·단에서 고른 것만 — 사람·장·단이 달라지면 지운다.
     const { stream, bayFirst, ...rest } = cur;
     const same = cur.by === inspector && (cur.tier || null) === (live.tier || null) && (cur.label && spotLabel ? cur.label === spotLabel : cur.bay === spotBay);
-    writeLast(voyageKey, mode, { ...rest, ...(same ? { stream, bayFirst } : null), by: inspector, follow, guide: bayMode ? cur.guide !== false : !!live.guide, twin: !!live.twin, bay: spotBay, tier: live.tier || null, label: spotLabel, bayMode: !!bayMode, at: Date.now() });
+    if (!viewCraneNow()) writeBaySpot(voyageKey, mode, { ...rest, ...(same ? { stream, bayFirst } : null), by: inspector, follow, guide: bayMode ? cur.guide !== false : !!live.guide, twin: !!live.twin, bay: spotBay, tier: live.tier || null, label: spotLabel, bayMode: !!bayMode, at: Date.now() });
   }, [step, spotBay, spotLabel, live.tier, live.guide, live.twin, follow, !!bayMode, settle]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  5.73 순서 고른 것(부류 칩·«N번 베이 먼저») — 같은 칸에 적고, [작업 이어서]면 자동 가이드가 한 번 되살린다. 끈 폰·공용 PC 에는 넘기지 않는다.
-  const orderOn = isScreenOn('find') && !isSharedPc();
+  const orderOn = spotUsable(inspector);
   const orderUsed = useRef(false);   // 되살린 것은 한 번 — 남겨 두면 딴 장에서 고른 순서를 적지 않는다
   const orderMemo = useMemo(() => (!orderOn ? null : {
     get restore() { return !orderUsed.current && back && (back.stream || back.bayFirst != null) ? { bay: back.bay, tier: back.tier || null, stream: back.stream || null, bayFirst: back.bayFirst ?? null } : null; },
     done: () => { orderUsed.current = true; },
-    onChange: ({ stream, bayFirst }) => { const cur = readLast(voyageKey, mode); if (cur && cur.by === inspector) writeLast(voyageKey, mode, { ...cur, stream: stream || null, bayFirst: bayFirst ?? null }); },
+    onChange: ({ stream, bayFirst }) => { const cur = readBaySpot(voyageKey, mode); if (cur && cur.by === inspector && !viewCraneNow()) writeBaySpot(voyageKey, mode, { ...cur, stream: stream || null, bayFirst: bayFirst ?? null }); },
   }), [orderOn, voyageKey, mode, inspector]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  5.73: 그새 그 장을 다 내렸으면 띠가 그렇게 말한다.
   const _goneSaid = useRef(false);

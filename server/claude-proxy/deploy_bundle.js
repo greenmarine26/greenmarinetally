@@ -1,8 +1,202 @@
-// 검수앱·콘앱 AI 대리 창구 + 비밀번호 창구(guard) + DB 출입증 창구(admit) — TallyOne 5.70 저장소 server/claude-proxy 를 esbuild 로 한 파일로 묶은 배포본(2026-12-24 · 창구가 지금 상태를 보고 처리하고 처리 기록을 남긴다 · 새 길 waitN·past)
+// 검수앱·콘앱 AI 대리 창구 2.1 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-26 · 창구 2.1 — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸 db_req/ai_spend 에 적는다 · GET 은 ok 와 번호만 · guard·admit 은 2.0 그대로)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
 };
+
+// spend.js
+var require_spend = __commonJS({
+  "spend.js"(exports2, module2) {
+    "use strict";
+    var NODE = "db_req/ai_spend";
+    var RESERVE_MS = 5e3;
+    var SETTLE_MS = 3e3;
+    var STEP_MS = 2e3;
+    var READ_TRIES = 2;
+    var LONG_TOK = 1e5;
+    var rateOf = (p, tokens) => p[2] && tokens > LONG_TOK ? p[2] : p;
+    var SEARCH_U = 1e4;
+    var FIXED_TOK = 2e3;
+    var IMAGE_TOK = 5e3;
+    var COUNT_ROOM = 1.1;
+    var SEARCH_TOK = 2e4;
+    function actualU2(p, u) {
+      if (!u || typeof u !== "object") return null;
+      const s = u.server_tool_use || {}, c = u.cache_creation || {};
+      const must = [u.input_tokens, u.output_tokens];
+      const more = [u.cache_creation_input_tokens, u.cache_read_input_tokens, s.web_search_requests, c.ephemeral_1h_input_tokens].map((v) => v === void 0 || v === null ? 0 : v);
+      if (![...must, ...more].every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return null;
+      const [made, read, searches, hour] = more;
+      const [i, o] = rateOf(p, must[0] + made + read);
+      return Math.ceil((must[0] + made * 1.25 + hour * 0.75 + read * 0.1) * i + must[1] * o + searches * SEARCH_U);
+    }
+    var BODY_KEYS = ["model", "max_tokens", "messages", "system", "thinking", "tools"];
+    var MEDIA = { image: /^image\/(jpeg|png|gif|webp)$/, document: /^application\/pdf$/ };
+    function readBody2(b) {
+      const odd = Object.keys(b).find((k) => !BODY_KEYS.includes(k));
+      if (odd !== void 0) return { why: "허용되지 않은 칸 " + odd.slice(0, 40) };
+      if (!Array.isArray(b.messages)) return { why: "허용되지 않은 꼴(messages)" };
+      const n = { image: 0, document: 0 }, media = /* @__PURE__ */ new Set();
+      for (const m of b.messages) {
+        if (m && typeof m.content === "string") continue;
+        if (!m || !Array.isArray(m.content)) return { why: "허용되지 않은 꼴(content)" };
+        for (const c of m.content) {
+          const t = c && c.type;
+          if (t === "text") continue;
+          if (t !== "image" && t !== "document") return { why: "허용되지 않은 덩이 " + String(t).slice(0, 40) };
+          const v = c.source;
+          if (!v || v.type !== "base64" || typeof v.data !== "string" || !MEDIA[t].test(v.media_type)) return { why: "사진·문서는 base64 로만" };
+          n[t]++;
+          media.add(v);
+        }
+      }
+      if (n.document && b.tools && b.tools.length) return { why: "문서와 검색은 함께 못 부름" };
+      const text = JSON.stringify(b, (k, v) => media.has(v) ? { ...v, data: "" } : v);
+      return { docs: n.document, images: n.image, bytes: Buffer.byteLength(text), cached: text.includes('"cache_control"') };
+    }
+    function estimateU2(p, b, shape, counted) {
+      const searches = (b.tools || []).reduce((s, t) => s + t.max_uses, 0);
+      const once = ((counted === void 0 ? shape.bytes + shape.images * IMAGE_TOK : counted * COUNT_ROOM) + FIXED_TOK) * (shape.cached ? 2 : 1);
+      const input = once * (searches + 1) + SEARCH_TOK * searches * (searches + 1) / 2;
+      const [i, o] = rateOf(p, input);
+      return Math.ceil(input * i + Math.max(0, Number(b.max_tokens) || 0) * o + searches * SEARCH_U);
+    }
+    var kstDay2 = (ms) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10);
+    var count = (v) => Number.isSafeInteger(v) && v >= 0;
+    function cellNow(v, t) {
+      const today = kstDay2(t);
+      if (v === null) return { day: today, month: today.slice(0, 7), dayU: 0, monthU: 0, dayN: 0, monthN: 0, at: t };
+      const ok = typeof v === "object" && /^\d{4}-\d{2}-\d{2}$/.test(v.day) && v.month === String(v.day).slice(0, 7) && v.day <= kstDay2(t + 864e5) && [v.dayU, v.monthU, v.dayN, v.monthN].every(count) && v.dayU <= v.monthU;
+      if (!ok) throw new Error("셈 칸이 깨짐");
+      const day2 = v.day > today ? v.day : today, month = day2.slice(0, 7);
+      return { day: day2, month, dayU: v.day === day2 ? v.dayU : 0, monthU: v.month === month ? v.monthU : 0, dayN: v.day === day2 ? v.dayN : 0, monthN: v.month === month ? v.monthN : 0, at: t };
+    }
+    function makeSpend2(dep) {
+      const within = (p, ms) => {
+        let timer;
+        return Promise.race([p, new Promise((_, no) => {
+          timer = setTimeout(() => no(new Error("시간 초과")), ms);
+        })]).finally(() => clearTimeout(timer));
+      };
+      const pause = (k) => new Promise((ok) => setTimeout(ok, Math.random() * Math.min(200, 20 * k)));
+      function rest(method, headers, body) {
+        const run = async () => {
+          const r = await dep.fetch(`${dep.db}/${NODE}.json?access_token=${await dep.access()}`, { method, headers: { ...headers, ...body ? { "Content-Type": "application/json" } : {} }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(STEP_MS) });
+          if (!r.ok) throw Object.assign(new Error(`셈 ${method} 실패 ${r.status}`), { status: r.status });
+          return { json: await r.json(), etag: r.headers.get("etag") || "" };
+        };
+        return within(run(), STEP_MS);
+      }
+      let queue = [], busy = false;
+      function commit(change, ms) {
+        const op = { change, over: false };
+        const done = new Promise((ok, no) => {
+          op.ok = ok;
+          op.no = no;
+        });
+        queue.push(op);
+        if (!busy) {
+          busy = true;
+          pump();
+        }
+        return within(done, ms).finally(() => {
+          op.over = true;
+        });
+      }
+      async function pump() {
+        let ops = [], misses = 0, clash = 0;
+        for (; ; ) {
+          ops = [...ops, ...queue].filter((o) => !o.over);
+          queue = [];
+          if (!ops.length) {
+            busy = false;
+            return;
+          }
+          const stop = (e) => {
+            for (const o of ops) {
+              o.over = true;
+              o.no(e);
+            }
+            ops = [];
+            misses = clash = 0;
+          };
+          let got, cell;
+          try {
+            got = await rest("GET", { "X-Firebase-ETag": "true" });
+            if (!got.etag) throw new Error("셈 칸의 ETag 가 없음");
+          } catch (e) {
+            if (++misses >= READ_TRIES) stop(e);
+            continue;
+          }
+          ops = ops.filter((o) => !o.over);
+          let wrote = false;
+          const outs = [];
+          try {
+            cell = cellNow(got.json, Date.now());
+            for (const o of ops) {
+              const r = o.change(cell);
+              if (r.cell) {
+                cell = r.cell;
+                wrote = true;
+              }
+              outs.push(r.out);
+            }
+          } catch (e) {
+            stop(e);
+            continue;
+          }
+          if (wrote) {
+            try {
+              await rest("PUT", { "if-match": got.etag }, cell);
+            } catch (e) {
+              if (e.status === 412) await pause(++clash);
+              else stop(e);
+              continue;
+            }
+          }
+          ops.forEach((o, i) => {
+            o.over = true;
+            o.ok(outs[i]);
+          });
+          ops = [];
+          misses = clash = 0;
+        }
+      }
+      const over = (c, u) => !(c.dayU + u <= dep.dayUsd * 1e6) ? "day" : !(c.monthU + u <= dep.monthUsd * 1e6) ? "month" : "";
+      const reserve = (u) => ask(u, true);
+      const look = (u) => ask(u, false);
+      async function ask(u, take) {
+        try {
+          return await commit((c) => {
+            const why = over(c, u);
+            if (why) return { out: { ok: false, why } };
+            if (!take) return { out: { ok: true } };
+            return { cell: { ...c, dayU: c.dayU + u, monthU: c.monthU + u, dayN: c.dayN + 1, monthN: c.monthN + 1 }, out: { ok: true, hold: { day: c.day, month: c.month, u } } };
+          }, RESERVE_MS);
+        } catch (e) {
+          console.error("[spend] 셈을 잡지 못함", e && e.message);
+          return { ok: false, why: "db" };
+        }
+      }
+      async function settle(hold, u) {
+        const d = u - hold.u;
+        if (!d) return true;
+        try {
+          return await commit((c) => {
+            const sameDay = c.day === hold.day, sameMonth = c.month === hold.month;
+            if (!sameMonth) return { out: true };
+            return { cell: { ...c, dayU: sameDay ? Math.max(0, c.dayU + d) : c.dayU, monthU: Math.max(0, c.monthU + d) }, out: true };
+          }, SETTLE_MS);
+        } catch (e) {
+          console.error("[spend] 셈을 고치지 못함(잡은 값이 남음)", e && e.message);
+          return false;
+        }
+      }
+      return { reserve, look, settle };
+    }
+    module2.exports = { makeSpend: makeSpend2, readBody: readBody2, estimateU: estimateU2, actualU: actualU2, cellNow };
+  }
+});
 
 // admit.js
 var require_admit = __commonJS({
@@ -1036,6 +1230,7 @@ var require_guard = __commonJS({
 
 // index.js
 var functions = require("@google-cloud/functions-framework");
+var { makeSpend, readBody, estimateU, actualU } = require_spend();
 var DB = "https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app";
 var tok = { v: "", exp: 0 };
 async function access() {
@@ -1058,17 +1253,19 @@ async function dbPatch(path, body) {
 }
 var admitApi = require_admit().makeAdmit({ access, fetch: (...a) => fetch(...a) });
 var guard = require_guard().makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });
+var VER = "2.1";
 var ORIGINS = ["https://greenmarine26.github.io"];
-var MODELS = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5] };
+var MODELS = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5, [0.5, 2.5]] };
 var DAY_USD = Number(process.env.DAY_USD || 3);
+var MONTH_USD = Number(process.env.MONTH_USD || 30);
+var spend = makeSpend({ access, fetch: (...a) => fetch(...a), db: DB, dayUsd: DAY_USD, monthUsd: MONTH_USD });
 var MAX_TOKENS = 8e3;
+var COUNT_MS = 5e3;
 var GEM_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-pro-preview", "gemini-3.8-flash-lite-tts"];
 var GEM_PER_DAY = Number(process.env.GEM_PER_DAY || 2e3);
 var gemCalls = 0;
 var MAX_BODY = 12 * 1024 * 1024;
 var day = "";
-var spent = 0;
-var calls = 0;
 function kstDay() {
   return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 }
@@ -1087,7 +1284,7 @@ function fail(res, status, msg) {
 functions.http("claude", async (req, res) => {
   const okOrigin = cors(req, res);
   if (req.method === "OPTIONS") return res.status(okOrigin ? 204 : 403).send("");
-  if (req.method === "GET") return res.json({ ok: true, day, spent: Math.round(spent * 1e4) / 1e4, cap: DAY_USD, calls, gemCalls });
+  if (req.method === "GET") return res.json({ ok: true, ver: VER });
   if (!okOrigin) return fail(res, 403, "허용되지 않은 출처");
   if (req.method !== "POST") return fail(res, 405, "POST 만");
   if ((req.path || "") === "/guard") return guard.handle(req, res);
@@ -1101,15 +1298,20 @@ functions.http("claude", async (req, res) => {
   if (JSON.stringify(b).length > MAX_BODY) return fail(res, 400, "본문이 너무 큼");
   if (!MODELS[b.model]) return fail(res, 403, "허용되지 않은 모델 " + b.model);
   if (b.stream) return fail(res, 400, "흘려 받기 안 됨");
-  if (b.tools && !(Array.isArray(b.tools) && b.tools.every((t) => t && t.name === "web_search"))) return fail(res, 403, "허용되지 않은 도구");
+  if (b.tools && !(Array.isArray(b.tools) && b.tools.every((t) => t && t.name === "web_search" && t.type === "web_search_20250305" && Number.isInteger(t.max_uses) && t.max_uses >= 1 && t.max_uses <= 5))) return fail(res, 403, "허용되지 않은 도구");
   b.max_tokens = Math.min(Number(b.max_tokens) || 1024, MAX_TOKENS);
-  const d = kstDay();
-  if (d !== day) {
-    day = d;
-    spent = 0;
-    calls = 0;
+  const p = MODELS[b.model], shape = readBody(b);
+  if (shape.why) return fail(res, 403, shape.why);
+  const noRoom = (why) => fail(res, 403, why === "day" ? `오늘 창구 한도 ${DAY_USD}달러에 닿음 — 내일 다시` : why === "month" ? `이번 달 창구 한도 ${MONTH_USD}달러에 닿음 — 다음 달 다시` : "창구가 쓴 돈을 셀 수 없어 클로드를 부르지 않음");
+  let counted;
+  if (shape.docs) {
+    const room = await spend.look(estimateU(p, b, shape, 0));
+    if (!room.ok) return noRoom(room.why);
+    counted = await countInput(b, key);
+    if (counted === null) return fail(res, 400, "문서의 양을 셀 수 없어 클로드를 부르지 않음");
   }
-  if (spent >= DAY_USD) return fail(res, 403, `오늘 창구 한도 ${DAY_USD}달러에 닿음 — 내일 다시`);
+  const held = await spend.reserve(estimateU(p, b, shape, counted));
+  if (!held.ok) return noRoom(held.why);
   let r, j;
   try {
     r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -1122,13 +1324,27 @@ functions.http("claude", async (req, res) => {
   } catch (e) {
     return fail(res, 504, "클로드 응답 없음: " + (e && e.message));
   }
-  calls++;
-  const u = j && j.usage || {};
-  const p = MODELS[b.model];
-  const searches = u.server_tool_use && u.server_tool_use.web_search_requests || 0;
-  spent += ((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1) * p[0] / 1e6 + (u.output_tokens || 0) * p[1] / 1e6 + searches * 0.01;
+  const refused = r.status >= 400 && !!j && j.type === "error";
+  const used = refused ? 0 : r.ok ? actualU(p, j && j.usage) : null;
+  if (used !== null) await spend.settle(held.hold, used);
   res.status(r.status).json(j || { type: "error", error: { type: "proxy_error", message: "HTTP " + r.status } });
 });
+async function countInput(b, key) {
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages/count_tokens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: b.model, messages: b.messages, ...b.system === void 0 ? {} : { system: b.system } }),
+      signal: AbortSignal.timeout(COUNT_MS)
+    });
+    const n = r.ok ? (await r.json()).input_tokens : null;
+    if (Number.isSafeInteger(n) && n > 0) return n;
+    console.error("[spend] 문서 토큰 세기 실패", r.status);
+  } catch (e) {
+    console.error("[spend] 문서 토큰 세기 실패", e && e.message);
+  }
+  return null;
+}
 async function gemini(req, res, model, act) {
   if (!GEM_MODELS.includes(model)) return fail(res, 403, "허용되지 않은 제미나이 모델 " + model);
   const key = (process.env.GEMINI_KEY || "").trim();
@@ -1136,8 +1352,6 @@ async function gemini(req, res, model, act) {
   const d = kstDay();
   if (d !== day) {
     day = d;
-    spent = 0;
-    calls = 0;
     gemCalls = 0;
   }
   if (gemCalls >= GEM_PER_DAY) return fail(res, 429, `오늘 제미나이 창구 상한 ${GEM_PER_DAY}회에 닿음`);

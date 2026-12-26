@@ -130,6 +130,8 @@ export const fbRequestTermSnapshot = async (by) => { window.__calls.push({ fn: '
 export const fbResolveFeedback = async () => true;
 export const fbRestorePlanFromEdi = async () => true;
 export const fbRestoreVoyageFromArchive = async () => true;
+export const fbIsVoyageOpen = async () => false;
+export const fbVoyageRestoredAt = async () => 0;
 export const fbRetryUseReqLogFix = async () => true;
 export const fbRzorListSet = async () => true;
 export const fbRzorSeqAdd = async () => true;

@@ -28,7 +28,7 @@ import VoyagePage from './pages/VoyagePage.jsx';
 import Ferry1700Alert from './components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 작업 중 검수원 폰
 import { isSharedPc, onSharedPc, dropSharedLogin } from './sharedPc.js';   // 5.58-02: 회사 공용 PC
 import { dropGuardTokens } from './guardApi.js';
-import { readLastPlace, writeLastPlace, clearLastPlace, shutLastPlace, openLastPlace, touchLastPlace, placeHash, resumeVerdict } from './lastPlace.js';   // 5.73 마지막 자리(이 폰에만)
+import { readLastPlace, writeLastPlace, clearLastPlace, shutLastPlace, openLastPlace, touchLastPlace, placeHash, resumeVerdict, setPlaceWho, restorePlaceWho } from './lastPlace.js';   // 5.73 마지막 자리(이 폰에만)
 import { choiceForResume } from './resumeChoice.js';
 import { blockingHolderOf } from './equipHold.js';   // 5.73: 새 판 뒤 자동 재로그인의 호기 판정
 import { serverNow } from './workShift.js';
@@ -203,7 +203,7 @@ export default function App() {
       resumeRef.current = resume.inspector;
       return;   // 로그인 화면으로 밀지 않는다 — 아래 효과가 이어 받는다.
     }
-    if (h && h !== '#' && h !== '#/' && !h.startsWith('#/login')) pendingHashRef.current = h;
+    if (h && h !== '#' && h !== '#/' && !h.startsWith('#/login') && !(isSharedPc() && isScreenOn('find'))) pendingHashRef.current = h;   // 공용 PC 는 앞사람이 남긴 주소를 다음 사람에게 넘기지 않는다
     window.history.replaceState(null, '', '#/login');
     setRoute({ name: 'login' });
   }, []);
@@ -571,7 +571,7 @@ export default function App() {
       fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));
       clearLoginTime();
       _storage.set(SK.activeInspector, '');
-      touchLastPlace(lastInputRef.current); setResumeSpot(null);   // 5.73: 때는 마지막으로 만진 때
+      touchLastPlace(lastInputRef.current); setPlaceWho(''); setResumeSpot(null);   // 5.73: 때는 마지막으로 만진 때
       setInspector('');
       prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 선택 화면을 띄운 채 잠들었어도 재로그인은 로그인이다(오늘 고른 선박은 localStorage 에 남아 다시 안 묻는다)
       setAutoLogoutNotice(`${Math.round(IDLE_LOGOUT_MS / 60000)}분 동안 사용이 없어 자동 로그아웃됐습니다. 이름을 다시 선택하세요.`);
@@ -624,6 +624,7 @@ export default function App() {
   //  5.58-02 — 쓰는 도중 이 컴퓨터가 공용 PC 로 바뀌면 개인 기기일 때 열어 둔 로그인을 닫는다(비밀번호 없이 이어지지 않게). 처음부터 공용이면 아무 일도 안 한다.
   const closeSharedLogin = (via) => {   // 공용 PC 의 앞 로그인 닫기(여기와 로그인 화면에서 이름을 새로 고를 때)
     dropSharedLogin();
+    touchLastPlace(lastInputRef.current); setPlaceWho('');   // 공용 PC: 앞사람 자리는 남기고 읽는 문만 닫는다
     setResumeSpot(null);
     if (!inspector) return;
     logActivity('logout', { via });
@@ -781,7 +782,7 @@ export default function App() {
     const name = resumeRef.current;
     resumeRef.current = '';
     //  5.73: 새 판 뒤 자동 재로그인도 «마지막 자리» 와 한 벌 — 보던 주소가 마지막 자리의 배면 그 화면까지 되살린다. 주소는 보던 것 그대로.
-    const lp = isScreenOn('find') && !isSharedPc() ? readLastPlace() : null;
+    const lp = isScreenOn('find') && (!isSharedPc() || restorePlaceWho(name)) ? readLastPlace() : null;
     const at = parseHash(pendingHashRef.current || '');
     if (!lp || lp.name !== name || at.name !== 'voyage' || at.voyageKey !== lp.voyageKey) { handleSelectInspector(name); return; }
     //  자정을 넘겨 오늘 기억이 빈 때만 — 같은 조이거나 조를 묻지 않는 사람·배면 마지막 자리의 역할로 기억을 채운다. 목록·명단이 아직 없는 때라 때·조만 본다(판정은 같은 함수).
@@ -802,7 +803,7 @@ export default function App() {
     // TallyOne 1.3: 수동 로그아웃 기록 — Header ConfirmModal 확인을 거쳐 여기 도달한 시점이 확정
     loggingOutRef.current = true; setLiveLogin('');
     logActivity('logout', { via: 'manual' });
-    shutLastPlace(); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
+    shutLastPlace(inspector); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
     fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));   // V7.94-14: 서버에 로그아웃 즉시 마킹
     const loginTime = getLoginTime();
     const workDuration = loginTime ? (Date.now() - loginTime) : 0;

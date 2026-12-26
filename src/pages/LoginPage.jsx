@@ -18,7 +18,7 @@ import { inspectorStatus, WORKING_WINDOW_MS } from '../inspectorStatus.js';   //
 import { rememberMe, getMeToday } from '../meToday.js';   // 2.22: 오늘 로그인한 본인은 목록에 남는다
 import { NO_PORTMIS } from '../portMisCore.js';
 import { isScreenOn, subscribeScreens } from '../screenPick.js';   // 5.73 «돌아오기와 찾기»
-import { readLastPlace, readBayLast, resumeVerdict, seenText } from '../lastPlace.js';
+import { readLastPlace, readBayLast, resumeVerdict, seenText, setPlaceWho } from '../lastPlace.js';
 import { choiceForResume } from '../resumeChoice.js';
 import { useMinuteNow } from '../minuteClock.js';
 import { spotText } from '../find2/findCore.js';
@@ -135,24 +135,38 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
     const t = setTimeout(() => { openingRef.current = false; setOpening(false); setOpenStuck(true); }, 10000);
     return () => clearTimeout(t);
   }, [opening]);
+  const [sharedSpot, setSharedSpot] = useState(null);   // 공용 PC — 비밀번호가 맞은 사람의 마지막 자리(고르기 화면 맨 위 단추)
   const judgeRef = React.useRef(null);
-  judgeRef.current = () => {
-    if (!place) return { kind: 'none', why: 'empty' };
-    const n = place.name;
-    return resumeVerdict(place, {
-      on: findOn, shared: isSharedPc(), now: serverNow(),
+  judgeRef.current = (at, pwOk = false) => {
+    const seat = at || place;   // at — 공용 PC 에서 비밀번호를 거친 뒤 읽은 자리
+    if (!seat) return { kind: 'none', why: 'empty' };
+    const n = seat.name;
+    return resumeVerdict(seat, {
+      on: findOn, shared: isSharedPc(), pwOk, now: serverNow(),
       blocked: (isStaffOff(n) && !isOwnerName(n)) || (!!deletedStaff[n] && !isOwnerName(n)),
       rolesReady: staffRolesReady(), voyagesLoaded, inspectorsLoaded: Object.keys(inspectors || {}).length > 0,
       hasVoyage: (k) => !!(voyages && voyages[k]),
       execOnly: isExecOnly(n) && !isAdminUser(n), exempt: isShiftExempt(n),
-      choice: choiceForResume(place),
+      choice: choiceForResume(seat),
       holderOf: (vk, eq, sh) => blockingHolderOf(inspectors, ((voyages || {})[vk] || {}).info, vk, eq, n, serverNow(), sh),   // 공동 담당끼리는 막지 않는다
     });
   };
-  const commitSelect = (name) => {
+  const commitSelect = (name, opts) => {
     rememberMe(name);
     const prev = readWorkChoice(name);
     const want = wantRef.current; wantRef.current = '';
+    //  공용 PC — 본인 비밀번호를 확인한 때에만 읽는 문을 연다. 저절로 열지 않고 고르기 화면 맨 위에 단추를 둔다.
+    setSharedSpot(null);
+    setPlaceWho(isSharedPc() && opts && opts.pwOk ? name : '');
+    if (findOn && isSharedPc() && opts && opts.pwOk && !(isExecOnly(name) && !isAdminUser(name))) {
+      const p = readLastPlace();
+      const v = p && p.name === name ? judgeRef.current(p, true) : null;
+      if (v && ['go', 'held', 'view', 'shift'].includes(v.kind)) {
+        setSharedSpot({ name, place: p }); openChoice(name);
+        if (v.kind === 'shift') setChoiceVoyage(v.voyageKey);
+        return;
+      }
+    }
     if (findOn && !isSharedPc() && place && place.name === name) {
       if (want === 'change' && !(isExecOnly(name) && !isAdminUser(name))) { openChoice(name); return; }
       const v = judgeRef.current();   // 누른 때의 값으로 다시 판정(비밀번호 확인은 몇 초 걸린다)
@@ -258,7 +272,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         await refreshGuard();
       }
       setGateMode(null); setPw1(''); setRegDevice(false);
-      commitSelect(gateName);
+      commitSelect(gateName, { pwOk: true });
     } finally {
       setGateBusy(false);
     }
@@ -603,6 +617,18 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
               <div className="text-xxs text-dim-400">{choiceStage === 'role' ? '어떻게 들어오시겠습니까?' : '작업 선박 선택'}</div>
             </div>
           </div>
+          {sharedSpot && sharedSpot.name === choiceName && (() => {
+            const sp = sharedSpot.place, v = judgeRef.current(sp, true);
+            if (!['go', 'held', 'view'].includes(v.kind)) return null;
+            const ship = `${sp.vsl || String(sp.voyageKey).split('_')[0]} ${sp.mode === 'loading' ? '선적' : '양하'}`;
+            const spot = spotText(readBayLast(sp.voyageKey, sp.mode, sp.name));
+            return (
+              <button type="button" data-login-shared-go="1" onClick={() => onSelect(choiceName, v.choice, { kept: true, resume: { voyageKey: sp.voyageKey, mode: sp.mode, screen: v.kind === 'go' ? sp.screen : 'list', kind: v.kind, equip: v.equip || '', heldBy: v.holder || '' } })}
+                className="w-full mb-2 rounded-[18px] px-4 py-3 text-left text-base font-black bg-gradient-to-r from-act-dn to-act-hi text-act-on break-keep">
+                {v.kind === 'view' ? `보던 배로 — ${ship}` : v.kind !== 'held' && spot ? `하던 자리로 — ${ship}, ${spot}` : `하던 배로 — ${ship}`}
+              </button>
+            );
+          })()}
           {choiceStage === 'role' && free && (
             <div className="space-y-2">
               <div className="text-xs text-dim-300 bg-ink-900 border border-line rounded-pill p-3 leading-relaxed">

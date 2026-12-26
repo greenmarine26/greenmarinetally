@@ -107,6 +107,13 @@ export function idleBriefOf(key, v, voyages, flat = null, issues = null) {
   catch (e) { console.warn('[대기 화면] 개요 브리핑 실패', key, e); return ''; }
 }
 
+//  나간 배 — 터미널이 출항·완료로 적었거나 출항 예정이 여섯 시간 넘게 지났다(표식이 안 바뀐 지난 항차). 예정 목록에서 빼는 조건이자 «지금 마감할 배» 가 받는 조건 — 한 벌.
+export function isIdleGone(info, sched, now = Date.now()) {
+  const ts = String((info && info.terminalStatus) || '').trim().toLowerCase();
+  if (ts === 'departed' || ts === 'done') return true;
+  return !!(sched && sched.etdMs && sched.etdMs < now - 6 * 3600000);
+}
+
 //  대기 화면의 줄 — 출항·완료한 배는 빼고 일정 순(일정 모르는 배는 끝). working 에 든 키는 «작업 중» 으로 맨 위.
 export function buildIdleRows(voyages, { schedOf = null, workingKeys = [], now = Date.now(), infoOf = null } = {}) {   // 5.69: infoOf — 선석을 보여도 되는지 거른 항차 정보(portMisMatch.shownInfo)
   const wk = new Set(workingKeys || []);
@@ -114,12 +121,10 @@ export function buildIdleRows(voyages, { schedOf = null, workingKeys = [], now =
   for (const [key, v] of Object.entries(voyages || {})) {
     if (!v || !v.info || !v.info.vsl) continue;   // 정보가 빈 껍데기 항차는 줄을 만들지 않는다
     const info = v.info;
-    const ts = String(info.terminalStatus || '').trim().toLowerCase();
     const working = wk.has(key);
-    if (!working && (ts === 'departed' || ts === 'done')) continue;
     let sched = {};
     try { sched = (schedOf && schedOf(info)) || {}; } catch (e) { console.warn('[대기 화면] 일정 읽기 실패', key, e); }
-    if (!working && sched.etdMs && sched.etdMs < now - 6 * 3600000) continue;   // 출항 예정이 여섯 시간 넘게 지난 배(표식이 안 바뀐 지난 항차)
+    if (!working && isIdleGone(info, sched, now)) continue;
     const modes = { discharge: idleModeState(v, 'discharge'), loading: idleModeState(v, 'loading') };
     const hasCn = modes.discharge.edi + modes.discharge.list + modes.loading.edi + modes.loading.list > 0;
     let flat = null, issues = [];

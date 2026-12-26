@@ -96,7 +96,7 @@ console.log('건1 — 양하·선적이 모두 끝나면 자동 완료(순수 �
   ok(/dischargeDoneAuto: null, dischargeDoneCancelled: null/.test(hp) && /loadingDoneAuto: null, loadingDoneCancelled: null/.test(hp), '양하/선적 구역을 지울 때 자동·취소 표식도 같이 지운다');
   ok(/autoDone=\{!!inspector && !_viewOnly && !HIDDEN_STAFF\.includes\(inspector\) && !isTester\(inspector\)\}/.test(hp), '조회만·클로드 테스터 계정·테스터 직급은 자동 쓰기 끔');
   ok(/autoCompleteTargets\(voyage, \{ remD: _aRemD, remL: _aRemL, canWrite: true \}\)/.test(hp) && /\[배지\] sticky/.test(hp) && /\[자동 완료\] 저장 실패/.test(hp), 'ShipRow useEffect(departBadgeAt 방식) · 실패는 console.warn');
-  ok(/doComplete = async \(row\)/.test(cd) && /onClick=\{\(\) => setConfirmKey\(r\.key\)\}/.test(cd) && /수석 완료 저장/.test(cd), '수석 완료 저장 단추·doComplete 는 지우지 않았다(수동 안전망)');
+  ok(/const doComplete = \(row\) => completeVoyage\(row, /.test(cd) && /export async function completeVoyage\(row, /.test(require('fs').readFileSync(require('path').join(process.argv[3], 'src/doneCore.js'), 'utf8')) && /onClick=\{\(\) => setConfirmKey\(r\.key\)\}/.test(cd) && /수석 완료 저장/.test(cd), '수석 완료 저장 단추·doComplete 는 지우지 않았다(수동 안전망)');
   ok(/자동 완료됨/.test(cd) && /검수 진행 중/.test(cd) && /dischargeDoneAuto/.test(cd), '수석 대시보드가 «자동 완료됨 / 검수 진행 중» 을 보인다');
 }
 

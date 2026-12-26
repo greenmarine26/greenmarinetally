@@ -15,6 +15,7 @@
      여기는 ①20초마다·재료가 바뀔 때 다시 재고 ②질문(noteMirAsk)·열람(noteMirOpen)·못 답함(missed)·완료 대수 증가(workDone)·
      작업 선박 선택(workPick)을 그 벌에 알리고 ③얼굴 버튼에 `mir-mood-<key>` 클래스와 작은 표시를 얹을 뿐이다. 그림은 검수사 그림 그대로다. */
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { isScreenOn } from '../screenPick.js';
 import { X } from 'lucide-react';   // 5.23-04: 닫기 단추 그림
 import { currentMirMood, subscribeMirMood, noteMirAsk, noteMirOpen, mirMoodEvent, MIR_MOODS, YARD_SPEAK } from '../mir.js';   // 3.56: 기분 한 벌([mirMood] 절)
 import MirFace from './MirFace.jsx';   // 4.07: 실사 미르 얼굴(기분별 사진 한 칸 + 몸짓)
@@ -282,7 +283,7 @@ export default function MirFab({ voyages, inspector, isChief = false, portMisDat
       }
       //  ② 재료 — 열린 항차(live) > 질문 속 배(shipCtx) > 전 항차(flat).
       const useLive = lv && lv.voyageKey && (!sc || sc.key === lv.voyageKey);
-      const chiefData = await ensureChiefData(t, !useLive && !sc);
+      const chiefData = { ...(await ensureChiefData(t, !useLive && !sc)), tallyRecentDays: isScreenOn('done') ? 7 : undefined };   // «끝난 배» 를 켠 기기만 지난 7일로 센다
       //  날씨는 물었을 때만 받는다(작업창과 같은 한 벌 fetchWeatherText).
       //  담당자·속도 표는 그것 없이는 답이 안 나오는 물음에만 기다린다(2.5초까지). 그 밖의 말은 쥔 값으로 바로 답하고 다시 읽기만 시작한다.
       const [ccNow, spNow, epNow] = await Promise.all([
