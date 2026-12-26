@@ -1114,7 +1114,7 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.15-01</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.16</span></div>
 </header>
 <div id="cxHead" class="cx-head"></div>
 <div id="cxLate" class="cx-late" hidden></div>
@@ -1604,8 +1604,9 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.81-01';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
-window.__CONEV='ConeOne 3.15-01';   // ★ 3.15-01 (TallyOne 5.81-01) 미르의 클로드 부름에 이 폰의 로그인 증표를 싣는다(mir-core 의 claudePass 한 벌)
+window.__APPV='TallyOne 5.82';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__CONEV='ConeOne 3.16';   // ★ 3.16 (TallyOne 5.82) 배 목록·고른 배의 대수와 작업·도선 시각이 검수앱 홈과 같은 글(mir-core 의 appCountsOf·schedPartsOf·pilotLineOf 한 벌) · 자리 없는 컨은 대수에 넣고 «자리 아직 N대» · 콘 계산은 자리 있는 컨만
+// (앞 판) window.__CONEV='ConeOne 3.15-01';   // ★ 3.15-01 (TallyOne 5.81-01) 미르의 클로드 부름에 이 폰의 로그인 증표를 싣는다(mir-core 의 claudePass 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.15';   // ★ 3.15 (TallyOne 5.81) 늦는 배 알림 — 배 목록의 작업 시각 줄 아래와 고른 배의 맨 위에 검수앱과 같은 앞 항구(인천) 글(판정·글은 mir-core 의 prevPort 한 벌)
 // (앞 판) window.__CONEV='ConeOne 3.14';   // ★ 3.14 (TallyOne 5.75) 승인 전 화면 새 모습 — 단추가 첫 화면에, 안내·QR 은 접기 · 18시간 지난 폰은 한 번에 다시 요청 · 약속 위반 까닭과 그때 요청서 · 10초 끊김 · «기기인식번호».
 // (앞 판) window.__CONEV='ConeOne 3.13-01';   // ★ 3.13-01 (TallyOne 5.73-01) 막힌 화면에서 요청을 못 보냈을 때 같은 말과 영어를 되풀이하지 않는다(useReqSendFailText 한 벌)
@@ -2296,6 +2297,7 @@ async function _loadVoyageList(){
     state.voyages=[]; state.voyErr=friendlyErr(e, '작업 목록을 불러오지 못했습니다');
   }
   state.loadingVoyages=false; render();
+  cxCountsLoad().catch(e=>console.warn('[콘 3.16] 대수 세기 실패', e));
 }
 
 // 항차 선택 → 양하/선적 raw EDI를 받아 기존 parseEDI로 처리
@@ -2315,6 +2317,7 @@ async function selectVoyage(voyageKey, opt){
   state.voyageKey=voyageKey;
   //  감사(R2): 도면(양하|선적)이 떠 있는 채로 다른 배가 골라질 수 있다(미르 고양이는 도면 위에 뜬다) — 앞 배 도면과 가로 잠금이 남지 않게 닫는다.
   try{ if(window.ConeCargoPlan && window.ConeCargoPlan.isOpen && window.ConeCargoPlan.isOpen()) window.ConeCargoPlan.close(); }catch(e){ console.warn('[콘앱 2.60] 앞 배 카고플랜 닫기 실패:', e); }
+  cxPick(voyageKey).catch(e=>console.warn('[콘 3.16] 고른 배 대수 세기 실패', e));   // 머리 대수 먼저
   { const _L=cxLast(); state.multiCount = (_L && _L.k===voyageKey && _L.n) ? _L.n : 4; }   // 3.13: 곳당 수는 배와 함께 기억
   _cxResumed = !!(opt && opt.auto);
   coneLogVoyage(v);   // ★ 3.04: 어느 배를 열었는지(부두 포함) 하루 한 번만 접속 기록 — 실패해도 이어 간다
@@ -2601,6 +2604,213 @@ function cxNoteHtml(x){
   return '<span class="pp-line late" data-prevport="1" data-late="1">🚢 '+ctEsc(x.head)+(x.when?'<b data-late-when="1">'+ctEsc(x.when)+'</b>':'')+ctEsc(x.tail)+'</span>';
 }
 function cxPutHtml(el, html){ if(el && el._pp!==html){ el._pp=html; el.innerHTML=html; } }
+/* ══ ConeOne 3.16 (TallyOne 5.82) — 일정과 대수를 검수앱 홈과 한 벌로(검수사 2026-12-26 «콘앱과 검수앱의 일정이 같아야 합니다» · «갯수가 틀리면 안됩니다»).
+     셈·글은 mir-core.js(src/home/homeCore.js)가 만든다. 여기는 그 함수가 먹는 자료를 읽어 주고(바뀐 것만 — ETag) 받은 글을 적는다.
+     목록이 먼저 뜨고 대수는 «세는 중» 뒤에 채운다. 못 읽었으면 수를 지어내지 않고 «대수 확인 못 함». */
+const _cxCnt={};    // 항차키 → { st:'ok'|'fail', c:appCountsOf 결과 }
+const _cxNode={};   // 경로 → { etag, val }
+let _cxCntBusy=null, _cxCntRetry=0, _cxPm=null, _cxPmAt=0;
+function cxSchedRaw(v){ const pd=String(v.planDate||''); return pd ? pd.split('~').map(x=>x.trim().slice(5)).join(' ~ ') : ''; }   // 판정 번들이 오기 전 잠깐 — 선석배정 원문
+function cxVoyOf(v){   // 판정 함수가 먹는 항차 — 일정 칸(_etaMs 들)을 검수앱 홈과 같은 함수로 채운다
+  const M=window.ConeMir, info=v._info||{};
+  const look=_cxPm ? M.lookPortMis(_cxPm, info) : null;
+  const pb=M.pierBerthOf(info, look);
+  const sc=M.scheduleOf({ info, pier:pb.pier, pilotForecast:state.pilotForecast||{}, pm:pb.pm, shipCount:M.shipCountOf(state.voyages) });
+  return { key:v.key, info, _pm:pb.pm, _pier:pb.pier, _berth:pb.berth, _etaMs:sc.etaMs, _etdMs:sc.etdMs, _etaSrc:sc.src, _shipWide:sc.shipWide };
+}
+let _cxRun=0; const _cxWait=[];
+async function cxGet(path, shallow, prio){   // 동시에 8개까지(3.00-01 과 같은 까닭). 고른 배(prio)는 줄 맨 앞
+  if(_cxRun>=8) await new Promise(res=>{ if(prio) _cxWait.unshift(res); else _cxWait.push(res); }); else _cxRun++;
+  try{
+    const prev=_cxNode[path];
+    const headers={ 'X-Firebase-ETag':'true' }; if(prev && prev.etag) headers['If-None-Match']=prev.etag;
+    const r=await fbFetch(`${path}.json${shallow?'?shallow=true':''}`, shallow?undefined:{ headers });
+    if(!shallow && r.status===304 && prev) return prev.val;
+    if(!r.ok) throw new Error('HTTP '+r.status+' '+path);
+    const val=await r.json();
+    if(!shallow) _cxNode[path]={ etag:(r.headers&&r.headers.get)?r.headers.get('ETag'):null, val };
+    return val;
+  } finally { const nx=_cxWait.shift(); if(nx) nx(); else _cxRun--; }
+}
+async function cxVoyData(v, prio){   // 셈에 드는 자료(판정 번들 없이 받는다) — 원문(raw)은 시프팅·키자리에 쓸 때만, X-RAY·검산 기록은 안 받는다. 터미널 계획은 양하가 있는 배만(MFN·MGN)
+  const base='voyages/'+encodeURIComponent(v.key);
+  const get=(p,sh)=>cxGet(p, sh, prio);
+  const top=(await get(base, true))||{};
+  const out={}, jobs=[];
+  for(const k in top) if(k!=='info' && k!=='discharge' && k!=='loading' && !(k==='catosPlan' && !top.discharge)){
+    if(top[k] && typeof top[k]!=='object' && top[k]!==true){ out[k]=top[k]; continue; }
+    jobs.push(get(base+'/'+k).then(x=>{ out[k]=x; }));
+  }
+  const kids={};
+  for(const m of ['discharge','loading']) if(top[m]) kids[m]=(await get(base+'/'+m, true))||{};
+  const has=m=>!!(kids[m] && (kids[m].raw || kids[m].ediContainers));
+  const keyShip=/^OBWH/i.test(String(v.key));   // 키자리 배(keySlots) 는 원문으로 가린다
+  const needRaw=keyShip || !!top.keepOnboard || (!top.restowList && has('discharge') && has('loading'));
+  for(const m in kids){
+    out[m]={};
+    for(const k in kids[m]){
+      if(k==='xrayList' || k==='ckBad' || (k==='raw' && !needRaw)) continue;
+      if(kids[m][k]!==true){ out[m][k]=kids[m][k]; continue; }
+      jobs.push(get(base+'/'+m+'/'+k).then(x=>{ out[m][k]=x; }));
+    }
+  }
+  await Promise.all(jobs);
+  return out;
+}
+/* PORT-MIS 는 검수앱 홈의 일정·출항 판정이 쓰는 배가 있을 때 — 일정이 없거나, 작업 시작이 12시간 안(이미 시작·지난 것 포함)이라 남은 대수에 따라 출항 배지로 넘어갈 수 있는 배 */
+let _cxPmP=null;
+function cxPmEnsure(prio){
+  const near=(state.voyages||[]).some(v=>{ const st=Date.parse(String(v.planDate||'').split('~')[0].trim().replace(' ','T')); return !Number.isFinite(st) || st < Date.now()+12*3600000; });
+  if(!near || (_cxPm && Date.now()-_cxPmAt < 10*60000)) return Promise.resolve();   // 받은 지 10분 안이면 다시 묻지 않는다(배마다 묻지 않게)
+  if(!_cxPmP) _cxPmP=cxGet('port_mis_data', false, prio).then(x=>{ _cxPm=x; _cxPmAt=Date.now(); }, e=>console.warn('[콘 3.16] PORT-MIS 신고를 못 받았습니다 — 선석배정·도선으로 일정을 봅니다:', e)).finally(()=>{ _cxPmP=null; });
+  return _cxPmP;
+}
+/* 한 배 다시 세기 — 안 바뀐 자료는 304. 세는 중에 또 부르면 끝난 뒤 한 번 더 센다 */
+const _cxOne={}, _cxAgain={};
+function cxCountOne(v, prio){
+  if(_cxOne[v.key]){ _cxAgain[v.key]=true; return _cxOne[v.key]; }
+  const run=(async()=>{
+    do{
+      _cxAgain[v.key]=false;
+      try{
+        const [data]=await Promise.all([cxVoyData(v, prio), cxPmEnsure(prio)]);
+        for(let i=0; i<600 && !(window.ConeMir && window.ConeMir.appCountsOf); i++) await new Promise(res=>setTimeout(res,200));
+        const M=window.ConeMir; if(!M || !M.appCountsOf) throw new Error('판정 번들이 아직 없습니다');
+        const da=['discharge','loading'].map(m=>(data[m]&&data[m].dataAt)||null);
+        const voy=M.foldVoyage(v.key, Object.assign(cxVoyOf(v), data));   // 검수앱 구독이 화면에 내보내기 전과 같은 손질 한 벌
+        _cxCnt[v.key]={ st:'ok', c:M.appCountsOf(voy, state.pilotForecast||{}), da, data:Object.assign(cxVoyOf(v), data) };
+      }catch(e){ if(!(_cxCnt[v.key]&&_cxCnt[v.key].st==='ok')) _cxCnt[v.key]={ st:'fail' }; console.warn('[콘 3.16] 대수 자료를 못 읽었습니다 —', v.key, e); }
+      cxLatePaint(); if(v.key===state.voyageKey) cxDraw();
+    } while(_cxAgain[v.key]);
+    return _cxCnt[v.key].st==='ok';
+  })().finally(()=>{ delete _cxOne[v.key]; });
+  _cxOne[v.key]=run;
+  return run;
+}
+let _cxPickP=null;   // 고른 배를 세는 동안 다른 배는 새로 시작하지 않는다
+function cxPick(key){
+  const v=(state.voyages||[]).find(x=>x.key===key); if(!v) return Promise.resolve();
+  const p=cxCountOne(v, true).finally(()=>{ if(_cxPickP===p) _cxPickP=null; });
+  _cxPickP=p; return p;
+}
+/* 30초 갱신이 읽은 dataAt 이 셀 때와 다르면 다시 센다(리스트·EDI 가 새로 올라온 것) */
+function cxDataAtSeen(key, now){
+  const x=_cxCnt[key]; if(!x || x.st!=='ok') return;
+  if(['discharge','loading'].some((m,i)=>now[m]!=null && now[m]!==x.da[i])) cxPick(key).catch(e=>console.warn('[콘 3.16] 새 자료 대수 세기 실패', e));
+}
+function cxCountsLoad(){
+  if(_cxCntBusy) return _cxCntBusy;
+  if(!(state.voyages&&state.voyages.length)) return Promise.resolve();
+  _cxCntBusy=(async()=>{
+    const near=v=>{ const st=Date.parse(String(v.planDate||'').split('~')[0].trim().replace(' ','T')); return Number.isFinite(st) ? Math.abs(st-Date.now()) : 1e15; };
+    let failed=0;
+    //  고른 배 → 작업일이 가까운 배
+    const list=state.voyages.slice().sort((a,b)=>(b.key===state.voyageKey)-(a.key===state.voyageKey) || near(a)-near(b)); let i=0;
+    const one=async()=>{ while(i<list.length){ if(_cxPickP) await _cxPickP; const v=list[i++]; if(!(await cxCountOne(v))) failed+=1; } };
+    await Promise.all([one(),one(),one()]);
+    //  못 읽은 배는 다시 — 20초부터 두 배씩, 길어도 5분
+    if(failed){ _cxCntRetry=Math.min(_cxCntRetry+1, 5); setTimeout(()=>cxCountsLoad().catch(e=>console.warn('[콘 3.16] 대수 다시 세기 실패', e)), Math.min(20000*Math.pow(2,_cxCntRetry-1), 300000)); }
+    else _cxCntRetry=0;
+  })().finally(()=>{ _cxCntBusy=null; });
+  return _cxCntBusy;
+}
+/* 미르 «몇 대» — 머리와 같은 수(검수앱 홈 대수)로 답한다. 물음이 «(이 배) 양하/선적 (모두) 몇 대야» · «몇 대 남았어» 뿐일 때만 받는다.
+   날짜·사람·선사·통과화물·조건이 한 글자라도 섞이면 종전 길(''). */
+const CX_MIR_COUNT=/^(이배는?|본선은?|지금)?(전체|총)?((양하|선적)(이랑|하고|랑|과|와)?){0,2}(은|는)?(모두|전부|총|다|전체)?(?:(몇대|몇개|대수)(는|가)?(야|냐|니|지|인가|인가요|예요|에요|이야|입니까|이에요|죠|지요)?|(몇대|몇개)(나)?남(았어|았어요|았냐|았지|았니|았나|았나요|음|아|니))$/;
+//   물음에 붙은 배 이름(코드·양하/선적 항차 번호)은 떼고 견준다. 고른 배가 아니면 셈이 있는 배만 — 목록의 배 코드만 배 이름으로 본다(선사 코드는 남아서 안 받는다).
+function cxMirShip(q){
+  let rest=String(q||'');
+  const U=x=>String(x||'').toUpperCase();
+  const code=v=>U(v.vsl||String(v.key).split('_')[0]);
+  const word=(t,tail)=>new RegExp('(?<![A-Za-z0-9])'+String(t).replace(/[^A-Za-z0-9]/g,'\\$&')+'(?![A-Za-z0-9])'+(tail||''),'gi');
+  const nums=v=>{ const x=_cxCnt[v.key], a=(x&&x.data&&x.data.info)||{}, b=v._info||{}; return [String(v.key).split('_')[1], a.voy, a.voy_d, a.voy_l, b.voy, b.voy_d, b.voy_l].filter(Boolean).map(U); };
+  const list=state.voyages||[], cur=list.find(v=>v.key===state.voyageKey); if(!cur) return null;
+  const named=[...new Set(list.map(code))].filter(c=>c && word(c).test(rest));
+  if(named.length>1) return null;
+  let v=cur;
+  if(named.length && named[0]!==code(cur)){
+    let c=list.filter(x=>code(x)===named[0] && _cxCnt[x.key] && _cxCnt[x.key].st==='ok');
+    if(c.length>1) c=c.filter(x=>nums(x).some(n=>word(n).test(rest)));
+    if(c.length!==1) return null;
+    v=c[0];
+  }
+  if(named.length) rest=rest.replace(word(named[0],'(의|는|은)?'),' ');
+  for(const n of new Set(nums(v))) rest=rest.replace(word(n),' ');
+  return { v, rest, other: v.key!==cur.key };
+}
+async function cxMirCount(q){
+  if(!state.voyageKey) return '';
+  const t=cxMirShip(q); if(!t) return '';
+  const w=t.rest.replace(/[\s?!.,·\/~]/g,''), hit=w.match(CX_MIR_COUNT);
+  if(!hit) return '';
+  if(!(await ensureMir(9000)) || !window.ConeMir) return '';
+  const pending=!!hit[11];
+  const key=t.v.key;
+  if(t.other) await cxCountOne(t.v, true);   // 다른 배는 완료가 30초마다 오지 않으니 지금 다시 센다(안 바뀐 자료는 304)
+  else if(!(_cxCnt[key]&&_cxCnt[key].st==='ok')) await cxPick(key);
+  const c=cxC(key);
+  if(!c) return '대수 확인 못 함 — 자료를 못 읽었습니다. 잠시 뒤 다시 물어봐 주세요.';
+  const both=/양하/.test(q) && /선적/.test(q);
+  const modes=(!both && (/선적/.test(q)?['loading']:/양하/.test(q)?['discharge']:null)) || ['discharge','loading'];
+  //  자료가 아직 없는 쪽(전체 0 · 캔슬 아님)은 «0대» 라 하지 않는다 — 물은 쪽이 다 그러면 종전 길(배정 수·«자료가 아직» 답)
+  const none=m=>!c[m].cancelled && !c[m].total;
+  if(modes.every(none)) return '';
+  const name=t.other ? String(t.v.vsl||key.split('_')[0]).toUpperCase()+' ' : '';
+  return modes.map(m=>{ const a=c[m], nm=name+(m==='loading'?'선적':'양하'), done=t.other?a.done:cxAppDone(m);
+    if(a.cancelled) return nm+(m==='loading'?'은':'는')+' 전량 캔슬입니다.';
+    if(none(m)) return nm+' 자료 아직입니다.';
+    const base=pending ? `${nm} ${Math.max(0,a.total-done)}대 남았습니다(전체 ${a.total}대).` : `${nm} ${a.total}대입니다(완료 ${done}대).`;
+    return base+(a.noPos?` 자리를 아직 모르는 컨이 ${a.noPos}대 있습니다.`:''); }).join('\n');
+}
+/* 고른 배의 홈 대수 — { total, done, noPos, units } | null(아직 못 셌다) */
+function cxNoPosText(key){
+  const c=cxC(key); if(!c) return '';
+  return [['양하', c.discharge.noPos], ['선적', c.loading.noPos]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]+'대').join(' · ');
+}
+function cxAppLine(v){
+  const x=_cxCnt[v.key];
+  if(!x) return '<span style="color:#94a3b8">콘앱 세는 중…</span>';
+  if(x.st!=='ok') return '<span style="color:#fbbf24">대수 확인 못 함</span>';
+  const c=cxC(v.key), d=c.discharge, l=c.loading, rzor=/^RZOR/i.test(String(v.vsl||v.key));
+  if(!(d.total || l.total || v.planDis || v.planLod)) return '';
+  const N=(n)=>n==null?'–':n;
+  const gapD=(v.planDis!=null)?(d.total-v.planDis):null, gapL=(v.planLod!=null)?(l.total-v.planLod):null;
+  const off=(gapD!=null&&gapD!==0)||(gapL!=null&&gapL!==0);
+  const tail=((gapD==null&&gapL==null) || (!d.total && !l.total)) ? ''
+    : (off ? ` <span style="color:#fbbf24">(${[gapD,gapL].map(g=>g==null?'–':(g>0?'+':'')+g).join('/')})</span>` : ' <span style="color:#4ade80">✓</span>');
+  const miss=[['양하',d],['선적',l]].filter(a=>a[1].noPos>0).map(a=>`${a[0]} ${a[1].total}대 · 자리 아직 ${a[1].noPos}대`).join(' / ');
+  return `<span title="콘앱 = 검수앱 홈과 같은 대수 ↔ 터미널 배정목록 수량. 배정 수량은 예정치가 섞일 수 있어 참고치입니다." style="color:#7dd3fc">콘앱 <b>${d.total}/${l.total}</b></span>`
+    + ` &nbsp;·&nbsp; <span style="color:#a3a3a3">터미널 <b>${N(v.planDis)}/${N(v.planLod)}</b></span>${tail}`
+    + (miss?`<br><span style="color:#fbbf24">${miss}</span>`:'')
+    + (rzor?`<br>양하 ${d.total} · 선적 ${l.total} (배 전체)`:'');
+}
+function cxNoPosNote(){   // 콘 계산 맨 위 — 자리를 모르는 컨은 계산에 없다. 알릴 것이 없으면 resultArea 에 아무것도 넣지 않는다(빈 칸이어야 저절로 계산한다).
+  const ra=document.getElementById('resultArea'); if(!ra) return;
+  if(!state.opening && !state.disch && !state.stow && state.voyageKey){ const sp=ra.querySelector('.loading'); if(sp) sp.remove(); }   // 자료가 없어 계산을 못 하는 배에 «불러오는 중» 이 남지 않게
+  const t=state.voyageKey ? cxNoPosText(state.voyageKey) : '', x=_cxCnt[state.voyageKey];
+  const html = t ? `<div data-nopos="1" style="border:2px solid #f59e0b;background:#fde047;color:#1f1300;border-radius:12px;padding:12px;margin:0 0 10px;font-size:16px;font-weight:800;word-break:keep-all">⚠ 자리 없는 ${ctEsc(t)}는 콘 계산에 없음</div>`
+    : (x && x.st==='fail' ? '<div class="card"><p style="color:#fbbf24;margin:0;font-size:14px">⚠ 대수 확인 못 함 — 자리 없는 컨이 있는지 모릅니다</p></div>' : '');
+  let el=document.getElementById('cxNoPos');
+  if(!html){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='cxNoPos'; ra.insertBefore(el, ra.firstChild); }
+  cxPutHtml(el, html);
+}
+function cxDayPaint(){   // 일정 글·도선 글·대수 줄
+  const M=window.ConeMir; if(!M || !M.scheduleOf) return;
+  for(const v of (state.voyages||[])){
+    const vk=voy=>document.querySelector(`#cx-pick [${voy}="${CSS.escape(v.key)}"]`);
+    const s=vk('data-sched'), p=vk('data-pilot'), a=vk('data-app');
+    if(!s && !p && !a) continue;
+    try{
+      const voy=cxVoyOf(v);
+      const c=cxC(v.key), badge=c ? c.departBadge : null;
+      if(s){ cxPutHtml(s, ctEsc(M.schedPartsOf(voy, badge).text)); s.parentElement.hidden=false; }
+      if(p){ const t=M.pilotLineOf(voy, state.pilotForecast||{}, badge); cxPutHtml(p, ctEsc(t)); p.hidden=!t; }
+      if(a){ cxPutHtml(a, cxAppLine(v)); a.dataset.appcnt = c ? c.discharge.total+','+c.loading.total : ''; a.hidden=!a.innerHTML; }
+    }catch(e){ console.warn('[콘 3.16] 일정·대수 줄을 그리지 못했습니다 —', v.key, e); }
+  }
+  cxNoPosNote();
+}
 /* 상자 높이(--cx-late)는 여기 한 곳에서 잰다 — 머리 아래에 붙는 것들이 모두 이 값을 더한다. 상자가 없으면 0(종전 자리). */
 function cxLateMeasure(){
   const bar=document.getElementById('cxLate'); if(!bar) return;
@@ -2613,6 +2823,7 @@ if(window.ResizeObserver) new ResizeObserver(function(){ cxLateMeasure(); }).obs
 /* 본 적 있는 항차 — 목록 받기가 실패해 state.voyages 가 비어도 고른 배의 판정과 빌릴 다른 배 자료가 남게. */
 const _cxSeen={};
 function cxLatePaint(){
+  try{ cxDayPaint(); }catch(e){ console.warn('[콘 3.16] 일정·대수 그리기 실패', e); }
   try{
     for(const v of (state.voyages||[])) if(v && v._info) _cxSeen[v.key]=v;
     const M=window.ConeMir;
@@ -2639,7 +2850,7 @@ function cxLatePaint(){
 let _cxLateTry=0;
 async function cxLateLoad(){
   const got=await ensureMir(30000);
-  if(got){ cxLatePaint(); return; }
+  if(got){ cxLatePaint(); cxCountsLoad().catch(e=>console.warn('[콘 3.16] 대수 세기 실패', e)); return; }
   _cxLateTry+=1;
   const wait=Math.min(15000*_cxLateTry, 60000);
   console.warn('[콘 3.15] 늦는 배 알림: 판정 번들(mir-core.js)을 못 받았습니다(신호·서버) — '+(wait/1000)+'초 뒤 다시 받습니다.');
@@ -2660,6 +2871,7 @@ async function cxInfoRefresh(){
     await Promise.all([one(),one(),one(),one()]);
     if(!miss) state.infoAt=Date.now();
     render();
+    cxCountsLoad().catch(e=>console.warn('[콘 3.16] 대수 다시 세기 실패', e));   // 안 바뀐 것은 304
   }finally{ _cxInfoBusy=false; }
 }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden){ cxLatePaint(); cxInfoRefresh().catch(e=>console.warn('[콘 3.15] 배 정보 다시 받기 실패', e)); } });
@@ -2682,8 +2894,8 @@ function cxSigTop(host){
   if(isLoloShip() && state._loloFilter){
     const d=state._loloFilter.disch, l=state._loloFilter.stow;
     const _v=(state.voyages||[]).find(x=>x.key===state.voyageKey);   // 배 고르는 판과 같은 수(배 전체)
-    const lt = `선적은 전체 ${(_v&&_v.ediL) || (state.stow && state.stow.virtual ? ctPlanTotal('loading') : (l?l.total:0))}대`;
-    if(d) line('cx-rzor', `<span>양하는 LOLO만 ${d.kept}대(전체 ${d.total}) · ${lt}</span>`);
+    const la=cxApp('loading'), lt = !la ? '선적 대수 세는 중' : (la.total || la.cancelled) ? `선적은 전체 ${la.total}대` : '선적 자료 아직';
+    if(d) line('cx-rzor', `<span>양하는 LOLO만 ${d.kept}대(전체 ${cxApp('discharge')?cxApp('discharge').total:'세는 중'}) · ${lt}</span>`);
   }
 }
 /* 머리 — 배 단추 · 양하/선적 완료/전체 · 자료 이름과 시각(알림 자리 겸) */
@@ -2694,12 +2906,14 @@ function cxHeadHtml(r){
   const ship = '<button type="button" class="cx-ship" id="voyPickOpen"><b>'+ctEsc(name)+'</b><small>'+ctEsc(window.__CONEV||'')+'</small></button>';
   if(!state.voyageKey) return state.opening ? ship+'<div class="cx-src">불러오는 중</div>' : ship;
   const live = CT.key===state.voyageKey && CT.at;
-  const row=(label,mode,sd)=>{
-    if(!sd || !sd.ediRows) return label+' —';
-    const n=ctPlanTotal(mode); if(!n) return label+' —';
-    return label+' '+(live ? ctDoneOf(mode)+'/'+n : n);
+  //  3.16: 머리의 대수 = 검수앱 홈의 대수(시프팅은 따로 적는다). 아직 못 셌으면 «세는 중», 못 읽었으면 «대수 확인 못 함».
+  const x=_cxCnt[state.voyageKey];
+  const row=(label,mode)=>{
+    const a=cxApp(mode); if(!a || !a.total) return label+' —';
+    return label+' '+(live ? cxAppDone(mode)+'/'+a.total : a.total);
   };
-  const cnt='<div class="cx-cnt">'+row('양하','discharge',state.disch)+'<br>'+row('선적','loading',state.stow)+'</div>';
+  const cnt='<div class="cx-cnt">'+(!x ? '대수 세는 중' : x.st!=='ok' ? '대수 확인 못 함'
+    : row('양하','discharge')+(cxC(state.voyageKey).shift?' <small style="font-size:11px">+시프팅 '+cxC(state.voyageKey).shift+'</small>':'')+'<br>'+row('선적','loading'))+'</div>';
   const now=Date.now(); const last = r ? r.lastAt : 0;
   let src;
   if(CT.key!==state.voyageKey) src='<div class="cx-src">받는 중…</div>';
@@ -2784,7 +2998,7 @@ function cxPlaceResult(panel){
 }
 function cxAutoCalc(){
   const b=document.getElementById('calcBtn'), ra=document.getElementById('resultArea');
-  if(!b || b.disabled || !ra || ra.innerHTML.trim()) return;
+  if(!b || b.disabled || !ra || (ra.innerHTML.trim() && !(ra.childElementCount===1 && ra.firstElementChild.id==='cxNoPos'))) return;   // 3.16: 알림 상자만 있으면 빈 칸으로 본다
   state._cxAutoCalc=true;
   Promise.resolve(runCalc()).catch(e=>console.warn('[콘 3.13] 콘 계산 실패', e)).finally(()=>{ state._cxAutoCalc=false; });
 }
@@ -3114,6 +3328,7 @@ async function ctFetch(){
     //  ctGet 은 없는 노드·숫자를 {} 로 돌려준다 — 숫자만 시각으로 본다. 첫 값은 기준으로 삼고 그 뒤 바뀐 것만 «자료 갱신»이다.
     const _da = (x)=> (typeof x==='number' && x>0) ? x : null;
     const _daNow = {discharge:_da(daD), loading:_da(daL)};
+    if(typeof cxDataAtSeen==='function') cxDataAtSeen(CT.key, _daNow);   // 5.82: 리스트·EDI 가 새로 올라오면 대수를 다시 센다
     const _changed = ['discharge','loading'].filter(m => CT.dataAt[m] !== null && _daNow[m] !== null && _daNow[m] !== CT.dataAt[m]);
     const _daPrev = CT.dataAt;
     //  ⚠ 재감사 지적 — 못 읽은(null) 모드는 기준을 **유지**한다. null 로 덮으면 다음 사이클이 «바뀜»을 못 보고 새 값을 기준 삼아 그 사이 온 완성본을 영영 놓친다.
@@ -3731,18 +3946,58 @@ function ctDrawRows(mode){
 }
 /* ★ 2.47 «전체 대수» 한 벌 — 완료 판정·상태 카드·작업량 줄의 분모. 리스트만 있는 배는 리스트 대수(`total`), 아니면 자리 있는 계획 행 수.
    (가상 행은 실린 만큼만 생기므로 `ediRows.length` 를 분모로 쓰면 «실린 수 = 전체» 가 되어 언제나 완료다 — 그래서 한 벌로 뗐다.) */
+// 3.16: 검수앱 홈 대수를 읽는 자리는 cxC 하나 — 전체·완료·자리 없는 수·출항 배지가 같은 셈에서 나온다. 아직 못 셌으면 null.
+//   고른 배는 30초마다 받는 completed 를 같은 손질(빈 FR 묶음·번호 변경·키자리)에 넣어 홈과 같은 함수로 다시 센다(x.live). 센 것이 있으면 그것이 최신이다.
+function cxC(key){
+  const x=(typeof _cxCnt==='object') ? _cxCnt[key] : null; if(!x || x.st!=='ok') return null;
+  const M=(typeof window==='object') ? window.ConeMir : null;
+  if(x.data && M && M.foldVoyage && key===state.voyageKey && CT.key===key && CT.at){
+    const cp=CT.comp||{};
+    if(!x.live || x.live.d!==cp.discharge || x.live.l!==cp.loading){
+      try{
+        const voy=Object.assign({}, x.data);
+        for(const m of ['discharge','loading']) if(voy[m]) voy[m]=Object.assign({}, voy[m], { completed:cp[m]||{} });
+        const f=M.foldVoyage(key, voy);
+        x.live={ d:cp.discharge, l:cp.loading, c:M.appCountsOf(f, state.pilotForecast||{}), comp:{ discharge:(f.discharge&&f.discharge.completed)||{}, loading:(f.loading&&f.loading.completed)||{} } };
+      }catch(e){ console.warn('[콘 3.16] 완료 다시 세기 실패 — 셀 때의 수를 씁니다:', e); x.live={ d:cp.discharge, l:cp.loading, c:x.c, comp:null }; }
+      if(typeof cxLatePaint==='function') setTimeout(cxLatePaint, 0);   // 목록의 대수·출항 글도 같이
+    }
+  }
+  return x.live ? x.live.c : x.c;
+}
+function cxApp(mode){ const c=cxC(state.voyageKey); return c ? c[mode] : null; }
+function cxAppDone(mode){
+  const a=cxApp(mode); if(!a) return null;
+  const x=_cxCnt[state.voyageKey];
+  if(!(CT.key===state.voyageKey && CT.at) || x.live) return a.done;
+  const set=new Set(a.units); let n=0; for(const cn in ((CT.comp||{})[mode]||{})) if(set.has(cn)) n++;
+  return n;
+}
 /* ★ ConeOne 3.00-01 — 완료 대수 한 벌. 검수앱 progressOf(utils.js)와 같이 «작업 계획(평택분+시프팅)에 든 컨 중 완료 기록이 있는 것»만 센다.
    계획 행이 없으면(리스트만 온 가상 계획 등) 완료 기록 수 그대로(종전). 분모 ctPlanTotal 과 같은 행에서 세므로 100% 를 넘지 않는다. */
 function ctDoneOf(mode){
-  const cp = (CT.comp && CT.comp[mode]) || {};
+  let cp = (CT.comp && CT.comp[mode]) || {};
   const s = mode==='discharge' ? state.disch : state.stow;
-  if(s && s.virtual) return Object.keys(cp).length;
+  const a = cxApp(mode);
+  //  묶음 배는 대표번호에만 완료 기록이 있다 — 손질한 완료 기록(전체 대수와 같은 유닛)도 함께 센다. 원 기록은 그대로 두어 줄지 않는다.
+  const lv = (a && _cxCnt[state.voyageKey].live) || null;
+  if(lv && lv.comp) cp = Object.assign({}, lv.comp[mode], cp);
   const set = new Set(ctPlanRows(mode).map(function(r){ return String((r && r.cn) || '').toUpperCase(); }).filter(Boolean));
-  if(!set.size) return Object.keys(cp).length;
+  if(a) a.units.forEach(cn=>set.add(String(cn).toUpperCase()));   // 3.16: 자리를 아직 모르는 컨(홈 대수에 든 것)도 센다
+  if((s && s.virtual && !a) || !set.size) return Object.keys(cp).length;
   let n = 0; for(const cn in cp){ if(set.has(String(cn).toUpperCase())) n++; }
   return n;
 }
-function ctPlanTotal(mode){ const s = mode==='discharge' ? state.disch : state.stow; if(s && s.virtual) return Number(s.total)||0; return ctPlanRows(mode).length; }
+/* 작업량 분모 = 계획 행(자리 있는 평택분 + 시프팅) + 홈 대수 가운데 자리가 아직 없는 컨 */
+function ctPlanTotal(mode){
+  const s = mode==='discharge' ? state.disch : state.stow; const a = cxApp(mode);
+  if(s && s.virtual) return a ? a.total : (Number(s.total)||0);
+  const rows = ctPlanRows(mode);
+  if(!a) return rows.length;
+  const real = new Set(rows.map(r=>String((r&&r.cn)||'').toUpperCase()).filter(Boolean)), units = new Set(a.units);
+  const miss = a.units.filter(cn=>!real.has(cn)).length, stand = rows.filter(r=>!units.has(String((r&&r.cn)||'').toUpperCase()) && /^__|^[A-Z]{3}[^UJZ]/.test(String((r&&r.cn)||'__'))).length;
+  return rows.length + Math.max(0, miss - stand);
+}
 /* 계획 요약(모드별) — 베이 짝 → {deck1: 가장 낮은 데크단, n1: 그 단의 칸 수, rows1: 'bay-row' 목록}. 계획 rows 가 바뀔 때만 다시 센다. */
 let _ctPlanCache = { key:null, discharge:{}, loading:{} };
 function ctPlanSummary(mode){
@@ -4091,13 +4346,15 @@ function ctCountLine(mode, k){
   const eqs = Object.keys(k.byEq).sort().map(e=>`${ctEsc(e)} ${k.byEq[e]}`).join(' · ');
   const cones = [k.deck?`데크콘 ${verb} ${k.deck}`:'', k.deck1?`1단 콘 없음 ${k.deck1}`:'', k.hold?`홀드콘 ${verb} ${k.hold}(콘 ${k.holdCones}개)`:'', k.holdB?`홀드 바닥 ${k.holdB}`:'', k.holdU?`받침 미상 ${k.holdU}`:'', k.hold0?`40ft 홀드 ${k.hold0}`:''].filter(Boolean).join(' · ');
   const n = k.n + (k.term||0);
-  return `<b>${mode==='loading'?'선적':'양하'} ${n}${total?'/'+total:''}대</b>${eqs?' · '+eqs:''}${k.term?` · 터미널 ${k.term}대(자리 없음)`:''}${cones?' — '+cones:''}`;
+  const _sh=state._shiftAdded && state._shiftAdded[mode==='loading'?'stow':'disch'];
+  return `<b>${mode==='loading'?'선적':'양하'} ${n}${total?'/'+total:''}대</b>${_sh?`(시프팅 ${_sh} 포함 작업)`:''}${eqs?' · '+eqs:''}${k.term?` · 터미널 ${k.term}대(자리 없음)`:''}${cones?' — '+cones:''}`;
 }
 
 function ctDoneHtml(r){
   const hh = (ms)=>cxHHMM(ms);
   const cl = ['discharge','loading'].filter(m=>r.total[m]>0)
-    .map(m=>`${m==='loading'?'선적':'양하'} <b>${r.done[m]}/${r.total[m]}</b>`).join(' · ');
+    .map(m=>{ const a=cxApp(m), has=a&&a.total;   // 5.82: 완료 상자의 수 = 머리의 수
+      return `${m==='loading'?'선적':'양하'} <b>${has?cxAppDone(m)+'/'+a.total:r.done[m]+'/'+r.total[m]}</b>`; }).join(' · ');
   const cones = ['discharge','loading'].map(m=>{ const k=r.count[m]; if(!k||!k.n) return '';
     const verb = m==='loading' ? '꽂기' : '빼기';
     const seg=[k.deck?`데크콘 ${verb} ${k.deck}`:'', k.hold?`홀드콘 ${verb} ${k.hold}(콘 ${k.holdCones}개)`:'', k.deck1?`1단 콘 없음 ${k.deck1}`:'', k.holdB?`홀드 바닥 ${k.holdB}`:'', k.holdU?`받침 미상 ${k.holdU}`:'', k.hold0?`40ft 홀드 ${k.hold0}`:''].filter(Boolean).join(' · ');
@@ -4139,7 +4396,7 @@ function ctRender(){
     //    종전엔 빈 완료로 «선적 0/62 · 0%» 를 써 넣어, 읽기가 실패하는 동안 0 이 굳었다(검수앱은 19~21/62 — 2026-11-13 5.00 라이브 확인 PCSZ 2635W).
     if(kp && CT.key===state.voyageKey && CT.at){
       const set=(i,val,sub)=>{ const k=kp.children[i]; if(!k) return; const v=k.querySelector('.k-val'), b=k.querySelector('.k-sub'); if(v) v.textContent=val; if(b) b.textContent=sub; };
-      const D=r.total.discharge, L=r.total.loading, dd=r.done.discharge, dl=r.done.loading;
+      const D=(cxApp('discharge')||{}).total||0, L=(cxApp('loading')||{}).total||0, dd=cxAppDone('discharge'), dl=cxAppDone('loading');
       if(D>0) set(1, `${dd}/${D}`, `남은 ${Math.max(0,D-dd)}대 · ${Math.round(dd/D*100)}%`);
       if(L>0) set(2, `${dl}/${L}`, `남은 ${Math.max(0,L-dl)}대 · ${Math.round(dl/L*100)}%`);
       const k0=kp.children[0]; if(k0){ const b=k0.querySelector('.k-sub'); const voy=(CT.voyShow||CT.voy)?('항차 '+(CT.voyShow||CT.voy)):'항차 미상';
@@ -4375,11 +4632,11 @@ function render(){
   const _sel=(state.voyages||[]).find(v=>v.key===state.voyageKey)||null;
   const _sa = state._shiftAdded;   // ConeOne 2.7: 시프팅으로 더해진 대수(내림/실음 각각)
   //  ★ 2.47: 전체 대수는 `ctPlanTotal` 한 벌 — 리스트만 있는 배는 리스트 대수(종전엔 자리 있는 행만 세어 «자료 없음»이었다).
-  const _dn=(state.disch&&state.disch.ediRows)?ctPlanTotal('discharge'):null;
-  const _ln=(state.stow&&state.stow.ediRows)?ctPlanTotal('loading'):null;
+  const _dn=cxApp('discharge')&&cxApp('discharge').total?cxApp('discharge').total:null;   // 3.16: 검수앱 홈의 대수(시프팅 따로)
+  const _ln=cxApp('loading')&&cxApp('loading').total?cxApp('loading').total:null;
   //  2.27: 진행 수(완료) — 콘 타이밍이 30초마다 받아 둔 정본 completed. 아직 못 받았으면 null(종전 표기).
-  const _kd=(CT.key===state.voyageKey && CT.at)?ctDoneOf('discharge'):null;
-  const _kl=(CT.key===state.voyageKey && CT.at)?ctDoneOf('loading'):null;
+  const _kd=(CT.key===state.voyageKey && CT.at)?cxAppDone('discharge'):null;
+  const _kl=(CT.key===state.voyageKey && CT.at)?cxAppDone('loading'):null;
   const _fin = _dn!=null && _ln!=null && _kd!=null && _kl!=null
     && ((_dn>0||_ln>0)) && (_dn===0||_kd>=_dn) && (_ln===0||_kl>=_ln);
   const _typeShort = state.shipType==='container' ? '컨테이너선'
@@ -4397,11 +4654,11 @@ function render(){
        진행 수는 정본 `completed`(터미널 반영분 포함, 30초 갱신 CT.comp). 자료를 못 받았으면 종전처럼 대수만 보인다. */
     ['양하', _dn==null?'—':(_kd==null?String(_dn):`${_kd}/${_dn}`),
       //  ★ 2.68 (Fable 판정 ②): 콘 계산은 시프팅 포함 그대로(«내리고 싣고 두 가지뿐») — 부제만 늘 «평택 N + 시프팅 M» 으로 갈라 보인다(검수앱 양하 = 평택분).
-      _dn==null?'자료 없음':((_sa&&_sa.disch? `평택 ${_dn-_sa.disch} + 시프팅 ${_sa.disch}` + (_kd==null?'':' · ') : (_kd==null?'대':''))
+      _dn==null?'자료 없음':((_sa&&_sa.disch? `시프팅 ${_sa.disch} 따로` + (_kd==null?'':' · ') : (_kd==null?'대':''))
         + (_kd==null?'':`남은 ${Math.max(0,_dn-_kd)}대 · ${_dn?Math.round(_kd/_dn*100):0}%`)),
       'var(--accent2)', _dn!=null],
     ['선적', _ln==null?'—':(_kl==null?String(_ln):`${_kl}/${_ln}`),
-      _ln==null?'자료 없음':((_sa&&_sa.stow? `평택 ${_ln-_sa.stow} + 시프팅 ${_sa.stow}` + (_kl==null?'':' · ') : (_kl==null?'대':''))
+      _ln==null?'자료 없음':((_sa&&_sa.stow? `시프팅 ${_sa.stow} 따로` + (_kl==null?'':' · ') : (_kl==null?'대':''))
         + (_kl==null?'':`남은 ${Math.max(0,_ln-_kl)}대 · ${_ln?Math.round(_kl/_ln*100):0}%`)),
       'var(--add)', _ln!=null],
     ['선종', _typeShort, state.shipType?'확인됨':'[신호]에서 고르세요',
@@ -4631,51 +4888,11 @@ function render(){
       listHtml+=`<button class="voy-item ${sel?'sel':''}" data-vk="${v.key}" ${v.noEdi?'style="opacity:.55"':''}>
         <div class="vi-top"><b>${v.vsl}</b> ${tags.join('')}</div>
         <div class="vi-sub">${(v.voyShow||v.voy)?('항차 '+(v.voyShow||v.voy)):''}${v.noEdi?' · 검수앱에서 EDI 업로드 후 계산 가능':''}</div>
-        ${(()=>{ // ConeOne 1.7(검수사 메모 2026-08-18): *"콘앱도 검수앱처럼 입출항 도선 작업예정시간
-          //   양적하 갯수 터미널갯수 볼수있게 해주세요"* — 작업예정시간은 planDate 앞자리(이미 작업시작으로
-          //   환산돼 온다, 수집기 _to_work_start). 뒷자리는 출항.
-          const pd=String(v.planDate||''); if(!pd) return '';
-          const F=(ms)=>{ if(ms==null) return ''; const d=new Date(ms), p=(n)=>String(n).padStart(2,'0');
-            return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-          const a=_planMs(pd.split('~')[0]), b=_planEnd(v);
-          if(a==null&&b==null) return '';
-          return `<div class="vi-sub" style="color:#c4b5fd">📅 작업 ${F(a)||'미상'}${b!=null?' ~ '+F(b):''}<span data-pp-mark="${v.key}"></span></div>`;
-        })()}
+        ${/* 5.82 / ConeOne 3.16 — 작업 시각 글·도선 글·대수는 검수앱 홈과 같은 함수(mir-core.js)가 만든다. 콘앱에서 따로 세거나 짓지 않는다. */''}
+        ${v.planDate?`<div class="vi-sub" style="color:#c4b5fd">📅 작업 <span data-sched="${v.key}">${ctEsc(cxSchedRaw(v))}</span><span data-pp-mark="${v.key}"></span></div>`:`<div class="vi-sub" style="color:#c4b5fd" hidden>📅 작업 <span data-sched="${v.key}"></span><span data-pp-mark="${v.key}"></span></div>`}
         <span data-pp="${v.key}"></span>
-        ${(()=>{ // 1.7-01(검수사 확정 2026-08-18): *"콘앱 양하/선적 터미널 양하/선적 이렇게"*
-          //   출처별로 묶어 한 줄에 나란히 — 양하/선적을 «/» 로 붙여 눈으로 바로 대조된다.
-          const has = v.ediD || v.ediL || v.planDis || v.planLod;   // 3.13: 0/0 에 «✓» 를 붙이지 않는다
-          if(!has) return '';
-          const N=(x)=>x==null?'–':x;
-          const gapD=(v.planDis!=null)?(v.ediD-v.planDis):null, gapL=(v.planLod!=null)?(v.ediL-v.planLod):null;
-          const off=(gapD!=null&&gapD!==0)||(gapL!=null&&gapL!==0);
-          const tail=((gapD==null&&gapL==null) || (!v.ediD && !v.ediL)) ? ''
-            : (off ? ` <span style="color:#fbbf24">(${[gapD,gapL].map(g=>g==null?'–':(g>0?'+':'')+g).join('/')})</span>` : ' <span style="color:#4ade80">✓</span>');
-          return `<div class="vi-sub" title="콘앱이 받은 대수(검수앱 자료) ↔ 터미널 배정목록 수량. 배정 수량은 예정치가 섞일 수 있어 참고치입니다 — 확정 전에는 어긋나는 것이 정상입니다.">`
-            + `<span style="color:#7dd3fc">콘앱 <b>${v.ediD}/${v.ediL}</b></span>`
-            + ` &nbsp;·&nbsp; <span style="color:#a3a3a3">터미널 <b>${N(v.planDis)}/${N(v.planLod)}</b></span>${tail}</div>`;
-        })()}
-        ${/^RZOR/i.test(String(v.vsl||v.key)) ? `<div class="vi-sub">양하 ${v.ediD||0} · 선적 ${v.ediL||0} (배 전체)</div>` : ''}
-        ${(()=>{ const code=(v.vsl||'').toUpperCase();
-          const pf=(state.pilotForecast||{})[code];
-          // V9.38: **콘앱은 판정하지 않는다.** 출항 전환 규칙은 검수앱 src/badgeRule.js 한 곳에 있고,
-          //   검수앱이 전환하는 순간 info.departBadgeAt 을 기록하므로 여기서는 그 결과만 읽는다.
-          // 2.50-02 (검수사 2026-09-21 «출항 시간은 포트미스 도선협회 두곳자료로 사용합니다»): 터미널 합계 자료의 출항 ETD·지연 표시는 없앴다.
-          //   콘앱은 PORT-MIS 를 받지 않으므로 도선 예보 출항만 보인다. 이 항차 작업창(planDate) 앞뒤 12시간 안의 예보만 인정한다.
-          const _departed = !!v.departBadgeAt || String(v.terminalStatus||'').toLowerCase()==='departed';
-          if(_departed && pf && pf.nextDep){
-            const P=_planMs;   // ConeOne 1.6-02: 복제본 제거 — 공용 _planMs 한 벌
-            const pd=String(v.planDate||''), a=pd?P(pd.split('~')[0].trim()):null,
-                  b=pd.includes('~')?P(pd.split('~')[1].trim()):null, t=P(pf.nextDep);
-            if(t&&(a||b)&&t>=((a||b)-12*3600000)&&t<=((b||a)+12*3600000)){
-              return `<div class="vi-sub" style="color:#fbbf24">🚢 출항 <b>${_pfShort(pf.nextDep)}</b> <span style="color:#94a3b8">⚓도선</span></div>`;
-            }
-          }
-          if(!pf||(!pf.nextDep&&!pf.nextArr)) return '';
-          const a=pf.nextArr?`입항 <b style="color:#34d399">${_pfShort(pf.nextArr)}</b>`:'';
-          const d=pf.nextDep?`출항 <b style="color:#fbbf24">${_pfShort(pf.nextDep)}</b>`:'';
-          return `<div class="vi-sub" style="color:#7dd3fc">⚓ 도선 ${[a,d].filter(Boolean).join(' · ')}</div>`;
-        })()}
+        <div class="vi-sub" data-app="${v.key}">${(v.hasD||v.hasL||v.planDis||v.planLod)?'<span style="color:#94a3b8">콘앱 세는 중…</span>':''}</div>
+        <div class="vi-sub" data-pilot="${v.key}" style="color:#7dd3fc" hidden></div>
       </button>`;
     }
     if(_folded) listHtml+='</details>';
@@ -4698,7 +4915,7 @@ function render(){
       🔩 콘 계산하기
     </button>
     ${((state.stow||state.disch)&&!state.shipType)?'<div class="hint" style="color:var(--accent)">[신호] 탭에서 선종을 먼저 고르세요.</div>':''}
-    ${!(state.stow||state.disch)?'<div class="hint">머리의 배 이름을 눌러 배를 고르세요.</div>':''}
+    ${!(state.stow||state.disch)?'<div class="hint">'+(state.voyageKey?'자리 있는 자료가 없어 콘 계산을 할 수 없습니다.':'머리의 배 이름을 눌러 배를 고르세요.')+'</div>':''}
     ${(state.voyageKey&&(!state.disch||!state.stow))?'<div class="hint">'+(!state.disch?(_ediReadFail.discharge?'양하 자료를 못 받았습니다(신호) — 배를 다시 골라 주세요. ':'이 작업엔 양하 EDI가 없습니다. '):'')+(!state.stow?(_ediReadFail.loading?'선적 자료를 못 받았습니다(신호) — 배를 다시 골라 주세요. ':'이 작업엔 선적 EDI가 없습니다. '):'')+'있는 자료만으로 콘 계산합니다.</div>':''}
   `;
   P.cnt.appendChild(act);
@@ -5497,6 +5714,7 @@ async function mirAsk(q, opt){   // 2.79: opt.workOnly — 콘 질문바(작업�
   let _yard=null;   // 2.58: 야드 질문이거나 대화가 살아 있을 때(«응»이 야드 칩으로 풀릴 수 있다) 읽는다 — 판정은 파서 한 벌(2차 시뮬 2 · 감사 1)
   try{ const CM=window.ConeMir; if(CM&&CM.parseNaturalQuery&&(CM.parseNaturalQuery(q).yardQuery||(CM.mirThreadAlive&&CM.mirThreadAlive({voyageKey:state.voyageKey||'', inspector:(function(){ try{ return localStorage.getItem('master_active_inspector_v1')||''; }catch(_){ return ''; } })()})))) _yard=await coneYardStatus(); }catch(e){ _yard=null; }
   try{ coneMoodNote('ask'); }catch(e){}   // ★ 2.52: 시키는 일이 있었다 — 심심함 시계를 되감는다
+  try{ const n=await cxMirCount(q); if(n) return n; }catch(e){ console.warn('[콘 3.16] 미르 대수 답 실패 — 종전 길로:', e); }   // 다른 배 이름이 붙어도 셈이 있으면 배를 옮기지 않고 답한다
   const shipA=await mirShipFirst(q);   // ★ 2.69: 질문 속 배가 지금 배와 다르면 그 배로 옮기거나(열 수 있음) 그 배 기준으로 답한다(못 엶)
   if(shipA) return shipA;
   const opened=await mirTryOpen(q);
@@ -7179,7 +7397,7 @@ function renderResults(groups){
   const ra=document.getElementById('resultArea');
   const keys=Object.keys(groups).map(Number).sort((a,b)=>a-b)
     .filter(k=>{const g=groups[k];return (g.stow.deck+g.stow.ele+g.stow.hold+g.disch.deck+g.disch.ele+g.disch.hold)>0;});
-  if(!keys.length){ ra.innerHTML='<div class="card"><div class="empty-note">인식된 베이가 없습니다. EDI를 쓰거나, 사진이면 더 또렷하게 찍어주세요.</div></div>'; return; }
+  if(!keys.length){ ra.innerHTML='<div class="card"><div class="empty-note">'+(cxNoPosText(state.voyageKey)?'자리가 아직 없어 콘 작업표를 낼 수 없습니다.':'인식된 베이가 없습니다. EDI를 쓰거나, 사진이면 더 또렷하게 찍어주세요.')+'</div></div>'; cxNoPosNote(); return; }
 
   // 행 데이터 만들기
   const baseRows=keys.map(k=>{
@@ -7323,6 +7541,7 @@ function renderResults(groups){
     <button class="btn-share" id="btnTxt">📋 텍스트 복사</button>
   </div>`;
   ra.innerHTML=html;
+  cxNoPosNote();
   bindResultTabs();
   bindConeQa();  // V7.55 콘 질문바
   enterResultMode('calc');

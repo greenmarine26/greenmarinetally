@@ -593,7 +593,8 @@ async function pick2(p, k) { await p.click('#cxNav [data-tab=sig]'); await pick(
     await t.ctx.close();
     // ── RZOR 한 줄 · 곳당 — 판정은 소스 함수로
     const src = fs.readFileSync(path.join(ROOT, 'public/cone.html'), 'utf8');
-    ok('RZOR 한 줄은 state._loloFilter.disch 를 쓰고 선적은 전체', /양하는 LOLO만 \$\{d\.kept\}대\(전체 \$\{d\.total\}\)/.test(src) && /선적은 전체/.test(src));
+    //  5.82: «전체» 는 머리와 같은 수(검수앱 홈 대수 cxApp)다 — 종전 옛 셈 d.total 은 머리와 달랐다.
+    ok('RZOR 한 줄은 state._loloFilter.disch 를 쓰고 선적은 전체', /양하는 LOLO만 \$\{d\.kept\}대\(전체 \$\{cxApp\('discharge'\)/.test(src) && /선적은 전체/.test(src));
     ok('PLAN 저절로 열기는 상수 하나로 끈다', /const CX_AUTO_PLAN = true;/.test(src));
     // ── 360×740 · 3안(글씨 큰 안) 도면 맞춤
     t = await open(browser, { w: 360, h: 740, ls: { coneAllowOk: '1', cone_seen_intro: '1', master_skin_v1: '3' } }); p = t.page;

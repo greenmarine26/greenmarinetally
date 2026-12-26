@@ -51,7 +51,7 @@ try {
   ok('⑥ 타항분이 없는 배는 그대로 돌려준다', U.dropOtherPortRecords({ discharge: { records: { A: { cn: 'A', pod: 'KRPTK' } } } }).discharge.records.A.pod === 'KRPTK');
   //  ⑤ 화면 — 올리기가 이 한 벌을 부르고, ⚡ 지금 처리가 방향마다 그 방향 항차를 보낸다
   const vp = read('src/data-tab/useDataTab.js'), hp = require('./home_src.cjs').homeSrc();
-  ok('⑤ 들어오는 자리(_postVoyage·보관 항차)가 dropOtherPortRecords 를 부른다', (read('src/firebase.js').match(/dropOtherPortRecords\(/g) || []).length >= 2);
+  ok('⑤ 들어오는 자리(_postVoyage·보관 항차)가 dropOtherPortRecords 를 부른다', ((read('src/voyageFold.js') + read('src/firebase.js')).match(/dropOtherPortRecords\(/g) || []).length >= 2);
   ok('⑤ 리스트 올리기가 listOtherPortDrops 를 부른다', /listOtherPortDrops\(cnMap, mode, sec\.ediContainers, sec\.completed\)/.test(vp));
   ok('⑤ ⚡ 지금 처리 — 양하 voy_d||voy · 선적 voy_l 을 자료 있는 방향마다(선적 항차 먼저 고르던 줄 없음)', /modeDone\?\.hasD \? _dV/.test(hp) && /modeDone\?\.hasL \? _lV/.test(hp) && !/const _voy = voyage\?\.info\?\.voy_l \|\|/.test(hp));
 } catch (e) { bad += 1; console.log('  ✘ 실행 오류 — ' + (e && e.stack || e)); }

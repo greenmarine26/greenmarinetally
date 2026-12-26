@@ -82,7 +82,7 @@ import { findTwinCandidate, getBayPairs } from './twin.js';
 import { bayGroupCenter } from './swapGrade.js';
 import { mirKnowledge, mirKnowledgeMulti } from './data/mirKnowledge.js';
 import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
-import { isoCheckDigit, isoFixLastDigit, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
+import { isoCheckDigit, isoFixLastDigit, virtualPassOf, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
 import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테스터(«클로드»·«클로드2») 말은 사전에 익히지 않는다(검수사 2026-11-27 «테스터는 익히지 않음»)   // 5.27: 묶음 답의 컨번호 검산(nlSearch 가 쓰는 것과 같은 한 벌)
 import { PORT_CODE_KR } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
 import { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP } from './coneKnowledge.js';
@@ -2549,7 +2549,7 @@ function _answerOneRawCore(query, ctx) {
     try {
       const _fctx = ctx || {};
       const _shipC = S(info.vsl || c.vsl || '').toUpperCase();
-      const H = { ask: (s2) => answerOneRaw(s2, { ..._fctx, _fieldSub: true, accepted: false, modeChoice: 'both', _trace: {} }), isoCheckDigit, isoFixLastDigit, isoToLabel, vsl: _shipC,
+      const H = { ask: (s2) => answerOneRaw(s2, { ..._fctx, _fieldSub: true, accepted: false, modeChoice: 'both', _trace: {} }), isoCheckDigit, isoFixLastDigit, virtualPassOf, isoToLabel, vsl: _shipC,
         portName: (code) => PORT_CODE_KR[String(code || '').toUpperCase()] || '',
         //  다음 기항 — 배에 남는 화물(평택 출항 쪽 컨의 POD)로 — utils.nextPortAfterPtk 의 화물 판정과 같은 문턱(1.5배). 원문 EDI 는 콘앱에 없어서 두 앱이 같은 재료(펼친 컨 행)로 센다.
         //  ★ 5.28-05 — PORT-MIS 차항지(출항 답의 «다음 항구» 와 같은 칸)가 있으면 그것이 답이다. 화물로 센 항은 참고로만(2026-11-27 클로드2 시험 — 출항 답은 NINGBO, 다음 기항 답은 상해).
@@ -6213,7 +6213,8 @@ export function fieldSplitAnswer(q0, cs, H) {
   }
   //  ② 리스트 전체 검산 — «컨번호 체크디지트 틀린 거 리스트에 있나 검증해줘»
   if (/체크\s*디지트|체크디짓|검산/.test(qm) && /검증|틀린\s*거|있나|전체|목록/.test(qm) && !/달라|다르|한\s*자리/.test(qm) && H.isoCheckDigit) {
-    const bad = ptk.filter((c) => c.cn && H.isoCheckDigit(c.cn) === false);
+    const virt = H.virtualPassOf ? H.virtualPassOf(ptk.map((c) => c.cn)) : () => false;
+    const bad = ptk.filter((c) => c.cn && H.isoCheckDigit(c.cn) === false && !virt(c.cn));   // 5.82: 가상번호는 검산 대상이 아니다
     if (!bad.length) return { id: 'cdList', a: `✅ 이 항차 평택분 ${ptk.length}대 — 컨번호 검산(ISO 6346)이 안 맞는 번호가 없어요.` };
     return { id: 'cdList', a: `⚠ 검산(ISO 6346)이 안 맞는 컨번호 ${bad.length}대\n` + bad.slice(0, 20).map((c) => `  ${c.cn} · ${c._mode === 'loading' ? '선적' : '양하'}${H.isoFixLastDigit ? ` (맞으려면 ${H.isoFixLastDigit(c.cn).slice(-1)})` : ''}`).join('\n') + (bad.length > 20 ? `\n  … 외 ${bad.length - 20}대` : '') + '\n실물 번호와 대조해 보세요.' };
   }

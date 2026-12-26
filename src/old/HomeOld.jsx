@@ -19,8 +19,9 @@ import { isVisibleStaff, isExecOnly } from '../staffList.js';   // 1.41: 수석 
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
 import ScrollTopButton from '../components/ScrollTopButton.jsx';   // 2.82-02: 스크롤 긴 화면 TOP 버튼(공용 한 벌)
 import { setHomeSheetClose } from '../backHandler.js';   // 4.25 2차: 폰 시트가 열려 있으면 뒤로가기(App 홈 가드)가 시트만 닫는다
-import { _two, lastWorkAt, shrinkToBase64, planCompareAppOf, shipViewOf, _hm2, _mdHm, _dayShort, _agoTxt, _lastDoneAt, bayProgressOf, computeStats, processVoysOf, policyGroupsOf, forecastTargetText } from '../home/homeCore.js';
+import { _two, lastWorkAt, shrinkToBase64, planCompareAppOf, shipViewOf, _hm2, _mdHm, _dayShort, _agoTxt, _lastDoneAt, bayProgressOf, computeStats, processVoysOf, policyGroupsOf, forecastTargetText, schedPartsOf, pilotLineOf } from '../home/homeCore.js';
 import { runProcessNow } from '../home/useHome.js';
+import useIsWide from '../useIsWide.js';
 
 // M3.5: 항차 삭제 모달 - 큰 버튼, 폰 친화
 function DeleteVoyageModal({ target, onClose, onConfirm }) {
@@ -165,11 +166,11 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
   //    상태가 무엇이든 줄 오른쪽에는 늘 «시작 ~ 종료» 두 시각을 적는다. 없는 쪽은 «미정», 출항 배지면 끝 시각을 «출항 …» 으로 바꾼다.
   const _isDep = !!(departBadge && departBadge.kind === 'depart');
   const _s0 = voyage._etaMs, _e0 = _isDep ? departBadge.at : voyage._etdMs;
-  const _hmDay = (ms) => `${_dayShort(ms)} ${_hm2(ms)}`;
   //  폰은 칸이 좁아 «시작»·«~ 종료» 를 각각 한 줄로 세운다(CSS .st-s·.st-e) — 한 줄로 이어 쓰면 두 줄 접힘에서 종료 시각이 잘렸다(4.64-05).
-  const sTxt = (_s0 == null && _e0 == null) ? '일정 미상' : (_s0 != null ? _hmDay(_s0) : '시작 미정');
-  const eTxt = (_s0 == null && _e0 == null) ? '' : `~ ${_isDep ? '출항 ' : ''}${_e0 != null ? ((_s0 != null && _dayShort(_e0) === _dayShort(_s0)) ? _hm2(_e0) : _hmDay(_e0)) : '종료 미정'}`;
-  const schedTxt = eTxt ? `${sTxt} ${eTxt}` : sTxt;
+  const _sp = schedPartsOf(voyage, departBadge);   // 5.82: 콘앱 목록과 같은 글 한 벌
+  const sTxt = _sp.start, eTxt = _sp.end, schedTxt = _sp.text;
+  const pilotTxt = pilotLineOf(voyage, pilotForecast, departBadge);
+  const wideRow = useIsWide('(min-width: 700px)');   // 5.82: 도선 글 자리 — 컴은 상태 칸, 폰은 아래 낮은 줄(한 벌만 그린다)
   let stLead = '', stCls = 'text-dim-300', stTitle = '';
   //  5.37-02: 본선 작업 중이면 «검수원 N명»(앱 접속 수보다 작게 안 말함)
   const _crewTxt = _termWorking ? `검수원 ${Math.max(_crewN || 1, activeInspectors.length + standbyNames.length + chiefNames.length)}명` : '';
@@ -212,16 +213,19 @@ export function ShipRow({ voyage, pilotForecast = {}, activeInspectors = [], sta
       {/* 오른쪽 — 상태 한 줄 + (있으면) 알림 한 줄: 목적지 확인 · 사전에 없음 · 누락 · 예상(3.55 «누락은 접혀 있어도 보인다»). 줄 높이는 그대로(A4 «크기가 틀려 다음줄을 만들기도»). */}
       <span className="home-row-side min-w-0 flex flex-col items-end gap-0.5">
         <span className={`home-row-st text-xs font-bold ${stCls}`} title={stTitle || st} data-row-status="1">
-          {stLead && <span className="st-lead">{stLead}</span>}<span className="st-s">{sTxt}</span>{eTxt && <>{' '}<span className="st-e">{eTxt}</span></>}
+          {stLead && <span className="st-lead">{stLead}</span>}<span className="contents" data-sched="1"><span className="st-s">{sTxt}</span>{eTxt && <>{' '}<span className="st-e">{eTxt}</span></>}</span>
         </span>
         <LateMark note={prevNote} />
         {/* 감싸개는 늘 그린다 — 비면 CSS(.home-row-al:empty)가 숨긴다. «사전에 없음» 딱지가 베이사전이 늦게 와도 그 자리에서 뜬다(딱지가 스스로 다시 그린다 · 4.25 2차 감사 기록). */}
         <span className="home-row-al" data-row-alerts="1">
           <PodIssueChip voyage={voyage} cns={podCns} onOpen={(m) => { if (onOpen) onOpen(m); }} />
+          {/* 5.82: 도선 글 — 컴은 상태 칸 안(줄이 안 높아진다). 출항 쪽이 있으면 «·» 앞에서 줄을 바꾸고 알림이 그 옆에 선다. */}
+          {wideRow && pilotTxt && <span className="home-pilot-in text-xs font-bold text-sky-300" data-pilot="1">{pilotTxt.split(' · ').map((t, i) => <React.Fragment key={i}>{i ? ' ' : ''}<span className="whitespace-nowrap">{i ? '· ' : ''}{t}</span></React.Fragment>)}</span>}
           <DictMissingChip info={voyage.info} className="!text-xs !px-1.5 !py-0" />
           {alerts}
         </span>
       </span>
+      {!wideRow && pilotTxt && <span className="home-row-pilot min-w-0 text-left text-xs font-bold text-sky-300 break-keep" data-pilot="1">{pilotTxt}</span>}
       <PrevPortNote note={prevNote} as="span" className="min-w-0 text-left text-xs font-bold text-sky-300 break-keep" style={{ gridColumn: '2 / -1' }} />
     </button>
   );
@@ -253,6 +257,7 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
   const sv = shipViewOf(voyage, pilotForecast);
   const prevNote = prevPortNotice(voyage);
   const { dis, loa, disStats, loaStats, pier, berth, pfDep, pmDep, remD, remL, _termWorking, _crewN, _tp, _tpDis, _tpLod, departBadge } = sv;
+  const pilotTxt = pilotLineOf(voyage, pilotForecast, departBadge);   // 5.82: 콘앱과 같은 도선 글
   //  ★ 5.43-01 — 맞바꿈 의심(utils.mfnSwapSuspectsOf 한 벌) 한 번 — 양하 총계 옆 «· MGN 후보 N»(02d)과 «베이별 진행» 카드가 같이 쓴다. 시각은 홈 30초 시계(hbNow)를 분으로 자른 nowMin.
   let _swAll = null;
   if (dis) { try { _swAll = mfnSwapSuspectsOf(voyage, null, nowMin ? nowMin * 60000 + 59999 : Date.now()); } catch (e) { console.warn('[5.43-01 맞바꿈 의심] 홈 판정 실패 — 종전 칸으로 그립니다:', e); _swAll = null; } }
@@ -367,13 +372,14 @@ export function ShipDetail({ nowMin = 0, voyage, activeInspectors = [], standbyN
           );
         })()}
         {/* 4.25(설계 ④ 상세): 출항 예보 — 3.53-13 «출항 시간은 포트미스 도선협회 두곳자료로» · 같은 작업창(±12h) 가드(shipViewOf). 출항 배지로 바뀐 뒤에는 그 배지가 같은 시각을 말한다. */}
-        {!(departBadge && departBadge.kind === 'depart') && (pfDep ?? pmDep) != null && (() => {
-          const t = pfDep ?? pmDep;
+        {pilotTxt && <span className={`${TAG} bg-amber-950/40 border-amber-700/50 text-amber-200`} data-ship-dep="1" data-pilot="1">{pilotTxt}</span>}
+        {!(departBadge && departBadge.kind === 'depart') && pfDep == null && pmDep != null && (() => {
+          const t = pmDep;
           const d = new Date(t);
           return (
             <span className={`${TAG} bg-amber-950/40 border-amber-700/50 text-amber-200`} data-ship-dep="1"
-              title={pfDep != null ? '도선 예보의 출항 시각입니다.' : 'PORT-MIS 신고 출항 시각입니다(도선 예보가 아직 없음).'}>
-              ⚓ 출항 {_two(d.getMonth() + 1)}-{_two(d.getDate())} {_hm2(t)} {pfDep != null ? '도선' : '신고'}
+              title="PORT-MIS 신고 출항 시각입니다(도선 예보가 아직 없음).">
+              ⚓ 출항 {_two(d.getMonth() + 1)}-{_two(d.getDate())} {_hm2(t)} 신고
             </span>
           );
         })()}

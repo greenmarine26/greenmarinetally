@@ -53,7 +53,7 @@ const STUB = fs.readFileSync(path.join(__dirname, 'smoke_bayfirst.cjs'), 'utf8')
   const stripped = U.stripCatosPos(v).discharge.records;
   ok(Object.values(stripped).every((r) => !r._pos_src && r.bay_actual === undefined), '⑥ stripCatosPos 가 추정 칸을 벗긴다(DB 에 안 굳음)');
   // ⑦ 배선 — 검수앱 구독·콘앱이 같은 차례로 돈다
-  const fbs = fs.readFileSync(path.join(__dirname, '..', 'src', 'firebase.js'), 'utf8');
+  const fbs = fs.readFileSync(path.join(__dirname, '..', 'src', 'voyageFold.js'), 'utf8');   // 5.82: 구독 손질이 voyageFold.js 로 옮겨 감(검수앱·콘앱 한 벌)
   ok(/applyCatosPos\(v\)[\s\S]{0,200}inferDischargePos\(v\)[\s\S]{0,200}applyAutoSwap\(v\)/.test(fbs), '⑦ firebase 구독: applyCatosPos → inferDischargePos → applyAutoSwap');
   const cone = fs.readFileSync(path.join(__dirname, '..', 'public', 'cone.html'), 'utf8');
   ok(/P\.applyAutoSwap\(P\.inferDischargePos\(P\.applyCatosPos\(voy\)\)\)/.test(cone), '⑦ 콘앱: 같은 차례');

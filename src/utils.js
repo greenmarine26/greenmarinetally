@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.81-01'   // 5.81-01 클로드 창구 막기 2판 — 미르 대화·번역·검색·사진 읽기 부름에 이 기기의 로그인 증표를 실음(src/claudePass.js · 창구 2.2 가 출입증을 확인 · 거절되면 제미나이). 콘앱 ConeOne 3.15-01. 연막 claudepass·gate22.
+export const APP_VERSION = 'TallyOne 5.82'   // 5.82 콘앱과 검수앱의 대수·일정 글을 한 벌로(src/home/homeCore.js appCountsOf·schedPartsOf·pilotLineOf) · 자리 없는 컨은 대수에 넣고 «자리 아직 N대» · 도선 입항·출항 줄을 홈에도 · 가상번호(DUME 등)는 검산에서 버리지 않음(MCAT 선적 데크 83칸). 연막 sameapp.
+// (앞 판) APP_VERSION = 'TallyOne 5.81-01'   // 5.81-01 클로드 창구 막기 2판 — 미르 대화·번역·검색·사진 읽기 부름에 이 기기의 로그인 증표를 실음(src/claudePass.js · 창구 2.2 가 출입증을 확인 · 거절되면 제미나이). 콘앱 ConeOne 3.15-01. 연막 claudepass·gate22.
 // (앞 판) APP_VERSION = 'TallyOne 5.81'   // 5.81 늦는 배 알림 — 작업 예정보다 늦게 되는 배는 앞 항구(인천) 줄이 노란 상자 문장이 되고 작업 시각 옆에 «터미널 예정 · 늦어짐»(판정·글 src/prevPort.js 한 벌 · 콘앱 ConeOne 3.15 도 같은 글 · 걸리는 시간은 같은 항구 다른 배 가운뎃값). 연막 lateship.
 // (앞 판) APP_VERSION = 'TallyOne 5.80'   // 5.80 옛·새 화면 가르기 1단 — 홈·X-RAY·업로드를 옛 그림(src/old)·새 그림(src/new)·속 한 벌(src/home·xray·data-tab)로. 새 홈·찾기의 컴 배치. 저장·셈·판정과 옛 화면은 그대로. 연막 split·find571.
 // (앞 판) APP_VERSION = 'TallyOne 5.79'   // 5.79 수석 «끝난 배» 새 화면(설정에서 고름 · 처음은 지금 화면) — 찾기 · 지금 마감할 배 · 서류 · 되돌리기 두 번(src/done2 · 처리기는 doneCore 한 벌) ·
@@ -175,7 +176,8 @@ export const APP_VERSION = 'TallyOne 5.81-01'   // 5.81-01 클로드 창구 막�
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.74 에 이어 — 미르와 사진 읽기에 기기 확인을 더했습니다. 새로고침을 안 하신 폰은 오늘 밤부터 미르가 다른 AI로 답합니다.'
+export const APP_NOTE = '5.74 에 이어 — 콘앱과 검수앱의 배 대수와 작업·도선 시각이 같은 글로 보입니다. 자리를 아직 모르는 컨은 «자리 아직»으로 알려 줍니다.'
+// (앞 판) APP_NOTE = '5.74 에 이어 — 미르와 사진 읽기에 기기 확인을 더했습니다. 새로고침을 안 하신 폰은 오늘 밤부터 미르가 다른 AI로 답합니다.'
 // (앞 판) APP_NOTE = '5.74 에 이어 — 작업 예정보다 늦게 되는 배를 노란 상자로 알려 줍니다. 콘앱에도 같은 글이 나옵니다.'
 // (앞 판) APP_NOTE = '5.74 에 이어 — 새 홈과 찾기 화면이 컴퓨터 화면에 맞게 넓어졌습니다. 새 화면을 고른 기기만 바뀌고 지금 화면은 그대로입니다.'
 // (앞 판) APP_NOTE = '[관리] 5.79 수석 화면에 «끝난 배» 새 화면이 생겼습니다. 메뉴의 화면 · 소리 · 글자에서 고르며 처음에는 지금 화면입니다.'
@@ -4994,11 +4996,22 @@ export function termFixOf(voyage, mode) {
 //   빼지 않는 것 — keep(완료 기록이 있는 번호 — 현장이 그 번호로 끝냈다). 번호 변경 잇기(applyCnChange)는 이 문보다 먼저 돈다(부르는 쪽 순서).
 //   끝자리를 고친 번호(isoFixLastDigit)는 정답처럼 보이지 않는다 — 뺀 번호만 남긴다.
 //   두 입구 — 수집기 자동등록(autoRegApi.buildAutoPayload) · 앱 올리기(VoyagePage 리스트·EDI). 화면은 ckBadOf 한 벌.
+/** 5.82 검산을 묻지 않는 가상번호 — 네 번째 글자가 U·J·Z 아니고, 가상번호 앞글자(DUM·CASP)이거나 그 자료에 같은 앞 네 글자가 셋 이상일 때만.
+ *  한 대뿐인 것은 오타 난 실번호(BEAU→BEAC)로 보고 검산한다. cns = 그 자료의 컨번호들. */
+export function virtualPassOf(cns) {
+  //  뒤 앞글자는 플래너 이름이라 나눠 적는다(외부 시스템 이름을 소스에 남기지 않는다 — smoke_deckrelayer).
+  const VIRTUAL_HEAD = new RegExp('^(DUM|' + 'CAS' + 'P)');
+  const n = new Map();
+  for (const c of new Set([...(cns || [])].map(_chgCn))) if (isVirtualCn(c)) n.set(c.slice(0, 4), (n.get(c.slice(0, 4)) || 0) + 1);
+  return (c) => { const x = _chgCn(c); return isVirtualCn(x) && (VIRTUAL_HEAD.test(x) || n.get(x.slice(0, 4)) >= 3); };
+}
 export function ckBadCns(map, keep = null) {
   const out = [];
+  const virt = virtualPassOf(Object.entries(map || {}).map(([k, r]) => (r && typeof r === 'object' && r.cn) || k));
   for (const [k, r] of Object.entries(map || {})) {
     if (String(k).startsWith('__')) continue;
     const cn = _chgCn((r && typeof r === 'object' && r.cn) || k);
+    if (virt(cn)) continue;   // 5.82: MCAT 653S 선적 데크의 DUME 83자리를 버리지 않는다
     if (isoCheckDigit(cn) !== false) continue;
     if (keep && (keep.has(k) || keep.has(cn))) continue;
     out.push(k);
@@ -5119,7 +5132,8 @@ export function ckBadOf(voyage, mode) {
   const b = sec && sec.ckBad;
   if (!b || typeof b !== 'object') return null;
   const done = (sec && sec.completed) || {};
-  const rows = Object.entries(b).filter(([cn]) => /^[A-Z]{4}\d{7}$/.test(cn) && !done[cn])
+  const virt = virtualPassOf(Object.keys(b));
+  const rows = Object.entries(b).filter(([cn]) => /^[A-Z]{4}\d{7}$/.test(cn) && !virt(cn) && !done[cn])   // 5.82: 옛 판이 적어 둔 가상번호는 알리지 않는다
     .map(([cn, v]) => ({ cn, src: String((v && v.src) || ''), file: String((v && v.file) || ''), at: Number(v && v.at) || 0 }))
     .sort((a, b2) => a.cn.localeCompare(b2.cn));
   return rows.length ? { n: rows.length, cns: rows.map((r) => r.cn), rows } : null;

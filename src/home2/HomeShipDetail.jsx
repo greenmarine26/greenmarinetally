@@ -412,10 +412,8 @@ export function HomeShipDetail({
       />,
     );
   }
-  if (!dep && v.pfDep != null) {
-    tags.push(
-      <StatusChip key="dep" tone="lod" icon={Anchor} label={`출항 ${dayLabel(v.pfDep, now)} ${hm(v.pfDep)} 도선`} />,
-    );
+  if (v.pilotText) {
+    tags.push(<span key="pilot" className="break-keep text-t1-xs font-semibold text-t1-info-hi" data-pilot="1">{v.pilotText}</span>);
   }
   if (v.autoRegistered) {
     tags.push(

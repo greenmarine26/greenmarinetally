@@ -175,7 +175,9 @@ T(RN('PCTC', new Date(2026, 8, 6, 12, 30).getTime()).rest === true, '부두를 �
   //  ⑧ 완성본 교체·자료 갱신 감시가 소스에 있다
   for (const need of ['function ctPlanChanged', '/dataAt.json`, true)', 'CT.planNew', '자료가 바뀌었습니다', 'function ctVirtualApply', 'ctVirtualApply();'])
     T(html.includes(need), `소스에 «${need}» 가 있다`);
-  T((html.match(/ctPlanTotal\(/g) || []).length - 1 >= 6, `분모 한 벌 ctPlanTotal 을 부르는 자리 ${(html.match(/ctPlanTotal\(/g) || []).length - 1}곳(정의 제외 — 완료 판정 2·작업량·상태 카드 2·안내·결과 안내)`);
+  //  5.82: 상태 카드 두 칸은 검수앱 홈 대수(cxApp — 시프팅 따로)를 부른다. ctPlanTotal(시프팅 포함 작업 분모)은 남은 네 곳이 부른다.
+  T((html.match(/ctPlanTotal\(/g) || []).length - 1 >= 4, `분모 한 벌 ctPlanTotal 을 부르는 자리 ${(html.match(/ctPlanTotal\(/g) || []).length - 1}곳(정의 제외 — 완료 판정 2·작업량·상태 카드 2·안내·결과 안내)`);
+  T(/const _dn=cxApp\('discharge'\)/.test(html) && /const _ln=cxApp\('loading'\)/.test(html), '상태 카드의 대수는 검수앱 홈 대수 한 벌');
   //  ⑧-1 (2차 시뮬 지적) 다시 읽기 **실패**는 «빈 리스트»가 아니다 — 종전 분모를 지키고 실패 모드를 돌려준다(부르는 쪽이 dataAt 을 되돌린다)
   {
     const ctxP = { console: { log() {}, warn() {} }, Date, Math, Set, Map, Object, Array, String, Number, parseInt, JSON, setInterval: () => 1, clearInterval: () => {},

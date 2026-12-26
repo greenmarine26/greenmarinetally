@@ -5,7 +5,7 @@
 //   → 연운항(LYG) SZ·REMARK 온도가 자동 수집 합본에 반영된다. 로직 변경점은 합본 열 Temp·EmptySeal 추가뿐.
 // 재생성: 앱 저장소에서  npx vite build --config vite.merge.config.js  → dist_merge/gm_merge.js → HTML 래핑.
 import { parseBAPLIE, parseAscFile, loadSheetJS, parseListExcel, parseXrayList, normalizeCarrierCode, APP_VERSION, isPyeongtaekPort } from './src/utils.js';
-import { cnChangePairs, ckBadCns, isoCheckDigit } from './src/utils.js';   // 5.39: 묶음 잇기(plan)·검산 틀림 보고 — 등록·앱과 한 벌   // 5.38-01: 선사 컨번호 변경 짝 — 판정 한 벌(자동 등록·앱 EDI 다시 읽기와 같은 함수)   // 4.88: isPyeongtaekPort — 평택 판정 한 벌
+import { cnChangePairs, ckBadCns, isoCheckDigit, virtualPassOf } from './src/utils.js';   // 5.39: 묶음 잇기(plan)·검산 틀림 보고 — 등록·앱과 한 벌   // 5.38-01: 선사 컨번호 변경 짝 — 판정 한 벌(자동 등록·앱 EDI 다시 읽기와 같은 함수)   // 4.88: isPyeongtaekPort — 평택 판정 한 벌
 import { opFromListFileName } from './src/data/tallyFormats.js';   // 3.60-21: 선사별 리스트는 파일 이름이 선사(합본이 op 를 비워 마감텔리가 CSC/DSL 을 못 갈랐다)
 import { listRevRank, listRevisionDrops, listPartialRevisionDrops, listBaseKey, newerListRev } from './src/listRevision.js';   // 3.61-02: 개정판 판정 한 벌(양하 자동 등록과 같이 쓴다)
 
@@ -210,6 +210,7 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops, listBaseKey, 
     const ckHeld = [];   // 5.39-01: 검산 틀린 리스트 전용 번호(합본에 남김 · 세지 않음)
     if (ediHasCn) {
       const eset = new Set(ediRealCns.map((c) => String(c.cn).toUpperCase()));
+      const _virt = virtualPassOf(Object.keys(list));   // 5.82: 가상번호 판정은 utils 한 벌(리스트 전체를 보고)
       for (const cn of Object.keys(list)) {
         if (eset.has(cn)) continue;
         const _c = list[cn] || {};
@@ -217,7 +218,7 @@ import { listRevRank, listRevisionDrops, listPartialRevisionDrops, listBaseKey, 
         if (ediDummy > 0 && _isE) { emptyConfirmed++; continue; }
         //  5.39-01 — 검산 틀린 리스트 전용 번호는 «EDI 밖»으로 자르지 않고 합본에 남긴다(세지는 않는다 — listTotal 에서 뺀다). 자동등록 문지기(GMautoPayload ckGate)가
         //    «검산 틀림»으로 기록하게 — 앱 리스트 올리기(listGateForSave)와 같은 결과(클로드3 결함 2 · 두 입구 한 벌).
-        if (isoCheckDigit(cn) === false) { ckHeld.push(cn); continue; }
+        if (isoCheckDigit(cn) === false && !_virt(cn)) { ckHeld.push(cn); continue; }   // 5.82: 가상번호는 검산을 묻지 않는다(ckBadCns 와 같은 뜻)
         extraCns.push(cn);
       }
       if (extraCns.length > ediRealCns.length) {

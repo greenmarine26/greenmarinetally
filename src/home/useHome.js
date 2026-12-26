@@ -15,7 +15,7 @@ import { notePrevPortFleet } from '../prevPort.js';   // 5.81: 앞 항구 걸리
 import { chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
-import { isOpenVoyage, lastWorkAt, completeFieldsOf, computeMyToday } from './homeCore.js';
+import { isOpenVoyage, lastWorkAt, completeFieldsOf, computeMyToday, shipCountOf, pierBerthOf, scheduleOf } from './homeCore.js';
 
 //  ⚡ 지금 처리 — 옛 상세와 새 홈이 같은 함수를 부른다. voys = processVoysOf(voyage, modeDone) · zapSt = { zap, setZap, setZapMsg }.
 export async function runProcessNow(voyage, _voys, inspector, { zap, setZap, setZapMsg }) {
@@ -208,11 +208,7 @@ export default function useHome({ voyages, inspectors, inspector, portMisData, p
     //   배정과 대조해 «이 항차 것이 아니면 안 붙인다»(autoreg `_voy_scoped` H-11) — 그래서 R089E 에는
     //   planDate 가 없다. 그런데 **앱이 그 판정을 우회해** 선박 단위 값으로 직접 채웠다.
     //   → 같은 선박의 항차가 둘 이상이면, planDate 가 없는 쪽에는 선박 단위 값을 안 쓴다(일정 미상으로 둔다).
-    const _voyCntByVsl = {};
-    Object.values(voyages || {}).forEach((v) => {
-      const s = String((v && v.info && v.info.vsl) || '').toUpperCase();
-      if (s) _voyCntByVsl[s] = (_voyCntByVsl[s] || 0) + 1;
-    });
+    const _voyCntByVsl = shipCountOf(voyages);
     return Object.entries(voyages || {})
       .filter(([k, v]) => v && v.info)
       .map(([k, v]) => {
@@ -229,56 +225,10 @@ export default function useHome({ voyages, inspectors, inspector, portMisData, p
         //    ⇒ 손매칭 4단계를 걷어내고 베이매트릭스 신원으로 찾는 공용 매처 한 벌을 부른다.
         const _look = lookPortMis(portMisData, info);
         const pm = _look.rec;
-        // PORT-MIS 우선, 없으면 voyage.info 폴백
-        // M6.18: 잘못된 berth 형식 (MBM 등) 필터링 — 표시 + 자동 정리
-        const rawBerth = (pm && pm.berth) || shownBerthOf(info, _look);   // 5.69: 지난 기항 신고에서 저장된 선석이면 비운다(부두만 보인다)
-        const berth = isValidBerth(rawBerth) ? rawBerth : '';
-        const pier = (pm && pm.pier) || info.pier || getPierFromBerth(berth) || '';
-        // V9.06-01: 예정작업일자(planDate — 수집기 예정 등록 "ETA ~ ETD") 폴백 (사용자 요청 2026-07-23)
-        //   PORT-MIS 레코드가 없는 예정 항차가 '일정 미상'(④)으로 밀리던 것을 작업(예정)일자 순 정렬에 태움.
-        //   PORT-MIS(신고·선석배정 기록)가 있으면 그대로 우선 — planDate는 없을 때만.
-        const _pd = String(info.planDate || '');
-        const _pdEta = _pd ? parsePortMisDateTime(_pd.split('~')[0].trim()) : null;
-        const _pdEtd = _pd.includes('~') ? parsePortMisDateTime(_pd.split('~')[1].trim()) : null;
-        // V9.34: 정렬 시각 선택 — '지나지 않은 일정'을 우선한다 (사용자 신고 2026-08-01, MCAP 629N).
-        //   종전: PORT-MIS가 있으면 무조건 그것만 봤다(`pm ? pm.eta : null ?? planDate`).
-        //   그래서 같은 콜사인의 '지난 기항' 레코드(MCAP V2EE9 = 6/28~6/29)가 남아 있으면,
-        //   선석배정 planDate(08-02)와 도선 예보(08-02 04:30)가 미래를 가리켜도 '출항 지남'으로
-        //   판정돼 홈 맨 아래로 밀렸다. 새 키(OBWH 2703E 등)는 PORT-MIS 매칭이 없어 정상이었고
-        //   MCAP만 틀렸던 이유가 이것이다.
-        //   규칙: 후보(도선예보 > 선석배정 > PORT-MIS) 중 ① 아직 안 끝난 것(etd 없음 또는 미래)을
-        //   우선순위 높은 순으로 채택 ② 전부 지났으면 가장 최근 것. 세 출처가 다 없으면 종전대로 null.
-        // V9.35: 작업일시의 진실은 **선석배정**이다 (사용자 확정 2026-08-01).
-        //   "작업일시는 선석배정목록이 먼저 입니다. 도선만 해놓고 대기 하는 경우도 있으니까요."
-        //   → 도선 예보는 도선사 배정일 뿐 작업 시작이 아니다. V9.34에서 도선을 1순위로 둔 것을 교정한다.
-        //   출항 시각 표시(항차 상세의 ⚓ 도선 예보 줄)는 그대로 — 거기선 도선이 확정에 가깝다.
-        // 1.77-02: 같은 선박 항차가 둘 이상인데 이 항차엔 planDate 가 없다 = 수집기가 «이 항차 것 아니다»로
-        //   판정한 것이다. 그러면 선박 단위 값(도선·PORT-MIS)을 끌어오지 않는다.
-        const _shipWide = !(_voyCntByVsl[(info.vsl || '').toUpperCase()] > 1 && _pdEta == null && _pdEtd == null);
-        const _pfRec = _shipWide ? pilotForecast[(info.vsl || '').toUpperCase()] : null;
-        const _pmRec = _shipWide ? pm : null;
-        // 1.77-02: 도선 예보를 **직접** 쓸 때는 작업시작으로 환산한다(PNCT +120 · PCTC +90).
-        //   ⚠ planDate 는 수집기가 이미 환산해 넣은 값이라 손대지 않는다(1.40-01 이중가산 사고).
-        //     여기서 더하는 것은 planDate 가 없어 도선 원본을 그대로 쓰는 경우뿐이다.
-        //     안 더하면 카드가 「09:30 ⚓도선」처럼 **도선 시각을 작업시작인 양** 보여준다
-        //     (오답 1786057401908 «도선이 08시 30분인데 작업시간이 08시 30분 가능한가요?»의 뿌리).
-        //   출항(nextDep)은 그대로 — 오프셋은 앞자리에만.
-        const _pfArr = _pfRec ? parsePortMisDateTime(_pfRec.nextArr) : null;
-        const _cands = [
-          { p: 3, src: 'plan', eta: _pdEta, etd: _pdEtd },                        // ① 선석배정(작업일시의 기준)
-          { p: 2, src: 'pilot', eta: _pfArr != null ? _pfArr + pilotToWorkMin(pier) * 60000 : null,
-                  etd: _pfRec ? parsePortMisDateTime(_pfRec.nextDep) : null },     // ② 도선 예보(작업시작 환산)
-          { p: 1, src: 'portmis', eta: _pmRec ? parsePortMisDateTime(_pmRec.eta) : null,
-                  etd: _pmRec ? parsePortMisDateTime(_pmRec.etd) : null },         // ③ PORT-MIS 신고
-        ].filter(c => c.eta != null || c.etd != null);
-        const _now = Date.now();
-        const _live = _cands.filter(c => (c.etd == null ? (c.eta == null || c.eta >= _now) : c.etd >= _now));
-        const _pick = _live.length
-          ? _live.sort((a, b) => b.p - a.p || (a.eta ?? a.etd) - (b.eta ?? b.etd))[0]
-          : (_cands.sort((a, b) => (b.etd ?? b.eta ?? 0) - (a.etd ?? a.eta ?? 0))[0] || null);
-        //  4.64-07 (검수사 2026-11-05 23:38 «시작예정 시간이 없는 항차») — 선석배정의 작업 끝이 지나면 «아직 안 끝난 후보» 는 도선 출항뿐이라 시작(eta)이 비었다
-        //    (ATPR 2649E — 배정 11-05 00:00 ~ 11-06 03:00 · 도선 출항 07:00 → 줄이 «시작 미정»). 시작 예정은 지난 사실이므로 그 항차 자기 선석배정 값으로 채운다.
-        const _planEta = _pick && _pick.eta == null ? _pdEta : null;
+        // PORT-MIS 우선, 없으면 voyage.info 폴백(부두·선석) — 5.82: 판정은 homeCore.pierBerthOf(콘앱과 한 벌)
+        const { rawBerth, berth, pier } = pierBerthOf(info, _look);
+        //  작업 시각(선석배정 > 도선 > PORT-MIS) — 5.82: homeCore.scheduleOf 로 옮김(콘앱이 같은 함수를 부른다)
+        const _sc = scheduleOf({ info, pier, pilotForecast, pm, shipCount: _voyCntByVsl });
         // TallyOne 1.12: **자료 완성율** — 홈 목록 1차 정렬키 (검수사 확정 2026-08-06).
         //   "자료가 완성된 걸 맨 위에 올리고 완성율을 기준으로. 금일 작업 선박이라도 자료가 없으면
         //    자료 있는 선박 밑에 놓고, 자료가 올라오면 작업순서 순으로 위로."
@@ -357,9 +307,10 @@ export default function useHome({ voyages, inspectors, inspector, portMisData, p
                    Number(v.discharge?.dataAt) || 0, Number(v.loading?.dataAt) || 0,
                    Number(v.discharge?.raw?.edi?.uploadedAt) || 0, Number(v.loading?.raw?.edi?.uploadedAt) || 0,
                  ),
-                 _etaMs: _pick ? (_pick.eta ?? _planEta) : null,     // V9.01: 작업시간 근접 정렬용 · 4.64-07: 도선 출항만 남은 배도 시작 예정은 선석배정 값으로 채운다
-                 _etdMs: _pick ? _pick.etd : null,
-                 _etaSrc: _pick ? _pick.src : '' };    // V9.35: 작업일시 배지 출처 표기용
+                 _etaMs: _sc.etaMs,     // V9.01: 작업시간 근접 정렬용
+                 _etdMs: _sc.etdMs,
+                 _shipWide: _sc.shipWide,
+                 _etaSrc: _sc.src };    // V9.35: 작업일시 배지 출처 표기용
       })
       .sort((a, b) => {
         // ★ TallyOne 1.77 — **작업일시가 1순위다** (검수사 확정 2026-08-17: "선박 순서도 작업 일시순으로").

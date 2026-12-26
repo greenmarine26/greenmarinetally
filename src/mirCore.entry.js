@@ -76,6 +76,8 @@ export { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP };
 export { mirKnowledge, mirTone, mirSmallTalk };
 export { speak, stopSpeak, runDeviceCmd };
 export { prevPortNotice, notePrevPortFleet } from './prevPort.js';   // 5.81 / ConeOne 3.15: 늦는 배 알림 — 콘앱도 검수앱과 같은 판정·글 한 벌
+export { appCountsOf, scheduleOf, schedPartsOf, pilotLineOf, pierBerthOf, shipCountOf } from './home/homeCore.js';   // 5.82 / ConeOne 3.16: 일정 글·도선 글·대수 — 검수앱 홈과 한 벌
+export { lookPortMis } from './portMisMatch.js';
 export { getSkin, applySkin, SKINS } from './skin.js';   // 5.00 / ConeOne 3.00: 화면 고르기 — 미르 밝기 명령(runDeviceCmd)이 콘앱에서도 같은 안으로 간다
 export { mirMoodNow, currentMirMood, noteMirAsk, noteMirOpen, mirMoodEvent, subscribeMirMood, MIR_MOODS } from './mir.js';
 export { isReeferContainer, isFullReefer, isEmptyReefer, isoPickOog } from './utils.js';   // 4.15-01 / ConeOne 2.67: 콘앱 행의 리퍼 판정도 검수앱 utils 한 벌(cone.html coneIsReefer — 정규식 사본 없음)
@@ -92,3 +94,4 @@ export { mirPhotoHtml, mirHeroHtml, mirHeroSrc, mirPoseNo, mirPhotoKey, ensureMi
 export { gangStateOf, bayReportOf, bayTidyText, tidyBayAnswer, termHoldOpenAt, termOpenedCover, withRecordPositions } from './gangState.js';   // 4.81: 미르 «N번 베이 정리해줘» 판정 한 벌 — 연막검사가 같은 함수를 잰다(콘앱은 answerOne 이 안에서 부른다)
 export { shownInfoLite } from './portMisCore.js';   // 5.69: 콘앱 본선 현황 표도 지난 기항 선석을 안 보인다(판정 한 벌)
 export { termBoardOf, termBoardHtml, ensureTermBoardCss } from './termBoard.js';   // 4.03 / 2.61: 터미널 본선 현황 표 — 수석 실시간 보드와 콘앱 실시간 화면이 같은 값·같은 모양(검수사 2026-10-04)
+export { foldVoyage } from './voyageFold.js';   // 5.82 검수앱 구독과 같은 항차 손질(SDK 없음)

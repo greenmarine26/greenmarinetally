@@ -17,11 +17,12 @@ T(decideBadge(run).kind === 'depart', '잔여 5 → 출항');
 T(decideBadge({ ...run, remainLoad: 300 }).kind === 'work', '잔여 300 → 작업 일정');
 T(decideBadge({ ...run, remainLoad: 300, terminalStatus: 'departed' }).kind === 'depart', '터미널 DEPARTED → 출항');
 T(decideBadge({ eta: now + 3 * H, etd: now + 20 * H, pfDep: now + 20 * H, remainLoad: 0, hasLoad: true }).kind === 'depart', '3시간 뒤 시작 배는 종전 판정');
+// 5.82: 줄 글·시작 고르기가 두 앱 한 벌(homeCore.schedPartsOf·scheduleOf)로 옮겨 변수 이름만 바뀌었다(뜻은 같다).
 console.log('③ 줄 모양 — 상태가 무엇이든 시작 ~ 종료');
 const src = createRequire(import.meta.url)('./home_src.cjs').homeSrc();
-T(/시작 미정/.test(src) && /종료 미정/.test(src) && /sTxt/.test(src) && /eTxt/.test(src) && /\$\{_isDep \? '출항 ' : ''\}/.test(src), '줄 오른쪽에 시작 ~ 종료(없는 쪽 미정 · 출항이면 «출항»)');
+T(/시작 미정/.test(src) && /종료 미정/.test(src) && /schedPartsOf/.test(src) && /\$\{dep \? '출항 ' : ''\}/.test(src), '줄 오른쪽에 시작 ~ 종료(없는 쪽 미정 · 출항이면 «출항»)');
 T(/stLead && <span className="st-lead">/.test(src) && /st-s/.test(src) && /st-e/.test(src), '접속 검수원·본선 작업중도 시각을 함께 적는다');
 T(/🚢 \{voyage\._etaMs != null/.test(src), '상세 출항 배지도 시작 시각을 함께 적는다');
-T(/_planEta/.test(src) && /_pick\.eta \?\? _planEta/.test(src), '선택 후보에 시작이 없으면 자기 선석배정 시작으로 채운다(ATPR 4.64-07)');
+T(/const planEta =/.test(src) && /pick\.eta \?\? planEta/.test(src), '선택 후보에 시작이 없으면 자기 선석배정 시작으로 채운다(ATPR 4.64-07)');
 console.log(`\n${n - bad}/${n} 통과`);
 process.exit(bad ? 1 : 0);

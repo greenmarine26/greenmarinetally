@@ -130,7 +130,9 @@ const OLD = 'DYSU0061696', NEW = 'DSYU0061696', SEAL = 'BHGJ2025005259', MIDX = 
     const Fx = U.foldCnChange({ info: {}, loading: { ediContainers: strip(E), records: strip(R), completed: { ...doneAll, [OLD]: { at: 1, termCn: NEW } } } });
     ok(U.progressOf(Fx.loading, 'loading').ptk.done === 280 && Fx.loading.completed[NEW] && !Fx.loading.completed[OLD], 'termCn 만 있어도(EDI 칸이 터미널 번호) 같은 칸 — 280/280'); }
   { const FBSRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'firebase.js'), 'utf8');
-    const pv = FBSRC.slice(FBSRC.indexOf('function _postVoyage('), FBSRC.indexOf('function _postVoyage(') + 4000);
+  //  5.82: 항차 손질(_postVoyage)이 src/voyageFold.js(foldVoyage)로 옮겼다 — 콘앱과 한 벌.
+    const VF = fs.readFileSync(path.join(__dirname, '..', 'src', 'voyageFold.js'), 'utf8');
+    const pv = /const _postVoyage = foldVoyage;/.test(FBSRC) ? VF.slice(VF.indexOf('export function foldVoyage(')) : '';
     const ga = FBSRC.slice(FBSRC.indexOf('export async function fbGetArchiveVoyage('), FBSRC.indexOf('export async function fbGetArchiveVoyage(') + 800);
     ok(/v = foldCnChange\(v\)/.test(pv) && /foldCnChange\(/.test(ga), '항차를 받는 두 자리(_postVoyage · fbGetArchiveVoyage)가 foldCnChange 한 벌을 부른다'); }
   const Fb = U.foldCnChange({ info: {}, loading: { ediContainers: E, records: R, completed: { ...doneAll, [NEW]: { at: 2 } } } });

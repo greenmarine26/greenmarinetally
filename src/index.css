@@ -566,7 +566,7 @@ select:-webkit-autofill {
 :root[data-owner-fill] [data-app-footer] { display: none; }
 :root[data-owner-fill] [data-f1700-chip] { bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
 .home-row {
-  display: grid; grid-template-columns: 6px calc(var(--fs-lg) * 4.6) minmax(0, 1fr) calc(var(--fs-xs) * 12.5); align-items: center; gap: 8px;
+  display: grid; grid-template-columns: 6px calc(var(--fs-lg) * 4.6) minmax(0, 1fr) calc(var(--fs-xs) * 14); align-items: center; gap: 8px;
   width: 100%; min-height: calc(var(--tap) + 8px); padding: 4px 10px 4px 6px; text-align: left;
   border-radius: 14px; border: 2px solid rgb(var(--ink-700)); background: rgb(var(--ink-900));
   box-shadow: 0 3px 0 rgb(var(--ink-950)); transition: transform .1s ease, border-color .12s ease;
@@ -592,6 +592,17 @@ select:-webkit-autofill {
 }
 /*   알림이 하나도 없으면 줄을 안 만든다(감싸개는 늘 그려 둔다 — «사전에 없음» 딱지가 베이사전이 늦게 와도 그 자리에서 바로 뜨게 · 4.25 2차 감사 기록). */
 .home-row .home-row-al:empty { display: none; }
+/*   5.82: «터미널 예정 · 늦어짐» 은 오른쪽 칸 안에서 줄을 바꾼다 — 칸 밖으로 나가 선적 대수(/181)를 가리지 않게. 1280 은 끝 시각이 잘리지 않게 칸을 넓혔다. */
+.home-row .home-row-side > [data-latemark] { max-width: 100%; white-space: normal !important; word-break: keep-all; text-align: right; }
+/*   5.82 도선 글 — 컴(700 이상)은 상태 칸 안에 두어 줄 높이를 늘리지 않는다(첫 화면 설계 기준). 폰은 아래 한 줄을 윗줄에 붙여 낮게. */
+.home-row .home-row-pilot { grid-column: 2 / -1; margin-top: -5px; line-height: 1.15; }
+@media (min-width: 700px) {
+  .home-row .home-pilot-in { display: contents; }
+  .home-row .home-pilot-in > span { line-height: 1.15; text-align: right; }
+  .home-row .home-row-side { gap: 0; line-height: 1.15; }
+  .home-row .home-row-side .home-row-st { line-height: 1.15; }
+  .home-row .home-row-al { gap: 0 4px; }
+}
 /*   4.25 2차(모의 확인 ⑤ · 감사 하-2): 좁은 폰(390px 미만) «크게» — 막대 칸이 10~30px 로 눌려 막대가 점처럼 보였다(360 크게 «양하 ▪ 128/250»).
      상태·알림을 막대 아래 줄로 내려 막대가 줄 너비를 쓴다(부두 띠·선박명은 두 줄에 걸쳐 선다). 숫자·순서는 그대로다. */
 @media (max-width: 389px) {

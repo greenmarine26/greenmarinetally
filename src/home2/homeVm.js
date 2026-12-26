@@ -2,7 +2,8 @@
 //   숫자는 옛 홈과 같은 shipViewOf·computeStats 결과만 옮긴다 — 새로 세지 않는다(판정 두 벌 금지).
 //   옛 홈에만 있는 드문 알림(검산 틀림·캔슬 의심·제작컨만 남음 등)은 이 판에서 넘기지 않는다(다음 판).
 import { prevPortNotice } from '../prevPort.js';
-import { planDelayedLive } from '../utils.js';   // 5.81: 밀린 배는 «오늘» — 옛 홈·로그인 현황판과 한 벌
+import { planDelayedLive } from '../utils.js';
+import { schedPartsOf, pilotLineOf } from '../home/homeCore.js';   // 5.82: 일정 글·도선 글 — 옛 홈·콘앱과 한 벌   // 5.81: 밀린 배는 «오늘» — 옛 홈·로그인 현황판과 한 벌
 
 const _sideKeys = ['total', 'done', 'ptk', 'matched', 'missing', 'luggage', 'recCount', 'planSlots',
   'forecastEdi', 'listOnly', 'partialEdi', 'planOnly', 'dummyE', 'emptyConfirmed', 'emptyConfirmedAdd', 'virtualFromList', 'mfn'];
@@ -83,6 +84,8 @@ export function voyageVm(v, sv, extra = {}) {
     prevPort: prevPortNotice(v, now),   // 5.74: 앞 항구 출항 알림(늦는 배면 late)
     eta: v._etaMs ?? null,
     etd: v._etdMs ?? null,
+    schedText: schedPartsOf(v, sv.departBadge).text,
+    pilotText: pilotLineOf(v, extra.pilotForecast, sv.departBadge),
     etaSrc: v._etaSrc || '',
     planSrcIn: '', planSrcOut: '', planAlt: null,
     pmEta: null,

@@ -66,7 +66,8 @@ ok(!bundleRepsOf(V4, 'discharge').some((b) => g1.includes(b.rep)) && Object.keys
 ok(foldBundleDone({ ...V1, bundleList: { _meta: { error: '서류 후보가 여럿' } } }).discharge.completed === V1.discharge.completed, '묶음 목록이 «못 읽음» 이면 그대로');
 
 console.log('[8] 들어오는 자리 한 벌');
-const fb = fs.readFileSync(new URL('../src/firebase.js', import.meta.url), 'utf8');
+//  5.82: 항차 손질(_postVoyage)이 src/voyageFold.js(foldVoyage)로 옮겼다 — 콘앱과 한 벌.
+const fb = fs.readFileSync(new URL('../src/voyageFold.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../src/firebase.js', import.meta.url), 'utf8');
 ok(/v = foldCnChange\(v\);[^\n]*\n  try \{ v = foldBundleDone\(v\);/.test(fb), '_postVoyage — foldCnChange 바로 다음 foldBundleDone');
 ok(/return foldBundleDone\(foldCnChange\(/.test(fb), '보관 항차 읽기도 같은 한 벌');
 ok(!/foldBundleDone[^\n]*\b(set|update)\(/.test(fb), 'DB 에 쓰지 않는다(보이기만)');

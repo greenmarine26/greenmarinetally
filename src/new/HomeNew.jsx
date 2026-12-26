@@ -43,6 +43,7 @@ export default function HomeNew({ h, voyages, inspectors, inspector, pilotForeca
     const _pol = matchShipPolicy(v.info?.vsl || '', shipPols);
     return voyageVm(v, sv, {
       now: _now,
+      pilotForecast,
       hasData: !waitList.includes(v),
       cancelD: sideCancelled(v.info, 'discharge'), cancelL: sideCancelled(v.info, 'loading'),
       bayD: _units(v.discharge, sv.disStats), bayL: _units(v.loading, sv.loaStats),

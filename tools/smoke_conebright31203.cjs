@@ -28,7 +28,10 @@ const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/conelive27
       state.voyages = [box({ key: 'A' }), box({ key: 'B', vsl: 'KSKM', planDis: 10 }), box({ key: 'C', vsl: 'TNJP', departBadgeAt: 1 }), box({ key: 'D', vsl: 'RZOR', noEdi: true, hasD: false, hasL: false })];
       state.pilotForecast = { ATPR: { nextArr: '2026-10-20 06:00', nextDep: '2026-10-20 23:00' }, TNJP: { nextDep: '2026-10-20 22:00' } };
       state.disch = { ediRows: rowsOf(v.discharge) }; state.stow = { ediRows: rowsOf(v.loading) };
-      const grab = (id) => { const l = document.querySelector('.voy-list'); if (l) keep(id, l.outerHTML); };
+      //  5.82: 대수 줄은 목록을 그린 뒤에 채운다(cxDayPaint) — 여기서는 센 값을 넣고 콘앱 자기 함수(cxAppLine)로 채운다. D 는 아직 «세는 중» 모양.
+      for (const o of state.voyages.slice(0, 3)) _cxCnt[o.key] = { st: 'ok', c: { discharge: { total: 10, noPos: 0, units: [] }, loading: { total: 5, noPos: 0, units: [] }, departBadge: null } };
+      const fill = () => document.querySelectorAll('.voy-list [data-app]').forEach((e) => { const o = state.voyages.find((x) => x.key === e.dataset.app); e.innerHTML = cxAppLine(o); e.hidden = false; });
+      const grab = (id) => { fill(); const l = document.querySelector('.voy-list'); if (l) keep(id, l.outerHTML); };
       state.loadingVoyages = false; state.voyErr = '';
       state.voyageKey = ''; render(); grab('목록');
       state.voyageKey = 'A'; state.voyPickOpen = false; render(); grab('목록 — 고른 배');
@@ -60,9 +63,10 @@ const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/conelive27
     }, FX);
     ok('콘앱 자기 함수로 목록·고른 배·호기 카드·띠·지나간 베이·완료 화면이 모두 그려졌다', shot.list >= 5 && shot.sel >= 1 && shot.crane >= 6 && shot.slot >= 2 && shot.strip >= 5 && shot.done >= 1 && shot.term >= 2 && shot.big >= 1 && shot.old >= 1 && shot.now >= 1, JSON.stringify(shot));
     //  인라인 색 선택자([style*="#c4b5fd"])가 브라우저에서 실제로 걸리는가 — 글자로 그린 속성은 소문자 hex 그대로 남는다
-    const COLORS = ['#c4b5fd', '#7dd3fc', '#a3a3a3', '#94a3b8', '#fbbf24', '#4ade80', '#34d399'];
+    //  5.82: 도선 줄이 검수앱 홈과 같은 글 한 줄(#7dd3fc)이 되어 입항 시각 초록(#34d399)은 목록에 없다.
+    const COLORS = ['#c4b5fd', '#7dd3fc', '#a3a3a3', '#94a3b8', '#fbbf24', '#4ade80'];
     const hit = await pg.evaluate((cs) => cs.map((c) => [c, document.querySelectorAll(`.voy-item [style*="${c}"]`).length]), COLORS);
-    ok('배 목록의 인라인 색 일곱 가지가 소문자 hex 그대로라 선택자에 걸린다', hit.every(([, k]) => k > 0), JSON.stringify(hit) + JSON.stringify(shot.raw));
+    ok('배 목록의 인라인 색 여섯 가지가 소문자 hex 그대로라 선택자에 걸린다', hit.every(([, k]) => k > 0), JSON.stringify(hit) + JSON.stringify(shot.raw));
 
     //  글자마다 색·바탕(겹친 투명도 포함)·대비
     const measure = (br) => pg.evaluate((br) => {

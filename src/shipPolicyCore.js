@@ -133,3 +133,13 @@ export function isLoloShipByPolicy(vsl, extraPolicies = {}, extraHints = []) {
   const policy = matchShipPolicy(vsl, extraPolicies, extraHints);
   return !!(policy && policy.lolo === true);
 }
+
+// ★ 1.83: 정책 조합 라벨 — 검수사 표현 그대로 (RZOR = LOLO+실확인이 한눈에).
+//   «일반 / 엠티실 확인 / 엠티실 부착 / LOLO» 의 조합. 홈 「선박 실 정책」 판과 모달 요약이 같이 쓴다.
+export function policyComboLabel(policy) {
+  if (!policy) return '';
+  const seal = policy.mode === 'attach' ? '엠티실 부착'
+    : policy.mode === 'verify' ? '엠티실 확인' : '일반';
+  const base = policy.lolo ? (policy.mode && policy.mode !== 'none' ? `LOLO+${seal}` : 'LOLO') : seal;
+  return policy.rfSkip ? `${base}·리퍼 체크 없음` : base;   // 1.86: 머스크류 — 리퍼 다수라 체크 안 함
+}

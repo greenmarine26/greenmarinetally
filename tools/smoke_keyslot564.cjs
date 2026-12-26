@@ -334,7 +334,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('묻는 창(예·아니오)은 없다', !/askKeyLoad|그래도 여기에/.test(['src/components/KeySlotNotice.jsx', 'src/components/SearchPanel.jsx', 'src/components/PositionEditModal.jsx', 'src/pages/VoyagePage.jsx'].map(read).join('')));
     ok('화면 글에 콜론이 없다', !Object.entries(S).filter(([k, v]) => /^KEY_/.test(k) && typeof v === 'string').some(([, v]) => v.includes(':')));
     ok('App 에 띠·물음 창 하나 · 수석 상황판 · 매뉴얼', /<KeySlotHost voyages=\{voyages\}/.test(read('src/App.jsx')) && (read('src/pages/ChiefDashboard.jsx').match(/<KeySuspectLine /g) || []).length === 3 && /5\.64 — \*\*키자리/.test(read('src/data/helpData.js')));
-    ok('구독 문지기와 보관소 읽기에 물렸다', (read('src/firebase.js').match(/foldKeySuspects\(/g) || []).length === 2);
+    ok('구독 문지기와 보관소 읽기에 물렸다', ((read('src/voyageFold.js') + read('src/firebase.js')).match(/foldKeySuspects\(/g) || []).length === 2);   // 5.82: 손질이 voyageFold.js 로 옮김
     ok('판 TallyOne 5.64 이상', /export const APP_VERSION = 'TallyOne (5\.(6[4-9]|[7-9]\d)|[6-9]\.\d\d)/.test(read('src/utils.js')));
   }
   fs.rmSync(TMP, { recursive: true, force: true });

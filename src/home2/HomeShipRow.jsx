@@ -3,7 +3,7 @@ import { AlertCircle, AlertTriangle, CalendarDays, ChevronDown, ChevronRight } f
 
 import { StatusChip } from '../components/ui/Chip.jsx';
 import { ProgressBar } from '../components/ui/Table.jsx';
-import { crewLine, cx, hasSide, scheduleText, sideVoy, voyPair } from './homeShared.js';
+import { crewLine, cx, hasSide, sideVoy, voyPair } from './homeShared.js';
 import PrevPortNote, { LateMark } from '../components/PrevPortNote.jsx';
 
 /* ============================================================================
@@ -117,6 +117,7 @@ function RowBar({ label, mode, side, voyage }) {
     <span
       {...rowAttrs}
       data-row-state={showForecast ? 'forecast' : 'ready'}
+      data-total={side.total}
       className="flex min-w-0 flex-wrap items-center gap-x-t1-2 gap-y-t1-1"
     >
       {badge}
@@ -166,7 +167,7 @@ function ShipRow({ v, crew, now, selected, expanded, onSelect }) {
   /* 항차번호는 양하·선적 줄이 각각 보인다 — 줄이 있을 때는 머리 부제에서 뺀다 */
   const sub = [hasLines ? '' : voyPair(v), v.berth, v.pier].filter(Boolean).join(' · ');
   const st = crewLine(v, crew);
-  const sched = scheduleText(v, now);
+  const sched = v.schedText || '';
 
   const alerts = [];
   if (v.podIssueCount > 0) {
@@ -212,10 +213,11 @@ function ShipRow({ v, crew, now, selected, expanded, onSelect }) {
 
         <span className="flex min-w-0 flex-wrap items-center gap-t1-1 text-t1-xs text-t1-ink-3">
           <CalendarDays aria-hidden="true" strokeWidth={2.25} className="h-t1-4 w-t1-4 shrink-0" />
-          <span className="break-keep">{sched}</span>
+          <span className="break-keep" data-sched="1">{sched}</span>
           <LateMark note={v.prevPort} />
         </span>
 
+ {v.pilotText ? <span className="block break-keep text-t1-xs font-semibold text-t1-info-hi" data-pilot="1">{v.pilotText}</span> : null}
         <PrevPortNote note={v.prevPort} as="span" className="block break-keep text-t1-xs font-semibold text-t1-info-hi" />
 
         {hasLines ? (

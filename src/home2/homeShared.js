@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
    HomePage 와 거기서 나눈 조각 파일들이 함께 쓰는 «작은 도움 함수»만 모았다.
      · 날짜·글자 : pad2 · hm · mdhm · dayLabel · hmDay · agoText · fmtCn · fmtSpec
-     · 배 자료   : srcMark · hasSide · voyPair · sideVoy · scheduleText · crewLine
+     · 배 자료   : srcMark · hasSide · voyPair · sideVoy · crewLine (작업 시각 글은 home/homeCore.schedPartsOf)
      · 화면 너비 : useWide(1024) — 넓으면 왼쪽 목록 + 오른쪽 상세
 
    - 색 · 모양 값은 넣지 않는다 (색은 tailwind.config.js theme 의 t1 이름만).
@@ -82,20 +82,6 @@ const sideVoy = (v, mode) => {
   if (!other && v.voy) return String(v.voy).trim();
   return '';
 };
-const scheduleText = (v, now) => {
-  const dep = v.departBadge;
-  const s0 = v.eta;
-  const e0 = dep ? dep.at : v.etd;
-  if (s0 == null && e0 == null) return '일정 미상';
-  const sTxt = s0 != null ? hmDay(s0, now) : '시작 미정';
-  const eTxt =
-    e0 != null
-      ? s0 != null && dayDiff(e0, s0) === 0
-        ? hm(e0)
-        : hmDay(e0, now)
-      : '종료 미정';
-  return `${sTxt} ~ ${dep ? '출항 ' : ''}${eTxt}${dep && dep.delayed ? ' · 지연' : ''}`;
-};
 
 /* 화면 너비가 넓은지(1024px 이상) — 넓으면 왼쪽 목록 + 오른쪽 상세, 좁으면 줄 밑에 상세 펼침 */
 function useWide(breakpoint = 1024) {
@@ -164,7 +150,6 @@ export {
   hasSide,
   voyPair,
   sideVoy,
-  scheduleText,
   useWide,
   crewLine,
 };

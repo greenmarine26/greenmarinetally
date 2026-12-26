@@ -1,5 +1,7 @@
 // 홈의 셈·판정 한 벌(그림 없음) — 항차 목록·배 한 척의 재료(shipViewOf)·평택분 대수(computeStats)·자동 완료 판정·«나 오늘». 옛 홈·새 홈이 같이 쓴다.
-import { policyComboLabel, shipPolicyListOf } from '../shipPolicies.js';   // 1.83: 선박 실 정책 판 · 4.25: 상세에 그 배 정책 한 줄(matchShipPolicy)
+import { shownBerthOf } from '../portMisCore.js';
+import { isValidBerth, getPierFromBerth, pilotToWorkMin } from '../utils.js';   // 5.82: 일정 한 벌(scheduleOf)
+import { policyComboLabel, shipPolicyListOf } from '../shipPolicyCore.js';   // 1.83: 선박 실 정책 판 · 4.25: 상세에 그 배 정책 한 줄(matchShipPolicy)
 import { crewHeadOf } from '../utils.js';   // 5.37-02: 항차 목록 «본선 작업중 검수원 N명» — 로그인 현황판·수석 상황판과 같은 한 벌(검수사 2026-12-04 05:58)
 import { mfnInPtkOf, planBayIndexOf } from '../utils.js';   // 4.58: 홈 카드 총계 옆 «(리스트 234 + MFN 44)»
 import { resolvedPod, podConflictOf } from '../utils.js';   // 3.53: POD 확정 반영 · 자료 갈림 판정 한 벌
@@ -476,4 +478,98 @@ export function forecastTargetText(fc, match) {
   return slotVoy
     ? `→ ${match.info.vsl} ${slotVoy} ${label}칸에 저장`
     : `→ ${match.info.vsl} 항차에 ${label}칸(${fc.voy || '항차번호 미인식'})을 만들고 저장합니다`;
+}
+
+// ── 5.82 / ConeOne 3.16 — 일정 글·도선 글·대수 한 벌. 검수앱 홈(옛·새)과 콘앱(mir-core.js 로 내보냄)이 같은 함수를 부른다(검수사 2026-12-26 «콘앱과 검수앱의 일정이 같아야 합니다»). ──
+
+//  같은 배의 항차 수 — 둘 이상이면 planDate 없는 항차에 선박 단위 값(도선·PORT-MIS)을 붙이지 않는다(1.77-02).
+export function shipCountOf(voyages) {
+  const out = {};
+  for (const v of Object.values(voyages || {})) {
+    const s = String((v && (v.info || v._info) || {}).vsl || '').toUpperCase();
+    if (s) out[s] = (out[s] || 0) + 1;
+  }
+  return out;
+}
+
+//  부두·선석 — PORT-MIS 신고(look = lookPortMis 결과)가 항차 값보다 먼저다(M5.82).
+export function pierBerthOf(info, look) {
+  const pm = (look && look.rec) || null;
+  const raw = (pm && pm.berth) || shownBerthOf(info || {}, look);
+  const berth = isValidBerth(raw) ? raw : '';
+  return { pm, rawBerth: raw, berth, pier: (pm && pm.pier) || (info && info.pier) || getPierFromBerth(berth) || '' };
+}
+
+//  작업 시작·끝 한 벌(V9.34·V9.35·1.77-02·4.64-07 — useHome 에서 옮김). { etaMs, etdMs, src, shipWide }
+export function scheduleOf({ info = {}, pier = '', pilotForecast = {}, pm = null, shipCount = {}, now = Date.now() } = {}) {
+  const pd = String(info.planDate || '');
+  const pdEta = pd ? parsePortMisDateTime(pd.split('~')[0].trim()) : null;
+  const pdEtd = pd.includes('~') ? parsePortMisDateTime(pd.split('~')[1].trim()) : null;
+  const vsl = String(info.vsl || '').toUpperCase();
+  const shipWide = !(shipCount[vsl] > 1 && pdEta == null && pdEtd == null);
+  const pf = shipWide ? (pilotForecast || {})[vsl] : null;
+  const pmRec = shipWide ? pm : null;
+  const pfArr = pf ? parsePortMisDateTime(pf.nextArr) : null;
+  const cands = [
+    { p: 3, src: 'plan', eta: pdEta, etd: pdEtd },
+    { p: 2, src: 'pilot', eta: pfArr != null ? pfArr + pilotToWorkMin(pier) * 60000 : null, etd: pf ? parsePortMisDateTime(pf.nextDep) : null },
+    { p: 1, src: 'portmis', eta: pmRec ? parsePortMisDateTime(pmRec.eta) : null, etd: pmRec ? parsePortMisDateTime(pmRec.etd) : null },
+  ].filter((c) => c.eta != null || c.etd != null);
+  const live = cands.filter((c) => (c.etd == null ? (c.eta == null || c.eta >= now) : c.etd >= now));
+  const pick = live.length
+    ? live.sort((a, b) => b.p - a.p || (a.eta ?? a.etd) - (b.eta ?? b.etd))[0]
+    : (cands.sort((a, b) => (b.etd ?? b.eta ?? 0) - (a.etd ?? a.eta ?? 0))[0] || null);
+  const planEta = pick && pick.eta == null ? pdEta : null;
+  return { etaMs: pick ? (pick.eta ?? planEta) : null, etdMs: pick ? pick.etd : null, src: pick ? pick.src : '', shipWide };
+}
+
+const _whenTxt = (ms) => `${_dayShort(ms)} ${_hm2(ms)}`;   // «오늘 19:00» · «12/29 07:00» — 검수원이 익숙한 옛 홈 줄의 꼴
+
+//  작업 시각 글 — 홈 줄과 콘앱 목록이 글자까지 같은 것. { start, end, text }
+export function schedPartsOf(voyage, departBadge = null) {
+  const dep = departBadge && departBadge.kind === 'depart' ? departBadge : null;
+  const s0 = voyage?._etaMs ?? null;
+  const e0 = dep ? dep.at : (voyage?._etdMs ?? null);
+  if (s0 == null && e0 == null) return { start: '일정 미상', end: '', text: '일정 미상' };
+  const start = s0 != null ? _whenTxt(s0) : '시작 미정';
+  const end = `~ ${dep ? '출항 ' : ''}${e0 != null ? ((s0 != null && _dayShort(e0) === _dayShort(s0)) ? _hm2(e0) : _whenTxt(e0)) : '종료 미정'}${dep && dep.delayed ? ' · 지연' : ''}`;
+  return { start, end, text: `${start} ${end}` };
+}
+
+//  도선 입출항 글 — 이 항차 것만. 입항은 작업 시작 48시간 전부터 작업 끝+12시간까지, 출항은 badgeRule.departOk(±12시간 · 작업 시작 뒤).
+//    앞 항차의 출항 예보가 남은 배(OBWH 2829E·TNJP 26384E)는 빈 글. 작업 시각 글이 이미 «출항»을 말하면 출항은 되풀이하지 않는다.
+export function pilotLineOf(voyage, pilotForecast = {}, departBadge = null) {
+  if (!voyage || voyage._shipWide === false) return '';
+  const r = (pilotForecast || {})[String((voyage.info || {}).vsl || '').toUpperCase()];
+  const eta = voyage._etaMs ?? null, etd = voyage._etdMs ?? null;
+  if (!r || (eta == null && etd == null)) return '';
+  const arr = parsePortMisDateTime(r.nextArr), dep = parsePortMisDateTime(r.nextDep);
+  const parts = [];
+  if (arr != null && arr >= (eta ?? etd) - 48 * 3600000 && arr <= (etd ?? eta) + 12 * 3600000) parts.push(`입항 ${_whenTxt(arr)}`);
+  if (!(departBadge && departBadge.kind === 'depart') && departOk(dep, eta, etd)) parts.push(`출항 ${_whenTxt(dep)}`);
+  return parts.length ? `⚓ 도선 ${parts.join(' · ')}` : '';
+}
+
+//  자리를 모르는 평택분 컨 수 — 대수(units)에서 빼지 않고 따로 센다. 번호 없는 자리 그림(__SLOT_·가상번호)이 실번호 대신 서 있으면 그 수만큼은 자리가 온 것이다.
+export function posMissingOf(section, mode, units) {
+  if (!units || !units.size) return 0;
+  const at = new Set(); let free = 0;
+  for (const [k, c] of Object.entries(section?.ediContainers || {})) {
+    if (!c || !c.bay || !c.tier || (c._mode && c._mode !== mode)) continue;
+    const cn = c.cn || k;
+    if (units.has(cn)) at.add(cn);
+    else if ((String(cn).startsWith('__') || isVirtualCn(cn)) && isPyeongtaekPort(mode === 'discharge' ? c.pod : c.pol)) free += 1;
+  }
+  let miss = 0; for (const cn of units) if (!at.has(cn)) miss += 1;
+  return Math.max(0, miss - free);
+}
+
+//  콘앱이 말하는 대수 — 홈과 같은 shipViewOf 한 벌의 막대 값(total·done)과 자리 모르는 수.
+export function appCountsOf(voyage, pilotForecast = {}) {
+  const sv = shipViewOf(voyage, pilotForecast);
+  const side = (mode, st) => {
+    if (sideCancelled(voyage.info, mode)) return { total: 0, done: 0, noPos: 0, units: [], cancelled: true };
+    return { total: st.total, done: st.done, noPos: posMissingOf(voyage[mode], mode, st.units), units: [...(st.units || [])], cancelled: false };
+  };
+  return { discharge: side('discharge', sv.disStats), loading: side('loading', sv.loaStats), shift: sv.disStats.shiftCount || 0, departBadge: sv.departBadge };
 }

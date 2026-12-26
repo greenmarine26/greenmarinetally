@@ -260,7 +260,7 @@ put2({ ediContainers: node(gone).ediContainers });
   console.log('[7] 이어진 자리');
   ok('판정은 한 벌 — FR 사진 대상 식이 utils 밖에 없다', (read('src/utils.js').match(/function needsFrPhoto/g) || []).length === 1 && /isFrPhotoMissing/.test(read('src/mir.js')) && /isFrPhotoMissing/.test(read('src/components/WorkClosingChecklist.jsx')));
   ok('컨 상세·App 에 걸려 있다', /<BbFrBox /.test(read('src/components/ContainerDetailModal.jsx')) && /<FrPhotoHost /.test(read('src/App.jsx')));
-  ok('현재·보관 항차 두 입구가 같은 함수를 부른다', (read('src/firebase.js').match(/foldBbCargo\(/g) || []).length >= 2);
+  ok('현재·보관 항차 두 입구가 같은 함수를 부른다', ((read('src/voyageFold.js') + read('src/firebase.js')).match(/foldBbCargo\(/g) || []).length >= 2);   // 5.82: 손질이 voyageFold.js 로 옮김
   {
     const H = read('public/cone.html'), i = H.indexOf('const _bbOn = {}'), j = H.indexOf('async function fbFetchEdiContainers(');
     const g = new Function('fbFetch', H.slice(i, j) + '\nreturn { coneBbLoad, coneBbRows };')(async (p) => (/fail/.test(p) ? { ok: false, status: 500 } : { ok: true, json: async () => ({ [A]: { on: true }, [B]: { on: false } }) }));

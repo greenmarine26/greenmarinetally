@@ -356,7 +356,8 @@ async function cone() {
       const l = await listNotes(p);
       ok(`콘 ${tag} 목록 NSDC — 검수앱과 같은 글`, l.NSDC_2612N.text.join() === `🚢 ${T_NSDC}` && l.NSDC_2612N.big, l.NSDC_2612N);
       ok(`콘 ${tag} 목록 DJCT — 검수앱과 같은 글`, l.DJCT_0231E.text.join() === `🚢 ${T_DJCT}` && l.DJCT_0231E.big, l.DJCT_0231E);
-      ok(`콘 ${tag} 목록 — 작업 시각 줄 바로 아래 · 시각은 그대로 · 옆에 표시`, /📅 작업 12-26 19:00/.test(l.DJCT_0231E.after) && l.DJCT_0231E.after.includes(MARK) && l.DJCT_0231E.mark.join() === MARK, l.DJCT_0231E);
+      //  5.82: 작업 시각 글이 검수앱 홈과 같은 모양(오늘 19:00)이 되었다 — 종전 «12-26 19:00».
+      ok(`콘 ${tag} 목록 — 작업 시각 줄 바로 아래 · 시각은 그대로 · 옆에 표시`, /📅 작업 오늘 19:00/.test(l.DJCT_0231E.after) && l.DJCT_0231E.after.includes(MARK) && l.DJCT_0231E.mark.join() === MARK, l.DJCT_0231E);
       ok(`콘 ${tag} 목록 — 늦지 않은 배는 종전 글 · 표시 없음`, l.SWSR_2613N.text.join() === `🚢 ${T_SWSR}` && !l.SWSR_2613N.mark.length, l.SWSR_2613N);
       ok(`콘 ${tag} 목록 — 자료 없는 배는 아무것도 없다`, !l.PCSZ_2639E.text.length && !l.PCSZ_2639E.mark.length, l.PCSZ_2639E);
       ok(`콘 ${tag} 목록 — 넘침 없음`, !(await overflow(p)).length, await overflow(p));

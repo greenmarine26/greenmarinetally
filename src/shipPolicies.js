@@ -15,8 +15,8 @@ import { ref, set } from 'firebase/database';
 import { onValue } from './dbOnValue.js';   // 5.56 P1 구독 한 벌   // 3.60-03: off 는 더 안 쓴다(구독 해제는 unsub)
 
 //  ★ 4.40 — 기본 정책표·선박명 맞추기·LOLO 판정은 shipPolicyCore.js(파이어베이스 없음)로 옮겼다 — 미르 엔진이 콘앱 번들에 firebase 없이 같은 판정을 쓰게. 여기서 그대로 다시 내보낸다.
-import { DEFAULT_SHIP_POLICIES, normalizeVslName, matchShipPolicy, isLoloShipByPolicy, shipPolicyListOf } from './shipPolicyCore.js';
-export { DEFAULT_SHIP_POLICIES, normalizeVslName, matchShipPolicy, isLoloShipByPolicy, shipPolicyListOf };
+import { DEFAULT_SHIP_POLICIES, normalizeVslName, matchShipPolicy, isLoloShipByPolicy, shipPolicyListOf, policyComboLabel } from './shipPolicyCore.js';
+export { DEFAULT_SHIP_POLICIES, normalizeVslName, matchShipPolicy, isLoloShipByPolicy, shipPolicyListOf, policyComboLabel };
 
 // 컨테이너에 정책 적용 → sealMode 결정
 // 결과: 'attach' | 'verify' | null (해당 없음)
@@ -59,18 +59,4 @@ export async function fbSaveShipPolicy(db, vsl, policy, by) {
     registered_at: Date.now(),
     registered_by: by || '',
   });
-}
-
-
-
-
-
-// ★ 1.83: 정책 조합 라벨 — 검수사 표현 그대로 (RZOR = LOLO+실확인이 한눈에).
-//   «일반 / 엠티실 확인 / 엠티실 부착 / LOLO» 의 조합. 홈 「선박 실 정책」 판과 모달 요약이 같이 쓴다.
-export function policyComboLabel(policy) {
-  if (!policy) return '';
-  const seal = policy.mode === 'attach' ? '엠티실 부착'
-    : policy.mode === 'verify' ? '엠티실 확인' : '일반';
-  const base = policy.lolo ? (policy.mode && policy.mode !== 'none' ? `LOLO+${seal}` : 'LOLO') : seal;
-  return policy.rfSkip ? `${base}·리퍼 체크 없음` : base;   // 1.86: 머스크류 — 리퍼 다수라 체크 안 함
 }
