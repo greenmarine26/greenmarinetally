@@ -4,7 +4,7 @@ const D = {
   reefer_no_temp: ['리퍼 온도', '대'], unknown_iso: ['모르는 규격', '대'], dg_no_class: ['위험물 클래스 없음', '대'], dg_no_un: ['위험물 UN 번호 없음', '대'],
   imdg_violation: ['위험물 격리 의심', '건'], dg8_hold: ['클래스 8 홀드 선적', '대'], source_recon: ['자료 어긋남', '대'], list_short: ['리스트 부족', '대'], list_extra: ['리스트에만 있는 컨', '대'],
   cancel_pending: ['선사 취소 요청', '대'], fe_conflict: ['풀·엠티 다름', '건'], iso_ot_check: ['오픈탑 높이 확인', '건'], iso_conflict: ['규격 다름', '건'], seal_diff: ['실번호 다름', '건'],
-  cn_typo: ['번호 오타 짝', '건'], seal_format: ['예상 실오류', '건'], seal_kind: ['씰 모양', '건'], xray_no_location: ['X-RAY 자리 없음', '대'], empty_seal_pending: ['엠티 실 남음', '대'],
+  cn_typo: ['번호 오타 짝', '건'], seal_error: ['실오류', '건'], seal_format: ['예상 실오류', '건'], seal_kind: ['씰 모양', '건'], xray_no_location: ['X-RAY 자리 없음', '대'], empty_seal_pending: ['엠티 실 남음', '대'],
   bundle_doc: ['묶음 목록 안 맞음', '건'], keep_onboard: ['본선 잔류 예정', '대', 'ref'], empty_confirmed: ['엠티 확정', '대', 'ref'], shift_in_list: ['시프팅이 리스트에 있음', '대', 'ref'],
   bundle_member: ['빈 FR 묶음', '곳', 'ref'], luggage: ['수화물 별도', '대', 'ref'],
 };

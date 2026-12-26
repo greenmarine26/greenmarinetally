@@ -17,7 +17,7 @@ import { bayModeTierOf } from '../bayMode.js';
 import { twinWtOf } from '../nlSearch.js';
 import { mirGotoRequest } from '../guideGoto.js';
 import { canWorkNow } from '../workChoice.js';
-import { crewCraneNo, degText, formatWt, isFullReefer, isoShown, loadingSlotOf, sealCheckOf, inspectionSealOf, isoToLabel } from '../utils.js';
+import { crewCraneNo, degText, formatWt, isFullReefer, isoShown, loadingSlotOf, sealCheckOf, sealOthersOf, inspectionSealOf, isoToLabel } from '../utils.js';
 
 const HEAVY_BLINK_KG = 27000;   // GuidedWorkPanel 의 깜박임 기준과 같다(5.11 검수사 «27톤이상인 컨에 깜박임»)
 const posOf = (c) => (c && c.bay ? `${parseInt(c.bay, 10)}-${c.row}-${c.tier}` : '자리 없음');
@@ -49,6 +49,8 @@ function rowOf(c, side, vm) {
     iso: c.tp || isoToLabel(c.iso) || isoShown(c.iso), fe: fe === 'E' ? '엠티' : fe === 'F' ? '풀' : '', port: port3(port), wt: c.wt ? formatWt(c.wt) : '', opr: c.op || c.opr || c.operator || '', marks,
     heavy27: !!(vm.card && vm.card.twin && !vm.singleMode && [vm.card.main?.cn, vm.card.twin?.cn].includes(c.cn) && twinWtOf(c) >= HEAVY_BLINK_KG),
     sealText: seal ? `실 ${seal}` : (fe === 'E' ? '엠티 · 실 없음' : '실 미입력'),
+    sealMark: sealCheckOf(c).mark ? c : null,
+    sealTwo: sealOthersOf(c),   // 5.84-01: 세관·선사 실이 완전히 다르면 둘 다
     eseal: vm.mode === 'loading' && isAtprWeiEmpty(vm.voyage?.info?.vsl || '', c) ? { val: String(vm.voyage?.loading?.records?.[c.cn]?.eseal || vm.voyage?.loading?.ediContainers?.[c.cn]?.eseal || c.eseal || '').trim() } : null,
     xrayMissing: !!vm.xraySealMissing(c),
     xrayText: xray ? (vm.xraySealMissing(c) ? '★ X-RAY 번호 없음' : `X-RAY ${String(c._xraySeal?.seal || '')}`) : '',
@@ -67,7 +69,7 @@ function warnCardOf(c, side, vm, picked) {
     above: !!(vm.pulledOn && vm.pulledBay && !vm.availCards.includes(vm.card)),
     shift: !!c._shift, keep: !!c._keep,
     posUnknown: !!(ls && ls.kind === 'swapWarn'),
-    seal: { error: !!(chk && chk.error), trunc: !!(chk && chk.trunc), zero: !!(chk && chk.zero), big: chk ? chk.big : '', dup: dup ? dup.partners.map(last4).join('·') : '' },
+    seal: { error: !!(chk && chk.error), trunc: !!(chk && chk.trunc), zero: !!(chk && chk.zero), short: !!(chk && chk.short), unknown: !!(chk && chk.unknown), big: chk ? chk.big : '', dup: dup ? dup.partners.map(last4).join('·') : '' },
     isoDiff: !!iso,
     swapSlot: ls && ls.kind === 'swap' ? ls.plan : '',
     picked,

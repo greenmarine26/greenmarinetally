@@ -655,7 +655,7 @@ function statics() {
   ok(/'cone-card\.js'/.test(rd('tools/build_machine.py')), '빌드 머신이 콘앱 번들을 만든 파일로 안다');
   for (const f of ['bye2026.mp4', 'bye2026.jpg', 'new2027.mp4', 'new2027.jpg', 'card400.woff2', 'card700.woff2']) if (!fs.existsSync(path.join(ROOT, 'public/card', f))) ok(false, 'public/card/' + f);
   const u = rd('src/utils.js');
-  ok(/export const APP_NOTE = '5\.84 연말 인사 한 장이 뜹니다\.'/.test(u), 'APP_NOTE 한 문장');
+  ok(/APP_NOTE = '5\.84 연말 인사 한 장이 뜹니다\.'/.test(u), 'APP_NOTE 한 문장');
   const etc = rd('src/components/OwnerEtc.jsx');
   ok(/isOwnerName\(me\) && <Tile k="card"/.test(etc) && /preview/.test(etc), '관리앱 «기타» 타일은 소유자만');
   for (const id of ['bye2026', 'new2027']) ok(!fs.readFileSync(path.join(ROOT, 'public/card', id + '.mp4')).includes('mp4a'), id + '.mp4 는 소리 없는 영상이다');

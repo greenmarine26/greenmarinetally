@@ -167,6 +167,7 @@ export function smallsOf(x, id = sceneOf(x).id) {
 const WARN_ORDER = ['key', 'above', 'deckLeft', 'shift', 'posUnknown', 'weight', 'seal', 'iso', 'swap', 'picked'];
 function sealTextOf(s) {
   if (!s) return '';
+  if (s.error !== false && s.unknown) return '실 끝자리 확인 — 실오류';   // 5.84-01: 여섯 자리 신고
   if (s.error !== false && s.trunc) return '실 끝자리 빠짐';
   if (s.error !== false && s.zero) return '실 앞자리 0 빠짐';
   if (s.error) return `🚨 실오류 — 신고 실 ${s.big}`;

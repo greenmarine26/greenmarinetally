@@ -649,6 +649,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   if npx esbuild "$SMOKE_CKM" --bundle --platform=node --format=cjs --external:firebase --external:firebase/* --outfile="$SMOKE_CKO" --log-level=error; then
     node tools/smoke_ckgate.cjs "$SMOKE_CKO" || { echo "✗ 검산 틀린 컨번호 문지기 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1; }
     node tools/smoke_listrev_swsr.cjs "$SMOKE_CKO" || { echo "✗ 리스트 개정·터미널 계획 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1; }
+    node tools/smoke_regseal26402.cjs "$SMOKE_CKO" || { echo "✗ 수집기 양하 실 맞대기 연막검사 실패 — 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1; }   # MailPilot 2.64-02
     rm -f "$SMOKE_CKM" "$SMOKE_CKO"
   else
     echo "✗ 검산 문지기 연막 번들 실패 — 검사를 못 돌렸다. 배포 금지"; rm -f "$SMOKE_CKM" "$SMOKE_CKO"; exit 1
@@ -1040,6 +1041,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   #   라이브 바이트 대조가 **전부 통과한 뒤** 검수사가 버튼을 누른 지 3초 만에 드러났다.
   #   ⚠ 두 번째는 스코프 검사를 돌리고도 통과했다 — `hasGlobal` 로 같은 파일 다른 컴포넌트의 같은 이름을 셌기 때문.
   #   ⇒ `hasBinding(name, noGlobals=true)` 로 엄격하게 본다. 작업표준 §2-2-D 가 요구하는 그 전수 대조다.
+  TZ=Asia/Seoul node tools/smoke_virtcount58401.cjs || { echo "✗ 5.84-01 가상번호 대수 연막검사 실패 — 배포 금지"; exit 1; }
+  TZ=Asia/Seoul node tools/smoke_sealred58401.cjs || { echo "✗ 5.84-01 빠진 실 글자 적색·실오류 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_scope.cjs || { echo "✗ 스코프 전수 검사 실패 — 배포 금지"; exit 1; }
   #  ★ 3.53 — **훅 의존 배열의 선언 순서(TDZ).** 스코프 검사는 «바인딩이 있다» 며 0건을 내지만,
   #    `useEffect(fn,[x])` 를 `const x` 위에 두면 렌더 중 그 자리에서 평가돼 화면이 통째로 죽는다.

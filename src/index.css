@@ -939,3 +939,9 @@ button.home-big:active { transform: translateY(2px); }
 
 /* 5.73 «돌아오기와 찾기» — 아래 붙박이 탭이 있는 화면에서는 TOP 단추를 탭 위로 올린다(탭이 없는 화면은 그대로). */
 body:has([data-find-tabs]) button[title="맨 위로"] { bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* 5.84-01 — 신고 실에서 빠진 글자. 흰 바탕 조각 위의 적색이라 어두운 화면·밝은 화면 어디서나 읽힌다(대비 7 이상). 색만으로 알리지 않게 굵게·밑줄. */
+.seal-miss { color: #b00000; background: #fff; font-weight: 900; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-shadow: none; border-radius: 3px; padding: 0 2px; margin: 0 1px; }
+.seal-note { display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 800; line-height: 1.2; white-space: nowrap; vertical-align: middle; }
+/* 5.84-01 — 빠진 글자만 적색. 실번호 나머지 글자는 본문색(바깥 글이 적색·호박색이어도). */
+[data-seal-mark] > .mono { color: rgb(var(--dim-100)); }

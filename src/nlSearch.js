@@ -12,7 +12,7 @@ import { craneMoveEventsOf, craneLeftSpansOf, pnctCraneEyeOf, craneLeftNowOf, cr
 import { parseTimedCrew, timedCrewText } from './crewTimed.js';   // 5.22 시각이 붙은 교대   // 5.16: 공동 담당 교대표
 import { shipFlag } from './shipPolicyCore.js';
 import { isNoRestShip, WORK_SHIFTS, workMinutesBetween } from './workShift.js';   // 5.43-01 02d: 근무표 한 벌을 workShift.js 로 옮김   // ★ 일괄수리(2026-11-10): 선박 성질표 — 휴게 없는 배(noRest)
-import { isoShown, sealFormatAnomalies, ediSealMapOf, isCustomsSrc, sealCheckOf, isSealError, sealConflictOf } from './utils.js';   // 4.49: 실번호 판정 한 벌(세관 출처 · 알려진 실 · 실오류)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
+import { isoShown, sealFormatAnomalies, ediSealMapOf, isCustomsSrc, sealCheckOf, isSealError, sealErrKind, sealConflictOf, sealErrText } from './utils.js';   // 4.49: 실번호 판정 한 벌(세관 출처 · 알려진 실 · 실오류)   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { ISO_CONFLICT_WHY, ISO_OT_CHECK_WHY, isLen45Iso } from './utils.js';   // 4.27-01: ISO_OT_CHECK_WHY 오픈탑 높이 점검요망   // 4.25-01: 규격 갈림 설명 한 벌(진단 패널과 같은 말)
 import { posWordOf } from './utils.js';   // 4.23-01 3차: 컨 자리 말 한 벌(규격 다른 맞교환은 «자리 미정(앱 짐작 …)») — 미르 머리줄과 같은 말
 import { sizeLenOf, sizeLenKnown } from './tallyReport.js';   // ★ 일괄수리(2026-11-10): 규격 길이 한 벌(마감텔리 칸을 20·40·45 로 접은 것)
@@ -1578,6 +1578,7 @@ const _WHY_BY_CODE = {
   list_extra:    '리스트에는 있는데 EDI 평택분에 없는 컨입니다. 통과화물이거나 타선박 자료일 수 있습니다.',
   empty_confirmed:'실 컨과 엠티 확정분을 더한 수입니다. 이상이 아니라 집계입니다.',
   seal_diff:     'EDI 와 리스트의 실번호가 다릅니다.',
+  seal_error:    '신고 실이 실물과 다른 것으로 확정한 컨입니다. 검수원이 고친 기록이 있거나, 신고 실에서 글자가 빠졌거나, 머스크 실이 여섯 자리인 경우입니다. 세관 신고를 바로잡을 대상입니다.',
   seal_format:   '리스트 씰 번호의 모양이 같은 계열(같은 접두) 씰보다 숫자 자릿수가 모자라거나, 컨번호가 그대로 들어 있습니다. 실물 씰을 확인해 맞는 번호를 입력하세요. (선사별 모양은 이 항차 리스트에서 학습한 값입니다.)',
   seal_kind:     '리스트 씰 번호의 모양이 이 선사 대표 씰과 다른 계열입니다 — 화주 씰·다른 지역 선사 씰처럼 씰 종류가 다르면 번호 형식도 다를 수 있어(검수사 2026-10-24 «씰 모양이 다르면 실번호 형식도 다를수 있습니다») 자릿수 부족과 따로 참고로 보입니다. 실물 씰이 이 번호와 같은지 보세요.',
   xray_no_location:'X-RAY 대상인데 EDI 에서 위치를 못 찾았습니다.',
@@ -2091,7 +2092,7 @@ export function sealIssuesOf(containers) {
     if (hist.some((h) => _isCustomsSrc(h.src) || (Array.isArray(h.alsoSrc) && h.alsoSrc.some(_isCustomsSrc)))) hasCustoms = true;
     //  4.49: 실오류는 한 벌(utils.sealCheckOf) — 검수원이 고친 기록이 있고 실물이 알려진 실 어느 것과도 다를 때(하나만 맞으면 맞음) · 신고 끝자리 잘림(안 고쳐도 실오류).
     const _sk = sealCheckOf(c);
-    if (_sk.error) { errs.push({ cn: c.cn, from: _sk.from, to: _sk.actual, trunc: _sk.trunc }); continue; }
+    if (_sk.error) { errs.push({ cn: c.cn, kind: sealErrKind(_sk), from: _sk.from, to: _sk.actual, trunc: _sk.trunc || _sk.short, edited: _sk.edited, miss: !!(_sk.mark || _sk.unknown), text: sealErrText(_sk, c.sl) }); continue; }
     if (_sk.edited) continue;   // 고쳤지만 알려진 실 가운데 하나와 맞다 — 실오류 아님(리스트끼리 다름도 실물로 풀렸다)
     const seen = new Map();   // 값 → 출처들 (값은 문자 그대로 — 정규화 금지)
     for (const h of hist) {
@@ -2160,7 +2161,7 @@ export function generateSealAuditAnswer(containers0, modeLabel, recordsList = nu
   const audit = auditSeals(containers || []);
   const { errs, confs, hasCustoms } = sealIssuesOf(containers);   // 2.06-05·06: 실오류·불일치 합류(세관 기준)
   //  4.39-02: 예상 실오류 — auditSeals 가 이미 올린 컨(컨번호 혼입 등)은 겹쳐 세지 않는다
-  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)));
+  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)) && !errs.some((e) => String(e.cn || '').toUpperCase() === x.cn));   // 5.84-01: 실오류로 센 컨은 예상에서 뺀다
   if (!audit.checked && !errs.length && !confs.length && !pre.length) return `📭 ${modeLabel} — 점검할 실번호 데이터가 없습니다 (양하리스트 업로드 필요)`;
   //  4.87-02 (검수사 2026-11-11 04:36 «형식이 다른 17개를 보여 달라고 했을때도 같은 대답을 했습니다»): 알파벳만 빠져 같은 실로 본 컨도 숨기지 않고 한 줄로 적는다(실오류는 아니다).
   const _drop = sealAlphaDropOf(containers).filter((d) => !errs.some((e) => e.cn === d.cn));
@@ -2170,7 +2171,7 @@ export function generateSealAuditAnswer(containers0, modeLabel, recordsList = nu
   //    실오류·예상 실오류(자릿수 부족)·형식 점검은 한 대씩, «세관 실과 모양이 다른 의심»·«선사 리스트끼리 다름» 은 한마디로(MAMP 641N 머스크 Shipper Seal 18대가 한 대씩 18줄로 나오던 것).
   const _listed = audit.items.length + errs.length + pre.length;
   const lines = [_listed ? `🔍 ${modeLabel} 실번호 주의 ${_listed}건 (점검 ${audit.checked}건 중)` : `🔍 ${modeLabel} 실번호 점검 — 확정할 실오류 없음 (점검 ${audit.checked}건 중)`];
-  for (const e of errs) lines.push(`• ${e.cn} — ⚠ 실오류: 리스트 「${e.from}」 → 실물 「${e.to}」 (세관 신고 사안)`);
+  for (const e of errs) lines.push(e.miss ? `• ${e.cn} — ⚠ 실오류: ${e.text} (세관 신고 사안)` : `• ${e.cn} — ⚠ 실오류: 리스트 「${e.from}」 → 실물 「${e.to}」 (세관 신고 사안)`);
   for (const x of pre) lines.push(`• ${x.cn} — 🔎 예상 실오류: 리스트 「${x.seal}」 — ${x.why} · 실물 확인`);
   const _l4 = (arr) => arr.map((f) => String(f.cn || '')).join('·');   // 4.87: 대수를 말했으면 그 컨을 전부 적는다(검수사 2026-11-10 20:25 «17개가 형식이 틀리다고 하면서 17개를 보여주지 않는 것도 문제») — 한 줄에 끝 4자리만
   const _inPre = (f) => pre.some((x) => x.cn === f.cn);   // 예상 실오류로 이미 한 대씩 말한 컨은 한마디 줄에 또 세지 않는다(4.49-04 감사)
@@ -2187,7 +2188,7 @@ export function generateSealAuditAnswer(containers0, modeLabel, recordsList = nu
 export function sealAlphaDropOf(containers) {
   const out = [];
   for (const c of containers || []) {
-    const h = sealConflictOf(c).find((x) => Array.isArray(x.alsoSrc) && x.alsoSrc.length);
+    const h = sealConflictOf(c).find((x) => x.alphaDrop && Array.isArray(x.alsoSrc) && x.alsoSrc.length);
     if (!h) continue;
     const full = String(h.sl || '').trim().toUpperCase();
     out.push({ cn: c.cn, full, short: full.replace(/^[A-Z]+/, '') });
@@ -2201,10 +2202,10 @@ export function generateSealDetailAnswer(containers0, modeLabel, recordsList = n
   const containers = _withRecordSeals(containers0, recordsList);
   const audit = auditSeals(containers || []);
   const { errs, confs } = sealIssuesOf(containers);
-  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)));
+  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)) && !errs.some((e) => String(e.cn || '').toUpperCase() === x.cn));   // 5.84-01: 실오류로 센 컨은 예상에서 뺀다
   const drop = sealAlphaDropOf(containers).filter((d) => !errs.some((e) => e.cn === d.cn));
   const lines = [];
-  for (const e of errs) lines.push(`• ${e.cn} — ⚠ 실오류: 리스트 「${e.from}」 → 실물 「${e.to}」`);
+  for (const e of errs) lines.push(e.miss ? `• ${e.cn} — ⚠ 실오류: ${e.text}` : `• ${e.cn} — ⚠ 실오류: 리스트 「${e.from}」 → 실물 「${e.to}」`);
   for (const x of pre) lines.push(`• ${x.cn} — 🔎 예상 실오류: 리스트 「${x.seal}」 — ${x.why}`);
   for (const f of confs) {
     if (pre.some((x) => x.cn === f.cn)) continue;
@@ -2223,10 +2224,10 @@ export function sealProblemListOf(containers0, recordsList = null, ediList = nul
   const containers = _withRecordSeals(containers0, recordsList);
   const audit = auditSeals(containers || []);
   const { errs, confs } = sealIssuesOf(containers);
-  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)));
+  const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)) && !errs.some((e) => String(e.cn || '').toUpperCase() === x.cn));   // 5.84-01: 실오류로 센 컨은 예상에서 뺀다
   const drop = sealAlphaDropOf(containers).filter((d) => !errs.some((e) => e.cn === d.cn));
   const out = [];
-  for (const e of errs) out.push({ cn: String(e.cn || ''), kind: 'err', trunc: !!e.trunc });
+  for (const e of errs) out.push({ cn: String(e.cn || ''), kind: 'err', trunc: !!e.trunc && !e.edited });
   for (const x of pre) out.push({ cn: String(x.cn || ''), kind: 'pre' });
   for (const f of confs) { if (pre.some((x) => x.cn === f.cn)) continue; out.push({ cn: String(f.cn || ''), kind: f.grade === 'suspect' ? 'sus' : 'pen' }); }
   for (const it of audit.items) out.push({ cn: String(it.cn || ''), kind: 'audit' });
@@ -2242,7 +2243,7 @@ export function generateSealRemedyAnswer(list, modeLabel) {
   const lines = [];
   const e = by('err'), p = by('pre'), s = by('sus'), n = by('pen'), a = by('audit'), d = by('drop');
   const eTr = e.filter((x) => x.trunc), eFix = e.filter((x) => !x.trunc);
-  if (eFix.length) lines.push(`⚠ 실오류 ${eFix.length}대(${_l4s(eFix)}) — 실물 번호로 이미 고친 건입니다. 세관 신고 사안이라 세관리스트·실물과 한 번 더 맞춰 보고, 컨 상세의 「수정 이력」에 남았는지 확인하세요.`);
+  if (eFix.length) lines.push(`⚠ 실오류 ${eFix.length}대(${_l4s(eFix)}) — 실물 번호로 이미 고친 건이라 신고 정정만 남았습니다. 세관 신고 사안이라 세관리스트·실물과 한 번 더 맞춰 보고, 컨 상세의 「수정 이력」에 남았는지 확인하세요.`);
   if (eTr.length) lines.push(`⚠ 신고 끝자리가 잘린 실오류 ${eTr.length}대(${_l4s(eTr)}) — 신고본 실이 실물보다 짧습니다. 안 고쳐도 실오류로 남으니 실물 번호를 확인해 컨 상세 「실번호」에 맞는 번호를 넣고, 세관 신고를 바로잡을 사안인지 수석과 확인하세요.`);
   if (p.length) lines.push(`🔎 예상 실오류 ${p.length}대(${_l4s(p)}) — 같은 계열 실과 자릿수가 다르거나 앞자리 0 이 없습니다(엑셀에서 0 이 잘린 경우가 많습니다). 실물 실번호를 눈으로 보고 맞으면 그대로 두고, 다르면 컨 카드 실번호 칸이나 컨 상세 「실번호」에서 고치세요. 고친 이력은 남습니다.`);
   if (s.length) lines.push(`🔎 세관 실과 모양이 다른 컨 ${s.length}대(${_l4s(s)}) — 실물을 보고 맞는 번호로 컨 상세 「실번호」를 고치세요. 모양이 달라 보일 뿐 실물이 리스트와 같으면 그대로 둡니다.`);
@@ -2541,7 +2542,10 @@ export function generateBriefing(containers, modeLabel, mode = 'discharge', pair
     // 2.06-06 (검수사 단순화): 세관리스트와 다름=실오류 의심 / 세관리스트 없으면 도착 시 판정
     const _cs2 = _si.confs.filter(f => f.grade === 'suspect'), _cp = _si.confs.filter(f => f.grade === 'pending');
     const parts = [];
-    if (_si.errs.length) parts.push(`실오류(현장 수정) ${_si.errs.length}건(${_si.errs.slice(0, 3).map(e => e.cn).join(', ')})`);
+    for (const [kd, nm] of [['field', '실오류(현장 수정)'], ['decl', '실오류(신고에서 빠짐)']]) {
+      const g = _si.errs.filter(e => e.kind === kd);
+      if (g.length) parts.push(`${nm} ${g.length}건(${g.slice(0, 3).map(e => e.cn).join(', ')})`);
+    }
     if (_cs2.length) parts.push(`🔴 실오류 의심(세관리스트와 다름) ${_cs2.length}건(${_cs2.map(f => f.cn).join(', ')})`);
     if (_cp.length) parts.push(`선사 리스트끼리 다름 ${_cp.length}건(${_cp.slice(0, 3).map(f => f.cn).join(', ')}) — 세관리스트 도착 시 판정`);
     warns.push({ k: `실번호 ${_si.errs.length + _si.confs.length}건`, line: `⚠ ${parts.join(' · ')} — "실번호 점검"으로 출처까지 상세 확인` });
@@ -4388,7 +4392,9 @@ function formatCustomsReport(parsed, allContainers, ctx) {
   const swapped = cs.filter(c => compInfo(c)?.flag === 'swapped');
   // 4) 리씰 (원본 실번호와 현재가 다름)
   //  4.49: 리씰(현장에서 실번호가 신고와 다름 — 신고서 반영) = 실오류 판정 한 벌(utils.isSealError). 고친 기록 없는 sl ≠ sl_orig(병합 흔적)는 리씰이 아니다.
-  const reseal = cs.filter(c => isSealError(c));
+  //  5.84-01 — 리씰은 검수원이 실을 바꾼 기록만. 신고에서 글자가 빠진 것은 «실오류»로 따로 센다.
+  const reseal = cs.filter(c => sealErrKind(sealCheckOf(c)) === 'field');
+  const declErr = cs.filter(c => sealErrKind(sealCheckOf(c)) === 'decl');
   // 5) 실오류
   const audit = auditSeals(cs);
   const sealErrs = audit.items || [];
@@ -4398,7 +4404,7 @@ function formatCustomsReport(parsed, allContainers, ctx) {
   const missing = uniq(missingFlagged);
   const extra = uniq([...extraFlagged, ...extraImplied]);
 
-  const totalIssues = missing.length + extra.length + swapped.length + reseal.length + sealErrs.length;
+  const totalIssues = missing.length + extra.length + swapped.length + reseal.length + declErr.length + sealErrs.length;
 
   // 음성용 첫 줄 (요약 한 문장)
   const sumParts = [];
@@ -4406,7 +4412,8 @@ function formatCustomsReport(parsed, allContainers, ctx) {
   if (extra.length) sumParts.push(`초과 ${extra.length}건`);
   if (swapped.length) sumParts.push(`바뀜 ${swapped.length}건`);
   if (reseal.length) sumParts.push(`리씰 ${reseal.length}건`);
-  if (sealErrs.length) sumParts.push(`실오류 ${sealErrs.length}건`);
+  if (declErr.length) sumParts.push(`실오류 ${declErr.length}건`);
+  if (sealErrs.length) sumParts.push(`실번호 점검 ${sealErrs.length}건`);
 
   const lines = [];
   if (totalIssues === 0) {
@@ -4442,10 +4449,14 @@ function formatCustomsReport(parsed, allContainers, ctx) {
       lines.push(`  ${i + 1}. 실제 ${last4(c)}  ${c.cn || ''}${n ? ' (신고: ' + n + ')' : ''}`);
     });
   }
+  if (declErr.length) {
+    lines.push('', `🚨 실오류 ${declErr.length}건 (신고 → 온전한 번호 · 신고 정정 대상):`);
+    declErr.slice(0, 20).forEach((c, i) => lines.push(`  ${i + 1}. ${c.cn || '?'}  ${sealErrText(sealCheckOf(c), c.sl)}`));
+  }
   if (reseal.length) {
     lines.push('', `🔒 리씰 ${reseal.length}건 (현장에서 실번호 변경 — 신고서 실번호 반영):`);
     reseal.slice(0, 20).forEach((c, i) => {
-      { const _k = sealCheckOf(c); lines.push(`  ${i + 1}. ${c.cn || '?'}  ${_k.from} → ${_k.actual || c.sl}`); }
+      { const _k = sealCheckOf(c); lines.push(`  ${i + 1}. ${c.cn || '?'}  ${_k.from} → ${_k.unknown ? '끝자리 확인' : (_k.actual || c.sl)}`); }
     });
   }
   if (sealErrs.length) {
@@ -4523,12 +4534,13 @@ export function generateHandover(allContainers, handoverInfo = {}) {
     const missing = disch.filter(c => compInfo(c)?.flag === 'missing');
     const extra = disch.filter(c => compInfo(c)?.flag === 'extra' || (c._src === 'edi' && c._comp));
     const swapped = disch.filter(c => compInfo(c)?.flag === 'swapped');
-    const reseal = disch.filter(c => isSealError(c));   // 4.49: 양하신고와 같은 판정 한 벌
+    const reseal = disch.filter(c => sealErrKind(sealCheckOf(c)) === 'field');   // 4.49·5.84: 양하신고와 같은 판정 한 벌
+    const declErr = disch.filter(c => sealErrKind(sealCheckOf(c)) === 'decl');
     const audit = auditSeals(disch);
     const sealErrs = audit.items || [];
     const uniq = (arr) => { const s = new Set(); return arr.filter(c => { if (s.has(c.cn)) return false; s.add(c.cn); return true; }); };
     const mU = uniq(missing), eU = uniq(extra);
-    const totalIssues = mU.length + eU.length + swapped.length + reseal.length + sealErrs.length;
+    const totalIssues = mU.length + eU.length + swapped.length + reseal.length + declErr.length + sealErrs.length;
 
     lines.push('', '━━ 양하신고 (인계 시 처리/공유) ━━');
     if (totalIssues === 0) {
@@ -4537,8 +4549,9 @@ export function generateHandover(allContainers, handoverInfo = {}) {
       if (mU.length) lines.push(`🚫 누락 ${mU.length}: ${mU.slice(0, 10).map(last4).join(', ')}`);
       if (eU.length) lines.push(`➕ 초과 ${eU.length}: ${eU.slice(0, 10).map(last4).join(', ')}`);
       if (swapped.length) lines.push(`🔄 바뀜 ${swapped.length}: ${swapped.slice(0, 10).map(last4).join(', ')}`);
-      if (reseal.length) lines.push(`🔒 리씰 ${reseal.length}: ${reseal.slice(0, 10).map(c => { const _k = sealCheckOf(c); return `${c.cn || '?'}(${_k.from}→${_k.actual || c.sl})`; }).join(', ')}`);
-      if (sealErrs.length) lines.push(`⚠ 실오류 ${sealErrs.length}: ${sealErrs.slice(0, 10).map(e => e.cn).join(', ')}`);
+      if (declErr.length) lines.push(`🚨 실오류 ${declErr.length}건: ${declErr.slice(0, 10).map(c => `${c.cn || '?'}(${sealErrText(sealCheckOf(c), c.sl)})`).join(', ')}`);
+      if (reseal.length) lines.push(`🔒 리씰 ${reseal.length}: ${reseal.slice(0, 10).map(c => { const _k = sealCheckOf(c); return `${c.cn || '?'}(${_k.from}→${_k.unknown ? '끝자리 확인' : (_k.actual || c.sl)})`; }).join(', ')}`);
+      if (sealErrs.length) lines.push(`⚠ 실번호 점검 ${sealErrs.length}: ${sealErrs.slice(0, 10).map(e => e.cn).join(', ')}`);
     }
   }
 

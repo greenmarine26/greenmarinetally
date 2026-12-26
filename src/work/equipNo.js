@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useViewCrane } from '../useViewCrane.js';
 import { speak, spellKo, cnSpoken, cnRate } from '../voice.js';
 import { getEquipNumber, fullContainerNo } from '../utils.js';
-import { inspectionSealOf } from '../utils.js';
+import { sealSpeakOf } from '../utils.js';
 
 // ── TallyOne 1.55: 지금 어느 갱(호기)으로 작업 중인가 ───────────────────
 //   검수사 원문 2026-08-12 — *"장비를 바꿔서 해야 하는데 4호기로 다함.
@@ -51,7 +51,7 @@ export function narrowByFullCn(list, q) {
 
 export function announceContainer(c, tail = '') {   // 5.64: tail — 키자리 위 컨이면 끝에 한 번 «아래는 키자리입니다»
   const parts = [cnSpoken(c.cn || c.l4 || '')];   // 5.34: 전체를 부른다
-  if (c.sl) parts.push(`실번호 ${spellKo(inspectionSealOf(c) || c.sl)}`);   // 4.49 감사(하-7): 읽어 주는 실도 큰 실(세관 값) — 화면 카드와 같은 값
+  if (c.sl) { const _v = sealSpeakOf(c); parts.push(`실번호 ${spellKo(_v.seal)}${_v.tail ? ', ' + _v.tail : ''}`); }   // 5.84-01   // 4.49 감사(하-7): 읽어 주는 실도 큰 실(세관 값) — 화면 카드와 같은 값
   else parts.push('실번호 미입력');
   if (c._xray) parts.push('엑스레이');
   if (tail) parts.push(tail);

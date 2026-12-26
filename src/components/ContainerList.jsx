@@ -11,6 +11,7 @@ import { Check, Edit3, Snowflake, AlertTriangle, AlertOctagon, X } from 'lucide-
 import { fbCompleteContainer, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbSetLuggConfirm, fbCancelLuggConfirm } from '../firebase.js';
 import { cancelFailNotice, doneCancelAskOf } from '../utils.js';   // 5.38-01 (02d)
 import { completedByLabel, isSealError, sealCheckOf, sealConflictOf, xraySealCheckOf, degText } from '../utils.js';   // 4.88: xraySealCheckOf — X-RAY 실 점검 한 벌 · 4.49: 실오류 판정 한 벌(칩·필터·카드 같은 답)
+import { SealMarked } from './SealNo.jsx';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 한 줄   // ★ 3.16: 완료자 표기 한 벌
 import { isoToLabel, formatWt, fmtPos, isReeferContainer, isFullReefer, isBookingSlot, getEquipNumber, dupSealPartners, xraySealerOf, loadingNoPosAsk, withAssignOf, loadingSlotOf } from '../utils.js';   // TallyOne 1.55: 갱(호기)은 완료 기록에 같이 남긴다   // 1.76-05: 실번호 중복 배지
 import { speakDone } from '../voice.js';
@@ -646,11 +647,13 @@ export function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode,
                 </div>
               ) : (
                 <button onClick={(e) => { e.stopPropagation(); setEditingSeal(true); setSealVal(c.sl || ''); }} className="flex items-center gap-1 text-xxs mono">
-                  {sealError ? (
+                  {sealError && _sealK.mark && !_sealK.edited ? (
+                    <span className="text-amber-200 font-bold"><SealMarked mark={_sealK.mark} /></span>
+                  ) : sealError ? (
                     <>
                       <span className="text-dim-400 line-through">{slOrig}</span>
                       <span className="text-red-400 mx-0.5">→</span>
-                      <span className="text-red-300 font-black">{_sealK.actual || c.sl}</span>
+                      <span className="text-red-300 font-black">{_sealK.mark ? <SealMarked mark={_sealK.mark} /> : (_sealK.actual || c.sl)}</span>
                     </>
                   ) : (
                     // M3.88.1: 엠티 컨이고 sl이 짧으면(<5자) 의심값으로 무시 → "엠티" 표시
@@ -666,7 +669,7 @@ export function ContainerCard({ c, comp, isXray, xraySeal, xSealCk = null, mode,
                 </button>
               )}
             </div>
-            {!editingSeal && <SealKnownLine c={c} size="xs" />}
+            {!editingSeal && <SealKnownLine c={c} size="xs" asWritten />}
 
             {/* X-RAY 봉인 */}
             {mode === 'discharge' && isXray && (

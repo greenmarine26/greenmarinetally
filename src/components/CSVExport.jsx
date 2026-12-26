@@ -19,7 +19,7 @@ export function exportSectionToCSV(voyageKey, mode, containers, compMap, xrayMap
     const xs = xraySeals[c.cn] || {};
     const _k = sealCheckOf(c);   // 4.49: 판정 한 벌
     const slOrig = (_k.edited || _k.error) ? (_k.from || '') : (_k.big || c.sl || '');   // 감사(하-1): 실오류면 신고 실 → 실물(끝자리 빠짐은 안 고쳐도)
-    const slAct = _k.error ? (_k.actual || c.sl || '') : (c.sl || '');
+    const slAct = _k.error ? (_k.unknown ? '' : (_k.actual || c.sl || '')) : (c.sl || '');
     const slErr = _k.error ? 'O' : '';
     const xSealOrig = xs.seal_orig != null ? xs.seal_orig : xs.seal || '';
     const xErr = xs.seal && xSealOrig && xs.seal !== xSealOrig ? 'O' : '';
@@ -85,7 +85,7 @@ export function exportSealErrorsToCSV(voyageKey, mode, voyageInfo, containers, x
         no++, fmtPos(c),
         c.cn,
         '실번호',
-        slOrig, _k.actual || c.sl,
+        slOrig, _k.unknown ? '' : (_k.actual || c.sl),
         c.op || '', c.pol || '', c.pod || '',
         last?.by || '',
         last?.at ? new Date(last.at).toLocaleString('ko-KR') : '',

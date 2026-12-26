@@ -70,14 +70,16 @@ const claudeCalls = () => calls.filter((c) => c.url.includes('claude-proxy'));
   const byCn = Object.fromEntries(all.map((x) => [x.cn, x]));
   T(byCn.MNBU4239975 && byCn.MNBU4239975.kind === 'cn' && byCn.MNBU3997353.kind === 'shape' && byCn.MNBU4491858.kind === 'shape', '컨마다 종류가 맞다');
   T(!all.some((x) => x.cn === 'MNBU0406647'), '정상 씰(PH+7자리 MNBU0406647)은 안 걸린다');
-  T(B.sealFormatAnomalies(FIX.discharge).map((x) => x.cn).sort().join() === 'MNBU3997353,MNBU4239975', '검수원이 이미 고친 컨(MNBU4491858)은 알림에서 빠진다');
+  T(B.sealFormatAnomalies(FIX.discharge).map((x) => x.cn).sort().join() === 'MNBU4239975', '검수원이 이미 고친 컨(MNBU4491858)과 실오류로 센 컨(5.84: MLPH+6 MNBU3997353)은 예상 알림에서 빠진다');
   T(B.sealFormatAnomalies(FIX.loading).length === 0, '선적 293대(MSK·MAE)는 오탐 0');
   T(B.sealFormatAnomalies({}).length === 0 && B.sealFormatAnomalies(null).length === 0, '빈 자료는 터지지 않는다');
   const small = {}; for (const [cn, r] of Object.entries(FIX.discharge).slice(0, 10)) small[cn] = r;
   T(B.sealFormatAnomalies(small).filter((x) => x.kind === 'shape').length === 0, '표본이 20개 미만이면 모양 판정을 하지 않는다');
   const diag = B.runDiagnostics({ ediContainers: {}, listRecords: FIX.discharge, mode: 'discharge' });
   const al = (diag.alerts || diag || []).find ? (diag.alerts || diag).find((a) => a.code === 'seal_format') : null;
-  T(!!al && al.count === 2 && /예상 실오류 2건/.test(al.msg), '주의 박스에 «예상 실오류 2건» 경고가 선다', al ? al.msg : '없음');
+  const se = (diag.alerts || diag).find((a) => a.code === 'seal_error');
+  T(!!se && JSON.stringify(se).includes('MNBU3997353'), '5.84: MNBU3997353 은 «실오류»(세관 신고 대상) 경고에 선다', se ? se.msg : '없음');
+  T(!!al && al.count === 1 && /예상 실오류 1건/.test(al.msg), '주의 박스에 «예상 실오류 1건» 경고가 선다', al ? al.msg : '없음');
   const ans = B.answerAboutAlert('예상 실오류 뭐야', [al]);
   T(!!ans && /씰 번호의 모양/.test(ans), '미르에게 «예상 실오류 뭐야» 하면 그 경고를 설명한다', String(ans).slice(0, 60));
 

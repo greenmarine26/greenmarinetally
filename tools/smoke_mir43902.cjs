@@ -87,7 +87,10 @@ T(ask('실번호 점검', tally()).a === ask('실번호 점검', cone()).a, '실
     const rows = Object.keys(recs).map((cn) => ({ cn, _mode: 'discharge' }));
     const raw = M.sealFormatAnomalies(recs).map((x) => x.seal), said = M.sealPredictOf(rows, recs).map((x) => x.seal);
     T(raw.includes('254784') && said.length === 0, '접두 다른 씰 «254784»(대표 DWS+7) — 주의 박스(종전 판정)는 올려도 미르는 «예상 실오류» 로 말하지 않는다', `${raw} ‖ ${said}`); }
-  T(mp === 'MNBU3997353,MNBU4239975', 'MCAP 639N 정답지(«자릿수 부족실» MLPH+6 ↔ PH+7 · «컨넘버랑 동일한 실») — 미르도 그대로 말한다(고친 컨 빼고)', mp);
+  T(mp === 'MNBU4239975', 'MCAP 639N 정답지 — 예상에는 «컨넘버랑 동일한 실»만 남는다(5.84: MLPH+6 MNBU3997353 은 실오류)', mp);
+  { const mv = { info: { vsl: 'MCAP', voy: '639N' }, discharge: { records: MC.discharge, ediContainers: {} }, loading: {} };
+    const said = ask('실오류 있지?', { ...tz, voyageKey: 'MCAP_639N', voyage: mv, info: mv.info, containers: mcRows, voyages: { MCAP_639N: mv } }).a;
+    T(/MNBU3997353/.test(said), '5.84: MNBU3997353 은 «실오류 있지?» 답에 실오류로 선다', said); }
   T(!/2024400|4028694/.test(ta) && !/2024400|4028694/.test(ca), 'RZOR R106E «실번호 점검» — 두 앱 모두 EDI 와 같은 짧은 실을 예상 실오류로 안 말한다(콘앱은 행 slEdi 로 같은 판정)', `${ta} ‖ ${ca}`); }
 for (const [nm, cx] of [['검수앱', tally()], ['콘앱', cone()]]) {
   const b = ask('브리핑', cx).a;

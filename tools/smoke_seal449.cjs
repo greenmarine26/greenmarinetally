@@ -125,7 +125,7 @@ const bundle = process.argv[3];
     const _base = (/^🔎 리스트 실이 세관 실과 모양이 다른 컨 (\d+)대/m.exec(T.generateSealAuditAnswer(_cs.slice(0, _cs.length - _sus.length), '양하')) || [0, 0])[1] | 0;   // 검수 자료 자체에 이미 있는 모양 다른 컨 대수
     const ans = T.generateSealAuditAnswer(_cs, '양하');
     const _ln = ans.split('\n');
-    ok(/⚠ 실오류: 리스트 「MLPH046339」 → 실물 「MLPH0463390」/.test(ans), '4.49-04 미르 실번호 점검 — 실오류는 한 대씩 말한다', ans);
+    ok(/⚠ 실오류: 신고 MLPH046339 → 온전한 번호 MLPH0463390 \(빠진 숫자 0\)/.test(ans), '4.49-04 미르 실번호 점검 — 실오류는 한 대씩 말한다', ans);
     ok(_ln.filter((l) => new RegExp(`^🔎 리스트 실이 세관 실과 모양이 다른 컨 ${_base + 5}대`).test(l)).length === 1 && !/실오류 의심:/.test(ans),   // 5.34: 그 한 줄 안에 컨번호는 전체로 적힌다(검수사 2026-12-01 «표기는 전체를 다 보여줘야 합니다»)
       `4.49-04 미르 실번호 점검 — 세관 실과 모양이 다른 의심 ${_base + 5}대(기존 ${_base} + 추가 5)는 한 줄(한 대씩 따로 줄을 만들지 않음)`, ans);
     ok(_ln.length <= 4, `4.49-04 미르 실번호 점검 — 줄 수 ${_ln.length}(실오류 1 + 의심 한마디 + 머리)`, ans);
@@ -142,7 +142,7 @@ const bundle = process.argv[3];
     }
   }
   const ho = T.generateHandover(Object.entries(s2).map(([cn, r]) => ({ cn, ...r, _mode: 'discharge', _src: 'list' })), {});
-  ok(/리씰 1: MMAU1264907\(MLPH046339→MLPH0463390\)/.test(ho), '인계 «리씰 1: MMAU1264907(MLPH046339→MLPH0463390)»', String(ho).split('\n').filter((l) => /리씰/.test(l)).join(' / '));
+  ok(/실오류 1건: MMAU1264907\(신고 MLPH046339 → 온전한 번호 MLPH0463390/.test(ho) && !/리씰/.test(ho), '인계 «실오류 1건: MMAU1264907 신고 → 온전한 번호» — 검수원이 바꾼 기록이 없으면 리씰 아님', String(ho).split('\n').filter((l) => /리씰|실오류/.test(l)).join(' / '));
 
   console.log('⑧ 화면 — 실번호 아래 «다른 자료 실» 한 줄 · 실오류 · 끝자리 빠짐 안내');
   W.__renderLine({ c: row(s2, T7), showError: true }); await wait(80);
@@ -244,7 +244,7 @@ const bundle = process.argv[3];
     voyage: { info: MV.info, reports: {}, discharge: { completed: {}, records: MV.discharge.records, termWork: {} }, loading: {} }, vsl: MV.info.vsl, voyageKey: VK, records: { discharge: MV.discharge.records, loading: {} }, inspector: '' };
   const askM = (q, ctx) => { T._mirThreadReset(); return String(T.answerOneRaw(q, ctx) || ''); };
   const aT = askM('4907 실번호', tctx), aC = askM('4907 실번호', cctx);
-  ok(/실오류\(신고 MLPH046339 → 실물 MLPH0463390\)/.test(aT) && /실오류\(신고 MLPH046339 → 실물 MLPH0463390\)/.test(aC) && !/실번호 없음/.test(aC),
+  ok(/실오류\(신고 MLPH046339 → 온전한 번호 MLPH0463390/.test(aT) && /실오류\(신고 MLPH046339 → 온전한 번호 MLPH0463390/.test(aC) && !/실번호 없음/.test(aC),
     '«4907 실번호» — 검수앱과 콘앱이 같은 실오류 답(콘앱 행에 리스트 실 칸이 없어도 · 감사 중-3)', JSON.stringify({ T: aT.slice(0, 200), C: aC.slice(0, 200) }));
   const aT6 = askM('9916 실번호', tctx), aC6 = askM('9916 실번호', cctx);
   ok(/10645428/.test(aT6) && /10645428/.test(aC6) && !/실오류/.test(aC6), '«9916 실번호» — 두 앱 다 다른 자료 실 10645428 · 실오류 아님', JSON.stringify({ T: aT6.slice(0, 160), C: aC6.slice(0, 160) }));
@@ -289,7 +289,7 @@ const bundle = process.argv[3];
   ok(/action: decisions\['seal:' \+ c\.cn\] \|\| 'list'/.test(src('src/components/ConflictReviewModal.jsx')) && /sl: a\.ediSl, sl_orig: a\.ediSl, sl_src: 'EDI', sl_conflict: hist/.test(src('src/data-tab/useDataTab.js')),
     '충돌 창 실번호 기본 «리스트» · EDI 를 고르면 sl·sl_orig·출처 EDI · 리스트 값은 다른 자료 실(감사 중-1)');
   ok(/slEdi = String\(merged\[r\.cn\]\.sl\)/.test(src('src/components/SearchPanel.jsx')) && /if \(_ebM && _ebM\.sl\) safeR\.slEdi = String\(_ebM\.sl\)/.test(src('src/mir.js')), 'EDI 실(slEdi) — 작업 목록·미르 재료 병합에도(감사 중-2)');
-  ok(/const slAct = _k\.error \? \(_k\.actual \|\| c\.sl \|\| ''\) : \(c\.sl \|\| ''\)/.test(src('src/components/CSVExport.jsx')), '결재용 CSV — 실오류면 원실번호 = 신고 실 · 실제실번호 = 실물(감사 하-1)');
+  ok(/const slAct = _k\.error \? \(_k\.unknown \? '' : \(_k\.actual \|\| c\.sl \|\| ''\)\) : \(c\.sl \|\| ''\)/.test(src('src/components/CSVExport.jsx')), '결재용 CSV — 실오류면 원실번호 = 신고 실 · 실제실번호 = 실물(감사 하-1)');
 
   console.log('⑪ 재감사 «부» 반영 — 출처가 붙는 길 · 제작컨 큰 실 · 미르 괄호 · 마감텔리 EDI · 결재용 CSV');
   //  중-1 ① — 옛 꼴에 선사 리스트를 «추가 병합» 한 뒤 다시 «교체» 해도 세관 표시·큰 실이 그대로

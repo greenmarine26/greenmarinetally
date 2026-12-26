@@ -160,3 +160,16 @@
 :root[data-work2] [data-broadcast-bar] { position: fixed !important; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; z-index: 50 !important; }
 :root[data-work2]:has([data-fr-photo-band]) [data-update-banner], :root[data-work2]:has([data-fr-photo-band]) [data-broadcast-bar], :root[data-work2]:has([data-update-banner]) [data-broadcast-bar] { display: none !important; }
 :root[data-work2][data-work2-sheet] [data-fr-photo-band], :root[data-work2][data-work2-sheet] [data-update-banner], :root[data-work2][data-work2-sheet] [data-broadcast-bar] { visibility: hidden; }
+/* 5.84-01 — 새 작업 카드의 실 표시는 두 줄(번호 위 · 안내 글 아래)이라 안내 글이 옆자리를 먹지 않아 잘리지 않는다. */
+.w2-card [data-seal-mark], .w2-card .w2-sealtwo { display: inline-flex; flex-direction: column; align-items: flex-start; vertical-align: top; line-height: 14px; }
+.w2-card [data-seal-mark] .seal-note { margin: 0; font-size: 10px; line-height: 12px; }
+.w2-card .w2-sealtwo small { font-size: 10px; }
+/* 트윈 — 두 줄 실이 들어가게 그 칸만 번호 줄을 조금 줄인다(칸 높이 50px 안). */
+.w2-card .w2-twin-row:has([data-seal-mark], .w2-sealtwo) { padding: 0; }
+.w2-card .w2-twin-row:has([data-seal-mark], .w2-sealtwo) .w2-twin-a { height: 23px; line-height: 23px; }
+.w2-card .w2-twin-row:has([data-seal-mark], .w2-sealtwo) .w2-twin-b { height: 27px; line-height: 27px; }
+.w2-card .w2-twin-b [data-seal-mark], .w2-card .w2-twin-b .w2-sealtwo { line-height: 12px; font-size: 12px; }
+.w2-card .w2-twin-b .w2-sealtwo small, .w2-card .w2-twin-b [data-seal-mark] .seal-note { font-size: 9px; line-height: 11px; }
+/* 새 카드 한 대 — 세관·선사 실 두 줄이 28px 칸 안에 다 들게 줄 높이를 못 박는다. */
+.w2-card .w2-row-c .w2-sealtwo > span { height: 14px; line-height: 14px; font-size: 13px; }
+.w2-card .w2-sealtwo small { line-height: 1; }

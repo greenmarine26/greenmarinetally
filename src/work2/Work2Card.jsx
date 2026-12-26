@@ -1,4 +1,5 @@
 // 새 작업 화면의 카드(정본 4번 · 설계 9절) — 높이 132 고정. 한 대 = 번호·자리 / 규격 / 실·X-RAY / 경고. 트윈 = 앞·뒤 두 줄 / 경고. 끝 장면 = 큰 글 / 작은 글 / 경고.
+import SealNo from '../components/SealNo.jsx';
 import React from 'react';
 import FitLine from './FitLine.jsx';
 import FitRow from './FitRow.jsx';
@@ -27,6 +28,12 @@ const specParts = (r) => [
 ];
 const posNode = (r, onOpen) => <span className={`w2-pos${r.posUnknown ? ' w2-pos-unknown' : ''}`} onClick={onOpen}>{r.pos}</span>;
 
+//  5.84-01 — 신고에서 빠진 글자가 있는 컨은 온전한 번호에 빠진 글자만 적색(SealNo 한 벌).
+const sealPart = (r) => (r.sealMark ? { k: 'seal', sig: `${r.cn}|${r.sealText}`, node: <>실 <SealNo c={r.sealMark} /></> }
+  : r.sealTwo ? { k: 'seal', sig: `${r.cn}|two|${r.sealText}`, node: <span className="w2-sealtwo" data-w2-sealtwo=""><span>{r.sealTwo.customs} <small>세관</small></span><span>{r.sealTwo.others[0].v} <small>{r.sealTwo.others[0].src}{r.sealTwo.others.length > 1 ? ` 외 ${r.sealTwo.others.length - 1}` : ''}</small></span></span> }
+    : { k: 'seal', node: r.sealText });
+//  실 표시가 있는 컨은 실번호를 맨 앞에 둔다 — 줄이 넘치면 뒤 조각이 잘리게.
+const sealFirst = (r, spec) => (!r.sealText ? spec : (r.sealMark || r.sealTwo) ? [sealPart(r), ...spec] : [...spec, sealPart(r)]);
 const Eseal = ({ r, onClick }) => (r.eseal ? <button type="button" className={`w2-eseal${r.eseal.val ? '' : ' w2-eseal-miss'}`} onClick={onClick} data-w2-eseal={r.eseal.val || ''}>{r.eseal.val ? `엠티실 ${r.eseal.val}` : '엠티실 넣기'}</button> : null);
 
 export default function Work2Card({ rows, scene, warn, onWarn, onOpen, onSwap, busy, picked, onEseal, onSeal, onXray }) {
@@ -47,7 +54,7 @@ export default function Work2Card({ rows, scene, warn, onWarn, onOpen, onSwap, b
             {rows.map((r) => (
               <button type="button" key={r.side} className="w2-twin-row" onClick={() => onOpen(r.c)} data-w2-cn={r.cn} data-w2-side={r.side}>
                 <FitRow className="w2-twin-a" sig={`${r.cn}|${r.pos}`}><span className="w2-side">{r.side}</span><Cn cn={r.cn} />{posNode(r)}</FitRow>
-                <FitLine className="w2-twin-b" min={13} parts={[...specParts(r), ...(r.sealText ? [{ k: 'seal', node: r.sealText }] : []), ...(r.xrayText ? [{ k: 'xray', node: <span className={r.xrayMissing ? 'w2-xray w2-xray-miss' : 'w2-xray'}>{r.xrayText}</span> }] : [])]} />
+                <FitLine className="w2-twin-b" min={13} parts={[...sealFirst(r, specParts(r)), ...(r.xrayText ? [{ k: 'xray', node: <span className={r.xrayMissing ? 'w2-xray w2-xray-miss' : 'w2-xray'}>{r.xrayText}</span> }] : [])]} />
               </button>
             ))}
           </div>
@@ -66,7 +73,7 @@ export default function Work2Card({ rows, scene, warn, onWarn, onOpen, onSwap, b
       </FitRow>
       <FitLine className="w2-row-b" min={13} parts={specParts(r)} />
       <div className="w2-row-c">
-        <button type="button" className="w2-seal" onClick={() => onSeal(r.c)} data-w2-seal="1"><FitLine min={13} parts={[{ k: 'seal', node: r.sealText }]} /></button>
+        <button type="button" className="w2-seal" onClick={() => onSeal(r.c)} data-w2-seal="1"><FitLine min={13} parts={[sealPart(r)]} /></button>
         {r.xrayText ? <button type="button" className={r.xrayMissing ? 'w2-xray w2-xray-miss' : 'w2-xray'} onClick={onXray} data-w2-xray="1">{r.xrayText}</button> : null}
         <Eseal r={r} onClick={onEseal} />
       </div>

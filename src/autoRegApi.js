@@ -5,8 +5,9 @@
 //   - Firebase 쓰기는 여기서 하지 않는다 — 순수 함수라 시뮬·헬퍼 재사용이 쉽다.
 import { parseBAPLIE, parseAscFile, parseListExcel, isPyeongtaekPort, isOppositeDirRecord, loadSheetJS, cancelListKind, listTypoTwins } from './utils.js';   // 3.50-02: cancelListKind — 캔슬(·추가 혼합) 리스트는 등록 재료가 아니다
 import { APP_VERSION, CONTAINER_WT_MAX_KG } from './utils.js';   // 4.08-02: 컨 하나 40톤 상한
-import { cnChangeOf, applyCnChange, ckGate, ckBadCns, ckBadRecord, termEdiFix, cancelSuspRecord } from './utils.js';   // 5.39: 검산 틀린 번호 문지기(§5.3-B) 한 벌   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
+import { cnChangeOf, applyCnChange, ckGate, ckBadCns, ckBadRecord, termEdiFix, cancelSuspRecord, virtualPassOf } from './utils.js';   // 5.39: 검산 틀린 번호 문지기(§5.3-B) 한 벌   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
 import { isRfListSrc } from './utils.js';   // 4.49-02: RF CONTAINER LIST 판별 한 벌(실번호 판정과 같은 함수)
+import { isCustomsSrc, mergeUploadSeal, normSeal, sealCheckOf } from './utils.js';   // MailPilot 2.64-02: 세관 실·선사 실 맞대기 — 판정·병합은 utils 한 벌
 import { opFromListFileName } from './data/tallyFormats.js';   // 3.60-21: 파일 이름이 선사
 import { shipCodesWith } from './shipPolicyCore.js';   // ★ 일괄수리(2026-11-10): 선박 코드 목록 한 곳
 import { listRevisionDrops } from './listRevision.js';   // 3.61-02: 같은 기본이름 리스트는 새 판만(선적 합본과 같은 판정 한 벌)
@@ -169,6 +170,39 @@ export function parsePlanGrid(wb, XLSX) {
   return { slots: Object.values(slots), bySheet };
 }
 
+//  ★ MailPilot 2.64-02 — 검수사 «선사 실번호와 세관실번호를 비교해서» · «큰 글씨 실은 세관 값». 양하 등록에서 종전에는 먼저 읽은 파일의 실만 남아 견줄 값이 없었다.
+//    세관 원본(Excel_YYYYMMDDhhmmss)이 있으면 그중 가장 새 것이 세관 값이고 옛 원본의 값은 버린다(세관이 고쳐 다시 보낸 것). 원본이 없으면 다른 세관 출처(CDL 등)의 가장 새 값.
+//    다른 값이 있을 때만 sl·sl_orig·sl_src·sl_conflict 를 만든다(병합은 utils.mergeUploadSeal). 값이 같으면 아무 칸도 안 건드린다.
+const _sealRank = (name) => (isRfListSrc(name) || !isCustomsSrc(name) ? 0 : /^Excel_\d{14}/i.test(name) ? 2 : 1);   // 2 = 세관 원본 엑셀 · 1 = 그 밖의 세관 출처
+function _pairSeals(records, obs) {
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const stamp = (n) => (_sealRank(n) === 2 ? n.slice(6, 20) : '');
+  const out = {};
+  for (const [cn, all] of Object.entries(obs)) {
+    const rec = records[cn], cnN = normSeal(cn);
+    const list = all.filter((o) => { const n = normSeal(o.v); return !(n.length >= 8 && cnN.startsWith(n)); });   // 실 칸에 적힌 컨번호(앞 8자 이상)는 실이 아니다(sealCheckOf 와 같은 뜻)
+    const top = Math.max(0, ...list.map((o) => _sealRank(o.src)));
+    if (!rec || !top) continue;
+    const pick = list.filter((o) => _sealRank(o.src) === top)
+      .sort((a, b) => cmp(stamp(a.src), stamp(b.src)) || a.mtime - b.mtime || cmp(a.src, b.src) || cmp(a.v, b.v)).pop();
+    const others = list.filter((o) => o !== pick && !(top === 2 && _sealRank(o.src) === 2) && normSeal(o.v) !== normSeal(pick.v))
+      .sort((a, b) => cmp(a.src, b.src) || cmp(a.v, b.v));
+    let m = { sl: pick.v, sl_orig: pick.v, sl_src: pick.src };
+    //  큰 실은 pick 이다. 다른 세관 출처(CDL 등)는 병합에 «세관 아닌 이름»으로 넣어 pick 을 못 이기게 하고, 출처 이름은 끝에 되돌려 적는다. 이어 붙은 긴 씰은 mergeUploadSeal 뜻 그대로.
+    const srcOf = { [normSeal(pick.v)]: pick.src };
+    for (const o of others) {
+      const n = normSeal(o.v);
+      if (!srcOf[n] || (_sealRank(o.src) && !_sealRank(srcOf[n]))) srcOf[n] = o.src;
+      m = { ...m, ...mergeUploadSeal({ ...m, sl_src: pick.src }, { sl: o.v }, _sealRank(o.src) ? '' : o.src) };
+    }
+    m.sl_src = srcOf[normSeal(m.sl)] || pick.src;
+    if (m.sl_conflict) m.sl_conflict = m.sl_conflict.map((h) => ({ ...h, src: srcOf[normSeal(h.sl)] || h.src }));
+    if (others.length || normSeal(rec.sl) !== normSeal(pick.v)) Object.assign(rec, m);
+    out[cn] = { sl: m.sl, src: m.sl_src, rank: top };
+  }
+  return out;
+}
+
 export async function buildAutoPayload(files, opts) {
   const vslCode = String(opts?.vslCode || '').trim().toUpperCase();
   const voy = String(opts?.voy || '').trim().toUpperCase();
@@ -193,7 +227,7 @@ export async function buildAutoPayload(files, opts) {
   const _listParsed = {}, _listCns = {}, _listFiles = [];
   for (const f of (mode === 'discharge' ? (files || []) : [])) {   // 3.61-03: 양하만
     const name = f.name || '';
-    if (!/\.(xls|xlsx)$/i.test(name) || _kind(name) !== 'list') continue;
+    if (!/\.(xls|xlsx)$/i.test(name) || _kind(name) !== 'list' || f.sealOnly) continue;
     try {
       const out = await parseListExcel(await _asU8(f));
       _listParsed[name] = out;
@@ -213,11 +247,28 @@ export async function buildAutoPayload(files, opts) {
   //    있는걸 사용합니다». 실번호(sl·sl_orig)만 본 리스트 값으로 바꾸고 sl_src 에 그 파일을 적는다 — 무게·규격 등 나머지는 종전대로
   //    (파일 순서를 바꾸면 RF 리스트 무게가 빠진다 — 2719E 18대 실측). 앱 올리기 병합(utils.mergeUploadSeal)과 같은 규칙.
   const _slFromRf = new Set();
+  const _sealObs = {}, _sealFiles = [], _sealEmpty = [];   // 2.64-02: 양하 — 컨마다 파일별 실(RF 리스트 제외) · 읽은 파일 · 한 대도 못 읽은 파일
+  const _pairOn = mode === 'discharge' && !(opts && opts.noSealPair);
+  const _noteSeal = (cn, r, f) => {
+    const v = String(r.sl == null ? '' : r.sl).trim(), n = normSeal(v);
+    if (!_pairOn || !n || n === '0000') return;
+    if (/^\d+$/.test(n) && Number(n) === Number(r.wt)) return;   // 그 줄의 무게가 실로 읽힌 것(실 칸 없는 냉동 목록)
+    (_sealObs[cn] = _sealObs[cn] || []).push({ v, src: f.name || '', mtime: Number(f.mtime) || 0 });
+  };
+  const _noteFile = (name, rs) => { (rs.some((r) => r && r.cn) ? _sealFiles : _sealEmpty).push(name); };
   for (const f of files || []) {
     const name = f.name || '';
     try {
       if (/\.(xls|xlsx)$/i.test(name)) {
         const xk = _kind(name);
+        if (f.sealOnly) {   // 2.64-02: 실 견줌용 선사 양하 리스트 — 컨·다른 칸은 더하지 않고 실만 견준다
+          if (!_pairOn || xk !== 'list') continue;
+          const rs = ((await parseListExcel(await _asU8(f))) || {}).records || [];
+          _noteFile(name, rs);
+          for (const r of rs) if (r.cn) _noteSeal(String(r.cn).toUpperCase(), r, f);
+          perFile.push({ name, kind: 'sealRef', count: rs.length });
+          continue;
+        }
         if (xk === 'merged') {
           // V8.32-01: 합본(MERGED 시트, 'Cntr No' 헤더) 전용 파싱 — parseListExcel은 이 형식을 못 읽음(0건).
           const XLSX = await loadSheetJS();
@@ -277,14 +328,16 @@ export async function buildAutoPayload(files, opts) {
           }
         }
         if (xk !== 'list') { perFile.push({ name, kind: 'skip' }); continue; }
-        if (_revDrop.has(name)) { perFile.push({ name, kind: 'list(구판 제외)', count: 0 }); continue; }   // 3.61-02
+        if (_revDrop.has(name)) { _sealFiles.push(name); perFile.push({ name, kind: 'list(구판 제외)', count: 0 }); continue; }   // 3.61-02
         const out = (name in _listParsed) ? _listParsed[name] : await parseListExcel(await _asU8(f));
         const recs = (out && out.records) || [];
         const _isRfList = isRfListSrc(name);   // 4.49-02
         const _fop = opFromListFileName(name);   // 3.60-21 감사 M-1: 자동등록 경로에도 파일명 선사 규칙(빈 op 에만, 표시 _opFromFile)
+        if (_pairOn && !_isRfList) _noteFile(name, recs);
         recs.forEach(r => {
           if (!r.cn) return;
           const cn = r.cn.toUpperCase();
+          if (!_isRfList) _noteSeal(cn, r, f);
           if (_fop && !(r.op && String(r.op).trim())) { r.op = _fop; r._opFromFile = true; }
           if (!records[cn]) { records[cn] = { ...r, cn, _source: name }; if (_isRfList) _slFromRf.add(cn); return; }   // 감사(중-1): 실이 빈칸이어도 — 본 리스트 실이 오면 그 출처(sl_src)를 적는다
           const prev = records[cn];
@@ -308,7 +361,9 @@ export async function buildAutoPayload(files, opts) {
         const r = kind === 'asc' ? parseAscFile(text) : parseBAPLIE(text);
         const isVirtual = kind === 'ifcsum' || !!(r && r._virtualEdi);   // 가상 EDI(리스트 겸용) 표식 유지
         const cs = (r && r.containers) || [];
-        const cnCount = cs.filter(c => c.cn && c.cn.length === 11).length;
+        //  5.84-01 — 실번호 대수에 가상번호(virtualPassOf)는 안 센다. 세면 실번호 EDI 뒤에 풀만 든 자료가 왔을 때 가상 BAPLIE 가 «실번호 최다»로 되돌아왔다.
+        const virt = virtualPassOf(cs.map(c => c.cn));
+        const cnCount = cs.filter(c => c.cn && c.cn.length === 11 && !virt(c.cn)).length;
         // V8.35-01: 동률이면 규격(iso) 보유 수가 많은 쪽 우선 — ASC(규격 일부 누락)가 알파벳순으로
         //   BAPLIE를 밀어내 카고플랜 규격 180대 누락(PCSZ 2619E 사건, 사용자 발견 2026-07-03).
         const isoCount = cs.filter(c => c.cn && c.iso).length;
@@ -333,16 +388,25 @@ export async function buildAutoPayload(files, opts) {
         //    같은 종류(EDI끼리·ASC끼리)는 수집기 _newest_per_edi_kind 가 이미 최신만 남긴다 — 이 줄은 **이종(EDI↔ASC) 동률**에서만 작동한다.
         const mtime = Number(f.mtime) || 0;
         perFile.push({ name, kind, count: cs.length, cnCount, isoCount, ptkCount, mtime });
+        //  5.84-01 — 자리가 하나도 없는 파일(COPRAR)이 가상번호를 뺀 셈 «때문에만» 자리 있는 파일을 이기지 않는다(옛 셈 = 가상번호까지 센 것).
+        const rawCount = cs.filter(c => c.cn && c.cn.length === 11).length;
+        const hasPos = cs.some(c => Number(c.bay) > 0);
         const _has = ptkCount > 0, _bestHas = (best?.ptkCount || 0) > 0;
-        if (!best || (_has !== _bestHas ? _has
-            : (cnCount > best.cnCount
-               || (cnCount === best.cnCount && isoCount > (best.isoCount || 0))
-               || (cnCount === best.cnCount && isoCount === (best.isoCount || 0) && cs.length > best.containers.length)
-               || (cnCount === best.cnCount && isoCount === (best.isoCount || 0) && cs.length === best.containers.length && mtime > (best.mtime || 0))))) {
-          best = { name, text, containers: cs, cnCount, isoCount, ptkCount, virtual: isVirtual, mtime };
+        const _beats = (n, o) => (n > o
+          || (n === o && isoCount > (best.isoCount || 0))
+          || (n === o && isoCount === (best.isoCount || 0) && cs.length > best.containers.length)
+          || (n === o && isoCount === (best.isoCount || 0) && cs.length === best.containers.length && mtime > (best.mtime || 0)));
+        let _win = !best || (_has !== _bestHas ? _has : _beats(cnCount, best.cnCount));
+        if (best && _has === _bestHas && hasPos !== best.hasPos) {
+          const _old = _beats(rawCount, best.rawCount);
+          if (_win && !hasPos && !_old) _win = false;
+          else if (!_win && hasPos && _old) _win = true;
+        }
+        if (_win) {
+          best = { name, text, containers: cs, cnCount, rawCount, hasPos, isoCount, ptkCount, virtual: isVirtual, mtime };
         }
       }
-    } catch (e) { perFile.push({ name, error: String(e && e.message || e) }); }
+    } catch (e) { perFile.push({ name, error: String(e && e.message || e) }); if (/\.(xls|xlsx)$/i.test(name)) _sealEmpty.push(name); }
   }
 
   // [2] ediContainers — VoyagePage 재처리와 동일 분류.
@@ -465,6 +529,20 @@ export async function buildAutoPayload(files, opts) {
     console.warn(`[autoRegApi] ${mode} 검산 틀린 번호 ${Object.keys(ckBad).length}대 — 세는 컨에서 ${opts && opts.ckKeepUnknown ? '빼지 못함(완료 기록 모름)' : '뺌'}:`, Object.keys(ckBad));
   }
 
+  //  2.64-02: 양하만. sealAux 는 수집기가 앱에 이미 있는 값과 맞댈 때 쓰는 보조 값(DB 에 올리지 않는다) — 세관 출처 판정은 여기서 정해 넘긴다.
+  let sealAux = null, sealTrunc = null;
+  if (_pairOn) {
+    const cns = _pairSeals(records, _sealObs);
+    const rank = {};
+    for (const n of [..._sealFiles, ...((opts && opts.knownSrcs) || [])]) { const r = _sealRank(String(n)); if (r) rank[n] = r; }
+    sealAux = { files: _sealFiles, rank, cns, empty: _sealEmpty };
+    sealTrunc = [];
+    for (const [cn, rec] of Object.entries(records)) {
+      const k = sealCheckOf(rec, ediContainers[cn] && ediContainers[cn].sl);
+      if (k.trunc) sealTrunc.push({ cn, from: k.from, to: k.truncLong });
+    }
+  }
+
   // 가상 선적 EDI(RZOR·OBWH) — 선적인데 진짜 EDI가 없으면(best 없음) 리스트를 선적 ediContainers로 승격한다.
   //   POL 평택으로 채워 대시보드 선적 카운트(_ptkCountOfSection·POL평택)에 잡히게. _virtualFromList로 '가상/리스트' 배지.
   //   RZOR는 선적 EDI가 안 와 이 가상이 최종. OBWH는 나중에 실 EDI가 오면 best로 잡혀 ediContainers를 덮어씀(자동 마무리).
@@ -515,6 +593,7 @@ export async function buildAutoPayload(files, opts) {
     key: `${vslCode}_${voy}`, mode, info, ediContainers, records, counts, perFile,
     termFixes, termMoved, termClash, cancelSusp,   // 5.39 · 5.39-01 캔슬 의심 (13:28 터미널 자리로 다시 앉힌 칸 수 · 겹친 칸)
     // 5.39: 터미널 자료로 고친 EDI 칸 [{ from, to, why, moved }]
+    ...(sealAux ? { sealAux, sealTrunc } : {}),   // MailPilot 2.64-02
     ckBad,   // 5.39: 검산 틀린 번호 — 항상 싣는다(빈 {} 이면 수집기가 옛 표시를 지운다)
     ediRaw: best ? { text: best.text, fileName: best.name, parserVersion: APP_VERSION } : null,
   };

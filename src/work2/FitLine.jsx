@@ -7,7 +7,7 @@ const over = (el) => el.scrollWidth > el.clientWidth + 0.5;
 export default function FitLine({ parts, min = 12, className = '', sep = ' · ', ...rest }) {
   const ref = useRef(null);
   const list = (parts || []).filter((p) => p && p.node != null && p.node !== '' && p.node !== false);
-  const sig = list.map((p) => `${p.k}:${typeof p.node === 'string' ? p.node : ''}`).join('|');
+  const sig = list.map((p) => `${p.k}:${p.sig || (typeof p.node === 'string' ? p.node : '')}`).join('|');
   const [cut, setCut] = useState({ sig, n: 0, w: 0 });
   const droppable = list.filter((p) => p.drop != null).sort((a, b) => a.drop - b.drop);
   const n = cut.sig === sig ? Math.min(cut.n, droppable.length) : 0;

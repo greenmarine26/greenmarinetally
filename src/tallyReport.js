@@ -698,7 +698,7 @@ export function buildSealList(voyage, mode) {
       const _col = tallySizeCol(_isoBlankFilled(voyage, r));
       out.push({
         cn: r.cn, manifestSeal: _sl(_k.error ? _k.from : (orig || act)), size: (mu && _col === '45') ? "45'" : _col === '20' ? "20'" : "40'",   // 4.15 (§7.8-⑥): 리스트 규격이 비면 같은 컨번호의 EDI·베이플랜 규격 · 4.20 감사: 제작컨은 45' 칸 그대로(SAWTBP L5G1)
-        actualSeal: _k.error ? _sl(_k.actual || act) : '',
+        actualSeal: _k.error && !_k.unknown ? _sl(_k.actual || act) : '',
         reseal, remarks: _op(pickCarrierOp(r.op, _ediMap[r.cn] && _ediMap[r.cn].op, _vslS)),
         fe: tallyFeOf(voyage, mode, r) === 'E' ? 'EMPTY' : 'FULL',   // 5.35-01: Final Work 와 같은 한 벌(제작컨 양하 엠티)
       });

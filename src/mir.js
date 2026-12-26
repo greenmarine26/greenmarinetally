@@ -41,7 +41,7 @@ import {
   xraySealCheckOf, xraySealCheckLines,   // 4.88: X-RAY 실 점검 한 벌(중복·앞 세 자리·자릿수)
   xraySealerOf,   // 4.50: 봉인자 이름은 화면·인쇄·엑셀과 같은 한 벌로 읽는다(미리 등록한 이름이 아니라 마지막 봉인자)
   activeHeldOf, inspectionSealOf,   // 4.26-02 · inspectionSealOf: 실번호 = 검수리스트·작업 카드와 같은 값(엠티는 엠티실): 지금 걸린 보류 한 벌(실린 컨은 뺀다 · doneAt 은 완료가 아니라 되묻기 기준점)
-  isSealError, sealCheckOf, sealConflictOf, isRfListSrc,   // 4.49: 실번호 판정 한 벌 · 4.49-02: 실번호 불일치(RF CONTAINER LIST 뺌) · RF 리스트 출처 표기
+  isSealError, sealCheckOf, sealErrText, sealConflictOf, isRfListSrc,   // 4.49: 실번호 판정 한 벌 · 4.49-02: 실번호 불일치(RF CONTAINER LIST 뺌) · RF 리스트 출처 표기
   normSeal,   // 5.03: 실번호 원문 비교는 대소문자·공백·하이픈을 걷은 한 벌로
   isKeepShift,   // 4.48 감사(중-C): 콘앱 «총 무브수» 끝줄 — 넘겨받은 시프팅 지도의 본선 잔류 예보(노란 ◆) 수
   ediWaitingOnlyLeft,   // 4.55-01: 양하는 끝 · 남은 선적이 EDI 대기뿐 — 미르는 입력할 게 없다고 본다
@@ -84,7 +84,7 @@ import { mirKnowledge, mirKnowledgeMulti } from './data/mirKnowledge.js';
 import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
 import { isoCheckDigit, isoFixLastDigit, virtualPassOf, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
 import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테스터(«클로드»·«클로드2») 말은 사전에 익히지 않는다(검수사 2026-11-27 «테스터는 익히지 않음»)   // 5.27: 묶음 답의 컨번호 검산(nlSearch 가 쓰는 것과 같은 한 벌)
-import { PORT_CODE_KR } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
+import { PORT_CODE_KR, sealIssuesOf } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
 import { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP } from './coneKnowledge.js';
 import { judgeMode, buildReadiness, describeReadiness, loadingCollecting } from './dataReadiness.js';   // 4.17 (§7.8-⑫): 리스트뿐·미선적 = «자료 수집중» 판정 한 벌
 import { matchPortMisById, shipIdentityLite, lookPortMisById, infoWithShownBerth, portMisMissText } from './portMisCore.js';   // 3.60-18: PORT-MIS 매칭 본체(베이사전 없이) — 콘앱 미르용 기본 매처
@@ -1087,6 +1087,7 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
   if (!E || !((E.dis || 0) + (E.lod || 0) > 0)) return null;
   const info = (voyage && voyage.info) || {};
   const sides = []; const K = { rf20: 0, rf40: 0, dg: 0, xr: 0, fr: 0, ot: 0, tk: 0, oog: 0, frp: 0 };
+  const SE = [];
   const SP = [];   // 4.39-02: 예상 실오류(주의 박스와 같은 판정 · 리스트로 센다)
   const noList = [];
   for (const [m, kr] of [['discharge', '양하'], ['loading', '선적']]) {
@@ -1105,6 +1106,8 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
     K.dg += B.dg.length; K.fr += B.fr.length; K.frp += B.fr.filter(isFrPhotoMissing).length; K.ot += B.ot.length; K.tk += B.tk.length; K.oog += B.oog.length;
     if (m === 'discharge') K.xr += B.xr.length;
     for (const x of sealPredictOf(arr, (voyage && voyage[m] && voyage[m].records) || null, (voyage && voyage[m] && voyage[m].ediContainers) || null)) SP.push(x);
+    //  5.84-01 — 확정 실오류도 주의 줄에 말한다(콘앱 행은 실 칸이 없어 항차 리스트에서 채운다).
+    for (const x of sealIssuesOf(arr.map((r) => { const o = { ...r }; const rc = _rec[r.cn] || {}; for (const k of ['sl', 'sl_orig', 'sl_history', 'sl_src', 'sl_conflict', '_source', 'sl_alt', 'op']) if ((o[k] === undefined || o[k] === null || o[k] === '') && rc[k] != null) o[k] = rc[k]; return o; })).errs) SE.push(x);
     const recs = voyage && voyage[m] && voyage[m].records;
     if (!recs || !Object.keys(recs).length) noList.push(kr);
   }
@@ -1122,6 +1125,7 @@ export function answerWorkAnalysis(voyage, ship, rows, E, opts = {}) {
   if (K.frp) warn.push(`FR 사진 ${K.frp}대`);   // 5.67: 사진이 필요한데 없는 것만(utils.needsFrPhoto 한 벌 — 엠티 FR 은 아니다)
   if (K.xr) warn.push(`XRAY 실 달기 ${K.xr}대`);
   if ((K.rf20 + K.rf40) && !opts.rfSkip) warn.push(`리퍼 온도 체크 ${K.rf20 + K.rf40}대`);
+  if (SE.length) warn.push(`실오류 ${SE.length}건(${SE.slice(0, 3).map((x) => x.cn).join(', ')}${SE.length > 3 ? ' 등' : ''} — 신고 정정 대상)`);
   if (SP.length) warn.push(`예상 실오류 ${SP.length}건(${SP.slice(0, 3).map((x) => `${x.cn} 「${x.seal}」`).join(', ')}${SP.length > 3 ? ' 등' : ''} — 실물 확인)`);   // 4.39-02 검수사 2026-10-20 «실오류 하나 있었는데 왜 안알려줬어?»   // 감사 B2 — 온도 세부(기준 없음·실물 미확인)는 두 앱 행의 온도 칸이 달라 여기서 세지 않는다(«리퍼» 조회·브리핑이 말한다)
   if (noList.length) warn.push(`${noList.join('·')} 리스트 받기`);
   if (K.dg) warn.push(`위험물 ${K.dg}대 별도 취급`);
@@ -1491,8 +1495,9 @@ function attrLine(c, attr, ctx) {
         const _bk = _k.bigK, _bs = (_bk && _bk.srcs) || [];
         const src = _k.edited ? '검수원 실물' : !_bk ? '' : _bk.customs ? '세관' : (_bk.kind === 'edi' || _bs.includes('EDI')) ? 'EDI' : _bk.kind === 'alt' ? '보조실' : _bk.kind === 'orig' ? '처음 리스트' : _bs.length && _bs.every((sv) => isRfListSrc(sv)) ? 'RF 리스트' : _bs.length ? '선사 리스트' : '';
         const _others = _k.known.filter((x) => x.n !== String(_big || '').toUpperCase().replace(/[\s\-]/g, ''));
-        parts.push(`실번호 ${_big}${src ? '(' + src + ')' : ''}${_k.error ? ` · 실오류(신고 ${_k.from} → 실물 ${_k.actual || c.sl})` : (_k.edited && S(c.sl_orig) && normSeal(c.sl_orig) !== normSeal(c.sl) ? ' · 리스트 원래값 ' + c.sl_orig : '')}`);
+        parts.push(`실번호 ${_big}${src ? '(' + src + ')' : ''}${_k.error ? ` · 실오류(${sealErrText(_k, c.sl)})` : (_k.edited && S(c.sl_orig) && normSeal(c.sl_orig) !== normSeal(c.sl) ? ' · 리스트 원래값 ' + c.sl_orig : '')}`);
         if (_others.length) parts.push(`다른 자료 실 ${_others.map((x) => x.v + '(' + (x.customs ? '세관' : x.kind === 'edi' || (x.srcs || []).includes('EDI') ? 'EDI' : x.kind === 'alt' ? '보조실' : x.kind === 'orig' ? '처음 리스트' : (x.srcs || []).length && x.srcs.every((sv) => isRfListSrc(sv)) ? 'RF 리스트' : '선사 리스트') + ')').join(' · ')}${(_k.trunc || _k.zero) && _k.error ? '' : ' — 실물이 하나면 맞음'}`);
+        if (_k.short && _k.error && _k.decl) parts.push(`⚠ 신고 실 ${_k.decl.v} 은 숫자가 여섯 자리 — 실오류(신고 정정 대상)`);
         if (_k.trunc && _k.error && _k.decl) parts.push(`⚠ 신고 실 ${_k.decl.v} 은 ${_k.truncLong} 의 끝자리가 빠진 값 — 실오류(신고 정정 대상)`);   // 감사(중-4): 긴 짝은 decl 의 짝 · 실오류일 때만
         if (_k.zero && _k.error && _k.decl) parts.push(`⚠ 신고 실 ${_k.decl.v} 은 ${_k.zeroLong} 의 앞자리 0 이 빠진 값 — 실오류(신고 정정 대상)`);   // 4.49-02
       }
@@ -1885,7 +1890,7 @@ function twinWarn(card, pier) {
   return '';
 }
 
-function sayCard(card, n, pier) {
+export function sayCard(card, n, pier) {
   if (!card) return null;
   const c = card.main, t = card.twin;
   const head = n ? `${n}번째` : '지금 차례';
@@ -1894,7 +1899,10 @@ function sayCard(card, n, pier) {
     //  4.26-02 (4.25-02 기록만): 실번호는 작업 카드·검수리스트와 한 벌(inspectionSealOf — 엠티는 엠티실) · 엠티에 실이 없으면 «엠티 · 실 없음»(카드와 같은 말)
     const sl = inspectionSealOf(x);
     const _emp = String(x.fe || '').toUpperCase() === 'E';
-    bits.push(sl ? `${!String(x.sl || '').trim() ? '엠티실' : '실번호'} ${sl}` : (_emp ? '엠티 · 실 없음' : '실번호 없음'));
+    //  5.84-01 — 실오류는 온전한 번호와 함께 말한다.
+    let _k = null; try { _k = sealCheckOf(x); } catch (e) { console.warn('[미르 지금 차례] 실번호 판정 실패 — 번호만 말합니다:', x.cn, e); }
+    bits.push(sl ? `${!String(x.sl || '').trim() ? '엠티실' : '실번호'} ${_k && _k.mark && !_k.mark.unknown ? _k.mark.full : sl}` : (_emp ? '엠티 · 실 없음' : '실번호 없음'));
+    if (_k && _k.error) bits.push(`🚨 실오류(${sealErrText(_k, x.sl)})`);
     if (eyePosOf(x)) bits.push(eyePosOf(x));
     const ft = feetOf(x); if (ft) bits.push(ft);
     if (x.rf && String(x.tmp ?? '').trim() !== '') bits.push(`리퍼 ${degText(x.tmp)}`);
@@ -3398,7 +3406,7 @@ function _answerOneRawCore(query, ctx) {
       const byShip = new Map();
       for (const r of real) { const k = r.x.voyageKey || '?'; if (!byShip.has(k)) byShip.set(k, []); byShip.get(k).push(r); }
       const L = [real.length ? `⚠ 실오류 ${real.length}건 — ${byShip.size}척` : '실오류로 확정된 컨은 없습니다.'];
-      for (const [k, arr] of byShip) { L.push(`【${k}】 ${arr.length}건`); arr.slice(0, 10).forEach(({ x }) => L.push(`  ${x.cn} — 신고 ${sealCheckOf(x).from} → 실물 ${sealCheckOf(x).actual || x.sl}`)); if (arr.length > 10) L.push(`  … 외 ${arr.length - 10}건`); }
+      for (const [k, arr] of byShip) { L.push(`【${k}】 ${arr.length}건`); arr.slice(0, 10).forEach(({ x }) => L.push(`  ${x.cn} — ${sealErrText(sealCheckOf(x), x.sl)}`)); if (arr.length > 10) L.push(`  … 외 ${arr.length - 10}건`); }
       if (soft.length) L.push(`🔎 리스트 실이 서로 다른 컨 ${soft.length}대(${soft.slice(0, 3).map((r) => String(r.x.cn)).join('·')}${soft.length > 3 ? ' 등' : ''}) — 실 패턴이 달라 보이니 유의하세요 · 실물 확인`);
       return L.join('\n');
     } catch (e) { console.warn('[미르] 홈 실오류 현황 답 실패 — 다음 갈래로 갑니다:', e); }

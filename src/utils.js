@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.84'   // 5.84 연말 인사 카드 — 손 로그인 뒤 송년(12/31 까지)·다음 장(1/15 까지), [확인] 전까지 · 이름마다 card_seen + 이 기기 · 콘앱 ConeOne 3.17. 판정·화면 한 벌 src/card. 연막 card583.
+export const APP_VERSION = 'TallyOne 5.84-01'   // 5.84-01 ① 신고 실에서 빠진 글자는 온전한 번호에 적색(SealNo 한 벌) · 머스크 MLPH·PH·ID 여섯 자리 신고는 실오류 · ML 만 다른 실은 같은 실 ② 가상번호(DUME)는 터미널 계획의 캔슬 의심과 실번호 대수 셈에 넣지 않음. 연막 sealred58401·virtcount58401.
+// (앞 판) APP_VERSION = 'TallyOne 5.84'   // 5.84 연말 인사 카드 — 손 로그인 뒤 송년(12/31 까지)·다음 장(1/15 까지), [확인] 전까지 · 이름마다 card_seen + 이 기기 · 콘앱 ConeOne 3.17. 판정·화면 한 벌 src/card. 연막 card583.
 // (앞 판) APP_VERSION = 'TallyOne 5.83'   // 5.83 옛·새 화면 가르기 2단 — 항차(src/voyage)·작업(src/work)을 옛 그림(src/old)·새 그림(src/new)·속 한 벌로. 새 작업 화면을 켜면 [작업 시작]·수동·LOLO 조회까지 새 화면. 컴 배치(작업·베이·더보기·X-RAY·결과·통계·업로드). 저장·셈·판정과 옛 화면은 그대로. 연막 split·facepath·facepath_voy.
 // (앞 판) APP_VERSION = 'TallyOne 5.82'   // 5.82 콘앱과 검수앱의 대수·일정 글을 한 벌로(src/home/homeCore.js appCountsOf·schedPartsOf·pilotLineOf) · 자리 없는 컨은 대수에 넣고 «자리 아직 N대» · 도선 입항·출항 줄을 홈에도 · 가상번호(DUME 등)는 검산에서 버리지 않음(MCAT 선적 데크 83칸). 연막 sameapp.
 // (앞 판) APP_VERSION = 'TallyOne 5.81-01'   // 5.81-01 클로드 창구 막기 2판 — 미르 대화·번역·검색·사진 읽기 부름에 이 기기의 로그인 증표를 실음(src/claudePass.js · 창구 2.2 가 출입증을 확인 · 거절되면 제미나이). 콘앱 ConeOne 3.15-01. 연막 claudepass·gate22.
@@ -178,7 +179,8 @@ export const APP_VERSION = 'TallyOne 5.84'   // 5.84 연말 인사 카드 — �
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '5.84 연말 인사 한 장이 뜹니다.'
+export const APP_NOTE = '5.84-01 세관 신고 실번호에서 빠진 글자는 온전한 번호에 적색으로 보입니다. 머스크 실이 여섯 자리로 신고되면 실오류로 셉니다.';
+// (앞 판) APP_NOTE = '5.84 연말 인사 한 장이 뜹니다.'
 // (앞 판) APP_NOTE = '5.74 에 이어 — 검수원 작업 새 화면을 켠 폰은 [작업 시작]부터 수동까지 모두 새 화면으로 열립니다. 컴에서는 새 화면이 빈 곳 없이 넓게 보입니다.'
 // (앞 판) APP_NOTE = '5.74 에 이어 — 콘앱과 검수앱의 배 대수와 작업·도선 시각이 같은 글로 보입니다. 자리를 아직 모르는 컨은 «자리 아직»으로 알려 줍니다.'
 // (앞 판) APP_NOTE = '5.74 에 이어 — 미르와 사진 읽기에 기기 확인을 더했습니다. 새로고침을 안 하신 폰은 오늘 밤부터 미르가 다른 AI로 답합니다.'
@@ -4941,9 +4943,13 @@ export function termEdiFix(edi, { plan = null, records = null, mode = 'loading',
   const done = completed || {};
   const fixedFrom = new Set(fixes.map((f) => f.from));
   const recN = Object.keys(recs).length;
-  const inPlanN = ptkKeys.filter((k) => P[k]).length;
-  const cancelSusp = (recN && ptkKeys.length && inPlanN >= 0.8 * ptkKeys.length)
-    ? ptkKeys.filter((k) => !P[k] && !recs[k] && !done[k] && !fixedFrom.has(k)).sort() : [];
+  //  5.84-01 — 가상번호(virtualPassOf)는 터미널 계획에 있을 수 없는 번호라 80% 셈과 캔슬 의심에 넣지 않는다.
+  //    가상이 조금 남은 배에서 엠티 자리가 지워져 266대가 235대가 되던 것.
+  const virt = virtualPassOf(Object.keys(edi));
+  const realKeys = ptkKeys.filter((k) => !virt(k));
+  const inPlanN = realKeys.filter((k) => P[k]).length;
+  const cancelSusp = (recN && realKeys.length && inPlanN >= 0.8 * realKeys.length)
+    ? realKeys.filter((k) => !P[k] && !recs[k] && !done[k] && !fixedFrom.has(k)).sort() : [];
   if (!fixes.length && !cancelSusp.length) return { map: edi, fixes: [], moved: 0, clash: [], cancelSusp: [] };
   //  번호 — 고친 칸은 터미널 번호로(원래 EDI 번호는 planCn)
   const m = { ...edi };
@@ -12749,8 +12755,10 @@ export function isRfListSrc(src) {
 //    **알파벳이 빠졌을 뿐인 실은 같은 실이다.** 한쪽이 숫자뿐이고 다른 쪽이 «영문 + 똑같은 숫자»(ES02273964 ↔ 02273964)면 같은 실로 본다 — 숫자는 앞자리 0 까지 글자 그대로 같아야 한다
 //    (01234567 ↔ 1234567 은 다른 실 · 영문끼리 다르면 ES… ↔ EA… 다른 실). TMPZ 2038E 양하 EAS 17대가 선사 리스트 «ES02273964» · 세관 «02273964» 인데 카드는 «실번호 불일치»,
 //    미르는 «세관 실과 모양이 다른 컨 17대» 라고 했다. 한 벌(sealSameLoose)을 sealConflictOf 가 써서 카드·컨 상세·미르·브리핑이 같이 조용해진다.
+//  5.84-01 — 앞의 «ML»(머스크 라인) 은 떼고 견준다(MLPH0464668 ↔ PH0464668 은 같은 실). ML 뒤의 나라 글자는 남는다(MLKR·MLVN·MLPH 는 서로 다르다).
+function _sealCore(n) { return String(n || '').replace(/^ML(?=[A-Z]{2}\d)/, ''); }
 export function sealSameLoose(a, b) {
-  const x = normSeal(a), y = normSeal(b);
+  const x = _sealCore(normSeal(a)), y = _sealCore(normSeal(b));
   if (!x || !y) return false;
   if (x === y) return true;
   const d = /^\d+$/.test(x) ? x : /^\d+$/.test(y) ? y : '', l = d === x ? y : x;
@@ -12764,9 +12772,17 @@ export function sealConflictOf(c) {
   //    뺀 값의 출처는 짝에 alsoSrc 로 넘긴다 — 세관이 숫자뿐인 값으로 적었으면 그 실은 세관도 말한 실이다(독립 감사 중 — 세 값일 때 세관 근거가 사라져 «세관리스트 도착 시 판정» 이라고 했다).
   const _digits = (x) => /^\d+$/.test(normSeal(x.sl));
   const _twinOf = (x) => (_digits(x) ? h.find((k) => k !== x && !_digits(k) && sealSameLoose(k.sl, x.sl)) || null : null);
-  const also = new Map();
-  for (const x of h) { const k = _twinOf(x); if (k && x.src) also.set(k, [...(also.get(k) || []), String(x.src)]); }
-  return h.filter((x) => !_twinOf(x)).map((x) => (also.has(x) ? { ...x, alsoSrc: also.get(x) } : x));
+  //  5.84-01 — «ML» 만 빠진 값(PH… ↔ MLPH…)도 같은 실이라 ML 붙은 한 줄만 남긴다. alphaDrop 은 숫자뿐인 짝에만 붙는다(«알파벳만 빠진 실» 알림용).
+  const _mlTwinOf = (x) => { const n = normSeal(x.sl); return h.find((k) => k !== x && normSeal(k.sl) === 'ML' + n && _sealCore(normSeal(k.sl)) === n) || null; };
+  const also = new Map(), drop = new Set(), gone = new Set();
+  for (const x of h) {
+    const d = _twinOf(x), k = d || _mlTwinOf(x);
+    if (!k) continue;
+    gone.add(x);
+    if (d) drop.add(k);
+    if (x.src) also.set(k, [...(also.get(k) || []), String(x.src)]);
+  }
+  return h.filter((x) => !gone.has(x)).map((x) => (also.has(x) ? { ...x, alsoSrc: also.get(x), ...(drop.has(x) ? { alphaDrop: true } : {}) } : x));
 }
 function _sealEdited(c) { return !!(c && Array.isArray(c.sl_history) && c.sl_history.length); }
 function _sealLegacy(c) { return !!(c && !_sealEdited(c) && c.sl_orig && c.sl && normSeal(c.sl_orig) !== normSeal(c.sl)); }   // 옛 병합 흔적(고친 기록 없이 sl ≠ sl_orig — sl_src 는 sl_orig 쪽 출처)
@@ -12801,9 +12817,16 @@ export function sealKnownOf(c, ediSl) {
   }
   return out;
 }
+//  ★ 5.84-01 — 머스크 실 «(ML)PH·ID + 숫자 일곱»(검수사 2026-12-26 «MLPH+6자리는 실오류 입니다 … 일반적으로 PH+7자리 또는 ID+7자리»).
+//    여섯 자리 신고는 선사 실이 없어도 실오류다. ML 이 붙었으면 머스크 실이고, ML 없는 PH·ID 는 선사가 머스크(MAERSK_CARRIERS)일 때만 — 다른 선사의 PH·ID 실 모양은 아는 것이 없다.
+function _sealShort6(n, op) {
+  const m = /^(ML)?(PH|ID)\d{6}$/.exec(n);
+  return !!m && (!!m[1] || [...MAERSK_CARRIERS, 'MAEU'].includes(String(op || '').trim().toUpperCase()));   // 선사 칸이 MAEU 여도 머스크
+}
+function _sealFull7(n, cut) { return /^(ML)?(PH|ID)\d{7}$/.test(n) && _sealCore(n).slice(0, 2) === _sealCore(cut).slice(0, 2); }
 export function sealCheckOf(c, ediSl) {
   const known = sealKnownOf(c, ediSl);
-  const cust = known.find((k) => k.customs) || null;
+  const op = (c && (c.op || c.opr || c.operator)) || '';
   const edited = _sealEdited(c);
   const actual = edited ? String((c && c.sl) || '').trim() : '';
   //  잘린 신고(trunc) — 알려진 실 가운데 하나가 다른 단일 실의 앞부분이고 한두 자 짧다(MLPH0463390 ↔ MLPH046339). 잘림은 신고본(세관·IFCSUM)에서만 생긴다 — 세관 표시가 있으면 그것,
@@ -12814,7 +12837,14 @@ export function sealCheckOf(c, ediSl) {
   //    감사(하-5) — 짧은 쪽이 8자 미만이면(123456 ↔ 1234567 · 00 ↔ 000) 잘림으로 보지 않는다(실례는 모두 10자 — 세관 칸 컷).
   const _cnN = normSeal((c && c.cn) || '');
   const _isCnLike = (x) => !!(_cnN && x.n.length >= 8 && _cnN.startsWith(x.n));
-  const _longerOf = (x) => (_isCnLike(x) || x.n.length < 8 ? null : known.find((k) => k !== x && !_isCnLike(k) && k.n.length > x.n.length && k.n.length - x.n.length <= 2 && k.n.startsWith(x.n) && splitJoinedSeals(k.v).length === 1) || null);
+  const _ext = (k, x) => { const a = _sealCore(k.n), b = _sealCore(x.n); return a.length > b.length && a.length - b.length <= 2 && a.startsWith(b) && !_isCnLike(k) && splitJoinedSeals(k.v).length === 1; };
+  const _longerOf = (x) => (_isCnLike(x) || x.n.length < 8 ? null : known.find((k) => k !== x && _ext(k, x)) || null);
+  //  5.84-01 — 세관 값이 둘이면(신고가 일곱 자리로 고쳐져 다시 온 것) 온전한 쪽이 지금 신고다.
+  //    세관 원본(Excel_…)이 있으면 원본끼리만 본다 — CDL 같은 다른 세관 출처의 긴 값이 원본을 못 이긴다(수집기 2.64-02 _sealRank 와 같은 뜻).
+  const _custRank = (x) => (x.srcs.some((s) => /^Excel_\d{14}/i.test(s)) ? 2 : 1);
+  const allCus = known.filter((k) => k.customs), topR = Math.max(0, ...allCus.map(_custRank));
+  const custs = allCus.filter((x) => _custRank(x) === topR);
+  const cust = custs.find((x) => !custs.some((y) => y !== x && ((x.n.length >= 8 && !_isCnLike(x) && _ext(y, x)) || (_sealShort6(x.n, op) && _sealFull7(y.n, x.n))))) || custs[0] || null;
   const decl = cust ? (_longerOf(cust) ? cust : null) : (known.find((x) => _longerOf(x)) || null);
   const trunc = !!decl;
   //  ★ 4.49-02 — 앞자리 0 빠진 신고(zero) — 세관 값이 다른 자료(본 리스트·EDI) 실에서 앞 0 만 빠진 값이다(꼴 — 세관 21816 ↔ 선사 리스트 021816 · RF 리스트 실은 sealKnownOf 가 이미 빼서 짝이 되지 않는다 · 보조실(Shipper Seal)은 다른 실물이라 짝에서 뺀다 — 감사 하-4).
@@ -12824,19 +12854,63 @@ export function sealCheckOf(c, ediSl) {
   const _zeroTwinOf = (x) => (x && !trunc && !_isCnLike(x) ? known.find((k) => k !== x && !k.customs && k.kind !== 'alt' && !_isCnLike(k) && k.n.length > x.n.length && /^0+$/.test(k.n.slice(0, k.n.length - x.n.length)) && x.n.replace(/^0+/, '').length >= 4 && splitJoinedSeals(k.v).length === 1 && k.n.endsWith(x.n)) || null : null);
   const zTwin = cust ? _zeroTwinOf(cust) : null;
   const zero = !!zTwin;
+  //  5.84-01 — 여섯 자리 신고. 신고 = 세관 값, 세관 표시가 없으면 리스트 값(일곱 자리 값이 하나라도 있으면 어느 것이 신고인지 몰라 판정하지 않는다).
+  const d6 = trunc || zero ? null : cust ? (_sealShort6(cust.n, op) ? cust : null)
+    : (known.some((k) => /^(ML)?(PH|ID)\d{7}$/.test(k.n)) ? null : known.find((k) => (k.kind === 'list' || k.kind === 'orig') && _sealShort6(k.n, op)) || null);
+  const short = !!d6;
   const toks = new Set();
   for (const k of known) { toks.add(k.n); const parts = splitJoinedSeals(k.v); if (parts.length > 1) for (const p of parts) toks.add(normSeal(p)); }
   const an = normSeal(actual);
-  const error = trunc ? (edited ? !!(an && an !== decl.n) : true) : zero ? (edited ? !!(an && an !== cust.n) : true) : !!(edited && an && known.length && !toks.has(an) && ![...toks].some((t) => sealSameLoose(t, an)));   // 4.87: 알파벳만 빠진 실물 값은 같은 실
+  const error = trunc ? (edited ? !!(an && !sealSameLoose(an, decl.n)) : true) : zero ? (edited ? !!(an && an !== cust.n) : true) : short ? (edited ? !!(an && !sealSameLoose(an, d6.n)) : true) : !!(edited && an && known.length && !toks.has(an) && ![...toks].some((t) => sealSameLoose(t, an)));   // 4.87: 알파벳만 빠진 실물 값은 같은 실
   //  재감사(중-2) — 세관 값이 이어 붙은 씰의 20자 컷이면(RZOR SAWTBP «LF102335LF102350LF10» ↔ «LF102335LF102350LF102345LF102336») 같은 씰이다 — 큰 실은 긴 값(4.20 «잘린 앞부분이면 같은 씰 · 씰 전부 적는다»).
   const _joinedOf = (x) => (x ? known.find((k) => k !== x && k.n.length > x.n.length && k.n.startsWith(x.n) && splitJoinedSeals(k.v).length > 1) || null : null);
   const _cJ = _joinedOf(cust);
   const big = cust ? (_cJ ? _cJ.v : cust.v) : (known[0] ? known[0].v : String((c && c.sl) || '').trim());
   const truncLong = trunc ? _longerOf(decl).v : '';
   const zeroLong = zero ? zTwin.v : '';
+  const unknown = short && !edited;   // 실물을 아무도 모른다 — 빠진 숫자를 짓지 않고 실물 칸을 비운다
   const shownActual = trunc && !edited ? truncLong : zero && !edited ? zeroLong : actual;
+  const dk = trunc ? decl : zero ? cust : short ? d6 : null;
+  //  빠진 글자 표시 — full[s, e) 가 신고에 없는 글자. 신고 앞 글자(ML)는 그대로 두고 긴 값의 남는 글자만 잇는다.
+  let mark = null;
+  if (error && dk) {
+    const dv = dk.n, long = edited ? an : trunc ? _longerOf(decl).n : zero ? normSeal(zeroLong) : '';
+    if (unknown) mark = { full: dv, s: dv.length, e: dv.length, unknown: true, customs: dk.customs };
+    else if (zero && long.length > dv.length && long.endsWith(dv)) mark = { full: long, s: 0, e: long.length - dv.length, customs: dk.customs };
+    else if (!zero && _sealCore(long).length > _sealCore(dv).length && _sealCore(long).length - _sealCore(dv).length <= 2 && _sealCore(long).startsWith(_sealCore(dv))) {
+      const full = dv + _sealCore(long).slice(_sealCore(dv).length);
+      mark = { full, s: dv.length, e: full.length, customs: dk.customs };
+    }
+  }
+  if (mark && edited && !mark.unknown && !zero) {   // 검수원이 적은 실(PH… 포함)은 적은 그대로 보인다
+    const tail = mark.full.length - mark.s;
+    mark = { ...mark, full: an, s: an.length - tail, e: an.length };
+  }
   const bigK = known.find((k) => k.v === big) || null;   // 큰 실의 출처(미르 «실번호 X(출처)» 괄호 — 재감사 중-3)
-  return { known, customs: cust, decl: trunc ? decl : zero ? cust : decl, truncLong, zero, zeroLong, big, bigK, trunc, edited, actual: shownActual, error, from: trunc ? decl.v : big, rfDropped: known.rfDropped || 0 };
+  return { known, customs: cust, decl: trunc ? decl : zero ? cust : short ? d6 : decl, truncLong, zero, zeroLong, big, bigK, trunc, short, unknown, mark, edited, actual: shownActual, error, from: trunc ? decl.v : short ? d6.v : big, rfDropped: known.rfDropped || 0 };
+}
+//  5.84-01 — 실오류의 갈래. 'decl' = 신고에서 글자가 빠짐 · 'field' = 검수원이 실을 다른 번호로 바꾼 기록(리씰·현장 수정은 이것만).
+export function sealErrKind(k) { return !k || !k.error ? '' : (k.mark || !k.edited ? 'decl' : 'field'); }
+//  5.84-01 — 세관 실과 선사 실이 완전히 다른 컨(검수사 «완전히 틀린간 둘다 보여주면 됩니다»). ML·알파벳만 다른 같은 실과 잘림 짝은 넣지 않는다.
+export function sealOthersOf(c) {
+  let k = null; try { k = sealCheckOf(c); } catch (e) { console.warn('[실번호] 다른 실 판정 실패 — 큰 실만 보입니다:', c && c.cn, e); return null; }
+  if (!k || k.edited || k.mark || !k.customs) return null;
+  const cv = _sealCore(normSeal(k.customs.v));
+  const others = k.known.filter((x) => !x.customs && x.kind !== 'alt' && splitJoinedSeals(x.v).length === 1 && !sealSameLoose(x.v, k.customs.v) && !_sealCore(x.n).startsWith(cv) && !cv.startsWith(_sealCore(x.n)));
+  return others.length ? { customs: k.customs.v, others: others.map((x) => ({ v: x.v, src: (x.kind === 'edi' || (x.srcs || []).includes('EDI')) ? 'EDI' : '선사' })) } : null;
+}
+//  5.84-01 — 실오류를 색 없이 글로 말하는 한 벌(미르·콘앱·목록 글). 온전한 번호와 빠진 숫자를 말하고, 모르면 «끝자리 확인».
+export function sealSpeakOf(c) {   // 5.84-01: 읽어 주는 실 — 빠진 글자가 있으면 온전한 번호와 빠진 글자까지 말한다
+  let k = null; try { k = sealCheckOf(c); } catch (e) { console.warn('[실번호] 읽어 주기 판정 실패 — 번호만 읽습니다:', c && c.cn, e); }
+  if (k && k.mark && !k.mark.unknown) return { seal: k.mark.full, tail: `실오류, 빠진 글자 ${k.mark.full.slice(k.mark.s, k.mark.e)}` };
+  return { seal: inspectionSealOf(c) || (c && c.sl) || '', tail: k && k.unknown ? '실오류, 끝자리 확인' : '' };
+}
+export function sealErrText(k, actual) {
+  if (!k) return '';
+  if (k.unknown) return `신고 ${k.from} → 숫자가 여섯 자리 — 끝자리 확인`;
+  const m = k.mark;
+  if (m) return `신고 ${k.from} → ${k.edited ? '실물' : '온전한 번호'} ${m.full} (빠진 숫자 ${m.full.slice(m.s, m.e)})`;
+  return `신고 ${k.from} → 실물 ${k.actual || actual || ''}`;
 }
 /*  ★ 4.49 — 리스트 올리기 병합(VoyagePage «📥 추가 병합»·여러 파일 한 번에)의 실번호 한 벌. prev = 이미 있는 행, r = 새 파일 행 → merged 에 덮을 칸만 돌려준다.
     서로 다르면 둘 다 «다른 자료 실»(sl_conflict · 출처 파일)로 남기고, 큰 실(sl)은 세관 값이다(검수사 2026-10-24 «큰 글씨 실은 세관 값»).

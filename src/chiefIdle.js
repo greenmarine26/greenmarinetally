@@ -50,7 +50,7 @@ export function idleIssuesOf(key, v, flat = null) {
     if (!pool.length) continue;
     try {
       const errs = sealIssuesOf(pool).errs || [];
-      add('seal', '실번호 오류', errs.length, errs.slice(0, 8).map((e) => `${kr} ${e.cn} — 신고 ${e.from || '없음'} → 실물 ${e.to || '?'}${e.trunc ? ' (끝자리 잘림)' : ''}`));
+      add('seal', '실번호 오류', errs.length, errs.slice(0, 8).map((e) => (e.miss ? `${kr} ${e.cn} — ${e.text}` : `${kr} ${e.cn} — 신고 ${e.from || '없음'} → 실물 ${e.to || '?'}${e.trunc ? ' (끝자리 잘림)' : ''}`)));
     } catch (e) { console.warn('[대기 화면] 실번호 점검 실패', key, m, e); }
     try {
       const b = briefCountsOf(pool); const seen = new Set();

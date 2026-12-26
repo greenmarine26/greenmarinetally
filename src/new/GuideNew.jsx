@@ -10,6 +10,7 @@ import EsealVoiceBar from '../components/EsealVoiceBar.jsx';
 import { KeyUnknownBox } from '../components/KeySlotNotice.jsx';
 import { setCnRateStep, CN_RATES } from '../voice.js';
 import { confirmTapLocked } from '../utils.js';
+import SealNo, { hasSealMark } from '../components/SealNo.jsx';
 import { inspectionSealOf } from '../utils.js';
 import { HOLD_REASONS } from '../utils.js';
 import { loadingSlotOf } from '../utils.js';
@@ -337,7 +338,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                   <button key={c.cn} onClick={() => handleFixPick(c)} disabled={busy}
                     className={`w-full flex justify-between items-center rounded px-2 py-2 text-xs ${sameSpec ? 'bg-emerald-950/50 border border-emerald-700 hover:bg-emerald-900' : 'bg-ink-800 border border-line hover:bg-amber-900'}`}>
                     <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
-                    <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+                    <span className={`mono text-2xs text-sky-300 flex-1 text-center${hasSealMark(c) ? '' : ' truncate'}`}>실 <SealNo c={c} /></span>
                     <span className="mono text-2xs text-dim-300">
                       {c._comp && <span className="mr-1 px-1 rounded bg-rose-800 text-rose-200 font-bold">⚠ 완료기록</span>}
                       {!sameSpec && <span className="mr-1 px-1 rounded bg-amber-800 text-amber-200 font-bold">규격 다름</span>}
@@ -373,7 +374,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                       <button key={c.cn} onClick={() => handleFixPick(c)} disabled={busy}
                         className="w-full flex justify-between items-center bg-ink-800 hover:bg-amber-900 rounded px-2 py-1.5 text-xs">
                         <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
-                    <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+                    <span className={`mono text-2xs text-sky-300 flex-1 text-center${hasSealMark(c) ? '' : ' truncate'}`}>실 <SealNo c={c} /></span>
                         <span className="mono text-dim-300">{c.bay ? `${parseInt(c.bay, 10)}-${c.row}-${c.tier}` : '자리 없음'}</span>
                       </button>
                     ))}
@@ -389,7 +390,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                 <button key={c.cn} onClick={() => handleFixPick(c)} disabled={busy}
                   className="w-full flex justify-between items-center bg-ink-800 hover:bg-amber-900 rounded px-2 py-1.5 text-xs">
                   <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
-                    <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+                    <span className={`mono text-2xs text-sky-300 flex-1 text-center${hasSealMark(c) ? '' : ' truncate'}`}>실 <SealNo c={c} /></span>
                   <span className={`mono font-bold ${fixMatches.length > 1 ? 'text-rose-300' : 'text-dim-300'}`}>
                     {c._comp && <span className="mr-1 px-1 rounded bg-rose-800 text-rose-200 font-bold">⚠ 완료기록</span>}
                     {!inWorkTier(c) && <span className="mr-1 px-1 rounded bg-amber-800 text-amber-200 font-bold">⚠ 다른 베이</span>}
@@ -418,7 +419,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                   {s.pick ? (
                     <div className="flex items-center justify-between bg-amber-950/50 border border-amber-700 rounded px-2 py-1.5">
                       <span className="mono text-sm font-bold text-amber-200"><CnText cn={s.pick.cn} /></span>
-                      <span className="mono text-2xs text-sky-300">실 {inspectionSealOf(s.pick) || '-'}</span>
+                      <span className="mono text-2xs text-sky-300">실 <SealNo c={s.pick} /></span>
                       <button onClick={() => s.setPick(null)} className="text-xxs text-dim-300 px-1.5">✕ 취소</button>
                     </div>
                   ) : (
@@ -432,7 +433,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                         <button key={c.cn} onClick={() => { s.setPick(c); s.setQ(''); }} disabled={busy}
                           className="w-full flex justify-between items-center bg-ink-800 hover:bg-amber-900 rounded px-2 py-1.5 text-xs">
                           <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
-                    <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+                    <span className={`mono text-2xs text-sky-300 flex-1 text-center${hasSealMark(c) ? '' : ' truncate'}`}>실 <SealNo c={c} /></span>
                           <span className="mono text-dim-300">
                             {c._comp && <span className="mr-1 px-1 rounded bg-rose-800 text-rose-200 font-bold">⚠ 완료기록</span>}
                             {!inWorkTier(c) && <span className="mr-1 px-1 rounded bg-amber-800 text-amber-200 font-bold">⚠ 다른 베이</span>}
@@ -486,7 +487,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
                   <button onClick={() => onOpenContainer?.(c)}
                     className="flex-1 flex justify-between items-center bg-ink-900 rounded px-2 py-1.5 text-xs">
                     <span className="mono font-bold text-dim-100"><CnText cn={c.cn} /></span>
-                    <span className="mono text-2xs text-sky-300 flex-1 text-center truncate">실 {inspectionSealOf(c) || '-'}</span>
+                    <span className={`mono text-2xs text-sky-300 flex-1 text-center${hasSealMark(c) ? '' : ' truncate'}`}>실 <SealNo c={c} /></span>
                     <span className="text-2xs text-amber-400">조회</span>
                   </button>
                   {onPlaceUnassigned && (

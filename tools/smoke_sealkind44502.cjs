@@ -39,14 +39,15 @@ const bundle = process.argv[3];
   console.log('② 정답지 MCAP 639N — 예상 실오류는 그대로');
   const al2 = T.runDiagnostics({ ediContainers: {}, listRecords: T.MCAP.discharge, xrayList: {}, mode: 'discharge' }) || [];
   const f2 = al2.find((a) => a.code === 'seal_format'), k2 = al2.find((a) => a.code === 'seal_kind');
-  ok(!!f2 && f2.level === 'warning' && f2.count === 2 && f2.msg === '예상 실오류 2건 — 자릿수 부족 1 · 컨번호와 같은 씰 1', '«예상 실오류 2건 — 자릿수 부족 1 · 컨번호와 같은 씰 1»(고친 1건은 빠짐)', f2 && f2.msg);
+  const e2 = al2.find((a) => a.code === 'seal_error');   // 5.84-01: MLPH 여섯 자리(MNBU3997353)는 «예상» 이 아니라 «실오류» 로 한 번
+  ok(!!f2 && f2.level === 'warning' && f2.count === 1 && f2.msg === '예상 실오류 1건 — 컨번호와 같은 씰 1' && !!e2 && e2.details.some((x) => x.cn === 'MNBU3997353') && !f2.details.some((x) => x.cn === 'MNBU3997353'), '«예상 실오류 1건 — 컨번호와 같은 씰 1» · MNBU3997353 은 실오류로', `${f2 && f2.msg} | ${e2 && e2.msg}`);
   ok(!k2, '«씰 모양 다름» 줄은 없다');
 
   console.log('③ 미르 설명 — 두 줄을 섞지 않는다');
   const a1 = T.answerAboutAlert('씰 모양 다름 뭐야', [f2, kind]);
   ok(!!a1 && /씰 모양 다름 28건/.test(a1) && /따로 참고로/.test(a1), '«씰 모양 다름 뭐야» → 참고 줄 설명', a1 && a1.slice(0, 120));
   const a2 = T.answerAboutAlert('예상 실오류 뭐야', [f2, kind]);
-  ok(!!a2 && /예상 실오류 2건/.test(a2) && /자릿수가 모자라거나/.test(a2), '«예상 실오류 뭐야» → 예상 실오류 설명', a2 && a2.slice(0, 120));
+  ok(!!a2 && /예상 실오류 1건/.test(a2) && /자릿수가 모자라거나/.test(a2), '«예상 실오류 뭐야» → 예상 실오류 설명', a2 && a2.slice(0, 120));
   ok(T.answerAboutAlert('실오류 있지?', [f2, kind]) === null, '«실오류 있지?»는 경고 설명이 가로채지 않는다(4.39-02 실번호 점검으로 감)');
   ok(T.answerAboutAlert('실 종류별로 알려줘', [f2, kind]) === null && T.answerAboutAlert('씰 계열 뭐야', [f2, kind]) === null, '«실 종류별로 알려줘»·«씰 계열 뭐야»는 이 경고 설명이 삼키지 않는다(감사 하2)');
   //  감사 하1 — EDI 실이 리스트와 다른 컨이 있어 «실번호 다름»(seal_diff, 🔵)이 같이 서도 «씰 모양 다름 뭐야» 는 씰 모양 다름 설명으로(MAMP 641N EDI 실 하나를 바꾼 사본)
@@ -61,8 +62,9 @@ const bundle = process.argv[3];
   const C = T.FX.mcap634n.discharge;
   const alC = T.runDiagnostics({ ediContainers: C.edi, listRecords: C.records, xrayList: {}, mode: 'discharge' }) || [];
   const fC = alC.find((a) => a.code === 'seal_format'), kC = alC.find((a) => a.code === 'seal_kind');
-  ok(!!fC && fC.msg === '예상 실오류 1건 — 자릿수 부족 1' && fC.details[0].cn === 'MNBU4696396' && !!kC && /^씰 모양 다름 5건\(참고\) · 대표 PH\+7 · ID\+7 5$/.test(kC.msg),
-    'MCAP 634N — «예상 실오류 1건 — 자릿수 부족 1»(MNBU4696396 MLPH052397) + «씰 모양 다름 5건(참고) · 대표 PH+7 · ID+7 5»', `${fC && fC.msg} | ${kC && kC.msg}`);
+  const eC = alC.find((a) => a.code === 'seal_error');
+  ok(!fC && !!eC && eC.details.some((x) => x.cn === 'MNBU4696396') && !!kC && /^씰 모양 다름 5건\(참고\) · 대표 PH\+7 · ID\+7 5$/.test(kC.msg),
+    'MCAP 634N — «실오류»(MNBU4696396 MLPH052397 · 예상에는 없음) + «씰 모양 다름 5건(참고) · 대표 PH+7 · ID+7 5»', `${eC && eC.msg} | ${kC && kC.msg}`);
   const N = T.FX.tnjp26344e.loading;
   const sN = T.sealFormatAnomalies(N.records, { edi: T.ediSealMapOf(N.edi) }).find((x) => x.cn === 'CKFU9260210');
   ok(!!sN && sN.short === true && /자릿수 부족/.test(sN.why), 'TNJP 26344E 선적 CKFU9260210 «0825» — 숫자 실 6자리 가운데 4자리라 자릿수 부족(첫 갈래가 모양 다름으로 잡아도)', sN && JSON.stringify(sN));

@@ -12,7 +12,7 @@
 //     ...
 //   ]
 
-import { bundleRepsOf, isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
+import { bundleRepsOf, isoOtHeightConflict, sealFormatAnomalies, ediSealMapOf, sealCheckOf, sealErrText, mfnItemsOf, cancelReqSetOf, mgnWord } from './utils.js';   // 4.27-01: 40피트 오픈탑 높이 갈림 = 점검요망(검수사 2026-10-15 14:31)
 import { isoToLabel, isUnknownIso, isoConflictOf, isReeferContainer, isVirtualCn, isLuggageCn, isHoldTier, isPtkResolved, podConflictOf, isListOriginRecord } from './utils.js';   // 3.4: isHoldTier — 클래스 8 홀드 판정 한 벌
 import { reconcileSources, reconBundleText, reconTermNum, reconUnknownText, reconTermLabel } from './sourceRecon.js';   // 4.22: 자료별 대조 한 벌
 import { keySuspectText } from './keySlots.js';   // 5.64: 키자리
@@ -689,7 +689,19 @@ export function runDiagnostics({ nowMs = 0, keepCns = [], ediContainers, listRec
   //    대표 모양과 다른 계열은 «씰 모양 다름»(참고) 줄로 따로 보인다 — 지우지 않고 «실오류 아님»으로 단정하지도 않는다(독립 감사 — 보관 MCSC 633N MLPH057895 → MLPH0578959 처럼
   //    그 항차에 같은 계열 표본이 없어 자릿수 부족으로 못 가린 실오류가 여기 남는다). 판정은 utils.sealFormatAnomalies 한 벌 그대로 — 미르(sealPredictOf)도 short·cn 만 말한다.
   try {
-    const sa = sealFormatAnomalies(listRecords || {}, { edi: ediSealMapOf(ediContainers) });   // 4.39-02: EDI 실이 같으면 새 «자릿수 부족» 갈래에서 뺀다
+    const _edi = ediSealMapOf(ediContainers);
+    //  5.84-01 — 확정 실오류(판정 한 벌 utils.sealCheckOf)는 «실오류» 줄에 한 번만. 예상에서는 뺀다.
+    const errs = [];
+    for (const [k, r] of Object.entries(listRecords || {})) {
+      if (!r || typeof r !== 'object') continue;
+      const cn = String(r.cn || k).toUpperCase();
+      const e = (ediContainers || {})[k] || (ediContainers || {})[cn] || {};
+      const chk = sealCheckOf({ ...r, cn, op: r.op || e.op }, _edi[cn]);
+      if (chk.error) errs.push({ cn, seal: chk.from, why: sealErrText(chk, r.sl) });
+    }
+    if (errs.length > 0) alerts.push({ level: 'warning', code: 'seal_error', msg: `실오류 ${errs.length}건 (세관 신고 대상)`, voice: '', count: errs.length, details: errs });
+    const _errCns = new Set(errs.map((x) => x.cn));
+    const sa = sealFormatAnomalies(listRecords || {}, { edi: _edi }).filter((x) => !_errCns.has(x.cn));   // 4.39-02: EDI 실이 같으면 새 «자릿수 부족» 갈래에서 뺀다
     const saShort = sa.filter((x) => x.kind === 'shape' && x.short), saCn = sa.filter((x) => x.kind === 'cn');
     const saErr = sa.filter((x) => x.kind === 'cn' || (x.kind === 'shape' && x.short));
     const saKind = sa.filter((x) => x.kind === 'shape' && !x.short);

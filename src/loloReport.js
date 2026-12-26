@@ -36,7 +36,7 @@ export function buildLoloRows(sec) {
       sizeLabel: isoToLabel(e.iso || r.iso || '') || '',
       fe: e.fe || r.fe || 'F',
       manifestSeal: slOrig,
-      actualSeal: _k.error ? (_k.actual || slNow) : slNow,
+      actualSeal: _k.error ? (_k.unknown ? '' : (_k.actual || slNow)) : slNow,   // 5.84-01: 실물을 모르면 빈칸
       eseal: e.eseal || r.eseal || '',
       esealWrong,
       reseal,
@@ -106,7 +106,7 @@ export function buildLoadingListText(meta, rows) {
     else if (r.hasReseal) act = `★ ${r.reseal}`;          // 리씰: ★ + 리씰 번호
     if (r.damage) act += (act ? ' ' : '') + `[데미지]`;
     lines.push(
-      `${String(i + 1).padStart(3)} | ${r.cn} | ${(r.actualSeal || r.eseal || '-')} | ${r.sizeLabel} | ${r.fe} | ${act}`.trimEnd()
+      `${String(i + 1).padStart(3)} | ${r.cn} | ${(r.actualSeal || (r.sealError ? '' : r.eseal) || '-')} | ${r.sizeLabel} | ${r.fe} | ${act}`.trimEnd()
     );
   });
   lines.push('-'.repeat(70));

@@ -7,6 +7,7 @@ import { Check, RotateCcw, Snowflake, AlertTriangle, AlertOctagon, MapPin } from
 import { cancelFailNotice, doneCancelAskOf } from '../utils.js';   // 5.38-01 (02d)
 import { isoToLabel, fmtPos, isReeferContainer, reeferTempExempt, buildMovePath, describeMovePath, effectivePos, getEquipNumber, canCompleteContainer, loadingNoPosAsk, loadingSlotOf, degText } from '../utils.js';
 import { inspectionSealOf, formatWt, isoShown, sealCheckOf } from '../utils.js';
+import SealNo, { SealMarked } from './SealNo.jsx';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 한 줄   // 4.49: sealCheckOf — 실오류 판정 한 벌   // ★ 4.27 한 화면 카드(look='work') — 자동 가이드 카드와 같은 실번호 값·무게·규격 글자   // 3.2-01: 통과분 문지기   // 1.50: 지나온 자리 · 1.55: 지금 작업 중인 칸
 import { NUM_INPUT_PROPS } from '../inputUtils.js';
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbReassignContainerPosition } from '../firebase.js';
@@ -316,9 +317,10 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
         </div>
         <div className="mt-1.5 pt-1.5 border-t border-line flex items-center gap-1.5" data-twin-seal={_seal || ''}>
           <span className="text-xxs text-dim-400 flex-shrink-0">{_seal && !String(c.sl || '').trim() ? '엠티실:' : '실:'}</span>
-          <span className={`mono font-bold text-base ${sealError ? 'text-red-300' : _seal ? 'text-cyan-300' : _empty ? 'text-dim-300' : 'text-amber-400'}`}>{_seal || (_empty ? '엠티 · 실 없음' : '⚠ 미입력')}</span>
+          <span className={`mono font-bold text-base ${sealError ? 'text-red-300' : _seal ? 'text-cyan-300' : _empty ? 'text-dim-300' : 'text-amber-400'}`}>{_sealK.mark ? <SealMarked mark={_sealK.mark} /> : (_seal || (_empty ? '엠티 · 실 없음' : '⚠ 미입력'))}</span>
           {sealError && <span className="bg-red-700 text-red-50 text-3xs px-1.5 py-0.5 rounded font-black flex items-center gap-0.5"><AlertOctagon className="w-2.5 h-2.5"/>실오류 · 원 {slOrig}</span>}
         </div>
+        <SealKnownLine c={c} size="xs" />{/* 5.84-01 — 세관·선사 실이 다르면 둘 다 출처와 함께 */}
         {c._xray && (
           <div className="mt-1 text-xxs font-bold flex items-center gap-1.5" data-twin-xray={c._xraySeal?.seal || ''}>
             <span className="text-fuchsia-400">XRAY:</span>
@@ -387,12 +389,14 @@ const BigResultCard = forwardRef(function BigResultCard({ c, onOpen, onAfterComp
               </span>
             )}
           </div>
-          {sealError ? (
+          {sealError && _sealK.mark && !_sealK.edited ? (
+            <div className="text-3xl sm:text-4xl font-black mono text-amber-300 tracking-wider text-center py-1"><SealMarked mark={_sealK.mark} /></div>
+          ) : sealError ? (
             <div>
               <div className="text-2xs text-dim-400">원: <span className="text-dim-300 line-through mono">{slOrig}</span></div>
               <div className="text-3xl sm:text-4xl font-black mono text-red-300 tracking-wider text-center py-1 animate-pulse"
                 style={{ textShadow: '0 0 20px rgba(248, 113, 113, 0.6)' }}>
-                {_sealK.actual || c.sl}
+                {_sealK.mark ? <SealMarked mark={_sealK.mark} /> : (_sealK.actual || c.sl)}
               </div>
             </div>
           ) : (c.sl && (c.fe !== 'E' || c.sl.length >= 5)) ? (

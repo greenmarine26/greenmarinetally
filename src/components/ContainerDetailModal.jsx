@@ -22,6 +22,7 @@ import { openMfnList } from '../mfnList.js';
 import { useMinuteNow } from '../minuteClock.js';   // 5.43-01 02b: 분 시계 한 벌   // 4.58: MFN 배지·상자의 «MFN 목록 출력»
 import { KeyBelowBox, useKeyInfo, keyLoadStop } from './KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import { KEY_DOUBT_TAG } from '../keySlots.js';
+import { SealMarked } from './SealNo.jsx';
 import SealKnownLine from './SealKnownLine.jsx';   // 4.49: 다른 자료 실 · 세관 잘림 한 줄   // 4.49: sealCheckOf — 실오류·큰 실 판정 한 벌   // 4.20: 추가분 표식 글 · ★ 3.16: 완료자 표기 한 벌 — 업체 글자를 화면에 내지 않는다
 import { fbSetShiftManual, fbClearShiftManual } from '../firebase.js';   // 4.82: 수동 시프팅 표기 쓰기(문지기는 쓰기 함수 안)
 import { fbCompleteContainer, fbCompleteContainersAtomic, fbCancelComplete, fbToggleXray, fbUpdateRecordSeal, fbSetXraySeal, fbUpdateRecordField, fbPickIso, fbClearPickIso, fbPickPod, fbClearPickPod, fbSetKeepOnboard, fbClearKeepOnboard, fbGetKeepOnboard, fbSetEmptySeal, fbReassignContainerPosition, fbSetActualPosition, fbClearActualPosition } from '../firebase.js';
@@ -1642,7 +1643,7 @@ export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, i
           {sealError && (
             <div className="bg-red-950/50 border border-red-700/50 rounded p-2 mb-2 text-xxs">
               <div className="text-red-300 font-bold mb-0.5">세관 신고 양식:</div>
-              <div className="mono text-red-100">원실번호 <span className="font-black">{slOrig}</span> → 실제 <span className="font-black">{_sealK.actual || c.sl}</span></div>
+              <div className="mono text-red-100">원실번호 <span className="font-black">{slOrig}</span> → 실제 <span className="font-black">{_sealK.unknown ? '(끝자리 확인)' : (_sealK.actual || c.sl)}</span></div>
             </div>
           )}
           {editingSeal ? (
@@ -1658,7 +1659,7 @@ export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, i
           ) : (
             <button onClick={() => setEditingSeal(true)} className="flex items-center gap-2 w-full text-left">
               {c.sl ? (
-                <span className={`text-lg mono font-bold ${sealError ? 'text-red-300' : 'text-amber-200'}`}>{_sealK.edited ? c.sl : (_sealK.big || c.sl)}</span>
+                <span className={`text-lg mono font-bold ${sealError ? 'text-red-300' : 'text-amber-200'}`}>{_sealK.mark ? <SealMarked mark={_sealK.mark} /> : _sealK.edited ? c.sl : (_sealK.big || c.sl)}</span>
               ) : c.fe === 'E' ? (
                 // M3.88: 엠티는 실번호 없는 게 정상
                 <span className="text-lg mono font-bold text-dim-200">📦 엠티 (실번호 없음)</span>
@@ -1668,7 +1669,7 @@ export default function ContainerDetailModal({ variant = 'modal', c: c0, comp, i
               <Edit3 className="w-4 h-4 text-dim-400"/>
             </button>
           )}
-          {!editingSeal && <SealKnownLine c={c} className="mt-1" />}
+          {!editingSeal && <SealKnownLine c={c} className="mt-1" asWritten />}
           {slHistory.length > 0 && (
             <button onClick={() => setShowHistory(!showHistory)}
               className="mt-2 text-2xs text-dim-300 hover:text-dim-200 flex items-center gap-1">

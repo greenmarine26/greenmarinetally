@@ -37,7 +37,7 @@ export default function ReportTab({ voyageKey, mode, voyageInfo, containers, com
         list.push({
           ...c,
           errType: '실번호',
-          orig: slOrig, actual: _k.actual || c.sl,
+          orig: slOrig, actual: _k.unknown ? '' : (_k.actual || c.sl),
           by: last?.by || '', at: last?.at || 0
         });
       }
