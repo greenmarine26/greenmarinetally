@@ -6,6 +6,7 @@
 //   [10] 물음·부정·예정·남의 말 · 다른 기능 [11] 검수 1차 열여섯 가지(02c — 실자료 재현 · 전수 표) [11-2] 검수 2차 열 가지(02d) [11-3] 검수 3차(02e) [12] 두 미르 칸을 실제로 띄워 적기 · 저장 실패·답 없음·동시·되읽기 불일치 · 앞 판 자료
 //   실 Firebase 로 나가는 통로는 없다(메모리 DB). 실행 — node tools/smoke_mirreport568.cjs [repoRoot]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd()), HERE = path.join(__dirname, '..');

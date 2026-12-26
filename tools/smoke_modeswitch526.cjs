@@ -64,10 +64,12 @@ const OWNER = '김성일';
   W.setActiveWorkChoice({ name: '최원형', mode: 'view' }); alerts = [];
   ok(await W.MS.askRecordSwitch('완료') === false && /조회만/.test(alerts[0] || ''), '조회만은 종전 조회만 알림창');
   // ③ 소스 — 막던 자리 스물다섯이 한 벌을 부른다
-  const comp = path.join(ROOT, 'src/components');
-  let calls = 0, old = 0;
-  for (const f of fs.readdirSync(comp)) { if (!/\.jsx?$/.test(f)) continue; const s = fs.readFileSync(path.join(comp, f), 'utf8'); calls += (s.match(/await askRecordSwitch\('/g) || []).length; old += (s.match(/alert\(recordGateText\(/g) || []).length; }
+  //  2단 가름 — 막음은 문패(components)에서 속(work)으로 옮겨 갔다. 둘을 함께 센다. 그림(old·new·work2·find2)은 부르지 않는 자리라 따로 0 을 지킨다(그림에 생기면 여기서 드러난다).
+  const count = (dirs) => { let calls = 0, old = 0; for (const dir of dirs) for (const f of fs.readdirSync(path.join(ROOT, dir))) { if (!/\.jsx?$/.test(f)) continue; const s = fs.readFileSync(path.join(ROOT, dir, f), 'utf8'); calls += (s.match(/await askRecordSwitch\('/g) || []).length; old += (s.match(/alert\(recordGateText\(/g) || []).length; } return { calls, old }; };
+  const { calls, old } = count(['src/components', 'src/work']);
   ok(calls === 26 && old === 0, `막던 자리 25곳(+누락 완료 확인창 앞 1)이 askRecordSwitch (부름 ${calls} · 옛 알림 ${old})`);
+  const pic = count(['src/old', 'src/new', 'src/work2', 'src/find2']);
+  ok(pic.calls === 0 && pic.old === 0, `옛·새 그림에는 막음이 따로 없다 — 속의 것을 쓴다 (부름 ${pic.calls} · 옛 알림 ${pic.old})`);
   const app = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
   ok(/<ModeSwitchSheet voyages=\{voyages\} inspector=\{inspector\} inspectors=\{inspectorsView\}\/>/.test(app) && /detail\.adminOnly && canSwitchHere\(\)/.test(app), 'App — 바꾸기 창 · 쓰는 자리 문지기 막힘도 같은 창');
   const hd = fs.readFileSync(path.join(ROOT, 'src/components/Header.jsx'), 'utf8');

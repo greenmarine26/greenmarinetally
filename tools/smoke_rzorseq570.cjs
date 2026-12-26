@@ -1,5 +1,6 @@
 // 5.70 연막검사 — RZOR 선적 중 자동 덱플랜의 순번 재료: 터미널 실적(termWork)이 없어도 완료 기록 시각과 실제 자리로 덱을 짐작한다 · 크레인 베이 22/14 가르기 · 같은 판에 든 가3~가7 배선.
 //   고정본 tools/fixtures/rzor_seq570.json — RTDB 보관본 RZOR R137E~R142E 선적(완료 시각·실제 자리·예보 LO LO·마감텔리 자리). 실소스를 esbuild 로 묶어 돌린다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

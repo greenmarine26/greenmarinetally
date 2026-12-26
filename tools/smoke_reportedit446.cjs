@@ -1,6 +1,7 @@
 // 4.46 연막검사 — 작업 보고 고치기·지우기(보낸 사람만). XTPG 545E 실보고 17건(보관소 그대로 — 이름이 없어 by 를 넣은 사본으로)과 실소스(firebase.js 문지기 포함)로 잰다.
 //   실행 — node tools/smoke_reportedit446.cjs <repoRoot> <번들(smoke_reportedit446.jsx)>. 실패하면 빌드를 세운다.
 //   ① 판정(누가·베이 숫자만·고친 기록 orig/edits) ② 타임시트에 고친 값 ③ 진행 중 작업 줄·해치 표시 맞추기 ④ 쓰는 자리 문지기(남이 고치기·지우기 막힘) ⑤ 화면(단추는 보낸 사람에게만 · 고치기→확인→저장 · 지우기 → 지운 보고) ⑥ 작업 보고 창 «내가 보낸 보고».
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();
 const bundle = process.argv[3];

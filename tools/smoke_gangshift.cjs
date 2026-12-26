@@ -1,6 +1,7 @@
 // 2.62 갱 배분 연막검사 — «출근~퇴근까지 내 작업량»이 실데이터에서 서고, 실시간(완료·시각)으로 줄어드는가.
 //   검수사 확정: 조 단위·기본 2갱·FR 교체 15분+개당 3분·«일이 끝나가도 답은 같았습니다» 해소.
 //   사용: node tools/smoke_gangshift.cjs <chiefAnswers 번들.cjs> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const CA = require(path.resolve(process.argv[2]));

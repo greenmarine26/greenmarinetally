@@ -5,6 +5,7 @@
 //   ⑥ 마감텔리 시프팅 계산 실패는 빈 목록에 표시를 단다
 //   실행 — node tools/smoke_fix48602.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

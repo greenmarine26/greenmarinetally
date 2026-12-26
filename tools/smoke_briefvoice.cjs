@@ -1,5 +1,6 @@
 // 2.65 브리핑 낭독 연막검사 — 「첫 줄만 읽고 끝나던 것」이 되살아나면 배포를 세운다.
 //   검수사 확정: «브리핑은 한번은 정확히 들어야 합니다. 보는것만으로는 지나칠수 있습니다»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const NL = require(path.resolve(process.argv[2]));

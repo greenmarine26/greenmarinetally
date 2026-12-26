@@ -5,6 +5,7 @@
 //    KMTC SZ+TY, 옛 ISO 숫자 4510, 장비코드 DCHC, 머리말 POD, 헤더 없는 야드 EMPTY LIST, 제목줄 머리 …).
 //    각 항목의 표는 실제 양식을 줄여 옮긴 것이다(값은 실측 그대로 — 컨번호·실번호도 실물).
 //  ⚠ 원칙 두 가지를 같이 잰다 — ① 1차 규칙으로 읽던 칸은 그대로 ② 파일에 적힌 값만 쓰고 뜻이 갈리는 코드는 비운다(추정 금지).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

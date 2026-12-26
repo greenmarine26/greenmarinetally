@@ -6,6 +6,7 @@
 //   ⚠ 기대값은 코드에서 베끼지 않는다 — 그 시각 그 베이에 남은 컨(자리)은 이 파일이 EDI 행과 완료 기록에서 직접 센다. 베이 이름은 사전 baysSummary 키(023 단독 · 025 pairEven 24).
 //   실행: smoke_regress.cjs 안에서 — require('./regress_r45_baysplit.cjs')({ ROOT, TMP, ok, head, fx, stub }) · 단독 — node tools/regress_r45_baysplit.cjs <저장소 루트>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

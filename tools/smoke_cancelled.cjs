@@ -1,6 +1,7 @@
 // 2.66 전량 캔슬 연막검사 — 배정목록이 「그 쪽 0」이라고 말하면 앱도 0으로 센다.
 //   실측: PCSZ 2626W(2026-08-27) 전량 캔슬인데 캔슬 통보 메일에 붙어 온 리스트를 수집기가 먹어
 //   선적 63대를 브리핑하고 로그인 카드 배지(20FT 46 중 28·MTY 1·리퍼 1)까지 그 허수였다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const U = require(path.resolve(process.argv[2]));      // utils 번들

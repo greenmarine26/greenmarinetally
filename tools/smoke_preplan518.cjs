@@ -1,5 +1,6 @@
 // 5.18 연막검사 — 확정전 플랜 띠(loading/prePlan) · 매뉴얼 · 수집기 판정은 tools(수집기 쪽 smoke_preplan.py)
 //   검수사 2026-11-21 «컨펌중인 플랜을 먼저 적용해서 예상을 할수있게 하고 받은 메일함에 확정 플랜이 오면 확정을 마무리» · «확정전으로 표기 바랍니다»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };

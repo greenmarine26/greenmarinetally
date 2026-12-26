@@ -10,6 +10,7 @@
 //  실측 — R098E 는 리스트에 «특수컨» 이 적혀 와 8대가 잡혔지만, **R096E 는 안 적혀 와 일곱 대가 그대로 리퍼**였다.
 //  두 항차 다 **선사 메일 본문에는 «* 특수컨» 목록이 있었다** — 수집기 2.32 가 그것을 `forecast.specialCns` 로 올리고,
 //  앱은 `tagForecastMarks` 한 자리에서 그 번호에 `mkcon` 을 붙인다(리스트 경로와 **같은 한 벌**).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const B = process.argv[2];

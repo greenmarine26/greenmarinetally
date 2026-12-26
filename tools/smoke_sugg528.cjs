@@ -1,6 +1,7 @@
 // 5.28 미르 건의 1차 연막검사 — 검수사가 준 건의 120 중 «미르 답» 묶음이 실자료(TMPZ 2041E)에서 확정한 대로 답하는지 잰다.
 //   검수사 2026-11-27 «중복은 제외하고 되던 기능인데 보충할것이 있는지 없는기능인데 추가 할만한 것인지를 구분하여 적용 바랍니다» · 관문 4 확정(보고 문장 고침 포함).
 //   번들 = mirCore.entry(node cjs) · 고정본 = tools/fixtures/field526_tmpz.json(이 항차) + tools/fixtures/sugg528_tmpz.json(선박 통계·앞 항차·베이사전)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

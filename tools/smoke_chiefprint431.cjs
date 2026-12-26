@@ -1,6 +1,7 @@
 // 검수원 화면에서 수석 전용 출력(VGM·결제용·작업용 작업 보고서·특수화물 별첨)이 빠지는지 재는 연막검사 (TallyOne 4.31).
 //  검수사 2026-10-17 «검수리스트에서는 특수화물 목록을 뽑지 않습니다. 그건 수석이 필요한 자료» ·
 //  «VGM리스트 결제용 작업보고서 작업용 작업 보고서는 수석용» · «검수가 뽑는것은 검수리스트 ATPR 엠티 리스트 카고플랜 베이상세 XRAY리스트».
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const B = process.argv[2];
 if (!B) { console.error('사용법: node tools/smoke_chiefprint431.cjs <렌더번들.js>'); process.exit(1); }

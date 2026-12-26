@@ -2,6 +2,7 @@
 //   실자료 PCSZ 2637E(tools/fixtures_bundleview548_01.json — RTDB 07:36 읽기 사본 · 5.49-01 과 같은 고정본). 실 Firebase 쓰기 없음.
 //   검수사 2026-12-10 13:34 «📋 리스트에 있는데 EDI에 없음: 39대 · • SKR: 39대 (해당 선사 EDI 추가 필요)».
 //   실행 — node tools/smoke_listbox54902.mjs (화면은 esbuild 로 묶어 jsdom 에 그린다).
+import './face_src.cjs';   // 가른 화면은 이어 붙여 읽는다
 import fs from 'fs';
 import path from 'path';
 import os from 'os';

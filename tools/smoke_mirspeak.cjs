@@ -14,6 +14,7 @@
 // 신고하며, 다음 클로드가 가르치고, 이 시험지에 문항을 늘린다. 그것이 반복 학습의 관이다.
 //
 // 사용: node tools/smoke_mirspeak.cjs <nlSearch 번들.cjs> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const OUT = process.argv[2];

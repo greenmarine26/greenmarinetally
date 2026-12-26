@@ -1,4 +1,5 @@
 // 5.52-03 연막 — 양하 기본 순서는 맨 위 단을 육상→해상 끝까지 치우고 다음 단(검수사 2026-12-12 12:50). 5.52-02 «로우마다 3단» 은 틀린 해석이라 되돌림.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const {execSync}=require('child_process');
 const ROOT=process.argv[2]||process.cwd(); const o='/tmp/band55203.cjs';
 execSync(`npx esbuild "${ROOT}/src/guidedQueue.js" --bundle --platform=node --format=cjs --log-level=error --outfile=${o}`,{cwd:ROOT});

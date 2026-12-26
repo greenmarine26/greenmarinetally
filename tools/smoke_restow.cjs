@@ -2,6 +2,7 @@
 //   검수사 2026-09-12 «카토스에 있는 MCAT 시프팅 자료를 찾아서 검수앱과 맞춰주세요 2개 차이납니다» · «둘 다 보이기».
 //   기준표는 코드가 내는 값이 아니라 **선사 서류**다 — TOTAL 14대, 그중 제자리 재적재 1대(MSKU5260201),
 //   앱 추정(EDI 대조)은 12대이고 서류에만 있는 둘은 MRKU9040939(비방해 이적)·MSKU5260201(제자리)다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'); const path = require('path');
 const U = require(path.resolve(process.argv[2] || ''));
 const ROOT = path.join(__dirname, '..');

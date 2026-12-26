@@ -79,6 +79,7 @@ export default function DataNew(v) {
           베이 구조는 수석 대시보드 「🧱 베이매트릭스」에서 한 척씩 만들고 확정한다. */}
       {/* V9.46: 이 항차의 메일함 폴더를 바로 펼친다 — 파일 창에서 찾아 들어갈 필요가 없다.
           지원 안 되는 브라우저(폰 등)에서는 아무것도 안 그리고 아래 파일 입력이 그대로 쓰인다. */}
+      <div className="space-y-3 lg:space-y-0 lg:flex lg:gap-3 lg:items-start lg:[&>*]:flex-1 lg:[&>*]:min-w-0" data-drop-row="1">
       <MailboxFilePicker
         vessel={(voyage?.info?.vsl || String(voyageKey || '').split('_')[0] || '').trim()}
         voy={(mode === 'discharge' ? voyage?.info?.voy_d : voyage?.info?.voy_l)
@@ -94,6 +95,7 @@ export default function DataNew(v) {
       {/*  ★ 4.34 — 등록 한 칸. 검수사 «등록 한 칸 드롭» — 종류를 몰라도 한꺼번에 놓으면 파일 이름으로 EDI·리스트·X-RAY 칸에 나눠 **아래 세 칸이 쓰는 같은 핸들러**로 올린다(둘째 업로드 길을 만들지 않는다).
           이름으로 못 가린 TXT 는 내용 첫머리로 가르고(5.65), 그래도 모르는 파일은 건너뛰고 이유를 보여 준다. 조회만(쓰기 금지)이면 핸들러가 막는다. */}
       <OneDropBox drop={drop}/>
+      </div>
 
       {/* 컴 화면은 세 칸을 나란히(폭이 넓다), 폰은 위에서 아래로 한 칸씩 — 배치가 다르다 */}
       <div className={`grid grid-cols-1 gap-3 items-start ${mode === 'discharge' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>

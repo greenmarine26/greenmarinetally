@@ -1,6 +1,7 @@
 // TOP 버튼 연막검사 — 2.82-02 (검수사 지시 2026-08-29 «스크롤이 많이 생기는 화면에 항상 TOP을 넣어 주세요»)
 //   ⛔ 두 벌 금지 — 정의는 src/components/ScrollTopButton.jsx **한 곳**뿐이어야 한다.
 //     (1.81-01 때 수석 대시보드 안에 박혀 있던 것을 2.82-02 에서 공용으로 올렸다.)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 

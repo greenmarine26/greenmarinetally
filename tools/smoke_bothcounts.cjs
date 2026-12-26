@@ -8,6 +8,7 @@
 //   · «총 잔여갯수를 그날 시간당 처리갯수와 갱수로 나눠서 답해야 한다.»
 //
 //   node tools/smoke_bothcounts.cjs <nlSearch 번들.cjs>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const OUT = process.argv[2];

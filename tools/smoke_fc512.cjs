@@ -2,6 +2,7 @@
 //   실데이터 — OBWH 2796W 선적 예보(2026-11-18 12:22 카톡 «FULL 20GPX7 + 40HQX31 + 45HQX1 + 40RHX5 / EMPTY 20GPX111 + 20RFX1 + 40HQX95 + 45HQX15 + 40RHX22», 288대 457TEU).
 //   검수사 2026-11-18 12:58 «플랜에 별첨3처럼 보여주고 옆에 별첨2처럼 화물종류별로 보여줘야합니다. 그리고 예상댓수를 선적항차에 보여줘야 합니다»
 //   검수사 2026-11-18 12:42 «관리자로 들어 가서 앱 상태를 점검 하려고 작업시작을 누르고 장비를 선택했을떄 제이름과 제가 작업한걸로 기록되지 않아야 합니다»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

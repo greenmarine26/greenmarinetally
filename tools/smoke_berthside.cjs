@@ -12,6 +12,7 @@
 //
 //  ⇒ 판정을 `utils.berthSideOf` 한 벌로 모으고(§4-4), 검수사가 고른 칸(`berthSidePick`)을 먼저 본다.
 //    이 검사는 **그리고 눌러서** 잰다 — 문구뿐 아니라 첫 카드 자리가 실제로 갈리는지까지.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');

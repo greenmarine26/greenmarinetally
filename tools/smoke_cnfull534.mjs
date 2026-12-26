@@ -1,4 +1,5 @@
 // 연막검사 — 컨번호는 전체로 적고 전체로 부른다(5.34 · 검수사 2026-12-01 «표기는 전체를 다 보여줘야 합니다. 불러주는것은 다 불러줘야 합니다»).
+import './face_src.cjs';   // 가른 화면은 이어 붙여 읽는다
 import fs from 'fs';
 globalThis.window = globalThis.window || { speechSynthesis: {} };
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {} };

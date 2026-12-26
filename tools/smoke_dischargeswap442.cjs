@@ -1,4 +1,5 @@
 // 4.42-04 연막검사 — 양하에서 다른 컨이 카드 칸에 내리면 칸 주인(EDI 컨)이 비운 칸으로 자동 맞바꿈된다(한 대 들어오면 한 대 나간다). 실소스 utils.applyAutoSwap 그대로(Firebase 만 스텁). 자료 = DJCF 0152N 양하 실데이터 4대.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path'); const fs = require('fs'); const esbuild = require('esbuild');
 let fail = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };
 const STUB = fs.readFileSync(path.join(__dirname, 'smoke_bayfirst.cjs'), 'utf8').match(/const stub = '([^']*)'/)[1];

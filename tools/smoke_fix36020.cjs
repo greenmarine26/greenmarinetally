@@ -1,6 +1,7 @@
 // 3.60-20 연막검사 — 마감텔리 = 수석검수사 실물(검수사 2026-09-25 «마감텔리는 현재 수석검수사들의 방법 그대로 합니다. 선박별로 비교해서 같게 만들면 됩니다»)
 //   실물 TALLY REPORT 38항차 대조에서 남은 차이 둘: ① 배별 선사 별칭(NSFR·DPRT·SWDN·NSDC) ② 같은 칸에 겹친 엠티 플랫랙 묶음(BUNDLE) = Final Work FULL 1대(ATPR 2632E·2633E).
 //   픽스처 tools/fixtures/tally_atpr2632e.json = 보관소 ATPR_2632E 양하 실자료(EDI 222 · 실물 Final Work 20F 115 · HCF 101 = 216).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

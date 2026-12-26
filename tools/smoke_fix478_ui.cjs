@@ -3,6 +3,7 @@
 //   자료 = tools/fixtures/kklc2610n_lastdeck.json(KKLC 2610N 양하 보관본 GET 사본). 마지막 데크에서 위 싱글 39-07-86 까지 내린 때(남은 것: 트윈 37+39-07-84 · 싱글 39-05-84) 를 만든다.
 //   실행 — node tools/smoke_fix478_ui.cjs [저장소 루트] [스크린샷 폴더]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

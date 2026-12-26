@@ -1,5 +1,6 @@
 // 내 호기 작업 중단 연막검사 (TallyOne 4.63-04) — 검수사 2026-11-04 08:58 «장비고장으로 작업중단보고를 했는데 자꾸 해치커버를 열거냐고 물어보는데»
 //   실데이터 STSE 2685E(2호기 고장 보고 뒤에도 1호기 터미널 실적이 계속 찍힘) 로 잰다.  node tools/smoke_ownpause464.cjs <번들> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'); const path = require('path');
 const OUT = process.argv[2]; const ROOT = process.argv[3] || process.cwd();
 if (!OUT) { console.error('✗ 번들 경로가 없다'); process.exit(1); }

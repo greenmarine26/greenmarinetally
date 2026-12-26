@@ -3,6 +3,7 @@
 //   ⑤ 브리핑 출항 시각 한 벌 ⑥ 검수 리스트 좁은 창 칸 겹침 ⑦ 목록 탭 우측 칼럼 · 장비 창 닫기 · 미르 닫기 그림
 //   ⚠ 기대값은 앱 함수가 아니라 픽스처 원자료에서 이 파일이 직접 센다.
 //   node tools/smoke_fix52304.cjs <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');
@@ -37,7 +38,7 @@ const ask = (cs) => { const a = M.answerOneRaw('X-RAY 몇대야?', { app: 'tally
 T(/X-RAY: 0대/.test(ask(raw)), '고치기 전 재현 — 표식 없는 컨이면 0대', ask(raw));
 const marked = raw.map((c) => (V.discharge.xrayList[c.cn] ? { ...c, _xray: true } : c));
 T(new RegExp(`X-RAY: ${want}대`).test(ask(marked)), `표식 붙인 컨이면 ${want}대`, ask(marked));
-const VP = src('src/pages/VoyagePage.jsx');
+const VP = require('./face_src.cjs').faceSrc(path.join(require('path').resolve(__dirname, '..'), 'src/pages/VoyagePage.jsx'), { neu: true });   // 검색 카드 하나는 새 그림에 있다
 T((VP.match(/<InlineAnswerCard [^>]*xrayMap=\{xrayMap\}/g) || []).length === 3, '검색줄 카드 세 곳(양하·LOLO·5.73 찾기 장)이 xrayMap 을 받는다');
 T(/function InlineAnswerCard\(\{ ask, setAsk, containers: rawContainers, xrayMap = null/.test(VP) && /xrayMap\[c\.cn\] && !c\._xray \? \{ \.\.\.c, _xray: true \}/.test(VP), '카드가 칩과 같은 xrayMap 으로 표식');
 

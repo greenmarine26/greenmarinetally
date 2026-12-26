@@ -1,5 +1,6 @@
 // 4.89 연막 — 말로 고른 양하/선적 플랜(4.88-01 라이브 확인 PCSZ 2634E 결함): 실제 항차 화면(VoyagePage 실소스 · 메모리 DB)을 그려 검색줄에 치고 Enter. 실행 — node tools/smoke_planmode489.cjs <저장소> <번들>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 const BUNDLE = process.argv[3] || '';

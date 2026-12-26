@@ -3,6 +3,7 @@
 //   검수사 2026-11-30 «선적과 양하에서만 되는기능만 빼고 나머지는 둘다 적용되는것이라면 버튼 순서도 같게» · «포트별로 야적했는지 베이별로 야적했는지에 따라 순서대로 아니면 포트블럭대로가 적용될수 있습니다»
 //   · «위험물은 일반적으로 따로 순서를 두지는 않습니다 … 야적장 상태에 따라 위험물을 모아서 선적할때도 있습니다».
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path'); const os = require('os'); const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

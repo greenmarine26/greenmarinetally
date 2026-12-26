@@ -2,6 +2,7 @@
 //   검수사 2026-09-16 «마감텔리랑 같게 수정 바랍니다» · «양하전 마지막 항구가 SHA 맞으니까요».
 //   ⚠ 이 자리를 재는 검사가 **한 건도 없었다** — 3.52 까지 양하 pol 은 아무도 안 쟀다.
 //   ⚠ 검사는 되도록 **동작**으로 잰다. 다만 «일곱 경로가 다 지나는가» 는 동작으로 못 재서 소스로 센다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');

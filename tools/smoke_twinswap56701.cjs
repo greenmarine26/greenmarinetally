@@ -2,6 +2,7 @@
 //   사건 — 엠티 20피트 둘(13·15-02-02)에서 단추를 누르자 한 컨만 옮겨져 한 칸에 두 대가 되고 카드가 한 대씩 나왔다. 실 Firebase 로 나가는 통로는 없다(메모리 DB).
 //   실행 — node tools/smoke_twinswap56701.cjs [repoRoot]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

@@ -1,5 +1,6 @@
 // 4.89 연막검사 — 미르 얼굴은 머리띠·작업 틀 윗줄에(떠 있는 얼굴 없음) · 시트 바깥 닫힘 · 화면별 지연 조각 분리 · sw 미리받기 목록에 조각 포함. 실행 — node tools/smoke_mirhdr489.cjs <저장소> <번들>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 const BUNDLE = process.argv[3] || '';

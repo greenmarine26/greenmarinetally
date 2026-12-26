@@ -1,4 +1,5 @@
 // 3.60-10 연막검사 — 리퍼 판정 한 벌(진단 M6): 자체 정규식이 되살아나거나, 45피트 리퍼·숫자 리퍼를 놓치거나, 플랫랙(4583·4584)을 리퍼로 세면 배포를 막는다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
@@ -40,8 +41,8 @@ try {
   const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(js|jsx)$/.test(f) && !/utils\.js$/.test(f)) { const s = fs.readFileSync(p, 'utf8'); s.split('\n').forEach((line, i) => { const code = line.replace(/\/\/.*$/, ''); if (/\[2\]\s*===\s*'R'|\^45\[38\]|R\[EFHT\]|R\[FH\]\$\/\.test\(isoToLabel|slice\(2, 3\)\)/.test(code)) hits.push(`${path.relative(ROOT, p)}:${i + 1}`); }); } } };
   walk(path.join(ROOT, 'src'));
   ok('src 에 자체 리퍼 판정(`[2] === \'R\'`·`^45[38]`·`R[EFHT]`·라벨 `R[FH]$`·`slice(2, 3)`) 0곳(utils 밖)', hits.length === 0, hits.join(' · '));
-  const VP = fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8'), RM = fs.readFileSync(path.join(ROOT, 'src/components/ReeferMemoModal.jsx'), 'utf8');
-  ok('리퍼 버튼 숫자(VoyagePage)와 리퍼 메모 줄(ReeferMemoModal)이 같은 한 벌', /filter\(isReeferTarget\)/.test(VP) && /const rf = isReeferContainer\(c\);/.test(fs.readFileSync(path.join(ROOT, 'src/reeferList.js'), 'utf8')) && /const isReefer = isReeferTarget;/.test(RM) && /isReeferIso, isReeferContainer/.test(VP) && /import \{ isReeferContainer(, reeferTempExempt(, effectivePos)?)? \} from '\.\/utils\.js'/.test(fs.readFileSync(path.join(ROOT, 'src/reeferList.js'), 'utf8')));   // 4.57: 모달이 판정을 reeferList.js 한 벌에서 가져온다
+  const VP = require('./face_src.cjs').faceSrc(path.join(ROOT, 'src/pages/VoyagePage.jsx'), { neu: true }), RM = fs.readFileSync(path.join(ROOT, 'src/components/ReeferMemoModal.jsx'), 'utf8');
+  ok('리퍼 버튼 숫자(VoyagePage)와 리퍼 메모 줄(ReeferMemoModal)이 같은 한 벌', /filter\(isReeferTarget\)/.test(VP) && /const rf = isReeferContainer\(c\);/.test(fs.readFileSync(path.join(ROOT, 'src/reeferList.js'), 'utf8')) && /const isReefer = isReeferTarget;/.test(RM) && /isReeferIso\(/.test(VP) && /isReeferContainer\(c\)/.test(VP) && /import \{ isReeferContainer(, reeferTempExempt(, effectivePos)?)? \} from '\.\/utils\.js'/.test(fs.readFileSync(path.join(ROOT, 'src/reeferList.js'), 'utf8')));   // 4.57: 모달이 판정을 reeferList.js 한 벌에서 가져온다
 } catch (ex) {
   bad += 1; console.log('  ✘ 검사 중 오류 — ' + (ex && ex.stack || ex));
 }

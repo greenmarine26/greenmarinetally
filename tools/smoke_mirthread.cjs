@@ -2,6 +2,7 @@
 //   검수사 2026-09-29 «미르가 답한게 원하는건지 다른 대답을 했는지 확인을 안합니다» · «미르가 대화를 끝내는게 아니고 사용자가 끝낼수 있게».
 //   관문 4 시뮬(scratch mirq/sim_follow.cjs, 13:35 «네» 확정)의 대화 15건 + 작업 중 시점 3건 + 칩 전수를 여기서 실소스로 다시 돈다.
 //   node tools/smoke_mirthread.cjs <mirCore 번들> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

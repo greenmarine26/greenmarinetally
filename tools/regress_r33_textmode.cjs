@@ -4,6 +4,7 @@
 //   ⚠ 기대값은 코드에서 베끼지 않는다 — 4.22-04 글자 값(Tailwind 기본·tailwind.config 종전 px)에서 규칙(보통 = 가장 작은 셋 +1 · 크게 = 보통 +2 · 그림·인쇄 = 4.22-04)으로 이 파일이 센다.
 //   실행: smoke_regress.cjs 안에서 — require('./regress_r33_textmode.cjs')({ ROOT, TMP, ok, head, fx, stub })
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

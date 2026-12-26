@@ -2,6 +2,7 @@
 //   검수사 2026-11-07 KKLC 2610N 마지막 데크 «트윈으로 내려야 하는데 트윈으로 갈 방법이 없었습니다. 그래서 보류 내용에 트윈모드라고 하고 보류 시키니 트윈모드가 켜졌습니다.»
 //   실자료 tools/fixtures/kklc2610n_lastdeck.json = 보관소 archive/KKLC_2610N 읽기 사본(GET 만 — 쓰기 없음). 실소스 번들 둘 — 순서·미르 한 벌(OUT) · 실소스 firebase.js 메모리 RTDB(FB).
 //   실행 — node tools/smoke_fix478.cjs <번들 OUT.cjs> <루트> <firebase 번들 FB.cjs>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

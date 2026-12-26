@@ -19,7 +19,7 @@ const load = (rel, tag = '') => {
   esb.buildSync({ entryPoints: [path.join(ROOT, rel)], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'error' });
   return require(out);
 };
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const read = (rel) => require('./face_src.cjs').faceSrc(path.join(ROOT, rel), { neu: true });
 
 console.log('■ 5.73 돌아오기와 찾기');
 const S = load('src/screenPick.js');
@@ -126,24 +126,26 @@ console.log('■ 배선');
 ok('newHomeSwitch 는 화면 고르기 한 벌을 부른다', /from '\.\.\/screenPick\.js'/.test(read('src/home/newHomeSwitch.js')) && !/localStorage/.test(read('src/home/newHomeSwitch.js')));
 ok('설정 «화면»은 표를 돈다 · «지금 화면 / 새 화면»', /SCREENS\.map/.test(read('src/components/DisplaySettingsModal.jsx')) && /'지금 화면'/.test(read('src/components/DisplaySettingsModal.jsx')));
 const app = read('src/App.jsx'), lp = read('src/pages/LoginPage.jsx'), vp = read('src/pages/VoyagePage.jsx'), bv = read('src/components/BayViewWork.jsx');
-ok('[그림에서 보기]는 베이 번호로 장을 찾는다(미르 신호의 «장 차례 = 베이 번호» 길을 타지 않는다)', /window\.__findGoBay = parseInt\(c\.bay, 10\)/.test(fs.readFileSync(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8')) && /window\.__findGoBay[\s\S]{0,400}pages\.findIndex/.test(fs.readFileSync(path.join(ROOT, 'src/components/BayPlan.jsx'), 'utf8')));
+ok('[그림에서 보기]는 베이 번호로 장을 찾는다(미르 신호의 «장 차례 = 베이 번호» 길을 타지 않는다)', /window\.__findGoBay = parseInt\(c\.bay, 10\)/.test(require('./face_src.cjs').faceSrc(path.join(ROOT, 'src/pages/VoyagePage.jsx'), { neu: true })) && /window\.__findGoBay[\s\S]{0,400}pages\.findIndex/.test(fs.readFileSync(path.join(ROOT, 'src/components/BayPlan.jsx'), 'utf8')));
 ok('초록 단추도 같은 문(handlePick)을 지난다 — onSelect 를 바로 부르지 않는다', /pickBack\(place\.name, 'go'\)/.test(lp) && /nextWantRef\.current = want; handlePick\(name\);/.test(lp) && !/onClick=\{\(\) => onSelect\(place/.test(lp));
 ok('업데이트 재개도 handleSelectInspector(name) 한 문', /handleSelectInspector\(name\); return;/.test(app) && /choiceForResume\(lp\)/.test(app));
 ok('손 로그아웃은 shutLastPlace · 자동 로그아웃은 때만 새로', /shutLastPlace\(inspector\)/.test(app) && /touchLastPlace\(lastInputRef\.current\)/.test(app));
 ok('남이 쥔 호기는 넘겨준 표시(gone)로 비운다', /spot\.heldBy\) \{ setEquipNumber\('', \{ voyageKey: ch\.voyageKey, by: name, gone: true \}\)/.test(app));
 ok('이어서 열 때 인사 창 없음 · 다시 고르기 길로 안 샌다', /lastGreetingDay !== today && !spot/.test(app) && /!\(opts && opts\.resume\) && rechoiceRef/.test(app));
 ok('베이 칸은 켠 폰·(공용이면 비밀번호를 거친 사람)·by 와 함께', /!spotUsable\(inspector\)\) return;/.test(bv) && /by: inspector/.test(bv));
+//  2단 가름 — 옛 그림(src/old)과 새 그림(src/new)이 따로다. 문패가 findUi 로 하나만 세운다.
+const vold = fs.readFileSync.real(path.join(ROOT, 'src/old/VoyageOld.jsx'), 'utf8'), vnew = fs.readFileSync.real(path.join(ROOT, 'src/new/VoyageNew.jsx'), 'utf8'), vgate = fs.readFileSync.real(path.join(ROOT, 'src/pages/VoyagePage.jsx'), 'utf8');
 ok('새 화면의 «알릴 것»은 noticesOf 한 벌', /noticesOf\(/.test(vp) && !/noticeLineOf|sortNotices/.test(vp));
-ok('지금 화면 상자 차례는 {!findUi && …} 한 곳', /\{!findUi && \(<>\s*\{boxLiveHold\}/.test(vp));
+ok('지금 화면 상자 차례는 옛 그림 한 곳 — 새 화면이면 옛 그림을 세우지 않는다', (vold.match(/\{\(<>\s*\{boxLiveHold\}/g) || []).length === 1 && /const Top = findUi \? \(VoyageNew \|\| VoyageOld\) : \(VoyageOld \|\| VoyageNew\);/.test(vgate));
 
 console.log('■ 시험장 둘째에서 고친 것 · 나61 · 나102');
 const vpick = (vp.match(/const pickSide = \(m\) => \{[\s\S]*?\n  \};/) || [''])[0];
 ok('나61 — 양하·선적 칸은 pickSide 를 지난다', /pickSide\('discharge'\)/.test(vp) && /pickSide\('loading'\)/.test(vp));
-ok('나61 — 새 화면·자료 대기·그쪽 예보가 있을 때만 «알릴 것» 판을 연다', /setMode\(m\);/.test(vpick) && /!findUi \|\| tab === 'list' \|\| \(m === 'loading' \? hasLoa : hasDis\)/.test(vpick)
+ok('나61 — 새 화면·자료 대기·그쪽 예보가 있을 때만 «알릴 것» 판을 연다', /setMode\(m\);/.test(vpick) && /!findUi \|\| tab === 'list' \|\| \(isWide && tab === 'find'\) \|\| \(m === 'loading' \? hasLoa : hasDis\)/.test(vpick)
   && /\(f\.mode \|\| 'loading'\) === m/.test(vpick) && /forecastLegendOf\(voyage, m\)\)\) setNoticeOpen\(true\)/.test(vpick));
-ok('나102 — 맞교환 줄은 새 화면에서만 붙박이(지금 화면의 class 는 그대로)', /border-violet-300\$\{findUi \? ' sticky top-\[calc\(var\(--hdr-h,52px\)_\+_var\(--bc-h,0px\)\)\] z-30 shadow-lg' : ''\}/.test(vp) && /data-swap-undo=\{findUi \? '1' : undefined\}/.test(vp));
+ok('나102 — 맞교환 줄은 새 화면에서만 붙박이(지금 화면의 class 는 그대로)', /border-violet-300\$\{pin \? ' sticky top-\[calc\(var\(--hdr-h,52px\)_\+_var\(--bc-h,0px\)\)\] z-30 shadow-lg' : ''\}/.test(vp) && /data-swap-undo=\{pin \? '1' : undefined\}/.test(vp) && /<BayTab key="bay" v=\{v\} pin=\{findUi\} \/>/.test(vgate));
 ok('나102 — 맞교환·되돌리기 저장은 지금 함수 그대로', /fbAddSwapFix\(voyageKey, a\.cn, c2\.cn, inspector\)/.test(vp) && /fbRemoveSwapFix\(voyageKey, lastSwapFix\.id\)/.test(vp));
-ok('새 화면의 그림 도구줄은 없는 독만큼 내려앉지 않는다', /style=\{findUi \? \{ '--dock-h': lastSwapFix \? '76px' : '0px' \} : undefined\}/.test(vp));
+ok('새 화면의 그림 도구줄은 없는 독만큼 내려앉지 않는다', /style=\{pin \? \{ '--dock-h': lastSwapFix \? '76px' : '0px' \} : undefined\}/.test(vp));
 ok('새 화면의 LOLO 배는 [찾기] 장부터(자동 전환 없음)', /isLoloShip && !findUi && !loloAutoSwitched\.current/.test(vp));
 const hs = app.slice(app.indexOf('const handleSelectInspector'), app.indexOf('await fbSetInspector(name)'));
 ok('이어 열 자리는 이름을 세울 때 함께 준다 — 새 판 재로그인은 주소가 이미 배 화면이라 서버 마킹 뒤면 늦다', /setResumeSpot\(spot \? \{ \.\.\.spot, seq: Date\.now\(\), band: true \} : null\);\s*\n[\s\S]{0,200}setInspector\(name\);/.test(hs));
@@ -254,7 +256,7 @@ safe('«알릴 것» 판에 보류·출항 상자를 비롯한 상자가 다 있
   return !miss.length || miss;
 });
 safe('끈 화면에 상자 열 개가 다 있다', () => {
-  const code = cut(vps, '{!findUi && (<>', '</>)}').slice(1, -1);
+  const code = cut(vold, '{(<>\n      {boxLiveHold}', '</>)}').slice(1, -1);
   const t = walk(run(`const x = ${code};`, 'x', { ...boxes, findUi: false }));
   const miss = ['boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxTermFix', 'boxKakao', 'boxPrePlan', 'boxDepart', 'boxReefer', 'boxSummary'].filter((k) => !t.includes(k));
   return !miss.length || miss;
@@ -285,7 +287,7 @@ safe('«알릴 것» 판을 여닫아도 같은 진단은 한 번만 읽는다',
 safe('출항 빨강이면 다른 알림이 있어도 줄은 마감 점검, «▾»(44px)는 판', () => {
   const calls = [];
   run(cut(vps, 'const openNotice = () => {', '\n  };'), 'openNotice', { notice: { n: 2, tone: 'red', items: [{ key: 'depart' }, { key: 'x' }], refs: [] }, departInfo: {}, setClosingOpen: () => calls.push('closing'), setNoticeOpen: () => calls.push('sheet') })();
-  return (calls.join() === 'closing' && /data-find-notice-more="1"/.test(fhs) && /className="w-11 min-h-\[44px\]/.test(fhs) && /onNoticeMore=\{\(\) => setNoticeOpen\(true\)\}/.test(vps)) || calls;
+  return (calls.join() === 'closing' && /data-find-notice-more="1"/.test(fhs) && /className="w-11 min-h-\[44px\]/.test(fhs) && /onNoticeMore=\{\(\) => \(wideFind \? toMiddle\([^\n]*?\) : setNoticeOpen\(true\)\)\}/.test(vps)) || calls;
 });
 safe('새 판 자동 재로그인 — 남이 호기를 쥐었으면 목록이 온 뒤 내려놓는다', () => {
   const code = cut(aps, 'useEffect(() => {\n    if (!holdCheckRef.current', '}, [inspector, workChoice, voyagesLoaded, inspectors, voyages]);');
@@ -327,7 +329,7 @@ safe('D2 한 번 되살린 뒤에는 딴 장에서 고른 순서도 적는다', 
 safe('D3 칩으로 연 목록에서 뒤로가기는 [찾기]', () => {
   let got = null, tab2 = '';
   const BL = run(cut(vps, 'function BackToFind', '\n}\n'), 'BackToFind', { useBackLayer: (f) => { got = f; } });
-  const el = run(`const x = ${cut(vps, "{findUi && !mirPlan && tab === 'list' && <BackToFind", '/>}').slice(1, -1)};`, 'x', { findUi: true, mirPlan: null, tab: 'list', BackToFind: BL, setTab: (t) => { tab2 = t; } });
+  const el = run(`const x = ${cut(vnew, "{!mirPlan && tab === 'list' && <BackToFind", '/>}').slice(1, -1)};`, 'x', { mirPlan: null, tab: 'list', BackToFind: BL, setTab: (t) => { tab2 = t; } });
   el.type(el.props); got();
   return tab2 === 'find' || tab2;
 });
@@ -346,17 +348,15 @@ safe('D7 네 자리가 든 칸을 누르면 통째로 잡혀 새 번호로 바�
 });
 safe('D8 새 장의 아래 여백', () => /lg:min-w-0 pb-40/.test(fhs) || 'x');
 safe('X-RAY 새 화면의 ◀ — 켠 폰은 [찾기], 끈 폰은 목록', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src/pages/VoyagePage.jsx'), 'utf8');
-  const m = src.match(/onBack=\{\(\) => setTab\(([^}]*)\)\}/); if (!m) return 'onBack 없음';
-  const f = new Function('findUi', `return ${m[1]};`);
-  return (f(true) === 'find' && f(false) === 'list') || m[1];
+  const at = (src) => (cut(src, '<XrayTab ', '/>').match(/onBack=\{\(\) => setTab\('(\w+)'\)\}/) || [])[1];
+  return (at(vnew) === 'find' && at(vold) === 'list') || [at(vnew), at(vold)];
 });
 
 console.log('■ 컴의 [찾기] 세 칸 — 왼쪽 찾기 · 가운데 데이터 검증 · 오른쪽 상세');
 safe('1024px 이상 · 새 화면 · [찾기] 탭일 때만', () => {
   const line = (vps.match(/const wideFind = [^;]*;/) || [''])[0];
   const go = (isWide, findUi, tab) => run(line, 'wideFind', { isWide, findUi, tab });
-  return (go(true, true, 'find') === true && !go(false, true, 'find') && !go(true, false, 'find') && !go(true, true, 'list') && /wideFind \? 'max-w-\[1600px\]' : 'max-w-6xl'/.test(vps)) || line;
+  return (go(true, true, 'find') === true && !go(false, true, 'find') && !go(true, false, 'find') && !go(true, true, 'list') && /\$\{wideFind \|\| \(findUi && isWide && tab === 'bay'\) \? 'max-w-\[1600px\]' : 'max-w-6xl'\}/.test(vps)) || line;
 });
 safe('컴의 [찾기]에서 연 «알릴 것» 판에도 데이터 검증 · 자료 점검 · 현황 요약이 다 있다(판을 연 사람이 그 자리에서 다 본다)', () => {
   const t = walk(run(cut(vps, 'const noticeSheet = () => (', '\n  );'), 'noticeSheet()', { ...boxes, findValid: {}, wideFind: true, boxValid: 'boxValid', mode: 'discharge', voyage: {}, Sheet: 'Sheet', KeySuspectLine: 'K', setNoticeOpen: () => {} }));
@@ -364,9 +364,11 @@ safe('컴의 [찾기]에서 연 «알릴 것» 판에도 데이터 검증 · 자
   const twice = ['boxDiag', 'boxSummary', 'boxValid'].filter((k) => t.filter((x) => x === k).length > 1);
   return (!miss.length && !twice.length && !t.includes('화면 가운데에 있습니다')) || { miss, twice };
 });
-ok('가운데 칸은 데이터 검증 · 자료 점검 · 현황 요약 — «알릴 것» 판이 열린 동안은 쉰다(같은 상자를 두 곳에 함께 그리지 않는다)', /middle=\{wideFind \? <>\{!noticeOpen && <>\{boxValid\}\{boxDiag\}\{boxSummary\}<\/>\}<\/> : null\}/.test(vps));
+//  2단 컴 — «알릴 것»의 상자는 모두 가운데 칸에 서고 판은 열지 않는다(같은 상자를 두 곳에 함께 그리지 않는다).
+const midCol = cut(vnew, 'middle={wideFind ? (', ') : null}');
+ok('가운데 칸은 «알릴 것» 상자를 한 번씩 — 컴의 [찾기]에서는 판을 함께 열지 않는다', ['boxDepart', 'boxValid', 'boxDiag', 'boxSummary', 'boxLiveHold', 'boxCkBad', 'boxMade', 'boxCancelSusp', 'boxReefer', 'boxTermFix', 'boxPrePlan'].every((k) => midCol.split(`{${k}}`).length === 2) && /\{noticeOpen && !v\.wideFind && noticeSheet\(\)\}/.test(vnew));
 ok('데이터 검증 상자는 한 벌(findValid)', (vps.match(/<ValidationBox ediContainers=\{findValid\.edi\}/g) || []).length === 1);
-ok('자동 읽기용 숨은 진단 줄은 가운데에 보일 때 그리지 않는다', /\{findUi && !noticeOpen && !wideFind && diagAutoSpeak && <div hidden>\{boxDiag\}<\/div>\}/.test(vps));
+ok('자동 읽기용 숨은 진단 줄은 가운데에 보일 때 그리지 않는다', /\{!noticeOpen && !wideFind && diagAutoSpeak && <div hidden>\{boxDiag\}<\/div>\}/.test(vnew));
 ok('오른쪽 상세 칸은 늘 있다(고르기 전에는 안내) · 새 화면의 안내는 find2 한 벌', /data-find-side="1">\{detailPanel \|\| <DetailHint \/>\}/.test(fhs) && /function DetailHint\(\)[\s\S]{0,400}컨테이너를 고르면 여기 열립니다/.test(fhs));
 
 Promise.all(waits).then(() => {

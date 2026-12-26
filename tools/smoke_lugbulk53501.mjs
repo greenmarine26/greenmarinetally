@@ -1,6 +1,7 @@
 // 연막검사 — 5.35-01 수화물·벌크는 수석 마감텔리대로(실자료 OBWH 2807E · RZOR R131E 에서 뽑은 컨으로 돈다).
 //   ① OBWH 수화물(양하 EDI F · 리스트 E)은 «풀·엠티 불일치» 가 아니다 ② RZOR 수화물(EDI 밖)·전기버스(XNX — 벌크)는 «자료별 대수 불일치» 가 아니다
 //   ③ 터미널 배정이 수화물을 안 센 차이는 «번호 없음» 이 아니다 ④ 마감텔리 Lug 줄은 방향 무관 ⑤ 벌크는 알림을 만들지 않는다 ⑥ 수석 상황판과 항차 화면이 같은 수화물 판정.
+import './face_src.cjs';   // 가른 화면은 이어 붙여 읽는다
 import fs from 'fs';
 import { idleIssuesOf } from '../src/chiefIdle.js';
 import { runDiagnostics } from '../src/diagnostics.js';

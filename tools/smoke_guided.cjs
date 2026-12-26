@@ -4,6 +4,7 @@
 //   검수사 확정: «콘 잠김은 길어야 1시간 이내. 보통은 컨테이너 3-5개 다른거 작업하고 있으면 라싱인력이 옵니다.»
 //                «콘문제 해결후 양하불가 해제를 누르면 바로 앞순서로 진행 이어가면 되게.»
 //                «캐빈결정. 보통은 갱을 피해서 먼쪽부터.»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const GQ = require(path.resolve(process.argv[2]));   // guidedQueue 번들

@@ -1,6 +1,7 @@
 // 4.80 핀치 안정화 연막검사 — 공용 한 벌(src/usePinchZoom.js)의 계산·이벤트 처리를 jsdom 에서 실제 touch 이벤트로 시험하고, 적용 화면 네 곳이 그 한 벌을 쓰는지(옛 passive 처리가 남지 않았는지) 소스 배선으로 본다.
 //   실행 — node tools/smoke_fix480_pinch.cjs [저장소 루트]. 실패하면 빌드를 세운다. 목업 없음: 훅은 실소스 번들, 화면은 실소스 파일 내용.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

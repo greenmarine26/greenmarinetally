@@ -1,5 +1,6 @@
 // 3.60-04 연막검사 — 판정 한 벌 셋(미르 재료 EDI 보호 · 검수 리스트 20/40 묶음 · 엠티 리퍼는 엠티)이 되살아나면 배포를 막는다.
 //   실소스를 esbuild 로 묶어 실제로 돌린다(쓰기 없음).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

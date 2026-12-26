@@ -1,5 +1,6 @@
 // 새 화면에서 돌아오는 길 연막 — 새 화면 다섯(홈 · 돌아오기와 찾기 · X-RAY · 검수원 작업 · 수석 상황판)을 하나씩 일부러 멈추게 하고 오류 화면의 [지금 화면으로 돌아가기]로 지금 화면이 열리는지 본다.
 //   실행 — node tools/smoke_screenback577.cjs [repoRoot]. 크로뮴 · firebase 는 메모리 스텁, 바깥 요청은 막는다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

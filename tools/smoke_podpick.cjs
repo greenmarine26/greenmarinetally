@@ -3,6 +3,7 @@
 //   · «갯수가 변경되어야만 계획과 맞습니다» — 즉 **표시가 아니라 대수**를 바꾸는 기능이다.
 //   ⚠ 검사는 되도록 **동작**으로 잰다. 3.52-01 감사에서 «글자만 세는 항» 여섯이 변이를 그대로 통과시켰다.
 //   인자: [1] 문지기 번들(smoke_podpick_fb.js — 실 firebase.js + SDK 스텁)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');

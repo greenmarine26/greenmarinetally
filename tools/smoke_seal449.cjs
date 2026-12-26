@@ -2,6 +2,7 @@
 //   실행 — node tools/smoke_seal449.cjs <repoRoot> <번들(smoke_seal449.jsx)>. 실패하면 빌드를 세운다.
 //   실자료 — MAMP 641N 선사 StandardDischargeList·세관 Excel_20261024122429 사본(대상 컨 줄만 · 개인 칸 지움) · 저장 기록(RTDB GET 13:49) ·
 //     RZOR R117E VPLU8414662(리스트 000064 / EDI 250499) · 보관 항차 정답지 10대(검수원 고친 기록 · 세관 잘림 · 제작컨 이어 붙은 씰 · 컨번호 실). 실 Firebase 쓰기 없음(메모리 DB).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const root = process.argv[2] || process.cwd();

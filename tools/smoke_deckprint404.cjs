@@ -1,6 +1,7 @@
 // 4.04 연막검사 — RZOR 카고플랜 덱플랜 출력(인쇄·PDF·Excel)과 앱 덱플랜 화면: 출력 집계 = 선사·마감텔리 파일의 자기 집계 · 병합 칸 겹침 없음 · 집계표 빈줄 없음 · 서명란은 출력에만.
 //   검수사 2026-10-05 «RZOR도 카고플랜 출력 누르면 덱플랜이 위 PDF랑 똑같이 나오게» · «앱의 덱플랜도 PDF처럼 다 그려져 있었으면» · «서명란은 출력양식에만» · «셀 병합자리도 잘 봐주시기 바랍니다. 안그러면 빈줄이 생길수 있습니다.»
 //   기대값은 앱 코드가 아니라 **실물 파일 자신의 집계표 칸**에서 따로 읽는다 — tools/fixtures/rzor_rzdf_R109E.xls(선사 원본 2026-10-05) · rzor_rzdf_R106E.xlsx(선사) · rzor_plan_R106W.xlsx(마감텔리).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

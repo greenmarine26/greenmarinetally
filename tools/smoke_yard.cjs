@@ -1,6 +1,7 @@
 // 미르 야드 상황 연막검사 (3.69 / ConeOne 2.58) — 실소스 번들(mirCore.entry) + 실데이터(2026-09-29 17:01 PCTC·PNCT 야드 현황 스냅샷, KBTR 2606E 보관본, DJCF/PCSZ 컨 대조)로 [mirYard] 절을 잰다.
 //   검수사 2026-09-29 «미르에게 질문 야드 바빠(뻐)?, 야드 복잡해?,왜 차 안와? 반입 반출 차량등 확인하고 알려주기» · «야드 상황을 알고 작업이 느린 이유 설명등» · «그건 그시간이후의 추이상황입니다».
 //   node tools/smoke_yard.cjs <mirCore 번들> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

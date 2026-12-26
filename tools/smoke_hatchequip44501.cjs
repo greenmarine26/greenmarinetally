@@ -2,6 +2,7 @@
 //   실행 — node tools/smoke_hatchequip44501.cjs <repoRoot> <번들(smoke_hatchequip44501.jsx)>. 실패하면 빌드를 세운다.
 //   실측 — XTPG 545W 2026-10-22 23:01:05 작업 보고 창 CLOSE 1·4·7 · 23:01:43 CLOSE 10·14 뒤에 가이드가 01(23:02:19)·04(23:23:28)·09(10)11(23:42:42) 을 다시 물어 같은 닫힘이 세 번 더 나갔다.
 //   경계 — STSE 2677E 10-07 06:02 양하 닫힘(1번) 뒤 06:15~06:18 선적 홀드 — 홀드 선적 전 닫힘은 세지 않으므로 종전대로 묻는다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();

@@ -11,6 +11,7 @@
 //
 //   원인은 판정이 두 벌이었기 때문이다. 이 검사는 **한 벌인 것**과
 //   **옛 벌이 되살아나지 않는 것**을 같이 잰다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

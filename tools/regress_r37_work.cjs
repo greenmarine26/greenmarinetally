@@ -6,6 +6,7 @@
 //   실행: smoke_regress.cjs 안에서 — require('./regress_r37_work.cjs')({ ROOT, TMP, ok, head, fx, stub })
 //         단독 — node tools/regress_r37_work.cjs <저장소 루트>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

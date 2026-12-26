@@ -3,6 +3,7 @@
 //   오류메시지를 띄웁니다. 수화물 컨테이너 전 항차에서도 온도 입력이 있었는지 확인하고 그떄도 미입력이면 온도 입력 대상에서 제외».
 //   실데이터 tools/fixtures/lugg_rzor_r107e.json(RTDB voyages/RZOR_R107E/discharge 읽기 사본 + 보관소 같은 컨 이력).
 //   실소스(utils·diagnostics·mir·firebase·ContainerDetailModal·BigResultCard)를 esbuild 로 묶고 Firebase SDK 만 메모리 스텁으로 갈아 jsdom 에서 누른다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

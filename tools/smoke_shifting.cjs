@@ -3,6 +3,7 @@
 //         시프팅 보다는 평택 양하가 맞다고 판단해야 할것입니다.
 //         아니면 리스트에 환적화물 또는 시프팅 표시를 했을 것입니다.»
 //   실측 MCSC 633N: EDI 1,159대 중 POD 가 평택이 아닌 927대 가운데 리스트에 있는 것 정확히 47대(전부 엠티).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const U = require(path.resolve(process.argv[2]));   // utils 번들

@@ -1,6 +1,7 @@
 // 3.67 연막검사 — RZOR 선적 덱플랜: 검수사 STOWAGE PLAN 파서 · 자동 덱플랜(예측·확정) · 엑셀 내보내기 왕복 · 화면 배선.
 //   실물 고정본으로만 잰다 — tools/fixtures/rzor_plan_R106W.xlsx(2026-09-28 마감텔리) · rzor_plan_R079W.xlsx · rzor_rzdf_R106E.xlsx(선사 덱플랜) ·
 //   rzor_termwork_R106E.json(RTDB voyages/RZOR_R106E/loading 의 컨·동방 실적). 실소스를 esbuild 로 묶어 실제로 돌린다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

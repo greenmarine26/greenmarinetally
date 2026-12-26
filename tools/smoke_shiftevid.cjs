@@ -9,6 +9,7 @@
 //  자료 — tools/fixtures/shiftevid_mcap639n.json (MCAP 639N 실항차 사본: 선사 서류 5대 + 양하/선적 BAPLIE 전문 · 터미널 working · 배정표 이적 10모브).
 //    메일 시각 = MAILBOX\MCAP\641S\_수집기록.txt «2026-10-08 17:05  ←  RESTOW LIST 1Excel_.xlsx» (KST).
 //    HASU4806161 은 서류가 도착한 02-04-88 이 선적 EDI(18-12-88)와 다르다 — 실제 어긋남이라 ⚠ 로 보여야 한다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path'); const fs = require('fs');
 const B = process.argv[2];
 if (!B) { console.error('사용법: node tools/smoke_shiftevid.cjs <렌더번들.js>'); process.exit(1); }

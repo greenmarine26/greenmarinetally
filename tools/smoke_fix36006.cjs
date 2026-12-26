@@ -1,4 +1,5 @@
 // 3.60-06 연막검사 — 업데이트 배너·크래시 신고·AI 판독 안전장치·배포 직후 자산·빌드 스텁 되돌리기(전체 진단 M11·M29~M31·M34·M36·M39·M41·경)가 되살아나면 배포를 막는다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

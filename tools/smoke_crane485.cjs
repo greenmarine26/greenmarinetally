@@ -4,6 +4,7 @@
 //   ⑤ 교대 — 같은 항차·같은 조의 보유자 목록(3명이면 둘) · 쓰기 한 번에(조 등록 덮기 + 상대 표시 + 내 호기) · 상대 호기 비움 ⑥ 판·APP_NOTE
 //   실행 — node tools/smoke_crane485.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

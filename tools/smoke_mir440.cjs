@@ -3,6 +3,7 @@
 //   이동을 누르면 25번 베이 작업으로 갈수 있게» · 18:19 «모든 베이를 미르가 이동 시킬수 있게 해주시면 됩니다».
 //   ⚠ 기대값(남은 대수·데크/홀드)은 앱 함수가 아니라 픽스처 원자료(EDI 행 − 그 시각까지의 완료)에서 이 파일이 직접 센다.
 //   node tools/smoke_mir440.cjs <mirCore 번들> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

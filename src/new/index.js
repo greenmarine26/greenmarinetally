@@ -2,3 +2,7 @@
 export { default as HomeNew } from './HomeNew.jsx';
 export { default as XrayNew } from './XrayNew.jsx';
 export { default as DataNew, OneDropBox as OneDropNew } from './DataNew.jsx';
+export { default as VoyageNew, VoyageBodyNew, VoyageEndNew } from './VoyageNew.jsx';
+export { BayHeadNew, BayToolsNew, BayEmptyNew, layNew } from './BayNew.jsx';
+export { GuideNew } from './GuideNew.jsx';
+export { SearchTopNew, ManualNew, work2Extra } from './SearchNew.jsx';

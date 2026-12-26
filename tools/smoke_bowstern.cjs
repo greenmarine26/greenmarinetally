@@ -6,6 +6,7 @@
 //    실제로 도는 것은 DJCF 가 GC103·GC104, MCAP 이 GC101·GC102 였다(역순). 그런데 처음 하신 말
 //    «선미 김판석 선수 이종부» 는 실적과 한 대도 안 틀렸다. 그래서 **선수·선미가 흔들리지 않는 축**이다.
 //  픽스처는 그날 실데이터(DJCF 0150N · MCAP 634N 터미널 실적)에서 equip·pos·at 만 뽑은 것이다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const B = process.argv[2];
 if (!B) { console.error('사용법: node tools/smoke_bowstern.cjs <번들.cjs>'); process.exit(1); }
@@ -97,7 +98,7 @@ console.log('선수·선미 → 호기 (3.21)');
 {
   const fs = require('fs');
   const rd = (f) => fs.readFileSync(path.resolve(f), 'utf8');
-  const ns = rd('src/nlSearch.js'), vp = rd('src/pages/VoyagePage.jsx'), gs = rd('src/pages/GlobalSearchPage.jsx'), sp = rd('src/components/SearchPanel.jsx');
+  const ns = rd('src/nlSearch.js'), vp = require('./face_src.cjs').faceSrc(require('path').resolve(__dirname, '..', 'src/pages/VoyagePage.jsx'), { neu: true }), gs = rd('src/pages/GlobalSearchPage.jsx'), sp = rd('src/components/SearchPanel.jsx');
   ok(/crewSetText\(resolveCrewSides\(parsed\.crewSet, ctx && \(ctx\.bowStern \|\| ctx\.voyage\)\)/.test(ns),
      '화면 글(nlSearch)이 ctx 의 bowStern 또는 voyage 로 같은 유도를 탄다');
   ok(/bowStern: briefCtx\?\.bowStern \|\| null/.test(vp), '항차 화면이 ctx 에 bowStern 을 실어 준다(항차를 통째로 못 싣는 자리)');

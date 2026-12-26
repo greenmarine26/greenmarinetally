@@ -1,5 +1,6 @@
 // 4.10 연막검사 — 해치커버 보고 직전 «장수 확인». ① 장수 계산 한 벌(hatchPanelDetailOf)이 4.09 값과 같고 ② 경고(hatchCountFlags)가 맞고 ③ 실제 자동 가이드에서 단추를 눌러 확인 창이 뜨고 취소·보고가 맞게 저장되는지.
 //   실행 — node tools/smoke_hatchcount410.cjs <repoRoot> <번들(smoke_hatchcount410.jsx)>. 실패하면 빌드를 세운다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');

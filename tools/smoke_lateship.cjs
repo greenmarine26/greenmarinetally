@@ -3,6 +3,7 @@
 //   바깥 요청은 모두 자료 사본으로 물린다(실 Firebase 에 닿지 않는다). 콘앱이 받는 mir-core 는 이 검사가 임시 폴더에 새로 묶는다.
 //   실행 — node tools/smoke_lateship.cjs   ·  화면 사진 — SHOTS=<폴더> node tools/smoke_lateship.cjs
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..'));

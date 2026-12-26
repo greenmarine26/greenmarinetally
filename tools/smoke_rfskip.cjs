@@ -2,6 +2,7 @@
 //   검수사 2026-10-02 «머스크 계열은 냉동 검사를 안한다고 알람 띄우지 말라고 했는데 계속 띄우는 이유는?»
 //   실데이터 — tools/fixtures/rfskip_ships_real.json(사전 carrier 64척 + 선박 정책 rfSkip, RTDB 읽기 사본), rfskip_mamp636n_discharge.json(RTDB archive/MAMP_636N/discharge — 머스크 풀 리퍼 192대).
 //   실소스(utils·diagnostics·WorkClosingChecklist)를 esbuild 로 묶고 jsdom 에서 마감 점검을 그린다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

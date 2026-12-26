@@ -4,6 +4,7 @@
 //            ④ 허공 적재 없음·같은 컨 ⑤ 짝 없는 20피트가 제 블록을 벗어나 앞으로 오지 않는다 ⑥ 기존 세 모드(도착항 묶음·로우 순서·포트 블록)는 598bef89(5.52-05) 결과와 같다 ⑦ 저장 칸·화면·미르·설명.
 //   종전 결과 만들기 — 앞 판 소스 폴더를 ROOT 로 주고 --make-base 를 붙이면 tools/fixtures/sizeblock553_base.json 을 쓴다(git archive 598bef89 로 푼 폴더).
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path'); const os = require('os'); const crypto = require('crypto'); const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

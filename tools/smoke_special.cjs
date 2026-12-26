@@ -2,6 +2,7 @@
 //   «특수 화물 표기가 안된 카고플랜이 있었습니다. 그래서 리퍼 온도체크 미스를 낼뻔 했습니다»
 //   실측(보관 68항차) — 리스트에만 있는 DG·OT 23대가 글자 없이 나갔고,
 //   EDI 45R8(리퍼)을 리스트 42HR 이 덮어 리퍼 466대가 카고플랜에서 사라졌다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'); const path = require('path');
 const U = require(process.argv[2]);
 let fail = 0;

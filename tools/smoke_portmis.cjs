@@ -1,4 +1,5 @@
 // 2.63-02 PORT-MIS 매칭 연막검사 — 자매선 오매칭·낡은 자료 되살아남 금지 (검수사 실측: SWTD 카드에 SHANGHAI 6/11 울산)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const PM = require(path.resolve(process.argv[2]));

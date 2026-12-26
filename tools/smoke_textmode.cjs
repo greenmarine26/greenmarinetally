@@ -3,6 +3,7 @@
 //   ⚠ 글자 크기는 «빌드가 통과했다»로 증명되지 않는다 — 변수가 안 걸리면 화면만 그대로인 채 통과한다. 함수를 실제로 돌리고 빌드된 CSS 를 읽는다.
 //   화면에 그려 재는 쪽(폰 390 «크게» 머리띠·독·진행 줄 넘침, 인쇄 고정)은 회귀 기준표 R33(tools/regress_r33_textmode.cjs)이 크로뮴으로 한다.
 //   실행: node tools/smoke_textmode.cjs <번들된 harness.js> <assets/index-*.css>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 

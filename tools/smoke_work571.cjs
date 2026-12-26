@@ -6,6 +6,7 @@
 //   실행 — node tools/smoke_work571.cjs [묶음 번호 …]   · 환경변수 W571_BASE=<손대기 전 사본>(없으면 ① 견주기는 «안 돌림»)
 //   Firebase 는 메모리 스텁(tools/stub_fbdb_mem.js — 실제 쓰기 없음). 자료는 tools/fixtures 의 보관 사본.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');
@@ -652,7 +653,7 @@ async function stage5() {
     const c0 = H.W.__memlog.filter((x) => /^voyages\//.test(x.path)).length;
     ok('⑤-1 처음은 판이 없다', sheetOf(H) === '');
     await press5(H, '[data-w2-head] .w2-title', 'bay', '⑤-2 장 이름을 누르면 장 판');
-    ok('⑤-3 장 판에 [닫기]·앞/뒤 장·호기 바꾸기·수동·기존 방식', !!q1(H, '[data-w2-close]') && [/앞 장/, /뒷 장/, /호기 바꾸기/, /^수동으로$/, /^기존 방식으로$/].every((re) => [...H.d.querySelectorAll('[data-w2-sheet] button')].some((b) => re.test(H.txt(b)))), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 120));
+    ok('⑤-3 장 판에 [닫기]·앞/뒤 장·호기 바꾸기·수동·배 화면', !!q1(H, '[data-w2-close]') && [/앞 장/, /뒷 장/, /호기 바꾸기/, /^수동으로$/, /^배 화면으로$/].every((re) => [...H.d.querySelectorAll('[data-w2-sheet] button')].some((b) => re.test(H.txt(b)))), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 120));
     ok('⑤-4 터미널 기준 호기 줄이 있다', !!q1(H, '[data-w2-crane="2"]'), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 160));
     await shut(H); ok('⑤-5 [닫기]로 판만 닫힌다', sheetOf(H) === '' && !!q1(H, '[data-w2-head]'));
     await press5(H, '[data-w2-small="more"]', 'more', '⑤-6 더보기 판');
@@ -732,9 +733,10 @@ async function stage5() {
     ok('⑤-27 장 판에서 고르면 그 장의 카드 · 판은 닫힌다', /^TESU000010/.test(cnOf(H)) && sheetOf(H) === '', `${cnOf(H)} ${sheetOf(H)}`);
     await H.sel('[data-w2-head] .w2-title', 400);
     await H.click(inSheet(H, /^수동으로$/), 700);
-    ok('⑤-28 [수동으로] 는 지금 화면의 수동', !q1(H, '[data-w2-head]') && !!q1(H, '[data-bayview="view"]'));
-    await H.press(/자동 가이드$/, 700); await keep(H);
-    ok('⑤-29 거기서 [자동 가이드] 를 누르면 새 화면으로 돌아온다', !!q1(H, '[data-w2-head]'), H.d.body.textContent.slice(0, 80));
+    //  2단 — 수동도 새 화면이다(옛 띠 줄·옛 자동/수동 단추 없음). 돌아오는 길은 새 수동의 [자동으로].
+    ok('⑤-28 [수동으로] 는 새 화면의 수동', !!q1(H, '[data-w2-head]') && /수동/.test(H.txt(q1(H, '[data-w2-head] .w2-title'))) && !!q1(H, '[data-w2-auto]') && !q1(H, '[data-w2-card]') && ![...H.d.querySelectorAll('button')].some((b) => /^(🤖 자동 가이드|✋ 수동)$/.test(H.txt(b))), H.d.body.textContent.slice(0, 120));
+    await H.sel('[data-w2-auto]', 900); await keep(H);
+    ok('⑤-29 거기서 [자동으로] 를 누르면 새 화면의 자동 카드로 돌아온다', !!q1(H, '[data-w2-head]') && !q1(H, '[data-w2-auto]') && /^TESU000010/.test(cnOf(H)), `${cnOf(H)} ${H.d.body.textContent.slice(0, 80)}`);
     H.close();
   }
   {

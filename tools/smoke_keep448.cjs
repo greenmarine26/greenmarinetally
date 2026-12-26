@@ -1,6 +1,7 @@
 // 4.48 연막검사 — 선사 지시 «본선 잔류»: 평택 양하에서 빼고, 아래 평택 컨을 막으면 시프팅 예보(노란 ◆), 플래너가 확정하면 확정(파란 ◆)이 이긴다.
 //   실행 — node tools/smoke_keep448.cjs <repoRoot> <번들(smoke_keep448.jsx)>. 실패하면 빌드를 세운다.
 //   실자료 — MAMP 641N 22베이(tools/fixtures/keep448_mamp641n.json). 실 Firebase 쓰기 없음(메모리 DB).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();
 const bundle = process.argv[3];

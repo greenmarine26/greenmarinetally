@@ -5,6 +5,7 @@
 //   3.3-01 이 «작업분 둘 이상이면 큰 카드 금지»를 세웠는데(KSKM 7075 승격 사고), 그 금지가
 //   **베이를 골라 둔 때까지** 막아 11자리를 치게 만들었다. 이 검사는 그 문이 «고른 베이에 하나일 때만»
 //   열리는지, 그리고 3.3-01 이 막은 사고가 여전히 막히는지 둘 다 본다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path');
 const SRC = path.resolve(__dirname, '..', 'src/components/SearchPanel.jsx');
 const src = fs.readFileSync(SRC, 'utf8');

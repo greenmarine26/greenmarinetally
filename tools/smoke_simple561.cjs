@@ -1,4 +1,5 @@
 // 5.61 작업 단순화 2 연막검사 — 중단 한 번·호기 이동·해치 묶음·조회 칸·인계 이벤트가 코드에 제대로 걸렸는지 본다
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'); let bad = 0;
 const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) bad++; };
 const rd = (f) => fs.readFileSync(f, 'utf8');

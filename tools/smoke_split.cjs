@@ -11,6 +11,11 @@ const SCREENS = [
   { name: 'home', gate: 'src/pages/HomePage.jsx', core: ['src/home/newHomeSwitch.js', 'src/home/useHome.js', 'src/home/homeCore.js', 'src/home/useShipEffects.js'], old: 'src/old/HomeOld.jsx', neu: 'src/new/HomeNew.jsx', oldName: ['HomeOld'], newName: ['HomeNew'] },
   { name: 'xray', gate: 'src/components/XrayTab.jsx', core: ['src/xray/useXray.js', 'src/xray/xraySaves.js', 'src/xray/xrayPick.js'], old: 'src/old/XrayOld.jsx', neu: 'src/new/XrayNew.jsx', oldName: ['XrayOld'], newName: ['XrayNew'] },
   { name: 'data', gate: 'src/pages/VoyagePage.jsx', core: ['src/data-tab/useDataTab.js'], old: 'src/old/DataOld.jsx', neu: 'src/new/DataNew.jsx', oldName: ['DataOld', 'OneDropOld'], newName: ['DataNew', 'OneDropNew'] },
+  //  2단 — 항차 화면과 작업 화면. own = 그 화면의 새 그림 부품 폴더(문패가 직접 부르면 안 된다).
+  { name: 'voyage', gate: 'src/pages/VoyagePage.jsx', core: ['src/voyage/useVoyage.js', 'src/voyage/voyageCore.js', 'src/voyage/useAsk.js'], old: 'src/old/VoyageOld.jsx', neu: 'src/new/VoyageNew.jsx', oldName: ['VoyageOld', 'VoyageBodyOld'], newName: ['VoyageNew', 'VoyageBodyNew', 'VoyageEndNew'], own: ['find2'] },
+  { name: 'bayview', gate: 'src/components/BayViewWork.jsx', core: ['src/work/useBayView.js'], old: 'src/old/BayOld.jsx', neu: 'src/new/BayNew.jsx', oldName: ['BayPickOld', 'BayHeadOld', 'BayUnderOld', 'BayToolsOld', 'BayEmptyOld', 'layOld'], newName: ['BayHeadNew', 'BayToolsNew', 'BayEmptyNew', 'layNew'], own: ['work2'] },
+  { name: 'guide', gate: 'src/components/GuidedWorkPanel.jsx', core: ['src/work/useGuide.js'], old: 'src/old/GuideOld.jsx', neu: 'src/new/GuideNew.jsx', oldName: ['GuideOld'], newName: ['GuideNew'], own: ['work2'] },
+  { name: 'search', gate: 'src/components/SearchPanel.jsx', core: ['src/work/useSearchPane.js'], old: 'src/old/SearchOld.jsx', neu: 'src/new/SearchNew.jsx', oldName: ['SearchTopOld', 'ManualOld'], newName: ['SearchTopNew', 'ManualNew', 'work2Extra'] },
 ];
 const only = process.env.SPLIT_SCREENS ? process.env.SPLIT_SCREENS.split(',') : null;
 const screens = SCREENS.filter((s) => !only || only.includes(s.name));
@@ -19,7 +24,13 @@ const DOORS = { old: 'src/old/index.js', neu: 'src/new/index.js' };
 let n = 0, bad = 0;
 const ok = (c, m, extra) => { n++; if (c) console.log('  ✓ ' + m); else { bad++; console.log('  ✗ ' + m + (extra === undefined ? '' : ' → ' + String(extra).slice(0, 400))); } };
 
-const sideOf = (f) => (/^src\/old\//.test(f) ? 'old' : /^src\/(new|home2|xray2)\//.test(f) ? 'neu' : /^src\/(home|xray|data-tab)\//.test(f) ? 'core' : '');
+//  새 그림 부품 폴더(find2·work2) 안의 «속» 넷 — 순수 판정 셋과 App 이 직접 부르는 띠(새 문을 비워도 묶인다).
+const CORE_IN_NEW = new Set(['src/work2/workPick.js', 'src/find2/findCore.js', 'src/find2/noticeCore.js', 'src/find2/ResumeBand.jsx']);
+//  find2 는 항차 화면, work2 는 작업 화면(덮개·가이드)을 다 가른 것으로 볼 때 «새 그림»이다. SPLIT_SCREENS 가 없으면 둘 다다.
+const has = (name) => screens.some((s) => s.name === name);
+const NEW_DIRS = ['new', 'home2', 'xray2', ...(has('voyage') ? ['find2'] : []), ...(has('bayview') && has('guide') ? ['work2'] : [])];
+const inDirs = (f, dirs) => !CORE_IN_NEW.has(f) && dirs.some((d) => f.startsWith(`src/${d}/`));
+const sideOf = (f) => (/^src\/old\//.test(f) ? 'old' : CORE_IN_NEW.has(f) ? 'core' : inDirs(f, NEW_DIRS) ? 'neu' : /^src\/(home|xray|data-tab|work|voyage)\//.test(f) ? 'core' : '');
 const walk = (d) => (fs.existsSync(R(d)) ? fs.readdirSync(R(d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d + '/' + e.name) : /\.(jsx?|mjs)$/.test(e.name) ? [d + '/' + e.name] : [])) : []);
 
 //  한 파일이 부르는 것 — import · export from · import()
@@ -42,6 +53,12 @@ function importsOf(f) {
   return out;
 }
 
+//  문패가 문을 거치지 않고 부르는 옛·새 그림
+function gateDirect(gate, own) {
+  const base = ['new', 'home2', 'xray2'];
+  return importsOf(gate).filter((i) => (/^src\/old\//.test(i.to) || inDirs(i.to, [...base, ...own])) && i.to !== DOORS.old && i.to !== DOORS.neu).map((i) => i.to);
+}
+
 console.log('① 파일이 있고 · 옛 문·새 문·속이 서로를 부르지 않는다');
 for (const s of screens) {
   const need = [s.gate, ...s.core, s.old, s.neu];
@@ -49,7 +66,7 @@ for (const s of screens) {
   ok(!miss.length, `${s.name} — 문패·속·옛 그림·새 그림 파일이 있다`, miss.join(' '));
 }
 for (const d of Object.values(DOORS)) ok(fs.existsSync(R(d)), `${d} 가 있다`);
-const files = ['src/old', 'src/new', 'src/home2', 'src/xray2', 'src/home', 'src/xray', 'src/data-tab'].flatMap(walk);
+const files = ['src/old', 'src/new', 'src/home2', 'src/xray2', 'src/find2', 'src/work2', 'src/home', 'src/xray', 'src/data-tab', 'src/work', 'src/voyage'].flatMap(walk);
 const crossed = [];
 for (const f of files) {
   const me = sideOf(f);
@@ -61,12 +78,26 @@ for (const f of files) {
 ok(!crossed.length, '옛 그림·새 그림·속 사이에 건너 부르는 줄이 없다', crossed.join(' | '));
 for (const s of screens) {
   if (!fs.existsSync(R(s.gate))) continue;
-  const direct = importsOf(s.gate).filter((i) => (sideOf(i.to) === 'old' || sideOf(i.to) === 'neu') && i.to !== DOORS.old && i.to !== DOORS.neu).map((i) => i.to);
+  const direct = gateDirect(s.gate, s.own || []);
   ok(!direct.length, `${s.name} — 문패는 두 문만 부른다`, direct.join(' '));
+}
+//  고르기 한 벌(문패 쪽 파일)도 두 문만 부른다
+const FACES = 'src/components/faces.js';
+if (fs.existsSync(R(FACES))) { const direct = gateDirect(FACES, ['find2', 'work2']); ok(!direct.length, 'faces — 화면 고르기는 두 문만 부른다', direct.join(' ')); }
+
+//  문이 비었는지 — workFace·findFace 는 새 문에 그림이 없으면 켜도 옛 화면, 옛 문에 그림이 없으면 꺼도 새 화면이다.
+if (fs.existsSync(R(FACES))) {
+  const js = fs.readFileSync(R(FACES), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+  const load = (Old, New) => new Function('Old', 'New', 'useWorkNew', 'isScreenOn', 'subscribeScreens', 'useSyncExternalStore', `${js}\nreturn { workFace, findFace };`)(Old, New, null, null, null, null);
+  const full = { GuideOld: 1, VoyageOld: 1 }, neu = { GuideNew: 1, VoyageNew: 1 };
+  for (const name of ['workFace', 'findFace']) {
+    const got = [load(full, neu), load(full, {}), load({}, neu)].map((m) => `${m[name](false)}/${m[name](true)}`).join(' ');
+    ok(got === 'false/true false/false true/true', `faces — ${name} 는 빈 문을 본다(둘 다 · 새 문 빔 · 옛 문 빔)`, got);
+  }
 }
 
 console.log('② 그림 파일에 저장 함수가 없다');
-const pics = ['src/old', 'src/new', 'src/home2', 'src/xray2'].flatMap(walk);
+const pics = ['src/old', 'src/new', 'src/home2', 'src/xray2', 'src/find2', 'src/work2'].flatMap(walk);
 const saves = [], others = [];
 const SAVER = /^(fb(?!Subscribe|Get)|save[A-Z]|write[A-Z]|delete[A-Z]|remove[A-Z])/;   // 이름으로 보는 저장 함수 — shipPolicies.js 처럼 firebase.js 밖에 있는 것
 for (const f of pics) {
@@ -113,6 +144,15 @@ function fallbacks() {
     { label: 'X-RAY', file: 'src/components/XrayTab.jsx', fn: 'XrayTab', on: (v) => ({ isNewXrayOn: () => v }), props: () => ({}), doors: (o, n) => ({ XrayOld: o, XrayNew: n }) },
     { label: '업로드', file: 'src/pages/VoyagePage.jsx', fn: 'DataTab', on: () => ({}), props: (v) => ({ findUi: v }), doors: (o, n) => ({ DataOld: o, DataNew: n }) },
     { label: '한꺼번에 놓는 칸', file: 'src/pages/VoyagePage.jsx', fn: 'OneDropBox', on: () => ({}), props: (v) => ({ findUi: v }), doors: (o, n) => ({ OneDropOld: o, OneDropNew: n }) },
+    { label: '항차 위 줄', file: 'src/pages/VoyagePage.jsx', fn: 'VoyageFace', on: () => ({}), props: (v) => ({ findUi: v, at: 'top' }), doors: (o, n) => ({ VoyageOld: o, VoyageNew: n, VoyageBodyOld: o, VoyageBodyNew: n }) },
+    { label: '항차 탭 본문', file: 'src/pages/VoyagePage.jsx', fn: 'VoyageFace', on: () => ({}), props: (v) => ({ findUi: v, at: 'body' }), doors: (o, n) => ({ VoyageOld: o, VoyageNew: n, VoyageBodyOld: o, VoyageBodyNew: n }) },
+    //  2단 작업 쪽 — 문패가 틀까지 그려서, 그려진 것 가운데 그림 표시(<i>)만 뽑아 본다(marks = 그림 자리 수).
+    { label: '자동 가이드', file: 'src/components/GuidedWorkPanel.jsx', fn: 'GuidedWorkPanel', on: () => ({ useGuide: () => ({ mode: 'discharge' }) }), props: (v) => ({ w2: v ? {} : null }), doors: (o, n) => ({ Old: { GuideOld: o }, New: { GuideNew: n } }) },
+    { label: '작업 덮개(머리·도구·빈 칸)', file: 'src/components/BayViewWork.jsx', fn: 'BayViewWork', marks: 3, props: () => ({}),
+      on: (v) => ({ useWorkFace: () => v, useBayView: () => ({ step: 'view', w2On: v, barOn: false, gridBay: null, isWide: false, searchPanelProps: {} }), ViewCraneBar: () => null, SearchPanel: () => null, BayPlan: () => null, FitBox: () => null }),
+      doors: (o, n) => { const lay = () => ({ top: {}, handle: true, bottom: {} }); return { Old: { BayHeadOld: o, BayUnderOld: null, BayToolsOld: o, BayEmptyOld: o, layOld: o && lay }, New: { BayHeadNew: n, BayToolsNew: n, BayEmptyNew: n, layNew: n && lay } }; } },
+    { label: '작업 시작 칸(위 덩어리·수동)', file: 'src/components/SearchPanel.jsx', fn: 'SearchPanel', marks: 2, props: () => ({}), on: (v) => ({ useSearchPane: () => ({ nu: v }), ExtraContainerModal: () => null, GuidedWorkPanel: () => null }),
+      doors: (o, n) => ({ Old: { SearchTopOld: o, ManualOld: o }, New: { SearchTopNew: n, ManualNew: n } }) },
   ];
   for (const g of GATES) {
     const js = esbuild.transformSync(fnSource(g.file, g.fn), { loader: 'jsx', jsx: 'transform' }).code;
@@ -124,7 +164,8 @@ function fallbacks() {
         let got;
         try { got = renderToStaticMarkup(React.createElement(new Function(...Object.keys(env), `${js}\nreturn ${g.fn};`)(...Object.values(env)), g.props(chosen))); }
         catch (e) { got = e.message; }
-        if (got !== `<i>${want}</i>`) wrong.push(`${chosen ? '새' : '옛'} 고르기 · ${door} → ${got}`);
+        if (g.marks) got = (got.match(/<i>[^<]*<\/i>/g) || [got]).join('');
+        if (got !== `<i>${want}</i>`.repeat(g.marks || 1)) wrong.push(`${chosen ? '새' : '옛'} 고르기 · ${door} → ${got}`);
       }
     }
     ok(!wrong.length, `${g.label} — 고른 그림이 뜨고, 한쪽 문이 null 이면 남은 그림이 뜬다`, wrong.join(' | '));

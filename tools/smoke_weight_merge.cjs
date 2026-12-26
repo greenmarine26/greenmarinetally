@@ -8,6 +8,7 @@
 //
 // ⚠ 규칙(1.23 «무게는 리스트가 기준», 검수사 확정 2026-08-07)은 **그대로다.**
 //   그것은 «리스트에 값이 있을 때» 하는 말이다. 0kg 컨테이너는 없다 — 타레만 2톤이다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path');
 const SRC = path.resolve(__dirname, '..', 'src', 'pages', 'VoyagePage.jsx');
 const src = fs.readFileSync(SRC, 'utf8');

@@ -27,6 +27,8 @@
 
 /* 몸 56~360 — 자리를 못 박는다(어느 줄이 늘어나도 확인 단추는 안 움직인다) */
 .w2-body { position: relative; height: 304px; }
+/* 컴(1024px 이상) — 상태 줄 아래 늘 펴 두는 칸 */
+.w2-wide { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 12px; }
 .w2-card { position: absolute; top: 8px; left: 8px; right: 8px; height: 132px; box-sizing: border-box; border: 2px solid rgb(var(--dim-500) / .55); border-radius: 12px; background: rgb(var(--ink-900)); color: rgb(var(--dim-100)); overflow: hidden; padding: 0 8px; }
 .w2-card.w2-picked { border-color: #2563eb; }
 .w2-card button { display: block; width: 100%; text-align: left; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; }

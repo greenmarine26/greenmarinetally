@@ -2,6 +2,7 @@
 //   기대값은 고정본의 planDate 와 신고 입·출항 시각을 눈으로 대조해 손으로 적은 표다(앱 함수로 만들지 않았다).
 //   시각은 전부 «폰의 현지 시각» 문자열끼리 비교하므로 이 검사는 어느 시간대 기계에서 돌려도 같다(TZ 를 고치지 않는다).
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
@@ -301,7 +302,7 @@ const bundle = (code, out, extra) => { const e = path.join(TMP, path.basename(ou
   }
   {
     //  선석을 보이거나 말하는 자리가 판정을 거치는가 — 새 자리가 생기면 여기서 걸린다(인쇄물 셋과 부두만 고르는 자리는 뺀다)
-    const OK = { 'src/home/useHome.js': 1, 'src/chiefAnswers.js': 1, 'src/nlSearch.js': 1, 'src/termBoard.js': 1, 'src/pages/VoyagePage.jsx': 1, 'src/portMisCore.js': 1, 'src/portMisMatch.js': 1 }, OUT = { 'src/tallyReport.js': 1, 'src/workingReport.js': 1, 'src/components/PrintHubModal.jsx': 1 };
+    const OK = { 'src/home/useHome.js': 1, 'src/chiefAnswers.js': 1, 'src/nlSearch.js': 1, 'src/termBoard.js': 1, 'src/pages/VoyagePage.jsx': 1, 'src/voyage/useVoyage.js': 1, 'src/portMisCore.js': 1, 'src/portMisMatch.js': 1 }, OUT = { 'src/tallyReport.js': 1, 'src/workingReport.js': 1, 'src/components/PrintHubModal.jsx': 1 };
     const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d + '/' + e.name) : /\.jsx?$/.test(e.name) ? [d + '/' + e.name] : []));
     const left = []; for (const f of walk('src')) { if (OK[f] || OUT[f]) continue; src(f).split('\n').forEach((ln, i) => { const code = ln.replace(/\/\/.*$/, ''); if (/\b(?:info|inf|i|_info)\)?\??\.berth\b/.test(code) && !/getPierFromBerth|voyagePierOf|normPier|shownInfo|infoOf|동부두\|PCTC|piers = \[/.test(code)) left.push(`${f}:${i + 1} ${code.trim().slice(0, 90)}`); }); }
     ok('소스 — 판정을 안 거치고 선석(info.berth)을 읽는 자리가 남아 있지 않다', !left.length, left.join(' ▏'));

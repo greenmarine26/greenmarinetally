@@ -2,6 +2,7 @@
 //   실소스(DeckPlanView·rzorDeckPredict·firebase.js)를 esbuild 로 묶고 Firebase SDK 만 메모리 스텁으로 갈아 jsdom 에서 실제로 누른다.
 //   2차 감사(2026-09-30) 변이 시험에서 못 잡던 것 — 예측 컨이 후보로 남음 · 올린 덱플랜의 지정(📌) 컨 잠금 · 목록 밖 번호 Enter · 저장 실패 뒤 창 굳음 ·
 //   조용한 실패 · 크레인 구역 빈자리가 두 칸 그림에 가려짐(2차 시뮬 결함 A) — 을 행동으로 잰다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

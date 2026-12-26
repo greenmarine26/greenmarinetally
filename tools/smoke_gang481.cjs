@@ -3,6 +3,7 @@
 //   ⚠ 기대값 둘 — ①조사 단계에서 실측한 값(호기·장·남은 수·터미널 몫·마지막 시각)을 이 파일에 적어 둔다 ②남은 수·완료 수는 픽스처 원자료(EDI 행·완료 기록)에서 이 파일이 직접 센다(코드가 낸 값과 대조).
 //   건너뜀은 통과가 아니다 — 픽스처·번들이 없으면 실패한다.
 //   node tools/smoke_gang481.cjs <mirCore 번들> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

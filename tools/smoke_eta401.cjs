@@ -6,6 +6,7 @@
 //  기대값은 코드가 낸 값이 아니라 같은 실데이터를 앱의 트윈 판정(buildTwinPairs·analyzeTwinPairs: 합계 55t · PNCT 무게차 14t)으로
 //  손으로 센 값이다(ATPR 20피트 153 → 앞뒤 짝 70쌍 = 트윈 39 · 55t 초과 27 · 무게차 초과 4 · 짝 없음 13).
 //  사용: node tools/smoke_eta401.cjs <번들.cjs> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const BUNDLE = process.argv[2];

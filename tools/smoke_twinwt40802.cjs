@@ -3,6 +3,7 @@
 //   «무게가 55톤을 초과하면 싱글 작업을 권유 하되 들수 있으면 트윈작업을 합니다» · «강제 싱글 전환은 안됩니다» ·
 //   «애초부터 220톤 같은게 있었다는 자체가 문제 였습니다. 어느 장비도 들지 못하는 무게이니까요».
 //   실데이터 — STSE 2677E 양하 498대(EDI 총중량 · 리스트 무게) · SITC SENDAI CDL 실물 머리와 줄. 기대값은 코드가 아니라 EDI 총중량 합계(검수사 규칙 55톤)에서 센다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

@@ -4,6 +4,7 @@
 //   ⚠ 소스 문자열이 아니라 **실제로 그린 DOM 의 칸 차례**를 읽어 잰다.
 //   ⚠ 베이 상자만 세면 안 된다 — 별첨·빈 칸도 그 줄의 한 칸이다. 상자만 뒤집으면 별첨이
 //     아랫줄 왼쪽에 남아 배가 들여쓰기 되는데, 상자만 세는 검사는 그것을 못 본다(감사 지적).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');

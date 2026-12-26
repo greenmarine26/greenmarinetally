@@ -2,6 +2,7 @@
 //   검수사 2026-11-23 14:21·14:29·14:31 «앱에 등록을 못하더라도 기록은 그렇게 될수있어야 합니다. 이기능을 미르가 할수있어야 합니다.»
 //   실데이터 — OBWH 2799E 11-23 주간 양하(RTDB GET 14:23 · 정정 전) tools/fixtures/obwh2799e_info_1423.json · obwh2799e_dis_1423.json.
 //   정정 전 앱은 1호기 11:00~12:30 36대를 박진우로 붙였다(14:17 등록이 조 전체에 걸림). 실제는 이형출.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

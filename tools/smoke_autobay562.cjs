@@ -1,5 +1,6 @@
 // 5.62 연막검사 — 시작 보고를 마치면 베이모드가 바로 열리는지, 단을 묻지 않는지 실제 항차 화면을 jsdom 에서 눌러 본다(자료 KKLC 2610N 보관본 · Firebase 는 메모리 스텁)
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');

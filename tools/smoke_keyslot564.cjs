@@ -1,5 +1,6 @@
 // 5.64 연막검사 — 키자리(자료에 없는 20피트 빈 컨이 실린 홀드 싱글자리) 한 벌: 빈 칸·바로 위 컨·트윈·없는 번호·초과 막기·키자리 의심·선적의 막힌 칸(화면·저장·추천·인쇄)을 실자료(OBWH 2823E 줄임본)와 실제 화면(jsdom)으로 잰다
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');

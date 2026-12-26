@@ -2,6 +2,7 @@
 //   검수사 2026-11-29 11:10 «아무리 바꿔도 순서대로가 안됨»(사진 — NSFR 2623S 16번 데크 82단, 현장 09→07→05→03 인데 앱은 09 다음 03) → «여러모드로 놓아주면 됩니다».
 //   자료 = tools/fixtures/loadorder531_nsfr.json(NSFR 2623S 선적 계획 125대 실측 GET · 완료는 11:09:40 5943(16-09-82)까지 38대).
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path'); const os = require('os'); const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

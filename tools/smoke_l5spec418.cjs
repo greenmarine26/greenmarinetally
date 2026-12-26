@@ -1,5 +1,6 @@
 // 4.18-02 연막검사 — 45피트(950E·9500·L5G1·L5GE) 규격이 비지 않는가. 실제 마감텔리 선적 EDI(OBWH 2698W PTK.EDI)와 OBWH 2762W 실제 선적(엠티 45피트 44대)으로 잰다. 쓰기 없음.
 //   실행 — node tools/smoke_l5spec418.cjs <repoRoot>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const path = require('path'); const fs = require('fs');
 const root = process.argv[2] || process.cwd();

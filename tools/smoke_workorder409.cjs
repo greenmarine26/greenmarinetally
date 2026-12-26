@@ -4,6 +4,7 @@
 //             ③ 고른 부류가 내릴 수 있는 칸에서 먼저 나온다(기준표는 코드가 아니라 «검수사가 말한 규칙»에서 뽑는다) ④ 먼저 고른 것이 우선 ⑤ 호기별로 저장되고 화면·미르가 같은 칸을 읽는다
 //   기대값은 코드가 내는 값이 아니라 EDI 에 적힌 자리·규격·F/E·리퍼 표시와 «위에 남은 컨이 있으면 못 내린다» 는 규칙에서 센다.
 //   기본 순서 지문(defaultDigest)은 4.08-02 의 guidedQueue 를 번들해 뽑은 것이다(node tools/smoke_workorder409.cjs <루트> <옛 번들> 로 다시 뽑는다).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

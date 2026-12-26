@@ -63,7 +63,7 @@ export function BayPanel({ vm, goHatch }) {
         {crane.followNote && (crane.rows || []).length > 0 ? <div className="w2-pt">{crane.followNote}</div> : null}
       </>)}
       <Btn onClick={w2.toManual}>수동으로</Btn>
-      <Btn onClick={w2.toClassic}>기존 방식으로</Btn>
+      <Btn onClick={w2.toClassic}>배 화면으로</Btn>
     </>
   );
 }
@@ -131,6 +131,9 @@ export function MoreBottom({ vm }) {
         </div>
         {vm.mode === 'loading' ? <Btn onClick={then(page.openSheetPhoto)}>기록지 사진</Btn> : null}
         <Btn onClick={then(f.changeBerth)}>접안 방향 바꾸기</Btn>
+        {/* 2단 — 옛 항차 화면의 «완료한 컨» 과 «예상 시간» 자리(값은 항차 화면이 work2Page 로 준다 — 없으면 안 선다) */}
+        {page.openDone ? <Btn data-w2-done="1" onClick={then(page.openDone)}>완료한 컨</Btn> : null}
+        {page.etaEl ? <div data-w2-eta="1">{page.etaEl}</div> : null}
       </Group>
       <Btn tone="wide" onClick={w2.toOldScreen}>지금 화면으로</Btn>
       <div className="w2-pt">보라 테두리 = 지금 카드 · 초록 = 끝 · 빨간 테두리 = 터미널과 다름</div>

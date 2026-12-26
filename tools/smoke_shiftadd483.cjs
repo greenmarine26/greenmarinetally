@@ -2,6 +2,7 @@
 //   ① 후보 = 양하 EDI 에 있고 양하 리스트에 없는 컨 ② 표기하면 후보에서 빠짐 ③ 리스트가 없으면 후보를 말하지 않음 ④ 상자가 쓰는 재료 함수 ⑤ 소스 배선·문구
 //   실행 — node tools/smoke_shiftadd483.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

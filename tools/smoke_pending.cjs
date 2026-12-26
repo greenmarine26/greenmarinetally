@@ -2,6 +2,7 @@
 //   ① X-RAY 화면에서 MRN 을 직접 적는다 (2.71 에서 «다음 판» 으로 미룬 것)
 //   ② 복구 코드가 틀렸을 때 «지금 등록된 코드는 언제 만든 것인지» 말한다
 //   ③ 컨 상세에 EDI POD 와 리스트 POD 를 같이 보인다
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const AG = require(path.resolve(process.argv[2]));   // adminGuard 번들

@@ -1,4 +1,5 @@
 // 5.23-02 연막 — 검수사(소유자)가 관리자로 «작업 시작»을 열면 [작업자]/[관리자] 선택 창이 뜨는가(소스 단언).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'); const rd = (f) => fs.readFileSync(f, 'utf8');
 let bad = 0; const ok = (m, c) => { console.log((c ? '✅ ' : '⛔ ') + m); if (!c) bad++; };
 const vp = rd('src/pages/VoyagePage.jsx'), op = rd('src/components/OwnerWorkPick.jsx');

@@ -1,6 +1,7 @@
 // 4.79 연막검사 — 주간조/야간조 선택 · 근무시간 밖 조회만 · 연태 OBWH·일조 RZOR 예외 · 관리자 예외 · 옛 로그인(조 없음) 한 번 묻기 · 같은 호기 주간·야간 각 1인(실소스 번들, firebase 만 메모리 스텁)
 //   검수사 2026-11-08 «방법은 로그인 하고 선박을 선택하면 야간조 입니까 주간조 입니까를 물어 선택하게 해야 겠습니다.» · «만약 야간조인데 지금 접속해 있다면 그인원은 보기만 하러 온것입니다» · «연태obwh 일조 rzor»
 //   실행 — node tools/smoke_fix479.cjs <번들.cjs> <루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path');
 const OUT = process.argv[2], ROOT = process.argv[3] || process.cwd();

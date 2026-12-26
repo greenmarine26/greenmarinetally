@@ -1,6 +1,7 @@
 // 2.73 시작 시각 알림 연막검사 — 말로 알린 작업 시작을 앱이 알아듣고 그 시각부터 계산하는가.
 //   검수사 실측 2026-08-27 22:07: «아직 SWTD 작업시작을 안했는데 19:00부터 계산함 —
 //   그래서 22:00시 부터 재계산 해달라고 함» (그 질문에서 앱이 죽었다 — 2.70-03 에서 따로 수리).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const U = require(path.resolve(process.argv[2]));   // utils 번들

@@ -4,6 +4,7 @@
 //     R109E: CICU9647782 → C덱 2줄 20칸(옛 미르 답 20-02-86) · TGHU9927423 → C덱 2줄 16칸 / R106E: CICU8423495 → D덱 8줄 10칸 · UETU3271841 → D덱 6줄 9칸 · NHFU9000522 → C덱 6줄 10칸.
 //   실파일 tools/fixtures/rzor_rzdf_R109E.xls · rzor_rzdf_R106E.xlsx(선사 원본) + rzor_discharge_R109E_print.json(R109E 양하 148대 실목록)을 앱 함수에 그대로 넣는다.
 //   고정하는 것 — ① 좌표를 목록에 붙이는 함수(withDeckPos) ② 표기 우선순위(fmtPos) ③ 전 항차 펼치기(미르·홈 검색) ④ 미르 답 ⑤ 콘앱 포장 ⑥ 통계 탭 화면 ⑦ CSV ⑧ 항차 화면·검색 패널·콘앱 배선 ⑨ 다른 배는 그대로.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

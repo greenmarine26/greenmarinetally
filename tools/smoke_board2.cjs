@@ -1,5 +1,6 @@
 // 수석 상황판 새 화면(5.76) 연막검사 — ① 지금 화면이 앞 판(git BASE)과 글자까지 같다(카드·폰 카드·상황판·폰 시트·그리는 횟수) ② 화면 고르기 «수석 상황판» 켜고 끄기.
 //   실행 — node tools/smoke_board2.cjs [repoRoot]. 기본 자료는 tools/fixtures. BOARD2_VOY=<항차 json 폴더> 를 주면 그 항차 전부를 견준다. firebase 는 스텁 · 실 요청 없음.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');

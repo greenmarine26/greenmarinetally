@@ -23,12 +23,15 @@ const ME = '홍길동';
   global.document = { addEventListener() {}, removeEventListener() {}, createElement: () => ({ style: {}, getContext: () => null }), documentElement: { style: {}, classList: { add() {}, remove() {}, contains: () => false } }, body: { classList: { add() {}, remove() {}, contains: () => false }, style: {} }, querySelector: () => null };
   LS.setItem('gm_equip_no', '1호기'); LS.setItem('master_active_inspector_v1', ME);
   //  화면이 실제로 셈한 목록을 그대로 꺼낸다(계산은 손대지 않는다)
+  const spliced = {};
   const tap = { name: 'tap', setup(b) {
-    b.onLoad({ filter: /(SearchPanel|VoyagePage)\.jsx$/ }, (a) => {
-      let s = fs.readFileSync(a.path, 'utf8');
-      const [anchor, line] = /SearchPanel/.test(a.path) ? ['  //  ★ 4.48-03 — «작업 시작» 패널의 작업 화면', 'globalThis.__cards = allContainersData;'] : ['  // V9.03: 베이플랜/카고플랜용 목록에 긴급/수화물 마커 주입', 'globalThis.__draw = allEdiContainersBase;'];
-      if (!s.includes(anchor)) throw new Error('꺼낼 자리를 못 찾음 ' + a.path);
-      return { contents: s.replace(anchor, `  ${line}\n${anchor}`), loader: 'jsx' };
+    //  화면을 가르면 표지는 속(useSearchPane·useVoyage)에 있다 — 표지가 든 파일에 끼운다
+    b.onLoad({ filter: /[\\/](SearchPanel|VoyagePage|useSearchPane|useVoyage)\.jsx?$/ }, (a) => {
+      let s = (fs.readFileSync.real || fs.readFileSync)(a.path, 'utf8');
+      for (const [anchor, line, name] of [['  //  ★ 4.48-03 — «작업 시작» 패널의 작업 화면', 'globalThis.__cards = allContainersData;', 'cards'], ['  // V9.03: 베이플랜/카고플랜용 목록에 긴급/수화물 마커 주입', 'globalThis.__draw = allEdiContainersBase;', 'draw']]) {
+        if (s.includes(anchor)) { s = s.replace(anchor, `  ${line}\n${anchor}`); spliced[name] = (spliced[name] || 0) + 1; }
+      }
+      return { contents: s, loader: 'jsx' };
     });
   } };
   const stub = path.join(ROOT, 'tools/stub_fbdb_mem.js');
@@ -40,6 +43,7 @@ const ME = '홍길동';
       resolveDir: ROOT, loader: 'jsx' }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(TMP, 'm.cjs'), logLevel: 'error', plugins: [tap],
     loader: { '.js': 'jsx', '.jsx': 'jsx', '.png': 'dataurl', '.json': 'json', '.webp': 'dataurl' }, jsx: 'automatic', define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
     alias: { 'firebase/app': stub, 'firebase/database': stub, 'firebase/storage': stub }, nodePaths: [path.join(ROOT, 'node_modules')], external: ['fs', 'path', 'url'] });
+  if (spliced.cards !== 1 || spliced.draw !== 1) throw new Error('꺼낼 자리를 못 찾음 ' + JSON.stringify(spliced));
   const cw = console.warn, ci = console.info, cl = console.log, ce = console.error;
   console.warn = () => {}; console.info = () => {}; console.error = () => {};
   const { F, U, M, cardsOf, drawOf } = require(path.join(TMP, 'm.cjs'));

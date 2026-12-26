@@ -1,4 +1,5 @@
 // 5.60 작업 단순화 연막검사 — 양하 완료 물음의 [양하 완료하고 N호기 선적 시작] · 양하 홀드 끝 [⚓ 이 홀드 바로 선적] 이 코드에 제대로 걸렸는지 본다
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 let bad = 0; const ok = (c, m, x) => { console.log((c ? '✓ ' : '✗ ') + m + (c ? '' : '  ' + (x || ''))); if (!c) bad++; };
 const W = fs.readFileSync('src/components/WorkReportModal.jsx', 'utf8');

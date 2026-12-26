@@ -2,6 +2,7 @@
 //   ① 표기 전/후 지도·시프팅 분리·평택 양하 대수 254→253·진행 숫자 ② 진단·ediGap 소거 ③ 선적 EDI 도착 전후 L0~L3 ④ 덮지 않음·cleared 무시·검증 ⑤ 콘앱 같은 답 ⑥ 소스 배선(문지기·memo 의존성·입구).
 //   실행 — node tools/smoke_shiftmanual482.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

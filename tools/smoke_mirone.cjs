@@ -1,6 +1,7 @@
 // 미르 한 벌 연막검사 (3.41) — 실소스 번들(mirCore.entry → mirAnswer)로 실데이터(KBTR 2606E·NSFR 2617N, 2026-09-10 RTDB)를 돌려 창구 15건·어디서나 배선·회귀를 잰다
 //   검수사 확정 2026-09-10: «미르를 하나로» · «앱 어디에든 항상 띄워서 모든 질문을» · «앱이 갖고 있는 자료를 막힘없이»
 //   ⚠ 손으로 적은 기대값이 아니라 픽스처 값에서 끌어낸 기대값이다(인계함 3.35-01 교훈 — «항 수·대수는 손으로 적지 마라»).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

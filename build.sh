@@ -941,9 +941,13 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
   # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
   TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+  # 2단: 길 잇기(작업 쪽) — 새 작업 화면을 켠 채 옛 그림이 나오는 길(수동·첫 순간·LOLO)을 열어 옛 표지 0개 · 하던 자리 · 옛 수동과 새 수동의 쓰기가 같은지.
+  TZ=Asia/Seoul node tools/smoke_facepath.cjs || { echo "✗ 2단 길 잇기(작업 쪽) 연막검사 실패 — 배포 금지"; exit 1; }
   TZ=Asia/Seoul node tools/smoke_sharedopen.cjs . || { echo "✗ 함께 쓰는 화면 열림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.78 새 화면 넷 켬·끔에서 업로드·출력·베이·통계·결과·작업 보고·마감 점검·컨 상세
   # 5.76: 관리자 호기 보기 — 1→2→3호기를 오가도 쓰기 0 · 등록 종전대로 · 보는 동안 기록 문 닫힘 · 배 끝에 홀드 선적이 남으면 «양하 끝» 먼저.
   TZ=Asia/Seoul node tools/smoke_adminview576.cjs || { echo "✗ 5.76 관리자 호기 보기 연막검사 실패 — 배포 금지"; exit 1; }
+  # 신구 화면 2단: 길 잇기 — 'work' 를 켠 폰에서 옛 «기존 방식»으로 가던 길 ①~⑨ 를 'find' 켬·끔 둘 다로 열어 옛 화면 표식 0 · 완료한 컨 · 하던 자리 이름.
+  TZ=Asia/Seoul node tools/smoke_facepath_voy.cjs || { echo "✗ 신구 화면 길 잇기(항차 쪽) 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_coneskin300.cjs || { echo "✗ 콘앱 3.00 화면 고르기 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00: 콘앱 머리 코드 = 검수앱 skin.js 같은 답
   node tools/smoke_conevoy30002.cjs || { echo "✗ 콘앱 3.00-02 항차 목록(양하·선적 번호 다른 배) 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-02: STMJ 2671E/2672W 꼴 · 못 읽은 것과 없는 것을 가른다
   node tools/smoke_conemir30003.cjs || { echo "✗ 콘앱 3.00-03 미르 단추 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.00-03: 아래 줄 오른쪽 끝 «🐱 미르»

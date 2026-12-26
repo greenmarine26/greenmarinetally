@@ -1,0 +1,1090 @@
+diff --git a/build.sh b/build.sh
+index b91e49e..16e75c6 100644
+--- a/build.sh
++++ b/build.sh
+@@ -938,6 +938,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
+   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
+   # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
+   TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
++  # 2단: 길 잇기(작업 쪽) — 새 작업 화면을 켠 채 옛 그림이 나오는 길(수동·첫 순간·LOLO)을 열어 옛 표지 0개 · 하던 자리 · 옛 수동과 새 수동의 쓰기가 같은지.
++  TZ=Asia/Seoul node tools/smoke_facepath.cjs || { echo "✗ 2단 길 잇기(작업 쪽) 연막검사 실패 — 배포 금지"; exit 1; }
+   TZ=Asia/Seoul node tools/smoke_sharedopen.cjs . || { echo "✗ 함께 쓰는 화면 열림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.78 새 화면 넷 켬·끔에서 업로드·출력·베이·통계·결과·작업 보고·마감 점검·컨 상세
+   # 5.76: 관리자 호기 보기 — 1→2→3호기를 오가도 쓰기 0 · 등록 종전대로 · 보는 동안 기록 문 닫힘 · 배 끝에 홀드 선적이 남으면 «양하 끝» 먼저.
+   TZ=Asia/Seoul node tools/smoke_adminview576.cjs || { echo "✗ 5.76 관리자 호기 보기 연막검사 실패 — 배포 금지"; exit 1; }
+diff --git a/src/new/BayNew.jsx b/src/new/BayNew.jsx
+index 23a156b..b237627 100644
+--- a/src/new/BayNew.jsx
++++ b/src/new/BayNew.jsx
+@@ -6,12 +6,15 @@ import { pad2, fmtT } from '../work/useBayView.js';
+ 
+ export function BayHeadNew({
+   onClose, onOpenReport, info, titles, viewEq, equip, gridBay, bright, modeLabel, nConf, setW2Sheet, curHatch, titleOf, pressTier,
++  manualOn, live, setPreset,
+ }) {
++  //  2단 — 새 수동: 장 이름을 누르면 장 판 대신 위 칸의 «베이 고르기» 로 돌아간다(새 수동에는 판이 없다). 고른 장이 없으면 «베이 고르기».
++  const unpick = () => setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: null, tier: null, guide: null, twin: null }));
+   return (
+-    (<Work2Head ship={info.vsl || ''} modeKo={modeLabel} equip={equip} viewOnly={!canWorkNow()} viewing={!!viewEq} manual={false}
+-          bayText={gridBay != null ? (titles.length ? titles.join(' · ').replace(/BAY /g, '') : titleOf(gridBay)) : '베이 고르기'}
++    (<Work2Head ship={info.vsl || ''} modeKo={modeLabel} equip={equip} viewOnly={!canWorkNow()} viewing={!!viewEq} manual={!!manualOn}
++          bayText={gridBay != null && !(manualOn && live.bay == null) ? (titles.length ? titles.join(' · ').replace(/BAY /g, '') : titleOf(gridBay)) : '베이 고르기'}
+           deck={curHatch ? curHatch.deck : 0} hold={curHatch ? curHatch.hold : 0} tier={bright} confN={nConf}
+-          onBack={onClose} onBay={() => setW2Sheet({ name: 'bay', arg: null })} onDeck={() => pressTier('deck')} onHold={() => pressTier('hold')} onReport={onOpenReport} />)
++          onBack={onClose} onBay={manualOn ? unpick : () => setW2Sheet({ name: 'bay', arg: null })} onDeck={() => pressTier('deck')} onHold={() => pressTier('hold')} onReport={onOpenReport} />)
+   );
+ }
+ 
+@@ -21,7 +24,7 @@ export function BayToolsNew({
+   return (
+     (isWide) && (
+         <div className="flex items-center gap-1.5 px-1 text-2xs text-dim-400">
+-          <span>{bayMode ? '🎯 베이모드 — 컨을 누르면 작은 카드' : follow ? (fol.why || `터미널 ${fmtT(fol.at)} 기준`) : (live.bay != null ? '위 칸에서 고른 장' : (gridBay != null ? '터미널 기준 지금 자리 — 위 칸에서 베이를 고르면 바뀝니다' : '위 칸에서 베이를 고르세요'))}</span>
++          <span>{bayMode ? '🎯 베이모드 — 컨을 누르면 작은 카드' : follow ? (fol.why || `터미널 ${fmtT(fol.at)} 기준`) : (live.bay != null ? '왼쪽에서 고른 장' : (gridBay != null ? '터미널 기준 지금 자리 — 왼쪽에서 베이를 고르면 바뀝니다' : '왼쪽에서 베이를 고르세요'))}</span>
+           <span className="ml-auto">{bmPhone ? '' : `완료 = 앱 ∪ 터미널${overlay.termOnly ? ` (터미널만 ${overlay.termOnly})` : ''}`}</span>
+           <button onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))} className="px-1.5 rounded bg-ink-800 border border-line text-dim-200">−</button>
+           <span>{Math.round(zoom * 100)}%</span>
+@@ -32,10 +35,28 @@ export function BayToolsNew({
+ }
+ 
+ export function BayEmptyNew({
+-  listPlace, setPreset, pages,
++  listPlace, setPreset, pages, isWide, manualOn, bayViewProps,
+ }) {
++  //  2단 컴 — 장을 고르기 전에는 넓은 오른쪽 칸에 장 고르기를 크게(장 판과 같은 재료·같은 함수). 새 수동은 왼쪽에 베이 고르기가 있다.
++  const bay = isWide && !manualOn ? bayViewProps?.work2?.bay : null;
++  if (bay && bay.hatches.length > 0) {
++    return (
++      <div className="p-4 space-y-3" data-w2-hatchpick="1">
++        <div className="text-base font-black text-dim-100">장을 고르십시오</div>
++        <div className="grid grid-cols-3 gap-3">
++          {bay.hatches.map((g) => (
++            <button key={g.center} type="button" onClick={() => bay.go(g.center)} data-w2-hatch={g.center}
++              className="min-h-[96px] rounded-xl border-2 border-line bg-ink-900 hover:bg-ink-800 text-dim-100">
++              <div className="mono text-2xl font-black">{bay.titleOf(g.center)}</div>
++              <div className="text-base font-bold"><span className="text-sky-300">데크 {g.deck}</span> · <span className="text-amber-300">홀드 {g.hold}</span></div>
++            </button>
++          ))}
++        </div>
++      </div>
++    );
++  }
+   return (
+-    <div className="text-xs text-dim-400 text-center py-6">아직 그릴 베이가 없습니다 — 위 칸에서 베이를 고르거나 ◀ 에서 따라가기를 켜세요.
++    <div className="text-xs text-dim-400 text-center py-6">아직 그릴 베이가 없습니다 — 베이를 고르면 여기에 그림이 뜹니다.
+             {/* 5.29-01: 리스트만 선적 — 선적 자료가 없어도 사전 장(빈 베이)은 고른다. 누르면 위 칸(SearchPanel)이 그 베이 묶음으로 간다(프리셋 한 벌). */}
+             {listPlace && Array.isArray(pages) && pages.length > 0 && (
+               <div className="mt-3 space-y-1.5" data-bayview-listonly-pages="1">
+@@ -52,13 +73,11 @@ export function BayEmptyNew({
+   );
+ }
+ 
+-//  칸 크기 — 위(자료) · 손잡이를 보일지 · 아래(그림)
++//  칸 크기 — 위(자료) · 손잡이를 보일지 · 아래(그림). 새 화면은 손잡이가 없다(옛 화면이 저장한 비율 gm_bayview_ratio 는 읽기만 하고 건드리지 않는다).
+ export function layNew({
+-  ratio, isWide, bmPhone,
++  ratio, isWide, manualOn,
+ }) {
+-  return {
+-    top: !isWide ? { flex: '0 0 304px', overflow: 'hidden', padding: 0 } : { flex: `${ratio} 1 0px`, padding: 0 },
+-    handle: !(bmPhone || (!isWide)),
+-    bottom: bmPhone || (!isWide) ? { flex: '1 1 0px' } : { flex: `${1 - ratio} 1 0px` },
+-  };
++  if (isWide) return { top: manualOn ? { flex: '0 0 440px' } : { flex: '0 0 440px', padding: 0 }, handle: false, bottom: { flex: '1 1 0px' } };   // 컴 — 왼쪽 440px 못박음, 나머지가 그림
++  if (manualOn) return { top: { flex: `${ratio} 1 0px` }, handle: true, bottom: { flex: `${1 - ratio} 1 0px` } };   // 새 수동(폰) — 지금 수동과 같은 비율·스크롤
++  return { top: { flex: '0 0 304px', overflow: 'hidden', padding: 0 }, handle: false, bottom: { flex: '1 1 0px' } };
+ }
+diff --git a/src/new/GuideNew.jsx b/src/new/GuideNew.jsx
+index a465545..ac23b8f 100644
+--- a/src/new/GuideNew.jsx
++++ b/src/new/GuideNew.jsx
+@@ -529,6 +529,24 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
+ 
+ 
+   //  5.73 — 새 작업 화면: 그림만 갈린다. 아래 값·함수는 모두 지금 화면이 쓰는 그것이다(설계 1-8). 훅은 모두 이 위에 있다.
++  //  2단 컴 — 늘 펴 두는 «다음 예정 넷». P.next 는 베이뷰(compact)에서 접히므로 컴의 빈 아래 칸에 쓰는 사본이다(누르면 그 컨이 위 카드로 — bringFront 그대로).
++  const nextWide = w2?.isWide && showCards && queue.length > 1 ? (
++    <div className="bg-ink-900 border border-line rounded-pill p-2" data-gw-next="1">
++      <div className="text-xs text-dim-300 font-bold mb-1">다음 예정</div>
++      {queue.slice(1, 5).map((q, i) => {
++        const _np = mode === 'loading' && loadingSlotOf(q.main).kind === 'swapWarn' ? '자리 미정' : `${parseInt(q.main.bay, 10)}-${q.main.row}-${q.main.tier}`;
++        return (
++          <button key={q.main.cn} onClick={() => bringFront(q)} disabled={busy || dueOnCard}
++            data-gw-next-cn={q.main.cn} data-gw-next-twin={q.twin ? q.twin.cn : ''} data-gw-next-pos={_np}
++            className="w-full min-h-[48px] flex items-center gap-2 px-1 text-left border-b border-line last:border-0 hover:bg-ink-850 disabled:opacity-50">
++            <span className="text-xs text-dim-400 w-6 shrink-0">{groupDone + 2 + i}.</span>
++            <span className="mono text-sm text-dim-200 flex-1 min-w-0"><CnText cn={q.main.cn} where="line" />{q.twin ? <>{' '}<span className="block">+{q.twin.cn}</span></> : null}</span>
++            <span className="mono text-xs text-dim-300 shrink-0">{_np}{q.single ? ' 싱글' : ''}</span>
++          </button>
++        );
++      })}
++    </div>
++  ) : null;
+   return <Work2Body vm={{
+     w2, w2Extra, mode, equip, inspector, voyage, voyageKey, allContainers, keyInfo,
+     equipStep, berthSide, berthGuess, pickGroups, groups, selectedGroup, selectedTier, remaining, unassigned, listOnlyN, card, availCards,
+@@ -545,7 +563,7 @@ export function GuideNew({ voyage, voyageKey, inspector, allContainers, onOpenCo
+     //  판에 옮겨 그릴 것 — 지금 화면의 그 요소다(두 벌로 적지 않는다). 열고 닫는 state 도 지금 것.
+     sheet: {
+       orderOpen, holdOpen, posPick, slotMode, fixSide, editXCn, editSealCn,
+-      els: { fix: P?.fix || null, slot: P?.slotMode || null, hold: P?.holdPanel || null, order: orderOpen ? <>{forkEl}{orderSheet()}</> : null, pos: posPickEl, held: heldEl, unassigned: unassignedEl, voice: voiceRateEl,
++      els: { next: nextWide, fix: P?.fix || null, slot: P?.slotMode || null, hold: P?.holdPanel || null, order: orderOpen ? <>{forkEl}{orderSheet()}</> : null, pos: posPickEl, held: heldEl, unassigned: unassignedEl, voice: voiceRateEl,
+         xray: editXCn ? xrayEditRow([card?.main, card?.twin].find((y) => y && y.cn === editXCn) || allContainers.find((y) => y.cn === editXCn && y._mode === mode) || { cn: editXCn }) : null,
+         seal: editSealCn && card ? sealEditRow([card.main, card.twin].find((y) => y && y.cn === editSealCn) || { cn: editSealCn }) : null },
+       fn: { setOrderOpen, setPosPick, setHoldOpen, setHoldNote, setSlotMode, setFixQuery, setFixPick, setEditXCn, setXVal, setXEVal, setEditSealCn, setSealVal, setShowUnassigned, setHoldList,
+diff --git a/src/new/SearchNew.jsx b/src/new/SearchNew.jsx
+index cd85576..6c2a8f3 100644
+--- a/src/new/SearchNew.jsx
++++ b/src/new/SearchNew.jsx
+@@ -10,13 +10,14 @@ import { bayGroupText } from '../components/WorkFrame.jsx';
+ import RestoreOrigButton from '../components/RestoreOrigButton.jsx';
+ import { logOutput } from '../activityLog.js';
+ import CnText from '../components/CnText.jsx';
++import ConflictText from '../components/ConflictText.jsx';
+ import SingleSearch from '../work/SingleSearch.jsx';
+ import ManualTwinLoad from '../work/ManualTwinLoad.jsx';
+ import TwinSearch from '../work/TwinSearch.jsx';
+ 
+ export function SearchTopNew({
+   onOpenPlan, voyage, voyageKey, inspector, onOpenContainer, portMisData, rfSkip, esealBrief, pilotForecast, isLoloShip, diagAlerts, mode, relayQuery,
+-  bayView, guideMode, setGuideMode, workFilter, setWorkFilter, askMode, setAskMode, handoverOpen, setHandoverOpen, setHatchN, pickWorkFilter, equipNo,
++  bayView, _presetApplied, workFilter, setWorkFilter, askMode, setAskMode, handoverOpen, setHandoverOpen, setHatchN, pickWorkFilter, equipNo,
+   allContainersData, allContainers, dischCount, loadCount, completedByMode, extraList, _hatchShipName, hatchPending, _hatchFollow, hatchPanelCountFor,
+   hatchVoyFor, w2Pane, openExtraAdd, removeExtra,
+ }) {
+@@ -69,6 +70,8 @@ export function SearchTopNew({
+         <HatchAlertBanner events={hatchPending} voyageKey={voyageKey} vsl={_hatchShipName} voyOf={hatchVoyFor}
+           equip={equipNo || ''} inspector={inspector} panelCountOf={hatchPanelCountFor} onListChange={w2Pane ? setHatchN : null} />
+       ) : null;
++  //  2단 — 덮개가 막 떠서 프리셋이 아직 안 들어온 첫 그림: 옛 자동/수동·베이 고르기가 번쩍이지 않게 답 칸만.
++  if (bayView && bayView.presetCtx && _presetApplied === 0) return <>{!w2Pane && askEl}</>;
+   return (
+     <>
+       
+@@ -103,38 +106,19 @@ export function SearchTopNew({
+       </div>
+       )}
+       {/* V7.99-16 / V8.04: 양하 — 신고 리스트에 없는데 내려진 컨(초과) 기록 (모달) */}
+-      {!w2Pane && workFilter === 'discharge' && !(bayView && bayView.mini) && (
++      {!w2Pane && !bayView && workFilter === 'discharge' && (
+         <button
+           onClick={openExtraAdd}
+-          className="w-full mt-1.5 py-2 rounded-pill font-bold text-xs bg-ink-900 hover:bg-amber-900 text-amber-300 border border-amber-800 flex items-center justify-center gap-1.5">
++          className="w-full mt-1.5 min-h-[48px] rounded-pill font-bold text-sm bg-ink-900 hover:bg-amber-900 text-amber-300 border border-amber-800 flex items-center justify-center gap-1.5">
+           ➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)
+         </button>
+       )}
+       {/* V8.04: 초과분 별도 집계·제출 (검수리스트처럼) + 잘못 넣은 것 삭제 */}
+-      {!w2Pane && extraEl}
++      {/* 2단 — 덮개의 새 수동에서는 초과 컨 단추와 목록이 조회창 아래(ManualNew)에 선다. 여기는 덮개가 없는 LOLO 조회. */}
++      {!w2Pane && !bayView && extraEl}
+       {/* 3.49: 해치커버 알림 — 따라가기가 아닐 때만. 따라가기는 위 효과가 조용히 적는다. */}
+       {!w2Pane && hatchEl}
+-      {!w2Pane && workFilter !== 'completed' && !isLoloShip && !(bayView && bayView.mini) && (
+-        <div className={`rounded-pill p-1.5 flex gap-1 border-2 ${guideMode ? 'bg-violet-950/60 border-violet-600' : 'bg-amber-950/40 border-amber-700'}`}>
+-          <button onClick={() => setGuideMode(true)}
+-            className={`flex-1 ${bayView && bayView.compact ? 'py-1 text-xs' : 'py-2.5 text-sm'} rounded font-bold flex items-center justify-center gap-1.5 ${
+-              guideMode ? 'bg-violet-600 text-white shadow-lg' : 'text-dim-300 hover:bg-ink-750'
+-            }`}>
+-            🤖 자동 가이드
+-          </button>
+-          <button onClick={() => setGuideMode(false)}
+-            className={`flex-1 ${bayView && bayView.compact ? 'py-1 text-xs' : 'py-2.5 text-sm'} rounded font-bold flex items-center justify-center gap-1.5 ${
+-              !guideMode ? 'bg-amber-600 text-white shadow-lg' : 'text-dim-300 hover:bg-ink-750'
+-            }`}>
+-            ✋ 수동
+-          </button>
+-        </div>
+-      )}
+-      {guideMode && workFilter !== 'completed' && !(bayView && bayView.compact) && (
+-        <div className="text-center text-xxs font-bold text-violet-300 -mt-1">
+-          자동 가이드 모드 — 앱이 다음 컨테이너를 순서대로 제시합니다
+-        </div>
+-      )}
++      {/* 2단 — 새 화면에는 자동/수동 단추가 없다. 수동에서 자동으로는 새 수동의 [자동으로], 자동에서 수동으로는 장 판의 [수동으로]. */}
+     </>
+   );
+ }
+@@ -143,9 +127,25 @@ export function ManualNew({
+   onOpenPlan, voyage, voyageKey, inspector, onOpenContainer, portMisData, rfSkip, esealBrief, pilotForecast, isLoloShip, diagAlerts, onPlaceUnassigned,
+   bayView, onListPlaceBay, searchMode, setSearchMode, loadTwinMode, setLoadTwinMode, setGuideMode, workFilter, allContainersData, allContainers,
+   filteredContainers, manualBay, setManualBay, manualTier, setManualTier, manualBayPairs, listOnlyN, manualGroups, tierLeftOf, noWorkLeft, manualCtx,
++  _presetApplied, extraList, openExtraAdd, removeExtra,
+ }) {
++  if (bayView && bayView.presetCtx && _presetApplied === 0) return <div style={{ height: 304 }} data-w2-boot="1" />;   // 첫 그림은 빈 칸(자동 가이드 판의 높이)
+   return (
+       <>
++      {bayView && bayView.work2 && workFilter !== 'completed' && (
++        <button type="button" className="w2-pb" onClick={bayView.work2.toAuto} data-w2-auto="1">자동으로</button>
++      )}
++      {/* 2단 — 옛 띠 줄에 있던 «터미널과 다름» 목록. 새 수동에는 판이 없어 접는 칸으로 둔다. */}
++      {bayView && bayView.work2 && (bayView.work2.conf.nConf > 0 || bayView.work2.conf.nNoTerm > 0) && (
++        <details className="bg-ink-900 border border-line rounded-pill px-3" data-w2-conf="1">
++          <summary className="min-h-[48px] leading-[48px] text-sm font-bold text-rose-300 cursor-pointer">⚠ {bayView.work2.conf.nConf > 0 ? `불일치 ${bayView.work2.conf.nConf}` : ''}{bayView.work2.conf.nConf > 0 && bayView.work2.conf.nNoTerm > 0 ? ' · ' : ''}{bayView.work2.conf.nNoTerm > 0 ? `터미널 미확인 ${bayView.work2.conf.nNoTerm}` : ''}</summary>
++          <div className="space-y-1.5 pb-2">
++            {(bayView.work2.conf.rows || []).map((c) => (
++              <button type="button" key={`${c.type}|${c.cn}|${c.key}`} className="w2-pb w2-pb-left" onClick={() => bayView.work2.conf.open(c)}><ConflictText c={c} /></button>
++            ))}
++          </div>
++        </details>
++      )}
+       {/* V7.99-10 (메모6 수동): 베이→홀드/데크 선택 게이트 (A안). 완료 탭은 게이트 없이 자유 조회. */}
+       {/* V8.11: RORO/LOLO 혼용선(RZOR 등)은 셀 좌표가 없으므로 게이트를 건너뛰고 바로 조회창으로. 베이만 못 알려줄 뿐 실번호·규격·F/E·온도·XRAY는 정상 조회. */}
+       {workFilter !== 'completed' && !noWorkLeft && manualBay == null && !isLoloShip ? (
+@@ -202,7 +202,7 @@ export function ManualNew({
+           return (
+             <div className="bg-ink-900 border border-line rounded-pill p-3 space-y-3">
+               <div className="flex items-center gap-2">
+-                <button onClick={() => setManualBay(null)} className="text-xs text-dim-300 hover:text-amber-300">‹ 베이</button>
++                <button onClick={() => setManualBay(null)} className="min-h-[48px] px-3 rounded-pill border border-line bg-ink-800 text-sm font-bold text-dim-200">‹ 베이</button>
+                 <div className="text-sm font-bold text-amber-300">{bayLbl} — 작업할 단을 선택하세요</div>
+               </div>
+               {/* ★ 2.89-02 (검수사 실물 «B38 데크 0·홀드 0» — 카드는 데크 16인데 열면 0) —
+@@ -251,7 +251,7 @@ export function ManualNew({
+         // V8.09-17 (메모5): 수동도 자동 가이드처럼 진행상태(잔여 N대)를 보이게. 현재 단의 미완료 잔여.
+         const remain = tierLeftOf(g, manualTier);   // 2.93: 빈 칸 ∩ 남은 컨 (한 곳에서 센다)
+         return (
+-          <div className="flex items-center gap-2 text-xxs bg-ink-900 border border-line rounded-pill px-3 py-1.5">
++          <div className="flex flex-wrap items-center gap-2 text-xs bg-ink-900 border border-line rounded-pill px-3 py-1.5">
+             <span className="font-bold text-amber-300">📍 {noBay ? '⚠ 자리 없는 컨 작업 중' : `${bayLbl}번 ${manualTier === 'hold' ? '홀드' : '데크'} 작업 중`}</span>
+             {/* TallyOne 1.50: **싱글이 먼저다.** 검수사 확정 2026-08-11 —
+                 *"그자리는 수동모드에서 싱글로 선적을 한후에 트윈으로 가서 선적 하여야 합니다."*
+@@ -284,8 +284,8 @@ export function ManualNew({
+               return <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-800 text-rose-100 font-black text-2xs">✋ 싱글 먼저 {n}대 — 짝 없는 자리</span>;
+             })()}
+             <span className="font-black text-emerald-300 bg-emerald-950/50 border border-emerald-800 rounded px-1.5 py-0.5">잔여 {remain}대</span>
+-            <button onClick={() => { setManualTier(null); }} className="text-dim-300 hover:text-amber-300">단 변경</button>
+-            <button onClick={() => { setManualBay(null); setManualTier(null); }} className="text-dim-300 hover:text-amber-300">베이 변경</button>
++            <button onClick={() => { setManualTier(null); }} className="ml-auto min-h-[48px] px-3 rounded-pill border border-line bg-ink-800 text-sm font-bold text-dim-200">단 변경</button>
++            <button onClick={() => { setManualBay(null); setManualTier(null); }} className="min-h-[48px] px-3 rounded-pill border border-line bg-ink-800 text-sm font-bold text-dim-200">베이 변경</button>
+           </div>
+         );
+       })()}
+@@ -372,13 +372,13 @@ export function ManualNew({
+       )}
+       <div className="bg-ink-900 border border-line rounded-pill p-1.5 flex gap-1">
+         <button onClick={() => setSearchMode('single')}
+-          className={`flex-1 ${bayView && bayView.compact ? 'py-1 text-xs' : 'py-2 text-sm'} rounded font-bold flex items-center justify-center gap-1.5 ${
++          className={`flex-1 min-h-[48px] text-sm rounded font-bold flex items-center justify-center gap-1.5 ${
+             searchMode === 'single' ? 'bg-amber-700 text-amber-100' : 'text-dim-300 hover:bg-ink-750'
+           }`}>
+           <Truck className="w-4 h-4"/>싱글 🎤
+         </button>
+         <button onClick={() => setSearchMode('twin')}
+-          className={`flex-1 ${bayView && bayView.compact ? 'py-1 text-xs' : 'py-2 text-sm'} rounded font-bold flex items-center justify-center gap-1.5 ${
++          className={`flex-1 min-h-[48px] text-sm rounded font-bold flex items-center justify-center gap-1.5 ${
+             searchMode === 'twin' ? 'bg-blue-700 text-blue-100' : 'text-dim-300 hover:bg-ink-750'
+           }`}>
+           <Truck className="w-4 h-4"/><Truck className="w-4 h-4"/>트윈
+@@ -404,6 +404,14 @@ export function ManualNew({
+               onBack={() => setManualTier(null)} onSwitchAuto={() => setGuideMode(true)} onSingleSearch={() => setSearchMode('single')}/>}
+       </>
+       )}
++      {bayView && workFilter === 'discharge' && !bayView.mini && (
++        <>
++          <button type="button" onClick={openExtraAdd} className="w-full min-h-[48px] rounded-pill font-bold text-sm bg-ink-900 hover:bg-amber-900 text-amber-300 border border-amber-800 flex items-center justify-center gap-1.5">
++            ➕ 초과 컨 추가 (리스트에 없는데 내려진 컨)
++          </button>
++          {work2Extra({ voyageKey, workFilter, extraList, openExtraAdd, removeExtra, hatchPending: [] }).extraEl}
++        </>
++      )}
+       </>
+   );
+ }
+diff --git a/src/work/useBayView.js b/src/work/useBayView.js
+index 8b7b71d..768d721 100644
+--- a/src/work/useBayView.js
++++ b/src/work/useBayView.js
+@@ -18,6 +18,7 @@ import { bayLastKey, spotUsable, readBaySpot, writeBaySpot } from '../lastPlace.
+ import { isScreenOn } from '../screenPick.js';
+ import { bayShort } from '../find2/findCore.js';
+ import { setWorkNew } from '../work2/workPick.js';
++import { mirGotoFinished } from '../guideGoto.js';
+ 
+ export const pad2 = (x) => String(x ?? '').padStart(2, '0');
+ export const fmtT = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+@@ -85,6 +86,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+   const onBmBays = useCallback((a) => setBmBays((o) => (JSON.stringify(o) === JSON.stringify(a) ? o : a)), []);
+   const [autoPick, setAutoPick] = useState(autoStart || (newStart && !(back && back.guide === false)) || !!(back && back.bayMode));   // 5.62 — 장이 정해지면 바로 베이모드(하나뿐이면 저절로, 여럿이면 한 번 고름). 한 번 쓰면 끝
+   const _guideSeen = useRef(false);
++  const autoWait = useRef(false);   // 2단 — 새 수동에서 [자동으로]: 위 칸이 자동이 된 뒤에 베이모드를 켠다(그 전에 켜면 «해제 때 돌아갈 화면» 이 수동으로 적힌다)
+   useEffect(() => { if (autoOpen && onAutoOpened) onAutoOpened(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps   // 5.62 — 한 번 쓰고 끝: 탭을 다녀와도 저절로 다시 켜지지 않는다
+   const [bmList, setBmList] = useState(false);
+   const [vh, setVh] = useState(() => (typeof window !== 'undefined' && window.innerHeight) || 800);
+@@ -230,6 +232,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+   useEffect(() => {
+     if (!autoPick || bayMode) return;
+     if (live.guide) _guideSeen.current = true;
++    if (autoWait.current) { if (!live.guide) return; autoWait.current = false; }
+     if (step !== 'view' || (_guideSeen.current && !live.guide)) { setAutoPick(false); return; }   // ◀ 로 나가거나 [수동]으로 바꾸면 거둔다
+     if (live.bay != null && bmBays.some((x) => String(x.center) === String(live.bay))) enterBayModeFor(live.bay);
+     else if (live.bay == null && bmHatches.length === 1) enterBayModeFor(Number((bmBays.find((x) => (mode === 'loading' ? x.hold : x.deck) > 0) || bmBays[0]).center));   // 한 그림에 장이 둘(짝 없는 장)이어도 하나로 본다
+@@ -355,9 +358,10 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+   const heldBy = (n) => (craneGoesToView() ? '' : blockingHolderOf(inspectors, info, voyageKey, n, inspector, undefined, myShiftNow()));   // 5.16: 공동 담당끼리는 막지 않는다 · 5.76: 보기만 할 때는 남이 쥔 호기도 연다   // 4.74: 다른 검수원이 로그아웃 없이 쥔 호기는 내 호기로 못 가진다
+   const assignEquip = (no) => { if (craneGoesToView()) { if (no) lookCrane(voyageKey, `${no}호기`); return; } const n = `${no}호기`; if (!no || equip === n || heldBy(n)) return; const _pn = crewPoolNamesOf(info); if (_pn.includes(inspector) && voyageKey && canRecordWorkNow()) { const _from = equipHolderOf(inspectors, voyageKey, n, inspector, undefined, myShiftNow()); window.dispatchEvent(new CustomEvent('poolTakeCrane', { detail: { voyageKey, equip: n, me: inspector, from: _from, names: _pn } })); /* 5.16: 기록은 머리띠가 한다(베이뷰는 요청만 — 4.80 원칙) */ } setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); };
+ 
+-  //  5.73 — 새 작업 화면이 뜨는가(정하는 자리는 여기 하나). 수동(live.guide false)은 지금 화면이다.
++  //  5.73 — 새 작업 화면이 뜨는가(정하는 자리는 여기 하나). 2단부터 수동도 새 화면이다(manualOn = 새 수동).
+   const guideOnce = useRef(false); if (live.guide) guideOnce.current = true;
+-  const w2On = workNew && step === 'view' && !(preset && preset.guide === false && !live.guide) && (live.guide || !guideOnce.current);
++  const w2On = workNew && step === 'view';
++  const manualOn = w2On && !live.guide && (!!(preset && preset.guide === false) || guideOnce.current);
+   w2Ref.current = w2On;
+   //  일하는 도중에 켠 때 — 고르기 화면이면 자동 가이드로 들어가고, 이미 자동이면 장이 정해진 대로 베이모드로.
+   useEffect(() => {
+@@ -405,10 +409,18 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+   };
+   const stopFollow = () => { setFollow(false); enterBayModeFor(gridBay); setW2Sheet({ name: '', arg: null }); };
+   const toManual = () => {
++    autoWait.current = false;
+     setBayMode(null); setBayPick(null); setCardCns([]); setAutoPick(false); setFollow(false); setW2Sheet({ name: '', arg: null });
+     setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: undefined, tier: undefined, guide: false, twin: false }));
+     writeLast(voyageKey, mode, { ...(isScreenOn('find') ? readLast(voyageKey, mode) : null), follow: false, guide: false, twin: false });
+   };
++  //  2단 — 새 수동에서 자동으로. 고른 장은 그대로 들고 간다.
++  const toAuto = () => {
++    autoWait.current = true; setW2Sheet({ name: '', arg: null });
++    setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: live.bay > 0 ? live.bay : null, tier: null, guide: true, twin: null }));
++    setAutoPick(true);
++    writeLast(voyageKey, mode, { ...(isScreenOn('find') ? readLast(voyageKey, mode) : null), follow: false, guide: true, twin: !!live.twin });
++  };
+   const w2 = w2On ? {
+     sheet: w2Sheet, openSheet: (name, arg = null) => setW2Sheet({ name, arg }), closeSheet: () => setW2Sheet({ name: '', arg: null }),
+     isWide,
+@@ -416,7 +428,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+       prev: gridBay != null ? bayModeStepOf(bmBays, gridBay, -1, bmHatchOf, mode) : null, next: gridBay != null ? bayModeStepOf(bmBays, gridBay, 1, bmHatchOf, mode) : null },
+     crane: { rows: fol.cranes, no: fol.no, why: fol.why, follow, heldBy, assign: assignEquip, equipList, canFollow, startFollow, stopFollow, unfollow: () => setFollow(false),
+       followNote: canFollow ? '' : (fol.why || '따라갈 자리가 아직 없습니다') },
+-    toManual,
++    toManual, toAuto,
+     conf: { rows: overlay.conflicts, nConf, nNoTerm, open: (c) => { const x = cnMap[c.cn] || cnMap[c.term]; if (x && onOpenContainer) onOpenContainer(x); } },
+     toClassic: onClose, toOldScreen: () => setWorkNew(false), openReport: onOpenReport, page: work2Page,
+   } : null;
+@@ -426,17 +438,27 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
+     const parts = tier === 'hold' ? (bmHatches.find((x) => x.hatch === handHoldRef.current)?.parts || []) : [];
+     const mine = parts.find((x) => String(x.center) === String(gridBay));
+     const other = mine && !mine.hold ? parts.find((x) => x.hold > 0) : null;
+-    if (other) goBay(other.center, 'hold'); else setTierTo(tier);
++    if (other && manualOn) setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: other.center, tier: 'hold', guide: null, twin: null }));   // 새 수동은 자동으로 바꾸지 않고 장·단만
++    else if (other) goBay(other.center, 'hold'); else setTierTo(tier);
+   };
+   const ending = !viewEq && !!keepRef.current;
+   const bayViewProps = { work2: w2, presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow || !!viewEq || ending || settle, follow: ending ? keepRef.current.follow : follow, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, mini: !!bayMode, order: orderMemo };
+ 
++  //  2단 — 새 수동에 있을 때 미르 [이동]이 오면 덮개의 «수동» 프리셋도 풀어 둔다(안 풀면 위 칸은 자동이 되어도 베이모드에 안 든다). 장·단은 이동이 정한다.
++  const mirSeen = useRef(mirGoto && mirGotoFinished(mirGoto.seq) ? mirGoto.seq : 0);
++  useEffect(() => {
++    const seq = (mirGoto && mirGoto.seq) || 0;
++    if (!seq || seq === mirSeen.current) return;
++    mirSeen.current = seq;
++    if (manualOn) setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: undefined, tier: undefined, guide: true, twin: null }));
++  }, [mirGoto && mirGoto.seq]);   // eslint-disable-line react-hooks/exhaustive-deps
++
+   return {
+     voyage, voyageKey, inspector, mode, xrayMap, xraySeals, shiftingMap, onOpenContainer, onClose, preGoneInfo, onOpenReport, searchPanelProps, listPlace,
+     mirGoto, info, keyInfo, workNew, step, setStep, follow, setPreset, live, titles, setTitles, ratio, zoom, setZoom, showConf, setShowConf, bayMode,
+     bmList, setBmList, ownerDoor, isWide, setEquip, viewEq, equip, pages, overlay, fol, enter, last, pier, equipList, gridBay, bright, gridContainers,
+     cnMap, modeLabel, enterBayMode, releaseBayMode, moveBayMode, bmHatchOf, bmHatches, bmPrev, bmNext, onBayCellTap, gridWarn, bayLabel, nConf, nNoTerm,
+-    boxRef, bottomRef, layoutPick, onHandleDown, onHandleMove, onHandleUp, resetRatio, bmPhone, bmTopMax, chip, heldBy, assignEquip, w2On, setW2Sheet,
++    boxRef, bottomRef, layoutPick, onHandleDown, onHandleMove, onHandleUp, resetRatio, bmPhone, bmTopMax, chip, heldBy, assignEquip, w2On, manualOn, setW2Sheet,
+     barOn, curHatch, titleOf, pressTier, bayViewProps,
+   };
+ }
+diff --git a/src/work2/Work2Body.jsx b/src/work2/Work2Body.jsx
+index cb61477..0b24940 100644
+--- a/src/work2/Work2Body.jsx
++++ b/src/work2/Work2Body.jsx
+@@ -244,7 +244,7 @@ export default function Work2Body({ vm }) {
+   };
+   //  앞 단계에서 한 번 저절로 여는 판 — 호기를 모를 때 · 장이 안 정해졌을 때(설계 2-7)
+   useEffect(() => {
+-    const want = scene.id === 'equip' ? 'equip' : scene.id === 'noBay' ? 'bay' : '';
++    const want = scene.id === 'equip' ? 'equip' : scene.id === 'noBay' && !w2.isWide ? 'bay' : '';
+     //  저절로 연 장 판은 장이 정해지면 저절로 닫는다 — 선적 첫 카드까지 옮겨 가는 [이동]이 뒤이어 오는 때(설계 3-5)
+     if (autoRef.current.open === 'bay' && scene.id !== 'noBay') { autoRef.current.open = ''; if (w2.sheet.name === 'bay') closeW2(); }
+     if (!want || autoRef.current[want]) return;
+@@ -346,6 +346,7 @@ export default function Work2Body({ vm }) {
+     xray: () => E.xray, seal: () => E.seal, ask: () => vm.w2Extra?.askEl,
+   };
+   return (
++    <>
+     <div className="w2-body" data-w2-body={scene.id}>
+       <Work2Card rows={rows} scene={scene} warn={warn} picked={!!picked} busy={vm.busy}
+         onWarn={() => openSheet('warn')} onSeal={(c) => { closeW2(); sf.openSealEdit(c); }} onXray={() => { closeW2(); vm.fn.openCardXray(); }} onEseal={() => openSheet('eseal')} onOpen={(c) => vm.fn.openContainer(c)} onSwap={() => vm.fn.swapTwinPos()} />
+@@ -387,5 +388,8 @@ export default function Work2Body({ vm }) {
+       </Work2Sheet>
+       {vm.modalsEl}
+     </div>
++    {/* 2단 컴 — 상태 줄 아래에 늘 펴 두는 칸: 다음 예정 넷 → 자리 없음 → 보류 → 불일치. 판이 열리면 그 판이 덮는다. 폰에는 없다. */}
++    {w2.isWide ? <div className="w2-wide" data-w2-wide="1">{E.next}{E.unassigned}{E.held}{confEl}</div> : null}
++    </>
+   );
+ }
+diff --git a/src/work2/Work2Panels.jsx b/src/work2/Work2Panels.jsx
+index 8e296e5..814dcd4 100644
+--- a/src/work2/Work2Panels.jsx
++++ b/src/work2/Work2Panels.jsx
+@@ -63,7 +63,7 @@ export function BayPanel({ vm, goHatch }) {
+         {crane.followNote && (crane.rows || []).length > 0 ? <div className="w2-pt">{crane.followNote}</div> : null}
+       </>)}
+       <Btn onClick={w2.toManual}>수동으로</Btn>
+-      <Btn onClick={w2.toClassic}>기존 방식으로</Btn>
++      <Btn onClick={w2.toClassic}>배 화면으로</Btn>
+     </>
+   );
+ }
+@@ -131,6 +131,9 @@ export function MoreBottom({ vm }) {
+         </div>
+         {vm.mode === 'loading' ? <Btn onClick={then(page.openSheetPhoto)}>기록지 사진</Btn> : null}
+         <Btn onClick={then(f.changeBerth)}>접안 방향 바꾸기</Btn>
++        {/* 2단 — 옛 항차 화면의 «완료한 컨» 과 «예상 시간» 자리(값은 항차 화면이 work2Page 로 준다 — 없으면 안 선다) */}
++        {page.openDone ? <Btn data-w2-done="1" onClick={then(page.openDone)}>완료한 컨</Btn> : null}
++        {page.etaEl ? <div data-w2-eta="1">{page.etaEl}</div> : null}
+       </Group>
+       <Btn tone="wide" onClick={w2.toOldScreen}>지금 화면으로</Btn>
+       <div className="w2-pt">보라 테두리 = 지금 카드 · 초록 = 끝 · 빨간 테두리 = 터미널과 다름</div>
+diff --git a/src/work2/work2.css b/src/work2/work2.css
+index f9a9e9a..cbaa264 100644
+--- a/src/work2/work2.css
++++ b/src/work2/work2.css
+@@ -27,6 +27,8 @@
+ 
+ /* 몸 56~360 — 자리를 못 박는다(어느 줄이 늘어나도 확인 단추는 안 움직인다) */
+ .w2-body { position: relative; height: 304px; }
++/* 컴(1024px 이상) — 상태 줄 아래 늘 펴 두는 칸 */
++.w2-wide { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 12px; }
+ .w2-card { position: absolute; top: 8px; left: 8px; right: 8px; height: 132px; box-sizing: border-box; border: 2px solid rgb(var(--dim-500) / .55); border-radius: 12px; background: rgb(var(--ink-900)); color: rgb(var(--dim-100)); overflow: hidden; padding: 0 8px; }
+ .w2-card.w2-picked { border-color: #2563eb; }
+ .w2-card button { display: block; width: 100%; text-align: left; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; }
+diff --git a/tools/fb_stub_slotmode.js b/tools/fb_stub_slotmode.js
+index eca00af..403a74c 100644
+--- a/tools/fb_stub_slotmode.js
++++ b/tools/fb_stub_slotmode.js
+@@ -29,3 +29,227 @@ export const fbSetInspectorActivity = async () => true;
+ export const fbPickIso = async () => true;   // 3.47: 규격 3자 확정
+ export const fbClearPickIso = async () => true;
+ export const fbSwapTwinPositions = async (vk, mode, a, b) => { window.__calls.push({ fn: 'swapTwin', a, b }); return { ok: true, pos: {} }; };   // 5.67-01: 앞뒤 맞교환
++//  2단: GuidedWorkPanel 이 두 문(src/old·src/new)을 부르면서 문에 걸린 다른 화면의 import 까지 풀어야 한다 — 아래는 이 연막이 부르지 않는 빈 것들이다.
++export const PHOTO_ROOT = () => () => {};
++export const SEQ_MODES = () => () => {};
++export const STORAGE_TXT = () => () => {};
++export const _ptkCountOfSection = () => () => {};
++export const app = () => () => {};
++export const fbAddClaudeMemo = () => () => {};
++export const fbAddExtraContainer = () => () => {};
++export const fbAddFoodSpot = () => () => {};
++export const fbAddPendingDamage = () => () => {};
++export const fbAddPhotoReport = () => () => {};
++export const fbAddReportsAt = () => () => {};
++export const fbAddShipStats = () => () => {};
++export const fbAddShipVoyage = () => () => {};
++export const fbAddStaff = () => () => {};
++export const fbAddSwapFix = () => () => {};
++export const fbApplyMirWorkWrites = () => () => {};
++export const fbApplyTermSnapshot = () => () => {};
++export const fbApplyTermWork = () => () => {};
++export const fbApproveUseReq = () => () => {};
++export const fbArchiveVoyageBeforeDelete = () => () => {};
++export const fbAskSomi = () => () => {};
++export const fbAssignDeckSlot = () => () => {};
++export const fbAutoCloseVoyage = () => () => {};
++export const fbBackupAll = () => () => {};
++export const fbBatchSaveShipBayDict = () => () => {};
++export const fbBulkCancelComplete = () => () => {};
++export const fbCancelLuggConfirm = () => () => {};
++export const fbClaimCraneAsAdmin = () => () => {};
++export const fbCleanupAccessLog = () => () => {};
++export const fbCleanupActivityLog = () => () => {};
++export const fbCleanupArchive = () => () => {};
++export const fbClearActualPosition = () => () => {};
++export const fbClearAllActiveWork = () => () => {};
++export const fbClearAllReports = () => () => {};
++export const fbClearAllReportsAllVoyages = () => () => {};
++export const fbClearBbFull = () => () => {};
++export const fbClearBroadcast = () => () => {};
++export const fbClearFeedback = () => () => {};
++export const fbClearKeepOnboard = () => () => {};
++export const fbClearMgnPick = () => () => {};
++export const fbClearPickPod = () => () => {};
++export const fbClearShiftManual = () => () => {};
++export const fbCommentFoodSpot = () => () => {};
++export const fbCommitPlan = () => () => {};
++export const fbConfirmSwapPair = () => () => {};
++export const fbCreateVoyage = () => () => {};
++export const fbCutUseReq = () => () => {};
++export const fbDeleteClaudeMemo = () => () => {};
++export const fbDeleteFeedback = () => () => {};
++export const fbDeleteFoodSpot = () => () => {};
++export const fbDeleteISO403Photo = () => () => {};
++export const fbDeleteInspector = () => () => {};
++export const fbDeleteMyWorkReport = () => () => {};
++export const fbDeletePendingDamage = () => () => {};
++export const fbDeletePushToken = () => () => {};
++export const fbDeleteReport = () => () => {};
++export const fbDeleteSection = () => () => {};
++export const fbDeleteShipBayDict = () => () => {};
++export const fbDeleteStaff = () => () => {};
++export const fbDeleteVoyage = () => () => {};
++export const fbDeleteWorkReport = () => () => {};
++export const fbEditFoodSpot = () => () => {};
++export const fbEditWorkReport = () => () => {};
++export const fbFetchVoyageBoxCounts = () => () => {};
++export const fbFoodListen = () => () => {};
++export const fbGetAccessLog = () => () => {};
++export const fbGetActivityDays = () => () => {};
++export const fbGetAdminGuard = () => () => {};
++export const fbGetAiCost = () => () => {};
++export const fbGetArchiveVoyage = () => () => {};
++export const fbGetClaudeMemos = () => () => {};
++export const fbGetConeAllow = () => () => {};
++export const fbGetDamageIndex = () => () => {};
++export const fbGetDamagePhoto = () => () => {};
++export const fbGetEdiRaw = () => () => {};
++export const fbGetKeepOnboard = () => () => {};
++export const fbGetMyArchivedToday = () => () => {};
++export const fbGetPendingDamage = () => () => {};
++export const fbGetShiftManual = () => () => {};
++export const fbGetShipIntro = () => () => {};
++export const fbGetShipStructure = () => () => {};
++export const fbGetSimple = () => () => {};
++export const fbGetSomiDone = () => () => {};
++export const fbGetTermSnapshot = () => () => {};
++export const fbGetUseReqLog = () => () => {};
++export const fbGetUseReqs = () => () => {};
++export const fbHasPushToken = () => () => {};
++export const fbIsOnline = () => () => {};
++export const fbIsTrashedShipBayDict = () => () => {};
++export const fbIsVoyageOpen = () => () => {};
++export const fbLeaveCraneAsAdmin = () => () => {};
++export const fbListArchive = () => () => {};
++export const fbListTallyPending = () => () => {};
++export const fbLogMirMiss = () => () => {};
++export const fbLogoutInspector = () => () => {};
++export const fbMarkBroadcastRead = () => () => {};
++export const fbMarkDeletedStaff = () => () => {};
++export const fbMarkMadeDone = () => () => {};
++export const fbMarkTallyMade = () => () => {};
++export const fbMergeCancelSusp = () => () => {};
++export const fbMergeCkBad = () => () => {};
++export const fbMirCraneShipMove = () => () => {};
++export const fbPeekMirWorkCtx = () => () => {};
++export const fbPickPod = () => () => {};
++export const fbPlaceAndCompleteLoading = () => () => {};
++export const fbPoolTakeCrane = () => () => {};
++export const fbPromotePendingDamage = () => () => {};
++export const fbPushAccess = () => () => {};
++export const fbPushActivity = () => () => {};
++export const fbPushNames = () => () => {};
++export const fbRateFoodSpot = () => () => {};
++export const fbReconnect = () => () => {};
++export const fbRejectUseReq = () => () => {};
++export const fbRelieveCrane = () => () => {};
++export const fbRemoveAdminDevice = () => () => {};
++export const fbRemoveExtraContainer = () => () => {};
++export const fbRemoveSwapFix = () => () => {};
++export const fbReplacePortMisBatch = () => () => {};
++export const fbReportWrongAnswer = () => () => {};
++export const fbRequestEmptyMake = () => () => {};
++export const fbRequestProcessNow = () => () => {};
++export const fbRequestTermSnapshot = () => () => {};
++export const fbResolveFeedback = () => () => {};
++export const fbRestorePlanFromEdi = () => () => {};
++export const fbRestoreVoyageFromArchive = () => () => {};
++export const fbRetryUseReqLogFix = () => () => {};
++export const fbRzorListSet = () => () => {};
++export const fbRzorSeqAdd = () => () => {};
++export const fbRzorSeqRemove = () => () => {};
++export const fbSaveAiConsole = () => () => {};
++export const fbSaveEdiContainers = () => () => {};
++export const fbSaveEdiRaw = () => () => {};
++export const fbSaveFrPhoto = () => () => {};
++export const fbSaveISO403Photo = () => () => {};
++export const fbSaveInspectCheck = () => () => {};
++export const fbSaveListRecords = () => () => {};
++export const fbSavePierCoord = () => () => {};
++export const fbSavePlanDraft = () => () => {};
++export const fbSavePortMisBatch = () => () => {};
++export const fbSavePushToken = () => () => {};
++export const fbSaveReeferOcrLog = () => () => {};
++export const fbSaveSectionData = () => () => {};
++export const fbSaveShipBayDict = () => () => {};
++export const fbSaveShipIntro = () => () => {};
++export const fbSaveShipStructure = () => () => {};
++export const fbSaveTimedCrew = () => () => {};
++export const fbSaveXrayList = () => () => {};
++export const fbSeedFoodSpotsOnce = () => () => {};
++export const fbSendUseReq = () => () => {};
++export const fbSetActivityRow = () => () => {};
++export const fbSetBbFull = () => () => {};
++export const fbSetBroadcast = () => () => {};
++export const fbSetConeAllow = () => () => {};
++export const fbSetCrewPool = () => () => {};
++export const fbSetCrewTimed = () => () => {};
++export const fbSetDevAccess = () => () => {};
++export const fbSetExecView = () => () => {};
++export const fbSetInspector = () => () => {};
++export const fbSetInspectorChoice = () => () => {};
++export const fbSetKeepOnboard = () => () => {};
++export const fbSetLuggConfirm = () => () => {};
++export const fbSetMatrixEditors = () => () => {};
++export const fbSetMgnPick = () => () => {};
++export const fbSetReeferTempBulk = () => () => {};
++export const fbSetShiftManual = () => () => {};
++export const fbSetShipBayDictNote = () => () => {};
++export const fbSetShipBayDictSpare = () => () => {};
++export const fbSetSimple = () => () => {};
++export const fbSetStaffOff = () => () => {};
++export const fbSetStaffRole = () => () => {};
++export const fbSetStowagePlan = () => () => {};
++export const fbSetTermLive = () => () => {};
++export const fbSetVoyageCraneCrew = () => () => {};
++export const fbSetVoyageGangs = () => () => {};
++export const fbSetVoyageSeqMode = () => () => {};
++export const fbSetVoyageWorkStart = () => () => {};
++export const fbStampChiefInput = () => () => {};
++export const fbSubscribeAllReports = () => () => {};
++export const fbSubscribeBroadcast = () => () => {};
++export const fbSubscribeBroadcastReads = () => () => {};
++export const fbSubscribeConnection = () => () => {};
++export const fbSubscribeDeletedStaff = () => () => {};
++export const fbSubscribeDevAccess = () => () => {};
++export const fbSubscribeExecView = () => () => {};
++export const fbSubscribeFeedback = () => () => {};
++export const fbSubscribeHeartbeat = () => () => {};
++export const fbSubscribeInspectCheck = () => () => {};
++export const fbSubscribeInspectors = () => () => {};
++export const fbSubscribeLaneInfo = () => () => {};
++export const fbSubscribeLaneRoutes = () => () => {};
++export const fbSubscribeMatrixEditors = () => () => {};
++export const fbSubscribeMirLexicon = () => () => {};
++export const fbSubscribeMyUseReq = () => () => {};
++export const fbSubscribePierCoords = () => () => {};
++export const fbSubscribePilotForecast = () => () => {};
++export const fbSubscribePortMis = () => () => {};
++export const fbSubscribeProcessDone = () => () => {};
++export const fbSubscribeShipBayDict = () => () => {};
++export const fbSubscribeShipLibrary = () => () => {};
++export const fbSubscribeStaffList = () => () => {};
++export const fbSubscribeStaffOff = () => () => {};
++export const fbSubscribeUseReqs = () => () => {};
++export const fbSubscribeVoyageBody = () => () => {};
++export const fbSubscribeVoyageInfos = () => () => {};
++export const fbSubscribeVoyagePhotos = () => () => {};
++export const fbSubscribeVoyages = () => () => {};
++export const fbSubscribeWorkReports = () => () => {};
++export const fbSubscribeYardStatus = () => () => {};
++export const fbSyncActiveWorkSlot = () => () => {};
++export const fbToggleXray = () => () => {};
++export const fbTrashShipBayDict = () => () => {};
++export const fbUndoMirWorkWrites = () => () => {};
++export const fbUndoSwapPair = () => () => {};
++export const fbUnmarkDeletedStaff = () => () => {};
++export const fbUpdateAdminGuard = () => () => {};
++export const fbUpdateRecordField = () => () => {};
++export const fbUploadStowagePdf = () => () => {};
++export const fbVoyageRestoredAt = () => () => {};
++export const fbWatchServerOffset = () => () => {};
++export const fbWriteMirLexicon = () => () => {};
++export const photoMetaOf = () => () => {};
++export const resolveSeqMode = () => () => {};
++export const tallyVoyagesByShip = () => () => {};
+diff --git a/tools/smoke_facepath.cjs b/tools/smoke_facepath.cjs
+new file mode 100644
+index 0000000..894ebdd
+--- /dev/null
++++ b/tools/smoke_facepath.cjs
+@@ -0,0 +1,340 @@
++// 2단 길 잇기(작업 쪽) 연막 — 새 작업 화면을 켠 채 옛 그림이 나오는 길(설계 1-B ⑩~⑮)을 하나씩 열어 옛 표지가 0개인지 본다.
++//   함께 잰다 — ㉱ 하던 자리(카드·장·단·수동)가 화면을 바꿔도 그대로인가 · 해치 보고가 두 번 안 나가는가 · ㉲ 옛 수동과 새 수동의 쓰기가 같은가.
++//   항차 화면 쪽 길(①~⑨)은 tools/smoke_facepath_voy.cjs 가 본다. Firebase 는 메모리 스텁(tools/stub_fbdb_mem.js — 실제 쓰기 없음).
++'use strict';
++process.env.TZ = 'Asia/Seoul';
++const fs = require('fs');
++const path = require('path');
++const os = require('os');
++const { execSync } = require('child_process');
++const ROOT = path.resolve(__dirname, '..');
++const ONLY = process.argv.slice(2);
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++let n = 0, bad = 0;
++const ok = (name, cond, detail = '') => { n += 1; if (cond) console.log(`  ✔ ${name}`); else { bad += 1; console.log(`  ✘ ${name}${detail ? ' — ' + String(detail).slice(0, 600) : ''}`); } };
++const clone = (o) => JSON.parse(JSON.stringify(o));
++const fx = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures', f), 'utf8'));
++const TMP = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm/hometmp') ? '/dev/shm/hometmp' : os.tmpdir(), 'face_'));
++const STUB = path.join(ROOT, 'tools/stub_fbdb_mem.js');
++const ALIAS = `--alias:firebase/app=${STUB} --alias:firebase/database=${STUB} --alias:firebase/storage=${STUB}`;
++
++//  ── 화면 묶음 ──
++function bundle() {
++  const ent = path.join(TMP, 'e.jsx'), out = path.join(TMP, 'e.js');
++  fs.writeFileSync(ent, [
++    `import React from "${ROOT}/node_modules/react/index.js";`,
++    `import { createRoot } from "${ROOT}/node_modules/react-dom/client.js";`,
++    `import VoyagePage from "${ROOT}/src/pages/VoyagePage.jsx";`,
++    `import SearchPanel from "${ROOT}/src/components/SearchPanel.jsx";`,
++    `import * as pick from "${ROOT}/src/work2/workPick.js"; window.__pick = pick;`,
++    `import * as screens from "${ROOT}/src/screenPick.js"; window.__screens = screens;`,
++    `import * as goto from "${ROOT}/src/guideGoto.js"; window.__goto = goto;`,
++    `let root = null; const el = (v, key, mode, inspector, more) => React.createElement(VoyagePage, { voyageKey: key, voyage: v, inspector, inspectors: [], portMisData: {}, pilotForecast: {}, onGoHome() {}, onModeChange() {}, initModeOverride: mode, ...more });`,
++    `window.__go = (json, key, mode, who, more) => { root = createRoot(document.getElementById('root')); root.render(el(JSON.parse(json), key, mode, who, more)); };`,
++    `window.__upd = (json, key, mode, who, more) => { root.render(el(JSON.parse(json), key, mode, who, more)); };`,
++    `window.__panel = (props) => { root = createRoot(document.getElementById('root')); root.render(React.createElement(SearchPanel, props)); };`,
++  ].join('\n'));
++  execSync(`npx esbuild "${ent}" --bundle --loader:.jsx=jsx --loader:.js=jsx --loader:.png=dataurl --loader:.json=json --loader:.webp=dataurl --jsx=automatic --external:fs --external:path --external:url ${ALIAS} --alias:pdfjs-dist/build/pdf=${ROOT}/tools/stub_pdfjs.js --define:process.env.NODE_ENV='"development"' --log-level=error --outfile="${out}"`, { cwd: ROOT, stdio: 'pipe' });
++  return fs.readFileSync(out, 'utf8');
++}
++//  시계·난수를 못 박는다 — 옛 수동과 새 수동의 쓰기를 글자까지 견준다
++const FREEZE = `(() => { const R = Date; let T = 1767000000000; let s = 7;
++  class F extends R { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } }
++  window.Date = F; window.__tick = (n) => { T += n; }; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })()`;
++
++//  ── 옛 표지 ── 새 화면을 켠 채로는 작업 덮개([data-bayview]) 안에 한 순간도 나오면 안 된다(덮개 밑 항차 화면은 facepath_voy 가 본다)
++const OLD_SEL = '[data-bayview="pick"], [data-workstyle], [data-gw-group], [data-gw-ex], [data-bayview-title]';
++const OLD_TEXT = /자동 가이드 모드 —/;
++const OLD_BTN = /^(🤖 자동 가이드|✋ 수동)$/;
++const dataOf = (e) => [...e.attributes].map((a) => a.name).filter((a) => /^data-/.test(a)).join(',');
++const oldMarks = (d) => {
++  const out = [];
++  for (const box of d.querySelectorAll('[data-bayview]')) {
++    out.push(...[box, ...box.querySelectorAll('*')].filter((e) => e.matches(OLD_SEL)).map(dataOf));
++    if (OLD_TEXT.test(box.textContent)) out.push('자동 가이드 모드 —');
++    out.push(...[...box.querySelectorAll('button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).filter((t) => OLD_BTN.test(t)));
++  }
++  return out;
++};
++
++const { JSDOM } = require(path.join(ROOT, 'node_modules/jsdom'));
++let SRC = '';
++async function openApp(voy, { mode = 'discharge', who = '연막', dict = null, ls = {}, render = true, more = null } = {}) {
++  const vk = voy.key;
++  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' });
++  const W = dom.window, errs = [], shares = [];
++  W.addEventListener('error', (ev) => errs.push(ev.message));
++  W.console.warn = () => {}; W.console.log = () => {};
++  W.console.error = (...a) => { const s = a.map(String).join(' '); if (!/act\(/.test(s)) errs.push(s.split('\n')[0].slice(0, 200)); };
++  W.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
++  W.scrollTo = () => {}; W.scrollBy = () => {}; W.HTMLElement.prototype.scrollIntoView = function () {};
++  W.global = W; W.speechSynthesis = { speak() {}, cancel() {}, getVoices() { return []; } };
++  Object.defineProperty(W.navigator, 'share', { configurable: true, value: async (d) => { shares.push(String((d && d.text) || '')); } });
++  W.alert = () => {}; W.confirm = () => true;
++  W.localStorage.setItem('gm_equip_no', '1호기');
++  W.localStorage.setItem('master_active_inspector_v1', who);
++  for (const [k, v] of Object.entries(ls)) W.localStorage.setItem(k, v);
++  W.__memdb = { voyages: { [vk]: clone(voy) }, ship_bay_dict_v3: dict ? clone(dict) : {} };
++  W.__memlog = [];
++  W.__fbShipBayDict = dict ? clone(dict) : {};
++  W.eval(FREEZE);
++  const d = W.document;
++  //  ⑫ 처음 한 순간 — 덧붙었다 사라지는 것까지 잡는다(addedNodes)
++  const flashed = new Set();
++  let watching = false;
++  new W.MutationObserver((list) => {
++    if (!watching) return;
++    for (const m of list) for (const node of m.addedNodes) {
++      if (node.nodeType !== 1 || !(node.closest('[data-bayview]') || m.target.closest?.('[data-bayview]'))) continue;
++      for (const e of [node, ...node.querySelectorAll('*')]) {
++        if (e.matches(OLD_SEL)) flashed.add(dataOf(e));
++        if (e.tagName === 'BUTTON' && OLD_BTN.test(e.textContent.trim())) flashed.add(e.textContent.trim());
++      }
++      if (OLD_TEXT.test(node.textContent || '')) flashed.add('자동 가이드 모드 —');
++      if (/작업할 베이를 선택하세요/.test(node.textContent || '')) flashed.add('베이 고르기');
++    }
++  }).observe(d.body, { childList: true, subtree: true });
++  try { W.eval(SRC); if (render) W.__go(JSON.stringify(voy), vk, mode, who, more || {}); } catch (er) { errs.push('THROW ' + er.message); }
++  await sleep(350);
++  const txt = (b) => (b ? b.textContent.replace(/\s+/g, ' ').trim() : '');
++  const H = { W, d, errs, shares, txt, vk, flashed, watch: (on) => { if (on) flashed.clear(); watching = on; } };
++  H.btn = (re, root = d) => [...root.querySelectorAll('button')].find((b) => re.test(txt(b)) && !b.disabled);
++  H.click = async (b, ms = 250) => { if (!b) return false; W.__tick(1000); b.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await sleep(ms); return true; };
++  H.press = async (re, ms) => H.click(H.btn(re), ms);
++  H.sel = async (q, ms) => H.click(d.querySelector(q), ms);
++  H.q = (q) => d.querySelector(q);
++  H.until = async (fn, ms = 4000) => { const end = Math.ceil(ms / 60); let v = fn(); for (let i = 0; !v && i < end; i += 1) { await sleep(60); v = fn(); } return v; };
++  H.sync = async () => { try { W.__upd(JSON.stringify(W.__memdb.voyages[vk]), vk, mode, who, more || {}); } catch (er) { errs.push('SYNC ' + er.message); } await sleep(250); };
++  H.type = async (el, v) => { if (!el) return false; Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new W.Event('input', { bubbles: true })); await sleep(350); return true; };
++  H.close = () => { try { W.close(); } catch (e) { /* 창 닫기 */ } };
++  return H;
++}
++
++//  ── 자료 ──
++const KK = fx('kklc2610n_lastdeck.json');
++const OB = fx('work42502_obwh.json');
++const LAST = ['SEKU5844409', 'KMTU9483037', 'GCXU5888197', 'SEKU1370180', 'SEKU1384558', 'BEAU2297940', 'TEMU0398517'];
++function kkVoy() {
++  const completed = {}; for (const [cn, r] of Object.entries(KK.discharge.completed)) if (!LAST.includes(cn)) completed[cn] = clone(r);
++  return { key: KK.key, info: clone(KK.info), discharge: { ediContainers: clone(KK.discharge.ediContainers), completed }, loading: { ediContainers: {}, completed: {} } };
++}
++//  두 장(20 은 40피트 둘, 10 은 40피트 둘)짜리 작은 항차
++function twoBayVoy() {
++  const base = kkVoy(); const one = clone(Object.values(KK.discharge.ediContainers).find((c) => c.bay));
++  const mk = (cn, bay, row) => ({ ...clone(one), cn, bay, row, tier: '82', iso: '45G1', tp: '40HC', fe: 'F', dg: '', tmp: '', _shift: false, _keep: false });
++  return { ...base, info: { ...base.info, vsl: 'ZZXX', imo: '' }, discharge: { ediContainers: {
++    TESU0000201: mk('TESU0000201', '020', '02'), TESU0000202: mk('TESU0000202', '020', '04'), TESU0000101: mk('TESU0000101', '010', '01'), TESU0000102: mk('TESU0000102', '010', '02') },
++    completed: {} }, loading: { ediContainers: {}, completed: {} } };
++}
++const centerOf = (bay) => { const b = parseInt(bay, 10); return b % 2 === 0 ? b : (b % 4 === 1 ? b + 1 : b - 1); };
++//  해치를 세는 배 — 6번 장 데크만 끝난 상태(데크 끝 물음)
++function deckDoneVoy() {
++  const v = { key: OB.key, info: { ...clone(OB.info), vsl: 'OBXX', vslFull: 'OBXX', imo: '' }, discharge: { ...clone(OB.discharge), completed: {}, xraySeals: {} }, loading: { ...clone(OB.loading), completed: {} } };
++  for (const [cn, c] of Object.entries(v.discharge.ediContainers)) if (centerOf(c.bay) === 6 && parseInt(c.tier, 10) >= 80) v.discharge.completed[cn] = { at: 1766990000000, by: '연막', equip: '1호기' };
++  return v;
++}
++const HDICT = { ...OB.shipDict, OBXX: OB.shipDict.OBWH || Object.values(OB.shipDict)[0] };
++
++//  ── 누르는 길 ──
++const tabStart = async (H) => { await H.click(await H.until(() => [...H.d.querySelectorAll('button[role="tab"]')].find((b) => /작업 시작/.test(b.textContent))), 350); };
++const sideOk = async (H) => { const s = H.btn(/우현 접안/); if (s && /접안 방향/.test(H.d.body.textContent)) { await H.click(s, 300); await H.press(/^맞습니다$/, 300); } };
++const keep = async (H) => { const k = H.btn(/그대로$/); if (k && /그대로/.test(H.txt(k))) await H.click(k, 300); };
++const cnOf = (H) => H.q('[data-w2-cn]')?.getAttribute('data-w2-cn') || '';
++const oldCn = (H) => H.q('[data-gw-card]')?.getAttribute('data-gw-cn') || H.q('[data-gw-card]')?.textContent.replace(/\s+/g, ' ').slice(0, 40) || '';
++const sheetOf = (H) => H.q('[data-w2-sheet]:not([hidden])')?.getAttribute('data-w2-sheet') || '';
++const inSheet = (H, re) => H.btn(re, H.q('[data-w2-sheet]:not([hidden])') || H.d.createElement('div'));
++const headText = (H) => H.txt(H.q('[data-w2-head] .w2-title'));
++//  새 화면을 켠 채 작업 화면에 들어간다. 항차 쪽 길 잇기 앞이면 [베이뷰 작업] 단추가 남아 있다 — 있으면 누른다.
++async function openNew(voy = kkVoy(), { dict = { KKLC: KK.shipDict }, center = 38, ...opt } = {}) {
++  const H = await openApp(voy, { dict, ls: { t1_scr_work: '1', ...(opt.ls || {}) }, more: opt.more || null, mode: opt.mode });
++  H.watch(true);
++  await tabStart(H);
++  if (!H.q('[data-bayview]')) await H.click(await H.until(() => H.btn(/^베이뷰 작업/)), 500);
++  await sleep(500); await sideOk(H); await keep(H);
++  if (center && !H.q('[data-w2-cn]')) { if (sheetOf(H) !== 'bay') await H.sel('[data-w2-head] .w2-title', 400); await H.sel(`[data-w2-chip="${center}"]`, 800); await keep(H); }
++  return H;
++}
++const toManual = async (H) => { await H.sel('[data-w2-head] .w2-title', 400); await H.click(inSheet(H, /^수동으로$/), 800); };
++
++//  ── ⑩ ⑪ ⑭ 수동 ──
++async function stage10() {
++  console.log('⑩ 수동 — 새 화면의 수동 · ⑪ ◀ 는 나가기 · ⑭ 빈 칸 글');
++  {
++    const H = await openNew(twoBayVoy(), { dict: {}, center: 20 });
++    H.watch(true);
++    await toManual(H);
++    ok('⑩-1 [수동으로] 는 새 화면의 수동(머리줄 «수동» · [자동으로])', /수동/.test(headText(H)) && !!H.q('[data-w2-auto]') && !H.q('[data-w2-card]'), headText(H));
++    ok('⑩-2 옛 표지 0개(한 순간도)', oldMarks(H.d).length === 0 && ![...H.flashed].some((x) => x !== '베이 고르기'), [...oldMarks(H.d), ...H.flashed].join(' '));
++    ok('⑩-3 아래 그림은 그대로 · 칸 손잡이가 있다(지금 수동과 같은 비율)', !!H.q('[data-bayview="view"] [data-bayview-bottom]') && H.q('[data-bayview-top]').style.flex !== '' && !/304px/.test(H.q('[data-bayview-top]').style.flex), H.q('[data-bayview-top]')?.getAttribute('style'));
++    //  장 이름 → 베이 고르기
++    await H.sel('[data-w2-head] .w2-title', 500);
++    ok('⑩-4 수동에서 장 이름을 누르면 위 칸의 베이 고르기(판 없음)', sheetOf(H) === '' && /작업할 베이를 선택하세요/.test(H.d.body.textContent) && /베이 고르기/.test(headText(H)), `${sheetOf(H)} ${headText(H)}`);
++    await H.press(/^B10/, 500); await keep(H);
++    if (H.btn(/^🔵 데크/)) await H.press(/^🔵 데크/, 500);
++    ok('⑩-5 베이·단을 고르면 조회창 · 머리줄도 그 장', /번 데크 작업 중/.test(H.d.body.textContent) && /10/.test(headText(H)) && !/베이 고르기/.test(headText(H)), headText(H));
++    //  [자동으로]
++    H.watch(true);
++    await H.sel('[data-w2-auto]', 1000); await keep(H);
++    ok('⑩-6 [자동으로] 는 고른 장의 새 카드로 돌아온다', !H.q('[data-w2-auto]') && /^TESU000010/.test(cnOf(H)) && !/수동/.test(headText(H)), `${cnOf(H)} ${headText(H)}`);
++    ok('⑩-7 돌아오는 동안 옛 표지 0개', H.flashed.size === 0 && oldMarks(H.d).length === 0, [...H.flashed].join(' '));
++    //  미르 [이동] — 수동에서 오면 자동으로
++    await toManual(H);
++    H.W.__goto.mirGotoRequest({ voyageKey: H.vk, mode: 'discharge', bay: 20, quiet: true }); await sleep(1500); await keep(H);
++    ok('⑩-8 수동에서 미르 [이동] 이 오면 새 화면의 자동 카드(그 베이)', !H.q('[data-w2-auto]') && /^TESU000020/.test(cnOf(H)) && oldMarks(H.d).length === 0, `${cnOf(H)} ${oldMarks(H.d).join(' ')}`);
++    //  ⑪ 수동에서 ◀
++    await toManual(H);
++    H.watch(true);
++    await H.sel('[data-w2-back]', 700);
++    ok('⑪-1 새 수동에서 ◀ 는 나가기(고르기 화면 없음)', !H.q('[data-bayview]') && !H.flashed.has('data-bayview') && !H.q('[data-bayview="pick"]'), H.d.body.textContent.slice(0, 80));
++    ok('⑩-9 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++  {
++    //  ⑩ [작업 이어서] 의 적어 둔 칸이 수동
++    const voy = twoBayVoy();
++    const H = await openApp(voy, { dict: {}, render: false, ls: { t1_scr_work: '1', t1_scr_find: '1' } });
++    H.W.localStorage.setItem(`gm_bayview_last:${voy.key}:discharge`, JSON.stringify({ by: '연막', at: 1767000000000, bay: 20, tier: 'deck', guide: false, twin: false, follow: false }));
++    H.watch(true);
++    H.W.__go(JSON.stringify(voy), voy.key, 'discharge', '연막', { resumeSpot: { kind: 'go', screen: 'bayview', mode: 'discharge' } });
++    await sleep(1200); await sideOk(H); await keep(H);
++    ok('⑩-10 [작업 이어서](수동으로 적어 둔 칸)도 새 수동', !!H.q('[data-w2-head]') && !!H.q('[data-w2-auto]') && /수동/.test(headText(H)), `${headText(H)} ${H.d.body.textContent.slice(0, 80)}`);
++    ok('⑩-11 옛 표지 0개(첫 순간 포함)', oldMarks(H.d).length === 0 && ![...H.flashed].some((x) => x !== '베이 고르기'), [...oldMarks(H.d), ...H.flashed].join(' '));
++    ok('⑩-12 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++}
++
++//  ── ⑫ 처음 한 순간 ──
++async function stage12() {
++  console.log('⑫ 덮개가 뜨는 한 순간 — 옛 자동/수동 단추·베이 고르기가 번쩍이지 않는다');
++  const H = await openNew(kkVoy(), { center: 0 });
++  ok('⑫-1 새 화면이 떴다', !!H.q('[data-work2="1"] [data-w2-head]'), H.d.body.textContent.slice(0, 80));
++  ok('⑫-2 뜨는 동안 덧붙은 것 가운데 옛 표지·베이 고르기 0개', H.flashed.size === 0, [...H.flashed].join(' '));
++  ok('⑭-1 아래 칸에 옛 말(◀ 에서 따라가기)이 없다', !/◀ 에서 따라가기/.test(H.d.body.textContent));
++  ok('⑫-3 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++  H.close();
++}
++
++//  ── ⑮ LOLO ──
++async function stage15() {
++  console.log('⑮ LOLO 조회 — 새 그림');
++  for (const on of [true, false]) {
++    const voy = kkVoy();
++    const H = await openApp(voy, { render: false });
++    H.watch(true);
++    H.W.__panel({ voyage: voy, voyageKey: voy.key, inspector: '연막', mode: 'discharge', isLoloShip: true, workOn: on, onOpenContainer() {} });
++    await sleep(600);
++    if (on) {
++      ok('⑮-1 LOLO — 베이 고르기 없이 조회 칸', !!H.q('input') && !/작업할 베이를 선택하세요/.test(H.d.body.textContent) && /RORO\/LOLO/.test(H.d.body.textContent), H.d.body.textContent.slice(0, 120));
++      ok('⑮-2 옛 표지 0개', oldMarks(H.d).length === 0 && H.flashed.size === 0, [...oldMarks(H.d), ...H.flashed].join(' '));
++      const add = H.btn(/초과 컨 추가/);
++      ok('⑮-3 초과 컨 추가 단추는 새 화면 크기(48px)', !!add && /min-h-\[48px\]/.test(add.className), add && add.className);
++    } else {
++      const add = H.btn(/초과 컨 추가/);
++      ok('⑮-4 끄면 지금 그림(초과 컨 추가 단추 종전 크기)', !!add && !/min-h-\[48px\]/.test(add.className), add && add.className);
++    }
++    ok(`⑮-5 화면 오류 없음(${on ? '켬' : '끔'})`, !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++}
++
++//  ── ㉱ 자리 지키기 ──
++async function stage20() {
++  console.log('㉱ 화면을 바꿔도 하던 자리 그대로 · 해치 보고는 한 번');
++  {
++    const H = await openNew();
++    const first = cnOf(H);
++    await H.sel('[data-w2-small="other"]', 600);
++    await H.click(inSheet(H, /^BEAU2297940/), 700);
++    const goT = () => H.txt(H.q('[data-w2-go]'));
++    const goOld = () => [...H.d.querySelectorAll('button')].map((x) => H.txt(x)).find((t) => /양하확인 — BEAU2297940/.test(t)) || '';
++    const picked = cnOf(H), head = headText(H), go = goT();
++    ok('㉱-1 «다른 컨» 에서 다른 컨을 골랐다', /고른 컨/.test(go), `${first} → ${picked} · ${go}`);
++    H.W.__pick.setWorkNew(false); await sleep(700);
++    ok('㉱-2 끄면 지금 화면에 고른 것이 그대로', !H.q('[data-w2-head]') && !!goOld(), `${oldCn(H)} / ${H.d.body.textContent.slice(0, 80)}`);
++    H.W.__pick.setWorkNew(true); await sleep(700);
++    ok('㉱-3 다시 켜면 같은 장·단·같은 고른 컨', cnOf(H) === picked && headText(H) === head && goT() === go, `${cnOf(H)} ${headText(H)} ${goT()} / ${head} ${go}`);
++    ok('㉱-4 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++  {
++    const H = await openNew(twoBayVoy(), { dict: {}, center: 20 });
++    await toManual(H);
++    await H.sel('[data-w2-head] .w2-title', 500);
++    await H.press(/^B10/, 500); if (H.btn(/^🔵 데크/)) await H.press(/^🔵 데크/, 500);
++    H.W.__pick.setWorkNew(false); await sleep(700);
++    ok('㉱-5 새 수동에서 끄면 지금 수동 · 같은 베이·단', !H.q('[data-w2-head]') && /10번 데크 작업 중/.test(H.d.body.textContent), H.d.body.textContent.slice(0, 120));
++    H.W.__pick.setWorkNew(true); await sleep(700);
++    ok('㉱-6 다시 켜면 새 수동 · 같은 베이·단', !!H.q('[data-w2-auto]') && /10번 데크 작업 중/.test(H.d.body.textContent) && oldMarks(H.d).length === 0, `${headText(H)} ${oldMarks(H.d).join(' ')}`);
++    ok('㉱-7 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++  {
++    //  데크 끝 [해치커버 오픈] — 장수 확인 창이 떠 있는 동안 화면을 바꾸고 확인
++    const H = await openNew(deckDoneVoy(), { dict: HDICT, center: 6 });
++    const openBtn = () => H.btn(/해치커버 오픈/) || H.q('[data-w2-go]');
++    if (!H.q('[data-hatch-confirm]')) await H.click(openBtn(), 700);
++    if (!H.q('[data-hatch-confirm]')) await H.click(openBtn(), 700);
++    const had = !!H.q('[data-hatch-confirm]');
++    H.W.__pick.setWorkNew(false); await sleep(600);
++    H.W.__pick.setWorkNew(true); await sleep(600);
++    ok('㉱-8 장수 확인 창은 화면을 바꿔도 하나 남는다', had && H.d.querySelectorAll('[data-hatch-confirm]').length === 1, `${had} ${H.d.querySelectorAll('[data-hatch-confirm]').length}`);
++    const m = H.q('[data-hatch-confirm]');
++    if (m) { if (m.querySelector('[data-hatch-ok]').disabled) await H.click(m.querySelector('[data-hatch-count="1"]'), 200); await H.click(m.querySelector('[data-hatch-ok]'), 900); }
++    const reports = () => Object.values(H.W.__memdb.voyages[H.vk].reports || {}).filter((r) => r.type === 'hatch' && r.action === 'open');
++    H.W.__pick.setWorkNew(false); await sleep(600); H.W.__pick.setWorkNew(true); await sleep(600);
++    ok('㉱-9 해치 오픈 보고는 정확히 한 번', reports().length === 1, `${reports().length}`);
++    ok('㉱-10 화면 오류 없음', !H.errs.length, H.errs.slice(0, 3).join(' / '));
++    H.close();
++  }
++}
++
++//  ── ㉲ 저장 같음 ── 옛 수동과 새 수동에서 같은 컨을 싱글·트윈으로 확인
++async function stage30() {
++  console.log('㉲ 옛 수동과 새 수동의 쓰기가 같다');
++  const LASTDONE = Object.keys(kkVoy().discharge.completed).length;
++  const done0 = (H) => Object.keys(H.W.__memdb.voyages[H.vk].discharge.completed || {}).length - LASTDONE;
++  const run = async (on, twin) => {
++    const voy = kkVoy();
++    const H = await openApp(voy, { dict: { KKLC: KK.shipDict }, ls: on ? { t1_scr_work: '1' } : {} });
++    await tabStart(H);
++    if (!H.q('[data-bayview]')) await H.click(await H.until(() => H.btn(/^베이뷰 작업/)), 500);
++    if (on) { await sleep(500); await sideOk(H); await keep(H); if (sheetOf(H) !== 'bay') await H.sel('[data-w2-head] .w2-title', 400); await H.click(inSheet(H, /^수동으로$/), 800); if (!H.q('[data-w2-auto]')) return { err: '새 수동이 안 떴다', H }; }
++    else { await H.press(/수동 · 싱글$/, 600); await sideOk(H); }
++    if (!/작업할 베이를 선택하세요/.test(H.d.body.textContent)) { const b = H.btn(/^베이 변경$/); if (b) await H.click(b, 500); }
++    await H.press(/^B[\d·]*38/, 500); await keep(H); if (H.btn(/^🔵 데크/)) await H.press(/^🔵 데크/, 500);
++    if (twin) await H.press(/트윈$/, 500);
++    const n0 = H.W.__memlog.length;
++    const input = [...H.d.querySelectorAll('input')].find((i) => i.type !== 'file' && i.type !== 'checkbox');
++    await H.type(input, twin ? '4558' : '4409');
++    for (let i = 0; i < 2; i += 1) {
++      const go = [...H.d.querySelectorAll('button')].find((b) => /양하 ?확인|둘 다|모두 완료|✅ ?양하|양하 ?완료/.test(H.txt(b)) && !/보고|시작|취소|✓ 완료/.test(H.txt(b)) && !b.disabled);
++      if (!go) break;
++      await H.click(go, 900);
++      if (done0(H)) break;
++    }
++    if (!done0(H)) console.log('    덮개: ' + H.txt(H.q('[data-bayview]')).slice(0, 400));
++    //  쓰기 자리(op·path)와 끝난 뒤의 항차 자료(시각 숫자는 누름 수가 달라 지운다)를 함께 견준다. 작업 활동 알림(inspectors)은 화면 안 누름 차례마다 달라 뺀다.
++    const writes = H.W.__memlog.slice(n0).filter((x) => !/^inspectors\//.test(x.path)).map((x) => `${x.op} ${x.path}`);
++    writes.push(JSON.stringify(H.W.__memdb.voyages[H.vk]).replace(/17\d{11}/g, 'T').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T'));
++    const done = Object.keys(H.W.__memdb.voyages[H.vk].discharge.completed || {}).sort();
++    return { writes, done, H };
++  };
++  for (const twin of [false, true]) {
++    const tag = twin ? '트윈' : '싱글';
++    const a = await run(false, twin), b = await run(true, twin);
++    ok(`㉲-${tag} 1 옛 수동에서 확인됐다(${(a.done || []).length - LASTDONE}대)`, !a.err && a.done.length - LASTDONE === (twin ? 2 : 1), a.err || `${a.done} ${a.H.d.body.textContent.slice(0, 200)}`);
++    ok(`㉲-${tag} 2 새 수동의 쓰기·항차 자료가 같다(쓰기 ${(a.writes || []).length - 1}줄)`, !a.err && !b.err && a.writes.length > 1 && JSON.stringify(a.writes) === JSON.stringify(b.writes) && JSON.stringify(a.done) === JSON.stringify(b.done), b.err || `옛 ${JSON.stringify(a.writes.slice(0, -1))} ／ 새 ${JSON.stringify(b.writes.slice(0, -1))} 자료 ${a.writes.at(-1) === b.writes.at(-1)}`);
++    ok(`㉲-${tag} 3 화면 오류 없음`, !a.H.errs.length && !b.H.errs.length, [...a.H.errs, ...b.H.errs].slice(0, 3).join(' / '));
++    a.H.close(); b.H.close();
++  }
++}
++
++const STAGES = { 10: stage10, 12: stage12, 15: stage15, 20: stage20, 30: stage30 };
++(async () => {
++  try { SRC = bundle(); } catch (e) { console.log('✘ 묶기 실패 ' + String(e.stderr || e.message).slice(0, 800)); process.exit(1); }
++  for (const [k, f] of Object.entries(STAGES)) if (!ONLY.length || ONLY.includes(k)) { try { await f(); } catch (e) { ok(`묶음 ${k} 실행`, false, e.stack || e.message); } }
++  console.log(`\n2단 길 잇기(작업 쪽) 연막 — ${n}개 중 실패 ${bad}개`);
++  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* 임시 폴더 */ }
++  process.exit(bad ? 1 : 0);
++})();
+diff --git a/tools/smoke_split.cjs b/tools/smoke_split.cjs
+index 12e095c..98fa87a 100644
+--- a/tools/smoke_split.cjs
++++ b/tools/smoke_split.cjs
+@@ -133,6 +133,13 @@ function fallbacks() {
+     { label: 'X-RAY', file: 'src/components/XrayTab.jsx', fn: 'XrayTab', on: (v) => ({ isNewXrayOn: () => v }), props: () => ({}), doors: (o, n) => ({ XrayOld: o, XrayNew: n }) },
+     { label: '업로드', file: 'src/pages/VoyagePage.jsx', fn: 'DataTab', on: () => ({}), props: (v) => ({ findUi: v }), doors: (o, n) => ({ DataOld: o, DataNew: n }) },
+     { label: '한꺼번에 놓는 칸', file: 'src/pages/VoyagePage.jsx', fn: 'OneDropBox', on: () => ({}), props: (v) => ({ findUi: v }), doors: (o, n) => ({ OneDropOld: o, OneDropNew: n }) },
++    //  2단 작업 쪽 — 문패가 틀까지 그려서, 그려진 것 가운데 그림 표시(<i>)만 뽑아 본다(marks = 그림 자리 수).
++    { label: '자동 가이드', file: 'src/components/GuidedWorkPanel.jsx', fn: 'GuidedWorkPanel', on: () => ({ useGuide: () => ({ mode: 'discharge' }) }), props: (v) => ({ w2: v ? {} : null }), doors: (o, n) => ({ Old: { GuideOld: o }, New: { GuideNew: n } }) },
++    { label: '작업 덮개(머리·도구·빈 칸)', file: 'src/components/BayViewWork.jsx', fn: 'BayViewWork', marks: 3, props: () => ({}),
++      on: (v) => ({ useWorkFace: () => v, useBayView: () => ({ step: 'view', w2On: v, barOn: false, gridBay: null, isWide: false, searchPanelProps: {} }), ViewCraneBar: () => null, SearchPanel: () => null, BayPlan: () => null, FitBox: () => null }),
++      doors: (o, n) => { const lay = () => ({ top: {}, handle: true, bottom: {} }); return { Old: { BayHeadOld: o, BayUnderOld: null, BayToolsOld: o, BayEmptyOld: o, layOld: o && lay }, New: { BayHeadNew: n, BayToolsNew: n, BayEmptyNew: n, layNew: n && lay } }; } },
++    { label: '작업 시작 칸(위 덩어리·수동)', file: 'src/components/SearchPanel.jsx', fn: 'SearchPanel', marks: 2, props: () => ({}), on: (v) => ({ useSearchPane: () => ({ nu: v }), ExtraContainerModal: () => null, GuidedWorkPanel: () => null }),
++      doors: (o, n) => ({ Old: { SearchTopOld: o, ManualOld: o }, New: { SearchTopNew: n, ManualNew: n } }) },
+   ];
+   for (const g of GATES) {
+     const js = esbuild.transformSync(fnSource(g.file, g.fn), { loader: 'jsx', jsx: 'transform' }).code;
+@@ -144,7 +151,8 @@ function fallbacks() {
+         let got;
+         try { got = renderToStaticMarkup(React.createElement(new Function(...Object.keys(env), `${js}\nreturn ${g.fn};`)(...Object.values(env)), g.props(chosen))); }
+         catch (e) { got = e.message; }
+-        if (got !== `<i>${want}</i>`) wrong.push(`${chosen ? '새' : '옛'} 고르기 · ${door} → ${got}`);
++        if (g.marks) got = (got.match(/<i>[^<]*<\/i>/g) || [got]).join('');
++        if (got !== `<i>${want}</i>`.repeat(g.marks || 1)) wrong.push(`${chosen ? '새' : '옛'} 고르기 · ${door} → ${got}`);
+       }
+     }
+     ok(!wrong.length, `${g.label} — 고른 그림이 뜨고, 한쪽 문이 null 이면 남은 그림이 뜬다`, wrong.join(' | '));
+diff --git a/tools/smoke_work571.cjs b/tools/smoke_work571.cjs
+index eba083b..9ce6158 100644
+--- a/tools/smoke_work571.cjs
++++ b/tools/smoke_work571.cjs
+@@ -653,7 +653,7 @@ async function stage5() {
+     const c0 = H.W.__memlog.filter((x) => /^voyages\//.test(x.path)).length;
+     ok('⑤-1 처음은 판이 없다', sheetOf(H) === '');
+     await press5(H, '[data-w2-head] .w2-title', 'bay', '⑤-2 장 이름을 누르면 장 판');
+-    ok('⑤-3 장 판에 [닫기]·앞/뒤 장·호기 바꾸기·수동·기존 방식', !!q1(H, '[data-w2-close]') && [/앞 장/, /뒷 장/, /호기 바꾸기/, /^수동으로$/, /^기존 방식으로$/].every((re) => [...H.d.querySelectorAll('[data-w2-sheet] button')].some((b) => re.test(H.txt(b)))), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 120));
++    ok('⑤-3 장 판에 [닫기]·앞/뒤 장·호기 바꾸기·수동·배 화면', !!q1(H, '[data-w2-close]') && [/앞 장/, /뒷 장/, /호기 바꾸기/, /^수동으로$/, /^배 화면으로$/].every((re) => [...H.d.querySelectorAll('[data-w2-sheet] button')].some((b) => re.test(H.txt(b)))), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 120));
+     ok('⑤-4 터미널 기준 호기 줄이 있다', !!q1(H, '[data-w2-crane="2"]'), H.txt(q1(H, '[data-w2-sheet]')).slice(0, 160));
+     await shut(H); ok('⑤-5 [닫기]로 판만 닫힌다', sheetOf(H) === '' && !!q1(H, '[data-w2-head]'));
+     await press5(H, '[data-w2-small="more"]', 'more', '⑤-6 더보기 판');
+@@ -733,9 +733,10 @@ async function stage5() {
+     ok('⑤-27 장 판에서 고르면 그 장의 카드 · 판은 닫힌다', /^TESU000010/.test(cnOf(H)) && sheetOf(H) === '', `${cnOf(H)} ${sheetOf(H)}`);
+     await H.sel('[data-w2-head] .w2-title', 400);
+     await H.click(inSheet(H, /^수동으로$/), 700);
+-    ok('⑤-28 [수동으로] 는 지금 화면의 수동', !q1(H, '[data-w2-head]') && !!q1(H, '[data-bayview="view"]'));
+-    await H.press(/자동 가이드$/, 700); await keep(H);
+-    ok('⑤-29 거기서 [자동 가이드] 를 누르면 새 화면으로 돌아온다', !!q1(H, '[data-w2-head]'), H.d.body.textContent.slice(0, 80));
++    //  2단 — 수동도 새 화면이다(옛 띠 줄·옛 자동/수동 단추 없음). 돌아오는 길은 새 수동의 [자동으로].
++    ok('⑤-28 [수동으로] 는 새 화면의 수동', !!q1(H, '[data-w2-head]') && /수동/.test(H.txt(q1(H, '[data-w2-head] .w2-title'))) && !!q1(H, '[data-w2-auto]') && !q1(H, '[data-w2-card]') && ![...H.d.querySelectorAll('button')].some((b) => /^(🤖 자동 가이드|✋ 수동)$/.test(H.txt(b))), H.d.body.textContent.slice(0, 120));
++    await H.sel('[data-w2-auto]', 900); await keep(H);
++    ok('⑤-29 거기서 [자동으로] 를 누르면 새 화면의 자동 카드로 돌아온다', !!q1(H, '[data-w2-head]') && !q1(H, '[data-w2-auto]') && /^TESU000010/.test(cnOf(H)), `${cnOf(H)} ${H.d.body.textContent.slice(0, 80)}`);
+     H.close();
+   }
+   {

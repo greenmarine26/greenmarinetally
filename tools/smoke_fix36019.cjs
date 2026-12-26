@@ -1,6 +1,7 @@
 // 3.60-19 연막검사 — 다수결 6건(검수사 2026-09-25 12:22 «보안건만 보류하고 나머지는 클로드들의 제안대로 전부 승인») + M40 보관소 폴백 제거
 //   V1 평택분 판정 utils.isPtk 한 벌(7곳) · V3 정본 삭제는 휴지통(archive_trash) 경유 강제 · V4 업로드 6함수 assertCanWork · V7 씰 구간 자릿수 · V8 판독 모델 404 폴백 · V9 자동 별칭 임계 0.9 · M40
 //   firebase.js 는 실소스를 그대로 묶고 firebase/app·firebase/database 만 메모리 스텁(NODE_PATH)으로 갈아 끼운다 — 실제 쓰기 없음.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

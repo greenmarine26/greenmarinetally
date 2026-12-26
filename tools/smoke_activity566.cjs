@@ -2,6 +2,7 @@
 //   고정본은 실물(OBWH 2825E 2026-12-23 — 호기 등록·보고·이력 꼴 그대로 · 컨번호는 지어낸 것). 실 Firebase 로 나가는 통로는 없다(메모리 DB).
 //   실행 — node tools/smoke_activity566.cjs [repoRoot]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

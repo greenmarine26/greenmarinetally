@@ -1,6 +1,7 @@
 // 앞 항구(인천) 출항 한 줄 연막검사 — 판정 갈래·실자료 표본·항로표 KMV·미르 물음·홈(옛·새)과 항차 화면 렌더.
 //   표본은 2026-12-25 실자료(PSA 선석표 NSDC-0063 · 인천 도선 DONGJIN CONTINENTAL · 항차 NSDC_2612N·DJCT_0231E·SWSR_2613N)를 줄인 것이고 기대 글은 손으로 적었다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync, execFileSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

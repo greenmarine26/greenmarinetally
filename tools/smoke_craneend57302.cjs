@@ -1,6 +1,7 @@
 // 역할: «한 호기 완료 보고가 다른 호기 폰을 끝난 모드로 만든다»(총괄 지시 #15, 2026-12-25) 연막검사 — 판정 utils.craneModeDoneOf 와 자동 가이드 화면(해치 물음).
 //   실자료는 OBWH 2819E·2817E · MCAP 649N · ATPR 2657W 의 보고·완료 시각·호기만(사람 이름·컨번호는 지움). firebase 는 가짜라 실 DB 통로가 없다. 실행 — node tools/smoke_craneend57302.cjs <repoRoot>.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());

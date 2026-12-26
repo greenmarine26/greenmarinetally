@@ -4,6 +4,7 @@
 //   ⑨ 시프팅 컨은 MFN 아님 ⑩ 세관 목록 없는 배·EDI 평택분·누락 표식은 종전 그대로 ⑪ 작업 중(남은 목록 컨이 MFN 보다 많음)은 말하지 않음 ⑫ 다른 배 전후 같음 ⑬ 수석 상황판 알림 렌더 ⑭ 화면 소스 자리.
 //   실행 — node tools/smoke_mfnmgn54301.cjs [저장소 루트]. 번들이 안 묶이면 실패다(건너뜀 없음).
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');

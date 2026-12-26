@@ -1,6 +1,7 @@
 // 5.70-02 연막검사 — 검수원 작업 화면 수리 7건(닫기 뒤 데크 · 선적 홀드 끝 · 두 번 누름 · 호기 물음 한 번 · 중단 뒤 재개 띠 · 양하 취소 글 · 베이모드 첫 테두리)
 //   실제 화면(VoyagePage)을 jsdom 에 띄워 단추를 누른다. DB 는 메모리 스텁이라 실 Firebase 로 나가는 통로가 없다. 실행 — node tools/smoke_workfix57002.cjs [repoRoot]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

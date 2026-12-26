@@ -2,6 +2,7 @@
 //   검수사 2026-11-28 12:48 «양하리스트에 양하로 등록되어 있다면 양하분입니다. 추후 재선적 하더라도» · 12:51 «선사 메일 불일치 입니다».
 //   실자료 MAMP 646N(tools/fixtures/reload52902_mamp646n.json) — 고치기 전 양하 185 · 시프팅 3 · 배정표 1대와 불일치.
 //   실행 — node tools/smoke_reload52902.cjs <repoRoot> <번들>. 실패하면 빌드를 세운다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();
 const bundle = process.argv[3];

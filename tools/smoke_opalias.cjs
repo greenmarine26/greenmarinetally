@@ -1,6 +1,7 @@
 // 마감텔리 선사 칸 — 선적 DWS 를 CSC·DSL 로 가르고 규격 칸이 정본과 같은지 잰다(3.31).
 //   김명보 부장 메모 2026-09-08 «선적 dws ==csc dsl로 구분» · 정본 마감텔리 22건 실측.
 //   ⚠ 검사는 되도록 **동작**으로 잰다 — 소스 문자열만 물면 서식이 바뀔 때 조용히 통과한다(감사 지적).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');

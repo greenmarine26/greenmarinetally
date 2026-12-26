@@ -2,3 +2,7 @@
 export { default as HomeOld, ShipRow, ShipDetail, ShipOpenButtons } from './HomeOld.jsx';
 export { default as XrayOld } from './XrayOld.jsx';
 export { default as DataOld, OneDropBox as OneDropOld } from './DataOld.jsx';
+export { default as VoyageOld, VoyageBodyOld } from './VoyageOld.jsx';
+export { BayPickOld, BayHeadOld, BayUnderOld, BayToolsOld, BayEmptyOld, layOld } from './BayOld.jsx';
+export { GuideOld } from './GuideOld.jsx';
+export { SearchTopOld, ManualOld } from './SearchOld.jsx';

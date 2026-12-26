@@ -1,4 +1,5 @@
 // 4.74 연막검사 — 베이뷰 호기 고르기 막기 · 현재 호기 판정(로그인 지정 vs 작업 중 바꾼 호기) · 배 목록 줄 대기 표시
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const eh = require('./loadEquipHold.cjs')('.');
 const { equipHolderOf } = new Function(eh + '; return { equipHolderOf };')();

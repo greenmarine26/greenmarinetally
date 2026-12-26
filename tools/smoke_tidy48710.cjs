@@ -1,5 +1,6 @@
 // 4.87-10 연막검사 — 업데이트 미리받기(sw 설치)·청크 고정(vendor·baydict·PDF 동적)·토스트 위로·아이폰 안전 영역·베이 안내 띠 자리·공지 띠 높이(--bc-h). 실행 — node tools/smoke_tidy48710.cjs <저장소 루트> (빌드 뒤)
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 let n = 0, bad = 0;

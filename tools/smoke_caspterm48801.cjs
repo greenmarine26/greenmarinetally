@@ -1,6 +1,7 @@
 // 4.88-01 카스피(CASP) 용어 연막검사 — 출력 머리·단추 글자·미르 알아듣기(옛 말·새 말 모두)·미르 답 문장·콘앱 같은 답·보이는 «카고플랜» 0
 //   실행 — node tools/smoke_caspterm48801.cjs <repoRoot>
 //   검수사 2026-11-12 «검수앱의 카고플랜 용어를 전부 없애고 공통용어를 사용하게» · «출력물은 영어로» · «미르는 전부 알아 들어야 합니다 카고플랜 까지도»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');

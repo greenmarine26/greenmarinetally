@@ -3,6 +3,7 @@
 //   ① 소스 배선(두 호출부가 holdDeckGateOf 한 함수) ② 순수 판정 — 보드 실데이터 전 장에서 «옛 규칙(자기 장 데크)» 과 비교 ③ 화면 — 양하 B11(데크 없음·이웃 B10 데크 16) 홀드 단추 잠김 · B10 잠김(자기 장) · 데크 다 내린 뒤 열림 · 선적은 규칙 미적용.
 //   실행 — node tools/smoke_hold481.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

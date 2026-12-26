@@ -1,5 +1,6 @@
 // 3.60-03 연막검사 — 전체 진단(2026-09-24)에서 고친 기록 오염 8건이 되살아나면 배포를 막는다.
 //   실소스를 esbuild 로 묶어 실제로 돌린다(스텁 Firebase — 쓰기 없음). 소스 문자열 검사는 «배선» 항목(key·scope·unsub)에만 쓴다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

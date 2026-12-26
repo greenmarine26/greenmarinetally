@@ -60,7 +60,7 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
   listPlace = null,
   //  5.64 — 비어 있는 키자리(keySlots.keySlotInfoOf 결과). 양하는 노란 «키», 선적은 막힌 칸(X·«키»)으로 그린다.
   keyInfo = null
-}) {
+, wideGrid = false}) {
   const [pageIdx, setPageIdx] = useState(0);
   const [allBaysMode, setAllBaysMode] = useState(true); // 기본 ON: 모든 베이 세로 스크롤
   const [view3D, setView3D] = useState(false); // V7.97: 3D 입체 베이뷰 토글
@@ -957,7 +957,7 @@ export default function BayPlan({ containers, compMap, xrayMap, restowMap, mode,
           // V7.99-11 (메모8): scroll-snap 제거 — 베이를 한 화면에 한 개씩 스냅하던 것이
           //   "23 (24)25를 같이 보고 싶다"를 막았다. 스냅 없이 이어 그리면 한 화면에 여러 베이가
           //   들어오고, 베이 선택 시 scrollIntoView(block:'start')로 그 베이가 맨 위로 와 아래 베이도 보인다.
-          <div className="space-y-3">
+          <div className={wideGrid ? 'grid grid-cols-2 gap-3 items-start' : 'space-y-3'}>{/* 컴의 새 항차 화면(1280 이상)은 두 줄 */}
             {pages.map((page, pIdx) => (
               <div key={pIdx} id={`bay-page-${pIdx}`}>
                 <BayPage gkWideCns={_gkWide ? _gkWide.widenedCns : null}

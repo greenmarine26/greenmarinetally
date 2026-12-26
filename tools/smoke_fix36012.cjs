@@ -1,4 +1,5 @@
 // 3.60-12 연막검사 — 규격 길이 분류 한 벌(진단 M5): 장비코드(DCHC·DC20·RF40)를 라벨이 못 풀거나, 마감텔리·WORKING REPORT·검수 리스트가 같은 컨을 다른 칸에 세우면 배포를 막는다. 실소스 실행.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

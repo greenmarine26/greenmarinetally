@@ -1,4 +1,5 @@
 // 3.61-01 연막검사 — RZOR 선사 리스트 리퍼 «40RE»·«40RF» 는 높이를 말하지 않는다(utils.isoTriad). 픽스처는 RZOR_R105E 양하 실데이터 + R103E 건화물 1대.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

@@ -1,5 +1,6 @@
 // 5.17 연막검사 — 베이모드에서 베이 옮기기(◀ 장 · 장 목록 · 장 ▶) · 남은 컨이 있는 장만 · 판정 한 벌
 //   검수사 2026-11-20 «검수앱 자동모드 베이모드에서 베이이동시 선택 방법은?» → «넣어 주세요»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bm517_'));

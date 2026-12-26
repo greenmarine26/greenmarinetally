@@ -2,6 +2,7 @@
 //   고정본은 실물에서 옮긴 작은 것 — 이력은 DXQD 2649E 의 XRAY 열 대(시각 그대로 · 컨번호는 지어낸 것), TXT 는 메일박스 실물의 첫머리만(컨번호 없음 · ASC 만 앱이 내보내는 머리 꼴). 실 Firebase 로 나가는 통로는 없다. 번들이 안 묶여도 실패다(건너뜀 없음).
 //   실행 — node tools/smoke_ownact565.cjs [repoRoot]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

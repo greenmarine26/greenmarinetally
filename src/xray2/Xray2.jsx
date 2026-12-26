@@ -1,4 +1,5 @@
 // X-RAY 봉인 새 화면 — 번호 넣기(뒤 세 자리)와 현장에서 봉인 두 단계. 자료·판정·저장·출력은 src/xray/useXray.js 의 한 벌을 넘겨받아 쓰고 여기서는 그리기와 손놀림만 한다.
+import useIsWide from '../useIsWide.js';
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown, ChevronUp, Printer } from 'lucide-react';
 import { xraySealCheckOf } from '../utils.js';
@@ -84,6 +85,7 @@ export default function Xray2(p) {
   const [sealBy, setSealBy] = useState('');           // «봉인한 사람» — 비어 있으면 로그인한 사람(화면을 나갔다 오면 되돌아온다)
   const [sheet, setSheet] = useState(null);           // { type: 'del'|'who'|'person'|'partner'|'prefix', cn }
   const [open, setOpen] = useState(false);            // 접힌 «서류 머리»
+  const wide = useIsWide();                           // 컴 — 두 칸(왼쪽 컨 줄 · 오른쪽 서류 머리)
   //  치는 중인 칸은 한 곳뿐이다. blur 와 Enter 가 같은 순간에 오므로 ref 가 먼저다.
   const editRef = useRef(null);
   const [edit, setEditState] = useState(null);        // { cn, mode: 'tail'|'full', start, text, prefix }
@@ -348,12 +350,26 @@ export default function Xray2(p) {
   const target = sheet && sheet.cn ? rows.find((r) => r.cn === sheet.cn) : null;
   const close = () => setSheet(null);
 
+  //  «서류 머리 · 검수예정 목록» 한 벌 — 폰은 아래 접힌 칸, 컴(1024 이상)은 오른쪽 칸에 늘 편다
+  const foldBody = (
+    <>
+              <div className="flex flex-wrap gap-1.5">
+                {[{ k: '', t: 'X-RAY 대상', n: counts._all }, ...kinds.map((x) => ({ k: x.k, t: x.k, n: counts[x.k] || 0 }))].map((x) => (
+                  <button key={x.k || 'all'} type="button" data-x2-kind={x.k || 'all'} aria-pressed={kindFilter === x.k} onClick={() => setKindFilter(x.k)}
+                    className={`${kindFilter === x.k ? MAIN : PLAIN} h-11 px-3 text-sm`}>{x.t}<span className="mono ml-1.5">{x.n}</span></button>
+                ))}
+              </div>
+              {mrnBlock}
+              {icBlock}
+    </>
+  );
+
   return (
     <div className="fixed left-0 right-0 z-[45] bg-ink-950 text-dim-100 flex justify-center" data-x2-root="1"
       style={{ top: box ? box.top : 0, height: box ? box.h : '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       <style>{`[data-x2-root] .x2-cn .cn-l{color:rgb(var(--act));}`}</style>
-      <div className="relative w-full max-w-[480px] h-full">
-      <div className="h-full overflow-y-auto flex flex-col" data-x2-scroll="1"
+      <div className={wide ? 'relative w-full max-w-[960px] h-full flex' : 'relative w-full max-w-[480px] h-full'}>
+      <div className={wide ? 'h-full overflow-y-auto flex flex-col flex-1 min-w-0' : 'h-full overflow-y-auto flex flex-col'} data-x2-scroll="1"
         onPointerDownCapture={hold} onPointerUpCapture={() => release(700)} onPointerCancelCapture={() => release(0)} onClickCapture={() => release(0)}>
         <div className="h-14 shrink-0 sticky top-0 z-10 flex items-center gap-1.5 px-2 border-b border-line bg-ink-900">
           <button type="button" data-x2-back="1" aria-label="뒤로" onClick={() => { flush(); if (onBack) onBack(); }} disabled={!onBack}
@@ -440,27 +456,24 @@ export default function Xray2(p) {
           </div>
         </>)}
 
-        <div className={`shrink-0 px-3 py-2 ${typing && !open ? 'hidden' : ''}`} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}>
+        {!wide && <div className={`shrink-0 px-3 py-2 ${typing && !open ? 'hidden' : ''}`} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}>
           <button type="button" data-x2-fold="1" aria-expanded={open} onClick={() => { flush(); setOpen(!open); }}
             className={`${PLAIN} w-full h-12 px-3 text-sm flex items-center justify-between gap-2`}>
             <span className="truncate">서류 머리 · 검수예정 목록{!!rows.length && !head.mrn && <b className="text-rose-300"> · MRN 없음</b>}{mrnBad && !!head.mrn && <b className="text-rose-300"> · MRN 다름</b>}</span>
             {open ? <ChevronDown className="w-5 h-5 shrink-0" /> : <ChevronUp className="w-5 h-5 shrink-0" />}
           </button>
           {open && (
-            <div className="mt-2 max-h-[38vh] overflow-y-auto space-y-2" data-x2-foldbody="1">
-              <div className="flex flex-wrap gap-1.5">
-                {[{ k: '', t: 'X-RAY 대상', n: counts._all }, ...kinds.map((x) => ({ k: x.k, t: x.k, n: counts[x.k] || 0 }))].map((x) => (
-                  <button key={x.k || 'all'} type="button" data-x2-kind={x.k || 'all'} aria-pressed={kindFilter === x.k} onClick={() => setKindFilter(x.k)}
-                    className={`${kindFilter === x.k ? MAIN : PLAIN} h-11 px-3 text-sm`}>{x.t}<span className="mono ml-1.5">{x.n}</span></button>
-                ))}
-              </div>
-              {mrnBlock}
-              {icBlock}
-            </div>
+            <div className="mt-2 max-h-[38vh] overflow-y-auto space-y-2" data-x2-foldbody="1">{foldBody}</div>
           )}
-        </div>
+        </div>}
 
       </div>
+      {wide && (
+        <aside className="w-[440px] shrink-0 h-full overflow-y-auto border-l border-line px-3 py-3 space-y-2" data-x2-side="1">
+          <div className="text-sm font-black">서류 머리 · 검수예정 목록{!!rows.length && !head.mrn && <b className="text-rose-300"> · MRN 없음</b>}{mrnBad && !!head.mrn && <b className="text-rose-300"> · MRN 다름</b>}</div>
+          {foldBody}
+        </aside>
+      )}
 
         {sheet && sheet.type === 'again' && target && (
           <Sheet type="again" title={`${sheet.by} 이름으로 다시 저장할까요?`}>

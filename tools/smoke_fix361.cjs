@@ -1,6 +1,7 @@
 // 3.61 연막검사 — 구조 판 B(사진은 항차 밖 photos/{항차}) : 쓰기 3함수가 새 자리+색인에, 읽기는 새 자리→옛 자리, 삭제는 둘 다, 화면 소비처가 photosAll·photoIndex 를 쓴다.
 //   firebase.js 는 실소스를 묶고 firebase/app·database·storage·messaging 만 메모리 스텁(NODE_PATH)으로 — 실제 쓰기 없음.
 //   firebase.js 는 실소스를 묶고 firebase/app·database·storage·messaging 만 메모리 스텁(NODE_PATH)으로 — 실제 쓰기 없음.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

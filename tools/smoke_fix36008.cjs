@@ -1,4 +1,5 @@
 // 3.60-08 연막검사 — 기존 records 를 못 읽으면 리스트 저장이 멈추는가(현장 기록 통째 덮기 금지, 진단 T8). 실소스 + 메모리 스텁 Firebase.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

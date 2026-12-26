@@ -1,5 +1,6 @@
 // 5.17-01 연막검사 — 출항 시각 한 벌(badgeRule.departAtOf) · 작업 시작보다 앞선 출항은 받지 않는다
 //   검수사 2026-11-21 «시간계산이 맞나요? 작업 시작도 안했는데 출항시간이 다 되었나요?» (PCSZ 2635E — PORT-MIS 최초 신고 출항 08:00 · 선석배정 10:00~익일 09:00 · 도선 출항 익일 21:00)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dp5171_')), 'b.cjs');

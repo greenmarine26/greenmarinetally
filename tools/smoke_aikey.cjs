@@ -1,6 +1,7 @@
 // 공용 AI 키 연막검사 (3.43 판 C) — 실소스 번들(gemini.js·mixerUpload.js·mirModel.js)에 fetch 스텁을 물려 «여섯 창구가 전부 공용 키(검수사 부담) 한 벌로, 타임아웃과 기록을 달고 도는가»를 잰다.
 //   검수사 2026-09-10 «1번인데 회사 유료키가 아니고 제가 부담합니다» — 키는 RTDB mir_config 한 칸, 소스에 없다.
 //   ⚠ 모델 응답은 스텁이다 — 모델 품질이 아니라 **키 고르기·타임아웃·기록·배선**을 잰다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];

@@ -4,6 +4,7 @@
 //   폭(360·412)과 실제 작업 화면 왕복은 jsdom 이 못 잰다(자리 계산 없음) — 여기서는 그 배선만 본다. 번들이 안 묶이면 실패다(건너뜀 없음).
 //   실행 — TZ=Asia/Seoul node tools/smoke_ownerover555.cjs <repoRoot>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());

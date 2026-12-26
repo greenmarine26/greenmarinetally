@@ -3,6 +3,7 @@
 //   기대값은 앱 함수가 아니라 **선사·마감텔리 실물 파일의 시트 XML**(R106E 선사 rzdf: fitToPage · 가로 A4 / R106W 마감텔리: scale 60 · 가로 A4 · 쪽 나눔 49·98 — 앱은 4.04-04 부터 블록마다 서명 3줄을 더해 52·104)에서 따로 읽는다.
 //   실파일 tools/fixtures/rzor_rzdf_R109E.xls(선사 원본) · rzor_plan_R106W.xlsx(마감텔리) 를 앱 파서로 읽어 앱이 쓰는 그대로 만들고, 만든 파일(zip)을 열어 시트 XML 을 직접 잰다.
 //   ⚠ 엑셀(Microsoft)이 «복구» 창을 띄우는지는 여기서 못 잰다 — 요소 순서(스키마)·중복·XML 짜임까지 잰다. 쪽 수는 LibreOffice 로 따로 확인했다(인계함).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

@@ -3,6 +3,7 @@
 //   Firebase 는 메모리 스텁(tools/stub_fbdb_mem.js — 실제 쓰기 없음). 실행 — node tools/smoke_fix480_baymode.cjs [저장소 루트] [HTML 저장 폴더]. 실패하면 빌드를 세운다.
 //   ① 순수 판정(bayMode.js) ② 소스 배선(기록 경로가 종전 함수 · 조회만 문지기 · 보류 단추 · 해제 복귀) ③ 화면 시나리오 A 일괄 양하 · B 싱글 변환→뒤 베이부터 · C 앞 베이 먼저 · D 해제 복귀 · E 조회만 차단.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

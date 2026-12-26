@@ -1,5 +1,6 @@
 // 4.88 연막검사 — 판정 한 벌: ① 베이사전 백업 union 이름 짐작 문지기 ② 규격 길이 ③ KST 날짜 ④ 업로드 충돌 창 실번호 ⑤ 평택 판정(수집기 합본) ⑥ X-RAY 실 점검. 실데이터 픽스처 tools/fixtures/onebook488.json.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execSync } = require('child_process');

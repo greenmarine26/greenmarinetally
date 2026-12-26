@@ -3,6 +3,7 @@
 //   ① brightLight.css 가 생성기 출력과 같다(안 돌린 새 클래스는 4단계에서 뒤집히지 않는다 — 33개가 밀려 있던 적이 있다) ② 4단계 text-white 규칙과 예외가 있다
 //   ③ 입력칸(input·textarea·select)이 글자색을 검정·임의 색·슬레이트로 못 박지 않았다(text-white 는 ②가 바꿔 주고, 색 변수는 밝기가 바꿔 준다) ④ 검은 칩·사진 위 흰 글자는 fixed-white 를 쓴다
 //   실행 — node tools/smoke_brighttext.cjs <repoRoot> [빌드된 css]. 쓰기·네트워크 없음. 실패하면 빌드를 세운다. «찾은 칸 수가 모자라면» 검사가 안 돈 것이므로 그것도 실패다(건너뜀은 통과가 아니다).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');

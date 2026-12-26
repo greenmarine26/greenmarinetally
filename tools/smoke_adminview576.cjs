@@ -2,6 +2,7 @@
 //   실행 — node tools/smoke_adminview576.cjs   · 환경변수 W576_BASE=<손대기 전 사본>(없으면 8번의 글자 견주기는 «안 돌림»)
 //   Firebase 는 메모리 스텁(tools/stub_fbdb_mem.js — 실제 쓰기 없음). 자료는 tools/fixtures 의 보관 사본. 사진(13번)은 시험장 scenario_adminview576.cjs.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');
@@ -380,6 +381,7 @@ async function main() {
       const v = voy || kkVoy();
       const H = await openApp(cur, { [v.key]: v }, v.key, { dict: DICT, who: OWNER, equip: '', ls: w2 ? { t1_scr_work: '1' } : {} });
       H.W.location.hash = `#/voyage/${v.key}`;
+      await sleep(300);   // 주소 바꿈이 내는 popstate 가 먼저 지나가게(브라우저는 바로, jsdom 은 뒤늦게 — 2단에서 새 화면은 탭을 누르자마자 덮개가 떠서 그 소식을 뒤로가기로 받는다)
       await H.tabStart();
       if (H.q('[data-owner-pick="admin"]')) await H.sel('[data-owner-pick="admin"]', 500);
       if (from === 'bay') { await H.click(H.btn(/^베이뷰 작업/), 900); if (!w2) await H.press(/자동 가이드$/, 600); }

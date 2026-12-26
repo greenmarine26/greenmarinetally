@@ -1,5 +1,6 @@
 // 5.16 연막검사 — 호기 공동 담당(2갱 3명 교대) · 등록 말 · 넘겨받기 · 막힘 · 시각별 사람 · 갱 수 · 해제
 //   검수사 2026-11-20 «OBWH는 2갱인데 3명이 교대로 작업 합니다» · «등록할 방법이 없습니다. 할떄마다 바꿔야 하는데»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cp516_')), 'b.cjs');

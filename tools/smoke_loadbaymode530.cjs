@@ -3,6 +3,7 @@
 //   자료 = tools/fixtures/loadbaymode530_stmj.json(STMJ 2676W 선적 계획 347대 실측 GET — 선적 시작 때 상태, 베이사전 STMJ). Firebase 는 메모리 스텁(실제 쓰기 없음).
 //   ① 판정(bayMode.js) ② 화면 — 선적 베이뷰 자동 가이드 → 🎯 베이모드 → 트윈 뒤 컨(3587 23-03-04)을 누르면 카드 두 장(앞 9850 21-03-04 · 뒤 3587) → 앞 컨을 눌러도 같은 두 장 → 싱글은 한 장.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path'); const os = require('os'); const { execSync } = require('child_process');
 const ROOT = path.resolve(process.argv[2] || process.cwd());

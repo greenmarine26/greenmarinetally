@@ -6,6 +6,7 @@
 //  이 구조가 다음 판에서 조용히 되돌아가지 않게(업로드 탭에 출력 카드가 다시 생기거나, 베이 탭에 둘째 인쇄 경로가
 //  다시 생기거나, 매뉴얼이 옛 이름을 다시 말하지 않게) 소스 배선을 잰다.
 //  ⚠ 이 검사는 «글자와 배선»만 본다 — 화면이 실제로 그려지는지는 smoke_printhub·smoke_render·smoke_bayplan 이 잰다.
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

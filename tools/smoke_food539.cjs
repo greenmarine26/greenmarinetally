@@ -1,5 +1,6 @@
 // 5.40 연막검사 — 맛집 수첩 «한눈에 보기». ① 영업 상태·지역 묶음·음식 종류·대표 메뉴·정렬(foodSpots.js 순수 함수, 실데이터 고정본 50곳) ② FoodPage 를 jsdom 에 실제로 그려 접힌 카드에 확인 기록·주소·영업시간 원문이 없는지 ③ 버전·매뉴얼·기능 색인
 //   실행 — node tools/smoke_food539.cjs <repoRoot> [--bundle-out <파일>]. 실패하면 빌드를 세운다. 번들이 안 되면 그것도 실패다(건너뜀 없음).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const path = require('path');
 const fs = require('fs');

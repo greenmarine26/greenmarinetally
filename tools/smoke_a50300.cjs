@@ -1,5 +1,6 @@
 // 5.03 연막검사 — 건7 «나 오늘» 배 기준(3척 합 = 총합 · 자정 걸친 한 배 = 한 줄) · 건1 양하·선적 끝나면 자동 완료(순수 판정 + 소스 배선) · 건9 베이모드 칩이 부르는 rowFrom 큐 정렬.
 //   실 Firebase 쓰기는 없다(순수 함수·소스 검사만). 사용: node tools/smoke_a50300.cjs <smoke_a50300_entry 번들.cjs> <저장소 루트>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

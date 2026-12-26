@@ -1,5 +1,6 @@
 // 4.82-01 연막검사 — 위에 보류 컨이 얹힌 아래 컨은 못 내린다(OBWH 2787E 15번 베이 15-03-04 보류 · 15-03-02 단독 오답 실사례). 실행 — node tools/smoke_underheld4821.cjs [저장소 루트]
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path'), fs = require('fs'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 const esbuild = require(path.join(ROOT, 'node_modules', 'esbuild'));

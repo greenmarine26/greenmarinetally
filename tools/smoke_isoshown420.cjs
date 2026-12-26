@@ -1,5 +1,6 @@
 // 4.20-01 연막검사 — 풀·엠티 표식 코드(453E)가 화면에 그대로 나오지 않고 정본 규격 글자(45RE·45R1)로 나오는가. 실제 KKLC 2609N 엠티 20대 꼴 포함
 //   실행 — node tools/smoke_isoshown420.cjs <repoRoot>
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const path = require('path'); const fs = require('fs');
 const root = process.argv[2] || process.cwd();

@@ -1,6 +1,7 @@
 // 4.53 연막검사 — 선적 EDI(출항본)에 다른 자리로 실린 선사 지시 «본선 잔류»는 «확정»(양하 315 · 시프팅 파란 ◆ 64 · 작업분 379 그대로 · DB 쓰기 없음).
 //   실행 — node tools/smoke_keepconf453.cjs <repoRoot> <번들(smoke_keepconf453.jsx)>. 실패하면 빌드를 세운다.
 //   실자료 — MAMP 641N 실 RTDB 읽기 사본(tools/fixtures/keepconf453_mamp641n.json — now: 2026-10-26 14:55 · before_loading: 2026-10-25 12:50 선적 섹션). 실 Firebase 쓰기 없음(메모리 DB).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();
 const bundle = process.argv[3];

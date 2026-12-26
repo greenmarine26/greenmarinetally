@@ -1,6 +1,7 @@
 // 역할: «틀린 숫자» 판(2026-12-25) 연막검사 — 호기 줄의 말과 수·AI 비용 만료·연 화면 수·자료 센터 차례·«선박들»·요청 실패 글·검수원 활동(보관한 배)·못 읽음(연락처·담당자·속도).
 //   실패 갈래(읽기 실패·시간 초과·동시 읽기·다시 그리기 고리)를 가짜 Firebase 로 먼저 본다. 실 Firebase 로 나가는 통로는 없다. 실행 — node tools/smoke_wrongnum.cjs <repoRoot>.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());

@@ -1,4 +1,5 @@
 // 5.54 연막검사 — 임원진 자격(검수사 2026-12-14 «실장이상 임원진에게 조회 또는 출력만» · «기능을 관리하는 화면은 보이지 않게»). ① 판정·② 조회만 문지기·③ 저장 규칙(관리자만)은 실소스를 메모리 DB 로 실제로 돌린다. ④ 관리 화면 숨김 자리는 소스 문자열 확인뿐(배선이 들어 있다만 증명 — 화면은 사람이 눌러 본다)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path'); const fs = require('fs'); const esbuild = require('esbuild'); const { JSDOM } = require('jsdom');
 const root = path.join(__dirname, '..');
 let fail = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fail++; };

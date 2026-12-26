@@ -244,7 +244,7 @@ export default function Work2Body({ vm }) {
   };
   //  앞 단계에서 한 번 저절로 여는 판 — 호기를 모를 때 · 장이 안 정해졌을 때(설계 2-7)
   useEffect(() => {
-    const want = scene.id === 'equip' ? 'equip' : scene.id === 'noBay' ? 'bay' : '';
+    const want = scene.id === 'equip' ? 'equip' : scene.id === 'noBay' && !w2.isWide ? 'bay' : '';
     //  저절로 연 장 판은 장이 정해지면 저절로 닫는다 — 선적 첫 카드까지 옮겨 가는 [이동]이 뒤이어 오는 때(설계 3-5)
     if (autoRef.current.open === 'bay' && scene.id !== 'noBay') { autoRef.current.open = ''; if (w2.sheet.name === 'bay') closeW2(); }
     if (!want || autoRef.current[want]) return;
@@ -346,6 +346,7 @@ export default function Work2Body({ vm }) {
     xray: () => E.xray, seal: () => E.seal, ask: () => vm.w2Extra?.askEl,
   };
   return (
+    <>
     <div className="w2-body" data-w2-body={scene.id}>
       <Work2Card rows={rows} scene={scene} warn={warn} picked={!!picked} busy={vm.busy}
         onWarn={() => openSheet('warn')} onSeal={(c) => { closeW2(); sf.openSealEdit(c); }} onXray={() => { closeW2(); vm.fn.openCardXray(); }} onEseal={() => openSheet('eseal')} onOpen={(c) => vm.fn.openContainer(c)} onSwap={() => vm.fn.swapTwinPos()} />
@@ -387,5 +388,8 @@ export default function Work2Body({ vm }) {
       </Work2Sheet>
       {vm.modalsEl}
     </div>
+    {/* 2단 컴 — 상태 줄 아래에 늘 펴 두는 칸: 다음 예정 넷 → 자리 없음 → 보류 → 불일치. 판이 열리면 그 판이 덮는다. 폰에는 없다. */}
+    {w2.isWide ? <div className="w2-wide" data-w2-wide="1">{E.next}{E.unassigned}{E.held}{confEl}</div> : null}
+    </>
   );
 }

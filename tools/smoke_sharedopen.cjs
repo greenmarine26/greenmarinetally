@@ -2,6 +2,7 @@
 //   실행 — node tools/smoke_sharedopen.cjs [저장소 자리]   · 하나라도 안 열리면 종료 코드 1.
 //   Firebase 는 메모리 스텁(tools/stub_fbdb_mem.js — 실제 쓰기 없음). 자료는 tools/fixtures 의 보관 사본.
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');

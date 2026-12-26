@@ -1,5 +1,6 @@
 // 5.23-06 연막검사 — 터미널 반영 보류(voyages/{키}/{모드}/liveHold, 수집기 MailPilot 2.55-02) 표시 · 판정 한 벌 utils.liveHoldOf
 //   검수사 2026-11-25 13:23 «차이가 나면 안됩니다. 터미널 자료 읽기를 켜노면 즉시 반영해야 합니다»
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m); if (!c) bad++; };

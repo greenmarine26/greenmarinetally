@@ -2,6 +2,7 @@
 //   검수사 2026-10-27 18:19 «⛔ NSDC2611SKRPTK SI.edi: 다른 선박 EDI (선박명 STARSHIP DRACO ≠ EDI STASRHIP DRACO) — 적용 안 함.»
 //   ① 공용 함수 ediShipVerdict(실소스 utils.js) 실사례·경계 ② 실제 선박 이름 쌍 대조(한 글자 허용이 다른 배를 같게 보는 쌍을 늘리지 않는다) ③ 올리기 문지기 소스 배선·매뉴얼·판 표시.
 //   인자 없음. 실 Firebase 는 건드리지 않는다(utils.js 순수 함수 + 소스 글자 검사).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

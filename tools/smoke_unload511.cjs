@@ -3,6 +3,7 @@
 //   ④ 양하 오버하이 OT 는 FR 처럼 먼저(일반 높이 OT 는 그대로) ⑤ 양하 중 선적 플랜이 있으면 해치 장수에 선적 대상 장을 넣고 알림.
 //   기준 — 오버하이 OT 가 없는 배에서는 큐 순서가 5.10 과 한 칸도 다르지 않아야 한다(지문은 5.10 번들로 뽑아 fixture 에 넣었다 · node tools/smoke_unload511.cjs <루트> <5.10 번들> 로 다시 뽑는다).
 //   ⚠ 지금 자료에는 오버하이 OT 가 없다 — ④의 «먼저 나온다» 는 DPRT 실 OT 한 대에 높이 초과 30cm 를 넣은 사본으로 본다(그 사실을 줄에 적는다).
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

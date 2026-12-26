@@ -6,6 +6,7 @@
 //   자료 — tools/fixtures/closingedi_obwh2762.json(OBWH 2762W 실제 선적 287대) · 정책은 보관소 shipPolicies/OBWH 그대로(2026-10-21 GET — 김성일 등록 «일반»).
 //   실행: smoke_regress.cjs 안에서 — require('./regress_r46_sealpolicy.cjs')({ ROOT, TMP, ok, head, fx, stub }) · 단독 — node tools/regress_r46_sealpolicy.cjs <저장소 루트>
 'use strict';
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');

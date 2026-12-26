@@ -1,5 +1,6 @@
 // 2.68 항차별 갱 수 연막검사 — 근무배정으로 정해진 갱 수를 앱이 기억하는가.
 //   검수사 확정 2026-08-27: «SWTD 갱배분은 3갱으로 하시면 편할듯 합니다» (기본 2갱을 매번 «3갱이면»으로 덮어야 했다)
+require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
 const NL = require(path.resolve(process.argv[2]));
