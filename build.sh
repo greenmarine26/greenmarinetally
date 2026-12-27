@@ -1980,6 +1980,7 @@ fi
     TZ=Asia/Seoul node tools/smoke_gateact57502.cjs "$(pwd)" || { echo "✗ 관리앱 출입·활동 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #16~#18: 칩에 사람의 마지막 사용 · 공용 PC로 쓴 사람 · 활동 못 읽음
     node tools/smoke_owner557.cjs "$(pwd)" || { echo "✗ 5.57 관리앱 독립(주인 일은 검수사 구글 계정) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.57: 창구 admit·guard 구글 ID 토큰 확인(위조·다른 계정·만료·aud·iss·email_verified·비밀번호 표·관리자·클로드 거절) · 낮은 틈 넷 · googleOwnerCore 팝업·redirect·실패 글 · 연결 구조
     node tools/smoke_uidkeep55801.cjs "$(pwd)" || { echo "✗ 5.58-01 출입 번호 유지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-01: 실제 firebase/auth + 가짜 네트워크(크로뮴) — 계정 확인 503·429·IndexedDB 비움에 같은 uid · 죽은 열쇠만 새 uid · 구글에서 나가기 뒤 안 되살아남 · 두 탭 · 까닭 한 줄
+    node tools/smoke_somikey.cjs "$(pwd)" || { echo "✗ 폰 솜이 열쇠 바꿔 끼우기 연막검사 실패 — 배포 금지"; exit 1; }   # 열린 화면에 새 #k= 주소 · 저장소를 못 쓰는 기기(크로뮴 · 가짜 답)
     node tools/smoke_sharedpc55802.cjs "$(pwd)" || { echo "✗ 5.58-02 회사 공용 PC 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-02: 실소스 앱 + 실제 창구 admit.js(가짜 DB · 크로뮴) — 공용 신청·승인·묶음 · 비밀번호 매번 · 신뢰 기기 없음 · 닫으면 로그아웃·새로 고침 유지 · 개인 기기 앞 판 그대로
     node tools/smoke_coneallow538.cjs "$(pwd)" || { echo "✗ 5.38 콘앱 허가 기기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.38: 콘앱 문지기(jsdom)·QR 주소 ↔ 관리앱 해석·소유자만 쓰기
     node tools/smoke_food539.cjs "$(pwd)" || { echo "✗ 5.40 맛집 수첩 한눈에 보기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.40: 영업 상태·지역 묶음·대표 메뉴(고정본 50곳) · FoodPage jsdom 렌더(접힌 카드에 확인 기록 없음) — 번들 실패도 실패다(건너뜀 없음)

@@ -30,7 +30,7 @@ import VoyagePage from './pages/VoyagePage.jsx';
 import Ferry1700Alert from './components/Ferry1700Alert.jsx';   // 3.63: 카페리 17시 갱별 주간 작업보고 — 작업 중 검수원 폰
 import { isSharedPc, onSharedPc, dropSharedLogin } from './sharedPc.js';   // 5.58-02: 회사 공용 PC
 import { dropGuardTokens } from './guardApi.js';
-import { readLastPlace, writeLastPlace, clearLastPlace, shutLastPlace, openLastPlace, touchLastPlace, placeHash, resumeVerdict, setPlaceWho, restorePlaceWho } from './lastPlace.js';   // 5.73 마지막 자리(이 폰에만)
+import { readLastPlace, writeLastPlace, clearLastPlace, shutLastPlace, openLastPlace, touchLastPlace, placeHash, resumeVerdict, setPlaceWho, restorePlaceWho, readRelievedSeen, writeRelievedSeen, sweepRelievedSeen } from './lastPlace.js';   // 5.73 마지막 자리(이 폰에만)
 import { choiceForResume } from './resumeChoice.js';
 import { blockingHolderOf } from './equipHold.js';   // 5.73: 새 판 뒤 자동 재로그인의 호기 판정
 import { serverNow } from './workShift.js';
@@ -486,6 +486,7 @@ export default function App() {
     fbSetInspectorChoice(inspector, adminWork ? { mode: 'work', voyageKey: adminWork.voyageKey, equip: adminWork.equip, shift: adminWork.shift } : { mode: 'admin' })
       .catch((e) => { awSigRef.current = prev || '?'; console.warn('[5.20] 관리자 작업 선박 명단 기록 실패 — 1분 뒤 다시', e); });
   }, [inspector, workChoice, adminWork, awTick]);   // awTick — 실패했으면 1분 뒤 다시 적는다
+  useEffect(() => { sweepRelievedSeen(); }, [sharedPc]);   // 공용 PC: 앞 판이 남긴·공용으로 바뀌며 남은 «본 표시» 이름 칸
   //  ★ 4.85 교대 받음 — 내 명단 줄에 다른 사람이 남긴 relievedAt 이 새것이고 내 기기 호기가 그 호기면 호기를 놓고 다시 고르라고 알린다.
   //    본 표시는 기기에 기억한다(같은 표시를 두 번 처리하지 않는다). 20분 넘은 표시는 낡은 것으로 보고 무시한다.
   useEffect(() => {
@@ -496,10 +497,10 @@ export default function App() {
     if (Date.now() - at > 20 * 60000 && myCraneOf((voyagesAll[me.relievedVoyage] || {}).info, inspector, equipPickOf(me.relievedVoyage, inspector)).gone !== me.relievedEquip) return;
     if (me.relievedVoyage && workChoice && workChoice.voyageKey && me.relievedVoyage !== workChoice.voyageKey) return;   // 다른 항차에서 고른 호기는 건드리지 않는다
     let seen = relievedSeenRef.current;   // 저장소를 못 써도 이 화면이 열려 있는 동안은 같은 표시를 두 번 처리하지 않는다
-    try { seen = Math.max(seen, Number(localStorage.getItem(`gm_relieved_seen_${inspector}`)) || 0); } catch (e) { console.warn('[4.85] 교대 표시 기억 읽기 실패', e); }
+    try { seen = Math.max(seen, readRelievedSeen(inspector)); } catch (e) { console.warn('[4.85] 교대 표시 기억 읽기 실패', e); }
     if (at <= seen) return;
     relievedSeenRef.current = at;
-    try { localStorage.setItem(`gm_relieved_seen_${inspector}`, String(at)); } catch (e) { console.warn('[4.85] 교대 표시 기억 쓰기 실패', e); }
+    try { writeRelievedSeen(inspector, at); } catch (e) { console.warn('[4.85] 교대 표시 기억 쓰기 실패', e); }
     if (getEquipNumber() !== me.relievedEquip) return;   // 이미 다른 호기를 골랐다 — 건드리지 않는다
     setEquipNumber('', { voyageKey: me.relievedVoyage, by: inspector, gone: true });   // 5.67-01: 고른 기록에도 넘겨줬다고 남긴다
     try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: '' })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); }

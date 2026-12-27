@@ -404,6 +404,99 @@ async function bundle(root, out) {
   ok(now.find((x) => /^다시 열 때/.test(x[0]))[1] === 0 && !get('오류')[1].length, '출입증 6시간 기억 그대로 · 화면 오류 없음', get('오류'));
   if (OLD) { const old = await personal(OLDJS); for (let i = 0; i < now.length; i++) ok(JSON.stringify(now[i]) === JSON.stringify(old[i]), `  앞 판과 글자까지 같음 — ${now[i][0].trim()}`, { 지금: now[i], 앞판: old[i] }); }
 
+  console.log('[6-1] 교대 받음 «본 표시» — 공용 PC 는 이름 없는 꼬리표 칸, 개인 기기는 앞 판 그대로');
+  const named = (pg) => pg.evaluate(() => Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter((k) => k.startsWith('gm_relieved_seen_')));
+  const tags = (pg) => pg.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('t1_rs:')).map((k) => [k, localStorage.getItem(k)])));
+  //  교대 표시가 도착한다. pick — 그 앞에 호기를 고른다(실제 setEquipNumber), 아니면 기기에 남아 있던 호기 그대로
+  const push = async (p, me, at, pick = false, vk = 'V1') => {
+    await p.evaluate(([n2, when, again, ship]) => {
+      if (again) window.T.U.setEquipNumber('1호기', { voyageKey: 'V1', by: n2 }); else localStorage.setItem('gm_equip_no', '1호기');
+      for (const [k, v] of Object.entries({ relievedBy: '다른사람', relievedEquip: '1호기', relievedVoyage: ship, relievedWhy: 'relieve', relievedAt: when })) window.T.sbx.setAt(`inspectors/${n2}/${k}`, v);
+    }, [me, at, pick, vk]);
+    await sleep(500);
+    return p.evaluate(() => ({ said: document.body.innerText.includes('이어받았습니다'), eq: localStorage.getItem('gm_equip_no') }));
+  };
+  const quiet = (r) => !r.said && r.eq === '1호기', told = (r) => r.said && !r.eq;
+  const logout = async (P, p) => {
+    if (await p.isVisible('[data-gm-card] >> text=확인')) await p.click('[data-gm-card] >> text=확인'); await sleep(300);
+    if (await p.isVisible('text=눌러서 닫기')) await p.click('text=눌러서 닫기');
+    await p.evaluate(() => { location.hash = '#/'; }); await sleep(300); await p.click('[aria-label="메뉴"]'); await p.click('text="로그아웃"'); await sleep(200);
+    await p.locator('button:has-text("로그아웃")').last().click(); await sleep(900); if (!(await P.who(p)).login) await p.locator('.fixed button').last().click(); await sleep(500);
+  };
+  {
+    const me = OWNER, AT = Date.now() - 60000;
+    const { S, P, pg } = await sharedReady(); S.tree.admin_guard = ownerGuard();
+    const login = async (p) => { await P.pick(p, me); await P.pass(p, '1234'); };
+    await login(pg); let r = await push(pg, me, AT); ok(told(r), '공용 PC — 새 교대는 한 번 알리고 비운다', r);
+    let t = await tags(pg), k = Object.keys(t);
+    ok(!(await named(pg)).length && k.length === 1 && t[k[0]].startsWith(AT + ':') && !JSON.stringify(t).includes(me), '⑥ 이름이 든 칸 0 · 이름 없는 꼬리표 칸 하나', [await named(pg), t]);
+    await pg.close(); let p = await P.open(); await login(p); r = await push(p, me, AT); ok(quiet(r), '① 브라우저를 닫았다 다시 로그인 — 다시 알리지 않고 호기를 비우지 않는다', r);
+    await logout(P, p); await P.reload(p); await login(p); r = await push(p, me, AT); ok(quiet(r), '② 로그아웃·새로 고침·로그인 — 다시 알리지 않는다', r);
+    //  ③ 앞 판이 남긴 칸(꼬리표 없음) + 업데이트 새로 고침
+    const at3 = Date.now() - 30000;
+    await p.evaluate(([n2, at]) => { localStorage.setItem('gm_relieved_seen_' + n2, String(at)); localStorage.setItem('gm_relieved_seen_앞사람', '5'); localStorage.setItem('t1_rs:옛것', `1:${Date.now() - 25 * 3600000}`); window.T.stashForUpdate(n2); }, [me, at3]);
+    await P.reload(p); await sleep(300); t = await tags(p);
+    ok((await P.who(p)).sess === me && !(await named(p)).length && Object.values(t).some((v) => v.startsWith(at3 + ':')), '③ 업데이트 새로 고침 — 앞 판이 남긴 칸은 꼬리표 칸으로 옮기고 이름 칸은 0', [await named(p), t]);
+    r = await push(p, me, at3); ok(quiet(r), '  이미 본 교대를 다시 알리지 않는다', r);
+    ok(!('t1_rs:옛것' in t) && Object.keys(t).length === 2 && !JSON.stringify(t).includes('앞사람'), '  24시간 지난 꼬리표 칸은 지운다', t);
+    r = await push(p, me, Date.now()); ok(told(r), '  그 뒤 새 교대는 알린다', r);
+    await P.ctx.close();
+  }
+  {   // ④ 이름만으로 들어와 호기를 다시 고르지 않음
+    const { S, P, pg } = await sharedReady(); S.tree.voyages = { TEST_0001: { info: { vsl: 'TEST', voy: '0001', dischargeVoy: '0001' } } }; await P.reload(pg);
+    const me = await pg.evaluate(() => window.T.STAFF_LIST.filter((x) => x.role === '검수').map((x) => x.name)[0]);
+    const AT = Date.now() - 60000;
+    //  이름 고르고 선박만 고른다(호기는 안 고른다) — 비밀번호 창은 뜨지 않는다
+    const login = async (p) => {
+      await p.evaluate(() => window.T.sbx.setAt('voyages/TEST_0001', { info: { vsl: 'TEST', voy: '0001', dischargeVoy: '0001' } })); await sleep(300);   // 시험 항차 하나(메모리 DB 에만)
+      const a = await P.pick(p, me); if (a !== 'choice') return a;
+      await p.click('button:has-text("TEST")'); await sleep(200);
+      if (await p.isVisible('text=주간조·야간조를 고르세요')) await p.click('button:has-text("주간")');
+      await p.locator('button', { hasText: /작업 시작|조회만으로 들어가기/ }).last().click(); await sleep(900);
+      if (await p.isVisible('[data-gm-card] >> text=확인')) await p.click('[data-gm-card] >> text=확인'); await sleep(300);
+      return P.at(p);
+    };
+    const went = await login(pg);
+    ok(went === 'in' && await pg.evaluate(() => !localStorage.getItem('gm_equip_no')), '④ 비밀번호 없는 검수원 — 이름과 선박만으로 들어온다(호기 안 고름)', went);
+    let r = await push(pg, me, AT, false, 'TEST_0001'); ok(told(r), '  첫 교대는 알린다', r);
+    await pg.close(); const p = await P.open(); await login(p); r = await push(p, me, AT, false, 'TEST_0001'); ok(quiet(r), '  닫았다 이름만으로 다시 들어와 호기를 안 골라도 다시 알리지 않는다', r);
+    await P.ctx.close();
+  }
+  {   // ⑤ 호기를 고른 뒤 새 교대 — 이 PC 시계가 3분 빨라도(교대 때가 고른 때보다 3분 앞서 보인다)
+    const me = OWNER; const { S, P, pg } = await sharedReady(); S.tree.admin_guard = ownerGuard();
+    await P.pick(pg, me); await P.pass(pg, '1234');
+    const AT = Date.now() - 180000;
+    let r = await push(pg, me, AT, true); ok(told(r), '⑤ 호기를 고른 뒤 실제로 새 교대 — 알리고 비운다(PC 시계 3분 빠름)', r);
+    if (await pg.isVisible('text=눌러서 닫기')) await pg.click('[data-gm-card] >> text=확인').catch(() => {});
+    await P.reload(pg); await sleep(300); r = await push(pg, me, AT, true); ok(quiet(r), '  한 번만 — 새로 고친 뒤 다시 알리지 않는다', r);
+    await P.ctx.close();
+  }
+  {   // 꼬리표를 만들 수 없는 때 — 이 화면 동안만
+    const me = OWNER; const { S, P, pg } = await sharedReady(); S.tree.admin_guard = ownerGuard();
+    await pg.evaluate(() => { const set = Storage.prototype.setItem; localStorage.removeItem('t1_lp_salt'); Storage.prototype.setItem = function (k, v) { if (k === 't1_lp_salt') throw new Error('가득'); return set.call(this, k, v); }; });
+    await P.pick(pg, me); await P.pass(pg, '1234');
+    const AT = Date.now() - 60000;
+    let r = await push(pg, me, AT); ok(told(r), '꼬리표를 못 만들어도 알린다', r);
+    if (await pg.isVisible('[data-gm-card] >> text=확인')) await pg.click('[data-gm-card] >> text=확인'); await sleep(300); await pg.click('text=눌러서 닫기'); await sleep(300);
+    r = await push(pg, me, AT); ok(quiet(r) && !(await named(pg)).length && !Object.keys(await tags(pg)).length, '  이 화면 동안은 두 번 알리지 않고, 아무 칸도 남기지 않는다', [r, await tags(pg)]);
+    await P.ctx.close();
+  }
+  {   // 개인 기기 — 앞 판 그대로 → 공용으로 바뀌는 순간
+    const S = server(); S.tree.db_allow.anon1 = { apps: { tally: 1 } }; const P = await device(S); const pg = await P.open();
+    S.tree.admin_guard = ownerGuard(await pg.evaluate(() => window.T.A.getAdminDeviceId())); await P.reload(pg);
+    const me = OWNER, AT = Date.now() - 60000; await P.pick(pg, me);
+    let r = await push(pg, me, AT);
+    const v = await pg.evaluate((n2) => localStorage.getItem('gm_relieved_seen_' + n2), me);
+    ok(told(r) && v === String(AT) && !Object.keys(await tags(pg)).length && (await named(pg)).length === 1, '개인 기기 — 앞 판과 같은 자리·이름·값, 꼬리표 칸 없음', [r, v]);
+    r = await push(pg, me, AT + 1, true); ok(told(r), '개인 기기 — 다시 골라도 새 교대는 알린다', r);
+    await logout(P, pg);
+    ok((await P.who(pg)).login && await pg.evaluate((n2) => localStorage.getItem('gm_relieved_seen_' + n2), me) === String(AT + 1), '개인 기기 — 로그아웃해도 칸이 남는다');
+    await pg.evaluate(() => window.T.S.sharedLearn({ app: 'tally', st: 'ok', name: 'PC8', memo: '[공용 PC]' }, { uid: 'anon1', state: 'ok', mine: true })); await sleep(500);
+    const t = await tags(pg);
+    ok(await pg.evaluate(() => window.T.S.isSharedPc()) && !(await named(pg)).length && Object.values(t).some((x) => x.startsWith((AT + 1) + ':')), '⑥ 공용으로 바뀌는 순간 — 꼬리표 칸으로 옮기고 이름 칸 0', [await named(pg), t]);
+    await P.ctx.close();
+  }
+
   console.log('[7] 연결 구조');
   const noCmt = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
   const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(d + '/' + e.name) : /\.jsx?$/.test(e.name) ? [d + '/' + e.name] : []);

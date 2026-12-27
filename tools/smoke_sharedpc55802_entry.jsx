@@ -13,6 +13,7 @@ import { setGoogleIdSource } from '@root/src/guardApi.js';
 import { stashForUpdate } from '@root/src/updateResume.js';
 import { STAFF_LIST } from '@root/src/staffList.js';
 import { SK, APP_VERSION, APP_NOTE } from '@root/src/utils.js';
+import * as U from '@root/src/utils.js';   // 교대 뒤 같은 호기를 다시 고르는 손(실제 setEquipNumber)
 import { WORK_CHOICE_KEY } from '@root/src/workChoice.js';
 
 //  dbPassSdk 의 배선과 같은 차례(토큰 손만 가짜) — 실제 배선은 연막이 소스로 대조한다
@@ -20,6 +21,6 @@ const opts = () => ({ app: 'tally', dev: accessDeviceId(), v: APP_VERSION, getTo
 D.installDbFetchAuth();
 D.setDbReAdmit(() => D.startDbPass(opts(), true));
 if (L.startSharedLearn) L.startSharedLearn();
-window.T = { D, A, S, SK, STAFF_LIST, APP_VERSION, APP_NOTE, WORK_CHOICE_KEY, sbx, stashForUpdate, dev: accessDeviceId };
+window.T = { U, D, A, S, SK, STAFF_LIST, APP_VERSION, APP_NOTE, WORK_CHOICE_KEY, sbx, stashForUpdate, dev: accessDeviceId };
 if (location.search === '?panel') { setGoogleIdSource(() => window.__token('OWNERPHONE', true)); createRoot(document.getElementById('root')).render(<div style={{ maxWidth: 420, margin: '0 auto' }}><DbReqPanel /></div>); }
 else { window.T.boot = D.startDbPass(opts(), S.isSharedPc ? S.isSharedPc() : false); createRoot(document.getElementById('root')).render(<App />); }

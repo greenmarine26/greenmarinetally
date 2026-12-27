@@ -81,9 +81,19 @@
 (function () {
   'use strict';
   var DB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedatabase.app/somi_phone/';
-  var m = /[#&]k=([A-Za-z0-9]{8,40})/.exec(location.hash || '');
-  var K = m ? m[1] : (localStorage.getItem('somiKey') || '');
-  if (m) { try { localStorage.setItem('somiKey', K); history.replaceState(null, '', location.pathname); } catch (e) {} }
+  // 저장소를 못 쓰는 기기에서도 화면은 돈다
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('[폰 솜이] 이 기기에 저장하지 못함', e && e.name); } }
+  function hashKey() { var m = /[#&]k=([A-Za-z0-9]{8,40})/.exec(location.hash || ''); return m ? m[1] : ''; }
+  function hideKey() { try { history.replaceState(null, '', location.pathname); } catch (e) { console.warn('[폰 솜이] 주소에서 열쇠를 못 뺌', e && e.name); } }
+  var first = hashKey(), K = first || lsGet('somiKey') || '';
+  if (first) { lsSet('somiKey', first); hideKey(); }
+  // 열려 있는 화면에 새 열쇠 주소가 오면 다시 연다 — 열쇠는 주소(#k=)에 실린 채 다시 열려 저장소를 못 써도 새 열쇠를 읽는다
+  window.addEventListener('hashchange', function () {
+    var k = hashKey(); if (!k) return;
+    if (k === K) { hideKey(); return; }
+    location.reload();
+  });
   var $ = function (id) { return document.getElementById(id); };
   if (!K) {
     var d = document.createElement('div'); d.className = 'none';
@@ -175,10 +185,10 @@
   });
 
   // ── 소리 ──
-  var speakOn = localStorage.getItem('somiSpeak') !== '0';
+  var speakOn = lsGet('somiSpeak') !== '0';
   var paintSay = function () { $('say').textContent = speakOn ? '🔈' : '🔇'; };
   paintSay();
-  $('say').onclick = function () { speakOn = !speakOn; localStorage.setItem('somiSpeak', speakOn ? '1' : '0'); paintSay(); if (!speakOn) try { speechSynthesis.cancel(); } catch (e) {} };
+  $('say').onclick = function () { speakOn = !speakOn; lsSet('somiSpeak', speakOn ? '1' : '0'); paintSay(); if (!speakOn) try { speechSynthesis.cancel(); } catch (e) {} };
   function speakable(t) {   // 문장마다 따로 읽는다 — 긴 글을 한 번에 넘기면 폰 음성이 중간에 끊긴다(검수사 09:09)
     var out = [];
     String(t || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {

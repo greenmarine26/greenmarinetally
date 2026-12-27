@@ -107,6 +107,27 @@ const ok = (c, m, d = '') => { n++; console.log((c ? '  PASS ' : '  FAIL ') + m 
   const tr = N.generateSealRemedyAnswer([{ cn: 'ABCU1234567', kind: 'err', trunc: true }], '양하');
   ok(/끝자리가 잘린/.test(tr) && !/이미 고친 건/.test(tr), '끝자리 잘린 실오류는 «이미 고친 건» 이 아니라 실물 확인 안내', tr);
 
+  console.log('[7] 앞자리 0 이 빠진 신고 — 고친 기록이 있을 때만 «이미 고친 건» (판정은 utils.sealCheckOf zero)');
+  const U = await import(pathToFileURL(path.join(root, 'src/utils.js')).href);
+  const zc = (cn, extra) => ({ cn, sl: '21816', sl_orig: '21816', sl_src: 'Excel_20261024000000.xls', sl_conflict: [{ sl: '021816', src: '整船清单.XLSX' }], ...(extra || {}) });
+  const zRaw = zc('ABCU0000001'), zFix = zc('ABCU0000002', { sl: '999999', sl_history: [{ from: '21816', to: '999999' }] });
+  const kz = U.sealCheckOf(zRaw), kf = U.sealCheckOf(zFix);
+  ok(kz.zero && kz.error && !kz.edited && kf.zero && kf.error && kf.edited, '자료 확인 — 안 고친 컨과 고친 컨 모두 앞자리 0 실오류', JSON.stringify([kz.zero, kz.error, kz.edited, kf.zero, kf.error, kf.edited]));
+  const rem = (cs) => N.generateSealRemedyAnswer(N.sealProblemListOf(cs, null, null), '양하');
+  const line = (a, cn) => a.split('\n').filter((l) => l.includes(cn));
+  const a7 = rem([zRaw]);
+  ok(!/이미 고친/.test(a7) && /앞자리 0 이 빠진 실오류 1대/.test(a7), '안 고친 컨 — «이미 고친 건» 이라 하지 않고 앞자리 0 이 빠졌다고 말한다', a7);
+  ok(/실물 번호를 확인해 컨 상세 「실번호」/.test(a7) && /세관 신고를 바로잡을/.test(a7), '  실물 확인과 신고 정정을 안내한다', a7);
+  ok(!/끝자리/.test(a7), '  끝자리 말은 하지 않는다', a7);
+  const a8 = rem([zFix]);
+  ok(/실오류 1대\(ABCU0000002\) — 실물 번호로 이미 고친 건/.test(a8) && !/앞자리 0 이 빠진 실오류/.test(a8), '고친 컨은 앞 판 그대로 «이미 고친 건»', a8);
+  const a9 = rem([zRaw, zFix]);
+  ok(line(a9, 'ABCU0000001').every((l) => !/이미 고친/.test(l)) && line(a9, 'ABCU0000002').some((l) => /이미 고친/.test(l)) && line(a9, 'ABCU0000002').length === 1, '섞여 있으면 줄을 나눠 말한다', a9);
+  M._mirThreadReset();
+  const zw = mk({ ABCU0000001: zRaw });
+  const q1 = ask(zw, '실 점검해줘'), q2 = ask(zw, '어떻게 해결해');
+  ok(/해결 방법/.test(q2.a) && !/이미 고친/.test(q2.a) && /앞자리 0 이 빠진/.test(q2.a), '미르에게 «실 점검해줘» → «어떻게 해결해» 로 물어도 같다', q1.a + ' || ' + q2.a);
+
   console.log(`\n${n - bad}/${n} 통과`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('연막검사 오류', e); process.exit(1); });

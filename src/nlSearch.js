@@ -2092,7 +2092,7 @@ export function sealIssuesOf(containers) {
     if (hist.some((h) => _isCustomsSrc(h.src) || (Array.isArray(h.alsoSrc) && h.alsoSrc.some(_isCustomsSrc)))) hasCustoms = true;
     //  4.49: 실오류는 한 벌(utils.sealCheckOf) — 검수원이 고친 기록이 있고 실물이 알려진 실 어느 것과도 다를 때(하나만 맞으면 맞음) · 신고 끝자리 잘림(안 고쳐도 실오류).
     const _sk = sealCheckOf(c);
-    if (_sk.error) { errs.push({ cn: c.cn, kind: sealErrKind(_sk), from: _sk.from, to: _sk.actual, trunc: _sk.trunc || _sk.short, edited: _sk.edited, miss: !!(_sk.mark || _sk.unknown), text: sealErrText(_sk, c.sl) }); continue; }
+    if (_sk.error) { errs.push({ cn: c.cn, kind: sealErrKind(_sk), from: _sk.from, to: _sk.actual, trunc: _sk.trunc || _sk.short, zero: _sk.zero, edited: _sk.edited, miss: !!(_sk.mark || _sk.unknown), text: sealErrText(_sk, c.sl) }); continue; }
     if (_sk.edited) continue;   // 고쳤지만 알려진 실 가운데 하나와 맞다 — 실오류 아님(리스트끼리 다름도 실물로 풀렸다)
     const seen = new Map();   // 값 → 출처들 (값은 문자 그대로 — 정규화 금지)
     for (const h of hist) {
@@ -2219,7 +2219,7 @@ export function generateSealDetailAnswer(containers0, modeLabel, recordsList = n
 
 //  ★ 4.87-03 — 문제를 알렸으면 «해결 방법»과 «해결됐나»까지 답한다(검수사 2026-11-11 06:32 «문제를 알리고는 후속 질문에 답하는게 아직도 부족합니다» · 04:37 «문제 알림 문제상세보기 해결방법제시 해결 결과 유무등 문제를 제시 했으면 해결까지 미르는 답을 할줄 알아야 합니다»).
 //    판정은 점검 답·상세 답과 같은 함수(sealIssuesOf·sealPredictOf·auditSeals·sealAlphaDropOf) 한 벌 — 여기는 그 결과를 {cn, kind} 목록으로 줄여 «처음»과 «지금»을 견준다.
-//    kind — err 실오류(trunc 는 신고 끝자리 잘림) · pre 예상 실오류 · sus 세관 실과 모양 다름 · pen 선사 리스트끼리 다름 · audit 중복·혼입·형식 · drop 알파벳만 빠짐(실오류 아님 — 견주지 않는다).
+//    kind — err 실오류(trunc 는 신고 끝자리 잘림·여섯 자리, zero 는 앞자리 0 빠짐 — 둘 다 검수원이 고친 기록이 없을 때) · pre 예상 실오류 · sus 세관 실과 모양 다름 · pen 선사 리스트끼리 다름 · audit 중복·혼입·형식 · drop 알파벳만 빠짐(실오류 아님 — 견주지 않는다).
 export function sealProblemListOf(containers0, recordsList = null, ediList = null) {
   const containers = _withRecordSeals(containers0, recordsList);
   const audit = auditSeals(containers || []);
@@ -2227,7 +2227,7 @@ export function sealProblemListOf(containers0, recordsList = null, ediList = nul
   const pre = sealPredictOf(containers, recordsList, ediList).filter((x) => !audit.items.some((it) => String(it.cn || '').includes(x.cn)) && !errs.some((e) => String(e.cn || '').toUpperCase() === x.cn));   // 5.84-01: 실오류로 센 컨은 예상에서 뺀다
   const drop = sealAlphaDropOf(containers).filter((d) => !errs.some((e) => e.cn === d.cn));
   const out = [];
-  for (const e of errs) out.push({ cn: String(e.cn || ''), kind: 'err', trunc: !!e.trunc && !e.edited });
+  for (const e of errs) out.push({ cn: String(e.cn || ''), kind: 'err', trunc: !!e.trunc && !e.edited, zero: !!e.zero && !e.edited });
   for (const x of pre) out.push({ cn: String(x.cn || ''), kind: 'pre' });
   for (const f of confs) { if (pre.some((x) => x.cn === f.cn)) continue; out.push({ cn: String(f.cn || ''), kind: f.grade === 'suspect' ? 'sus' : 'pen' }); }
   for (const it of audit.items) out.push({ cn: String(it.cn || ''), kind: 'audit' });
@@ -2242,9 +2242,10 @@ export function generateSealRemedyAnswer(list, modeLabel) {
   const by = (k) => (list || []).filter((x) => x.kind === k);
   const lines = [];
   const e = by('err'), p = by('pre'), s = by('sus'), n = by('pen'), a = by('audit'), d = by('drop');
-  const eTr = e.filter((x) => x.trunc), eFix = e.filter((x) => !x.trunc);
+  const eTr = e.filter((x) => x.trunc), eZr = e.filter((x) => x.zero), eFix = e.filter((x) => !x.trunc && !x.zero);   // 고친 기록이 있는 것만 «이미 고친 건»
   if (eFix.length) lines.push(`⚠ 실오류 ${eFix.length}대(${_l4s(eFix)}) — 실물 번호로 이미 고친 건이라 신고 정정만 남았습니다. 세관 신고 사안이라 세관리스트·실물과 한 번 더 맞춰 보고, 컨 상세의 「수정 이력」에 남았는지 확인하세요.`);
   if (eTr.length) lines.push(`⚠ 신고 끝자리가 잘린 실오류 ${eTr.length}대(${_l4s(eTr)}) — 신고본 실이 실물보다 짧습니다. 안 고쳐도 실오류로 남으니 실물 번호를 확인해 컨 상세 「실번호」에 맞는 번호를 넣고, 세관 신고를 바로잡을 사안인지 수석과 확인하세요.`);
+  if (eZr.length) lines.push(`⚠ 신고 실의 앞자리 0 이 빠진 실오류 ${eZr.length}대(${_l4s(eZr)}) — 신고본 실이 실물보다 짧습니다. 안 고쳐도 실오류로 남으니 실물 번호를 확인해 컨 상세 「실번호」에 맞는 번호를 넣고, 세관 신고를 바로잡을 사안인지 수석과 확인하세요.`);
   if (p.length) lines.push(`🔎 예상 실오류 ${p.length}대(${_l4s(p)}) — 같은 계열 실과 자릿수가 다르거나 앞자리 0 이 없습니다(엑셀에서 0 이 잘린 경우가 많습니다). 실물 실번호를 눈으로 보고 맞으면 그대로 두고, 다르면 컨 카드 실번호 칸이나 컨 상세 「실번호」에서 고치세요. 고친 이력은 남습니다.`);
   if (s.length) lines.push(`🔎 세관 실과 모양이 다른 컨 ${s.length}대(${_l4s(s)}) — 실물을 보고 맞는 번호로 컨 상세 「실번호」를 고치세요. 모양이 달라 보일 뿐 실물이 리스트와 같으면 그대로 둡니다.`);
   if (n.length) lines.push(`🔎 선사 리스트끼리 실이 다른 컨 ${n.length}대(${_l4s(n)}) — 세관리스트가 오면 앱이 판정합니다. 세관리스트가 아직 없으면 첨부하고, 급하면 실물 번호로 고치세요.`);

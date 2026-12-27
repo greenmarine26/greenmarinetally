@@ -26,6 +26,39 @@ export function placeTag(name) {
   for (const c of `${salt}|${name}`) { a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; b = Math.imul(b + c.codePointAt(0), 0x85ebca6b) >>> 0; }
   return a.toString(36) + b.toString(36);
 }
+//  교대 받음 «본 표시»(App, 4.85) — 개인 폰은 gm_relieved_seen_{이름} 그대로. 공용 PC 는 이름 대신 꼬리표 칸에 두어 닫거나 로그아웃한 뒤에도 기억한다.
+const SEEN_NAMED = 'gm_relieved_seen_';
+const SEEN_TAG = 't1_rs:';   // 값 «교대 때:적은 때»
+const SEEN_KEEP = 24 * 3600000;
+const seenTag = (name) => { const t = placeTag(name); return localStorage.getItem('t1_lp_salt') ? SEEN_TAG + t : ''; };   // 무작위 글을 못 남기면 꼬리표를 만들지 않는다(이 화면 동안만 기억)
+const seenAt = (key) => Number(String(localStorage.getItem(key) || '').split(':')[0]) || 0;
+function putSeen(name, at, now) { const k = seenTag(name); if (k && at > seenAt(k)) localStorage.setItem(k, `${at}:${now}`); }
+/** 공용 PC — 이름이 든 칸을 꼬리표 칸으로 옮긴 뒤 지우고, 적은 지 24시간 지난 꼬리표 칸을 지운다(개인 폰은 아무것도 안 함) */
+export function sweepRelievedSeen(now = Date.now()) {
+  if (!isSharedPc()) return;
+  for (const s of ['localStorage', 'sessionStorage']) {
+    try {
+      for (const k of Object.keys(globalThis[s])) if (k.startsWith(SEEN_NAMED)) {
+        try { putSeen(k.slice(SEEN_NAMED.length), Number(globalThis[s].getItem(k)) || 0, now); } catch (e) { console.warn('[공용 PC] 교대 표시를 옮기지 못함', e && e.name); }
+        globalThis[s].removeItem(k);
+      }
+    } catch (e) { console.warn('[공용 PC] 교대 표시 칸을 못 지웠습니다', e && e.name); }
+  }
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(SEEN_TAG) && !(now - Number(String(localStorage.getItem(k)).split(':')[1]) < SEEN_KEEP)) localStorage.removeItem(k);
+  } catch (e) { console.warn('[공용 PC] 옛 교대 표시를 못 지웠습니다', e && e.name); }
+}
+/** 저장소를 못 쓰면 던진다(부른 쪽이 화면 기억으로 버틴다) */
+export function readRelievedSeen(name) {
+  if (!isSharedPc()) return Number(localStorage.getItem(SEEN_NAMED + name)) || 0;
+  sweepRelievedSeen();
+  const k = seenTag(name);
+  return k ? seenAt(k) : 0;
+}
+export function writeRelievedSeen(name, at, now = Date.now()) {
+  if (!isSharedPc()) localStorage.setItem(SEEN_NAMED + name, String(at));
+  else putSeen(name, at, now);
+}
 export function setPlaceWho(name) {
   _who = name || '';
   try { if (_who && isScreenOn('find')) sessionStorage.setItem('t1_lp_who', placeTag(_who)); else sessionStorage.removeItem('t1_lp_who'); } catch (e) { /* 탭 저장소 없음 */ }

@@ -107,7 +107,7 @@ module.exports = async ({ ROOT, BASE, ok }) => {
       W.eval(code);
       //  이 사람이 앞서 남긴 자리
       const L = await load(SRC); global.localStorage = W.localStorage; global.sessionStorage = W.sessionStorage; global.window = W;
-      L.setPlaceWho('가부수'); L.openLastPlace('가부수'); L.writeLastPlace({ ...place, name: '가부수' }, NOW - 600000); L.writeBaySpot('SWAL_2612N', 'loading', { by: '가부수', ...bay }); L.setPlaceWho(''); W.sessionStorage.clear();
+      L.setPlaceWho('가부수'); L.openLastPlace('가부수'); L.writeLastPlace({ ...place, name: '가부수' }, NOW - 600000); L.writeBaySpot('SWAL_2612N', 'loading', { by: '가부수', ...bay }, NOW); L.setPlaceWho(''); W.sessionStorage.clear();
       W.__go({ extraStaff: { 가부수: { name: '가부수' } }, inspectors: { 가부수: { name: '가부수' } }, voyages: { SWAL_2612N: { info: { vsl: 'SWAL', voy_l: '2612N' } } }, voyagesLoaded: true, onSelect: (...a) => picked.push(a) });
       await tick(60);
       const before = W.document.body.textContent;
