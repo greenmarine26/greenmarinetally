@@ -8,9 +8,8 @@ const fs = require('fs'), path = require('path'), url = require('url');
 //  옛 이름 → 가른 파일. core = 속, shared = 함께 창·딸린 조각, rest = 이 폴더의 나머지도 함께 창으로, old·neu = 그림. 없는 파일은 건너뛴다.
 const FACES = {
   'src/pages/VoyagePage.jsx': {
-    core: ['src/voyage/voyageCore.js', 'src/voyage/useAsk.js', 'src/voyage/useVoyage.js', 'src/voyage/useListTab.js'],
-    shared: ['src/voyage/VoyageBoxes.jsx', 'src/voyage/VoyageWindows.jsx', 'src/voyage/WorkArea.jsx', 'src/voyage/BayTab.jsx', 'src/voyage/PortMisCard.jsx', 'src/voyage/ListTab.jsx', 'src/voyage/LoloTab.jsx',
-      'src/voyage/EsealRangeCard.jsx', 'src/voyage/InlineAnswerCard.jsx', 'src/voyage/ForecastCard.jsx', 'src/voyage/WorkReportHistory.jsx'],
+    core: ['src/voyage/voyageCore.js', 'src/voyage/useAsk.js', 'src/voyage/useVoyage.js', 'src/voyage/useListTab.js', 'src/voyage/useLoloTab.js', 'src/voyage/useEseal.js', 'src/voyage/useAnswer.js', 'src/voyage/useForecast.js', 'src/voyage/useHistory.js'],
+    shared: ['src/voyage/VoyageBoxes.jsx', 'src/voyage/VoyageWindows.jsx', 'src/voyage/WorkArea.jsx', 'src/voyage/BayTab.jsx', 'src/voyage/PortMisCard.jsx', 'src/pages/voyageParts.jsx'],
     rest: 'src/voyage',
     old: ['src/old/VoyageOld.jsx', 'src/old/ListOld.jsx', 'src/old/LoloOld.jsx', 'src/old/EsealOld.jsx', 'src/old/AnswerOld.jsx', 'src/old/ForecastOld.jsx', 'src/old/HistoryOld.jsx'],
     neu: ['src/new/VoyageNew.jsx', 'src/new/ListNew.jsx', 'src/new/LoloNew.jsx', 'src/new/EsealNew.jsx', 'src/new/AnswerNew.jsx', 'src/new/ForecastNew.jsx', 'src/new/HistoryNew.jsx'],

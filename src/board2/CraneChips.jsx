@@ -1,13 +1,15 @@
 // 수석 상황판 숫자판의 호기 칸 줄 — 일하는 호기 · 묶음 베이 · 터미널 남은 수 · 멈춘 호기. 받은 글(shipVmOf)만 놓는다.
 import React from 'react';
+import { useFitText } from './fitText.js';
 
 const chip = 'min-w-0 rounded border border-line bg-ink-900 px-1.5 py-0 flex flex-col justify-center leading-tight overflow-hidden';
 
 export default function CraneChips({ vm, showAi, bayPx, compact = false }) {   // compact = 낮은 칸 — 베이와 이름을 한 줄에
   const v = vm.view;
+  const row = useFitText();
   const note = v.note || (v.kind === 'term' ? '터미널 숫자' : '');
   return (
-    <div className="flex-1 min-w-0 flex gap-1.5 items-stretch overflow-x-auto" data-tile-cranes={v.kind}>
+    <div ref={row} className="flex-1 min-w-0 flex gap-1.5 items-stretch overflow-x-auto" data-tile-cranes={v.kind}>
       {(v.kind === 'term' || v.kind === 'none') && (
         <div className="flex-1 min-w-0 flex flex-col justify-center text-xs font-bold text-dim-300 break-keep">
           {note && <span className={v.stale ? 'text-amber-300' : ''}>{note}</span>}
@@ -15,7 +17,7 @@ export default function CraneChips({ vm, showAi, bayPx, compact = false }) {   /
         </div>
       )}
       {v.cranes.map((c) => (
-        <div key={c.no} className={`${chip} flex-1`} data-crane-chip={c.no} title={[c.fold, c.relab].filter(Boolean).join(' · ') || undefined}>
+        <div key={c.no} className={`${chip} flex-1`} data-crane-chip={c.no} data-fit="chip" title={[c.fold, c.relab].filter(Boolean).join(' · ') || undefined}>
           <div className="flex flex-wrap justify-between gap-x-1 text-xs font-black">
             <span className="text-cyan-200">{c.no}호기</span><span className={c.old ? 'text-amber-300' : 'text-emerald-300'}>{c.ago}</span>
           </div>
@@ -34,7 +36,7 @@ export default function CraneChips({ vm, showAi, bayPx, compact = false }) {   /
           <div className="text-xs font-bold text-dim-400">{v.note}</div>
           <div className="flex gap-1.5">
             {v.bays.map((b) => (
-              <div key={`${b.bay}-${b.mode}`} className={`${chip} flex-1`}>
+              <div key={`${b.bay}-${b.mode}`} className={`${chip} flex-1`} data-fit="chip">
                 <div className="font-black text-dim-100" style={{ fontSize: bayPx, lineHeight: 1.1 }}>베이 {Number(b.bay) || b.bay}</div>
                 <div className="flex flex-wrap gap-x-1 text-xs text-dim-300"><span>{b.text}</span><span>{b.ago}</span></div>
               </div>

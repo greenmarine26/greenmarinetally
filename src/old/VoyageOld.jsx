@@ -18,11 +18,6 @@ import RzorSeqInput from '../components/RzorSeqInput.jsx';
 import { deckPlanDate as _deckPlanDate } from '../components/PrintableDeckPlan.jsx';
 import ModeSetup from '../voyage/ModeSetup.jsx';
 import { detailOf } from '../voyage/VoyageWindows.jsx';
-import ForecastCard from '../voyage/ForecastCard.jsx';
-import EsealRangeCard from '../voyage/EsealRangeCard.jsx';
-import ListTab from '../voyage/ListTab.jsx';
-import LoloTab from '../voyage/LoloTab.jsx';
-import WorkReportHistory from '../voyage/WorkReportHistory.jsx';
 
 export default function VoyageOld({ v, boxes }) {
   const { voyageKey, voyage, inspector, hasDis, hasLoa, showDis, showLoa, mode, tab, setTab, moreTabs, setMoreTabs, setShowPrintHub, isLoloShip, pickSide } = v;
@@ -121,7 +116,7 @@ export default function VoyageOld({ v, boxes }) {
   );
 }
 
-export function VoyageBodyOld({ v, DataTab }) {
+export function VoyageBodyOld({ v, DataTab, ListTab, LoloTab, EsealRangeCard, ForecastCard, WorkReportHistory }) {
   const { voyageKey, voyage, inspector, portMisData, mode, setMode, findUi, tab, setTab, listSeed, setDetailC, isWide, listFilter, _mirOpenPlan, setRelayQ, _sideCanc, sec, ediMap, recMap, xrayMap, xraySeals, compMap, shiftCands, shiftingList, shiftInfo, swapS, containersBase, _rzorSrc, _isRzorVoy, _canRzorInput, _deckPlanEff, containers, _bowStern, esealInfo, briefCtx, bundleRestCns, detailPanelHere } = v;
   const renderDetail = detailOf(v);
   return (

@@ -38,9 +38,11 @@ const ask = (cs) => { const a = M.answerOneRaw('X-RAY 몇대야?', { app: 'tally
 T(/X-RAY: 0대/.test(ask(raw)), '고치기 전 재현 — 표식 없는 컨이면 0대', ask(raw));
 const marked = raw.map((c) => (V.discharge.xrayList[c.cn] ? { ...c, _xray: true } : c));
 T(new RegExp(`X-RAY: ${want}대`).test(ask(marked)), `표식 붙인 컨이면 ${want}대`, ask(marked));
-const VP = require('./face_src.cjs').faceSrc(path.join(require('path').resolve(__dirname, '..'), 'src/pages/VoyagePage.jsx'), { neu: true });   // 검색 카드 하나는 새 그림에 있다
-T((VP.match(/<InlineAnswerCard [^>]*xrayMap=\{xrayMap\}/g) || []).length === 3, '검색줄 카드 세 곳(양하·LOLO·5.73 찾기 장)이 xrayMap 을 받는다');
-T(/function InlineAnswerCard\(\{ ask, setAsk, containers: rawContainers, xrayMap = null/.test(VP) && /xrayMap\[c\.cn\] && !c\._xray \? \{ \.\.\.c, _xray: true \}/.test(VP), '카드가 칩과 같은 xrayMap 으로 표식');
+const faceOf = (neu) => require('./face_src.cjs').faceSrc(path.join(require('path').resolve(__dirname, '..'), 'src/pages/VoyagePage.jsx'), { neu });
+const VP = faceOf(false);   // 2단 2차: 검색 카드 자리는 옛 화면 두 곳 · 새 화면 세 곳(5.73 찾기 장 포함)
+const cards = (neu) => (faceOf(neu).match(/<InlineAnswerCard [^>]*xrayMap=\{xrayMap\}/g) || []).length;
+T(cards(false) === 2 && cards('only') === 3, '검색줄 카드 옛 두 곳(양하·LOLO)·새 세 곳(양하·LOLO·5.73 찾기 장)이 xrayMap 을 받는다');
+T(/function useAnswer\(\{ ask, setAsk, containers: rawContainers, xrayMap = null/.test(VP) && /xrayMap\[c\.cn\] && !c\._xray \? \{ \.\.\.c, _xray: true \}/.test(VP), '카드가 칩과 같은 xrayMap 으로 표식');
 
 console.log('② 선박 실 정책 — 코드·별칭으로 한 척');
 const saved = FX.shipPolicies;

@@ -131,7 +131,8 @@ function Body({ voyages, stats, boardKeys, inspectors, inspector, chief, shipLib
       <div className="flex flex-wrap items-center gap-2">
         <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} placeholder="배나 항차" aria-label="배나 항차 찾기" data-done-search="1"
           className="w-full min-[700px]:w-[260px] px-3 rounded-btn bg-ink-800 border border-line text-dim-100 text-sm2" style={{ minHeight: 44 }} />
-        <div className={`flex gap-1 overflow-x-auto max-w-full ${searching ? 'opacity-40' : ''}`}>
+        {/* 단추의 넓힌 누름 자리(index.css --hit)가 아래로 14px 까지 나가 가로 밀기 상자에 세로 스크롤이 생겼다 — 그만큼 안을 늘리고 밖은 당겨 둔다 */}
+        <div className={`flex gap-1 overflow-x-auto max-w-full pb-3.5 -mb-3.5 ${searching ? 'opacity-40' : ''}`}>
           {listReady && periods.map((p) => (
             <button key={p.id} type="button" data-done-period={p.id} aria-pressed={curPeriod === p.id} disabled={searching} onClick={() => { setPeriod(p.id); setLimit(PAGE); }}
               className={`${CHIP} ${curPeriod === p.id ? 'bg-ink-750 border-line-strong text-dim-100' : 'bg-ink-900 border-line text-dim-300'}`} style={{ minHeight: 40 }}>{p.label} {p.n}</button>

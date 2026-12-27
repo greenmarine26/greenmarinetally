@@ -1,7 +1,7 @@
 // 끝난 배의 손 한 벌 — 지금 화면(ChiefDashboard)과 «끝난 배» 새 화면(done2)이 함께 부른다: 완료 저장 · 실선적 서류 넷 · 마감 텔리 · 되돌리기 · 1년 정리.
 //   5.77 뒤 ChiefDashboard 안에 있던 처리기를 내용 그대로 옮겼다. 화면의 물음(복원·정리의 확인창·권한)은 부르는 쪽에 남는다.
 import { logWork, logOutput } from './activityLog.js';
-import { fbArchiveVoyageBeforeDelete, fbDeleteVoyage, fbRestoreVoyageFromArchive, fbCleanupArchive, fbIsOnline } from './firebase.js';
+import { fbArchiveVoyageBeforeDelete, fbDeleteVoyage, fbRestoreVoyageFromArchive, fbCleanupArchive, fbIsOnline, fbIsVoyageOpen, fbVoyageRestoredAt } from './firebase.js';
 import { folderName, fileNameFor } from './data/tallyBoxRules.js';
 import { writeTallyboxFile } from './tallyboxFs.js';
 import { downloadText } from './loloReport.js';
@@ -247,6 +247,41 @@ export async function restoreVoyage(key, opts) {
   return ok;
 }
 export function logRestore(key) { logWork('항차 되살림', { voyageKey: key, mode: '' }); }
+
+const limit = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(() => res('timeout'), ms))]);
+
+/** 닫힌 항차만 되돌리는 판정 한 벌 — 두 화면의 되돌리기·[복원]이 함께 부른다. 물음·권한·글은 부르는 쪽. isLive = 화면이 이미 그 항차를 열어 두었는가.
+ *  돌려주는 code — 'done' 되돌림 · 'open' 이미 열려 있음(안 씀) · 'none' 보관본 없음 · 'unchecked' 열렸는지 확인 못 함(안 씀) · 'failed' 안 써짐 · 'unknown' 써졌는지 모름. */
+export async function restoreClosedVoyage(key, isLive) {
+  let open;
+  try { open = isLive() ? true : await limit(fbIsVoyageOpen(key), 30000); }
+  catch (e) { console.warn('[되돌리기] 열린 항차 확인 실패', key, e); open = 'timeout'; }
+  if (open === 'timeout') return { code: 'unchecked' };
+  if (open) return { code: 'open' };
+  let ok, error;
+  const since = Date.now();   // 이 뒤에 되살린 것만 내 것이다
+  try { ok = await limit(restoreVoyage(key, { onlyIfClosed: true }), 30000); }
+  catch (e) { console.warn('[되돌리기] 답을 못 받음', key, e); ok = 'lost'; error = e; }
+  if (ok === 'timeout' || ok === 'lost') {
+    //  답만 끊겼을 수 있다 — 한 번 다시 읽고, 있으면 됐다고 한다. 시간 넘김은 늦게 써질 수 있어 «안 됐다»고 하지 않는다.
+    let there;
+    try { there = await limit(fbIsVoyageOpen(key), 15000); }
+    catch (e) { console.warn('[되돌리기] 다시 읽기 실패', key, e); there = 'timeout'; }
+    if (there === true) {
+      //  그 사이 다른 데서(수집기 등) 열린 것일 수 있다 — 보관본에서 지금 되살린 것인지 맞댄다.
+      let at;
+      try { at = await limit(fbVoyageRestoredAt(key), 15000); }
+      catch (e) { console.warn('[되돌리기] 되살린 때 읽기 실패', key, e); at = 'timeout'; }
+      if (at === 'timeout') return { code: 'unknown', error };
+      if (at < since) return { code: 'open' };
+      logRestore(key);
+      return { code: 'done' };
+    }
+    return { code: there === false && ok === 'lost' ? 'failed' : 'unknown', error };
+  }
+  if (ok === 'open') return { code: 'open' };
+  return { code: ok ? 'done' : 'none' };
+}
 
 /** 1년 지난 보관 항차를 지운다. 지운 수를 돌려준다. */
 export async function cleanupArchive() {

@@ -1,5 +1,7 @@
 // 옛 화면 DOM 대조 — 바탕 묶음과 새 묶음에서 옛 화면을 같은 차례로 눌러 화면 글(DOM)과 메모리 DB 쓰기가 같은지 본다. 실 DB 로 나가지 않는다.
-//   쓰는 법: REF=<사본 폴더> NODE_PATH=/opt/npm-tools/node_modules node tools/sandbox/dom_same.cjs <바탕 묶음> <새 묶음> [--part work|voyage] [--only <이름 일부>] [--fresh] [--dump <폴더>]
+//   쓰는 법: REF=<사본 폴더> NODE_PATH=/opt/npm-tools/node_modules node tools/sandbox/dom_same.cjs <바탕 묶음> <새 묶음> [--part work|voyage] [--only <이름 일부>] [--fresh] [--dump <폴더>] [--new] [--pieces]
+//   --new = 같은 장면을 «검수원 작업»·«돌아오기와 찾기» 새 화면을 켠 채로 걷고 조회창 장면을 더한다(바탕의 새 화면과 견준다). --pieces = 지금 화면으로 조회창 장면만 더한다.
+//     둘 다 주지 않으면 종전 그대로다.
 //   바탕의 결과는 한 번 떠서 /tmp/dom_same_base 에 두고 다시 쓴다(바탕 묶음이나 이 파일이 바뀌면 새로 뜬다). --fresh 는 무조건 새로.
 //   화면 고르기(t1_*)는 모두 끈 채다. 묶음은 panel/mkbox.sh(= tools/sandbox/bundle.mjs)로 만든 page.html 판.
 'use strict';
@@ -9,6 +11,7 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); if (i < 0) return ''; const v = args[i + 1]; args.splice(i, 2); return v || ''; };
 const flag = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 const PART = opt('--part'), ONLY = opt('--only'), DUMP = opt('--dump'), FRESH = flag('--fresh');
+const NEW = flag('--new'), PIECES = flag('--pieces') || NEW;
 if (args.length < 2) { console.error('쓰는 법: dom_same.cjs <바탕 묶음> <새 묶음> [--part work|voyage] [--only 이름] [--fresh] [--dump 폴더]'); process.exit(2); }
 const BASE_DIR = path.resolve(args[0]), NEW_DIR = path.resolve(args[1]);
 const REF = process.env.REF; if (!REF) throw new Error('REF(항차 사본 폴더)가 없다');
@@ -105,6 +108,70 @@ for (const [w, hh] of SIZES) {
   scenes.push({ part: 'voyage', name: `목록저장_${w}`, key: 'STSE_2699E', mode: 'discharge', size: [w, hh], worker: true, run: listSaveWalk });
 }
 
+//  ── 조회창 장면(--new · --pieces) — 싱글·트윈·위치 지정 트윈 조회창을 수동에서 깊게 눌러 본다. 새 화면은 장 판의 [수동으로]로 들어간다.
+async function enterManual(h) {
+  await h.tab(/작업 시작/);
+  if (NEW) { await h.css('[data-w2-head] .w2-title'); await h.btn(/^수동으로$/); await h.snap('새수동'); } else await h.btn(/✋ 수동/);
+  await h.btn(bayRe); await h.btn(tierRe); await h.snap('수동단');
+}
+async function singleWalk(h) {
+  await enterManual(h);
+  const box = 'input[placeholder*="4777"]';
+  const cn = await h.someCn();
+  await h.type(box, cn.slice(-4)); await h.snap('끝4'); await h.type(box, cn); await h.snap('전체번호');
+  await h.btn(confirmRe); await h.snap('확인'); await h.type(box, '0000'); await h.snap('없는번호');
+  await h.type(box, '리퍼 몇 대 남았어'); await h.key('Enter'); await h.snap('문장');
+  await h.type(box, '남은 컨 목록'); await h.css('[title="질문 전송"]'); await h.snap('문장2');
+  await h.emit('gm-handover-open'); await h.snap('인계');
+}
+async function twinWalk(h) {
+  await enterManual(h);
+  await h.btn(/^트윈$/); await h.snap('트윈');
+  const box = 'input[placeholder^="끝 4자리"]';
+  const [a, b] = await h.pair();
+  await h.typeAt(box, 0, a.slice(-4)); await h.snap('앞');
+  if (NEW) {   // 새 화면의 수동은 덮개 안이라 한 화면 틀이 아니다 — 앞을 넣고 짝이 안 따라오면 «뒤» 칸에서 고른다
+    const mate = async () => { await h.type('input[placeholder="끝 4자리"]', b.slice(-4)); await h.btn(new RegExp(b.slice(-4))); };
+    await mate(); await h.snap('짝고름');
+    await h.btn(/앞뒤 맞교환/); await h.snap('맞교환물음'); await h.btn(/^맞바꾸기$/); await h.snap('맞교환');
+    await h.btn(/뒤 컨 짝꿍 변경/); await h.snap('짝변경'); await mate();
+    await h.btn(/트윈 한 번에 (양하|선적)확인 \(두 대\)/); await h.snap('트윈확인'); await h.snap('트윈확인뒤');
+    return;
+  }
+  await h.typeAt(box, 1, b.slice(-4)); await h.snap('뒤');
+  await h.css('[data-twin-go="next"]'); await h.snap('카드두장');
+  await h.css('[data-twin-ex="hold"]'); await h.snap('보류판'); await h.css('[data-twin-ex="hold"]');
+  await h.css('[data-twin-ex="single"]'); await h.snap('한대씩'); await h.css('[data-twin-ex="single"]');
+  await h.css('[data-twin-ex="pos"]'); await h.snap('위치판'); await h.css('[data-twin-ex="pos"]');
+  await h.css('[data-twin-ex="hold"]'); await h.btn(/콘 잠김/); await h.snap('보류뒤');
+  const [c, d] = await h.pair(1);
+  await h.typeAt(box, 0, c.slice(-4)); await h.typeAt(box, 1, d.slice(-4)); await h.css('[data-twin-go="next"]'); await h.css('[data-twin-go="both"]'); await h.snap('트윈확인'); await h.snap('트윈확인뒤');
+}
+async function manualTwinWalk(h) {
+  await enterManual(h);
+  await h.btn(/^트윈$/); if (NEW) await h.css('summary'); await h.btn(/위치 지정 방식으로/); await h.snap('위치지정');
+  const box = 'input[placeholder="끝 4자리 또는 컨번호"]';
+  const [a, b] = await h.pair(2);
+  await h.typeAt(box, 0, a.slice(-4)); await h.snap('앞'); await h.typeAt(box, 0, b.slice(-4)); await h.snap('뒤');
+  await h.btn(/지정 자리 그대로/); await h.snap('그대로확인');
+  const [c, d] = await h.pair(3);
+  await h.typeAt(box, 0, c.slice(-4)); await h.typeAt(box, 0, d.slice(-4)); await h.snap('둘째');
+  await h.css('summary'); await h.btn(/계획에 없는 칸에 실렸습니다|수동 배정 확인|실제로 맞바뀌어/); await h.snap('자리고르기');
+  await h.btn(/트윈 선적확인/); await h.snap('자리선적'); await h.btn(/^계속$/); await h.btn(/^계속$/); await h.snap('자리선적뒤'); await h.btn(/조회 방식으로 돌아가기/); await h.snap('돌아감');
+}
+async function loloWalk(h) {
+  await h.tab(/작업 시작/); await h.snap('LOLO');
+  const cn = await h.someCn(); await h.type('input[placeholder*="4777"]', cn.slice(-4)); await h.snap('LOLO조회'); await h.btn(confirmRe); await h.snap('LOLO확인');
+}
+if (PIECES) for (const [w, hh] of SIZES) {
+  for (const mode of ['discharge', 'loading']) {
+    scenes.push({ part: 'work', name: `조회_싱글_${mode}_${w}`, key: 'STSE_2699E', mode, size: [w, hh], worker: true, run: singleWalk });
+    scenes.push({ part: 'work', name: `조회_트윈_${mode}_${w}`, key: 'STSE_2699E', mode, size: [w, hh], worker: true, run: twinWalk });
+  }
+  scenes.push({ part: 'work', name: `조회_위치지정_loading_${w}`, key: 'STSE_2699E', mode: 'loading', size: [w, hh], worker: true, run: manualTwinWalk });
+  scenes.push({ part: 'work', name: `조회_LOLO_discharge_${w}`, key: 'RZOR_R142E', mode: 'discharge', size: [w, hh], worker: true, run: loloWalk });
+}
+
 // ── 돌리기 ───────────────────────────────────────────────
 function serve(dir) {
   const srv = http.createServer((q, s) => { const f = path.join(dir, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'page.html'); fs.readFile(f, (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8' }); s.end(b); }); });
@@ -123,6 +190,7 @@ async function runScene(br, port, sc) {
       const body = f && fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : JSON.stringify(tops[p] === undefined ? null : tops[p]);
       return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
     });
+    if (NEW) await ctx.addInitScript(() => { localStorage.setItem('t1_scr_work', '1'); localStorage.setItem('t1_scr_find', '1'); });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => out.errs.push(String(e).slice(0, 300)));
     let said = [];
@@ -151,7 +219,9 @@ async function runScene(br, port, sc) {
       p,
       btn: (re) => press(vis(re), String(re)),
       css: (sel) => press(p.locator(sel).filter({ visible: true }), sel),
-      tab: (re) => press(p.getByRole('tab', { name: re }).filter({ visible: true }), 'tab ' + re),
+      //  새 «돌아오기와 찾기» 화면(--new)의 [작업 시작]은 탭이 아니라 위의 시작 단추다
+      tab: async (re) => { const t = p.getByRole('tab', { name: re }).filter({ visible: true }); const start = p.locator('[data-find-start]').filter({ visible: true });
+        return press(NEW && re.source === '작업 시작' && !(await t.count()) && (await start.count()) ? start : t, 'tab ' + re); },
       close: async () => {   // 뜬 창 닫기 — [닫기] 표지 → 창의 ✕ 그림 단추 → 닫기 글 → 창의 바깥 어두운 자리. 창이 실제로 줄 때까지 다음 길을 쓴다
         const over = p.locator('div.fixed.inset-0:visible'); const n = await over.count();
         if (!n) return false;   // 뜬 창이 없다(넓은 화면은 상세가 옆 칸에 열린다)
@@ -162,6 +232,15 @@ async function runScene(br, port, sc) {
         out.misses.push('닫기'); return false; },
       type: async (sel, text) => { const l = p.locator(sel).filter({ visible: true }).first(); if (!(await l.count())) { out.misses.push(sel); return false; } await l.fill(text); await wait(500); await settle(); return true; },
       someCn: async () => p.evaluate(([k, m]) => { const v = window.__sbx.db.voyages[k]; const s = v[m] || {}; const done = s.completed || {}; return Object.keys(s.ediContainers || {}).sort().find((c) => !done[c] && s.records && s.records[c]) || Object.keys(s.ediContainers || {}).sort()[0] || 'XXXX0000000'; }, [sc.key, sc.mode]),
+      typeAt: async (sel, i, text) => { const l = p.locator(sel).filter({ visible: true }).nth(i); if (!(await l.count())) { out.misses.push(`${sel}[${i}]`); return false; } await l.fill(text); await wait(500); await settle(); return true; },
+      key: async (k) => { await p.keyboard.press(k); await wait(600); await settle(); },
+      emit: async (name) => { await p.evaluate((n) => window.dispatchEvent(new CustomEvent(n)), name); await wait(900); await settle(); },
+      pair: async (skip = 0) => p.evaluate(([k, m, n]) => {   // 트윈 한 쌍(홀수 베이 b·b+2 의 같은 열·단, 아직 안 한 것) — n 째
+        const s = window.__sbx.db.voyages[k][m] || {}; const done = s.completed || {}; const hold = s.holds || {};
+        const at = {}; for (const [cn, c] of Object.entries(s.ediContainers || {})) if (!done[cn] && !hold[cn] && s.records && s.records[cn] && +c.bay % 2 === 1) at[`${+c.bay}/${c.row}/${c.tier}`] = cn;
+        const out = []; const used = new Set();
+        for (const key of Object.keys(at).sort()) { const [b, r, t] = key.split('/'); const o = `${+b + 2}/${r}/${t}`; if (at[o] && !used.has(at[key]) && !used.has(at[o])) { out.push([at[key], at[o]]); used.add(at[key]); used.add(at[o]); } }
+        return out[n] || ['XXXX0000000', 'XXXX0000001']; }, [sc.key, sc.mode, skip]),
       snap: async (name) => {
         const dom = await settle();
         const got = await p.evaluate((k) => { const t = window.__toasts.splice(0); const w = window.__sbx.log.slice(window.__mark || 0).map((x) => ({ op: x.op, path: x.path, val: x.val === undefined ? null : x.val })); window.__mark = window.__sbx.log.length; return { t, w }; });
@@ -205,7 +284,7 @@ function compare(base, neu) {
 
 (async () => {
   const todo = scenes.filter((s) => (!PART || s.part === PART) && (!ONLY || s.name.includes(ONLY)));
-  const sig = crypto.createHash('sha1').update(fs.readFileSync(path.join(BASE_DIR, 'gm_sandbox.js'))).update(fs.readFileSync(path.join(BASE_DIR, 'app.css'))).update(fs.readFileSync(__filename)).update(`${REF}|${NOW}`).digest('hex').slice(0, 16);
+  const sig = crypto.createHash('sha1').update(fs.readFileSync(path.join(BASE_DIR, 'gm_sandbox.js'))).update(fs.readFileSync(path.join(BASE_DIR, 'app.css'))).update(fs.readFileSync(__filename)).update(`${REF}|${NOW}|${NEW}|${PIECES}`).digest('hex').slice(0, 16);
   const cache = `/tmp/dom_same_base/${sig}`; fs.mkdirSync(cache, { recursive: true });
   const baseSrv = await serve(BASE_DIR), newSrv = await serve(NEW_DIR);
   const br = await chromium.launch();

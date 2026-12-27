@@ -97,11 +97,35 @@ module.exports = async (h) => {
       const d = db2(); d.archive.OLD_1E = { info: { vsl: 'OLD' }, _archivedAt: NOW - 400 * 86400000 };
       const s = open(code, { db: d }); await draw(s, CHIEF, {}); await tab(s, 'progress');
       await click(s, q(s, '[data-fold="restore"] > button')); await click(s, btn(s, /^목록 불러오기$/)); s.d.sbx.state.log.length = 0;
-      await click(s, btn(s, /^복원$/)); const r = writes(s); s.d.sbx.state.log.length = 0;
+      await click(s, btn(s, /^복원$/)); for (let i = 0; i < 20; i++) await tick(10); await settle(s);
+      const r = writes(s); s.d.sbx.state.log.length = 0;
       await click(s, btn(s, /1년 지난 것 정리/)); for (let i = 0; i < 20; i++) await tick(10); await settle(s);
       out.push({ r, c: writes(s) });
     }
-    ok(/voyages\//.test(out[0].r) && out[0].r === out[1].r, '[복원] 쓰기가 앞 판과 같다', out[1].r.slice(0, 150));
+    //  [복원]은 «비어 있을 때만» 쓴다(쓰기 방식 = transaction). 자리와 값은 앞 판의 set 과 같아야 한다.
+    const at = (w) => JSON.stringify(JSON.parse(w).map((x) => x.slice(1)));
+    ok(/voyages\//.test(out[0].r) && at(out[0].r) === at(out[1].r), '[복원] 닫힌 항차 — 쓰는 자리와 값이 앞 판과 같다', out[1].r.slice(0, 150));
+    ok(JSON.parse(out[1].r).map((x) => x[0]).join() === 'transaction', '[복원] 조건부 쓰기 한 번', out[1].r.slice(0, 80));
+    //  지금 화면의 [복원] — 열린 항차 · 확인 못 함 · 그 사이에 열림 · 끊긴 답
+    const restoreOld = async (prep, v = {}) => {
+      const s = open(newCode, { db: db2() }); await draw(s, CHIEF, v); await tab(s, 'progress');
+      await click(s, q(s, '[data-fold="restore"] > button')); await click(s, btn(s, /^목록 불러오기$/)); s.d.sbx.state.log.length = 0;
+      prep(s);
+      const b = qa(s, '[data-fold="restore"] button').find((x) => /^복원$/.test(x.textContent) && x.parentElement.textContent.includes(KEY));
+      await click(s, b); for (let i = 0; i < 30; i++) await tick(10); await settle(s);
+      return { s, said: q(s, '[data-fold="restore"]').textContent, w: wrote(s) };
+    };
+    const busy = voyage({ extra: 1 });
+    const a = await restoreOld(() => {}, { [KEY]: busy });
+    ok(!a.w.length && /이미 열려 있습니다/.test(a.said), '지금 화면 [복원] — 화면에 열려 있는 항차는 쓰지 않는다', a.said.slice(0, 200));
+    const b = await restoreOld((s) => { s.W.__rest = (p) => (p === `voyages/${KEY}` ? { ok: true, status: 200, json: async () => ({ info: true }) } : null); });
+    ok(!b.w.length && /이미 열려 있습니다/.test(b.said), '지금 화면 [복원] — 서버에 열려 있으면 쓰지 않는다', b.said.slice(0, 200));
+    const c = await restoreOld((s) => { s.W.__rest = (p) => (p === `voyages/${KEY}` ? { ok: false, status: 500, json: async () => null } : null); });
+    ok(!c.w.length && /확인하지 못해 복원하지 않았습니다/.test(c.said), '지금 화면 [복원] — 확인하지 못하면 쓰지 않는다', c.said.slice(0, 200));
+    const e = await restoreOld((s) => { s.W.__rest = (p) => { if (p !== `voyages/${KEY}`) return null; s.d.sbx.state.db.voyages = { [KEY]: { info: { mark: '새로 열림' } } }; return { ok: true, status: 200, json: async () => null }; }; });
+    ok(!e.w.length && e.s.d.sbx.getAt(`voyages/${KEY}`).info.mark === '새로 열림' && /이미 열려 있습니다/.test(e.said), '지금 화면 [복원] — 확인과 쓰기 사이에 열리면 덮지 않는다', e.said.slice(0, 200));
+    const f = await restoreOld((s) => { s.W.__hook = (op, p) => (op === 'runTransaction' && p === `voyages/${KEY}` ? Promise.reject(new Error('끊김')) : null); });
+    ok(!f.w.length && /복원 실패 \(끊김\)/.test(f.said), '지금 화면 [복원] — 안 써지고 끊기면 실패라고 말한다', f.said.slice(0, 200));
     ok(/archive\/OLD_1E/.test(out[0].c) && out[0].c === out[1].c, '[정리] 쓰기가 앞 판과 같다', out[1].c.slice(0, 150));
     const d = db2(); d.archive.OLD_1E = { info: { vsl: 'OLD' }, _archivedAt: NOW - 400 * 86400000 };
     const s = open(newCode, { on: true, db: d }); await draw(s, CHIEF, {}); await tab(s, 'manage'); s.d.sbx.state.log.length = 0;

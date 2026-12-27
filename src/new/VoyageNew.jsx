@@ -33,15 +33,9 @@ import { voyageSummaryOf } from '../components/VoyageSummaryCard.jsx';
 import ScrollTopButton from '../components/ScrollTopButton.jsx';
 import ModeSetup from '../voyage/ModeSetup.jsx';
 import { detailOf, BackToFind } from '../voyage/VoyageWindows.jsx';
-import EsealRangeCard from '../voyage/EsealRangeCard.jsx';
-import ForecastCard from '../voyage/ForecastCard.jsx';
-import ListTab from '../voyage/ListTab.jsx';
-import LoloTab from '../voyage/LoloTab.jsx';
-import WorkReportHistory from '../voyage/WorkReportHistory.jsx';
 import ShipIntroCard from '../components/ShipIntroCard.jsx';
 import PortMisCard from '../voyage/PortMisCard.jsx';
 import { useAskSaves, useVoiceAsk } from '../voyage/useAsk.js';
-import InlineAnswerCard from '../voyage/InlineAnswerCard.jsx';
 
 export default function VoyageNew({ v }) {
   const { voyageKey, voyage, hasDis, hasLoa, showDis, showLoa, mode, pickSide } = v;
@@ -106,7 +100,7 @@ function validBoxOf(v, findValid) {
   );
 }
 
-export function VoyageBodyNew({ v, boxes, note, DataTab }) {
+export function VoyageBodyNew({ v, boxes, note, DataTab, ListTab, LoloTab, EsealRangeCard, ForecastCard, WorkReportHistory, InlineAnswerCard }) {
   const { voyageKey, voyage, inspector, portMisData, resumeSpot, mode, setMode, findUi, tab, setTab, findSearch, setFindSearch, findRead, setFindRead, noticeOpen, setNoticeOpen, listSeed, setWorkStyle, setDetailC, isWide, setShowWorkReport, diagAutoSpeak, setShowSheetPhoto, setClosingOpen, listFilter, _mirOpenPlan, setRelayQ, _sideCanc, sec, ediMap, recMap, xrayMap, xraySeals, compMap, shiftCands, shiftingList, shiftCnSet, shiftInfo, swapS, containersBase, _rzorSrc, _isRzorVoy, _canRzorInput, _deckPlanEff, containers, _bowStern, setShowReefer, rfSummary, isLoloShip, rfSkipShip, esealInfo, briefCtx, bundleRestCns, wideFind, detailPanelHere, openList, resumeWork } = v;
   const { departInfo, boxKakao, boxSummary, boxDiag, boxDepart, boxReefer, boxLiveHold, boxCkBad, boxMade, boxCancelSusp, boxTermFix, boxPrePlan } = boxes;
   const { notice, findValid } = note;
@@ -144,7 +138,7 @@ export function VoyageBodyNew({ v, boxes, note, DataTab }) {
     ];
     const other = mode === 'loading' ? 'discharge' : 'loading';
     return (
-      <FindPanel
+      <FindPanel InlineAnswerCard={InlineAnswerCard}
         voyageKey={voyageKey} mode={mode} voyage={voyage} inspector={inspector} containers={containers}
         compMap={compMap} xrayMap={xrayMap} xraySeals={xraySeals}
         otherCns={[...new Set([...Object.keys(voyage?.[other]?.ediContainers || {}), ...Object.keys(voyage?.[other]?.records || {})])]}
@@ -381,7 +375,7 @@ export function VoyageBodyNew({ v, boxes, note, DataTab }) {
   );
 }
 
-export function VoyageEndNew({ v, boxes, note }) {
+export function VoyageEndNew({ v, boxes, note, ForecastCard }) {
   const { voyageKey, voyage, inspector, mirPlan, mode, tab, setTab, noticeOpen, setNoticeOpen, setWorkStyle, setShowPrintHub, _sideCanc, sec, shiftingList, isLoloShip, bundleRestCns } = v;
   const { boxLiveHold, boxCkBad, boxMade, boxCancelSusp, boxTermFix, boxPrePlan, boxDepart, boxReefer, boxSummary, boxDiag } = boxes;
   const { findValid } = note;
@@ -430,7 +424,7 @@ function HeldLine({ spot }) {
   return <div className="mb-2 px-3 py-2 rounded-pill border border-red-500 bg-red-950/70 text-sm2 font-bold text-red-100 break-keep" data-find-held="1">{spot.equip}를 {koJosa(spot.heldBy, '이')} 쥐었습니다.</div>;
 }
 
-function FindPanel({ voyageKey, mode, voyage, inspector, containers, compMap, xrayMap, xraySeals, otherCns, search, setSearch, autoRead, onOpenContainer, onOpenPlan, onAsk, vsl, pier, briefCtx, bowStern, onMany, ...view }) {
+function FindPanel({ voyageKey, mode, voyage, inspector, containers, compMap, xrayMap, xraySeals, otherCns, search, setSearch, autoRead, onOpenContainer, onOpenPlan, onAsk, vsl, pier, briefCtx, bowStern, onMany, InlineAnswerCard, ...view }) {
   const [ask, setAsk] = useState(null);
   const swapSaid = useAskSaves({ ask, voyageKey, inspector, bowStern, vsl });
   const [kb, setKb] = useState('numeric');

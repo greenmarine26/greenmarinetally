@@ -102,8 +102,10 @@ console.log('선수·선미 → 호기 (3.21)');
   ok(/crewSetText\(resolveCrewSides\(parsed\.crewSet, ctx && \(ctx\.bowStern \|\| ctx\.voyage\)\)/.test(ns),
      '화면 글(nlSearch)이 ctx 의 bowStern 또는 voyage 로 같은 유도를 탄다');
   ok(/bowStern: briefCtx\?\.bowStern \|\| null/.test(vp), '항차 화면이 ctx 에 bowStern 을 실어 준다(항차를 통째로 못 싣는 자리)');
-  ok((vp.match(/briefCtx=\{\{ \.\.\.\(briefCtx \|\| \{\}\), bowStern(?:, swapSaid)? \}\}/g) || []).length === 3,
-     '세 곳(ListTab·LoloTab·5.73 찾기 장) 모두 그 재료를 내려보낸다');
+  //  2단 2차: 검수 목록·LOLO 가 옛·새 그림 두 벌이 됐다 — 옛 화면 두 곳, 새 화면 세 곳을 따로 센다.
+  const passed = (neu) => (require('./face_src.cjs').faceSrc(require('path').resolve(__dirname, '..', 'src/pages/VoyagePage.jsx'), { neu }).match(/briefCtx=\{\{ \.\.\.\(briefCtx \|\| \{\}\), bowStern(?:, swapSaid)? \}\}/g) || []).length;
+  ok(passed(false) === 2, '옛 화면 두 곳(ListOld·LoloOld) 모두 그 재료를 내려보낸다');
+  ok(passed('only') === 3, '새 화면 세 곳(ListNew·LoloNew·5.73 찾기 장) 모두 그 재료를 내려보낸다');
   //  3.41: 전체 검색의 화면 글은 mirAnswer 한 벌이 낸다(어디서 물어도 같은 답) — 그 한 벌이 같은 유도를 탄다.
   ok(/crewSetText\(resolveCrewSides\(p\.crewSet, v\)/.test(rd('src/mir.js')), '전체 검색도 화면 글에 같은 유도를 태운다');
   ok(/const cs = resolveCrewSides\(parsed\.crewSet, voyage(?:, voyageKey)?\)/.test(sp), '검색 패널 저장부가 유도를 탄다');

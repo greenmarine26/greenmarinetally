@@ -330,6 +330,58 @@ const MC_NOW = (() => { let t = 0; for (const m of ['discharge', 'loading']) for
         if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `${tag}_1366x768_크게.png`) });
       }
     });
+    //  글자가 실제로 칠해지는 자리로 잰다 — 호기 칸 밖으로 나간 글자 · 맨 밑 줄의 금을 넘은 글자. 줄 상자의 빈 여백은 잘림이 아니다.
+    const inkCut = () => pg.evaluate(() => {
+      const out = [], pen = document.createElement('canvas').getContext('2d');
+      for (const tile of document.querySelectorAll('[data-tile]')) {
+        const foot = tile.lastElementChild.getBoundingClientRect(), tw = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
+        for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+          const s = t.textContent.trim(), el = t.parentElement;
+          if (!s || el.closest('[data-warn-panel], [data-warn-line], [data-only-layout], .fs-keep, [data-tile] > :last-child')) continue;
+          const c = getComputedStyle(el); pen.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; const m = pen.measureText(s);
+          const r = document.createRange(); r.selectNodeContents(t);
+          for (const q of r.getClientRects()) {
+            if (q.width < 1) continue;
+            const base = q.top + m.fontBoundingBoxAscent * q.height / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent), a = base - m.actualBoundingBoxAscent, b = base + m.actualBoundingBoxDescent;
+            const chip = el.closest('[data-crane-chip]'), B = chip && chip.getBoundingClientRect();
+            if (chip ? (a < B.top + 0.5 || b > B.bottom - 0.5) : !!el.closest('[data-fit="left"]') && b > foot.top + 2) out.push(`${tile.dataset.tile.slice(0, 4)}${chip ? `:${chip.dataset.craneChip}` : ''} «${s.slice(0, 8)}»`);
+          }
+        }
+      }
+      return out;
+    });
+    //  낮은 창(1280 이하 · 600~720) — 호기 칸의 윗줄(호기 번호)·아랫줄(대수)과 왼쪽 칸 글이 잘리거나 겹치지 않는다. 넉넉한 창에서는 좁히지 않는다.
+    await step('낮은 창 — 네 척 · 큰 글자 · 옆 칸 · 경고 줄', async () => {
+      const lists = [['네척경고', [['MCSN_647N', MC], DPRT, RZOR, ATPR], MC_NOW], ['네척', four, T]];
+      for (const w of [1000, 1280]) for (const h of [600, 720]) for (const [mode, large, skin] of [['크게', true, null], ['3안', true, '3'], ['3안보통', false, '3']]) for (const open of [true, false]) {
+        const bads = [];
+        for (const [tag, list, now] of lists) {
+          await mount(list, { w, h, now, large, wait: 500 });
+          if (skin) { await pg.evaluate(() => document.documentElement.setAttribute('data-skin', '3')); await sleep(400); }
+          if (open) await pg.locator('[data-head-issues], [data-chief-idle-toggle]').first().evaluate((e) => e.click());
+          await sleep(700);
+          const cut = await inkCut();
+          const m = await measure();
+          if (cut.length || m.length) bads.push(`${tag}${cut.length ? ' 글자 ' + cut.slice(0, 3) : ''}${m.length ? ' 잘림' + m.length + ' ' + m.slice(0, 2) : ''}`);
+          if (SHOTS && open && mode === '3안' && h === 600) await pg.screenshot({ path: path.join(SHOTS, `low_${tag}_${w}x${h}.png`) });
+        }
+        ok(!bads.length, `낮은 창 ${w}×${h} ${mode} 옆 칸 ${open ? '열림' : '닫힘'} — 호기 칸 · 잘리는 글 0`, bads.join(' | '));
+      }
+      await mount(four, { w: 1600, h: 900 });
+      ok((await count('[data-tile-list] [data-tight]')) === 0 && (await count('[data-tile-list] [data-fit]')) > 0, '넉넉한 창 — 좁히지 않는다');
+      if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'wide_네척_1600x900.png') });
+      //  글자가 잘리지 않는 때에는 좁히지 않는다 — 줄 상자만 넘친 네 조건(02b). 경고 배 왼쪽 선석 줄만은 맨 밑 금이 글자를 가로질러 줄 간격 1단을 둔다(글자 크기는 그대로).
+      const W4 = [['MCSN_647N', MC], DPRT, RZOR, ATPR];
+      for (const [tag, list, now, w, h, open] of [['네척경고 1366×600 닫힘', W4, MC_NOW, 1366, 600, false], ['네척경고 1000×600 닫힘', W4, MC_NOW, 1000, 600, false], ['네척경고 1366×600 열림', W4, MC_NOW, 1366, 600, true], ['네척 1366×768 닫힘', four, T, 1366, 768, false]]) {
+        await mount(list, { w, h, now, large: true, wait: 500 });
+        await pg.evaluate(() => document.documentElement.setAttribute('data-skin', '3')); await sleep(500);
+        if (open) { await pg.locator('[data-head-issues], [data-chief-idle-toggle]').first().evaluate((e) => e.click()); await sleep(700); }
+        const marks = await pg.evaluate(() => [...document.querySelectorAll('[data-tight]')].map((e) => `${e.closest('[data-tile]').dataset.tile.slice(0, 4)}:${e.dataset.craneChip || e.dataset.fit}=${e.dataset.tight}`));
+        const m = await measure(), cut = await inkCut();
+        const extra = marks.filter((x) => !(list === W4 && x === 'MCSN:left=1'));
+        ok(!extra.length && !m.length && !cut.length, `3안 ${tag} — 글자가 안 잘리면 좁히지 않는다`, `표지 ${marks} · 잘림 ${m.slice(0, 3)} · ${cut.slice(0, 3)}`);
+      }
+    });
     ok(!perr.length, '페이지 오류 없음', perr.slice(0, 3).join(' | '));
   } finally { await browser.close(); fs.rmSync(TMP, { recursive: true, force: true }); }
   console.log(`\n${n - bad}/${n}`);

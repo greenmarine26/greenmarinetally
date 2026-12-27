@@ -6,3 +6,12 @@ export { default as VoyageNew, VoyageBodyNew, VoyageEndNew } from './VoyageNew.j
 export { BayHeadNew, BayToolsNew, BayEmptyNew, layNew } from './BayNew.jsx';
 export { GuideNew } from './GuideNew.jsx';
 export { SearchTopNew, ManualNew, work2Extra } from './SearchNew.jsx';
+export { default as AnswerNew } from './AnswerNew.jsx';
+export { default as EsealNew } from './EsealNew.jsx';
+export { default as ForecastNew } from './ForecastNew.jsx';
+export { default as HistoryNew } from './HistoryNew.jsx';
+export { default as ListNew } from './ListNew.jsx';
+export { default as LoloNew } from './LoloNew.jsx';
+export { default as ManualTwinNew } from './ManualTwinNew.jsx';
+export { default as SingleNew } from './SingleNew.jsx';
+export { default as TwinNew } from './TwinNew.jsx';

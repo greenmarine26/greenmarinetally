@@ -8,6 +8,10 @@ const parser = require(R('node_modules/@babel/parser'));
 
 //  가른 화면 목록 — 화면을 더 가르면 여기에 줄을 더한다. 적힌 파일이 하나라도 없으면 실패다.
 const SCREENS = [
+  //  2단 2차 — 작업 조회창 셋(문패는 searchParts 한 파일)
+  { name: 'single', gate: 'src/components/searchParts.jsx', core: ['src/work/useSingle.js'], old: 'src/old/SingleOld.jsx', neu: 'src/new/SingleNew.jsx', oldName: ['SingleOld'], newName: ['SingleNew'] },
+  { name: 'twin', gate: 'src/components/searchParts.jsx', core: ['src/work/useTwin.js'], old: 'src/old/TwinOld.jsx', neu: 'src/new/TwinNew.jsx', oldName: ['TwinOld'], newName: ['TwinNew'] },
+  { name: 'manualtwin', gate: 'src/components/searchParts.jsx', core: ['src/work/useManualTwin.js'], old: 'src/old/ManualTwinOld.jsx', neu: 'src/new/ManualTwinNew.jsx', oldName: ['ManualTwinOld'], newName: ['ManualTwinNew'] },
   { name: 'home', gate: 'src/pages/HomePage.jsx', core: ['src/home/newHomeSwitch.js', 'src/home/useHome.js', 'src/home/homeCore.js', 'src/home/useShipEffects.js'], old: 'src/old/HomeOld.jsx', neu: 'src/new/HomeNew.jsx', oldName: ['HomeOld'], newName: ['HomeNew'] },
   { name: 'xray', gate: 'src/components/XrayTab.jsx', core: ['src/xray/useXray.js', 'src/xray/xraySaves.js', 'src/xray/xrayPick.js'], old: 'src/old/XrayOld.jsx', neu: 'src/new/XrayNew.jsx', oldName: ['XrayOld'], newName: ['XrayNew'] },
   { name: 'data', gate: 'src/pages/VoyagePage.jsx', core: ['src/data-tab/useDataTab.js'], old: 'src/old/DataOld.jsx', neu: 'src/new/DataNew.jsx', oldName: ['DataOld', 'OneDropOld'], newName: ['DataNew', 'OneDropNew'] },
@@ -16,6 +20,13 @@ const SCREENS = [
   { name: 'bayview', gate: 'src/components/BayViewWork.jsx', core: ['src/work/useBayView.js'], old: 'src/old/BayOld.jsx', neu: 'src/new/BayNew.jsx', oldName: ['BayPickOld', 'BayHeadOld', 'BayUnderOld', 'BayToolsOld', 'BayEmptyOld', 'layOld'], newName: ['BayHeadNew', 'BayToolsNew', 'BayEmptyNew', 'layNew'], own: ['work2'] },
   { name: 'guide', gate: 'src/components/GuidedWorkPanel.jsx', core: ['src/work/useGuide.js'], old: 'src/old/GuideOld.jsx', neu: 'src/new/GuideNew.jsx', oldName: ['GuideOld'], newName: ['GuideNew'], own: ['work2'] },
   { name: 'search', gate: 'src/components/SearchPanel.jsx', core: ['src/work/useSearchPane.js'], old: 'src/old/SearchOld.jsx', neu: 'src/new/SearchNew.jsx', oldName: ['SearchTopOld', 'ManualOld'], newName: ['SearchTopNew', 'ManualNew', 'work2Extra'] },
+  //  2단 2차 — 항차 화면의 딸린 조각 여섯. 문패는 한 파일(voyageParts.jsx).
+  { name: 'list', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useListTab.js'], old: 'src/old/ListOld.jsx', neu: 'src/new/ListNew.jsx', oldName: ['ListOld'], newName: ['ListNew'] },
+  { name: 'lolo', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useLoloTab.js'], old: 'src/old/LoloOld.jsx', neu: 'src/new/LoloNew.jsx', oldName: ['LoloOld'], newName: ['LoloNew'] },
+  { name: 'answer', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useAnswer.js'], old: 'src/old/AnswerOld.jsx', neu: 'src/new/AnswerNew.jsx', oldName: ['AnswerOld'], newName: ['AnswerNew'] },
+  { name: 'eseal', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useEseal.js'], old: 'src/old/EsealOld.jsx', neu: 'src/new/EsealNew.jsx', oldName: ['EsealOld'], newName: ['EsealNew'] },
+  { name: 'forecast', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useForecast.js'], old: 'src/old/ForecastOld.jsx', neu: 'src/new/ForecastNew.jsx', oldName: ['ForecastOld'], newName: ['ForecastNew'] },
+  { name: 'history', gate: 'src/pages/voyageParts.jsx', core: ['src/voyage/useHistory.js'], old: 'src/old/HistoryOld.jsx', neu: 'src/new/HistoryNew.jsx', oldName: ['HistoryOld'], newName: ['HistoryNew'] },
 ];
 const only = process.env.SPLIT_SCREENS ? process.env.SPLIT_SCREENS.split(',') : null;
 const screens = SCREENS.filter((s) => !only || only.includes(s.name));
@@ -140,6 +151,12 @@ function fallbacks() {
   const { renderToStaticMarkup } = require(R('node_modules/react-dom/server'));
   const pic = (t) => () => React.createElement('i', null, t);
   const GATES = [
+    { label: '싱글 조회창', file: 'src/components/searchParts.jsx', fn: 'SingleSearch', on: () => ({ useSingle: () => ({}) }), props: (v) => ({ nu: v }),
+      doors: (o, n) => ({ Old: { SingleOld: o }, New: { SingleNew: n } }) },
+    { label: '트윈 조회창', file: 'src/components/searchParts.jsx', fn: 'TwinSearch', on: () => ({ useTwin: () => ({}) }), props: (v) => ({ nu: v }),
+      doors: (o, n) => ({ Old: { TwinOld: o }, New: { TwinNew: n } }) },
+    { label: '위치 지정 트윈', file: 'src/components/searchParts.jsx', fn: 'ManualTwinLoad', on: () => ({ useManualTwin: () => ({}) }), props: (v) => ({ nu: v }),
+      doors: (o, n) => ({ Old: { ManualTwinOld: o }, New: { ManualTwinNew: n } }) },
     { label: '홈', file: 'src/pages/HomePage.jsx', fn: 'HomePage', on: (v) => ({ isNewHomeOn: () => v }), props: () => ({}), doors: (o, n) => ({ Old: { HomeOld: o }, New: { HomeNew: n } }) },
     { label: 'X-RAY', file: 'src/components/XrayTab.jsx', fn: 'XrayTab', on: (v) => ({ isNewXrayOn: () => v }), props: () => ({}), doors: (o, n) => ({ XrayOld: o, XrayNew: n }) },
     { label: '업로드', file: 'src/pages/VoyagePage.jsx', fn: 'DataTab', on: () => ({}), props: (v) => ({ findUi: v }), doors: (o, n) => ({ DataOld: o, DataNew: n }) },
@@ -151,8 +168,14 @@ function fallbacks() {
     { label: '작업 덮개(머리·도구·빈 칸)', file: 'src/components/BayViewWork.jsx', fn: 'BayViewWork', marks: 3, props: () => ({}),
       on: (v) => ({ useWorkFace: () => v, useBayView: () => ({ step: 'view', w2On: v, barOn: false, gridBay: null, isWide: false, searchPanelProps: {} }), ViewCraneBar: () => null, SearchPanel: () => null, BayPlan: () => null, FitBox: () => null }),
       doors: (o, n) => { const lay = () => ({ top: {}, handle: true, bottom: {} }); return { Old: { BayHeadOld: o, BayUnderOld: null, BayToolsOld: o, BayEmptyOld: o, layOld: o && lay }, New: { BayHeadNew: n, BayToolsNew: n, BayEmptyNew: n, layNew: n && lay } }; } },
-    { label: '작업 시작 칸(위 덩어리·수동)', file: 'src/components/SearchPanel.jsx', fn: 'SearchPanel', marks: 2, props: () => ({}), on: (v) => ({ useSearchPane: () => ({ nu: v }), ExtraContainerModal: () => null, GuidedWorkPanel: () => null }),
+    { label: '작업 시작 칸(위 덩어리·수동)', file: 'src/components/SearchPanel.jsx', fn: 'SearchPanel', marks: 2, props: () => ({}), on: (v) => ({ useSearchPane: () => ({ nu: v }), ExtraContainerModal: () => null, GuidedWorkPanel: () => null, SingleSearch: null, TwinSearch: null, ManualTwinLoad: null }),
       doors: (o, n) => ({ Old: { SearchTopOld: o, ManualOld: o }, New: { SearchTopNew: n, ManualNew: n } }) },
+    { label: '검수 목록', file: 'src/pages/voyageParts.jsx', fn: 'ListTab', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useListTab: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ ListOld: o, ListNew: n }) },
+    { label: 'LOLO 목록', file: 'src/pages/voyageParts.jsx', fn: 'LoloTab', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useLoloTab: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ LoloOld: o, LoloNew: n }) },
+    { label: '즉답 카드', file: 'src/pages/voyageParts.jsx', fn: 'InlineAnswerCard', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useAnswer: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ AnswerOld: o, AnswerNew: n }) },
+    { label: '엠티실 카드', file: 'src/pages/voyageParts.jsx', fn: 'EsealRangeCard', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useEseal: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ EsealOld: o, EsealNew: n }) },
+    { label: '예보 카드', file: 'src/pages/voyageParts.jsx', fn: 'ForecastCard', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useForecast: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ ForecastOld: o, ForecastNew: n }) },
+    { label: '작업 보고 이력', file: 'src/pages/voyageParts.jsx', fn: 'WorkReportHistory', on: (v) => ({ React: { ...React, useContext: () => v }, VoyageNu: null, useHistory: () => ({}), InlineAnswerCard: null }), props: () => ({}), doors: (o, n) => ({ HistoryOld: o, HistoryNew: n }) },
   ];
   for (const g of GATES) {
     const js = esbuild.transformSync(fnSource(g.file, g.fn), { loader: 'jsx', jsx: 'transform' }).code;

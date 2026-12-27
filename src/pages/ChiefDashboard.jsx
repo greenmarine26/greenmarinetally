@@ -29,7 +29,7 @@ import { buildLoloRows, buildActualSealListText, buildLoadingListText, downloadT
 import PortMisCaptureModal from '../components/PortMisCaptureModal.jsx';  // V9.42: 홈 상단에서 이리로 이동
 import PierRegisterModal from '../components/PierRegisterModal.jsx';   // 3.54: 부두 좌표 등록
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5
-import { completeVoyage, makePapers, makeTally, restoreVoyage, cleanupArchive } from '../doneCore.js';   // 완료 저장·서류·마감 텔리·되돌리기 한 벌
+import { completeVoyage, makePapers, makeTally, restoreClosedVoyage, cleanupArchive } from '../doneCore.js';   // 완료 저장·서류·마감 텔리·되돌리기 한 벌
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { holdKeyShiftOf, holderShiftOf, nowShift } from '../workShift.js';   // 4.79: 같은 호기 주간·야간 각 1인
 import { isChief, canOpenChief, isVisibleStaff, isExecOnly } from '../staffList.js';   // 1.41: 화면 접근은 canOpenChief, 기능 권한은 isChief 그대로
@@ -1383,7 +1383,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
             {/* V9.17: 완료 보관소 열람·복원 — 백엔드(archive/{key} + 복원·정리 함수)는 M7.18b에 완성돼
                 있었는데 UI가 0이었다(전면 점검 §1-5). RZOR 통삭제 사건 같은 실수의 되돌리기가 이것. */}
             <Fold id="restore" title="🗄 완료 보관소 (복원)" open={!!openSecs.restore} onToggle={() => toggleSec('restore')}>
-              <ArchiveRestoreSection chief={chief} onRestored={() => {}} />
+              <ArchiveRestoreSection chief={chief} voyages={voyages} onRestored={() => {}} />
             </Fold>
             <Fold id="archive" title="📚 선박별 자료 보관소" open={!!openSecs.archive} onToggle={() => toggleSec('archive')}>
               <ShipArchiveSection shipLib={shipLib} />
@@ -2595,7 +2595,9 @@ function timeAgo(ts) {
 }
 
 
-function ArchiveRestoreSection({ chief }) {
+function ArchiveRestoreSection({ chief, voyages }) {
+  const live = useRef(voyages);
+  live.current = voyages;
   const [items, setItems] = useState(null);   // null=아직 안 불러옴
   const [busy, setBusy] = useState(false);
   // TallyOne 1.0(L5): 결과 통지 alert → 섹션 안 인라인 알림(권한·확인창은 유지)
@@ -2610,11 +2612,14 @@ function ArchiveRestoreSection({ chief }) {
     if (!chief) { alert('🔒 복원은 수석검수사만 가능합니다.'); return; }
     if (!window.confirm(`"${key}" 항차를 보관소에서 복원합니다.\n홈 목록에 다시 나타나고, 수집기도 다시 자료를 받기 시작합니다. 계속할까요?`)) return;
     setBusy(true);
+    //  열린 항차는 보관본으로 덮지 않는다 — 판정·쓰기는 «끝난 배» 새 화면과 한 벌(doneCore restoreClosedVoyage).
     try {
-      const ok = await restoreVoyage(key);
-      setNotice(ok ? { kind: 'ok', text: `✅ ${key} 복원 완료 — 홈에서 확인하세요.` }
-                   : { kind: 'err', text: '복원 실패 — 보관 기록이 없습니다.' });
-      await load();
+      const { code, error } = await restoreClosedVoyage(key, () => !!(live.current || {})[key]);
+      const why = error ? ` (${error.message || error})` : '';
+      setNotice(code === 'done' ? { kind: 'ok', text: `✅ ${key} 복원 완료 — 홈에서 확인하세요.` } : { kind: 'err', text: {
+        open: `${key} — 이미 열려 있습니다.`, none: '복원 실패 — 보관 기록이 없습니다.', unchecked: `${key} — 열려 있는지 확인하지 못해 복원하지 않았습니다.`,
+        failed: `복원 실패${why} — 홈에서 그 배가 있는지 보고 다시 하세요.`, unknown: `${key} — 복원됐는지 확인하지 못했습니다. 홈에서 그 배가 있는지 보세요.${why}` }[code] });
+      if (code === 'done' || code === 'none') await load();
     } catch (e) { setNotice({ kind: 'err', text: '복원 실패: ' + (e?.message || e) }); }
     finally { setBusy(false); }
   };

@@ -382,6 +382,7 @@ node tools/smoke_ebkeep57701.cjs "$PWD" || { echo "✗ 오류 화면 이름 맡�
 node tools/smoke_screenback577.cjs "$PWD" || { echo "✗ 새 화면에서 돌아오는 길 연막검사 실패 — 배포 금지"; exit 1; }
 # 5.77 뒤 «끝난 배» 새 화면 — 옮긴 처리기의 쓰기·파일이 앞 판과 같은가 · 끈 화면이 같은가 · 새 셈
 node tools/smoke_done2.cjs "$PWD" || { echo "✗ «끝난 배» 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+node tools/regress_done2chips584.cjs "$PWD" || { echo "✗ «끝난 배» 달 단추 줄 세로 스크롤 검사 실패 — 배포 금지"; exit 1; }
 # V9.23-06: 렌더 연막검사 — 실제로 한 번 그려 본다.
 #   빌드 성공·번들 grep 통과에도 앱이 죽은 사고(hidden→issues TDZ)를 겪었다.
 echo "[+] 렌더 연막검사 (BayGridEditor)..."
@@ -960,6 +961,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
   # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
   TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+  node tools/smoke_baytools584.cjs || { echo "✗ 새 작업 화면 도구 줄의 «고르는 자리» 글 연막검사 실패 — 배포 금지"; exit 1; }
   # 2단: 길 잇기(작업 쪽) — 새 작업 화면을 켠 채 옛 그림이 나오는 길(수동·첫 순간·LOLO)을 열어 옛 표지 0개 · 하던 자리 · 옛 수동과 새 수동의 쓰기가 같은지.
   TZ=Asia/Seoul node tools/smoke_facepath.cjs || { echo "✗ 2단 길 잇기(작업 쪽) 연막검사 실패 — 배포 금지"; exit 1; }
   TZ=Asia/Seoul node tools/smoke_sharedopen.cjs . || { echo "✗ 함께 쓰는 화면 열림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.78 새 화면 넷 켬·끔에서 업로드·출력·베이·통계·결과·작업 보고·마감 점검·컨 상세

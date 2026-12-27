@@ -18,13 +18,21 @@ export function BayHeadNew({
   );
 }
 
+//  그림 칸에 그림이 없을 때 그 칸 안에서 고를 수 있는 것 — 'hatch'(장 고르기 판) · 'page'(리스트만 선적의 빈 베이 단추) · ''(고르는 자리는 왼쪽 칸). 빈 칸과 도구 줄의 글이 함께 읽는다.
+function pickBelowOf({ isWide, manualOn, bayViewProps, listPlace, pages }) {
+  const bay = isWide && !manualOn ? bayViewProps?.work2?.bay : null;
+  if (bay && bay.hatches.length > 0) return 'hatch';
+  return listPlace && Array.isArray(pages) && pages.length > 0 ? 'page' : '';
+}
+
 export function BayToolsNew({
-  follow, live, zoom, setZoom, bayMode, isWide, overlay, fol, gridBay, bmPhone,
+  follow, live, zoom, setZoom, bayMode, isWide, overlay, fol, gridBay, bmPhone, manualOn, bayViewProps, listPlace, pages,
 }) {
+  const below = gridBay == null ? pickBelowOf({ isWide, manualOn, bayViewProps, listPlace, pages }) : '';
   return (
     (isWide) && (
         <div className="flex items-center gap-1.5 px-1 text-2xs text-dim-400">
-          <span>{bayMode ? '🎯 베이모드 — 컨을 누르면 작은 카드' : follow ? (fol.why || `터미널 ${fmtT(fol.at)} 기준`) : (live.bay != null ? '왼쪽에서 고른 장' : (gridBay != null ? '터미널 기준 지금 자리 — 왼쪽에서 베이를 고르면 바뀝니다' : '왼쪽에서 베이를 고르세요'))}</span>
+          <span>{bayMode ? '🎯 베이모드 — 컨을 누르면 작은 카드' : follow ? (fol.why || `터미널 ${fmtT(fol.at)} 기준`) : (live.bay != null ? '고른 장' : (gridBay != null ? '터미널 기준 지금 자리 — 왼쪽에서 베이를 고르면 바뀝니다' : below === 'hatch' ? '아래에서 장을 고르세요' : below === 'page' ? '아래에서 베이를 고르세요' : '왼쪽에서 베이를 고르세요'))}</span>
           <span className="ml-auto">{bmPhone ? '' : `완료 = 앱 ∪ 터미널${overlay.termOnly ? ` (터미널만 ${overlay.termOnly})` : ''}`}</span>
           <button onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))} className="px-1.5 rounded bg-ink-800 border border-line text-dim-200">−</button>
           <span>{Math.round(zoom * 100)}%</span>
@@ -38,8 +46,9 @@ export function BayEmptyNew({
   listPlace, setPreset, pages, isWide, manualOn, bayViewProps,
 }) {
   //  2단 컴 — 장을 고르기 전에는 넓은 오른쪽 칸에 장 고르기를 크게(장 판과 같은 재료·같은 함수). 새 수동은 왼쪽에 베이 고르기가 있다.
-  const bay = isWide && !manualOn ? bayViewProps?.work2?.bay : null;
-  if (bay && bay.hatches.length > 0) {
+  const below = pickBelowOf({ isWide, manualOn, bayViewProps, listPlace, pages });
+  if (below === 'hatch') {
+    const bay = bayViewProps.work2.bay;
     return (
       <div className="p-4 space-y-3" data-w2-hatchpick="1">
         <div className="text-base font-black text-dim-100">장을 고르십시오</div>
@@ -58,7 +67,7 @@ export function BayEmptyNew({
   return (
     <div className="text-xs text-dim-400 text-center py-6">아직 그릴 베이가 없습니다 — 베이를 고르면 여기에 그림이 뜹니다.
             {/* 5.29-01: 리스트만 선적 — 선적 자료가 없어도 사전 장(빈 베이)은 고른다. 누르면 위 칸(SearchPanel)이 그 베이 묶음으로 간다(프리셋 한 벌). */}
-            {listPlace && Array.isArray(pages) && pages.length > 0 && (
+            {below === 'page' && (
               <div className="mt-3 space-y-1.5" data-bayview-listonly-pages="1">
                 <div className="text-xxs text-sky-300 font-bold">선적 자료(EDI)가 아직 없습니다 — 빈 베이를 골라 실은 칸 ＋ 에 넣으세요</div>
                 <div className="flex flex-wrap justify-center gap-1.5">

@@ -11,15 +11,12 @@ import RestoreOrigButton from '../components/RestoreOrigButton.jsx';
 import { logOutput } from '../activityLog.js';
 import CnText from '../components/CnText.jsx';
 import ConflictText from '../components/ConflictText.jsx';
-import SingleSearch from '../work/SingleSearch.jsx';
-import ManualTwinLoad from '../work/ManualTwinLoad.jsx';
-import TwinSearch from '../work/TwinSearch.jsx';
 
 export function SearchTopNew({
   onOpenPlan, voyage, voyageKey, inspector, onOpenContainer, portMisData, rfSkip, esealBrief, pilotForecast, isLoloShip, diagAlerts, mode, relayQuery,
   bayView, _presetApplied, workFilter, setWorkFilter, askMode, setAskMode, handoverOpen, setHandoverOpen, setHatchN, pickWorkFilter, equipNo,
   allContainersData, allContainers, dischCount, loadCount, completedByMode, extraList, _hatchShipName, hatchPending, _hatchFollow, hatchPanelCountFor,
-  hatchVoyFor, w2Pane, openExtraAdd, removeExtra,
+  hatchVoyFor, w2Pane, openExtraAdd, removeExtra, nu, SingleSearch,
 }) {
   const askEl = askMode ? (
         <div className="bg-ink-900 border border-amber-700/40 rounded-pill p-2 space-y-2">
@@ -28,7 +25,7 @@ export function SearchTopNew({
             <button onClick={() => { setAskMode(false); setHandoverOpen(null); }} className="text-xs2 text-dim-300 px-2 py-1 rounded hover:bg-ink-750">✕ 닫고 작업으로</button>
           </div>
           {/* 5.61 — ⑧ gm-handover-open 으로 열면 relayQuery 를 «인계서» 로 바꿔 초안 질문을 바로 접수한다 */}
-          <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
+          <SingleSearch nu={nu} onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
         </div>
       ) : null;
   const extraEl = (workFilter === 'discharge' && extraList.length > 0) ? (
@@ -127,7 +124,7 @@ export function ManualNew({
   onOpenPlan, voyage, voyageKey, inspector, onOpenContainer, portMisData, rfSkip, esealBrief, pilotForecast, isLoloShip, diagAlerts, onPlaceUnassigned,
   bayView, onListPlaceBay, searchMode, setSearchMode, loadTwinMode, setLoadTwinMode, setGuideMode, workFilter, allContainersData, allContainers,
   filteredContainers, manualBay, setManualBay, manualTier, setManualTier, manualBayPairs, listOnlyN, manualGroups, tierLeftOf, noWorkLeft, manualCtx,
-  _presetApplied, extraList, openExtraAdd, removeExtra,
+  _presetApplied, extraList, openExtraAdd, removeExtra, nu, SingleSearch, TwinSearch, ManualTwinLoad,
 }) {
   if (bayView && bayView.presetCtx && _presetApplied === 0) return <div style={{ height: 304 }} data-w2-boot="1" />;   // 첫 그림은 빈 칸(자동 가이드 판의 높이)
   return (
@@ -399,15 +396,15 @@ export function ManualNew({
       </div>
 
       {searchMode === 'single'
-        ? <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={manualCtx} />
+        ? <SingleSearch nu={nu} onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={manualCtx} />
         : (workFilter === 'loading' && loadTwinMode === 'manual')
           /* V9.49: 위치 지정 방식(PCTC식 두 조회창) — 실제 자리가 플랜과 다를 때만 쓴다 */
-          ? <ManualTwinLoad voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} onOpenContainer={onOpenContainer}
+          ? <ManualTwinLoad nu={nu} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} onOpenContainer={onOpenContainer}
               onBackToAuto={() => setLoadTwinMode('auto')}/>
           /* V9.49: 선적 트윈도 **양하와 같은 화면**으로. 실번호(SEAL NO)를 보고 확인해야 하는데
              종전 선적 화면은 끝4자리 두 칸뿐이라 실번호를 볼 수가 없었다(사용자 지적 2026-08-03).
              BigResultCard 는 이미 선적을 완전히 지원한다 — 화면을 새로 만들 필요가 없었다. */
-          : <TwinSearch voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={filteredContainers} workFilter={workFilter} onOpenContainer={onOpenContainer}
+          : <TwinSearch nu={nu} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={filteredContainers} workFilter={workFilter} onOpenContainer={onOpenContainer}
               /* TallyOne 1.48: 검수원이 이미 고른 작업 구역·단을 위치 지정 모달까지 내린다. */
               workGroup={manualBay} workTier={manualTier} slotSource={allContainers} bayPairsIn={manualBayPairs}
               onManualMode={workFilter === 'loading' ? () => setLoadTwinMode('manual') : null}
@@ -433,7 +430,7 @@ export function ManualNew({
 export function work2Extra({
   onOpenPlan, voyage, voyageKey, inspector, onOpenContainer, portMisData, rfSkip, esealBrief, pilotForecast, diagAlerts, relayQuery, workFilter, askMode,
   setAskMode, handoverOpen, setHandoverOpen, hatchN, setHatchN, equipNo, allContainersData, allContainers, extraList, _hatchShipName, hatchPending,
-  _hatchFollow, hatchPanelCountFor, hatchVoyFor, w2Pane, openExtraAdd, removeExtra,
+  _hatchFollow, hatchPanelCountFor, hatchVoyFor, w2Pane, openExtraAdd, removeExtra, nu, SingleSearch,
 }) {
   const askEl = askMode ? (
         <div className="bg-ink-900 border border-amber-700/40 rounded-pill p-2 space-y-2">
@@ -442,7 +439,7 @@ export function work2Extra({
             <button onClick={() => { setAskMode(false); setHandoverOpen(null); }} className="text-xs2 text-dim-300 px-2 py-1 rounded hover:bg-ink-750">✕ 닫고 작업으로</button>
           </div>
           {/* 5.61 — ⑧ gm-handover-open 으로 열면 relayQuery 를 «인계서» 로 바꿔 초안 질문을 바로 접수한다 */}
-          <SingleSearch onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
+          <SingleSearch nu={nu} onOpenPlan={onOpenPlan} rfSkip={rfSkip} esealBrief={esealBrief} voyage={voyage} voyageKey={voyageKey} inspector={inspector} allContainers={allContainers} allContainersData={allContainersData} workFilter={workFilter} onOpenContainer={onOpenContainer} portMisData={portMisData} pilotForecast={pilotForecast} diagAlerts={diagAlerts} manualCtx={null} relayQuery={handoverOpen ? '인계서' : relayQuery} handoverOpenSeq={handoverOpen?.seq || 0} />
         </div>
       ) : null;
   const extraEl = (workFilter === 'discharge' && extraList.length > 0) ? (

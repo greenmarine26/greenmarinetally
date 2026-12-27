@@ -4,9 +4,11 @@ import WarnLine from './WarnLine.jsx';
 import CraneChips from './CraneChips.jsx';
 import { useTileVm, BigSides, TileFoot, bigSidesOf, numFit, paceOf, shiftTextOf, ShiftLine } from './tileParts.jsx';
 import { fitOf } from './boardFit.js';
+import { useFitText } from './fitText.js';
 
 export default function NumberTile({ v, o, rowH, ships, large, cols, order }) {
   const { key, vm, view, ship } = useTileVm(v, o, order);
+  const side = useFitText();
   const fit = fitOf({ rowH, ships, sides: bigSidesOf(vm).length || 1, warn: vm.warns.length > 0, large });
   const has = (x) => !fit.drop.includes(x);
   const { num, stack } = numFit(vm, fit.num, cols.mid, large, Math.floor((rowH - 90) / 2));   // 옆 칸을 열어 가운데가 좁으면 수가 옆 글을 덮지 않게
@@ -20,7 +22,7 @@ export default function NumberTile({ v, o, rowH, ships, large, cols, order }) {
     <div data-tile={key} data-tile-kind="number" className="shrink-0 overflow-hidden rounded-btn border border-line bg-ink-800/40 px-2 py-0.5 flex flex-col gap-0.5" style={{ height: rowH }}>
       <WarnLine warns={vm.warns} panel={o.renderWarn(key)} />
       <div className="flex-1 min-h-0 flex gap-1.5">
-        <div className="shrink-0 min-w-0 flex flex-col [justify-content:safe_center] leading-tight" style={{ width: cols.left }}>
+        <div ref={side} data-fit="left" className="shrink-0 min-w-0 flex flex-col [justify-content:safe_center] leading-tight" style={{ width: cols.left }}>
           <div className="font-black text-dim-100" style={{ fontSize: Math.min(fit.type.name, num - 4), lineHeight: 1.1 }} title={vm.carrier || undefined}>{vm.vsl}</div>
           <div className="flex flex-wrap gap-x-1 text-xs font-bold text-dim-300"><span>{vm.voyPair}</span>{vm.berth && <span>· {vm.berth}</span>}</div>
           {has('crew') && (
