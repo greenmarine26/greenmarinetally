@@ -1,15 +1,15 @@
 // 새 작업 화면의 머리줄(정본 1번) — 다섯만: ◀ · 장 이름 · 데크/홀드(남은 수) · [보고] (소유자에게만 👑 하나 더). 값은 모두 BayViewWork 가 준다.
 import React, { useEffect } from 'react';
 import FitLine from './FitLine.jsx';
+import { shortLeftOf } from '../remainCount.js';
 import { OwnerDoorChip, useOwnerDoor } from '../components/OwnerOver.jsx';   // 5.85-01: 소유자 👑 — 소유자가 아니면 그리지 않는다
 
-//  데크·홀드 칸(5.85-02) — «홀드 / 40 / 남음». 0 이면 완료가 있으면 «끝», 없으면 «없음», 장을 안 골랐으면 «-». v = {n, done} | null.
+//  데크·홀드 칸(5.85-02) — «홀드 / 40 / 남음». 0 이면 선적 시프팅 예정이 있으면 «N / 예정», 아니면 완료가 있으면 «끝», 없으면 «없음», 장을 안 골랐으면 «-». v = {n, planned, worked} | null.
 function TierCell({ t, name, v, on, onClick }) {
-  const val = !v ? '-' : v.n > 0 ? String(v.n) : v.done > 0 ? '끝' : '없음';
-  const left = !!v && v.n > 0;
+  const { v: val, u: unit } = v ? shortLeftOf(v) : { v: '-', u: '' };
   return (
-    <button type="button" className={`w2-hb w2-tier w2-${t}${on ? ' on' : ''}`} onClick={onClick} data-w2-tier={t} aria-pressed={on} aria-label={`${name} ${val}${left ? ' 남음' : ''}`}>
-      <span>{name}</span><b>{val}</b>{left ? <span>남음</span> : null}
+    <button type="button" className={`w2-hb w2-tier w2-${t}${on ? ' on' : ''}`} onClick={onClick} data-w2-tier={t} aria-pressed={on} aria-label={`${name} ${val}${unit ? ` ${unit}` : ''}`}>
+      <span>{name}</span><b>{val}</b>{unit ? <span>{unit}</span> : null}
     </button>
   );
 }

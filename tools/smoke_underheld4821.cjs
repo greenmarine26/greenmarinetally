@@ -27,7 +27,7 @@ ok('보류 컨을 누르면 종전대로 held', bayModeTargetOf(rem, held, 'SPSU
 ok('막히지 않은 컨은 ok', bayModeTargetOf(rem, held, 'SPSU2080', gc).state === 'ok');
 const gwp = fs.readFileSync(path.join(ROOT, 'src/components/GuidedWorkPanel.jsx'), 'utf8');
 ok('소스 배선 — 큐 필터와 베이모드 안내와 남은 수 말에 모두 쓴다', /underHeldOf\(remaining, heldSet\)/.test(gwp) && /tg\.state === 'under'/.test(gwp) && /보류 아래/.test(gwp));
-ok('양하 전용 — 큐·남은 수 모두 mode === discharge 가드(선적은 아래 칸부터 싣는다)', (gwp.match(/mode === 'discharge' \? underHeldOf\(remaining, heldSet\) : new Map\(\)/g) || []).length === 2);
+ok('양하 전용 — 큐·남은 수 모두 mode === discharge 가드(선적은 아래 칸부터 싣는다)', (gwp.match(/mode === 'discharge' \? underHeldOf\(remaining, heldSet\) : new Map\(\)/g) || []).length === 3 && (gwp.match(/underHeldOf\(remaining, heldSet\)/g) || []).length === 3);   // 5.85-03: 보일 수(groupShow)까지 셋 — 가드 없는 부름은 0
 const mir = fs.readFileSync(path.join(ROOT, 'src/mir.js'), 'utf8');
 ok('미르 순서 큐도 같은 함수(양하만)로 거른다 — 화면과 한 벌', /mode === 'discharge'[\s\S]{0,260}underHeldOf\(remaining, _hs\)/.test(mir) && /containers: _qPool/.test(mir));
 fs.unlinkSync(out);

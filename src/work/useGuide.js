@@ -29,7 +29,7 @@ import { inspectionSealOf, applySpecialMarks, tagForecastMarks } from '../utils.
 import { activeHeldOf, bayPageSplitOf } from '../utils.js';
 import { loadingSlotOf, guideTwinOf, effectivePos } from '../utils.js';
 import { shiftCnSetOf } from '../utils.js';
-import { remainInfoOf } from '../remainCount.js';
+import { remainInfoOf, bayShowOf, leftOf } from '../remainCount.js';
 import { termOpenedCover } from '../gangState.js';
 import { buildHatchMessage, shareText } from '../kakaoShare.js';
 import { TWIN_MAX_TOTAL_KG, TWIN_CAUTION_TOTAL_KG, twinDiffLimit, twinWtOf } from '../nlSearch.js';
@@ -492,10 +492,10 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     }
   };
 
+  const is40 = (c) => { const k = sizeLenKnown(c); return k === '40' || k === '45'; };   // 4.88: 규격 길이 한 벌(tallyReport.sizeLenKnown) — 종전 첫 글자 규칙은 «DC40»·«45HC» 를 못 읽었다
   // 그룹 목록 (남은 작업이 있는 그룹만) — V7.94-23: 홀드/데크 잔여 구분
   // V7.99-8 (메모6): 단(홀드/데크) 선택 버튼에 규격별(20FT/40FT) 내역 표시용 집계 추가.
   const groups = useMemo(() => {
-    const is40 = (c) => { const k = sizeLenKnown(c); return k === '40' || k === '45'; };   // 4.88: 규격 길이 한 벌(tallyReport.sizeLenKnown) — 종전 첫 글자 규칙은 «DC40»·«45HC» 를 못 읽었다
     const map = {};
     for (const c of remaining) {
       const center = groupCenterOf(c.bay);
@@ -857,6 +857,18 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     const other = rest.length - held - under;
     return { n: rest.length, held, under, other };
   }, [remaining, selectedGroup, heldSet, bayPairs, mode]);
+  //  5.85-03 — 위 groups·groupLeft(판정용)와 따로, 고른 묶음의 «보일 수»(remainCount.leftOf 한 벌): deck·hold 단(n40 = 그중 40·45피트) · all 묶음 전체 · other 보류·보류 아래를 뺀 나머지(groupLeft.other 와 같은 행)
+  const rowsAt = (center) => remaining.filter((c) => groupCenterOf(c.bay) === center);
+  const onDeck = (c) => parseInt(c.tier, 10) >= 80;
+  const groupShow = (() => {
+    const rows = selectedGroup == null ? [] : rowsAt(selectedGroup);
+    const ub = mode === 'discharge' ? underHeldOf(remaining, heldSet) : new Map();
+    const free = rows.filter((c) => { const cn = String(c.cn || '').toUpperCase(); return !heldSet.has(cn) && !ub.has(cn); });
+    const tierShow = (list) => ({ ...leftOf(list, mode, voyage), n40: leftOf(list.filter(is40), mode, voyage).n });
+    return { deck: tierShow(rows.filter(onDeck)), hold: tierShow(rows.filter((c) => !onDeck(c))), all: leftOf(rows, mode, voyage), other: leftOf(free, mode, voyage) };
+  })();
+  //  «23번 / (24)25번» 나눠 고르기 단추의 보일 수 — splitOf 의 pt.n(판정용)과 같은 행 집합
+  const partShowOf = (center, tier, pt) => leftOf(rowsAt(center).filter((c) => (!tier || onDeck(c) === (tier === 'deck')) && pt.bays.includes(parseInt(c.bay, 10))), mode, voyage);
 
   // V7.99-8 (메모6): 현재 작업 위치(호기·베이·홀드/데크·잔여 컨번호 리스트)를 inspector 활동에 기록 →
   //   수석이 베이상세에서 "N호기 · 20번 홀드 · 남은 N개"를 보고 그 화면을 연다.
@@ -1133,6 +1145,9 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     const place = at == null ? null : placeOf(at);
     return remainInfoOf({ remaining, unassigned, all: allContainers, mode, voyage, shiftSet, tier, inPlace: place == null ? null : (c) => placeOf(groupCenterOf(c.bay)) === place });
   };
+  //  5.85-03 — 새 화면 장 칩(묶음마다)의 보일 수. groups 의 deck/hold(판정용)는 그대로 둔다.
+  const chipShow = new Map(bayShowOf({ remaining, mode, voyage, centerOf: groupCenterOf }).map((x) => [x.center, x]));
+  const chipShowOf = (center) => chipShow.get(String(center)) || { dn: 0, hn: 0, dp: 0, hp: 0 };
   const placeLabel = (center) => {   // 묶음 이름 — 같은 해치의 장이 둘이면 베이 번호를 모두
     const set = new Set();
     for (const [k, bays] of groupBaysAll) if (placeOf(k) === placeOf(center)) for (const b of bays) set.add(b);
@@ -1342,20 +1357,9 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
   const _bmBaysKey = onBayModeBays ? bayModeBaysOf(remaining, groupCenterOf).map((g) => `${g.center}:${g.deck}:${g.hold}:${!g.deck && mode === 'discharge' && holdDeckGateOf(Number(g.center)) ? 1 : 0}`).join('|') : '';
   useEffect(() => { if (onBayModeBays) onBayModeBays(_bmBaysKey ? _bmBaysKey.split('|').map((x) => { const [center, deck, hold, lock] = x.split(':'); return { center, deck: +deck, hold: +hold, lock: lock === '1' }; }) : []); }, [_bmBaysKey]);   // eslint-disable-line react-hooks/exhaustive-deps   // eslint-disable-line react-hooks/exhaustive-deps
 
-  //  5.85-02 — 베이뷰 머리줄의 «끝/없음» 재료: 묶음마다 데크·홀드의 완료 수(평택분 + 시프팅)(남은 것이 없는 묶음은 위 목록에 없다).
-  const _bmDoneKey = onBayDone ? (() => {
-    const m = new Map();
-    for (const c of allContainers) {
-      if (!(c._mode === mode && (c._ptk || c._shift) && c._comp)) continue;   // 시프팅도 — 시프팅만 있던 단을 다 내리면 «끝»
-      const k = groupCenterOf(c.bay);
-      if (k == null) continue;
-      const g = m.get(k) || [0, 0];
-      g[parseInt(c.tier, 10) >= 80 ? 0 : 1]++;
-      m.set(k, g);
-    }
-    return [...m].map(([k, g]) => `${k}:${g[0]}:${g[1]}`).sort().join('|');
-  })() : '';
-  useEffect(() => { if (onBayDone) onBayDone(_bmDoneKey ? _bmDoneKey.split('|').map((x) => { const [center, deck, hold] = x.split(':'); return { center, deck: +deck, hold: +hold }; }) : []); }, [_bmDoneKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  //  5.85-02 — 베이뷰 머리칸·장 칩이 보일 수(remainCount.bayShowOf). 위 목록(장 옮기기 판정)과 달리 선적 시프팅은 «예정» 으로 따로 · 남은 것이 없는 묶음의 완료 수도 든다.
+  const _bmShowKey = onBayDone ? JSON.stringify(bayShowOf({ remaining, all: allContainers, mode, voyage, centerOf: groupCenterOf })) : '';
+  useEffect(() => { if (onBayDone) onBayDone(_bmShowKey ? JSON.parse(_bmShowKey) : []); }, [_bmShowKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // V7.94-16: 그룹의 실제 베이 번호들 (해치 보고 표기용)
   // V7.99-6 (메모5): holdOnly=true면 홀드(t<80)에 평택 작업분이 있는 베이만.
@@ -1594,14 +1598,15 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
       옮기는 길은 미르 [이동]과 한 벌(guideGoto.mirGotoRequest) — 항차 화면이 선적 모드로 바꾸고 자동 가이드가 그 베이 홀드를 연다(선적은 그 베이 홀드가 남았으면 홀드 먼저). */
   //  5.73 — 셈은 한 벌, 홀드만 볼지 고른다(새 작업 화면의 «선적으로»는 홀드가 없으면 데크까지).
   const loadingHereOf = (holdOnly) => {
-    if (mode !== 'discharge' || selectedGroup == null) return { n: 0, bay: null };
+    const none = { n: 0, bay: null, show: { n: 0, p: 0 } };
+    if (mode !== 'discharge' || selectedGroup == null) return none;
     const xs = allContainers.filter((c) => c._mode === 'loading' && _isWork(c) && !c._comp && c.bay && c.tier
       && (!holdOnly || parseInt(c.tier, 10) < 80) && groupCenterOf(c.bay) === selectedGroup);
-    if (!xs.length) return { n: 0, bay: null };
+    if (!xs.length) return none;
     const cnt = new Map();
     for (const c of xs) { const b = parseInt(c.bay, 10); if (Number.isFinite(b)) cnt.set(b, (cnt.get(b) || 0) + 1); }
     const bay = [...cnt.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
-    return { n: xs.length, bay };
+    return { n: xs.length, bay, show: leftOf(xs, 'loading', voyage) };   // 5.85-03: show — 화면 글만(시프팅은 «예정»)
   };
   const loadHoldHere = useMemo(() => loadingHereOf(true), [mode, selectedGroup, allContainers, bayPairs, compact]);   // eslint-disable-line react-hooks/exhaustive-deps
   //  이 묶음 홀드의 평택 양하가 전부 끝났는가(shouldAskHatchClose ① 과 같은 판정 — 선적 유무는 보지 않는다). 기존 방식 화면·작업 중단 아님·카드 없음일 때만 묻는다.
@@ -2223,6 +2228,6 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     unassignedTaken, showUnassigned, setShowUnassigned, ownPause, resumeMissing, deckDonePromptD, coverInfo, holdWorkedD, loadingHereOf, loadHoldHere,
     loadNextD, goLoadHoldHere, holdDonePrompt, hatchBundle, handleConfirmWithHatch, closeThenDeck, openThenHold, closeHoldD, pickedToOtherSlot,
     releaseBayFirst, pickBayFirst, pinPref, clearPref, unpull, swapTwinPos, handleFixPick, applySinglePick, handleTwinFixApply, savePos, savePosMate,
-    donePos, closeFix, remainAt, placeLabel,
+    donePos, closeFix, remainAt, placeLabel, chipShowOf, groupShow, partShowOf,
   };
 }

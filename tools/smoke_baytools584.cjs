@@ -14,7 +14,7 @@ require(path.join(root, 'node_modules', 'esbuild')).buildSync({ stdin: { content
 const T = require(out); fs.rmSync(out, { force: true });
 let bad = 0;
 const ok = (c, m, d = '') => { console.log((c ? '  PASS ' : '  FAIL ') + m + (c || !d ? '' : ' — ' + String(d).slice(0, 300))); if (!c) bad++; };
-const hatches = [{ center: 1, deck: 3, hold: 2 }];
+const hatches = [{ center: 1, deck: 3, hold: 2, show: { deck: 3, hold: 2, deckPlan: 0, holdPlan: 0 } }];   // 5.85-03: 보일 수(show)는 useBayView.shownHatches 가 늘 붙인다
 const work2 = { bay: { hatches, go() {}, titleOf: (c) => String(c) } };
 const base = { follow: false, live: { bay: null }, zoom: 1, setZoom() {}, bayMode: null, isWide: true, overlay: { termOnly: 0 }, fol: {}, gridBay: null, bmPhone: false,
   manualOn: false, bayViewProps: { work2 }, listPlace: null, pages: null, setPreset() {} };

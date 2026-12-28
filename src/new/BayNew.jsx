@@ -5,14 +5,14 @@ import Work2Head from '../work2/Work2Head.jsx';
 import { pad2, fmtT } from '../work/useBayView.js';
 
 export function BayHeadNew({
-  onClose, onOpenReport, info, titles, viewEq, equip, gridBay, bright, modeLabel, nConf, setW2Sheet, curHatch, curDone, titleOf, pressTier,
+  onClose, onOpenReport, info, titles, viewEq, equip, gridBay, bright, modeLabel, nConf, setW2Sheet, curShow, titleOf, pressTier,
   manualOn, live, setPreset,
 }) {
   //  2단 — 새 수동: 장 이름을 누르면 장 판 대신 위 칸의 «베이 고르기» 로 돌아간다(새 수동에는 판이 없다). 고른 장이 없으면 «베이 고르기».
   const unpick = () => setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: null, tier: null, guide: null, twin: null }));
-  //  5.85-02: 장을 안 골랐으면 «-»(null). 남은 수는 curHatch, «끝»과 «없음»은 그 단의 완료 수로 가른다.
+  //  5.85-02: 장을 안 골랐으면 «-»(null). 수는 curShow(remainCount.bayShowOf) — 선적 시프팅은 «예정» 으로 따로.
   const picked = gridBay != null && !(manualOn && live.bay == null);
-  const tierOf = (t) => (picked ? { n: curHatch ? curHatch[t] : 0, done: curDone ? curDone[t] : 0 } : null);
+  const tierOf = (t) => (picked ? { n: curShow ? curShow[t] : 0, planned: curShow ? curShow[`${t}Plan`] : 0, worked: curShow ? curShow[`${t}Work`] : 0 } : null);
   return (
     (<Work2Head ship={info.vsl || ''} modeKo={modeLabel} equip={equip} viewOnly={!canWorkNow()} viewing={!!viewEq} manual={!!manualOn}
           bayText={picked ? (titles.length ? titles.join(' · ').replace(/BAY /g, '') : titleOf(gridBay)) : '베이 고르기'}
@@ -60,7 +60,8 @@ export function BayEmptyNew({
             <button key={g.center} type="button" onClick={() => bay.go(g.center)} data-w2-hatch={g.center}
               className="min-h-[96px] rounded-xl border-2 border-line bg-ink-900 hover:bg-ink-800 text-dim-100">
               <div className="mono text-2xl font-black">{bay.titleOf(g.center)}</div>
-              <div className="text-base font-bold"><span className="text-sky-300">데크 {g.deck}</span> · <span className="text-amber-300">홀드 {g.hold}</span> 남음</div>
+              <div className="text-base font-bold"><span className="text-sky-300">데크 {g.show.deck}</span> · <span className="text-amber-300">홀드 {g.show.hold}</span> 남음</div>
+              {g.show.deckPlan + g.show.holdPlan > 0 ? <div className="text-sm font-bold text-dim-300">시프팅 예정 {g.show.deckPlan + g.show.holdPlan}</div> : null}
             </button>
           ))}
         </div>

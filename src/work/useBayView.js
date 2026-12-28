@@ -419,8 +419,14 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
     return to == null || String(to) === String(center) ? null : to;
   };
   const curHatch = gridBay != null ? bmHatches.find((h) => h.hatch === bmHatchOf(gridBay)) : null;
-  //  5.85-02: 지금 장(그림 해치)의 단별 완료 수 — 머리줄의 «끝»(완료가 있다)과 «없음»을 가른다
-  const curDone = gridBay == null ? null : bmDone.filter((x) => bmHatchOf(x.center) === bmHatchOf(gridBay)).reduce((a, x) => ({ deck: a.deck + x.deck, hold: a.hold + x.hold }), { deck: 0, hold: 0 });
+  //  5.85-02: 해치마다 보일 수 — {deck,hold} 남음 · {deckPlan,holdPlan} 선적 시프팅 예정 · {deckWork,holdWork} 완료
+  const showOf = (h) => {
+    const rows = bmDone.filter((x) => bmHatchOf(x.center) === h);
+    const sum = (k) => rows.reduce((a, x) => a + x[k], 0);
+    return rows.length ? { deck: sum('dn'), hold: sum('hn'), deckPlan: sum('dp'), holdPlan: sum('hp'), deckWork: sum('dw'), holdWork: sum('hw') } : null;
+  };
+  const curShow = gridBay == null ? null : showOf(bmHatchOf(gridBay));
+  const shownHatches = bmHatches.map((g) => ({ ...g, show: showOf(g.hatch) || { deck: g.deck, hold: g.hold, deckPlan: 0, holdPlan: 0 } }));
   const titleOf = (b) => hatchNameOf(b, pages, gridContainers.map((c) => parseInt(c.bay, 10)));
   const craneRows = fol.cranes || [];
   const canFollow = fol.bay != null || (!equip && craneRows.length === 1 && craneRows[0].bay != null);
@@ -449,7 +455,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
   const w2 = w2On ? {
     sheet: w2Sheet, openSheet: (name, arg = null) => setW2Sheet({ name, arg }), closeSheet: () => setW2Sheet({ name: '', arg: null }),
     isWide,
-    bay: { label: bayLabel, hatches: bmHatches, curHatch: gridBay != null ? bmHatchOf(gridBay) : null, hatchOf: bmHatchOf, titleOf, go: goBay, after: bmAfter,
+    bay: { label: bayLabel, hatches: shownHatches, curHatch: gridBay != null ? bmHatchOf(gridBay) : null, hatchOf: bmHatchOf, titleOf, go: goBay, after: bmAfter,
       prev: gridBay != null ? bayModeStepOf(bmBays, gridBay, -1, bmHatchOf, mode) : null, next: gridBay != null ? bayModeStepOf(bmBays, gridBay, 1, bmHatchOf, mode) : null },
     crane: { rows: fol.cranes, no: fol.no, why: fol.why, follow, heldBy, assign: assignEquip, equipList, canFollow, startFollow, stopFollow, unfollow: () => setFollow(false),
       followNote: canFollow ? '' : (fol.why || '따라갈 자리가 아직 없습니다') },
@@ -484,6 +490,6 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
     bmList, setBmList, ownerDoor, isWide, setEquip, viewEq, equip, pages, overlay, fol, enter, last, pier, equipList, gridBay, bright, gridContainers,
     cnMap, modeLabel, enterBayMode, releaseBayMode, moveBayMode, bmHatchOf, bmHatches, bmPrev, bmNext, onBayCellTap, gridWarn, bayLabel, nConf, nNoTerm,
     boxRef, bottomRef, layoutPick, onHandleDown, onHandleMove, onHandleUp, resetRatio, bmPhone, bmTopMax, chip, heldBy, assignEquip, w2On, manualOn, setW2Sheet,
-    barOn, curHatch, curDone, titleOf, pressTier, bayViewProps,
+    barOn, curHatch, curShow, shownHatches, titleOf, pressTier, bayViewProps,
   };
 }

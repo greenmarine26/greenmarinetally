@@ -111,20 +111,20 @@ export function BayHeadOld({
 }
 
 export function BayUnderOld({
-  onOpenContainer, showConf, bayMode, bmList, pages, overlay, cnMap, modeLabel, moveBayMode, bmHatchOf, bmHatches, chip,
+  onOpenContainer, showConf, bayMode, bmList, pages, overlay, cnMap, modeLabel, moveBayMode, bmHatchOf, shownHatches, chip,
 }) {
   return (
     <>
       {bayMode && bmList && (
         <div className="shrink-0 max-h-40 overflow-auto bg-ink-900 border-b border-fuchsia-800 px-2 py-2 flex flex-wrap gap-1.5" data-bayview-bm-strip="1">
-          {bmHatches.length === 0 && <span className="text-xxs text-dim-300">남은 {modeLabel} 컨이 있는 장이 없습니다.</span>}
-          {bmHatches.map((g) => {
+          {shownHatches.length === 0 && <span className="text-xxs text-dim-300">남은 {modeLabel} 컨이 있는 장이 없습니다.</span>}
+          {shownHatches.map((g) => {
             const cur = g.hatch === bmHatchOf(bayMode.bay);   // 5.21-01: 같은 그림(해치)이면 지금 장
             return (
               <button key={g.center} onClick={() => moveBayMode(g.center)} data-bayview-bm-bay={String(g.center)}
                 className={chip(cur ? 'bg-fuchsia-700 border border-fuchsia-300 text-white' : 'bg-ink-800 border border-line text-ink-100')}>
                 <span className="mono font-black">{hatchTitleOf(g.center, pages).replace(/^BAY /, '')}</span>
-                <span className="ml-1 text-xxs opacity-80">{g.deck ? `데크 ${g.deck}` : ''}{g.deck && g.hold ? ' · ' : ''}{g.hold ? `홀드 ${g.hold}` : ''}{g.deck || g.hold ? ' 남음' : ''}</span>
+                <span className="ml-1 text-xxs opacity-80">{g.show.deck ? `데크 ${g.show.deck}` : ''}{g.show.deck && g.show.hold ? ' · ' : ''}{g.show.hold ? `홀드 ${g.show.hold}` : ''}{g.show.deck || g.show.hold ? ' 남음' : ''}{g.show.deckPlan + g.show.holdPlan ? `${g.show.deck || g.show.hold ? ' · ' : ''}시프팅 예정 ${g.show.deckPlan + g.show.holdPlan}` : ''}</span>
               </button>
             );
           })}

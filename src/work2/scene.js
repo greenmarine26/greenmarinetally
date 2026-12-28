@@ -1,12 +1,17 @@
 // 새 작업 화면의 «무엇을 보일지» 한 벌 — 장면 · 확인 단추 · 작은 단추 · 경고 줄 · 상태 줄. 값만 받는 순수 함수다(화면·저장을 모른다).
 //   누르면 무엇이 도는지는 여기서 정하지 않는다. {kind} 만 돌려주고 Work2Body 의 표 하나가 지금 함수에 잇는다(설계 1-8·2절).
 
-import { doneTextOf, splitTextOf, tierHeadOf, shipHeadOf } from '../remainCount.js';
+import { doneTextOf, splitTextOf, tierHeadOf, shipHeadOf, leftWordOf } from '../remainCount.js';
 
 const verbOf = (mode) => (mode === 'loading' ? '선적' : '양하');
 const last4 = (cn) => String(cn || '').slice(-4);
 const tierKo = (t) => (t === 'hold' ? '홀드' : '데크');
 const otherKo = (t) => (t === 'hold' ? '데크' : '홀드');
+
+//  5.85-03 — 화면에 보일 수. x.show(Work2Body) 는 글자만 바꾼다 — 장면·단추 판정은 x 의 종전 값이다. 선적 모드에서만 쓰고(양하 글은 그대로), x.show 가 없으면 종전 글.
+const wordOf = (x, key, n) => (x.mode === 'loading' && x.show ? leftWordOf(x.show[key]) : `${n}대`);
+//  loadN 은 선적 행의 수라 모드와 상관없이 show.load 를 쓴다
+const loadShowOf = (x) => (x.show && x.show.load) || { n: x.loadN, p: 0 };
 
 //  장면 차례(설계 2-2) — 위에서부터 처음 맞는 하나
 function idOf(x) {
@@ -56,30 +61,32 @@ export function sceneOf(x) {
   const v = verbOf(x.mode);
   const out = (big, small = '', tone = '') => ({ id, big, small, tone });
   //  끝 글의 수는 글에 적힌 단의 것이다(02g 2) — 지금 고른 단이 아니다
-  const doneLine = (where, t) => { const n = (x.byTier && x.byTier[t]) || { done: x.tierDone, all: x.tierAll }; return `${where} ${n.done} / ${n.all} 끝`; };
+  const doneLine = (where, t) => { const n = (x.byTier && x.byTier[t]) || { done: x.tierDone, all: x.tierAll }; return `${where} ${n.done} / ${x.mode === 'loading' && x.show ? n.done + x.show[t].n : n.all} 끝`; };
+  const shipLeft = () => wordOf(x, 'ship', x.restN);
+  const loadWhat = () => { const s = loadShowOf(x); return s.n > 0 || !s.p ? `실을 컨 ${s.n}대` : `시프팅 예정 ${s.p}대`; };
   const gateBig = () => `옆 베이 데크 ${x.gate.n}대가 남았습니다`;
   switch (id) {
     case 'equip': return out('호기를 고르세요', '고른 호기로 완료와 보고가 남습니다');
     case 'berth': return out('접안 방향이 맞습니까', `자료가 없어 ${x.berthGuess === 'port' ? '좌현' : '우현'} 접안으로 정했습니다`);
     case 'listOnly': return out(x.listOnlyBay ? `베이 ${x.listOnlyBay} · 빈 베이` : '빈 베이를 고르세요', `선적 자료가 아직 없습니다. 자리 모르는 컨 ${x.noPosN}대`);
-    case 'noBay': return out('베이를 고르세요', `남은 컨 ${x.restN}대 · 베이 ${x.groupsN}곳`);
+    case 'noBay': { const w = shipLeft(); return out('베이를 고르세요', `${w.startsWith('시프팅') ? w : `남은 컨 ${w}`} · 베이 ${x.groupsN}곳`); }
     case 'onlyNoPos': return out(`자리 없는 컨 ${x.unassignedN}대만 남았습니다`, `${x.mode === 'loading' ? '실은' : '내린'} 자리를 넣어 주세요`);
-    case 'deckD': return out(doneLine('이 데크', 'deck'), `홀드에 ${x.holdN}대 남았습니다. 커버를 열었다고 카톡으로 보고합니다.`);
-    case 'holdL': return out(doneLine('이 홀드', 'hold'), x.deckN > 0 ? `데크에 ${x.deckN}대 남았습니다. 커버를 닫았다고 카톡으로 보고합니다.` : '커버를 닫았다고 카톡으로 보고합니다.');
+    case 'deckD': return out(doneLine('이 데크', 'deck'), `홀드에 ${wordOf(x, 'hold', x.holdN)} 남았습니다. 커버를 열었다고 카톡으로 보고합니다.`);
+    case 'holdL': return out(doneLine('이 홀드', 'hold'), x.deckN > 0 ? `데크에 ${wordOf(x, 'deck', x.deckN)} 남았습니다. 커버를 닫았다고 카톡으로 보고합니다.` : '커버를 닫았다고 카톡으로 보고합니다.');
     case 'card': return out('', '');
     case 'noTier': return x.gate ? out(gateBig()) : out('데크와 홀드 가운데 고르세요', '위 데크·홀드 단추를 누르세요');
     case 'closeD': return out(doneLine('이 홀드', 'hold'), '커버를 닫았다고 카톡으로 보고합니다.');
-    case 'loadNext': return out(doneLine('이 홀드', 'hold'), x.mineEnd && x.mineEnd.mine === null && x.restN > 0 ? `배에는 ${x.restN}대 남았습니다. 커버는 닫지 않습니다.` : `이 홀드에 실을 컨 ${x.loadN}대가 있어 커버를 닫지 않습니다.`);
-    case 'otherTier': return out(doneLine(`이 ${tierKo(x.tier)}`, x.tier === 'hold' ? 'hold' : 'deck'), x.gate ? gateBig() : `${x.heldMineN > 0 ? `보류 ${x.heldMineN}대 · ` : ''}${otherKo(x.tier)}에 ${x.otherN}대 남았습니다.`);
+    case 'loadNext': return out(doneLine('이 홀드', 'hold'), x.mineEnd && x.mineEnd.mine === null && x.restN > 0 ? `배에는 ${shipLeft()} 남았습니다. 커버는 닫지 않습니다.` : `이 홀드에 ${loadWhat()}가 있어 커버를 닫지 않습니다.`);
+    case 'otherTier': return out(doneLine(`이 ${tierKo(x.tier)}`, x.tier === 'hold' ? 'hold' : 'deck'), x.gate ? gateBig() : `${x.heldMineN > 0 ? `보류 ${x.heldMineN}대 · ` : ''}${otherKo(x.tier)}에 ${wordOf(x, 'other', x.otherN)} 남았습니다.`);
     case 'heldOnly': return out(`보류 ${x.heldMineN || x.groupLeftN}대가 남았습니다`, x.blockedN > 0 ? `그 아래 ${x.blockedN}대는 보류를 풀어야 ${x.mode === 'loading' ? '싣습니다' : '내립니다'}.` : '');
     case 'shipEnd': return out(`${v} ${x.shipDone} / ${x.shipAll} 끝`, endOf(x).note);
     case 'mineEnd': {
       const me = x.myEquip || x.equip;
       const others = (x.mineEnd && x.mineEnd.others) || [];
-      const left = `배에는 ${x.restN}대 남았습니다.${others.length ? ` ${others.join('·')}가 ${x.mode === 'loading' ? '싣는' : '내리는'} 중입니다.` : ''}`;
+      const left = `배에는 ${shipLeft()} 남았습니다.${others.length ? ` ${others.join('·')}가 ${x.mode === 'loading' ? '싣는' : '내리는'} 중입니다.` : ''}`;
       return out(`${me} ${v} 끝`, x.armed || x.rep || x.api === false || !x.myEquip ? endOf(x).note : left);
     }
-    case 'bayEnd': return out(`이 베이 ${x.bayDone} / ${x.bayAll} 끝`, `배에는 ${x.restN}대 남았습니다.`);
+    case 'bayEnd': return out(`이 베이 ${x.bayDone} / ${x.mode === 'loading' && x.show ? x.bayDone + x.show.bay.n : x.bayAll} 끝`, `배에는 ${shipLeft()} 남았습니다.`);
     default: return out(`남은 ${v} 작업이 없습니다`);
   }
 }
@@ -113,10 +120,10 @@ export function primaryOf(x, id = sceneOf(x).id) {
     case 'deckD': r = p('해치커버 열고 홀드로', 'openThenHold'); break;
     case 'holdL': r = p(x.deckN > 0 ? '해치커버 닫고 데크로' : '해치커버 닫기', 'closeThenDeck'); break;
     case 'card': r = p('', 'confirm', cardPrimary(x)); break;
-    case 'noTier': r = x.gate ? p(`${x.gate.label} 데크로`, 'goBayGate') : p(x.holdN > 0 && !(x.tierPick === 'deck') ? `홀드 ${x.holdN}대로` : `데크 ${x.deckN}대로`, 'setTier'); break;
+    case 'noTier': r = x.gate ? p(`${x.gate.label} 데크로`, 'goBayGate') : p(x.holdN > 0 && !(x.tierPick === 'deck') ? `홀드 ${wordOf(x, 'hold', x.holdN)}로` : `데크 ${wordOf(x, 'deck', x.deckN)}로`, 'setTier'); break;
     case 'closeD': r = p('해치커버 닫기', 'closeHoldD'); break;
-    case 'loadNext': r = p(`이 홀드 바로 선적 (${x.loadN}대)`, 'goLoadHoldHere'); break;
-    case 'otherTier': r = x.gate ? p(`${x.gate.label} 데크로`, 'goBayGate') : p(`${otherKo(x.tier)} ${x.otherN}대로`, 'setOtherTier'); break;
+    case 'loadNext': r = p(`이 홀드 바로 선적 (${leftWordOf(loadShowOf(x))})`, 'goLoadHoldHere'); break;
+    case 'otherTier': r = x.gate ? p(`${x.gate.label} 데크로`, 'goBayGate') : p(`${otherKo(x.tier)} ${wordOf(x, 'other', x.otherN)}로`, 'setOtherTier'); break;
     case 'heldOnly': r = p('보류 보기', 'openHeld'); break;
     case 'shipEnd': case 'mineEnd': {
       const e = endOf(x);
@@ -244,7 +251,7 @@ export function statusOf(x) {
   const part = (k, node, drop) => (node ? { k, node, drop } : null);
   const tierHead = tierHeadOf(L), split = L && L.tier ? splitTextOf(L.tier) : '';
   const shipLine = [];
-  if (L && (L.ship.n > 0 || L.ship.worked > 0)) {
+  if (L && (L.ship.n > 0 || L.ship.worked > 0 || L.planShift > 0)) {
     const rest = splitTextOf(L.ship, L.planShift), paren = doneTextOf(L.ship, L.mode);
     shipLine.push({ k: 'ship', node: shipHeadOf(L) });
     if (paren) shipLine.push({ k: 'shipPar', node: paren, drop: 1 });

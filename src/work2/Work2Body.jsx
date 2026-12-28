@@ -158,6 +158,8 @@ export default function Work2Body({ vm }) {
     hatchN: vm.w2Extra?.hatchN || 0, extraN: vm.w2Extra?.extraN || 0, follow: lineEquip,
     pulledOn: vm.pulledOn, bayFirstLab: vm.bayFirstLab, streamPref: vm.streamPref, prefLabel: vm.prefLabel, rowFrom: vm.rowFrom, nCond: vm.nCond,
   };
+  //  5.85-03: 글에만 쓰는 수 — 선적 시프팅은 «예정» 으로(scene.js). 위의 판정 값은 그대로.
+  x.show = { deck: vm.groupShow.deck, hold: vm.groupShow.hold, bay: vm.groupShow.all, other: vm.groupShow.other, load: vm.loadHoldHere.show, ship: { n: x.left.ship.n, p: x.left.planShift } };
   const scene = sceneOf(x);
   const sx = { ...x, noPosN: unassigned.length };   // 상태 줄의 «자리 없음» 은 빈 베이 카드의 수와 따로
   x.alarmN = undefined;
