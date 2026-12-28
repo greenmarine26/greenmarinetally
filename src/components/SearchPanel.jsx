@@ -41,6 +41,7 @@ export default function SearchPanel(props) {
           mirGoto={mirGoto}   /* 4.40: 미르 [이동] */
           orderMemo={bayView ? bayView.order || null : null}   /* 5.73 [작업 이어서] 순서 고른 것 */
           bayPick={bayView ? bayView.bayPick : null} onBayPickCns={bayView ? bayView.onCardCns : null} bayMini={!!(bayView && bayView.mini)} onBayModeBays={bayView && bayView.onBays ? bayView.onBays : null}   /* 4.80: 베이모드 — 베이 그림에서 고른 컨을 카드로 · 지금 카드의 컨을 베이뷰에 */
+          hatchOf={bayView ? bayView.hatchOf || null : null} onBayDone={bayView && bayView.onDone ? bayView.onDone : null}   /* 5.85-02: 남은 수를 그림 해치로 · 머리줄 «끝/없음» */
         />
       ) : <Manual key="manual" {...s} SingleSearch={SingleSearch} TwinSearch={TwinSearch} ManualTwinLoad={ManualTwinLoad}/>}
       <ExtraContainerModal key="extra"

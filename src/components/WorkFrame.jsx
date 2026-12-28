@@ -24,18 +24,21 @@ export function bayGroupText(bays, center) {
 export const wfChip = (cls) => `px-2 py-0.5 rounded-pill text-xxs font-black shrink-0 ${cls}`;
 
 //  맨 위 한 줄의 앞쪽(모드·자동/수동·베이·단·남은) — 두 화면이 같은 꼴로 쓰게 한 벌
-export function WorkBarInfo({ mode, kind, bayText, tier, remain }) {
+export function WorkBarInfo({ mode, kind, bayText, tier, remain, remainText = null }) {   // 5.85-02 remainText — 자동 가이드의 «40 남음»(안 주면 종전 «남은 N대»)
   const door = useOwnerDoor();   // 5.55: 👑가 서는 소유자 폰(좁은 폭)에서만 데크·홀드의 색 점을 접는다 — 칸 색이 같은 뜻이다. «05(06)07 … 남은 144대»까지 360 에서 안 잘린다
-  const dot = (x) => (door ? <span className="hidden sm:inline">{x} </span> : `${x} `);
+  //  5.85-02: remainText 를 줄 때만 좁은 폭(sm 아래)에서 «자동/수동» 칩을 접고 칩 여백을 줄인다 — 360 «크게» 에서도 «144 남음» 이 안 잘리게. 안 주면 종전 그대로.
+  const chip = (cls) => (remainText ? wfChip(cls).replace('px-2 ', 'px-1 sm:px-2 ') : wfChip(cls));
+  const dot = (x) => (door || remainText ? <span className="hidden sm:inline">{x} </span> : `${x} `);
   return (
     <>{/* 낱말 사이 빈칸({' '}) — 플렉스 줄에서는 그려지지 않고(공백만인 글은 칸이 안 된다) 글로 읽을 때만 띄운다(음성·검사) */}
-      <span className={wfChip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{mode === 'loading' ? '선적' : '양하'}</span>{' '}
-      <span className={wfChip(kind === 'auto' ? 'bg-violet-700 text-white' : 'bg-amber-700 text-white')}>{kind === 'auto' ? '자동' : '수동'}</span>{' '}
+      <span className={chip(mode === 'loading' ? 'bg-sky-800 text-sky-100' : 'bg-rose-800 text-rose-100')}>{mode === 'loading' ? '선적' : '양하'}</span>{' '}
+      <span className={`${chip(kind === 'auto' ? 'bg-violet-700 text-white' : 'bg-amber-700 text-white')}${remainText ? ' hidden sm:inline' : ''}`}>{kind === 'auto' ? '자동' : '수동'}</span>{' '}
       {bayText ? <span className="mono font-black text-amber-300 text-base shrink-0" data-wf-bay="1">{bayText}</span> : null}{' '}
       {tier === 'deck' || tier === 'hold'
-        ? <span className={wfChip(tier === 'hold' ? 'bg-amber-700 text-white' : 'bg-sky-700 text-white')}>{dot(tier === 'hold' ? '🟠' : '🔵')}{tier === 'hold' ? '홀드' : '데크'}</span>
+        ? <span className={chip(tier === 'hold' ? 'bg-amber-700 text-white' : 'bg-sky-700 text-white')}>{dot(tier === 'hold' ? '🟠' : '🔵')}{tier === 'hold' ? '홀드' : '데크'}</span>
         : null}{' '}
-      {remain != null ? <span className="text-xxs text-dim-300 truncate" data-wf-remain="1">남은 {remain}대</span> : null}
+      {remainText ? <span className="text-xs font-black text-dim-100 shrink-0" data-wf-remain="1">{remainText}</span>
+        : remain != null ? <span className="text-xxs text-dim-300 truncate" data-wf-remain="1">남은 {remain}대</span> : null}
     </>
   );
 }

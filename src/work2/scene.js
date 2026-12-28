@@ -1,6 +1,8 @@
 // 새 작업 화면의 «무엇을 보일지» 한 벌 — 장면 · 확인 단추 · 작은 단추 · 경고 줄 · 상태 줄. 값만 받는 순수 함수다(화면·저장을 모른다).
 //   누르면 무엇이 도는지는 여기서 정하지 않는다. {kind} 만 돌려주고 Work2Body 의 표 하나가 지금 함수에 잇는다(설계 1-8·2절).
 
+import { doneTextOf, splitTextOf, tierHeadOf, shipHeadOf } from '../remainCount.js';
+
 const verbOf = (mode) => (mode === 'loading' ? '선적' : '양하');
 const last4 = (cn) => String(cn || '').slice(-4);
 const tierKo = (t) => (t === 'hold' ? '홀드' : '데크');
@@ -236,18 +238,28 @@ function alarmItems(x) {
 }
 export const alarmsOf = (x) => alarmItems(x).map((a) => a.id);
 
+//  상태 줄 세 줄(5.85-02) — parts(첫 줄) · sub(둘째 줄) · ship(셋째 줄). 수는 x.left(remainCount 한 벌)의 것이다. 좁으면 괄호(drop)부터 버린다.
 export function statusOf(x) {
-  const items = alarmItems(x);
+  const L = x.left, items = alarmItems(x);
+  const part = (k, node, drop) => (node ? { k, node, drop } : null);
+  const tierHead = tierHeadOf(L), split = L && L.tier ? splitTextOf(L.tier) : '';
+  const shipLine = [];
+  if (L && (L.ship.n > 0 || L.ship.worked > 0)) {
+    const rest = splitTextOf(L.ship, L.planShift), paren = doneTextOf(L.ship, L.mode);
+    shipLine.push({ k: 'ship', node: shipHeadOf(L) });
+    if (paren) shipLine.push({ k: 'shipPar', node: paren, drop: 1 });
+    if (rest) shipLine.push({ k: 'shipSplit', node: `· ${rest}` });
+  }
+  const ship = shipLine;
   if (items.length) {
     const left = items.slice(0, 2), more = items.length - left.length;
-    return { left, more, text: `${left.map((a) => a.text).join(' · ')}${more ? ` · 외 ${more}` : ''}`, alarm: true };
+    const sub = [part('tier', tierHead), part('split', split)].filter(Boolean);
+    return { left, more, text: `${left.map((a) => a.text).join(' · ')}${more ? ` · 외 ${more}` : ''}`, parts: [], sub, ship, alarm: true };
   }
-  const parts = [];
-  if (x.follow) parts.push(`${x.follow} 따라가는 중`);
-  if (x.tierAll > 0) parts.push(`이 ${tierKo(x.tier)} ${x.tierDone} / ${x.tierAll}`);
-  if (!x.follow && x.shipAll > 0) parts.push(`배 ${x.shipDone} / ${x.shipAll}`);
-  const text = parts.join(' · ');
-  return { left: [{ id: 'count', text, tone: '' }], more: 0, text, alarm: false };
+  const parts = [part('follow', x.follow ? `${x.follow} 따라가는 중` : '', 2), part('tier', tierHead),
+    tierHead ? { ...part('par', doneTextOf(L.tier, L.mode), 1), k: 'par', sep: ' ' } : null].filter((p) => p && p.node);
+  const text = parts.map((p, i) => `${i ? (p.sep ?? ' · ') : ''}${p.node}`).join('');
+  return { left: [{ id: 'count', text, tone: '' }], more: 0, text, parts, sub: split ? [{ k: 'split', node: split }] : [], ship, alarm: false };
 }
 
 //  상태 줄 오른쪽 하나 — 카드와 «단을 고르세요» 에서만. 앞 단계와 끝 장면은 비운다.

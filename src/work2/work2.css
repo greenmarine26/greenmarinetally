@@ -17,9 +17,9 @@
 .w2-head .w2-title { flex: 1 1 0; min-width: 0; text-align: left; padding: 0 6px; }
 .w2-head .w2-t1 { height: 18px; line-height: 18px; font-size: 13px; color: rgb(var(--dim-300)); }
 .w2-head .w2-t2 { height: 24px; line-height: 24px; font-size: 19px; font-weight: 900; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.w2-head .w2-tier { width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.w2-head .w2-tier span { height: 17px; line-height: 17px; font-size: 12px; }
-.w2-head .w2-tier b { height: 22px; line-height: 22px; font-size: 18px; }
+.w2-head .w2-tier { width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; overflow: hidden; white-space: nowrap; }
+.w2-head .w2-tier span { height: 13px; line-height: 13px; font-size: 11px; }
+.w2-head .w2-tier b { height: 19px; line-height: 19px; font-size: 18px; }
 .w2-head .w2-deck.on { background: #0369a1; border-color: #0369a1; color: #fff; }
 .w2-head .w2-hold.on { background: #9a3412; border-color: #9a3412; color: #fff; }
 .w2-head .w2-report { width: 48px; font-size: 15px; font-weight: 800; background: #047857; border-color: #047857; color: #fff; }
@@ -30,8 +30,8 @@
   .w2-head.w2-head-own .w2-title { padding: 0 2px; }
 }
 
-/* 몸 56~360 — 자리를 못 박는다(어느 줄이 늘어나도 확인 단추는 안 움직인다) */
-.w2-body { position: relative; height: 304px; }
+/* 몸 56~380 — 자리를 못 박는다(어느 줄이 늘어나도 확인 단추는 안 움직인다) */
+.w2-body { position: relative; height: 324px; }
 /* 컴(1024px 이상) — 상태 줄 아래 늘 펴 두는 칸 */
 .w2-wide { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 12px; }
 .w2-card { position: absolute; top: 8px; left: 8px; right: 8px; height: 132px; box-sizing: border-box; border: 2px solid rgb(var(--dim-500) / .55); border-radius: 12px; background: rgb(var(--ink-900)); color: rgb(var(--dim-100)); overflow: hidden; padding: 0 8px; }
@@ -104,11 +104,13 @@
 .w2-sm-blank { border-color: transparent; background: transparent; }
 .w2-sm:disabled { color: rgb(var(--dim-500)); }
 
-/* 상태 줄 272~296 (화면 328~352) */
-.w2-status { position: absolute; top: 272px; left: 8px; right: 8px; height: 24px; display: flex; gap: 6px; align-items: center; color: rgb(var(--dim-100)); font-size: var(--w2-st); }
-.w2-st-left { flex: 1 1 0; min-width: 0; height: 24px; line-height: 24px; text-align: left; font-weight: 700; background: transparent; border: 0; padding: 0; color: inherit; }
-.w2-st-left .w2-line { height: 24px; line-height: 24px; }
-.w2-st-right { position: relative; flex: 0 0 auto; height: 24px; line-height: 22px; white-space: nowrap; padding: 0 8px; border: 1px solid rgb(var(--dim-500) / .55); border-radius: 12px; background: rgb(var(--ink-800)); color: inherit; font-weight: 800; }
+/* 상태 줄 268~324 (화면 324~380) — 세 줄: 이 단에 남은 수 · 그 나눔 · 배 */
+.w2-status { position: absolute; top: 268px; left: 8px; right: 8px; height: 56px; color: rgb(var(--dim-100)); font-size: var(--w2-st); }
+.w2-st-row { display: flex; gap: 6px; align-items: center; height: 22px; }
+.w2-st-sub, .w2-st-sub.w2-line { height: 17px; line-height: 17px; font-weight: 700; }
+.w2-st-left { flex: 1 1 0; min-width: 0; height: 22px; line-height: 22px; text-align: left; font-weight: 700; background: transparent; border: 0; padding: 0; color: inherit; }
+.w2-st-left .w2-line { height: 22px; line-height: 22px; }
+.w2-st-right { position: relative; flex: 0 0 auto; height: 22px; line-height: 20px; white-space: nowrap; padding: 0 8px; border: 1px solid rgb(var(--dim-500) / .55); border-radius: 12px; background: rgb(var(--ink-800)); color: inherit; font-weight: 800; }
 :root[data-skin] .w2-st-right::after { content: ""; position: absolute; top: -6px; bottom: -8px; left: 0; right: 0; min-width: 0; min-height: 0; width: auto; height: auto; transform: none; }
 .w2-al-red { color: #e11d48; }
 .w2-al-amber { color: #d97706; }
@@ -141,7 +143,7 @@
 .w2-chip-cell > * + * { margin-top: 4px; }
 .w2-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 48px; border: 1px solid rgb(var(--dim-500) / .55); border-radius: 10px; background: rgb(var(--ink-800)); color: rgb(var(--dim-100)); }
 .w2-chip b { font-size: 14px; line-height: 20px; white-space: nowrap; letter-spacing: -.02em; }
-.w2-chip span { font-size: 12px; line-height: 16px; }
+.w2-chip span { font-size: 11px; line-height: 16px; white-space: nowrap; letter-spacing: -.04em; }
 .w2-chip.on { background: #6d28d9; border-color: #6d28d9; color: #fff; }
 .w2-card button.w2-eseal, .w2-eseal { flex: 0 0 auto; display: inline-block; width: auto; height: 28px; font-size: 13px; font-weight: 900; padding: 0 6px; border: 1px solid rgb(var(--dim-500) / .55); border-radius: 6px; }
 .w2-card button.w2-eseal-miss { color: #e11d48; border-color: #e11d48; }
@@ -153,10 +155,10 @@
 /* 번호를 넣는 판 — 칸과 저장 단추를 손가락 크기로(지금 화면은 그대로) */
 .w2-sheet[data-w2-sheet="xray"] .w2-sheet-body input, .w2-sheet[data-w2-sheet="xray"] .w2-sheet-body button,
 .w2-sheet[data-w2-sheet="seal"] .w2-sheet-body input, .w2-sheet[data-w2-sheet="seal"] .w2-sheet-body button { min-height: 48px; }
-/* 알림 자리(설계 7-4) — 새 화면이 떠 있을 때만. 카드·확인 단추(56~268)를 덮지 않는다. 띄우는 코드는 그대로 두고 자리만 바꾼다(인라인 값이라 !important). */
-:root[data-work2] [data-toast-root] { top: calc(360px + env(safe-area-inset-top, 0px)) !important; }
-:root[data-work2] [data-view-only-toast] { top: calc(360px + env(safe-area-inset-top, 0px)) !important; }
-:root[data-work2]:has([data-view-only-toast]) [data-toast-root] { top: calc(436px + env(safe-area-inset-top, 0px)) !important; }
+/* 알림 자리(설계 7-4) — 새 화면이 떠 있을 때만. 카드·확인 단추(56~268)와 남은 수 줄(324~380)을 덮지 않는다. 띄우는 코드는 그대로 두고 자리만 바꾼다(인라인 값이라 !important). */
+:root[data-work2] [data-toast-root] { top: calc(380px + env(safe-area-inset-top, 0px)) !important; }
+:root[data-work2] [data-view-only-toast] { top: calc(380px + env(safe-area-inset-top, 0px)) !important; }
+:root[data-work2]:has([data-view-only-toast]) [data-toast-root] { top: calc(456px + env(safe-area-inset-top, 0px)) !important; }
 :root[data-work2][data-work2-sheet] [data-toast-root] { top: calc(460px + env(safe-area-inset-top, 0px)) !important; }
 /* 5.76(02g 8): X-RAY 판은 [XRAY 저장]이 480 까지 내려온다 — 알림은 그 아래로. */
 :root[data-work2][data-work2-sheet]:has([data-w2-sheet="xray"]) [data-toast-root] { top: calc(520px + env(safe-area-inset-top, 0px)) !important; }

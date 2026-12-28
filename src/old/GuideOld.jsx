@@ -20,10 +20,11 @@ import { loadingSlotOf } from '../utils.js';
 import PositionEditModal from '../components/PositionEditModal.jsx';
 import { ListOnlyBayCard } from '../components/ListPlaceModal.jsx';
 import WorkFrame, { WorkBarInfo, bayGroupText } from '../components/WorkFrame.jsx';
+import { doneTextOf, splitTextOf, tierHeadOf, shipHeadOf } from '../remainCount.js';
 import { twinWtOf } from '../nlSearch.js';
 import { AUTO_MANUAL_THRESHOLD, PREF_LABEL } from '../work/useGuide.js';
 
-export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitchManual, onOpenContainer, onPlaceUnassigned, slotGroups, compact, hatchAuto, bayMini, listOnlyN, onListPlaceBay, w2, w2Extra, mode, keyInfo, berthGuess, berthSide, equipNumbers, equip, equipStep, setEquipStep, pickEquip, wo, mo, rowFrom, orderPrefs, modeKo, orderChanged, orderOpen, setOrderOpen, selectedGroup, setSelectedGroup, selectedTier, setSelectedTier, streamPref, bayFirst, setBayFirst, bfList, bfLabel, fixOpen, setFixOpen, slotMode, setSlotMode, fixQuery, setFixQuery, gwLookup, setGwLookup, fixQuery2, setFixQuery2, fixPickFront, setFixPickFront, fixPick, setFixPick, fixPickBack, setFixPickBack, fixSide, setFixSide, setDeckPromptDone, hatchCloseDone, hatchBusy, pendingHatch, consecFix, busy, resumeCns, setResumeCns, gwHeadRef, gwChipsRef, pulledBay, setPulledBay, pulled, setPulled, holdOpen, setHoldOpen, holdNote, setHoldNote, holdList, setHoldList, singleMode, setSingleMode, voiceOn, setVoiceOn, rateStep, setRateStep, editSealCn, setEditSealCn, confirmedAtRef, sealVal, setSealVal, editXCn, setEditXCn, xVal, setXVal, xEVal, setXEVal, confirmState, hatchCountEl, saveSeal, saveXSeal, isoPickOf, savePickIso, pickBerth, pickRow, pickPref, pickLoadOrder, resetWorkOrder, changeBerth, remaining, bayPairs, groupCenterOf, holdDeckGateOf, isHatchDoneSaved, groups, pickGroups, groupBaysAll, groupLbl, splitOf, bfOn, goBay, pickGroup, HEAVY_BLINK_KG, HOLD_LONG_MS, held, heldSplit, doneN, holdDue, holdGroupOf, queue, card, availCards, forkChips, twinSingleChips, sealDupWarn, twinWtWarn, markOf, groupDone, groupTotal, groupLeft, tierRemainConts, lastSpokenRef, xraySealMissing, posFor, setPosFor, singlePosRef, posPick, setPosPick, posTwin, setPosTwin, setPosMateCn, warnOf, handleConfirm, handleConfirmOne, doHold, doRelease, releaseOther, otherBayNote, inWorkTier, fixMatches, fixMatches2, gwLookupHits, unassigned, unassignedTaken, showUnassigned, setShowUnassigned, ownPause, resumeMissing, deckDonePromptD, coverInfo, holdWorkedD, loadingHereOf, loadHoldHere, loadNextD, goLoadHoldHere, holdDonePrompt, hatchBundle, handleConfirmWithHatch, closeThenDeck, openThenHold, closeHoldD, pickedToOtherSlot, releaseBayFirst, pickBayFirst, pinPref, clearPref, unpull, swapTwinPos, handleFixPick, applySinglePick, handleTwinFixApply, savePos, savePosMate, donePos, closeFix }) {
+export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitchManual, onOpenContainer, onPlaceUnassigned, slotGroups, compact, hatchAuto, bayMini, listOnlyN, onListPlaceBay, w2, w2Extra, mode, keyInfo, berthGuess, berthSide, equipNumbers, equip, equipStep, setEquipStep, pickEquip, wo, mo, rowFrom, orderPrefs, modeKo, orderChanged, orderOpen, setOrderOpen, selectedGroup, setSelectedGroup, selectedTier, setSelectedTier, streamPref, bayFirst, setBayFirst, bfList, bfLabel, fixOpen, setFixOpen, slotMode, setSlotMode, fixQuery, setFixQuery, gwLookup, setGwLookup, fixQuery2, setFixQuery2, fixPickFront, setFixPickFront, fixPick, setFixPick, fixPickBack, setFixPickBack, fixSide, setFixSide, setDeckPromptDone, hatchCloseDone, hatchBusy, pendingHatch, consecFix, busy, resumeCns, setResumeCns, gwHeadRef, gwChipsRef, pulledBay, setPulledBay, pulled, setPulled, holdOpen, setHoldOpen, holdNote, setHoldNote, holdList, setHoldList, singleMode, setSingleMode, voiceOn, setVoiceOn, rateStep, setRateStep, editSealCn, setEditSealCn, confirmedAtRef, sealVal, setSealVal, editXCn, setEditXCn, xVal, setXVal, xEVal, setXEVal, confirmState, hatchCountEl, saveSeal, saveXSeal, isoPickOf, savePickIso, pickBerth, pickRow, pickPref, pickLoadOrder, resetWorkOrder, changeBerth, remaining, bayPairs, groupCenterOf, holdDeckGateOf, isHatchDoneSaved, groups, pickGroups, groupBaysAll, groupLbl, splitOf, bfOn, goBay, pickGroup, HEAVY_BLINK_KG, HOLD_LONG_MS, held, heldSplit, doneN, holdDue, holdGroupOf, queue, card, availCards, forkChips, twinSingleChips, sealDupWarn, twinWtWarn, markOf, groupDone, groupTotal, groupLeft, tierRemainConts, lastSpokenRef, xraySealMissing, posFor, setPosFor, singlePosRef, posPick, setPosPick, posTwin, setPosTwin, setPosMateCn, warnOf, handleConfirm, handleConfirmOne, doHold, doRelease, releaseOther, otherBayNote, inWorkTier, fixMatches, fixMatches2, gwLookupHits, unassigned, unassignedTaken, showUnassigned, setShowUnassigned, ownPause, resumeMissing, deckDonePromptD, coverInfo, holdWorkedD, loadingHereOf, loadHoldHere, loadNextD, goLoadHoldHere, holdDonePrompt, hatchBundle, handleConfirmWithHatch, closeThenDeck, openThenHold, closeHoldD, pickedToOtherSlot, releaseBayFirst, pickBayFirst, pinPref, clearPref, unpull, swapTwinPos, handleFixPick, applySinglePick, handleTwinFixApply, savePos, savePosMate, donePos, closeFix, remainAt, placeLabel }) {
   if (mode !== 'discharge' && mode !== 'loading') return null;
 
   // ── 설정 칩 바: 장비·접안·베이 — 항상 표시, 탭하면 변경 ──
@@ -580,6 +581,26 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
   const settingsEl = (<>
       {!compact && <SettingsBar hideOrder/>}
   </>);
+  //  5.85-02 — 남은 수(remainCount 한 벌). ① «홀드 40 남음 (15/55 내림)» 은 머리에, ② 나눔 ③ 배 줄은 그 밑에. 베이모드(bayMini)·한 화면 틀은 머리가 없어 카드 위에 두 줄로 넣는다.
+  const leftInfo = remainAt(selectedGroup, selectedTier);
+  //  조각마다 줄바꿈을 막고 줄은 접히게 둔다 — 좁아도 숫자를 자르지 않는다
+  const lineOf = (key, parts) => (
+    <div key={key} className="flex flex-wrap gap-x-1 text-xs font-bold text-dim-100 leading-4" data-gw-left={key}>
+      {parts.filter((p) => p.node).map((p) => <span key={p.k} className="whitespace-nowrap">{p.node}</span>)}
+    </div>
+  );
+  const dotted = (t) => String(t || '').split(' · ').filter(Boolean).map((x, i) => ({ k: `s${i}`, node: `· ${x}` }));
+  const shipParts = [{ k: 'ship', node: shipHeadOf(leftInfo) }, { k: 'par', node: doneTextOf(leftInfo.ship, mode) }, ...dotted(splitTextOf(leftInfo.ship, leftInfo.planShift))];
+  const splitText = leftInfo.tier ? splitTextOf(leftInfo.tier) : '';
+  //  withHead — 머리 줄이 따로 없는 베이모드는 첫 줄에 «홀드 40 남음 (…)» 까지
+  const leftEl = (withHead) => (
+    <div className="px-1" data-gw-left-box="1">
+      {lineOf('tier', withHead
+        ? [{ k: 'head', node: tierHeadOf(leftInfo, '') }, { k: 'par', node: leftInfo.tier ? doneTextOf(leftInfo.tier, mode) : '' }, ...dotted(splitText)]
+        : splitText.split(' · ').filter(Boolean).map((x, i) => ({ k: `s${i}`, node: i ? `· ${x}` : x })))}
+      {lineOf('ship', shipParts)}
+    </div>
+  );
   const headEl = (<>
       <div ref={gwHeadRef} style={{ scrollMarginTop: 'calc(var(--hdr-h, 52px) + var(--dock-h, 68px) + 12px)' }} className="flex items-center justify-between bg-ink-900 border border-line rounded-pill px-2 py-1.5">
         <button onClick={() => setSelectedGroup(null)} className="flex items-center gap-1 text-xs text-dim-300 hover:text-violet-300">
@@ -587,7 +608,7 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
         </button>
         {/* 4.26 — 머리는 «남은 수» 로만 말한다(설계 §4 — «B22 31/63» 처럼 묶음 전체 완료/합계를 섞은 숫자는 데크만 하는 중에 헷갈렸다). 남은 = 이 묶음·이 단(보류 포함) — 수석에게 보내는 활동 위치 «남은 N개» 와 같은 수. */}
         <div className="text-sm font-bold text-violet-300" data-gw-head="1">
-          B{groupLbl(selectedGroup, groups.find((x) => x.center === selectedGroup))} {selectedTier === 'deck' ? '데크' : selectedTier === 'hold' ? '홀드' : ''} — 남은 {tierRemainConts.length}대
+          B{placeLabel(selectedGroup)} {leftInfo.tier ? `${tierHeadOf(leftInfo, '')} ${doneTextOf(leftInfo.tier, mode)}` : ''}
         </div>
         <button onClick={() => setVoiceOn(v => !v)} className="text-dim-300 hover:text-violet-300">
           {voiceOn ? <Volume2 className="w-4 h-4"/> : <VolumeX className="w-4 h-4"/>}
@@ -596,6 +617,7 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
       <div className="h-1.5 bg-ink-800 rounded overflow-hidden">
         <div className="h-full bg-violet-600 transition-all" style={{ width: `${groupTotal ? (groupDone / groupTotal) * 100 : 0}%` }}/>
       </div>
+      {leftEl(false)}
   </>);
   const chipsEl = (<>
       {/* ★ 4.26 — 장 칩 한 줄(설계 §1 «내 장 고르기»). 다른 장은 한 번 눌러 그 장으로(단 고르기로 간다 — «다른 갱» 물음도 종전 pickGroup 그대로), 지금 장은 누르면 단(데크⇄홀드)을 다시 고른다. 베이뷰 위 칸(compact)은 접는다. */}
@@ -1225,11 +1247,11 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
 
   if (fs) return (
     <WorkFrame name="guide" onBack={() => { closeFix(); setHoldOpen(false); setSingleMode(false); setPosPick(false); setPosFor(null); setPosTwin(null); setPosMateCn(null); setSelectedTier(null); }}
-      bar={<WorkBarInfo mode={mode} kind="auto" bayText={bayGroupText([...(groupBaysAll.get(selectedGroup) || [])], selectedGroup)} tier={selectedTier} remain={tierRemainConts.length} />}
+      bar={<WorkBarInfo mode={mode} kind="auto" bayText={bayGroupText([...(groupBaysAll.get(selectedGroup) || [])], selectedGroup)} tier={selectedTier} remain={tierRemainConts.length} remainText={leftInfo.tier ? (leftInfo.tier.n > 0 ? `${leftInfo.tier.n} 남음` : leftInfo.tier.worked > 0 ? '끝' : '없음') : null} />}
       top={<>{resumeBand}{P.pulled}{P.cards}{P.sealDup}{P.wt}{P.holdDue}{P.eseal}</>}
       action={P.action}
       bottom={<>
-        {forkEl}{P.ex}{posPickEl}{voiceRateEl}{/* 5.35: 소리·속도 단추를 변경 단추 줄 바로 아래로 — 끝까지 내리지 않아도 보인다(변경 단추가 아래 칸 맨 앞이라는 r43 기준은 그대로) */}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}
+        {forkEl}{P.ex}{posPickEl}{voiceRateEl}{leftEl(true)}{/* 5.85-02: 나눔·배 줄은 아래 칸 — 위 칸에 두면 360 «크게» 에서 확인 단추가 밀린다(R43). 데크·홀드 수는 맨 위 한 줄에 있다 */}{/* 5.35: 소리·속도 단추를 변경 단추 줄 바로 아래로 — 끝까지 내리지 않아도 보인다(변경 단추가 아래 칸 맨 앞이라는 r43 기준은 그대로) */}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}
         {lookupEl}{/* 5.61 — ⑤ 작업 시작 탭 끝 4자리 조회 칸 */}
         {manualEl}{P.pred}{orderEl}{heldEl}{bayFirstEl}{P.next}{unassignedEl}{chipsEl}
         {settingsEl}
@@ -1241,6 +1263,7 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
     <div className={bayMini ? 'space-y-1 gw-mini' : 'space-y-2'} data-gw-mini={bayMini ? '1' : undefined}>
       {settingsEl}
       {!bayMini && headEl}{/* 4.80-01: 베이모드는 베이를 고정했으니 베이 선택·진행 막대·순서 줄을 접는다(해제하면 그대로) */}
+      {bayMini && !showCards && leftEl(true)}{/* 5.85-02: 베이모드는 남은 수가 아무 데도 없어 두 줄 — 카드가 있으면 카드 바로 위(아래 카드 줄)에 */}
       {chipsEl}
       {bayMini ? miniOrderEl : orderEl}{/* 5.03 건9: 베이모드는 한 줄 칩 */}
       {heldEl}
@@ -1354,7 +1377,7 @@ export function GuideOld({ voyage, voyageKey, inspector, allContainers, onSwitch
         </div>
       ) : (
         <>
-          {!bayMini && P.pred}{P.pulled}{P.cards}{P.sealDup}{P.wt}{P.holdDue}{P.eseal}{P.action}{P.ex}{posPickEl}{P.slotBtn}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}{P.next}
+          {!bayMini && P.pred}{bayMini && leftEl(true)}{P.pulled}{P.cards}{P.sealDup}{P.wt}{P.holdDue}{P.eseal}{P.action}{P.ex}{posPickEl}{P.slotBtn}{P.holdPanel}{P.xrayOut}{P.slotMode}{P.fix}{P.slotSwitch}{P.consec}{P.next}
         </>
       )}
 

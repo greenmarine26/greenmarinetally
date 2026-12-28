@@ -3,6 +3,17 @@ import React, { useEffect } from 'react';
 import FitLine from './FitLine.jsx';
 import { OwnerDoorChip, useOwnerDoor } from '../components/OwnerOver.jsx';   // 5.85-01: 소유자 👑 — 소유자가 아니면 그리지 않는다
 
+//  데크·홀드 칸(5.85-02) — «홀드 / 40 / 남음». 0 이면 완료가 있으면 «끝», 없으면 «없음», 장을 안 골랐으면 «-». v = {n, done} | null.
+function TierCell({ t, name, v, on, onClick }) {
+  const val = !v ? '-' : v.n > 0 ? String(v.n) : v.done > 0 ? '끝' : '없음';
+  const left = !!v && v.n > 0;
+  return (
+    <button type="button" className={`w2-hb w2-tier w2-${t}${on ? ' on' : ''}`} onClick={onClick} data-w2-tier={t} aria-pressed={on} aria-label={`${name} ${val}${left ? ' 남음' : ''}`}>
+      <span>{name}</span><b>{val}</b>{left ? <span>남음</span> : null}
+    </button>
+  );
+}
+
 export default function Work2Head({ ship, modeKo, equip, viewOnly = false, viewing = false, manual = false, bayText, deck, hold, tier, onBack, onBay, onDeck, onHold, onReport, confN = 0 }) {
   //  머리줄이 떠 있는 동안만 <html data-work2> — 알림 자리(설계 7-4)는 새 화면의 CSS 가 이 표시로만 바꾼다.
   useEffect(() => {
@@ -22,12 +33,8 @@ export default function Work2Head({ ship, modeKo, equip, viewOnly = false, viewi
         <FitLine className="w2-t2" min={13} parts={[{ k: 'bay', node: `${bayText}${confN ? ` · ⚠${confN}` : ''}` }]} />
       </button>
       {door ? <OwnerDoorChip where="w2head" cls="w2-hb w2-crown" box={{ width: 40, height: 48 }} /> : null}
-      <button type="button" className={`w2-hb w2-tier w2-deck${tier === 'deck' ? ' on' : ''}`} onClick={onDeck} data-w2-tier="deck" aria-pressed={tier === 'deck'}>
-        <span>데크</span><b>{deck}</b>
-      </button>
-      <button type="button" className={`w2-hb w2-tier w2-hold${tier === 'hold' ? ' on' : ''}`} onClick={onHold} data-w2-tier="hold" aria-pressed={tier === 'hold'}>
-        <span>홀드</span><b>{hold}</b>
-      </button>
+      <TierCell t="deck" name="데크" v={deck} on={tier === 'deck'} onClick={onDeck} />
+      <TierCell t="hold" name="홀드" v={hold} on={tier === 'hold'} onClick={onHold} />
       {onReport ? <button type="button" className="w2-hb w2-report" onClick={onReport} data-w2-report="1">보고</button> : <span className="w2-hb w2-report" aria-hidden="true" />}
     </div>
   );

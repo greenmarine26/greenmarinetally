@@ -28,6 +28,8 @@ import { hatchPanelDetailOf, hatchReportTs, isoConflictOf, getEquipNumber, setEq
 import { inspectionSealOf, applySpecialMarks, tagForecastMarks } from '../utils.js';
 import { activeHeldOf, bayPageSplitOf } from '../utils.js';
 import { loadingSlotOf, guideTwinOf, effectivePos } from '../utils.js';
+import { shiftCnSetOf } from '../utils.js';
+import { remainInfoOf } from '../remainCount.js';
 import { termOpenedCover } from '../gangState.js';
 import { buildHatchMessage, shareText } from '../kakaoShare.js';
 import { TWIN_MAX_TOTAL_KG, TWIN_CAUTION_TOTAL_KG, twinDiffLimit, twinWtOf } from '../nlSearch.js';
@@ -86,7 +88,7 @@ export function shouldAskHatchClose(allContainers, group, centerOf, assumeDoneCn
 //  4.25-02 — «다른 갱» 물음을 이미 한 장(항차·모드·장·두 호기). 모듈에 두어 탭을 옮기거나 자동↔수동을 바꿔도 앱을 다시 열기 전까지는 다시 묻지 않는다(감사 기록 — 컴포넌트에 두면 다시 그려질 때마다 물었다).
 const _askedGang = new Set();
 
-export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilter, onSwitchManual, onOpenContainer, onPlaceUnassigned = null, slotGroups = null, workCtx = null, compact = false, suppressBayActivity = false, hatchAuto = false, mirGoto = null, bayPick = null, onBayPickCns = null, bayMini = false, onBayModeBays = null, listOnlyN = 0, onListPlaceBay = null, orderMemo = null, w2 = null, w2Extra = null }) {
+export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilter, onSwitchManual, onOpenContainer, onPlaceUnassigned = null, slotGroups = null, workCtx = null, compact = false, suppressBayActivity = false, hatchAuto = false, mirGoto = null, bayPick = null, onBayPickCns = null, bayMini = false, onBayModeBays = null, listOnlyN = 0, onListPlaceBay = null, orderMemo = null, w2 = null, w2Extra = null, hatchOf = null, onBayDone = null }) {   // 5.85-02 hatchOf — 베이뷰의 «그림 해치»(남은 수를 머리줄과 같은 묶음으로 센다) · onBayDone — 묶음마다 데크·홀드 완료 수
    // 5.73 orderMemo — 순서 고른 것 적기·되살리기   // 5.29-01 listOnlyN·onListPlaceBay — 리스트만 선적(선적 EDI 아직 없음): 빈 베이 칩과 안내 카드(묶음은 SearchPanel manualGroups 의 listOnly 한 벌)   // 4.80-01 bayMini — 베이모드 켠 동안 카드를 작게(머리·순서·다음 예측·수동 전환 줄을 접고 카드 줄을 한데 모아 단추까지 폰 화면에 든다)   // 4.40 mirGoto — 미르 [이동] 요청 {seq, mode, bay}(guideGoto.js · SearchPanel 이 넘긴다)   // 3.49 hatchAuto — 베이뷰 따라가기: 커버 여닫음을 터미널 실적으로 판정해 자동 기록하므로 «오픈→홀드 진행 / 클로즈» 물음을 띄우지 않는다(검수원 수동 보고는 그대로 남는다)   // 3.48 suppressBayActivity — 베이뷰 «따라가기»: 터미널이 준 베이를 «사람이 고른 자리»로 올리지 않는다   // 3.48 compact — 베이뷰 위 칸(폰 1/3): 설정 줄·«다음 예정» 을 접고 지금 컨 카드와 확인만 남긴다(동작은 같다)   // V9.28 · 1.95: slotGroups — 수동(빈 칸) 계산 한 벌을 받아 병기(검수사 «자동보다 수동이 우선함»)
   const mode = workFilter;                                  // 'discharge' | 'loading'
   const shipImo = voyage?.info?.imo || '';
@@ -1124,6 +1126,18 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     [unassigned]
   );
   const [showUnassigned, setShowUnassigned] = useState(false);
+  //  5.85-02 — 작업 화면의 «남은 대수» 셈(remainCount 한 벌). 묶음 = 그림 해치(베이뷰가 hatchOf 를 주면 — 한 해치에 장이 둘이면 둘 다), 없으면 지금 화면의 장 묶음.
+  const placeOf = (center) => (center == null ? null : hatchOf ? parseInt(hatchOf(String(center)) ?? center, 10) : Number(center));
+  const shiftSet = useMemo(() => shiftCnSetOf(voyageKey, voyage), [voyage, voyageKey]);
+  const remainAt = (at, tier) => {
+    const place = at == null ? null : placeOf(at);
+    return remainInfoOf({ remaining, unassigned, all: allContainers, mode, voyage, shiftSet, tier, inPlace: place == null ? null : (c) => placeOf(groupCenterOf(c.bay)) === place });
+  };
+  const placeLabel = (center) => {   // 묶음 이름 — 같은 해치의 장이 둘이면 베이 번호를 모두
+    const set = new Set();
+    for (const [k, bays] of groupBaysAll) if (placeOf(k) === placeOf(center)) for (const b of bays) set.add(b);
+    return set.size ? [...set].sort((a, b) => a - b).join('·') : String(center);
+  };
 
   // V7.94-16: 그룹(베이) 변경 시 프롬프트 플래그 리셋
   // 1.57: 베이 그룹·단이 바뀌면 최근 처리분(recentRef)도 비운다 — 앞 베이의 흐름을 끌고 오지 않게.
@@ -1327,6 +1341,21 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
   //    lock — 데크는 다 내렸어도 같은 해치 이웃 장 데크가 남아 홀드를 못 여는 장(4.80-02 게이트 holdDeckGateOf 한 벌, 감사 지적)
   const _bmBaysKey = onBayModeBays ? bayModeBaysOf(remaining, groupCenterOf).map((g) => `${g.center}:${g.deck}:${g.hold}:${!g.deck && mode === 'discharge' && holdDeckGateOf(Number(g.center)) ? 1 : 0}`).join('|') : '';
   useEffect(() => { if (onBayModeBays) onBayModeBays(_bmBaysKey ? _bmBaysKey.split('|').map((x) => { const [center, deck, hold, lock] = x.split(':'); return { center, deck: +deck, hold: +hold, lock: lock === '1' }; }) : []); }, [_bmBaysKey]);   // eslint-disable-line react-hooks/exhaustive-deps   // eslint-disable-line react-hooks/exhaustive-deps
+
+  //  5.85-02 — 베이뷰 머리줄의 «끝/없음» 재료: 묶음마다 데크·홀드의 완료 수(평택분 + 시프팅)(남은 것이 없는 묶음은 위 목록에 없다).
+  const _bmDoneKey = onBayDone ? (() => {
+    const m = new Map();
+    for (const c of allContainers) {
+      if (!(c._mode === mode && (c._ptk || c._shift) && c._comp)) continue;   // 시프팅도 — 시프팅만 있던 단을 다 내리면 «끝»
+      const k = groupCenterOf(c.bay);
+      if (k == null) continue;
+      const g = m.get(k) || [0, 0];
+      g[parseInt(c.tier, 10) >= 80 ? 0 : 1]++;
+      m.set(k, g);
+    }
+    return [...m].map(([k, g]) => `${k}:${g[0]}:${g[1]}`).sort().join('|');
+  })() : '';
+  useEffect(() => { if (onBayDone) onBayDone(_bmDoneKey ? _bmDoneKey.split('|').map((x) => { const [center, deck, hold] = x.split(':'); return { center, deck: +deck, hold: +hold }; }) : []); }, [_bmDoneKey]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // V7.94-16: 그룹의 실제 베이 번호들 (해치 보고 표기용)
   // V7.99-6 (메모5): holdOnly=true면 홀드(t<80)에 평택 작업분이 있는 베이만.
@@ -2194,6 +2223,6 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
     unassignedTaken, showUnassigned, setShowUnassigned, ownPause, resumeMissing, deckDonePromptD, coverInfo, holdWorkedD, loadingHereOf, loadHoldHere,
     loadNextD, goLoadHoldHere, holdDonePrompt, hatchBundle, handleConfirmWithHatch, closeThenDeck, openThenHold, closeHoldD, pickedToOtherSlot,
     releaseBayFirst, pickBayFirst, pinPref, clearPref, unpull, swapTwinPos, handleFixPick, applySinglePick, handleTwinFixApply, savePos, savePosMate,
-    donePos, closeFix,
+    donePos, closeFix, remainAt, placeLabel,
   };
 }

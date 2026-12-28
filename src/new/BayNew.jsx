@@ -5,15 +5,18 @@ import Work2Head from '../work2/Work2Head.jsx';
 import { pad2, fmtT } from '../work/useBayView.js';
 
 export function BayHeadNew({
-  onClose, onOpenReport, info, titles, viewEq, equip, gridBay, bright, modeLabel, nConf, setW2Sheet, curHatch, titleOf, pressTier,
+  onClose, onOpenReport, info, titles, viewEq, equip, gridBay, bright, modeLabel, nConf, setW2Sheet, curHatch, curDone, titleOf, pressTier,
   manualOn, live, setPreset,
 }) {
   //  2단 — 새 수동: 장 이름을 누르면 장 판 대신 위 칸의 «베이 고르기» 로 돌아간다(새 수동에는 판이 없다). 고른 장이 없으면 «베이 고르기».
   const unpick = () => setPreset((p) => ({ seq: ((p && p.seq) || 0) + 1, bay: null, tier: null, guide: null, twin: null }));
+  //  5.85-02: 장을 안 골랐으면 «-»(null). 남은 수는 curHatch, «끝»과 «없음»은 그 단의 완료 수로 가른다.
+  const picked = gridBay != null && !(manualOn && live.bay == null);
+  const tierOf = (t) => (picked ? { n: curHatch ? curHatch[t] : 0, done: curDone ? curDone[t] : 0 } : null);
   return (
     (<Work2Head ship={info.vsl || ''} modeKo={modeLabel} equip={equip} viewOnly={!canWorkNow()} viewing={!!viewEq} manual={!!manualOn}
-          bayText={gridBay != null && !(manualOn && live.bay == null) ? (titles.length ? titles.join(' · ').replace(/BAY /g, '') : titleOf(gridBay)) : '베이 고르기'}
-          deck={curHatch ? curHatch.deck : 0} hold={curHatch ? curHatch.hold : 0} tier={bright} confN={nConf}
+          bayText={picked ? (titles.length ? titles.join(' · ').replace(/BAY /g, '') : titleOf(gridBay)) : '베이 고르기'}
+          deck={tierOf('deck')} hold={tierOf('hold')} tier={bright} confN={nConf}
           onBack={onClose} onBay={manualOn ? unpick : () => setW2Sheet({ name: 'bay', arg: null })} onDeck={() => pressTier('deck')} onHold={() => pressTier('hold')} onReport={onOpenReport} />)
   );
 }
@@ -57,7 +60,7 @@ export function BayEmptyNew({
             <button key={g.center} type="button" onClick={() => bay.go(g.center)} data-w2-hatch={g.center}
               className="min-h-[96px] rounded-xl border-2 border-line bg-ink-900 hover:bg-ink-800 text-dim-100">
               <div className="mono text-2xl font-black">{bay.titleOf(g.center)}</div>
-              <div className="text-base font-bold"><span className="text-sky-300">데크 {g.deck}</span> · <span className="text-amber-300">홀드 {g.hold}</span></div>
+              <div className="text-base font-bold"><span className="text-sky-300">데크 {g.deck}</span> · <span className="text-amber-300">홀드 {g.hold}</span> 남음</div>
             </button>
           ))}
         </div>
@@ -88,5 +91,5 @@ export function layNew({
 }) {
   if (isWide) return { top: manualOn ? { flex: '0 0 440px' } : { flex: '0 0 440px', padding: 0 }, handle: false, bottom: { flex: '1 1 0px' } };   // 컴 — 왼쪽 440px 못박음, 나머지가 그림
   if (manualOn) return { top: { flex: `${ratio} 1 0px` }, handle: true, bottom: { flex: `${1 - ratio} 1 0px` } };   // 새 수동(폰) — 지금 수동과 같은 비율·스크롤
-  return { top: { flex: '0 0 304px', overflow: 'hidden', padding: 0 }, handle: false, bottom: { flex: '1 1 0px' } };
+  return { top: { flex: '0 0 324px', overflow: 'hidden', padding: 0 }, handle: false, bottom: { flex: '1 1 0px' } };
 }

@@ -124,7 +124,7 @@ export function BayUnderOld({
               <button key={g.center} onClick={() => moveBayMode(g.center)} data-bayview-bm-bay={String(g.center)}
                 className={chip(cur ? 'bg-fuchsia-700 border border-fuchsia-300 text-white' : 'bg-ink-800 border border-line text-ink-100')}>
                 <span className="mono font-black">{hatchTitleOf(g.center, pages).replace(/^BAY /, '')}</span>
-                <span className="ml-1 text-xxs opacity-80">{g.deck ? `데크 ${g.deck}` : ''}{g.deck && g.hold ? ' · ' : ''}{g.hold ? `홀드 ${g.hold}` : ''}</span>
+                <span className="ml-1 text-xxs opacity-80">{g.deck ? `데크 ${g.deck}` : ''}{g.deck && g.hold ? ' · ' : ''}{g.hold ? `홀드 ${g.hold}` : ''}{g.deck || g.hold ? ' 남음' : ''}</span>
               </button>
             );
           })}

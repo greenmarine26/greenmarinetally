@@ -138,6 +138,8 @@ export default function Work2Body({ vm }) {
     closeD, loadNext: noCard && !closeD && vm.loadNextD, loadN: vm.loadHoldHere.n,
     otherN: noCard && selectedGroup != null ? vm.groupLeft.other : 0, groupLeftN: noCard && selectedGroup != null ? vm.groupLeft.n : 0, heldMineN: vm.groupLeft.held, blockedN: vm.groupLeft.under,
     tierDone, tierAll, byTier: { deck: tierN('deck'), hold: tierN('hold') }, shipDone, shipAll,
+    //  5.85-02: 화면에 보이는 남은 수 — 머리줄과 같은 그림 해치(그려진 장, 없으면 고른 장)로 센다. 장면 판정 값은 위 그대로.
+    left: vm.remainAt(w2.bay.curHatch ?? selectedGroup, selectedTier),
     mineEnd: restN > 0 && noCard ? mineEndOf({ info: voyage?.info, mode, equipNo: crewCraneNo(myEquip || equip), restN, now: Date.now() }) : null,
     bayDone: vm.groupDone, bayAll: vm.groupDone + inGroup.length,
     next: after == null ? null : { center: after, label: w2.bay.titleOf(after) },
@@ -373,14 +375,18 @@ export default function Work2Body({ vm }) {
         ) : <span key={`blank${i}`} className={`w2-sm w2-sm-blank${i === 3 ? ' w2-sm-undo' : ''}`} />))}
       </div>
       <div className="w2-status" data-w2-status="1">
+        <div className="w2-st-row">
         {status.alarm ? (
           <button type="button" className="w2-st-left" onClick={() => openSheet('more', 'alarm')} data-w2-status-left="alarm">
             <FitLine min={12} parts={status.left.map((a) => ({ k: a.id, node: <span className={`w2-al-${a.tone || 'amber'}`}>{a.text}</span> })).concat(status.more ? [{ k: 'more', node: `외 ${status.more}` }] : [])} />
           </button>
         ) : (
-          <div className="w2-st-left" data-w2-status-left="count"><FitLine min={12} parts={[{ k: 'count', node: status.text }]} /></div>
+          <div className="w2-st-left" data-w2-status-left="count"><FitLine min={12} parts={status.parts} /></div>
         )}
         {right ? <button type="button" className="w2-st-right" onClick={rightRun[right.kind]} disabled={vm.busy} data-w2-right={right.kind}>{right.text}</button> : null}
+        </div>
+        <FitLine className="w2-st-sub" min={11} parts={status.sub} data-w2-st="tier" />
+        <FitLine className="w2-st-sub" min={11} parts={status.ship} sep=" " data-w2-st="ship" />
       </div>
       {/* 판 — 소리를 내는 것(해치 알림 · 엠티실)은 늘 마운트해 두고 그 판에서만 보인다(설계 1-4) */}
       <Work2Sheet name={sheetName} title={SHEET_TITLE[sheetName]} onClose={closeSheet} isWide={w2.isWide}

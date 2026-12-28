@@ -30,7 +30,7 @@ export function BayPanel({ vm, goHatch }) {
         {vm.groups.map((g) => (
           <div key={g.center} className="w2-chip-cell">
             <button type="button" className={`w2-chip${g.center === cur ? ' on' : ''}`} onClick={() => goHatch(g.center)} data-w2-chip={g.center}>
-              <b>{w2.bay.titleOf(g.center)}</b><span>데크 {g.deck} · 홀드 {g.hold}</span>
+              <b>{w2.bay.titleOf(g.center)}</b><span>데크 {g.deck} · 홀드 {g.hold} 남음</span>
             </button>
             {s.fn.splitOf(g.center, g.center === cur ? vm.selectedTier : null).map((pt) => (
               <Btn key={pt.key} data-w2-split={pt.lab} onClick={() => { s.fn.goBayPart(pt, g.center === cur ? vm.selectedTier : null); vm.closeSheet(); }}>{pt.lab}</Btn>

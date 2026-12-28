@@ -168,7 +168,7 @@ module.exports = async function r43({ ROOT, TMP, ok, head, fx, stub, css = '' })
       const noChip = (arr) => arr.filter((t) => !/^(트윈|싱글)부터 \d+$/.test(t));
       md.low1 = noChip(md.low1); ml.low1 = noChip(ml.low1);
       ok(`② 가이드 맨 위 한 줄 «${md.bar}» · «${ml.bar}» · 아래 칸 양하 [${md.low1.slice(0, 5).join('][')}] · 선적 [${ml.low1.slice(0, 6).join('][')}]`,
-        /^양하 자동 05\(06\)07 🟠 홀드 남은 \d+대 ◀ 전 화면$/.test(md.bar) && /^선적 자동 09\(10\)11 🔵 데크 남은 \d+대 ◀ 전 화면$/.test(ml.bar)
+        /^양하 자동 05\(06\)07 🟠 홀드 \d+ 남음 ◀ 전 화면$/.test(md.bar) && /^선적 자동 09\(10\)11 🔵 데크 \d+ 남음 ◀ 전 화면$/.test(ml.bar)
           && JSON.stringify(md.low1.slice(0, 5)) === JSON.stringify(['앞만 다름', '뒤만 다름', '둘 다 다름', '싱글로 한 대씩', '⏸ 보류']) && !md.low1.includes('📍 위치 틀림')
           && JSON.stringify(ml.low1.slice(0, 6)) === JSON.stringify(['앞만 다름', '뒤만 다름', '둘 다 다름', '싱글로 한 대씩', '⏸ 보류', '📍 위치 틀림']) && !S2.errs.length,
         JSON.stringify({ md: md.bar, ml: ml.bar, d: md.low1, l: ml.low1, errs: S2.errs }));

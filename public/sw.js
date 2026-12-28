@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.85-01';
-const NOTE = '[관리] 5.85-01 새 작업 화면 맨 위 👑를 바로 누를 수 있습니다. 호기를 바꾸면 조 등록이 함께 옮겨지고, 남의 호기는 먼저 묻습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.85-02';
+const NOTE = '5.85-02 작업 화면에서 데크·홀드에 남은 대수를 풀·엠티·시프팅으로 나눠 보입니다. 배 전체 남은 수도 함께 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

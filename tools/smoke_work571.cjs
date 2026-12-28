@@ -374,8 +374,13 @@ async function stage3() {
   const st = M.statusOf(sx);
   ok('③-8 상태 줄 여섯 — «자리 없음 1 · 불일치 2 · 외 4»', st.text === '자리 없음 1 · 불일치 2 · 외 4' && st.more === 4, JSON.stringify(st));
   ok('③-9 [더보기 6] — 알림 종류 수', M.alarmsOf(sx).join() === 'nopos,conflict,pause,held,hatch,extra' && M.moreTextOf(sx) === '더보기 6', JSON.stringify(M.alarmsOf(sx)));
-  const sv = (o) => M.statusOf({ tier: 'deck', tierDone: 2, tierAll: 30, shipDone: 142, shipAll: 534, ...o }).text;
-  ok('③-10 알림이 없으면 수 · 홀드 · 따라가기', sv({}) === '이 데크 2 / 30 · 배 142 / 534' && sv({ tier: 'hold' }) === '이 홀드 2 / 30 · 배 142 / 534' && sv({ follow: '1호기' }) === '1호기 따라가는 중 · 이 데크 2 / 30' && sv({ tierAll: 0 }) === '배 142 / 534', [sv({}), sv({ follow: '1호기' })].join(' / '));
+  //  5.85-02 — 상태 줄은 «남음» 꼴 세 줄이다(수는 remainCount 한 벌이 준 left)
+  const cnt = (n, done, o = {}) => ({ n, full: 0, empty: 0, unknown: 0, shift: 0, done, all: done + n, ...o });
+  const left = (tier) => ({ mode: 'discharge', tierName: tier, tier: cnt(28, 2), ship: cnt(392, 142), planShift: 0 });
+  const stv = (o) => M.statusOf({ tier: 'deck', left: left(o?.tier || 'deck'), ...o });
+  const sv = (o) => stv(o).text;
+  const shipOf = (o) => stv(o).ship.map((p) => p.node).join(' ');
+  ok('③-10 알림이 없으면 수 · 홀드 · 따라가기', sv({}) === '이 데크 28 남음 (2/30 내림)' && sv({ tier: 'hold' }) === '이 홀드 28 남음 (2/30 내림)' && sv({ follow: '1호기' }) === '1호기 따라가는 중 · 이 데크 28 남음 (2/30 내림)' && shipOf({}) === '배 392 남음 (142/534 내림)' && shipOf({ follow: '1호기' }) === '배 392 남음 (142/534 내림)', [sv({}), sv({ follow: '1호기' }), shipOf({})].join(' / '));
   ok('③-11 글 — 터미널 미확인 · 재개 보고 없음 · 다른 베이 보류', sv({ nNoTerm: 3 }) === '터미널 미확인 3' && sv({ resumeMissing: true }) === '재개 보고 없음' && sv({ heldOther: 4 }) === '다른 베이 보류 4' && M.moreTextOf({}) === '더보기');
 
   //  장면 17 가지 — 표 줄마다 (장면 id · 큰 글 · 작은 글 · 확인 글 · 부르는 것 · 작은 단추 넷)

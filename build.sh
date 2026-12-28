@@ -961,6 +961,8 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   TZ=Asia/Seoul node tools/smoke_find571.cjs . || { echo "✗ 5.73 돌아오기와 찾기 연막검사 실패 — 배포 금지"; exit 1; }
   # 5.76: 검수원 작업 새 화면 — 지금 화면 쓰기와 같은가 · 확인 단추 · 두 번 누름 · 되돌리기 · 상태 줄·경고 줄 차례 · 알림 자리. 손대기 전 사본 비교(①)는 W571_BASE 를 줄 때만 돈다.
   TZ=Asia/Seoul node tools/smoke_work571.cjs || { echo "✗ 5.76 검수원 작업 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
+  # 5.85-02: 작업 화면의 «남은 대수» 나눔(remainCount 한 벌) — 합 = 합계 · 시프팅·모름·예정 · 선적 · 0 일 때.
+  node tools/smoke_remain58502.cjs || { echo "✗ 5.85-02 남은 대수 연막검사 실패 — 배포 금지"; exit 1; }
   node tools/smoke_baytools584.cjs || { echo "✗ 새 작업 화면 도구 줄의 «고르는 자리» 글 연막검사 실패 — 배포 금지"; exit 1; }
   # 2단: 길 잇기(작업 쪽) — 새 작업 화면을 켠 채 옛 그림이 나오는 길(수동·첫 순간·LOLO)을 열어 옛 표지 0개 · 하던 자리 · 옛 수동과 새 수동의 쓰기가 같은지.
   TZ=Asia/Seoul node tools/smoke_facepath.cjs || { echo "✗ 2단 길 잇기(작업 쪽) 연막검사 실패 — 배포 금지"; exit 1; }

@@ -98,6 +98,8 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
   //  5.17 베이모드 베이 옮기기 — 남은 컨이 있는 장 목록(자동 가이드가 알려 줌) · 목록 펼침
   const [bmBays, setBmBays] = useState([]);
   const onBmBays = useCallback((a) => setBmBays((o) => (JSON.stringify(o) === JSON.stringify(a) ? o : a)), []);
+  const [bmDone, setBmDone] = useState([]);   // 5.85-02: 묶음마다 데크·홀드 완료 수(자동 가이드가 준다)
+  const onBmDone = useCallback((a) => setBmDone((o) => (JSON.stringify(o) === JSON.stringify(a) ? o : a)), []);
   const [autoPick, setAutoPick] = useState(memo ? memo.guide : autoStart || (newStart && !(back && back.guide === false)) || !!(back && back.bayMode));   // 5.62 — 장이 정해지면 바로 베이모드(하나뿐이면 저절로, 여럿이면 한 번 고름). 한 번 쓰면 끝
   const _guideSeen = useRef(false);
   const autoWait = useRef(false);   // 2단 — 새 수동에서 [자동으로]: 위 칸이 자동이 된 뒤에 베이모드를 켠다(그 전에 켜면 «해제 때 돌아갈 화면» 이 수동으로 적힌다)
@@ -417,6 +419,8 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
     return to == null || String(to) === String(center) ? null : to;
   };
   const curHatch = gridBay != null ? bmHatches.find((h) => h.hatch === bmHatchOf(gridBay)) : null;
+  //  5.85-02: 지금 장(그림 해치)의 단별 완료 수 — 머리줄의 «끝»(완료가 있다)과 «없음»을 가른다
+  const curDone = gridBay == null ? null : bmDone.filter((x) => bmHatchOf(x.center) === bmHatchOf(gridBay)).reduce((a, x) => ({ deck: a.deck + x.deck, hold: a.hold + x.hold }), { deck: 0, hold: 0 });
   const titleOf = (b) => hatchNameOf(b, pages, gridContainers.map((c) => parseInt(c.bay, 10)));
   const craneRows = fol.cranes || [];
   const canFollow = fol.bay != null || (!equip && craneRows.length === 1 && craneRows[0].bay != null);
@@ -445,7 +449,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
   const w2 = w2On ? {
     sheet: w2Sheet, openSheet: (name, arg = null) => setW2Sheet({ name, arg }), closeSheet: () => setW2Sheet({ name: '', arg: null }),
     isWide,
-    bay: { label: bayLabel, hatches: bmHatches, curHatch: gridBay != null ? bmHatchOf(gridBay) : null, titleOf, go: goBay, after: bmAfter,
+    bay: { label: bayLabel, hatches: bmHatches, curHatch: gridBay != null ? bmHatchOf(gridBay) : null, hatchOf: bmHatchOf, titleOf, go: goBay, after: bmAfter,
       prev: gridBay != null ? bayModeStepOf(bmBays, gridBay, -1, bmHatchOf, mode) : null, next: gridBay != null ? bayModeStepOf(bmBays, gridBay, 1, bmHatchOf, mode) : null },
     crane: { rows: fol.cranes, no: fol.no, why: fol.why, follow, heldBy, assign: assignEquip, equipList, canFollow, startFollow, stopFollow, unfollow: () => setFollow(false),
       followNote: canFollow ? '' : (fol.why || '따라갈 자리가 아직 없습니다') },
@@ -463,7 +467,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
     else if (other) goBay(other.center, 'hold'); else setTierTo(tier);
   };
   const ending = !viewEq && !!keepRef.current;
-  const bayViewProps = { work2: w2, presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow || !!viewEq || ending || settle, follow: ending ? keepRef.current.follow : follow, wctx: everNew.current, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, mini: !!bayMode, order: orderMemo };
+  const bayViewProps = { work2: w2, presetCtx: preset, onWorkCtxChange: onCtx, compact: true, suppressBayActivity: follow || !!viewEq || ending || settle, follow: ending ? keepRef.current.follow : follow, wctx: everNew.current, bayPick: bayMode ? bayPick : null, onCardCns, onBays: onBmBays, onDone: onBmDone, hatchOf: bmHatchOf, mini: !!bayMode, order: orderMemo };
 
   //  2단 — 새 수동에 있을 때 미르 [이동]이 오면 덮개의 «수동» 프리셋도 풀어 둔다(안 풀면 위 칸은 자동이 되어도 베이모드에 안 든다). 장·단은 이동이 정한다.
   const mirSeen = useRef(mirGoto && mirGotoFinished(mirGoto.seq) ? mirGoto.seq : 0);
@@ -480,6 +484,6 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
     bmList, setBmList, ownerDoor, isWide, setEquip, viewEq, equip, pages, overlay, fol, enter, last, pier, equipList, gridBay, bright, gridContainers,
     cnMap, modeLabel, enterBayMode, releaseBayMode, moveBayMode, bmHatchOf, bmHatches, bmPrev, bmNext, onBayCellTap, gridWarn, bayLabel, nConf, nNoTerm,
     boxRef, bottomRef, layoutPick, onHandleDown, onHandleMove, onHandleUp, resetRatio, bmPhone, bmTopMax, chip, heldBy, assignEquip, w2On, manualOn, setW2Sheet,
-    barOn, curHatch, titleOf, pressTier, bayViewProps,
+    barOn, curHatch, curDone, titleOf, pressTier, bayViewProps,
   };
 }
