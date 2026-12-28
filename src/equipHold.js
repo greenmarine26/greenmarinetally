@@ -114,3 +114,27 @@ export function blockingHolderOf(inspectors, info, voyageKey, equip, myName, now
   const h = equipHolderOf(inspectors, voyageKey, equip, myName, now, myShift);
   return h && !poolTakeable(info, myName, h) ? h : '';
 }
+
+//  ★ 5.85-01 검수사 12-28 «장비를 변경하는데 애를 먹음» — 조 등록 칸의 임자 이름. 관리자가 떠난 칸(leftAs admin)은 빈 칸이다.
+export function craneRegNameOf(info, shiftKey, equip) {
+  const v = info && info.craneCrew && info.craneCrew[shiftKey] && info.craneCrew[shiftKey][equip];
+  if (!v || (typeof v === 'object' && v.leftAs === 'admin')) return '';
+  return String(typeof v === 'object' ? (v.name || '') : v).trim();
+}
+/** 관리자(소유자)가 그 호기를 받으려 할 때 물어야 할 상대. name = 지금 그 호기에 로그인한 사람, 없으면 조 등록된 사람 · reg = 조 등록된 이름 · now = 그 사람이 지금 있는 다른 호기. */
+export function craneAskHolderOf(inspectors, info, voyageKey, equip, me, shiftKey) {
+  const reg = craneRegNameOf(info, shiftKey, equip);
+  const login = equipHolderOf(inspectors, voyageKey, equip, me);
+  const name = login || (reg !== me ? reg : '');
+  const at = name ? (equipHoldersOf(inspectors, voyageKey, me).find((x) => x.name === name) || {}).equip : '';
+  return { name, reg, now: at && at !== equip ? at : '' };
+}
+/** 호기를 넘겨받을 때 앞사람 명단 줄을 건드리면 그 사람이 지금 일하는 다른 자리를 지우는가. 지우게 되면 그 자리(호기 또는 항차 키), 아니면 ''. */
+export function holderElsewhere(rec, voyageKey, equip) {
+  if (!rec) return '';
+  if (rec.lastVoyage === voyageKey && rec.workEquip === equip && (Number(rec.workAt) || 0) > (Number(rec.assignAt) || 0)) return '';   // 지금 여기서 그 호기
+  if (rec.assignVoyage && rec.assignVoyage !== voyageKey && rec.assignEquip) return rec.assignVoyage;
+  if (rec.lastVoyage && rec.lastVoyage !== voyageKey && rec.workEquip && (Number(rec.workAt) || 0) > (Number(rec.assignAt) || 0)) return rec.lastVoyage;
+  const cur = curEquipOf(rec, voyageKey);
+  return cur && cur !== equip ? cur : '';
+}

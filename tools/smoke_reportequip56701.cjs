@@ -289,7 +289,11 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
     const O = OWNER_NAME, ls = { tallyone_work_choice: JSON.stringify({ name: O, ymd: '2026-12-24', mode: 'admin', voyageKey: '', equip: '', at: REG }), tallyone_me_today: JSON.stringify({ name: O, ymd: '2026-12-24' }), gm_equip_no: '3호기' };
     const H = await boot({ at: PICK, who: O, ls, db: db0(O) });
     ok('관리자 — 등록된 배에 들어오면 등록 호기 1호기(종전 그대로)', H.head() === '1호기' && !!H.d.querySelector('[data-equip-btn]'), [H.head(), H.errs.slice(0, 2)]);
-    await H.pick('2호기'); H.w.location.hash = '#/aux'; await sleep(500); H.w.location.hash = `#/voyage/${VK}`; await sleep(900);
+    await H.pick('2호기');
+    //  5.85-01: 작업자이면서 관리자가 남이 등록한 호기를 고르면 먼저 묻는다 — [교대] 뒤에 2호기
+    const why = await H.until(() => H.d.querySelector('[data-equip-dup-why="relieve"]'), 3000);
+    ok('관리자 — 남의 등록 호기는 먼저 묻는다(답하기 전 1호기)', !!why && H.head() === '1호기', H.head());
+    await H.click(why, 900); H.w.location.hash = '#/aux'; await sleep(500); H.w.location.hash = `#/voyage/${VK}`; await sleep(900);
     ok('관리자 — 다른 화면에 갔다 와도 2호기', H.head() === '2호기', H.head());
     await H.report(); ok('관리자 — 보고도 2호기', !!H.btn(/2호기 선적 중단$/), H.d.body.textContent.slice(0, 200));
     const k = H.keep(); H.end();

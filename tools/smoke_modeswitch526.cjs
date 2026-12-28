@@ -77,7 +77,7 @@ const OWNER = '김성일';
   const fb = fs.readFileSync(path.join(ROOT, 'src/firebase.js'), 'utf8');
   ok(/export async function fbLeaveCraneAsAdmin/.test(fb) && /leftAt: now, leftAs: 'admin'/.test(fb) && /export async function fbClaimCraneAsAdmin/.test(fb) && /if \(nm && nm !== me && !adminLeft\) \{ other = nm; return undefined; \}/.test(fb) && /adminOnly: true \} \}\)\);/.test(fb), '관리자로 돌아가기는 떠난 표시만 · 문지기 신호에 adminOnly');
   const aws = fs.readFileSync(path.join(ROOT, 'src/components/AdminWorkStart.jsx'), 'utf8');
-  ok(/v\.leftAs === 'admin'\) return ''/.test(aws) && /fbClaimCraneAsAdmin\(voyageKey, sk, no, me, others\)/.test(aws) && /loginHolder\(no\)/.test(aws) && /if \(onDone\) onDone\(no\)/.test(aws), '호기 단추 — 떠난 등록은 빈 호기 · 등록 뒤 잇기 신호');
+  ok(/v\.leftAs === 'admin'\)+ return ''/.test(fs.readFileSync(path.join(ROOT, 'src/equipHold.js'), 'utf8')) && /fbClaimCraneAsAdmin\(voyageKey, sk, no, me, myOtherShips\(voyages, voyageKey, sk, me\)\)/.test(aws) && /craneAskHolderOf\(inspectors/.test(aws)   /* 5.85-01: 판정은 equipHold 한 벌 */ && /if \(onDone\) onDone\(no\)/.test(aws), '호기 단추 — 떠난 등록은 빈 호기 · 등록 뒤 잇기 신호');
   console.log(`smoke_modeswitch526 ${pass}/${pass + fail}`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('✗ 실행 오류', e); process.exit(1); });

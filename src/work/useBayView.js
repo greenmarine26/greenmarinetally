@@ -2,6 +2,7 @@
 import { layoutScales, pickLayout } from '../bayLayoutPick.js';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useOwnerDoor } from '../components/OwnerOver.jsx';
+import { adminCranePick } from '../adminCrane.js';   // 5.85-01
 import { equipHolderOf, blockingHolderOf, crewPoolNamesOf } from '../equipHold.js';
 import { myShiftNow, canRecordWorkNow, craneGoesToView, lookCrane, canViewCranes } from '../workChoice.js';
 import { viewCraneNow, viewCraneEndWhy } from '../viewCrane.js';
@@ -373,7 +374,7 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
 
   //  5.73 — 고르기 화면 안에 있던 두 줄을 글자 그대로 위로(두 화면이 한 벌)
   const heldBy = (n) => (craneGoesToView() ? '' : blockingHolderOf(inspectors, info, voyageKey, n, inspector, undefined, myShiftNow()));   // 5.16: 공동 담당끼리는 막지 않는다 · 5.76: 보기만 할 때는 남이 쥔 호기도 연다   // 4.74: 다른 검수원이 로그아웃 없이 쥔 호기는 내 호기로 못 가진다
-  const assignEquip = (no) => { if (craneGoesToView()) { if (no) lookCrane(voyageKey, `${no}호기`); return; } const n = `${no}호기`; if (!no || equip === n || heldBy(n)) return; const _pn = crewPoolNamesOf(info); if (_pn.includes(inspector) && voyageKey && canRecordWorkNow()) { const _from = equipHolderOf(inspectors, voyageKey, n, inspector, undefined, myShiftNow()); window.dispatchEvent(new CustomEvent('poolTakeCrane', { detail: { voyageKey, equip: n, me: inspector, from: _from, names: _pn } })); /* 5.16: 기록은 머리띠가 한다(베이뷰는 요청만 — 4.80 원칙) */ } setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); };
+  const assignEquip = (no) => { if (craneGoesToView()) { if (no) lookCrane(voyageKey, `${no}호기`); return; } const n = `${no}호기`; if (!no || equip === n || heldBy(n)) return; if (adminCranePick(voyageKey, n)) return; /* 5.85-01 */ const _pn = crewPoolNamesOf(info); if (_pn.includes(inspector) && voyageKey && canRecordWorkNow()) { const _from = equipHolderOf(inspectors, voyageKey, n, inspector, undefined, myShiftNow()); window.dispatchEvent(new CustomEvent('poolTakeCrane', { detail: { voyageKey, equip: n, me: inspector, from: _from, names: _pn } })); /* 5.16: 기록은 머리띠가 한다(베이뷰는 요청만 — 4.80 원칙) */ } setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); };
 
   //  5.73 — 새 작업 화면이 뜨는가(정하는 자리는 여기 하나). 2단부터 수동도 새 화면이다(manualOn = 새 수동).
   const guideOnce = useRef(false); if (live.guide) guideOnce.current = true;

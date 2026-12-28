@@ -24,6 +24,11 @@
 .w2-head .w2-hold.on { background: #9a3412; border-color: #9a3412; color: #fff; }
 .w2-head .w2-report { width: 48px; font-size: 15px; font-weight: 800; background: #047857; border-color: #047857; color: #fff; }
 .w2-head span.w2-report { visibility: hidden; }
+/* 5.85-01: 소유자 👑 이 한 칸 늘어난 좁은 폰 — 틈과 제목 여백만 줄여 배 이름이 남게 한다(버튼 크기는 그대로, 소유자가 아니면 .w2-head-own 이 없다). */
+@media (max-width: 380px) {
+  .w2-head.w2-head-own { gap: 2px; padding: 0 2px; }
+  .w2-head.w2-head-own .w2-title { padding: 0 2px; }
+}
 
 /* 몸 56~360 — 자리를 못 박는다(어느 줄이 늘어나도 확인 단추는 안 움직인다) */
 .w2-body { position: relative; height: 304px; }

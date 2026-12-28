@@ -4,6 +4,8 @@
 //   화면(VoyagePage)이 registerCraneAsk 로 현재 항차 읽기·묻기 창을 등록한다. 등록이 없으면(연막·브라우저 밖) 호기를 그대로 둔다.
 import { craneAskOf, completedPosOf, crewCraneNo, getEquipNumber, setEquipNumber, _storage, SK } from './utils.js';
 
+let _pick = null;                // 5.85-01: 작업자이면서 관리자의 호기 바꾸기 문(adminCrane.adminCranePick) — 여기서 직접 부르면 firebase 와 고리가 생겨 받아 둔다
+export function registerCranePick(fn) { _pick = fn; }
 let _reg = null;                 // { getVoyage(voyageKey) → voyage|null, ask({to, from, bay}) → Promise<boolean> }
 const _said = new Set();         // «그대로» 라고 답한 (항차|내 호기|베이) — 같은 자리는 다시 묻지 않는다
 let _swap = null;                // «예» 직후 한 줄의 여러 컨 완료(호출부가 옛 호기 문자열을 들고 있다)를 같은 호기로 잇는다 { voyageKey, mode, from, to, at }
@@ -36,7 +38,9 @@ export async function askCraneBeforeComplete(voyageKey, mode, equip, cns, nowMs 
     const yes = await _reg.ask({ to: hit.to, from: me, bay: hit.bay });
     if (yes) {
       const n = `${hit.to}호기`;
-      if (getEquipNumber() !== n) { setEquipNumber(n, { voyageKey, by: _storage.get(SK.activeInspector) }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
+      const moved = _pick ? _pick(voyageKey, n) : null;   // 5.85-01: 작업자이면서 관리자는 조 등록까지 — 못 옮기면 호기를 그대로 두고 완료한다
+      if (moved) { if (!(await moved)) return equip; }
+      else if (getEquipNumber() !== n) { setEquipNumber(n, { voyageKey, by: _storage.get(SK.activeInspector) }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
       _swap = { voyageKey, mode, from: equip, to: n, at: nowMs };
       return n;
     }

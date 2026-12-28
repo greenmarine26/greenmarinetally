@@ -22,7 +22,9 @@ import { getEquipNumber, setEquipNumber, getPierFromBerth, equipNumbersForPier }
 import { crewShiftKey } from '../utils.js';   // 4.85: 교대 — 내 조의 조 등록 칸
 import { equipHoldersOf, equipHolderOf, crewPoolNamesOf, blockingHolderOf } from '../equipHold.js';   // 4.85: 이 항차·내 조에서 호기를 쥔 사람들
 import { fbRelieveCrane, fbPoolTakeCrane } from '../firebase.js';   // 4.85: 교대 기록
-import { canWorkNow, canRecordWorkNow, isAdminNow, adminWorkRegNow, craneGoesToView, lookCrane } from '../workChoice.js';
+import CraneDupAsk from './CraneDupAsk.jsx';   // 5.85-01: 물음 한 벌(🛠 창과 같이 쓴다)
+import { adminCranePick, myOtherShips } from '../adminCrane.js';   // 5.85-01: 작업자이면서 관리자는 조 등록까지 옮긴다
+import { canWorkNow, canRecordWorkNow, isAdminNow, adminWorkRegNow, craneGoesToView, canViewCranes, lookCrane } from '../workChoice.js';
 import { useViewCrane } from '../useViewCrane.js';   // 5.76: 관리자 호기 보기
 import { openModeSwitch } from '../modeSwitch.js';   // 5.26: 헤더 [🛠 관리자] → 그 자리 호기 창
 import { fbLeaveCraneAsAdmin } from '../firebase.js';   // 5.26: [🏗 작업자] → 관리자로 돌아가기(그 조 내 칸에 떠난 표시)
@@ -96,6 +98,8 @@ export default function Header({ version, inspector, online, route, voyages, onC
   const relieveList = (route.name === 'voyage' && inspector && inspectors && canRecordWorkNow())   /* 5.12: 관리자는 교대 목록을 안 본다(작업으로 기록되지 않게) */
     ? equipHoldersOf(inspectors, route.voyageKey, inspector, Date.now(), workChoice?.shift || '')
     : [];
+  //  5.85-01: 작업자이면서 관리자(소유자)가 받으면 다른 배의 내 옛 등록도 치운다. 일반 검수원에게는 아무것도 넘기지 않는다.
+  const ownOthers = (sk) => (canViewCranes() ? { others: myOtherShips(voyages, route.voyageKey, sk, inspector) } : {});
   const handleRelieve = (h) => {
     const word = workChoice?.shift === 'night' ? '야간' : workChoice?.shift === 'day' ? '주간' : undefined;
     const sk = crewShiftKey(word, Date.now(), 0).key;
@@ -106,7 +110,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
       confirmLabel: '교대',
       cancelLabel: '취소',
       onConfirm: () => {
-        fbRelieveCrane(route.voyageKey, sk, h.equip, h.name, inspector)
+        fbRelieveCrane(route.voyageKey, sk, h.equip, h.name, inspector, 'relieve', ownOthers(sk))
           .then((eq) => { setEquipNoState(eq); })
           .catch((e) => { console.warn('[4.85] 교대 실패', h, e); try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `교대를 못 했습니다 — ${e && e.message ? e.message : '다시 눌러 주세요.'}` } })); } catch (x) { /* 알릴 화면 없음 */ } });
       },
@@ -138,12 +142,13 @@ export default function Header({ version, inspector, online, route, voyages, onC
     if (!d || why === 'cancel') return;
     const word = workChoice?.shift === 'night' ? '야간' : workChoice?.shift === 'day' ? '주간' : undefined;
     const sk = crewShiftKey(word, Date.now(), 0).key;
-    fbRelieveCrane(route.voyageKey, sk, d.num, d.holder, inspector, why)
+    fbRelieveCrane(route.voyageKey, sk, d.num, d.holder, inspector, why, ownOthers(sk))
       .then((eq) => { setEquipNoState(eq); })
       .catch((e) => { console.warn('[5.23-03] 호기 중복 처리 실패', d, why, e); try { window.dispatchEvent(new CustomEvent('writeNotice', { detail: { message: `호기를 바꾸지 못했습니다 — ${e && e.message ? e.message : '다시 눌러 주세요.'}` } })); } catch (x) { console.warn(x); } });
   };
   const handleSelectEquip = (num) => {
     if (route.name === 'voyage' && craneGoesToView()) { lookCrane(route.voyageKey, num); setEquipOpen(false); return; }   // 5.76: 등록 없는 관리자는 «보기»
+    if (adminCranePick(route.name === 'voyage' ? route.voyageKey : adminWorkRegNow()?.voyageKey, num)) { setEquipOpen(false); return; }
     const _holder = holderOfNum(num);
     if (_holder) { setEquipOpen(false); setDupAsk({ num, holder: _holder }); return; }
     //  5.67-01: 어느 배에서 고른 호기인지 — 보고 있는 배, 홈이면 내 작업 배
@@ -544,19 +549,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
       {/* M5.0: ContainerPhrasebook은 HelpModal 안에서 호출됨 */}
 
       {/* 5.23-03: 호기 중복 — 어떻게 된 일인지 묻는다 */}
-      {dupAsk && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" data-equip-dup="1">
-          <div className="bg-ink-900 border border-st-lod rounded-card shadow-card w-full max-w-sm p-4 space-y-2">
-            <div className="font-black text-base text-st-lodHi">{dupAsk.num}는 지금 {dupAsk.holder} 님이 쓰고 있습니다.</div>
-            <div className="text-sm text-dim-200 mb-1">어떻게 된 일입니까?</div>
-            <button data-equip-dup-why="relieve" onClick={() => resolveDup('relieve')} className="w-full py-3 rounded-btn font-bold text-sm bg-st-lod text-ink-950 border border-st-lodHi">교대 — {dupAsk.holder} 님 대신 내가 {dupAsk.num}</button>
-            <button data-equip-dup-why="swap" onClick={() => resolveDup('swap')} className="w-full py-3 rounded-btn font-bold text-sm bg-ink-800 text-dim-100 border border-line">장비 교체 — {dupAsk.holder} 님 갱이 다른 호기로 갔다</button>
-            <button data-equip-dup-why="mistake" onClick={() => resolveDup('mistake')} className="w-full py-3 rounded-btn font-bold text-sm bg-ink-800 text-dim-100 border border-line">{dupAsk.holder} 님이 잘못 누름 — {dupAsk.num}는 내 호기</button>
-            <button data-equip-dup-why="cancel" onClick={() => resolveDup('cancel')} className="w-full py-2 rounded-pill text-sm bg-ink-750 text-dim-200">내가 잘못 누름 — 그대로 둠</button>
-            <div className="text-2xs text-dim-400">앞의 셋은 내가 {dupAsk.num}를 받고, {dupAsk.holder} 님 폰에는 호기를 다시 고르라는 알림이 갑니다.</div>
-          </div>
-        </div>
-      )}
+      <CraneDupAsk ask={dupAsk} onPick={resolveDup} />
       {/* M3.5.6: 장비 번호 선택 모달 */}
       {equipOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setEquipOpen(false)}>

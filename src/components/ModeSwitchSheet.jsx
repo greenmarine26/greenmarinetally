@@ -43,7 +43,7 @@ export default function ModeSwitchSheet({ voyages, inspector, inspectors = null 
     <div className="fixed inset-0 z-[10010] flex items-end justify-center bg-black/50" data-mode-switch="1" onClick={() => finish(req, canRecordWorkNow())}>
       <div className="w-full max-w-md m-2 rounded-pill border-2 border-violet-300 bg-ink-800 p-3 shadow-lg space-y-2" onClick={(e) => e.stopPropagation()}>
         <div className="text-sm font-black text-amber-100">🛠 관리자로 들어와 있습니다</div>
-        <div className="text-xs text-dim-100">«{req.what}» 은 작업자로 기록됩니다. 이 배 빈 호기를 누르면 이 조에 «N호기 {inspector}» 로 작업자가 되고 <b>{req.what === '작업' ? '바로 작업할 수 있습니다' : req.again ? `바뀐 뒤 ${req.what} 을 한 번 더 누르세요` : `${req.what} 이 바로 이어집니다`}.</b></div>
+        <div className="text-xs text-dim-100">«{req.what}» 은 작업자로 기록됩니다. 이 배 호기를 누르면 이 조에 «N호기 {inspector}» 로 작업자가 되고 <b>{req.what === '작업' ? '바로 작업할 수 있습니다' : req.again ? `바뀐 뒤 ${req.what} 을 한 번 더 누르세요` : `${req.what} 이 바로 이어집니다`}.</b></div>
         <AdminWorkStart voyageKey={req.voyageKey} voyage={voyage} name={inspector} inspectors={inspectors} voyages={voyages} onDone={(no) => { setPicked(no); }}/>
         {picked > 0 && <div className="text-xs text-sky-200" data-mode-switch-wait="1">{slow ? `${picked}호기로 등록은 했는데 아직 작업자로 바뀌지 않았습니다 — 통신이 늦습니다. 바뀌면 저절로 이어집니다.` : `${picked}호기 작업자로 바꾸는 중…`}</div>}
         <button onClick={() => finish(req, canRecordWorkNow())} data-mode-switch-cancel="1" className="w-full py-1.5 rounded-pill border border-line text-xs text-dim-300">그대로 관리자 — 취소</button>

@@ -13,6 +13,7 @@ import {
 import { fbAddWorkReport, fbUpdateVoyageInfo, fbUpdateVoyageInfoAck, fbSetAckOrQueue } from '../firebase.js';
 import { canWorkNow, canRecordWorkNow, isAdminNow } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
 import { viewCraneNow } from '../viewCrane.js';   // 5.76: 관리자 호기 보기
+import { adminCranePick } from '../adminCrane.js';   // 5.85-01
 import AdminWorkStart from './AdminWorkStart.jsx';   // 5.20: 관리자 작업 선박 등록하고 시작
 // TallyOne 1.8-09: 수동 해치 보고도 자동 유도와 **같은** 그룹 계산·같은 표시를 쓰게 한다.
 import { bayGroupCenter } from '../swapGrade.js';
@@ -575,7 +576,10 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
       return;
     }
     // 5.61 — 이동 보고 뒤 이 기기의 머리 호기를 새 호기로 바꾼다(종전엔 그대로 남아 다음 보고가 옛 호기로 나갔다)
-    if (kind === 'move' && cmTo && (cmEquip === myEquip || cmEquip === getEquipNumber())) {   // 남의 호기 이동을 대신 알린 것이면 내 기기 호기는 그대로 둔다
+    const mineMoved = kind === 'move' && cmTo && (cmEquip === myEquip || cmEquip === getEquipNumber());   // 남의 호기 이동을 대신 알린 것이면 내 기기 호기는 그대로 둔다
+    const moved = mineMoved ? adminCranePick(voyageKey, cmTo) : null;   // 5.85-01
+    if (moved) { if (await moved) setSelectedEquip(cmTo); }
+    else if (mineMoved) {
       setEquipNumber(cmTo, { voyageKey, by: inspector }); setSelectedEquip(cmTo);
       try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: cmTo })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 저장은 이미 됨 */ }
     }
@@ -962,7 +966,7 @@ export default function WorkReportModal({ open, voyageKey, voyage, onClose, last
                    헤더 장비 모달과 같은 일을 한다(`Header.handleSelectEquip`) — 그래서 같은 알림(`equipChanged`)을 낸다. */}
               <div className="grid grid-cols-2 gap-2">
                 {equipNumbers.map(n => (
-                  <button key={n} onClick={() => { setSelectedEquip(n); setEquipNumber(n, { voyageKey, by: inspector }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 못 보내도 선택은 이미 저장됨 */ } }}
+                  <button key={n} onClick={() => { const moved = adminCranePick(voyageKey, n); if (moved) { moved.then((yes) => { if (yes) setSelectedEquip(n); }); return; } setSelectedEquip(n); setEquipNumber(n, { voyageKey, by: inspector }); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); } catch (e) { /* 호기 변경 알림은 화면 갱신용 보조 — 못 보내도 선택은 이미 저장됨 */ } }}
                     className={`py-3 rounded-pill font-bold ${selectedEquip === n ? 'bg-orange-600 text-white border-2 border-orange-300' : 'bg-ink-800 text-dim-200'}`}>
                     🏗 {n}
                   </button>

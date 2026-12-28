@@ -33,7 +33,8 @@ import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
 import { isChief, isExecOnly } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
-import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow } from './workChoice.js';
+import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow, canViewCranes } from './workChoice.js';
+import { holderElsewhere } from './equipHold.js';   // 5.85-01
 import { viewCraneNow } from './viewCrane.js';   // 5.76: 관리자가 보기만 하는 중   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
 import { workOrderKey, workOrderRecord } from './workOrder.js';
 import { sameRtdbVal } from './workReportParse.js';
@@ -405,7 +406,7 @@ export async function fbMirCraneShipMove(plan, by) {
 //    그 조 내 등록 칸을 지우지 않고 떠난 표시(leftAt · leftAs 'admin')만 붙인다 — 그때까지 한 완료·보고·봉인자 이름은 그대로 남고,
 //    그 뒤는 crewSegmentAt 이 그 호기를 사람 없음으로 돌려주며(X-RAY 봉인자·조별 통계), 갱 수·관리자 작업 선박·호기 단추·배 이동 판정은 등록 없음으로 읽는다.
 //    감사 중3 — 칸마다 서버 값을 다시 읽어 이름이 아직 나일 때만 쓴다(그 사이 남이 등록한 칸에 떠난 표시를 붙이지 않게) · 시간 제한.
-export async function fbLeaveCraneAsAdmin(voyageKey, shiftKey, name) {
+export async function fbLeaveCraneAsAdmin(voyageKey, shiftKey, name, keep = '') {   // 5.85-01 keep = 떠난 표시를 붙이지 않을 칸(방금 받은 호기)
   const me = String(name || '').trim();
   if (!voyageKey || !shiftKey || !me) return 0;
   const base = `voyages/${voyageKey}/info/craneCrew/${shiftKey}`;
@@ -414,7 +415,7 @@ export async function fbLeaveCraneAsAdmin(voyageKey, shiftKey, name) {
   const now = Date.now(); let n = 0;
   for (const k of Object.keys(cc)) {
     const v = cc[k]; const nm = v && typeof v === 'object' ? String(v.name || '').trim() : String(v || '').trim();
-    if (nm !== me || (v && typeof v === 'object' && Number(v.leftAt) > 0)) continue;
+    if (k === keep || nm !== me || (v && typeof v === 'object' && Number(v.leftAt) > 0)) continue;
     const r = await _withTimeout(runTransaction(ref(db, `${base}/${k}`), (cur) => {
       const cn = cur && typeof cur === 'object' ? String(cur.name || '').trim() : String(cur || '').trim();
       if (cn !== me || (cur && typeof cur === 'object' && Number(cur.leftAt) > 0)) return undefined;   // 그 사이 바뀜 — 쓰지 않는다
@@ -441,11 +442,17 @@ export async function fbClaimCraneAsAdmin(voyageKey, shiftKey, no, name, otherVo
   if (!r || !r.committed) throw new Error(other ? `${k}는 이 조에 ${other} 님이 등록돼 있습니다` : '호기 등록이 서버에 반영되지 않았습니다');
   logWork('호기 등록', { voyageKey, mode: '' });
   try { const was = getEquipNumber(); setEquipNumber(k, { voyageKey, by: me }); if (was !== k) { window.dispatchEvent(new CustomEvent('equipChanged', { detail: k })); } } catch (e) { console.warn('[5.26] 기기 호기 맞춤 실패', e); }   // 재감사 중B: 다른 배 정리보다 먼저
+  await _leaveMyOldCranes(voyageKey, shiftKey, k, me, otherVoyageKeys);
+  return k;
+}
+//  ★ 5.85-01 호기를 옮기면 내 옛 등록(같은 배의 다른 호기 · 다른 배)에 떠난 표시 — 헛등록이 남지 않게. 새 칸은 이미 섰으므로 실패는 던지지 않고 알린다.
+async function _leaveMyOldCranes(voyageKey, shiftKey, keep, me, otherVoyageKeys) {
+  try { await fbLeaveCraneAsAdmin(voyageKey, shiftKey, me, keep); }
+  catch (e) { console.warn('[5.85-01] 옛 호기 등록에 떠난 표시 실패', e); _writeNotice(`${keep}로 옮겼지만 옛 호기 등록이 남았을 수 있습니다 — 연결을 확인해 주세요.`); }
   for (const ok of (otherVoyageKeys || [])) {
     if (!ok || ok === voyageKey) continue;
     try { await fbLeaveCraneAsAdmin(ok, shiftKey, me); } catch (e) { console.warn('[5.26] 다른 배 내 등록에 떠난 표시 실패', ok, e); }
   }
-  return k;
 }
 
 export async function fbSetVoyageCraneCrew(voyageKey, shiftKey, crew) {
@@ -566,33 +573,56 @@ export async function fbPoolTakeCrane(voyageKey, equip, me, holder = '', names =
 //    내가 «from» 의 크레인을 이어받는다 = 조 등록(info.craneCrew/{조}/{N호기})을 내 이름으로 덮고, 내 기기 호기를 그 호기로 바꾼다.
 //    from 의 명단 줄에는 «교대 받음» 표시(relievedAt·relievedBy·relievedVoyage·relievedEquip)를 남기고 그 사람의 호기를 비운다 —
 //    그 사람 기기는 표시를 보고 호기를 놓은 뒤 다시 고르게 한다(App). 한 번에(멀티 경로) 써서 반쪽만 남지 않는다. 옛 4.72 «교대 메뉴는 만들지 않는다» 는 이 지시로 뒤집혔다.
-export async function fbRelieveCrane(voyageKey, shiftKey, equipNo, from, me, why = 'relieve') {   // 5.23-03: why — 'relieve' 교대 · 'swap' 장비 교체 · 'mistake' 상대가 잘못 누름(그 사람 폰 문구가 갈린다)
-  assertCanRecordWork('교대');
+export async function fbRelieveCrane(voyageKey, shiftKey, equipNo, from, me, why = 'relieve', opts = {}) {   // 5.23-03: why — 'relieve' 교대 · 'swap' 장비 교체 · 'mistake' 상대가 잘못 누름(그 사람 폰 문구가 갈린다)
+  //  5.85-01: 관리자(소유자) 본인이 🛠 창·호기 바꾸기에서 묻고 받는 길(opts.asAdmin)만 관리자 문지기를 지난다. 그 밖은 종전 문지기.
+  const adminMe = canViewCranes() && activeChoiceName() === me;
+  const asAdmin = !!opts.asAdmin && adminMe;
+  //  5.85-01: 관리자 길은 빈 호기 등록 길처럼 «보기만» 은 막는 까닭이 아니다(받으려고 누른 것). 임원진·조회만은 그대로 막는다.
+  if (asAdmin) { assertNotExec('교대'); if (!viewCraneNow()) assertCanWork('교대'); } else assertCanRecordWork('교대');
   const no = parseInt(String(equipNo).replace(/\D/g, ''), 10);
   if (!voyageKey || !shiftKey || !(no >= 1 && no <= 9) || !from || !me || from === me) throw new Error('교대 정보가 맞지 않습니다.');
   const now = Date.now();
   const eq = `${no}호기`;
   //  ★ 4.86-02 (정밀 검토 2026-11-10): 덮기 전에 지금 그 호기를 쥔 사람을 본다 — 화면이 연 뒤 다른 사람이 먼저 이어받았으면 덮지 않는다(종전엔 마지막에 쓴 사람이 이겼다).
   //    못 읽으면(1.5초·통신) 종전대로 진행한다 — 교대를 막지 않는다.
-  const _cur = await _peekVal(ref(db, `voyages/${voyageKey}/info/craneCrew/${shiftKey}/${eq}`));
-  const _curName = String((_cur && _cur.name) || '').trim();
-  if (_curName && _curName !== from && _curName !== me) throw new Error(`${eq}는 방금 ${_curName} 님이 이어받았습니다. 화면을 다시 열어 확인해 주세요.`);
+  //    5.85-01: 관리자 길은 서버를 못 읽으면 쓰지 않는다(12초). 관리자가 떠난 칸(leftAs admin)은 빈 칸으로 본다.
+  const _read = async (path) => (asAdmin ? (await _withTimeout(get(ref(db, path)), '호기 받기(지금 상태 읽기)')).val() : _peekVal(ref(db, path)));
+  const _cur = await _read(`voyages/${voyageKey}/info/craneCrew/${shiftKey}/${eq}`);
+  const _curName = String((_cur && _cur.leftAs !== 'admin' && _cur.name) || '').trim();
+  if (_curName && _curName !== from && _curName !== me && _curName !== opts.reg) throw new Error(`${eq}는 방금 ${_curName} 님이 이어받았습니다. 화면을 다시 열어 확인해 주세요.`);
   const patch = {};
   patch[`voyages/${voyageKey}/info/craneCrew/${shiftKey}/${eq}`] = { name: me, at: now };
-  patch[`inspectors/${from}/relievedAt`] = now;
-  patch[`inspectors/${from}/relievedBy`] = me;
-  patch[`inspectors/${from}/relievedVoyage`] = voyageKey;
-  patch[`inspectors/${from}/relievedEquip`] = eq;
-  patch[`inspectors/${from}/relievedWhy`] = (why === 'swap' || why === 'mistake') ? why : 'relieve';
-  patch[`inspectors/${from}/workEquip`] = null;
-  patch[`inspectors/${from}/assignEquip`] = '';
+  //    5.85-01: 관리자 본인이 받을 때만 — 앞사람이 지금 다른 자리(다른 호기·다른 배)에서 일하면 그 사람 줄은 건드리지 않는다. 일반 검수원은 종전 읽기·쓰기 그대로.
+  if (!adminMe || !holderElsewhere(await _read(`inspectors/${from}`), voyageKey, eq)) {
+    patch[`inspectors/${from}/relievedAt`] = now;
+    patch[`inspectors/${from}/relievedBy`] = me;
+    patch[`inspectors/${from}/relievedVoyage`] = voyageKey;
+    patch[`inspectors/${from}/relievedEquip`] = eq;
+    patch[`inspectors/${from}/relievedWhy`] = (why === 'swap' || why === 'mistake') ? why : 'relieve';
+    patch[`inspectors/${from}/workEquip`] = null;
+    patch[`inspectors/${from}/assignEquip`] = '';
+  }
   patch[`inspectors/${me}/assignVoyage`] = voyageKey;
   patch[`inspectors/${me}/assignEquip`] = eq;
   patch[`inspectors/${me}/assignAt`] = now;
-  await update(ref(db), patch);
+  if (asAdmin) {
+    await _withTimeout(update(ref(db), patch), '호기 받기(저장)');
+    //  저장은 됐다 — 되읽기만 못 받으면 한 번 더 읽고, 그래도 모르면 «실패» 가 아니라 «확인하지 못했다» 고 말한다(e.unsure).
+    const _back = async () => (await _withTimeout(get(ref(db, `voyages/${voyageKey}/info/craneCrew/${shiftKey}/${eq}`)), '호기 받기(되읽기)')).val();
+    let back;
+    try { back = await _back(); } catch (e1) {
+      console.warn('[5.85-01] 되읽기 실패 — 한 번 더', e1);
+      try { back = await _back(); } catch (e2) {
+        console.warn('[5.85-01] 되읽기 두 번 실패', e2);
+        const e = new Error(`${eq} 저장됐는지 확인하지 못했습니다. 조 등록을 보고 다시 눌러 주세요.`); e.unsure = true; throw e;
+      }
+    }
+    if (!back || back.name !== me) throw new Error(`${eq} 저장이 서버에서 확인되지 않습니다. 화면을 다시 열어 확인해 주세요.`);
+  } else await update(ref(db), patch);
   logWork('호기 교대', { voyageKey, mode: '' });
   const was = getEquipNumber(); setEquipNumber(eq, { voyageKey, by: me });
   if (was !== eq) { try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: eq })); } catch (e) { console.warn('[4.85] 호기 바뀜 알림 실패', e); } }
+  if (adminMe) await _leaveMyOldCranes(voyageKey, shiftKey, eq, me, opts.others);
   return eq;
 }
 

@@ -4,6 +4,7 @@ import { OwnerDoorChip } from '../components/OwnerOver.jsx';
 import ChiefMirBar from '../components/ChiefMirBar.jsx';
 import { craneGoesToView } from '../workChoice.js';
 import { setEquipNumber } from '../utils.js';
+import { adminCranePick } from '../adminCrane.js';   // 5.85-01
 import { bayModeOkFor } from '../bayMode.js';
 import ConflictText from '../components/ConflictText.jsx';
 import { pad2, fmtT, hatchTitleOf } from '../work/useBayView.js';
@@ -47,7 +48,7 @@ export function BayPickOld({
                   {equipList.map((n) => heldBy(n) ? (
                     <button key={n} type="button" disabled data-bv-held={heldBy(n)} className="px-3 py-1.5 rounded-pill bg-ink-900 border border-line text-dim-500 opacity-70 text-xs font-bold">{n} · {heldBy(n)} 작업 중</button>
                   ) : (
-                    <button key={n} onClick={() => { if (craneGoesToView()) { assignEquip(parseInt(n, 10)); return; } setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); }}
+                    <button key={n} onClick={() => { if (craneGoesToView()) { assignEquip(parseInt(n, 10)); return; } if (adminCranePick(voyageKey, n)) return; setEquipNumber(n, { voyageKey, by: inspector }); setEquip(n); window.dispatchEvent(new CustomEvent('equipChanged', { detail: n })); }}
                       className="px-3 py-1.5 rounded-pill bg-ink-800 border border-line text-amber-200 text-xs font-bold">{n}</button>
                   ))}
                 </div>

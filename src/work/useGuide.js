@@ -11,6 +11,7 @@ import { buildGangShift, gangName } from '../chiefAnswers.js';
 import { useConfirm } from '../components/ConfirmModal.jsx';
 import { useHatchCountConfirm } from '../components/HatchCountConfirm.jsx';
 import { fbHoldContainers, fbReleaseHold, fbCompleteContainer, fbCompleteContainersAtomic, fbUpdateVoyageInfo, fbUpdateRecordSeal, fbSetXraySeal, fbReassignContainerPosition, fbSwapTwinPositions, fbSetActualPosition, fbPeekCompleted, fbAddWorkReport, fbSetInspectorActivity, fbPickIso, fbSetWorkOrder } from '../firebase.js';
+import { adminCranePick } from '../adminCrane.js';   // 5.85-01
 import { workOrderOf, workOrderText, togglePref, ALL_EQUIP_KEY, modeOrderOf, nextWorkOrder, isDefaultWorkOrder, DEFAULT_ROW_FROM } from '../workOrder.js';
 import { canWorkNow, workGateText, canRecordWorkNow, craneGoesToView, lookCrane } from '../workChoice.js';
 import { viewCraneNow, viewCraneEndWhy } from '../viewCrane.js';
@@ -131,6 +132,8 @@ export function useGuide({ voyage, voyageKey, inspector, allContainers, workFilt
   useEffect(() => { if (ownEquip && regWait.current) { regWait.current = false; setEquipStep(false); } }, [ownEquip]);
   const pickEquip = (num) => {
     if (craneGoesToView()) { lookCrane(voyageKey, num); setEquipStep(false); return; }   // 5.76: 등록 없는 관리자는 «보기» — 기기 호기를 적지 않는다
+    const moved = adminCranePick(voyageKey, num);   // 5.85-01: 작업자이면서 관리자는 조 등록까지 옮긴다
+    if (moved) { moved.then((yes) => { if (yes) setEquipStep(false); }); return; }
     setEquipNumber(num, { voyageKey, by: inspector });
     setEquip(num);
     window.dispatchEvent(new CustomEvent('equipChanged', { detail: num }));

@@ -25,14 +25,14 @@ export function useOwnerOver({ inspector, route, navigate, n = 0, err = '' }) {
 
 const DOT = { position: 'absolute', top: -3, right: -5, minWidth: 18, height: 18, boxSizing: 'border-box', padding: '0 4px', borderRadius: 9, fontSize: 11, fontWeight: 900, lineHeight: '18px', textAlign: 'center' };
 /** 작업 줄의 👑 — 숫자는 헤더 👑 와 같은 값(0이면 없음 · 못 읽었으면 노란 «!»). 숫자가 떠도 단추 폭은 그대로라 옆 글자를 밀지 않는다. */
-export function OwnerDoorChip({ where = '1' }) {
+export function OwnerDoorChip({ where = '1', cls = '', box = null }) {   // 5.85-01 cls·box — 새 작업 화면 머리줄은 옆 단추 크기로
   const d = useOwnerDoor();
   if (!d) return null;
   const n = Number(d.n) || 0;
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); d.open(); }} data-owner-door={where} title="관리앱 — 작업 화면은 그대로 둡니다"
       aria-label={d.err ? '관리앱 열기 — 사용 요청 숫자를 읽지 못했습니다' : n > 0 ? `관리앱 열기 — 사용 요청 ${n}건` : '관리앱 열기'}
-      className="relative shrink-0 inline-flex items-center justify-center rounded-pill bg-ink-800 border border-fuchsia-700 text-fuchsia-200 text-sm font-bold" style={{ width: 34, height: 32 }}>
+      className={`relative shrink-0 inline-flex items-center justify-center rounded-pill bg-ink-800 border border-fuchsia-700 text-fuchsia-200 text-sm font-bold${cls ? ` ${cls}` : ''}`} style={box || { width: 34, height: 32 }}>
       <span aria-hidden="true">👑</span>
       {d.err ? <span data-owner-door-err="1" aria-hidden="true" style={{ ...DOT, background: '#f0c040', color: '#1a1300' }}>!</span>
         : n > 0 ? <span data-owner-door-n={n} aria-hidden="true" style={{ ...DOT, background: '#e5342b', color: '#ffffff' }}>{n > 99 ? '99+' : n}</span> : null}
