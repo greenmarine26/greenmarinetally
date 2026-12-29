@@ -1984,6 +1984,7 @@ fi
     TZ=Asia/Seoul node tools/smoke_gate571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 창구 목록 → 화면 판정(ownerGate.js) · 못 읽음에 0·«없음» 안 씀
     TZ=Asia/Seoul node tools/smoke_gateboard571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 실소스 화면(jsdom) + 진짜 admit.js + 메모리 DB — 열기·거부·두 번 눌러 막기·409·늦은 목록·QR·끝난 기록·👑·스위치 꺼짐이면 옛 화면 그대로
     TZ=Asia/Seoul node tools/smoke_gateact57502.cjs "$(pwd)" || { echo "✗ 관리앱 출입·활동 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #16~#18: 칩에 사람의 마지막 사용 · 공용 PC로 쓴 사람 · 활동 못 읽음
+    TZ=Asia/Seoul node tools/smoke_gatelogin58504.cjs "$(pwd)" || { echo "✗ 관리앱 출입 로그인 안 함 연막검사 실패 — 배포 금지"; exit 1; }   # 5.85-04: 앱만 열고 이름을 안 고른 폰 — 조건을 하나씩 깨 본다 · 두 제목의 색 풀이
     node tools/smoke_owner557.cjs "$(pwd)" || { echo "✗ 5.57 관리앱 독립(주인 일은 검수사 구글 계정) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.57: 창구 admit·guard 구글 ID 토큰 확인(위조·다른 계정·만료·aud·iss·email_verified·비밀번호 표·관리자·클로드 거절) · 낮은 틈 넷 · googleOwnerCore 팝업·redirect·실패 글 · 연결 구조
     node tools/smoke_uidkeep55801.cjs "$(pwd)" || { echo "✗ 5.58-01 출입 번호 유지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-01: 실제 firebase/auth + 가짜 네트워크(크로뮴) — 계정 확인 503·429·IndexedDB 비움에 같은 uid · 죽은 열쇠만 새 uid · 구글에서 나가기 뒤 안 되살아남 · 두 탭 · 까닭 한 줄
     node tools/smoke_somikey.cjs "$(pwd)" || { echo "✗ 폰 솜이 열쇠 바꿔 끼우기 연막검사 실패 — 배포 금지"; exit 1; }   # 열린 화면에 새 #k= 주소 · 저장소를 못 쓰는 기기(크로뮴 · 가짜 답)

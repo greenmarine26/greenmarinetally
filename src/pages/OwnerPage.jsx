@@ -277,25 +277,26 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
   useEffect(() => { if (tab === 'gate' && !logAsked.current) { logAsked.current = true; loadLog(); } }, [tab, loadLog]);
 
   //  접속 기록 30일 — «콘앱 기기»·«활동»·«비용» 중 처음 여는 곳에서 한 번 읽고 같이 쓴다(구독 없음 · [새로 고침]으로만 다시)
-  const [acc, setAcc] = useState({ rows: null, err: '' });
+  const [acc, setAcc] = useState({ rows: null, err: '', at: 0 });   // at = 지금 줄을 읽기 시작한 때
   const [accBusy, setAccBusy] = useState(false);
   const accAsked = useRef(false);
   const loadAcc = useCallback(async (force) => {
     if (accAsked.current && !force) return;
     accAsked.current = true;
     setAccBusy(true);
+    const at = Date.now();
     try {
       const rows = await fbGetAccessLog(ownerDayKeys(OWNER_LOG_DAYS), inspector);
-      setAcc({ rows, err: '' });
+      setAcc({ rows, err: '', at });
       fbCleanupAccessLog(60).catch((e) => console.warn('[접속기록] 정리 실패(무해)', e));
     } catch (e) {
       console.warn('[접속기록] 읽기 실패', e);
-      setAcc((a) => ({ rows: a.rows, err: String((e && e.message) || e) }));
+      setAcc((a) => ({ ...a, err: String((e && e.message) || e) }));
     }
     setAccBusy(false);
   }, [inspector]);
   //  활동 기록 7일 — «활동»을 처음 열 때 한 번
-  const [actLog, setActLog] = useState({ rows: null, err: '' });
+  const [actLog, setActLog] = useState({ rows: null, err: '', at: 0 });
   const [actBusy, setActBusy] = useState(false);
   const actAsked = useRef(false);
   const actCleaned = useRef(false);
@@ -304,8 +305,9 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
     if (actAsked.current && !force) return;
     actAsked.current = true;
     setActBusy(true);
-    try { setActLog({ rows: await fbGetActivityDays(OWNER_ACT_DAYS), err: '' }); }
-    catch (e) { console.warn('[활동 기록] 읽기 실패', e); actAsked.current = false; setActLog((a) => ({ rows: a.rows, err: String((e && e.message) || e) })); }
+    const at = Date.now();
+    try { setActLog({ rows: await fbGetActivityDays(OWNER_ACT_DAYS), err: '', at }); }
+    catch (e) { console.warn('[활동 기록] 읽기 실패', e); actAsked.current = false; setActLog((a) => ({ ...a, err: String((e && e.message) || e) })); }
     setActBusy(false);
   }, []);
   useEffect(() => {
@@ -419,8 +421,8 @@ function OwnerBody({ over = false, inspector, voyages, onGoHome, onGoChief = nul
 
   const isT = gateSide === 'tally';
   //  5.71 새 출입 장의 재료(now 는 화면 시계가 붙인다)
-  const gateSrc = useMemo(() => ({ useTree: reqTree, reqLog: reqLog.tree, acc: acc.rows, actRows: actLog.rows, actErr: actLog.err, owner: inspector, hidden: HIDDEN_STAFF, staffOff: act.staffOff, deleted: deletedStaff, roleOf: displayRole, cmp: compareStaff }),
-    [reqTree, reqLog.tree, acc.rows, actLog, inspector, act.staffOff, deletedStaff]);
+  const gateSrc = useMemo(() => ({ useTree: reqTree, reqLog: reqLog.tree, acc: acc.rows, accAt: acc.at, accErr: acc.err, accReading: accBusy, actRows: actLog.rows, actAt: actLog.at, actErr: actLog.err, actReading: actBusy, owner: inspector, hidden: HIDDEN_STAFF, staffOff: act.staffOff, deleted: deletedStaff, roleOf: displayRole, cmp: compareStaff }),
+    [reqTree, reqLog.tree, acc, accBusy, actLog, actBusy, inspector, act.staffOff, deletedStaff]);
   const phoneOf = gateNew ? (name) => staffPhoneText(name, { list: gate.list, now: Date.now(), owner: inspector }) : null;
   const switchGate = (on) => { setShowOff(false); setShowConeOff(false); setShowHist(false); setSelDev(''); setSel(''); setGateNotice(null); setGateNewOn(on); };
   const toStaff = (name) => { setTab('staff'); pickPerson(people.open.some((p) => p.name === name) || people.blocked.some((p) => p.name === name) ? name : ''); };

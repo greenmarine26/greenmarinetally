@@ -1,7 +1,7 @@
 // 관리앱 «출입» 새 장의 판정 한 벌(순수 함수) — 창구 답(reqList·past·waitN)·이름 요청 줄(use_req)·접속 기록 30일 줄·지금 시각을 받아 화면 줄로 바꾼다. 화면(GateBoard)·👑 숫자·인원 관리·퇴사 처리·연막이 같이 쓴다
 //   ⚠ React·firebase 를 부르지 않는다. 있는 판정은 부르고 두 벌 만들지 않는다 — isAutoReq·beforeOf(dbReqAuto) · sharedReqOf(sharedPc) · coneDevBoard(ownerBoard) · pendingUseReqs·useReqHistory(useReq).
 //   산 승인은 창구의 passed·openAt·exp 만 본다(요청 칸 st 로 가르지 않는다). 못 읽은 것은 null 이다 — 0·«없음»으로 바꾸지 않는다. 창구가 안 준 칸은 빈 값으로 둔다.
-//   받는 묶음 src — { list: reqList 답 | null, past: past 답 | null, useTree: use_req, reqLog: use_req_log | null, acc: 접속 기록 30일 줄 | null, now, owner(소유자 이름), hidden(숨김 계정), staffOff, deleted, roleOf, cmp(이름 차례) }
+//   받는 묶음 src — { list: reqList 답 | null, past: past 답 | null, useTree: use_req, reqLog: use_req_log | null, acc: 접속 기록 30일 줄 | null(accAt 읽기 시작 때 · accErr · accReading), actRows(actAt · actErr · actReading), now, owner(소유자 이름), hidden(숨김 계정), staffOff, deleted, roleOf, cmp(이름 차례) }
 import { isAutoReq, beforeOf } from './dbReqAuto.js';
 import { sharedReqOf, SHARED_MEMO } from './sharedPc.js';
 import { coneDevBoard, ownerDayKeys, skipDevices, OWNER_LOG_DAYS } from './ownerBoard.js';
@@ -188,8 +188,9 @@ const USE_TYPES = ['login', 'logout', 'view', 'lookup', 'nls', 'work'];   // 'pu
 const USE_DAYS_MS = 7 * 24 * H;
 const useState_ = (src) => (src.actRows ? 'ok' : src.actErr ? 'fail' : 'loading');
 /** 사람마다 마지막 쓴 때 — 소유자·숨김 계정·내 기기 이름과 저절로 나간 것(idle)은 뺀다 */
+const skipNames = (src) => new Set([src.owner, ...(src.hidden || []), ...Object.values(MY_UID_HEADS)]);   // 사람으로 세지 않는 이름 — 소유자·숨김 계정·내 기기
 function lastUses(src) {
-  const out = new Map(), skip = new Set([src.owner, ...(src.hidden || []), ...Object.values(MY_UID_HEADS)]);
+  const out = new Map(), skip = skipNames(src);
   for (const a of src.actRows || []) {
     if (!a || !USE_TYPES.includes(a.type) || (a.type === 'logout' && a.via === 'idle')) continue;
     const who = String(a.who || '').trim(), at = Math.max(num(a.at), num(a.last));
@@ -227,6 +228,37 @@ export function pcUsers(src) {
     .map(([name, at]) => ({ name, at, when: whenText(at, src.now), kind: useKind(name, at, src), retired: gone.has(name) }));
   return { state, stale: state === 'ok' && !!src.actErr, list };
 }
+// ── 로그인 안 함 ──
+export const NO_LOGIN = '로그인 안 함';
+export const USAGE_FLUSH_MS = 5 * 60e3;   // 사용량을 올리는 간격(usageMeter.js FLUSH_MS)
+const kstDayNo = (ms) => Math.floor((ms + 9 * H) / (24 * H));
+/**
+ * 그 폰이 마지막으로 들어온 때에 이름을 고르지 않은 것이 확실한가 — 앱을 열기만 해도 창구는 들어온 때를 적고, 활동은 로그인해야 적힌다.
+ *   두 기록(접속·활동)을 이번에 읽었고 빈 이름 사용량 줄이 있으며 이름 든 흔적이 하나도 없을 때만 true. 하나라도 모르면 false.
+ *   들어온 때는 사용량 줄 때문에 로그인보다 한참 뒤일 수 있다 — 흔적은 그 날 0시와 12시간 전 가운데 이른 때부터 본다.
+ */
+export function noLoginAt(r, src) {
+  const seen = num(r.seenAt), names = new Set([r.name, ...(r.logNames || [])].map((x) => String(x || '').trim()).filter(Boolean));
+  if (!seen || !r.dev || !Array.isArray(r.logNames) || !names.size) return false;
+  if (!src.acc || !src.actRows || src.accErr || src.actErr || src.accReading || src.actReading) return false;
+  if (!(num(src.accAt) - seen > USAGE_FLUSH_MS && num(src.actAt) - seen > USAGE_FLUSH_MS)) return false;
+  const from = Math.min(kstDayNo(seen) * 24 * H - 9 * H, seen - 12 * H);
+  if (kstDayNo(from) < kstDayNo(src.actAt - USE_DAYS_MS) + 1) return false;   // 활동은 읽은 날까지 이레의 날짜 칸만 읽는다
+  let blank = false;
+  for (const a of src.acc) {
+    if (!a || a.t !== 'usage' || a.k !== 'tally' || a.d !== r.dev || !(num(a.at) >= from)) continue;
+    if (String(a.n || '').trim()) return false;
+    if (a.at >= seen) blank = true;
+  }
+  const skip = skipNames(src);
+  //  활동에는 기기 번호가 없다 — 곁에서 난 다른 이름의 로그인은 그 이름의 다른 폰이 그때 들어온 것이 아니면 이 폰일 수 있다
+  const maybeHere = (a, who) => a.type === 'login' && who && !skip.has(who) && Math.abs(num(a.at) - seen) <= USE_NEAR_MS
+    && !livePhonesOf(who, src.list, src.now).some((p) => p.uid !== r.uid && num(p.seenAt) > a.at - USE_NEAR_MS);
+  return blank && !src.actRows.some((a) => {
+    const who = String((a && a.who) || '').trim();
+    return !!a && ((names.has(who) && Math.max(num(a.at), num(a.last)) >= from) || maybeHere(a, who));
+  });
+}
 /** 검수앱 폰과 콘앱 기기가 같은가 — 'uid'(같은 출입 번호) · 'dev'(같은 기기인식번호 · 폰이 스스로 적는 값) · '' */
 const pairBy = (c, p) => (c.uid === p.uid ? 'uid' : p.dev && c.dev === p.dev ? 'dev' : '');
 /** 이 폰에서 콘앱도 열려 있는가 — 같은 출입 번호(by 'uid') 또는 같은 기기인식번호(by 'dev' — 폰이 스스로 적는 값). 없으면 null */
@@ -247,7 +279,7 @@ export function tallyChips(src) {
     groups.set(k, [...(groups.get(k) || []), r]);
   }
   const chips = [...groups].map(([key, list]) => {
-    const phones = list.sort((a, b) => num(b.seenAt) - num(a.seenAt) || b.openAt - a.openAt).map((r) => ({ row: r, devText: upDev(r.dev), openAt: r.openAt, seenAt: num(r.seenAt), open: whenText(r.openAt, now), seen: whenText(r.seenAt, now), who: nameCheck(r), cone: coneAlso(r, rows, now) }));
+    const phones = list.sort((a, b) => num(b.seenAt) - num(a.seenAt) || b.openAt - a.openAt).map((r) => ({ row: r, devText: upDev(r.dev), openAt: r.openAt, seenAt: num(r.seenAt), open: whenText(r.openAt, now), seen: whenText(r.seenAt, now), who: nameCheck(r), cone: coneAlso(r, rows, now), noLogin: noLoginAt(r, src) }));
     const r = list[0], out = phones.filter((p) => !p.seenAt).length, retired = gone.has(r.name), name = titleOf(r);
     //  폰은 안 들어왔는데 사람은 썼거나, 들어온 때보다 한참 뒤에도 썼으면 쓴 때를 본다(공용 PC 로 가려지면 그 말도). 이름 다름 폰은 남의 폰일 수 있어 붙이지 않는다
     const u = personUse(r.name, src, uses), seen = Math.max(...phones.map((p) => p.seenAt));
@@ -255,7 +287,8 @@ export function tallyChips(src) {
     //  안 들어온 폰이 있으면 들어온 때와 쓴 때 가운데 늦은 쪽
     const none = list.length > 1 ? `${out}대 안 들어옴` : u.state === 'fail' ? '폰 안 들어옴' : '안 들어옴';
     const when = used ? (seen > u.at ? phones[0].seen : `${u.text}${u.kind === 'pc' ? ' 공용 PC' : ''}`) : out ? none : phones[0].seen;
-    return { key, name, label: list.length > 1 ? `${name} · ${list.length}대` : name, tone: retired ? 'bad' : out ? 'out' : 'in', when, use: u, person: r.name, who: phones[0].who, retired, phones };
+    const noLogin = phones[0].noLogin && when === phones[0].seen;   // 칩의 때 글이 마지막으로 들어온 때일 때만 붙인다
+    return { key, name, label: list.length > 1 ? `${name} · ${list.length}대` : name, tone: retired ? 'bad' : out ? 'out' : 'in', when: noLogin ? `${when} ${NO_LOGIN}` : when, noLogin, use: u, person: r.name, who: phones[0].who, retired, phones };
   });
   const cmp = src.cmp || ((a, b) => a.localeCompare(b, 'ko'));
   chips.sort((a, b) => Number(b.retired) - Number(a.retired) || cmp(a.name, b.name) || (a.key < b.key ? -1 : 1));

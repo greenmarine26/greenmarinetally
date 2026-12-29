@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.85-03';
-const NOTE = '5.85-03 선적의 시프팅은 다시 실었는지 앱이 알 수 없어 남은 수에서 빼고 «시프팅 예정»으로 따로 보입니다. 내릴 때의 남은 수는 종전 그대로입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.85-04';
+const NOTE = '[관리] 5.85-04 출입 칩에 앱만 열고 로그인하지 않은 폰은 «로그인 안 함»이라고 적습니다. 칩 색의 뜻도 제목 옆에 적었습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

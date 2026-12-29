@@ -1,7 +1,7 @@
 // 관리앱 «출입» 새 장 — 위에서부터 기다리는 요청 · 검수앱 N명 · 공용 PC · 콘앱 N대 · [끝난 기록] [내 기기]. 판정·글은 ownerGate.js, 창구 읽기·누름은 useGateData.js 가 하고 여기는 그리기만 한다
 //   그림 Main.dc.html(관리앱 출입 새 버전)의 크기·색·글. 못 읽은 것은 «없음»«0»으로 쓰지 않는다.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef } from '../ownerGate.js';
+import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef, NO_LOGIN } from '../ownerGate.js';
 import { fmtUseReqAt, USE_REQ_TEXT } from '../useReq.js';
 import { coneDevFromHash } from '../coneAllow.js';
 import { googleOwner } from '../googleOwner.js';
@@ -18,8 +18,13 @@ const RED_LINE = { fontSize: 13, color: '#ff9a9a', flex: 'none', wordBreak: 'kee
 const FOOT = { fontSize: 13, lineHeight: '19px', color: C.DIM, wordBreak: 'keep-all' };
 const rowKey = (r) => `db/${r.app}/${r.uid}`;
 
-function H2({ color, sub, children, ...rest }) {
-  return <h2 {...rest} style={{ margin: 0, fontSize: 15, lineHeight: '22px', fontWeight: 900, color }}>{children} {sub ? <span style={{ fontSize: 12, fontWeight: 400, color: C.DIM }}>{sub}</span> : null}</h2>;
+//  chipKey — 칩 색의 뜻. 넘치면 통째로 다음 줄로 간다
+function H2({ color, sub, chipKey, children, ...rest }) {
+  return (
+    <h2 {...rest} style={{ margin: 0, fontSize: 15, lineHeight: '22px', fontWeight: 900, color, wordBreak: 'keep-all' }}>{children} {sub ? <span style={{ fontSize: 12, fontWeight: 400, color: C.DIM, marginRight: 4 }}>{sub}</span> : null}
+      {chipKey ? <>{' '}<span data-gb-chipkey="1" style={{ display: 'inline-block', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 400, color: C.DIM }}><b style={{ color: C.G }}>녹색</b> 들어옴 · <b style={{ color: C.Y }}>황색</b> 아직 안 들어옴</span></> : null}
+    </h2>
+  );
 }
 //  판 안의 «이름 — 값» 줄 묶음
 function Rows({ rows }) {
@@ -267,7 +272,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
     );
   } else if (sheet && sheet.t === 'tally') {
     const cur = view.tally ? view.tally.chips.flatMap((c) => c.phones) : [];
-    const phones = sheet.snap.phones.map((p) => cur.find((x) => x.row.uid === p.row.uid) || p);
+    const phones = sheet.snap.phones.map((p) => cur.find((x) => x.row.uid === p.row.uid) || { ...p, noLogin: false });
     const name = sheet.snap.name, off = !!(base.staffOff || {})[name];
     const u = personUse(sheet.snap.person, src);
     panel = (
@@ -282,6 +287,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
               <Rows rows={[
                 ['연 때', p.open],
                 ['들어온 때', p.seen || '열어 준 뒤 아직 안 들어옴', p.seen ? C.G : C.Y],
+                p.noLogin && ['로그인', NO_LOGIN, C.Y],
                 ['닫히는 때', '없음'],
                 ['기기인식번호', p.devText || '없음'],
                 ['이름 확인', p.who.text || '알 수 없음', p.who.k === 'same' ? C.G : C.Y],
@@ -388,7 +394,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
         {view.ok && (
           <>
             <div className="flex flex-col" style={{ gap: 6, flex: 'none' }}>
-              <H2 data-gb-tallyn={view.tally.n} color={C.G} sub="마지막으로 들어오거나 쓴 때">검수앱 {view.tally.n}명</H2>
+              <H2 data-gb-tallyn={view.tally.n} color={C.G} chipKey sub="마지막으로 들어오거나 쓴 때">검수앱 {view.tally.n}명</H2>
               <div style={GRID}>
                 {view.tally.chips.map((c) => {
                   const t = TONE[c.tone];
@@ -396,7 +402,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
                     <button key={c.key} type="button" data-gb-tally={c.key} data-gb-tone={c.tone} onClick={() => setSheet({ t: 'tally', snap: c })}
                       style={{ minHeight: 52, minWidth: 0, padding: '2px 1px', borderRadius: 10, border: `1px solid ${t.line}`, background: t.bg, color: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
                       <span style={{ fontSize: 16, lineHeight: '20px', fontWeight: 700 }}>{c.label}</span>
-                      <span style={{ fontSize: 12, lineHeight: '15px', color: t.sub }}>{c.when}</span>
+                      <span style={{ fontSize: 12, lineHeight: '15px', color: t.sub }}>{c.noLogin ? <>{c.phones[0].seen} <span style={{ whiteSpace: 'nowrap' }}>{NO_LOGIN}</span></> : c.when}</span>
                     </button>
                   );
                 })}
@@ -439,7 +445,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
               </div>
             )}
             <div className="flex flex-col" style={{ gap: 6, flex: 'none' }}>
-              <H2 data-gb-conen={view.cone.n} color={C.G} sub="저절로 닫히는 때 · 줄은 남은 시간">콘앱 {view.cone.n}대</H2>
+              <H2 data-gb-conen={view.cone.n} color={C.G} chipKey sub="저절로 닫히는 때 · 줄은 남은 시간">콘앱 {view.cone.n}대</H2>
               <div style={GRID}>
                 {view.cone.chips.map((c) => {
                   const t = TONE[c.tone];
