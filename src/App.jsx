@@ -407,7 +407,7 @@ export default function App() {
   const visibleVoyages = useMemo(() => visibleVoyagesOf(workChoice, inspector, voyages), [workChoice, inspector, voyages, devAccessMap, extraStaff]);   // 3.50-01: 서버 직책(테스터 등)이 늦게 오면 다시 센다
   //  2.87-02 홈 검색창 플랜 명령 — 3.50: 배는 **보이는 항차**에서 고른다(검수원이 남의 배 플랜을 물으면 못 찾은 것으로 통합검색으로 넘어간다 — 조용히 무응답이 아니다).
   const _voyFromQuery = React.useCallback(
-    (q) => pickVoyageKey(q, Object.keys(visibleVoyages || {}), (k) => visibleVoyages[k]?.info?.vsl),
+    (q) => pickVoyageKey(q, Object.keys(visibleVoyages || {}), (k) => visibleVoyages[k]?.info?.vsl, (k) => visibleVoyages[k]?.info),
     [visibleVoyages]);
   const _askGlobal = React.useCallback((q) => {
     const text = typeof q === 'string' ? q : '';
@@ -544,7 +544,7 @@ export default function App() {
 
   //  ★ 5.09: 수석 화면 조작 시각 기록 · 마친 항차 자동 완료 저장 — 판정은 utils.autoCloseTimingOf/autoCloseDecision 한 벌, 실행은 src/autoClose.js.
   useChiefInputStamp(inspector);
-  useAutoCloseVoyages({ voyagesAll, inspectors, inspector });
+  useAutoCloseVoyages({ voyagesAll, inspectors, inspector, heartbeat });
   //  5.20 관리자 투명 — 다른 검수원 화면에는 호기를 넣지 않은 소유자 줄을 뺀 명단을 넘긴다(workChoice.inspectorsSeenBy 한 벌).
   const ownerDevice = useMemo(() => { try { return isTrustedDeviceFor(adminGuard, OWNER_NAME); } catch (e) { console.warn('[5.22-02] 소유자 기기 판정 실패', e); return false; } }, [adminGuard, sharedPc]);   // 5.22-02: 검수사 기기면 로그인 화면에 검수사 이름이 보인다
   const inspectorsView = useMemo(() => inspectorsSeenBy(inspectors, inspector, ownerDevice), [inspectors, inspector, ownerDevice]);

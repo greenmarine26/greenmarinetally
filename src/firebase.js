@@ -3181,17 +3181,45 @@ export async function fbStampChiefInput(name) {
 //  ★ 5.09 — 앱이 스스로 하는 «완료 저장». 수석 단추(ChiefDashboard.doComplete)와 같은 길이다 — 보관소 백업 + 되읽기가 확인될 때만 항차를 지운다.
 //    일반 검수원 기기는 항차 본문 없이 info 만 쥐고 있어 그 사본을 보관하면 자료가 잘린다 → 여기서 서버의 항차를 새로 통째로 읽고,
 //    decide(fresh) 가 {close:true} 를 줄 때만 보관·삭제한다. 60초 안에 백업이 안 끝나면 지우지 않는다.
+//  5.85-05: get() 은 구독 중이면 기기의 사본을 준다. 닫기 직전의 하트비트와 항차는 REST 로 서버에서 새로 읽는다(출입 인증은 dbPass 가 fetch 에 붙인다).
+//    시험장(window.__SANDBOX__)은 실 DB 가 아니라 메모리를 봐야 하므로 앞 판처럼 get() 으로 읽는다.
+async function restReadFresh(path, ms) {
+  if (typeof window !== 'undefined' && window.__SANDBOX__) {
+    let timer;
+    const snap = await Promise.race([get(ref(db, decodeURIComponent(path))), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('시험장 읽기 시간 넘김')), ms); })]).finally(() => clearTimeout(timer));
+    return snap.val();
+  }
+  const res = await fetch(`${firebaseConfig.databaseURL}/${path}.json`, { cache: 'no-store', signal: tmoSignal(ms) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 export async function fbAutoCloseVoyage(voyageKey, decide) {
   assertCanWork('완료 저장');
+  const readHb = () => restReadFresh('collector_heartbeat', 15000).then((v) => ({ v }), (e) => { console.warn('[5.85-05 자동 완료 저장] 수집기 하트비트를 서버에서 못 읽음 — 닫지 않고 다음 확인으로', e && e.message); return null; });
+  let hb = await readHb();
+  if (!hb) return { closed: false, why: 'hbFail' };
   const snap = await Promise.race([
     get(ref(db, `voyages/${voyageKey}`)),
     new Promise((res) => setTimeout(() => res(null), 30000)),
   ]);
   if (!snap) return { closed: false, why: 'readTimeout' };
   if (!snap.exists()) return { closed: false, why: 'gone' };
-  const fresh = snap.val();
-  const d = decide(fresh);
-  if (!d || !d.close) return { closed: false, why: (d && d.why) || 'no' };
+  //  1차 — 기기가 쥔 사본으로 먼저 거른다(닫을 것이 아니면 사진까지 든 큰 항차를 다시 받지 않는다).
+  const pre = decide(snap.val(), hb.v);
+  if (!pre || !pre.close) return { closed: false, why: (pre && pre.why) || 'no', dueAt: pre && pre.dueAt };
+  //  2차 — 서버에서 새로 읽은 항차와, 그 뒤에 다시 읽은 하트비트로 판정한다. 보관본도 이것이다.
+  let fresh;
+  try {
+    fresh = await restReadFresh(`voyages/${encodeURIComponent(voyageKey)}`, 90000);
+  } catch (e) {
+    console.warn('[5.85-05 자동 완료 저장] 항차를 서버에서 못 읽음 — 닫지 않음', voyageKey, e && e.message);
+    return { closed: false, why: 'readFail' };
+  }
+  if (!fresh) return { closed: false, why: 'gone' };
+  hb = await readHb();
+  if (!hb) return { closed: false, why: 'hbFail' };
+  const d = decide(fresh, hb.v);
+  if (!d || !d.close) return { closed: false, why: (d && d.why) || 'no', dueAt: d && d.dueAt };
   const ok = await Promise.race([
     fbArchiveVoyageBeforeDelete(fresh.info && fresh.info.imo, voyageKey, fresh),
     new Promise((res) => setTimeout(() => res('timeout'), 60000)),

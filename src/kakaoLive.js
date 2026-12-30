@@ -14,7 +14,7 @@
 //   연태 …(그 밖)      OBWH  검수사만    — 작업 시작·종료 · 배 화면 줄   («연태 11/4» 처럼 날짜가 붙어 바뀌어도 «연태»로 시작하면 이 방)
 //   일조 · 일조선사    RZOR  선사(+검수사) — 물량 예보 · 배 화면 줄
 import { kakaoMessagesOf, parseKakaoWorkLog, diffAgainstReports } from './kakaoWorkLog.js';
-import { parseCargoForecast, forecastMatchOf, matchStaffName, crewNameAt } from './utils.js';
+import { parseCargoForecast, forecastMatchOf, matchStaffName, crewNameAt, forecastDoneFor } from './utils.js';
 import { keyFor as crewShiftAt } from './crewTimed.js';
 import { planMirWorkReport } from './workReportPlan.js';
 import { isOwnerName } from './adminGuard.js';
@@ -101,11 +101,17 @@ export function kakaoForecastPlanOf(room, msg, list, nowMs, curOf = null) {
   const ships = (list || []).filter((v) => v && v.info && String(v.info.vsl || '').toUpperCase() === room.ship);
   //  항차번호가 있으면 그것으로, 없으면 «그날 일정이 시작하는» 항차 또는 «그 시각이 일정 안» 인 항차만 — 여유를 두어 지난 항차를 고르지 않는다(5.29 감사 상-3).
   let match = fc.voy ? forecastMatchOf(ships, { voy: fc.voy }) : null;
-  if (!match && !fc.voy) match = ships.find((v) => String(v.info.planDate || '').startsWith(msg.ymd)) || kakaoVoyageAt(ships, room.ship, msg.ts, 0);
   //  하루 전에 오는 예보 — 글 시각 뒤 36시간 안에 시작하는 그 배 항차 가운데 가장 먼저 시작하는 것(5.29 재감사 중-B).
+  //  5.85-05: 일정이 그날 시작하는 항차는 끝났어도 먼저다(앞 판과 같게). 없으면 끝나지 않은 기항(그 예보의 방향)에서 찾고, 거기에 없을 때만 전부에서 찾는다.
+  const byTime = (pool) => {
+    const m = kakaoVoyageAt(pool, room.ship, msg.ts, 0);
+    if (m) return m;
+    const nx = pool.map((v) => ({ v, r: planRangeOf(v.info.planDate) })).filter((x) => x.r && x.r[0] > msg.ts && x.r[0] - msg.ts <= 36 * 3600000).sort((a, b) => a.r[0] - b.r[0]);
+    return nx.length ? nx[0].v : null;
+  };
   if (!match && !fc.voy) {
-    const nx = ships.map((v) => ({ v, r: planRangeOf(v.info.planDate) })).filter((x) => x.r && x.r[0] > msg.ts && x.r[0] - msg.ts <= 36 * 3600000).sort((a, b) => a.r[0] - b.r[0]);
-    if (nx.length) match = nx[0].v;
+    match = ships.find((v) => String(v.info.planDate || '').startsWith(msg.ymd))
+      || byTime(ships.filter((v) => !forecastDoneFor(v.info, fc.mode || 'loading'))) || byTime(ships);
   }
   if (!match) return { note: `예보 ${fc.voy || msg.ymd} ${msg.hm} — 맞는 ${room.ship} 항차가 아직 없음(등록되면 다시 봄)`, msg, wait: true };
   const cur = (curOf ? curOf(match) : (match.info && match.info.forecast)) || {};

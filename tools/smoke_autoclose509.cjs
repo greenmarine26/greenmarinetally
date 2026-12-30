@@ -1,6 +1,16 @@
 // 앱이 스스로 «완료 저장» 하는 판정·실행 연막검사 (TallyOne 5.09) — 실소스 번들로 시간 규칙·안전 가드·수석 판정·알림 대상·보관소 이동을 잰다.
 //  검수사 2026-11-16 21:53·21:59·22:02. 실제 Firebase 에는 쓰지 않는다(메모리 스텁).
 const path = require('path');
+//  5.85-05: 자동 보관의 서버 읽기(REST)도 메모리 DB 에서 답한다 — 실 DB 로 나가는 길이 없다. __server 는 구독 사본과 다른 서버 값, __fetchfail 은 못 읽음 흉내.
+global.fetch = async (url) => {
+  const m = String(url).match(/^https:\/\/[^/]+\/(.*)\.json$/);
+  if (!m) throw new Error('연막검사 — 실 요청 금지 ' + url);
+  const p = m[1].split('/').map(decodeURIComponent);
+  if (global.__fetchfail && global.__fetchfail(p.join('/'))) throw new Error('연막검사 — 망 없음');
+  let v = global.__server && p.join('/') in global.__server ? global.__server[p.join('/')] : global.__memdb;
+  if (!(global.__server && p.join('/') in global.__server)) for (const k of p) v = v == null ? undefined : v[k];
+  return { ok: true, status: 200, json: async () => (v == null ? null : JSON.parse(JSON.stringify(v))) };
+};
 const B = process.argv[2];
 if (!B) { console.error('사용법: node tools/smoke_autoclose509.cjs <번들.cjs>'); process.exit(1); }
 const mem = {}; global.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };

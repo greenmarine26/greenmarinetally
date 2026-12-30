@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 5.85-04'   // 5.85-04 관리앱 새 출입 장 — 앱만 열고 이름을 고르지 않은 것이 확실한 폰에 «로그인 안 함»을 붙이고 두 제목에 칩 색의 뜻을 적는다
+export const APP_VERSION = 'TallyOne 5.85-05'   // 5.85-05 마감 텔리와 맞댄 뒤 보관 — 수집기가 맞대는 동안(하트비트 tallyMatch · 2시간 안)은 «같음»이면 앞 규칙대로, «다름»이면 저절로 보관하지 않고, 마감 텔리가 없으면 마지막 완료 뒤 24시간까지 기다린다 · 끝난 배 줄에 그 까닭 · 마감 텔리와 맞대는 끝난 배(info.tallyMatch)는 «작업 중»에서 뺀다. 검수사 2026-12-29 «이상이 있으면 남기는게 아니고 자동수정후 보관일텐데요 마감탤리와 비교해서». ← 앞 판 5.85-04
+// (앞 판) APP_VERSION = 'TallyOne 5.85-04'   // 5.85-04 관리앱 새 출입 장 — 앱만 열고 이름을 고르지 않은 것이 확실한 폰에 «로그인 안 함»을 붙이고 두 제목에 칩 색의 뜻을 적는다
 // (앞 판) APP_VERSION = 'TallyOne 5.85-03'   // 5.85-03 선적의 시프팅은 앱이 끝남을 모른다(터미널 실적이 안 준다) — 남은 합계에서 빼고 «시프팅 예정 N» 으로 따로 보임(새 화면·지금 화면). 양하·저장·완료 판정은 그대로
 // (앞 판) APP_VERSION = 'TallyOne 5.85-02'   // 5.85-02 작업 화면(베이모드)의 남은 대수 글 — 단에 남은 수·풀·엠티·시프팅·배 전체를 «남음» 꼴로 나눠 보임(새 화면·지금 화면 · remainCount 한 벌). 셈의 합계·저장·완료 판정은 그대로
 // (앞 판) APP_VERSION = 'TallyOne 5.85-01'   // 5.85-01 ① 새 작업 화면 머리줄에 소유자 👑(OwnerDoorChip 한 벌) ② 🛠 창에서 남이 등록된 호기도 눌러 머리줄과 같은 물음(CraneDupAsk) · «지금 N호기» ③ 작업자이면서 관리자가 호기를 바꾸면 조 등록도 옮김(adminCrane 한 문) · 앞사람이 지금 일하는 다른 자리는 그대로(holderElsewhere). 연막 admincrane58501.
@@ -185,7 +186,8 @@ export const APP_VERSION = 'TallyOne 5.85-04'   // 5.85-04 관리앱 새 출입 
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '[관리] 5.85-04 출입 칩에 앱만 열고 로그인하지 않은 폰은 «로그인 안 함»이라고 적습니다. 칩 색의 뜻도 제목 옆에 적었습니다.';
+export const APP_NOTE = '5.85-05 끝난 배는 마감 텔리와 맞춰 보고 보관합니다. 다르거나 텔리를 기다리는 동안에는 끝난 배 줄에 그 까닭이 보입니다.';
+// (앞 판) APP_NOTE = '[관리] 5.85-04 출입 칩에 앱만 열고 로그인하지 않은 폰은 «로그인 안 함»이라고 적습니다. 칩 색의 뜻도 제목 옆에 적었습니다.';
 // (앞 판) APP_NOTE = '5.85-03 선적의 시프팅은 다시 실었는지 앱이 알 수 없어 남은 수에서 빼고 «시프팅 예정»으로 따로 보입니다. 내릴 때의 남은 수는 종전 그대로입니다.';
 // (앞 판) APP_NOTE = '5.85-02 작업 화면에서 데크·홀드에 남은 대수를 풀·엠티·시프팅으로 나눠 보입니다. 배 전체 남은 수도 함께 보입니다.';
 // (앞 판) APP_NOTE = '[관리] 5.85-01 새 작업 화면 맨 위 👑를 바로 누를 수 있습니다. 호기를 바꾸면 조 등록이 함께 옮겨지고, 남의 호기는 먼저 묻습니다.';
@@ -519,8 +521,10 @@ export function forecastMatchOf(list, fc) {
   if (byVoy) return byVoy;
   if (!fc.vsl) return null;
   const sv = String(fc.vsl).toUpperCase();
-  const same = list.filter((v) => v && v.info && vslOf(v).startsWith(sv));
-  return (fc.date ? same.find((v) => String(v.info.planDate || '').startsWith(fc.date)) : null) || same[0] || null;
+  const all = list.filter((v) => v && v.info && vslOf(v).startsWith(sv));
+  //  날짜가 맞는 항차는 끝났어도 그것이 먼저다(앞 판과 같게). 날짜로 하나도 안 맞을 때만 끝나지 않은 기항으로 좁힌다.
+  const byDate = fc.date ? all.find((v) => String(v.info.planDate || '').startsWith(fc.date)) : null;
+  return byDate || narrowCalls('', all, (v) => v.info, { done: (i) => forecastDoneFor(i, fc.mode || 'loading') })[0] || null;
 }
 
 export function parseCargoForecast(text) {
@@ -8199,24 +8203,58 @@ export function presentChiefsOf(inspectors, isRealChief, now = Date.now()) {
   }
   return out;
 }
+//  ★ 5.85-05 — 마감 텔리와 맞댄 뒤 보관. 검수사 2026-12-29 «이상이 있으면 남기는게 아니고 자동수정후 보관일텐데요 마감탤리와 비교해서».
+//    수집기가 info.tallyMatch = { st:'ok'|'diff'|'wait'|'skip', at, d:{t,a}, l:{t,a}, why, file } 를 적는다(t = 마감 텔리, a = 앱).
+//    아래 규칙은 수집기가 이 일을 하고 있을 때(하트비트의 tallyMatch 표지 + 2시간 안의 at)만 든다. 아니면 앞 판 판정 그대로다.
+export const TALLY_HB_FRESH_MS = 2 * 3600 * 1000;
+export const TALLY_WAIT_MS = 24 * 3600 * 1000;
+export function tallyRuleOn(hb, now = Date.now()) {
+  return !!hb && !!Number(hb.tallyMatch) && now - Number(hb.at) <= TALLY_HB_FRESH_MS;
+}
 /** 시간·안전 조건만 본다(info 한 칸이면 된다) — 일반 검수원 기기는 항차 본문이 없어 info 로 후보를 거른 뒤 서버에서 본문을 새로 읽어 autoCloseDecision 으로 다시 판정한다. */
-export function autoCloseTimingOf(info, { chiefs = [], now = Date.now() } = {}) {
+export function autoCloseTimingOf(info, { chiefs = [], now = Date.now(), hb = null, lastAt = 0 } = {}) {
   const inf = info || {};
   if (!(inf.inspectorDone || inf.dischargeDone || inf.loadingDone)) return { close: false, why: 'notDone' };
   const doneAt = Math.max(Number(inf.inspectorDoneAt) || 0, Number(inf.dischargeDoneAt) || 0, Number(inf.loadingDoneAt) || 0);
   if (!(doneAt > 0)) return { close: false, why: 'noDoneAt' };                                  // 끝난 시각을 모르면 닫지 않는다
-  if (now - doneAt > AUTO_CLOSE_FRESH_MS) return { close: false, why: 'old', doneAt };
+  //  'skip' = 수집기가 맞대기를 시작하기 전에 끝난 배. 앞 판 판정 그대로다.
+  const tallyOn = tallyRuleOn(hb, now) && !(inf.tallyMatch && inf.tallyMatch.st === 'skip');
+  if (!tallyOn && now - doneAt > AUTO_CLOSE_FRESH_MS) return { close: false, why: 'old', doneAt };
   if (Number(inf.restoredAt) >= doneAt) return { close: false, why: 'restored', doneAt };      // 사람이 보관소에서 되살린 항차는 되살린 뒤 새로 끝나기 전까지 둔다
   if (inf.voy_l && !inf.loadingDone && !inf.inspectorDone) return { close: false, why: 'loadingVoyNotDone', doneAt };   // RZOR R074E 사건 — 수석 완료 저장의 확인창과 같은 기준
+  let tallyOk = false;
+  if (tallyOn) {
+    const tm = inf.tallyMatch || {};
+    //  «완료 표시»와 «본문의 마지막 완료» 가운데 늦은 것이 기준이다 — 24시간 기다림도 36시간 old 도 여기서 센다.
+    const mark = Math.max(doneAt, Number(lastAt) || 0);
+    //  5.85-05: 판정이 아예 없는 배는 앞 판처럼 36시간이 지나면 old — 표지가 켜지는 순간 옛 배가 닫히지 않게.
+    if (!inf.tallyMatch && now - mark > AUTO_CLOSE_FRESH_MS) return { close: false, why: 'old', doneAt };
+    if (tm.st === 'diff') return { close: false, why: 'tallyDiff', doneAt };
+    //  마지막 완료보다 먼저 적힌 «같음» 은 다시 열어 작업하기 전의 판정이다 — 기다림으로 본다.
+    let released = tm.st === 'ok' ? Number(tm.at) || 0 : 0;
+    //  «같음» 은 본문의 마지막 완료보다 뒤에 난 것만 — 그 뒤에 더 찍었으면 다시 기다린다(늦어도 그때부터 24시간).
+    tallyOk = released >= mark;
+    if (!tallyOk) {
+      released = mark + TALLY_WAIT_MS;
+      if (now < released) return { close: false, why: 'tallyWait', doneAt, dueAt: released };
+    }
+    if (now - released > AUTO_CLOSE_FRESH_MS) return { close: false, why: 'old', doneAt };   // 기다린 배는 기다림이 풀린 때부터 36시간
+  }
   let dueAt = doneAt;
   if (chiefs && chiefs.length) dueAt = Math.max(doneAt, ...chiefs.map((c) => Number(c.lastInputAt) || 0)) + AUTO_CLOSE_IDLE_MS;
-  return { close: now >= dueAt, why: now >= dueAt ? 'due' : 'wait', doneAt, dueAt };
+  return { close: now >= dueAt, why: now >= dueAt ? 'due' : 'wait', doneAt, dueAt, ...(tallyOk ? { tallyOk: true } : {}) };
+}
+//  본문(양하·선적)의 마지막 완료 시각.
+export function lastDoneAtOf(voyage) {
+  let last = 0;
+  for (const m of ['discharge', 'loading']) for (const c of Object.values((voyage && voyage[m] && voyage[m].completed) || {})) last = Math.max(last, Number(c && c.at) || 0);
+  return last;
 }
 /** 항차 본문 전체를 놓고 하는 최종 판정 — 서버에서 새로 읽은 항차로만 부른다. */
 export function autoCloseDecision(voyage, opts = {}) {
   if (!voyage) return { close: false, why: 'none' };
   if (!inspectorAllDone(voyage)) return { close: false, why: 'notAllDone' };
-  return autoCloseTimingOf(voyage.info, opts);
+  return autoCloseTimingOf(voyage.info, { ...opts, lastAt: lastDoneAtOf(voyage) });
 }
 /** ★ 4.55-01 — 양하(자료가 있는 방향)는 다 끝났고, 남은 선적은 **자료 없이 계획 수량만 있는 EDI 대기**뿐인가 — 검수원이 지금 입력할 것이 없다.
  *  «검수 완료»(inspectorAllDone)는 이 배를 «선적 대기» 로 읽지만, 미르의 «화남·다음 작업» 은 «입력할 게 남았나» 만 본다 — 이 한 칸이 둘을 가른다(미르는 종전 4.55 와 같은 답, 콘앱도 같다). */
@@ -11065,6 +11103,8 @@ export function isWorkingNow(voyage, now = Date.now()) {
 
   //  ① 떠난 배는 아니다 — 실적이 남아 있어도 상태 칸이 «떠났다»면 그것이 이긴다(badgeRule 과 같은 별칭).
   if (ts === 'departed' || ts === 'done') return false;
+  //  5.85-05: 마감 텔리와 맞대는 끝난 배도 아니다 — 마감 텔리를 기다리며 목록에 하루 남는 동안 터미널 상태는 «작업 중» 으로 남을 수 있다.
+  if (appWorkEnded(voyage)) return false;
 
   if (ts !== 'working' && !qcStarted) return false;   // 상태 칸도 «작업 중»이 아니고 실적도 문을 못 연다
 
@@ -11091,6 +11131,69 @@ export function isWorkingNow(voyage, now = Date.now()) {
   return now >= s;
 }
 
+
+//  5.85-05: info 의 완료 표시만으로 보는 «끝난 기항». 본문 없이 info 만 쥔 목록(예보·플랜 명령)도 같은 답을 낸다.
+export function voyageMarkedDone(info) {
+  if (!info) return false;
+  if (info.inspectorDone) return true;
+  if (!info.dischargeDone && !info.loadingDone) return false;
+  if (!info.loadingDone && (info.voy_l || Number(info.planLod) > 0)) return false;
+  if (!info.dischargeDone && Number(info.planDis) > 0) return false;
+  return true;
+}
+//  그 기항에 그 방향(discharge·loading)이 있는가 — 자료(EDI)나 항차번호·배정 수량.
+function hasSideOf(x, info, mode) {
+  const body = x && ((x.v || x)[mode] || {}).ediContainers;
+  if (body && Object.keys(body).length) return true;
+  if (mode === 'discharge') return !!((x && x.hasD) || info.voy_d || Number(info.planDis) > 0);
+  return !!((x && x.hasL) || info.voy_l || Number(info.planLod) > 0);
+}
+//  5.85-05: 같은 배가 두 기항 열려 있을 때 좁히는 한 벌. 규칙은 셋뿐이다. 순서는 바꾸지 않는다.
+//    가. 항차가 방향 글자까지 온전히 적혀 있고(2829E·R143E) 한 기항의 voy_d·voy_l·키의 항차와 그대로 같으면 그 기항.
+//    나. 아니면서 물음에 숫자가 있으면(배 이름 속 숫자는 뺀다) 좁히지 않는다 — 부른 쪽의 앞 판 고르기가 그대로 간다.
+//    다. 숫자가 없으면 물은 방향(양하·선적)의 자료가 있는 기항 → 끝나지 않은 기항. 다 끝났으면 그대로 돌려준다.
+//    list 는 같은 배의 후보(항차 객체 또는 키), infoOf(x) 는 그 info, done(info) 는 «끝남» 판정.
+export function narrowCalls(query, list, infoOf = (x) => x && x.info, { done = voyageMarkedDone } = {}) {
+  if (!list || list.length < 2) return list || [];
+  const Q = String(query || '').toUpperCase();
+  const info = (x) => infoOf(x) || {};
+  const written = (no) => {
+    const n = String(no || '').toUpperCase();
+    return /\d[EWNS]$/.test(n) && /^[A-Z0-9]+$/.test(n) && new RegExp(`(^|[^0-9])${n}(?![A-Z0-9])`).test(Q);
+  };
+  const exact = list.filter((x) => {
+    const key = typeof x === 'string' ? x : (x && x.key);
+    return [info(x).voy_d, info(x).voy_l, String(key || '').split('_')[1]].some(written);
+  });
+  if (exact.length === 1) return exact;
+  const rest = list.flatMap((x) => [info(x).vsl, info(x).vslFull]).reduce((q, name) => (name ? q.split(String(name).toUpperCase()).join(' ') : q), Q);
+  if (/\d/.test(rest)) return list;
+  let pool = list;
+  const dis = /양하|하역/.test(Q), lod = /선적|적하/.test(Q);
+  if (dis !== lod) {
+    const side = pool.filter((x) => hasSideOf(x, info(x), dis ? 'discharge' : 'loading'));
+    if (side.length) pool = side;
+  }
+  const live = pool.filter((x) => !done(info(x)));
+  return live.length ? live : pool;
+}
+//  5.85-05: 물량 예보에서의 «끝남»은 그 예보의 방향으로 본다. 방향을 모르면 선적 예보다.
+export function forecastDoneFor(info, mode) {
+  const i = info || {};
+  return !!(i.inspectorDone || (mode === 'discharge' ? i.dischargeDone : i.loadingDone));
+}
+
+/** 5.85-05 — 마감 텔리와 맞대느라 목록에 남은, 앱에서 끝난 배인가(isWorkingNow 전용). 수집기가 tallyMatch 를 적은 배만 본다 — 적지 않았거나 'skip' 인 배의 판정은 앞 판 그대로다.
+ *  선적 항차·배정 수량이 있는데 그 쪽 완료 표시가 없으면 끝난 것으로 보지 않는다.
+ *  본문 없이 info 만 쥔 기기(일반 검수원 목록)는 완료 표시와 배정 수량으로만 가른다. */
+function appWorkEnded(voyage) {
+  const info = voyage?.info || {};
+  if (!info.tallyMatch || info.tallyMatch.st === 'skip') return false;
+  if (info.inspectorDone) return true;
+  if (!voyageMarkedDone(info)) return false;
+  const hasBody = ['discharge', 'loading'].some((m) => Object.keys((voyage && voyage[m]) || {}).length > 0);
+  return !hasBody || inspectorAllDone(voyage);
+}
 
 /** '2026-08-25 13:05' · '2026-08-25T13:05' → ms. 못 읽으면 0. (4.06 재감사: 미르 «다음 작업» 판정도 isWorkingNow 와 같은 workEndAt 읽기를 쓴다) */
 export function _dtMs(v) {

@@ -1604,7 +1604,7 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 5.85-04';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__APPV='TallyOne 5.85-05';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
 window.__CONEV='ConeOne 3.17-02';   // ★ 3.17-02 (TallyOne 5.84-02) 미르 실번호 «해결 방법» — 고친 기록이 있는 컨만 «이미 고친 건»(mir-core)
 // (앞 판) window.__CONEV='ConeOne 3.17-01';   // ★ 3.17-01 (TallyOne 5.84-01) 미르가 신고 실에서 빠진 번호를 온전한 번호와 함께 말한다(mir-core 판정 한 벌) · 터미널 자료의 가상번호를 캔슬 의심에서 뺀다
 // (앞 판) window.__CONEV='ConeOne 3.17';   // ★ 3.17 (TallyOne 5.84) 연말 인사 카드 — 열어 쓸 수 있게 된 뒤 처음 한 번, [확인] 전까지(cone-card.js · 검수앱과 같은 판정·화면)
@@ -5472,7 +5472,7 @@ async function mirEnsureShip(q){
     const cands=(state.voyages||[]).filter(v=>!v.noEdi);
     const vk=window.ConeMir.pickVoyageKey(q, cands.map(v=>v.key), (k)=>{
       const f=cands.find(v=>v.key===k); return f && f.vsl;
-    });
+    }, (k)=>{ const f=cands.find(v=>v.key===k); return f && (f._info || f); });
     if(vk && vk!==state.voyageKey) await selectVoyage(vk);
   }catch(e){ console.warn('[콘앱] 미르 배 찾기 실패:', e); }
 }
@@ -5499,10 +5499,11 @@ async function mirShipFirst(q){
     if(open.length){
       await mirEnsureShip(q);
       const now=list.find(v=>v.key===state.voyageKey);
-      if(!(now && U(now.vsl)===hit.code)) await selectVoyage(open[0].key);   // 같은 배 항차가 둘이라 못 좁혔으면 목록 앞(작업일시 순) 항차
+      if(!(now && U(now.vsl)===hit.code)) await selectVoyage((CM.narrowCalls ? CM.narrowCalls(q, open, x=>x._info||x) : open)[0].key);   // 같은 배 항차가 둘이라 못 좁혔으면 끝나지 않은 것 가운데 목록 앞(작업일시 순) 항차
       return null;   // ① 옮겼다 — 종전 길로 답한다
     }
-    const v=list.find(x=>U(x.vsl)===hit.code);
+    const calls=list.filter(x=>U(x.vsl)===hit.code);
+    const v=(CM.narrowCalls ? CM.narrowCalls(q, calls, x=>x._info||x) : calls)[0];
     const info=(v && v._info && Object.keys(v._info).length) ? v._info : { vsl: hit.code };
     const a=CM.answerOneRaw(q, { app:'cone', voyage:{ info:info }, info:info, vsl:hit.code, vslFull:info.vslFull||'', containers:[], cone:{ rows:[], dischRows:[], stowRows:[] },
       voyageKey:(v && v.key)||'', pier:ctPierOf(info), portMisData:{}, accepted:true });

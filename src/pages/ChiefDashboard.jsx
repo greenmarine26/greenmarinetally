@@ -29,6 +29,7 @@ import { buildLoloRows, buildActualSealListText, buildLoadingListText, downloadT
 import PortMisCaptureModal from '../components/PortMisCaptureModal.jsx';  // V9.42: 홈 상단에서 이리로 이동
 import PierRegisterModal from '../components/PierRegisterModal.jsx';   // 3.54: 부두 좌표 등록
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5
+import { tallyLineOf } from '../done2/closeRows.js';
 import { completeVoyage, makePapers, makeTally, restoreClosedVoyage, cleanupArchive } from '../doneCore.js';   // 완료 저장·서류·마감 텔리·되돌리기 한 벌
 import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { holdKeyShiftOf, holderShiftOf, nowShift } from '../workShift.js';   // 4.79: 같은 호기 주간·야간 각 1인
@@ -1371,7 +1372,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
         <div className="grid gap-3 items-start min-[700px]:grid-cols-[minmax(0,1fr)_minmax(300px,34%)] max-w-app mx-auto" data-chief-pane="progress">
           <div className="min-w-0">
             {/* TallyOne 1.0(L3): 도선 예보 전달 — 진행 상황 줄에 일정 정보(완료 저장 타이밍 판단 근거) */}
-            <LiveProgressSection voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />
+            <LiveProgressSection collectorHb={collectorHb} voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />
           </div>
           <div className="min-w-0 space-y-2 min-[700px]:pt-3" data-chief-doors="progress">
             {/* V9.19-01: 마감 텔리 — 검수원이 보면 안 되는 서류라 수석 대시보드로 이동(사용자 확정) */}
@@ -1529,14 +1530,14 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
           처리기(완료 저장·터미널 실적 반영·EDI/ASC/엑셀·마감 텔리 생성·복원·보고 삭제)는 한 줄도 안 바꿨다 — 자리만. */}
       {/* 갈림은 newDone 한 벌 — 새 화면이 한 번 멈추면 탭 글·진행 판·[도구]가 모두 앞 판이다 */}
       {tab === 'progress' && (newDone ? (
-        <Done2 voyages={voyages} stats={voyageStats} boardKeys={boardRows.map((r) => r.key)} inspectors={inspectors} inspector={inspector} chief={chief}
+        <Done2 collectorHb={collectorHb} voyages={voyages} stats={voyageStats} boardKeys={boardRows.map((r) => r.key)} inspectors={inspectors} inspector={inspector} chief={chief}
           shipLib={shipLib} shipStatus={shipStatus} onRetryShips={() => setShipRetry((n) => n + 1)} now={hbNow} schedOf={(i) => scheduleOf(i, pfMap)}
           boxRoot={boxRoot} onPickBox={onPickBox} resolveBox={resolveBox} onOpenVoyage={onOpenVoyage} wide={wideUI} refreshedAt={refreshedAt} onArchiveChanged={reloadArchive}
           oldCount={Object.values(voyages || {}).filter((v) => v && v.info && !inspectorAllDone(v)).length}
-          oldList={<LiveProgressSection only={(r) => !r.inspectorDone} voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />}
+          oldList={<LiveProgressSection collectorHb={collectorHb} only={(r) => !r.inspectorDone} voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />}
           fallback={progressOld} onFail={() => setDoneDead(true)}
           countOf={progressCountsOf}
-          detailOf={(key) => <LiveProgressSection oneKey={key} voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />}
+          detailOf={(key) => <LiveProgressSection collectorHb={collectorHb} oneKey={key} voyages={voyages} onOpenVoyage={onOpenVoyage} chief={chief} inspector={inspector} pilotForecast={pfMap} portMisData={portMisData} resolveBox={resolveBox} />}
           recount={(doc, key) => ({ dis: countPtkSection(doc.discharge, 'discharge', { ...doc, key }), lod: countPtkSection(doc.loading, 'loading') })} />
       ) : (
         <>
@@ -1903,7 +1904,7 @@ export function chiefProgressLabelOf(r) {
 //   수석검수사가 최종 확인 후 [완료 저장] → archive 백업 + 보관소 기록 + voyages 삭제.
 //   양하/선적 수는 평택분(tallyVoyagesByShip이 _ptkCountOfSection로 집계).
 // ─────────────────────────────────────────────────────────────
-function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotForecast = {}, portMisData = null, resolveBox, only = null, oneKey = '' }) {   // 1.55-01: resolveBox 미전달 ReferenceError — TALLYBOX 저장이 항상 다운로드로 떨어지던 원인   // 1.40-01: 🚢신고도착
+function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotForecast = {}, portMisData = null, resolveBox, only = null, oneKey = '', collectorHb = null }) {   // 1.55-01: resolveBox 미전달 ReferenceError — TALLYBOX 저장이 항상 다운로드로 떨어지던 원인   // 1.40-01: 🚢신고도착
   const [busyKey, setBusyKey] = useState(null);
   const [confirmKey, setConfirmKey] = useState(null);
   //  2.79: 터미널 실적 반영 — 완료 저장과 같은 2단계 확인·수석 전용 패턴, 상태는 따로 둔다.
@@ -2071,6 +2072,10 @@ function LiveProgressSection({ voyages, onOpenVoyage, chief, inspector, pilotFor
           </span>
         )}
       </div>
+      {/* 5.85-05: 마감 텔리와 맞대는 중인 끝난 배 — 왜 아직 여기 있는지(새 «끝난 배» 화면과 같은 말) */}
+      {!bare && r.inspectorDone && tallyLineOf((voyages[r.key] || {}).info, { hb: collectorHb, voyage: voyages[r.key] }) && (
+        <div className="text-2xs text-amber-300 mt-1" data-chief-tally={r.key}>{tallyLineOf((voyages[r.key] || {}).info, { hb: collectorHb, voyage: voyages[r.key] })}</div>
+      )}
       {/* 2.79: CATOS 터미널 실적 반영 — 반영 대기(termWork 반입분 − 앱 완료)가 있을 때만.
           검수사 확정 «수석이 승인 버튼으로 일괄 반영». 수석이 아니면 잠금 표시(자리를 남긴다 — 2-0-D). */}
       {(r.termApplyD + r.termApplyL) > 0 && (

@@ -9,7 +9,7 @@
    ── 이것은 «답»이 아니라 «화면을 열어라»다
    그래서 여기서는 해석만 하고 **열지 않는다.** 화면 구조는 앱마다 다르니 여는 일은 각 앱이 한다.
    nlSearch.js 가 deviceCmd·startSet 을 다루는 방식 그대로다. */
-import { shipCodeFixOf, knownShipCodes } from './utils.js';   // 4.17 (§7.8-⑧): 없는 선박코드 → 가장 가까운 코드 한 벌
+import { shipCodeFixOf, knownShipCodes, narrowCalls } from './utils.js';   // 4.17 (§7.8-⑧): 없는 선박코드 → 가장 가까운 코드 한 벌
 
 /**
  * 반환 { mode:'discharge'|'loading'|null, bay:number|null, what:'bay'|'cargo' } · 명령이 아니면 null.
@@ -91,9 +91,10 @@ export function parseViewCommand(query) {
  *
  * @param keys   ['MCSC_635S', 'KSKM_2616N', ...]
  * @param nameOf (key) => 선박명. 없어도 된다(약자로만 찾는다).
+ * @param infoOf (key) => 항차 info. 있으면 같은 배 두 기항에서 끝나지 않은 쪽을 고른다.
  * @return 하나로 좁혀지면 그 키, 아니면 null — 엉뚱한 배를 여느니 안 여는 편이 낫다.
  */
-export function pickVoyageKey(query, keys, nameOf) {
+export function pickVoyageKey(query, keys, nameOf, infoOf) {
   const t = String(query || '').toUpperCase();
   const ks = (keys || []).map(String);
   //  약자(키 앞부분) 먼저 — MCSC_635S 의 MCSC. 그다음 선박명.
@@ -125,5 +126,7 @@ export function pickVoyageKey(query, keys, nameOf) {
     });
     if (nar.length === 1) hit = nar;
   }
+  //  5.85-05: 위에서 정해지면 그대로 쓴다(앞 판과 같게). 그래도 여럿이고 한 배일 때만 utils.narrowCalls 로 좁힌다.
+  if (hit.length > 1 && typeof infoOf === 'function' && new Set(hit.map((k) => k.split('_')[0])).size === 1) hit = narrowCalls(query, hit, infoOf);
   return hit.length === 1 ? hit[0] : null;
 }

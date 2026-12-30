@@ -383,6 +383,12 @@ node tools/smoke_screenback577.cjs "$PWD" || { echo "✗ 새 화면에서 돌아
 # 5.77 뒤 «끝난 배» 새 화면 — 옮긴 처리기의 쓰기·파일이 앞 판과 같은가 · 끈 화면이 같은가 · 새 셈
 node tools/smoke_done2.cjs "$PWD" || { echo "✗ «끝난 배» 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_done2chips584.cjs "$PWD" || { echo "✗ «끝난 배» 달 단추 줄 세로 스크롤 검사 실패 — 배포 금지"; exit 1; }
+# 5.85-05 마감 텔리와 맞댄 뒤 보관 — 맞대는 중이 아니면 앞 판 그대로 · 같음/다름/기다림 · 3분 쉼 · 서버에서 다시 읽은 판정 · 끝난 배 글 (메모리 DB 스텁)
+SMOKE_TM=$(mktemp /dev/shm/hometmp/_smoketm_XXXXXX.cjs)
+npx esbuild tools/smoke_tallymatch58505_entry.js --bundle --platform=node --format=cjs --outfile="$SMOKE_TM" --loader:.js=jsx --loader:.png=dataurl --jsx=automatic --log-level=error \
+    --alias:firebase/app=./tools/stub_fbdb_mem.js --alias:firebase/database=./tools/stub_fbdb_mem.js --alias:firebase/storage=./tools/stub_fbdb_mem.js --alias:pdfjs-dist/build/pdf="$(pwd)/tools/stub_pdfjs.js" \
+  && NODE_PATH="$PWD/node_modules" TZ=Asia/Seoul node tools/smoke_tallymatch58505.cjs "$SMOKE_TM" || { rm -f "$SMOKE_TM"; echo "✗ 5.85-05 마감 텔리 맞댐 연막검사 실패 — 배포 금지"; exit 1; }
+rm -f "$SMOKE_TM"
 # V9.23-06: 렌더 연막검사 — 실제로 한 번 그려 본다.
 #   빌드 성공·번들 grep 통과에도 앱이 죽은 사고(hidden→issues TDZ)를 겪었다.
 echo "[+] 렌더 연막검사 (BayGridEditor)..."

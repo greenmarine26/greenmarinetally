@@ -72,6 +72,7 @@ export { answerYard, setMirYard, readMirYard, YARD_SPEAK, workPauseOf, anxiousRe
 // 콘앱이 부르는 이름
 export { parseNaturalQuery, applyNLFilter, generateLocalAnswer, generateBriefing };
 export { parseViewCommand, pickVoyageKey };
+export { narrowCalls } from './utils.js';   // 5.85-05: 같은 배 두 기항 좁히기 — 콘앱 mirShipFirst 도 같은 판정
 export { coneAnswer, coneBriefing, isConeQuery, CONE_QA_HELP };
 export { mirKnowledge, mirTone, mirSmallTalk };
 export { speak, stopSpeak, runDeviceCmd };

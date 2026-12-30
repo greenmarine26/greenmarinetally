@@ -20,7 +20,7 @@ import { num } from './rowParts.jsx';
 const PAGE = 100;
 const CHIP = 'px-3 rounded-pill text-xs2 font-bold whitespace-nowrap border';
 
-function Body({ voyages, stats, boardKeys, inspectors, inspector, chief, shipLib, shipStatus, onRetryShips, now, schedOf, boxRoot, onPickBox, resolveBox, onOpenVoyage, wide, oldList, oldCount, refreshedAt, onArchiveChanged, recount, countOf, detailOf }) {
+function Body({ voyages, stats, boardKeys, inspectors, inspector, chief, shipLib, shipStatus, onRetryShips, now, schedOf, boxRoot, onPickBox, resolveBox, onOpenVoyage, wide, oldList, oldCount, refreshedAt, onArchiveChanged, recount, countOf, detailOf, collectorHb = null }) {
   const pend = usePending(refreshedAt);
   const status = useShipStatus(shipStatus, shipLib);
   const cache = useRef(new Map());
@@ -78,7 +78,7 @@ function Body({ voyages, stats, boardKeys, inspectors, inspector, chief, shipLib
     const seen = new Map();
     return countOf && ((key, v) => { if (!seen.has(key)) seen.set(key, countOf(key, v)); return seen.get(key); });
   }, [voyages, countOf]);
-  const closing = closeRowsOf({ voyages, stats, boardKeys, chiefs: presentChiefsOf(inspectors, isRealChief, now), now, schedOf, countOf: countOnce });
+  const closing = closeRowsOf({ voyages, stats, boardKeys, chiefs: presentChiefsOf(inspectors, isRealChief, now), now, schedOf, countOf: countOnce, hb: collectorHb });
   const saved = built.rows.filter((r) => savedKeys.includes(r.key) && !r.madeAt && !(voyages || {})[r.key]);
 
   //  줄에 넘기는 누름은 늘 같은 함수다(줄 memo 가 깨지지 않게).

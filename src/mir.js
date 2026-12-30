@@ -81,7 +81,7 @@ import { workOrderOf, workOrderText, modeOrderOf, DEFAULT_ROW_FROM } from './wor
 import { findTwinCandidate, getBayPairs } from './twin.js';
 import { bayGroupCenter } from './swapGrade.js';
 import { mirKnowledge, mirKnowledgeMulti } from './data/mirKnowledge.js';
-import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
+import { swapFixList, applySwapFix, swapCnSetOf, planPosWins, narrowCalls } from './utils.js';   // 5.70-04 맞교환 «계획 자리» 한 벌
 import { isoCheckDigit, isoFixLastDigit, virtualPassOf, parseSpokenTimeMs, isDgContainer } from './utils.js';   // 5.29-04: 쉼 끝 시작 말의 시각
 import { isHiddenStaff, isTester } from './staffList.js';   // ★ 5.28-05: 테스터(«클로드»·«클로드2») 말은 사전에 익히지 않는다(검수사 2026-11-27 «테스터는 익히지 않음»)   // 5.27: 묶음 답의 컨번호 검산(nlSearch 가 쓰는 것과 같은 한 벌)
 import { PORT_CODE_KR, sealIssuesOf } from './nlSearch.js';   // 5.27: POD별 답에 한국어 항구 이름
@@ -1377,6 +1377,13 @@ export function pickShipCtx(query, voyages, ctxVoyageKey = null) {
       }
     });
     if (!best && byShip.size === 1) best = [...byShip.values()][0];
+  }
+  //  5.85-05: 같은 배가 두 기항 열려 있으면 utils.narrowCalls 의 세 규칙(온전한 항차 · 숫자가 있으면 그대로 · 배 이름만이면 끝나지 않은 기항)으로 다시 본다.
+  if (best && best.info.vsl) {
+    const calls = Object.entries(voyages || {}).filter(([, v]) => v?.info?.vsl === best.info.vsl)
+      .map(([k, v]) => ({ key: k, info: v.info, v, has: !!(v.discharge?.ediContainers || v.loading?.ediContainers) }));
+    const nar = narrowCalls(query, calls);
+    if (nar.length && !nar.some((c) => c.key === best.key)) best = nar.find((c) => c.has) || nar[0];
   }
   return best || _fallback();
 }
@@ -3992,11 +3999,12 @@ function _namedVoyageInfo(q, ctx) {
   const cands = [];
   if (ctx && ctx.voyages && typeof ctx.voyages === 'object') for (const v of Object.values(ctx.voyages)) if (v && v.info) cands.push(v.info);
   if (ctx && ctx.info) cands.push(ctx.info);
-  for (const inf of cands) {
+  const hits = cands.filter((inf) => {
     const code = String(inf.vsl || '').toUpperCase();
-    if (code && new RegExp(`(^|[^A-Z0-9])${code}(?![A-Z0-9])`).test(Q)) return inf;
-  }
-  return null;
+    return code && new RegExp(`(^|[^A-Z0-9])${code}(?![A-Z0-9])`).test(Q);
+  });
+  if (!hits.length) return null;
+  return narrowCalls(q, hits.filter((inf) => inf.vsl === hits[0].vsl), (i) => i)[0];
 }
 function _craneLinesOf(inf) {
   const rows = qcRowsOf(inf && inf.qcWork);

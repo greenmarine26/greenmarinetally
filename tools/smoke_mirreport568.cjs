@@ -529,8 +529,11 @@ window.__show = (kind, props) => { const el = document.getElementById('root'); r
       //  02d 4 — 컨번호가 든 보고(두 칸이 같은 기록)
       { const X = await boot(k, Q9, noRep), a1 = `${pre}1호기 SKLU1627337 때문에 04:10 선적 중단`, a2 = `${pre}HALU 컨 데미지로 중단`; await X.ask(a1); t = await X.ask(a2); r = X.reps().map(line).join(' / '); ok(`${ko} — 컨번호는 배 이름이 아니다`, r === `24 04:10 ${A} 1호기 선적 중단(SKLU1627337) / 지금 ${ME} 배 멈춤(HALU 컨 데미지)`, [r, t.slice(-300)]); X.end(); }
       //  바로잡기 — 먼저 시각 없이, 이어서 시각을 붙여(기다리지 않고 바로)
-      const G = await boot(k, Q9); await G.ask(`${pre}1호기 철수`, k === 'fab' ? 700 : 60); t = await G.ask(`${pre}04:21 1호기 철수`, 900); r = G.reps();
-      ok(`${ko} — «1호기 철수» 뒤 «04:21 1호기 철수» 는 한 건으로 바로잡힌다`, r.length === 1 && hm(r[0].saidAt) === '24 04:21' && r[0].edits.length === 1 && /바로잡았어요/.test(t), [r, t.slice(-300)]);
+      const G = await boot(k, Q9); await G.ask(`${pre}1호기 철수`, k === 'fab' ? 700 : 60); t = await G.ask(`${pre}04:21 1호기 철수`, 900);
+      //  고정 대기만으로는 바쁜 기계에서 아직 안 적힌다 — 바로잡은 기록과 답 글이 올 때까지 더 기다린다(상한 20초). 단언은 그대로다.
+      for (let i = 0; i < 400 && !((G.reps()[0] || {}).edits && /바로잡았어요/.test(G.d.body.textContent)); i++) await sleep(50);
+      t = G.d.body.textContent; r = G.reps();
+      ok(`${ko} — «1호기 철수» 뒤 «04:21 1호기 철수» 는 한 건으로 바로잡힌다`, r.length === 1 && hm(r[0].saidAt) === '24 04:21' && !!r[0].edits && r[0].edits.length === 1 && /바로잡았어요/.test(t), [r, t.slice(-300)]);
       t = await G.ask(`${pre}보고 취소`); r = G.reps(); ok(`${ko} — 바로잡은 것을 취소하면 바로잡기 전으로`, r.length === 1 && !r[0].saidAt && /바로잡기 전으로 되돌렸어요/.test(t), [r, t.slice(-200)]); G.end();
       //  저장 실패 — 적었다고 하지 않는다
       const F1 = await boot(k, Q9); F1.w.__memfail = (p2) => /reports|inspectors/.test(p2); t = await F1.ask(`${pre}04:21 1호기 철수`); ok(`${ko} — 읽기가 막히면 안 적고 그렇다고 말한다`, !F1.reps().length && /적지 못했어요/.test(t) && !/— 적었어요/.test(t), t.slice(-300)); F1.end();
