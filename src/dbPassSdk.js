@@ -4,8 +4,8 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { signInAnonymously, onIdTokenChanged, initializeAuth, browserSessionPersistence, setPersistence, updateCurrentUser, signOut } from 'firebase/auth';
 import { app, fbPushAccess } from './firebase.js';
 import { tallyAuth, ownerGoogleIdToken } from './tallyAuth.js';   // 5.57 — auth 한 벌(구글 입구와 같이 쓴다)
-import { setClaudeTokenSource } from './claudePass.js';
-import { jwtBody, setDbToken, startDbPass, installDbFetchAuth, keepDbTokenFresh, setDbTokenSource, setDbReAdmit, onDbPass, dbPassReAdmitNow } from './dbPass.js';
+import { setClaudeTokenSource, setDbPassRenewer } from './claudePass.js';
+import { dbPassState, dbTokenNow, jwtBody, setDbToken, startDbPass, installDbFetchAuth, keepDbTokenFresh, setDbTokenSource, setDbReAdmit, onDbPass, dbPassReAdmitNow } from './dbPass.js';
 import { FB_CONFIG } from './fbConfig.js';
 import { tmoSignal } from './fetchTimeout.js';
 import { accessDeviceId } from './accessLog.js';
@@ -151,6 +151,8 @@ export function startTallyDbPass(version) {
   keepDbTokenFresh(sdkIdToken);
   setDbTokenSource(sdkIdToken);   // P2 — REST 가 낡은 토큰을 붙이기 전에 새로
   setClaudeTokenSource(claudeTok);   // 클로드 창구 부름의 머리글에 싣는 로그인 증표(claudePass.js)
+  //  설정 읽기가 401 — 토큰이 있었으면 새로 받고, 창구 답이 끝나 있으면 다시 청한다
+  setDbPassRenewer(async () => { await sdkIdToken(!!dbTokenNow()); if (['ok', 'error'].includes(dbPassState().state)) await dbPassReAdmitNow(); });
   setGoogleIdSource(ownerGoogleIdToken);   // 5.57 — 관리앱 바꾸기·출입 승인에 구글 토큰(gid)
   //  5.57 — 홈 화면 앱에서 구글 redirect 로 떠났다 돌아왔으면 그때만 구글 손을 불러와 결과를 받는다(실패 까닭은 관리앱 구글 입구에 보인다)
   try {

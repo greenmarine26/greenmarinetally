@@ -11,7 +11,7 @@ import {
   isPyeongtaekPort, parseListWeightKg,
 } from './utils.js';
 // M4.4: CASP .def 파서
-import { aiCall, resolveAiKey, NO_KEY_MSG } from './gemini.js';   // 3.43 판 C: 공용 키(검수사 부담)·타임아웃·ai_call_log 한 벌
+import { aiCall } from './gemini.js';   // 3.43 판 C: 공용 키(검수사 부담)·타임아웃·ai_call_log 한 벌
 
 // ─── 파일 종류 자동 판별 ───
 // 결과: 'edi' | 'asc' | 'excel' | 'csv' | 'pdf' | 'image' | 'def' | 'unknown'
@@ -347,8 +347,6 @@ export async function uprightLandscapeForm(blob) {
 }
 
 export async function ocrReeferTemps(file, geminiApiKey = '', expect = []) {
-  const aiKey = geminiApiKey || await resolveAiKey();   // 3.43: 공용 키 → 개인 키
-  if (!aiKey) throw new Error(NO_KEY_MSG);
   let imageBlob;
   try { imageBlob = await compressImage(file, 1600); } catch { imageBlob = file; }
   //  4.56-05 — 이 양식은 가로 종이라 폰을 세워 찍으면 글자가 옆으로 눕는다(STMJ 2667E 실물 3장 전부). 누운 사진은 줄 높이를 한 줄씩 밀어 읽는다
@@ -407,7 +405,7 @@ export async function ocrReeferTemps(file, geminiApiKey = '', expect = []) {
   const response = await aiCall('reeferPhoto', {
     contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: 'application/json' },
-  }, { timeoutMs: 60000, key: aiKey });
+  }, { timeoutMs: 60000, key: geminiApiKey });
   if (!response.ok) {
     const t = await response.text();
     throw new Error(`Gemini API 오류 ${response.status}: ${t.slice(0, 200)}`);
@@ -448,10 +446,6 @@ export async function ocrReeferTemps(file, geminiApiKey = '', expect = []) {
 }
 
 export async function ocrImageContainers(file, geminiApiKey = '') {
-  // V9.57(G11): 내장 폴백 키 삭제로 키 부재가 정상 상태가 됨 — 설정 경로를 정확히 안내. 3.43: 공용 키 → 개인 키.
-  const aiKey = geminiApiKey || await resolveAiKey();
-  if (!aiKey) throw new Error(NO_KEY_MSG);
-
   // 자동 축소 (4032×3024 → 1600×1200 정도, OCR 정확도 유지)
   let imageBlob;
   try {
@@ -498,7 +492,7 @@ export async function ocrImageContainers(file, geminiApiKey = '') {
       ],
     }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
-  }, { timeoutMs: 60000, key: aiKey });
+  }, { timeoutMs: 60000, key: geminiApiKey });
 
   if (!response.ok) {
     const errText = await response.text();
@@ -563,10 +557,6 @@ export async function ocrImageContainers(file, geminiApiKey = '') {
 // 검수원이 폰 Chrome으로 PORT-MIS 입출항현황 캡처 → Gemini Vision으로 데이터 추출
 // 결과를 Firebase port_mis_data에 저장 → Chrome 확장 없이도 ⚓ 카드 표시
 export async function ocrPortMisCapture(file, geminiApiKey = '') {
-  // V9.57(G11): 키 부재 안내를 설정 경로까지. 3.43: 공용 키 → 개인 키.
-  const aiKey = geminiApiKey || await resolveAiKey();
-  if (!aiKey) throw new Error(NO_KEY_MSG);
-
   let imageBlob;
   try { imageBlob = await compressImage(file, 1600); }
   catch { imageBlob = file; }
@@ -609,7 +599,7 @@ export async function ocrPortMisCapture(file, geminiApiKey = '') {
       parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }],
     }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
-  }, { timeoutMs: 60000, key: aiKey });
+  }, { timeoutMs: 60000, key: geminiApiKey });
 
   if (!response.ok) {
     const errText = await response.text();

@@ -13,7 +13,7 @@
 import { logWork } from '../activityLog.js';   // 5.66 «한 일»
 import React, { useState, useEffect } from 'react';
 import { X, FileText, Loader2, CheckCircle2, AlertTriangle, Save, Eye } from 'lucide-react';
-import { ocrStowagePdf, stowageToBayDictEntry, resolveAiKey } from '../gemini.js';   // 3.43: 공용 키(검수사 부담) → 개인 키
+import { ocrStowagePdf, stowageToBayDictEntry } from '../gemini.js';
 import { autoBuildEntryFromPdf } from '../stowageAutoParser.js';
 import { addToUserBayDict } from '../data/userBayDict.js';
 
@@ -55,9 +55,9 @@ export default function StowageReviewModal({ file, onClose, onRegistered, inspec
           };
         } catch (parserErr) {
           // 2차 fallback — Gemini (자체 파서 실패 시)
-          const apiKey = await resolveAiKey();   // 3.43: 공용 키 → 개인 키
-          if (!apiKey) throw parserErr;
-          data = await ocrStowagePdf(file, apiKey);
+          console.warn('[적재 PDF] 자체 파서 실패 — AI 로 읽습니다:', parserErr && parserErr.message);
+          try { data = await ocrStowagePdf(file); }
+          catch (aiErr) { throw new Error(`${aiErr.message || aiErr} (PDF 직접 읽기 실패: ${(parserErr && parserErr.message) || parserErr})`); }
         }
         if (cancelled) return;
         setStowageData(data);

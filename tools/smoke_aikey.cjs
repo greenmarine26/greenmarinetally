@@ -123,7 +123,7 @@ const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   check('gemini.js 의 제미나이 주소는 aiCall 의 gemEndpoint 한 곳뿐', (g.match(/generativelanguage\.googleapis\.com\/v1beta\/models\/\$\{/g) || []).length === 0 && (g.match(/gemEndpoint\(/g) || []).length >= 1);
   const callers = ['src/components/StowageReviewModal.jsx', 'src/components/PortMisCaptureModal.jsx', 'src/components/ReeferMemoModal.jsx', 'src/data-tab/useDataTab.js'];
   check('네 호출부에 «SK.geminiKey || GEMINI_API_KEY» 옛 길이 없다', callers.every((f) => !/_storage\.get\(SK\.geminiKey\)\s*\|\|/.test(src(f))));
-  check('네 호출부가 resolveAiKey 를 부른다', callers.every((f) => /resolveAiKey\(\)/.test(src(f))));
+  check('네 호출부가 키를 따로 거르지 않는다(판정은 aiCall 한 곳 · 5.85-06)', callers.every((f) => !/resolveAiKey|NO_KEY_MSG/.test(src(f))));
   check('검색패널 AI 버튼이 이벤트 객체를 질문으로 넘기지 않는다', /onClick=\{\(\) => handleAskAI\(\)\}/.test(src('src/components/SearchPanel.jsx')));
   check('🔑 설정창이 공용 키를 알아본다', /공용 키 사용 중/.test(src('src/components/GeminiKeyModal.jsx')) && /getMirConfig/.test(src('src/components/GeminiKeyModal.jsx')));
   check('매뉴얼(helpData)이 키 없음 안내를 말한다(5.35-08 — 공용 키·비용 이야기는 매뉴얼에서 뺌, 검수사 2026-12-02 «메뉴얼은 앱 사용법만»)', /사진 인식 키가 없을 때만/.test(src('src/data/helpData.js')) && !/공용 AI 키/.test(src('src/data/helpData.js')));

@@ -9,7 +9,6 @@ import { ocrPortMisCapture } from '../mixerUpload.js';
 import { fbSavePortMisBatch, fbReplacePortMisBatch, fbSubscribePortMis, db } from '../firebase.js';
 import { ref, remove } from 'firebase/database';
 import { parsePortMisExcel, formatBerth } from '../utils.js';
-import { resolveAiKey, NO_KEY_MSG } from '../gemini.js';   // 3.43: 공용 키(검수사 부담) → 개인 키
 
 export default function PortMisCaptureModal({ onClose }) {
   const [step, setStep] = useState('pick');  // pick → analyzing → review → saving → done | view
@@ -84,16 +83,8 @@ export default function PortMisCaptureModal({ onClose }) {
     setSourceType('capture');
     setStep('analyzing');
 
-    // 3.43: 공용 키(검수사 부담) → 개인 키
-    const key = await resolveAiKey();
-    if (!key) {
-      setError(NO_KEY_MSG);
-      setStep('pick');
-      return;
-    }
-
     try {
-      const result = await ocrPortMisCapture(f, key);
+      const result = await ocrPortMisCapture(f);
       if (!result || result.length === 0) {
         setError('이미지에서 선박 정보를 추출하지 못했습니다. 더 선명한 캡처로 다시 시도해주세요.');
         setStep('pick');

@@ -41,6 +41,10 @@ const GEMINI_MODEL_FB = 'gemini-3.5-flash';   // 5.53: 3.5-flash 무료 몫은 �
 // (앞 판) GEMINI_MODEL = 'gemini-3.5-flash';   // 5.49-05: 2.5-flash 는 새 무료 키(2026-12-11 tallyfree)에서 «새 사용자에게 안 줌»으로 거절 — 사진 읽기 제미나이 길을 3.5-flash 로(검수사 15:51 «위험성없이 가죠 수정 바랍니다») · M5.80: Pro → Flash
 // V9.57(G11): 키 부재 공통 안내 문구 — 조용한 실패 금지.
 export const NO_KEY_MSG = 'Gemini API 키가 없습니다. 🔑 관리자에게 알려 주세요.';   // 5.55: 키 창이 관리앱(소유자)으로 옮겨 가 검수원에게는 알릴 곳만 말한다 · 다른 화면도 이 글 한 벌
+export const AI_CFG_MSG = 'AI 설정을 못 읽었습니다. 잠시 뒤 다시 눌러 주세요.';
+const AI_FAIL_MSG = '지금은 AI 를 쓸 수 없습니다. 잠시 뒤 다시 눌러 주세요. 계속되면 관리자에게 알려 주세요.';   // 클로드는 켜져 있는데 이번에 못 할 때
+const AI_OFF_MSG = '이 기능은 지금 쓸 수 없습니다. 관리자에게 알려 주세요.';   // 제미나이 전용 창구 — 기다려도 안 풀린다
+const _plain = (msg) => Object.assign(new Error(msg), { plain: true });
 
 // M6.14d: 매 호출 시 localStorage에서 검수원 본인 키 우선 사용
 //   M5.70에 패턴만 있고 SK 정의/UI 누락되어 실제로는 작동 안 했던 버그 완전 수정.
@@ -129,11 +133,9 @@ function _visionMediaOk(body) {
   }
   return true;
 }
-async function _tryClaudeVision(kind, body, timeoutMs, retry = false) {
+async function _tryClaudeVision(kind, body, timeoutMs, cfg, retry = false) {
   const tier = CLAUDE_VISION_KINDS[kind];
   if (!tier || (!retry && Date.now() < _visionClaudeOffUntil)) return null;
-  let cfg = null;
-  try { cfg = await getMirConfig(); } catch (e) { return null; }
   if (!cfg || !cfg.claudeKey || cfg.visionProvider === 'gemini') return null;
   if (await claudeOverDailyCap(cfg)) return null;   // 4.68: 오늘 클로드 합계가 하루 한도(기본 3달러)에 닿으면 그날은 제미나이
   if (!_visionMediaOk(body)) return null;   // HEIC 등 클로드가 못 받는 형식은 쉬지 않고 이번만 제미나이로
@@ -176,14 +178,23 @@ async function _tryClaudeVision(kind, body, timeoutMs, retry = false) {
   }
 }
 export async function aiCall(kind, body, { timeoutMs = 30000, model = GEMINI_MODEL, key = '' } = {}) {
-  let cv = await _tryClaudeVision(kind, body, timeoutMs);   // 4.36: 사진 읽기 클로드 우선(오퍼스·소네트)
+  //  부를 수 있나는 여기 한 곳에서만 가른다 — 사진 창구는 설정을 못 읽었으면 제미나이로 내려가지 않는다
+  //  설정은 한 번만 읽어 안에서 넘겨 쓴다
+  const vision = !!CLAUDE_VISION_KINDS[kind];
+  let cfg = vision ? await getMirConfig() : null;
+  if (vision && cfg.unread) throw _plain(AI_CFG_MSG);
+  let cv = await _tryClaudeVision(kind, body, timeoutMs, cfg);   // 4.36: 사진 읽기 클로드 우선(오퍼스·소네트)
   //  4.68: 시간 초과·과부하는 클로드를 두 번 더 부른다(적재 PDF 는 길어서 다시 부르지 않는다). 그래도 안 되면 제미나이로 가지 않고 «다시 시도» 오류를 낸다 —
   //  검수사 2026-11-06 17:00 «크레딧 소모가 끝날때까지 제미나이를 사용하지 않는다». 제미나이로 가는 경우는 키·크레딧 문제·HEIC 같은 클로드 못 받는 형식·하루 한도 초과·geminiFallback 설정뿐.
-  for (let i = 0; cv === VISION_TRANSIENT && kind !== 'stowagePdf' && i < 2; i++) cv = await _tryClaudeVision(kind, body, timeoutMs, true);
+  for (let i = 0; cv === VISION_TRANSIENT && kind !== 'stowagePdf' && i < 2; i++) cv = await _tryClaudeVision(kind, body, timeoutMs, cfg, true);
   if (cv === VISION_TRANSIENT) throw new Error('클로드가 응답하지 않아요(시간 초과·과부하) — 잠시 뒤 다시 시도해 주세요.');
   if (cv) { _visionClaudeOffUntil = 0; return cv; }
-  const k = key || await resolveAiKey();
-  if (!k) throw new Error(NO_KEY_MSG);
+  let k = key;
+  if (!k) {
+    cfg = cfg || await getMirConfig();
+    k = cfg.aiKey || getActiveGeminiKey();
+    if (!k) throw _plain(cfg.unread ? AI_CFG_MSG : (cfg.claudeKey ? (vision ? AI_FAIL_MSG : AI_OFF_MSG) : NO_KEY_MSG));
+  }
   const ac = (typeof AbortController === 'function') ? new AbortController() : null;
   const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
   const t0 = Date.now();
@@ -607,9 +618,6 @@ function compressHistory(history) {
 //
 // 반환: { ok, answer, error, ragInfo }
 export async function askGemini(question, voyage, allContainers, opts = {}) {
-  // V9.57(G11): 키 없으면 명확한 안내로 즉시 반환 — 빈 키로 fetch해 400을 받는 조용한 실패 방지. 3.43: 공용 키 → 개인 키.
-  const aiKey = await resolveAiKey();
-  if (!aiKey) return { ok: false, error: NO_KEY_MSG };
   const { history = [], shipLib = null, parsedQuery = {} } = opts;
 
   // === RAG: 질문 키워드로 후보 좁히기 ===
@@ -710,7 +718,7 @@ ${truncated ? `\n※ ${candidates.length}대 중 상위 ${MAX_CANDIDATES}대만 
         temperature: 0.2,
         maxOutputTokens: 800,
       },
-    }, { timeoutMs: 25000, key: aiKey });
+    }, { timeoutMs: 25000 });
     if (!res.ok) {
       const errTxt = await res.text();
       console.error('Gemini API error:', errTxt);
@@ -731,7 +739,7 @@ ${truncated ? `\n※ ${candidates.length}대 중 상위 ${MAX_CANDIDATES}대만 
     };
   } catch (e) {
     console.error('Gemini fetch error:', e);
-    return { ok: false, error: /시간 초과/.test(String(e && e.message)) ? e.message : `네트워크 오류: ${e.message}` };   // 3.43: 시간 초과는 그 말 그대로
+    return { ok: false, error: (e && e.plain) || /시간 초과/.test(String(e && e.message)) ? e.message : `네트워크 오류: ${e.message}` };   // 3.43: 시간 초과는 그 말 그대로
   }
 }
 
@@ -806,8 +814,6 @@ const STOWAGE_PROMPT = `이 PDF는 컨테이너 선박의 STOWAGE INSTRUCTION (�
 - 데크와 hold 구분: tier >= 80 이면 deck, < 80 이면 hold`;
 
 export async function ocrStowagePdf(file, geminiApiKey = '') {
-  const aiKey = geminiApiKey || await resolveAiKey();   // 3.43: 공용 키 → 개인 키(부르는 쪽이 넘긴 키가 있으면 그것)
-  if (!aiKey) throw new Error(NO_KEY_MSG);   // V9.57(G11): 설정 경로까지 안내
   if (!file) throw new Error('PDF 파일 없음');
 
   // PDF 파일을 base64로 변환 (사진 변환 없음 — 그대로 전송)
@@ -849,7 +855,7 @@ export async function ocrStowagePdf(file, geminiApiKey = '') {
       maxOutputTokens: 32768,
       responseMimeType: 'application/json',
     },
-  }, { timeoutMs: 180000, key: aiKey });   // 큰 배(베이 60+)는 120초를 넘긴 적이 있을 수 있다(감사) — 180초
+  }, { timeoutMs: 180000, key: geminiApiKey });   // 큰 배(베이 60+)는 120초를 넘긴 적이 있을 수 있다(감사) — 180초
 
   if (!response.ok) {
     const errText = await response.text();
@@ -1056,8 +1062,6 @@ export const SHIP_CARRIER_KO = {
 export async function askShipIntro({ name = '', callsign = '', imo = '', carrier = '', code = '' }) {
   const shipName = String(name || '').trim();
   if (!shipName) return { ok: false, error: '선박명이 없습니다' };
-  const aiKey = await resolveAiKey();   // 3.43: 공용 키 → 개인 키
-  if (!aiKey) return { ok: false, error: NO_KEY_MSG };   // V9.57(G11)
   // V9.18-02: 앱 내부 약자(DXQD 등)로 검색하면 "확인되지 않았습니다"가 나온다(사용자 보고).
   //   IMO·콜사인이 있으면 그것을 우선 검색 키로 쓰고, 이름이 약자일 수 있음을 명시한다.
   const looksCode = /^[A-Z0-9]{2,5}$/.test(shipName);
@@ -1119,7 +1123,7 @@ export async function askShipIntro({ name = '', callsign = '', imo = '', carrier
     };
     if (useSearch) body.tools = [{ google_search: {} }];
     //  3.43: 공용 키 · 45초 타임아웃(웹 검색 그라운딩은 느리다) · ai_call_log — aiCall 한 벌
-    const res = await aiCall(useSearch ? 'shipIntro' : 'shipIntroPlain', body, { timeoutMs: 45000, key: aiKey });
+    const res = await aiCall(useSearch ? 'shipIntro' : 'shipIntroPlain', body, { timeoutMs: 45000 });
     return res;
   };
 

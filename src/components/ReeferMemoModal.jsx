@@ -145,8 +145,6 @@ export default function ReeferMemoModal({ containers, voyageKey, mode, inspector
     setBusy('photo'); setBadSet({});   // 다시 찍으면 옛 표시를 지운다(감사 지적)
     setNote(files.length > 1 ? `사진 ${files.length}장 읽는 중…` : '');
     const { ocrReeferTemps } = await import('../mixerUpload.js');
-    const { resolveAiKey } = await import('../gemini.js');
-    const key = await resolveAiKey();   // 3.43: 공용 키(검수사 부담) → 개인 키
     const all = new Map(); const errs = [];
     const weak = []; const susp = []; const farAll = []; const logJobs = []; let logFail = 0;   // 4.56-05: 제미나이로 읽은 장 · 범위 밖 값 · 기록 못 남긴 장
     //  줄 찾기용 참고 — 이 항차 리퍼 번호와 자료의 세팅온도(값은 종이에서 읽게 하고 베끼지 못하게 프롬프트가 막는다)
@@ -155,7 +153,7 @@ export default function ReeferMemoModal({ containers, voyageKey, mode, inspector
       if (files.length > 1) setNote(`사진 ${i + 1}/${files.length} 읽는 중…`);
       try {
         const jpg = await normalizeReportPhoto(files[i], 2000);   // 5.03: HEIC·형식 빈 사진·큰 원본도 읽히게(실패는 아래 errs → 화면 글로 알린다)
-        const r = await ocrReeferTemps(jpg, key, expect);
+        const r = await ocrReeferTemps(jpg, '', expect);
         const { items } = r;
         if (r.model && !/^claude-/.test(r.model)) weak.push(files.length > 1 ? `${i + 1}장` : '이 사진');
         if (r.suspects && r.suspects.length) susp.push(...r.suspects);

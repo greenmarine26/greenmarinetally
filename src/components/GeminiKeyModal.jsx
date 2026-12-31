@@ -26,6 +26,7 @@ export default function GeminiKeyModal({ onClose }) {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [shared, setShared] = useState(null);   // 3.43: null=아직 모름 · true=공용 키 있음 · false=없음
+  const [unread, setUnread] = useState(false);
 
   // 마운트 시 현재 상태 로드
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function GeminiKeyModal({ onClose }) {
     setLast6(lastSaved);
     setUsingDefault(!userKey);
     let alive = true;
-    getMirConfig().then((c) => { if (alive) setShared(!!(c && c.sharedKey)); }).catch(() => { if (alive) setShared(false); });
+    getMirConfig().then((c) => { if (!alive) return; if (c && c.unread) setUnread(true); else setShared(!!(c && c.sharedKey)); }).catch(() => { if (alive) setShared(false); });
     return () => { alive = false; };
   }, []);
 
@@ -138,7 +139,7 @@ export default function GeminiKeyModal({ onClose }) {
               ) : usingDefault ? (
                 <>
                   <AlertTriangle className={`w-4 h-4 ${shared === null ? 'text-dim-300' : 'text-red-300'}`} />
-                  <span className={`font-bold ${shared === null ? 'text-dim-300' : 'text-red-300'}`}>{shared === null ? '공용 키 확인 중…' : '쓸 수 있는 키 없음'}</span>
+                  <span className={`font-bold ${shared === null ? 'text-dim-300' : 'text-red-300'}`}>{shared === null ? (unread ? 'AI 설정을 못 읽었습니다' : '공용 키 확인 중…') : '쓸 수 있는 키 없음'}</span>
                 </>
               ) : (
                 <>
@@ -151,7 +152,7 @@ export default function GeminiKeyModal({ onClose }) {
               {usingDefault && shared ? (
                 <>본인 키를 넣지 않아도 AI 기능이 됩니다. 본인 키는 공용 키가 비었을 때만 쓰입니다.</>
               ) : usingDefault ? (
-                <>{shared === null ? '공용 키를 확인하는 중입니다.' : '공용 키가 없습니다(mir_config). 본인 키를 넣으면 그 키로 돕니다.'}</>
+                <>{shared === null ? (unread ? 'AI 설정을 못 읽어 공용 키가 있는지 모릅니다. 창을 닫고 잠시 뒤 다시 여세요.' : '공용 키를 확인하는 중입니다.') : '공용 키가 없습니다(mir_config). 본인 키를 넣으면 그 키로 돕니다.'}</>
               ) : (
                 <>저장된 키 끝 6자리: <span className="mono font-bold text-emerald-200">...{last6}</span></>
               )}

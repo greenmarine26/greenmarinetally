@@ -732,16 +732,14 @@ export function useDataTab({ voyageKey, mode, voyage, setMode, inspector }) {
     // V9.32: 동적 import 실패를 삼키지 않는다 — 새 버전 배포 후 캐시가 옛 청크를 가리키면
     //   여기서 예외가 나고 함수가 조용히 죽어 화면이 "처리 중"에서 영영 멈춘다(사용자 신고 2026-07-31,
     //   OBWH 2702W). 실패하면 이유를 화면에 띄우고 새로고침을 안내한다.
-    let detectFileType, extractPdfText, parsePdfContainers, ocrImageContainers, resolveAiKey;
+    let detectFileType, extractPdfText, parsePdfContainers, ocrImageContainers;
     try {
       ({ detectFileType, extractPdfText, parsePdfContainers, ocrImageContainers } = await import('../mixerUpload.js'));
-      ({ resolveAiKey } = await import('../gemini.js'));   // 3.43: 공용 키(검수사 부담) → 개인 키
     } catch (impErr) {
       setStatus(`❌ 업로드 모듈을 불러오지 못했습니다 — 앱이 새 버전으로 갱신되었습니다.\n화면을 새로고침한 뒤 다시 올려 주세요.\n(${impErr?.message || impErr})`);
       if (listRef.current) listRef.current.value = '';
       return;
     }
-    const geminiKey = await resolveAiKey();   // 3.43: 공용 키 → 개인 키
 
     //  3.50-02: 일반 리스트를 먼저, 캔슬 리스트를 나중에 — 섞어 올렸을 때 대화상자 순서에 따라 캔슬이 먼저 돌아 «이미 빠짐» 이 되고 뒤 리스트가 도로 넣는 것을 막는다(감사 지적).
     const _ordered = Array.from(files).sort((a, b) => (isCancelListName(a.name) ? 1 : 0) - (isCancelListName(b.name) ? 1 : 0));
@@ -766,13 +764,9 @@ export function useDataTab({ voyageKey, mode, voyage, setMode, inspector }) {
           }
         } else if (ftype === 'image') {
           // 사진 OCR
-          setStatus(`📷 ${file.name} 사진 분석 중 (Gemini Vision)...`);
-          if (!geminiKey) {
-            results.push(`❌ ${file.name}: Gemini API 키 없음 (🔑 관리자에게 알려 주세요)`);
-            continue;
-          }
+          setStatus(`📷 ${file.name} 사진 분석 중...`);
           try {
-            const parsed = await ocrImageContainers(file, geminiKey);
+            const parsed = await ocrImageContainers(file);
             records = Object.values(parsed.containers || {});
             if (records.length === 0) {
               results.push(`❌ ${file.name}: 사진에서 컨번호 인식 실패 (선명한 사진 권장)`);

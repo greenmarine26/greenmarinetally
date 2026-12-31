@@ -44,13 +44,17 @@ export function parseEsealResponse(resp) {
   try { j = JSON.parse(m[0]); } catch (e) {
     const items = [];
     for (const one of String(m[0]).slice(1).match(/\{[^{}]*\}/g) || []) { try { const o = JSON.parse(one); if (o && o.cn) items.push(o); } catch (e2) { /* 깨진 줄 하나 — 건너뛴다 */ } }
+    items.broken = true;
     if (!items.length) throw new Error('엠티실 기록지 판독 결과가 깨져 왔어요 — 한 번 더 눌러 주세요.');
     j = { items };
   }
   const out = [];
+  out.all = [];   // 빈 줄까지 — 줄 밀림 판정용
+  if (j.items && j.items.broken) out.all.broken = true;
   for (const it of (Array.isArray(j.items) ? j.items : [])) {
     const cn = String(it.cn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const seal = String(it.seal || '').replace(/[^0-9?]/g, '');
+    out.all.push({ no: parseInt(it.no, 10) || null, cn, seal });
     if (!cn || !seal) continue;
     out.push({ no: parseInt(it.no, 10) || null, cn, seal, sure: it.seal_sure !== false && it.sure !== false });
   }
@@ -105,10 +109,48 @@ export function matchEsealItems(items, targets, pool, used) {
   return rows;
 }
 
+//  손글씨가 밀릴 자리가 없는 단만 믿는다 — 50줄 모두가 대상 컨 하나씩 · 배정 실 하나씩으로 풀리고 그 실이 사진 어디에도 겹치지 않을 때.
+//  단은 No 가 하나씩 느는 50줄(첫 No ÷50 나머지 1)이다. 목록 중간에서 1 로 돌아간 묶음은 단의 자리를 알 수 없다.
+const SHIFT_WHY = '손글씨가 한 줄 밀렸을 수 있어요 — 종이와 맞춰 보고 체크해 주세요';
+function _unshiftedCns(items, targets, pool) {
+  const list = items.all || items;
+  const safe = new Set();
+  if (list.broken) return safe;
+  const rows = list.map((it) => ({ no: it.no, hand: !!it.seal, cn: matchTargetCn(it.cn, targets).cn, seal: expandSeal(it.seal, pool).seal }));
+  const n = new Map();
+  for (const r of rows) if (r.seal) n.set(r.seal, (n.get(r.seal) || 0) + 1);
+  const cols = new Map();   // 단 첫 줄 위치 → {줄, 믿음}
+  let start = 0;
+  for (let end = 1; end <= rows.length; end++) {
+    if (end < rows.length && rows[end].no === rows[end - 1].no + 1) continue;
+    const first = rows[start].no;
+    if (first % 50 === 1 && (start === 0 || first >= 51)) {
+      for (let i = start; i + 50 <= end; i += 50) {
+        const col = rows.slice(i, i + 50);
+        cols.set(i, { col, ok: col.every((r) => r.cn && n.get(r.seal) === 1) && new Set(col.map((r) => r.cn)).size === 50 });
+      }
+    }
+    start = end;
+  }
+  //  채워진 줄이 단 경계를 넘으면 밀림도 넘는다 — 이어진 쪽 단도 믿을 수 있어야 한다
+  const joined = (i) => i > 0 && i < rows.length && rows[i - 1].hand && rows[i].hand;
+  for (let again = true; again;) {
+    again = false;
+    for (const [i, c] of cols) {
+      const up = joined(i) && !(rows[i].no - rows[i - 1].no > 2);   // 크게 건너뛴 번호는 다른 쪽
+      if (c.ok && ((up && !(cols.get(i - 50) || {}).ok) || (joined(i + 50) && !(cols.get(i + 50) || {}).ok))) { c.ok = false; again = true; }
+    }
+  }
+  for (const c of cols.values()) if (c.ok) c.col.forEach((r) => safe.add(r.cn));
+  return safe;
+}
+
 /** 두 번 읽은 결과 맞추기 — 두 번 모두 같은 컨에 같은 실이면 자동, 어긋나거나 한 번만 읽히면 «확인 필요». */
 export function matchEsealRuns(runs, targets, pool, used) {
   const ms = (runs || []).map((items) => matchEsealItems(items, targets, pool, used));
-  if (ms.length < 2) return ms[0] || [];
+  const safe = (runs || []).map((items) => _unshiftedCns(items, targets, pool));
+  const guard = (rows) => rows.map((r) => (r.ok && !safe.every((s) => s.has(r.cn)) ? { ...r, ok: false, why: SHIFT_WHY } : r));
+  if (ms.length < 2) return guard(ms[0] || []);
   const [a, b] = ms;
   const bByCn = new Map(); const bDup = new Set();
   for (const r of b) if (r.cn) { if (bByCn.has(r.cn)) bDup.add(r.cn); bByCn.set(r.cn, r); }
@@ -122,7 +164,7 @@ export function matchEsealRuns(runs, targets, pool, used) {
   });
   const aCn = new Set(a.map((r) => r.pick));
   for (const r of b) if (!aCn.has(r.pick)) out.push({ ...r, ok: false, why: r.why || '한 번만 읽힌 줄이에요 — 확인해 주세요' });
-  return out;
+  return guard(out);
 }
 
 //  ★ 판독 모델 — 기본 Flash 는 ATPR 2643W 실사진에서 손글씨를 한 줄씩 밀어 읽었고 두 번 읽기가 **똑같이** 밀려 틀린 짝 9줄이 자동 체크됐다

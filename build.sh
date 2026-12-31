@@ -508,6 +508,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_guard552.cjs "$PWD" || { echo "✗ 5.52 비밀번호 창구 연막검사 실패 — 배포 금지"; exit 1; }   # 5.52: admin_guard 는 창구로만
   node tools/smoke_claudeproxy550.cjs "$PWD" || { echo "✗ 5.50 클로드 대리 창구 연막검사 실패 — 배포 금지"; exit 1; }   # 5.50: 키 없이 창구로만
   node tools/smoke_claudepass.cjs "$PWD" || { echo "✗ 클로드 창구 로그인 증표 연막검사 실패 — 배포 금지"; exit 1; }   # 검수앱·콘앱의 클로드 부름에 증표 · 못 얻어도 보냄 · 몸통은 앞 판 그대로 · 다른 곳으로 안 샘 · 창구 묶음 200
+  node tools/smoke_aicfg58506.cjs "$PWD" || { echo "✗ 5.85-06 AI 설정 못 읽음 연막검사 실패 — 배포 금지"; exit 1; }   # 5.85-06: 못 읽음과 키 없음을 가름 · 다시 읽기 · 콘앱 묶음에 출입증 코드 없음
   node tools/smoke_manual53508.mjs || { echo "✗ 사용 매뉴얼 앱 사용법 연막검사 실패 — 배포 금지"; exit 1; }   # 5.35-08
   NODE_PATH="$PWD/node_modules" node tools/smoke_silentfail456.cjs || { echo "✗ 조용한 실패 눈금 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56: 빈 catch·빈 .catch·signal 없는 fetch 가 기준선보다 늘면 막는다
   NODE_PATH="$PWD/node_modules" node tools/smoke_orphanswap456.cjs || { echo "✗ 선적 계획 밖 칸 사슬 닫기 연막검사 실패 — 배포 금지"; exit 1; }   # 4.56-03: 실린 컨이 계획 밖·사람 칸과 겹친 칸에 앉으면 사슬이 닫히는 빈 계획 칸으로 돌린다

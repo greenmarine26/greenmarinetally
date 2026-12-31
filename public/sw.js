@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 5.85-05';
-const NOTE = '5.85-05 끝난 배는 마감 텔리와 맞춰 보고 보관합니다. 다르거나 텔리를 기다리는 동안에는 끝난 배 줄에 그 까닭이 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 5.85-06';
+const NOTE = '5.85-06 AI 설정을 못 읽으면 키가 없다고 하지 않고 다시 눌러 달라고 합니다. 엠티실 사진은 줄이 밀렸을 수 있는 줄을 자동 체크하지 않습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

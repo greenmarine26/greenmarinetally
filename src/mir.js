@@ -3594,7 +3594,7 @@ const FB = 'https://greenmarinetally-default-rtdb.asia-southeast1.firebasedataba
 //  5.50: 클로드는 키 없이 대리 창구로만 부른다(검수사 2026-12-11 «키위치 바꾸기» — 키는 구글 클라우드 창구 안에만 · 출처·모델·하루 3달러를 창구가 지킴). mir_config.claudeProxy=true 일 때만 켠다.
 export { CLAUDE_PROXY_URL } from './proxyUrl.js';   // 5.56: 주소는 proxyUrl.js 한 벌(콘앱 출입증 번들도 같이 쓴다)
 import { CLAUDE_PROXY_URL } from './proxyUrl.js';
-import { claudeHeaders } from './claudePass.js';   // 클로드 부름의 머리글(로그인 증표) 한 벌
+import { claudeHeaders, renewDbPass } from './claudePass.js';   // 클로드 부름의 머리글(로그인 증표) 한 벌
 const GEM = 'https://generativelanguage.googleapis.com/v1beta/models';
 //  5.51: 제미나이도 키 없이 같은 창구로(검수사 2026-12-11 21:00 «마저 하시죠»). mir_config.geminiProxy=true 면 공용 키 자리에 «proxy» 표식 —
 //  창구가 키를 붙이고 검수앱·콘앱 주소·모델 넷·하루 2000번을 지킨다. 개인 키(AI 검색 키 창)는 종전대로 구글로 바로 간다. 주소·머리 한 벌.
@@ -3694,7 +3694,7 @@ export function isWeakAnswer(q0, answer, trace) {
 }
 
 // ── 공용 키·설정(RTDB 한 칸) ────────────────────────────────────────────────
-let _cfg = null, _cfgAt = 0, _cfgP = null;
+let _cfgAt = 0, _cfgP = null, _cfgRaw = null, _cfgSeq = 0, _cfgOkSeq = 0, _cfgFailAt = 0, _renewAt = 0, _cfgFlight = null;
 async function _fetchJson(url, opts = {}, ms = 8000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try {
@@ -3703,27 +3703,84 @@ async function _fetchJson(url, opts = {}, ms = 8000) {
     return { ok: res.ok, status: res.status, j };
   } finally { clearTimeout(t); }
 }
-export async function getMirConfig(force = false) {
-  const now = Date.now();
-  if (!force && _cfg && now - _cfgAt < CFG_TTL) return _cfg;
-  if (_cfgP && !force) return _cfgP;   // 3.43: 강제 갱신(🔑 저장·삭제 뒤)은 진행 중인 비강제 읽기를 기다리지 않고 새로 읽는다(감사 지적)
-  _cfgP = (async () => {
-    try {
-      const r = await _fetchJson(`${FB}/mir_config.json`);
-      const j = (r.ok && r.j && typeof r.j === 'object') ? r.j : {};
-      let key = String(j.aiKey || '').trim() || (j.geminiProxy === true ? GEM_PROXY : '');   // 5.51: 키가 DB 에 없고 창구 표식만 있으면 «proxy»
-      if (!key) { try { key = localStorage.getItem('master_gemini_api_key_v1') || ''; } catch (e) { key = ''; } }   // 공용 키가 비어 있으면 개인 키(종전 길)
-      _cfg = { aiKey: key, claudeKey: j.claudeProxy === true ? 'proxy' : '',   // 5.50: 키는 DB 에 없다 — «proxy» 는 클로드를 켜는 표식일 뿐(창구가 키를 붙인다)
+function _cfgOf(j) {
+  let key = String(j.aiKey || '').trim() || (j.geminiProxy === true ? GEM_PROXY : '');   // 5.51: 키가 DB 에 없고 창구 표식만 있으면 «proxy»
+  if (!key) { try { key = localStorage.getItem('master_gemini_api_key_v1') || ''; } catch (e) { key = ''; } }   // 공용 키가 비어 있으면 개인 키(종전 길)
+  return { aiKey: key, claudeKey: j.claudeProxy === true ? 'proxy' : '',   // 5.50: 키는 DB 에 없다 — «proxy» 는 클로드를 켜는 표식일 뿐(창구가 키를 붙인다)
  claudeModel: String(j.claudeModel || DEFAULT_CLAUDE_MODEL), claudeOpusModel: String(j.claudeOpusModel || '').trim(), visionProvider: String(j.visionProvider || '').trim(), model: String(j.model || DEFAULT_MODEL), dailyCap: Number(j.dailyCap) > 0 ? Number(j.dailyCap) : DEFAULT_CAP, enabled: j.enabled !== false, sharedKey: !!String(j.aiKey || '').trim() || j.geminiProxy === true, webSearchUsd: (j.webSearchUsd === undefined || j.webSearchUsd === null || j.webSearchUsd === '' || isNaN(Number(j.webSearchUsd))) ? WEB_USD_DEFAULT : Math.max(0, Number(j.webSearchUsd)), claudeDailyUsd: (j.claudeDailyUsd === undefined || j.claudeDailyUsd === null || j.claudeDailyUsd === '' || isNaN(Number(j.claudeDailyUsd))) ? CLAUDE_DAILY_USD_DEFAULT : Math.max(0, Number(j.claudeDailyUsd)), geminiFallback: j.geminiFallback === true };
-      _cfgAt = Date.now();
-    } catch (e) {
-      console.warn('[미르 모델] mir_config 를 못 읽었어요 — 이번엔 모델 없이 갑니다:', e && e.message);
-      _cfg = _cfg || { aiKey: '', claudeKey: '', claudeModel: DEFAULT_CLAUDE_MODEL, model: DEFAULT_MODEL, dailyCap: DEFAULT_CAP, enabled: false, sharedKey: false };
-      _cfgAt = Date.now() - CFG_TTL + 60 * 1000;   // 1분 뒤 다시 시도
-    } finally { _cfgP = null; }
-    return _cfg;
-  })();
-  return _cfgP;
+}
+//  나간 읽기 하나(8초) — 화면이 먼저 그만 기다려도 끊지 않고 끝까지 받아 저장한다. 한 번에 하나, 강제만 새로 띄운다.
+function _readOnce(fresh) {
+  if (_cfgFlight && !fresh) return _cfgFlight;
+  const seq = ++_cfgSeq;
+  const f = (async () => {
+    try {
+      const r = await _fetchJson(`${FB}/mir_config.json`, {}, 8000);
+      if (r.ok && r.j && typeof r.j === 'object' && !Array.isArray(r.j)) {
+        _cfgFailAt = 0;
+        if (seq > _cfgOkSeq) { _cfgOkSeq = seq; _cfgRaw = r.j; _cfgAt = Date.now(); }   // 늦게 온 답이 새 답을 덮지 않게
+        return { j: r.j };
+      }
+      let renewing = null;
+      if (r.status === 401 && Date.now() - _renewAt >= 20 * 1000) { _renewAt = Date.now(); renewing = renewDbPass(); }   // 20초에 한 번
+      return { why: `HTTP ${r.status}`, renewing };
+    } catch (e) { return { why: String((e && e.message) || e) }; }
+  })().finally(() => { if (_cfgFlight === f) _cfgFlight = null; });
+  _cfgFlight = f;
+  return f;
+}
+//  ms 까지만 기다린다(일은 계속 돈다)
+async function _waitFor(p, ms) {
+  let t;
+  try { return await Promise.race([p, new Promise((res) => { t = setTimeout(res, Math.max(0, ms)); })]); }
+  finally { clearTimeout(t); }
+}
+//  못 읽음(200 아님·예외·객체 아닌 답)이면 null — 키 없음과 다르다. 세 번까지 12초 안 · 60초 안에 실패한 적이 있으면 한 번만 4초.
+async function _readCfg(force) {
+  const short = Date.now() - _cfgFailAt < 60 * 1000;
+  const end = Date.now() + (short ? 4000 : 11500);
+  let why = '응답 늦음';
+  for (const wait of short ? [0] : [0, 500, 1500]) {
+    if (end - Date.now() < wait + 500) break;
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const r = await _waitFor(_readOnce(force && !wait), end - Date.now());
+    if (!r) break;
+    if (r.j) return r.j;
+    why = r.why;
+    if (r.renewing && !short) await _waitFor(r.renewing, Math.min(4000, end - Date.now()));
+  }
+  _cfgFailAt = Date.now();
+  console.warn('[미르 모델] mir_config 를 못 읽었어요 — 기억하지 않고 다음에 다시 읽습니다:', why);
+  return null;
+}
+function _unread() { return { unread: true, aiKey: '', claudeKey: '', claudeModel: DEFAULT_CLAUDE_MODEL, model: DEFAULT_MODEL, dailyCap: DEFAULT_CAP, enabled: false, sharedKey: false }; }
+//  401 이면 다시 받기가 끝난 뒤 뒤에서 한 번 더 읽는다
+function _behind(p) {
+  p.then(async (r) => { if (r.renewing) { await _waitFor(r.renewing, 4000); await _readOnce(false); } })
+    .catch((e) => console.warn('[미르 모델] 뒤에서 읽기 실패:', e && e.message));
+}
+//  미르 대화용 — 다시 읽기를 기다리지 않는다. 못 읽었으면 바로 규칙 답.
+async function _talkCfg() {
+  if (_cfgRaw) { if (Date.now() - _cfgAt >= CFG_TTL) _behind(_readOnce(false)); return _cfgOf(_cfgRaw); }
+  if (Date.now() - _cfgFailAt < 60 * 1000) { _behind(_readOnce(false)); return _unread(); }
+  const first = _readOnce(false);
+  const r = await first;
+  if (r.j) return _cfgOf(r.j);
+  _cfgFailAt = Date.now();
+  _behind(first);
+  return _unread();
+}
+export async function getMirConfig(force = false) {
+  if (!force && _cfgRaw && Date.now() - _cfgAt < CFG_TTL) return _cfgOf(_cfgRaw);   // 개인 키는 부를 때마다 지금 값
+  if (_cfgP && !force) return _cfgP;   // 3.43: 강제 갱신(🔑 저장·삭제 뒤)은 진행 중인 비강제 읽기를 기다리지 않고 새로 읽는다(감사 지적)
+  const p = (async () => {
+    const j = await _readCfg(force);
+    if (j) return _cfgOf(j);
+    if (_cfgRaw) return _cfgOf(_cfgRaw);   // 앞서 읽은 바른 설정
+    return _unread();
+  })().finally(() => { if (_cfgP === p) _cfgP = null; });
+  _cfgP = p;
+  return p;
 }
 //  4.86-02: 하루 키는 한국 시각 날짜 — 기기 시간대와 무관(aiCost.js 한 벌). 아래 줄에 한글을 섞지 않는다(smoke_datewords [9])
 const _dayKey = () => aiDayKey(Date.now());
@@ -4173,7 +4230,7 @@ export async function askMirModel(q, ctx, rules, opts = {}) {
   if (cached && typeof cached.then === 'function') return cached;                       // 진행 중 — 같은 약속을 돌려준다(동시 재전송 4회 호출 방지)
   if (cached) return _finish(q, ctx, rules, opts, cached, true);                       // 끝난 것 — 번역·자료 답은 기억, 규칙은 다시
   const p = (async () => {
-    const cfg = await getMirConfig();
+    const cfg = await _talkCfg();
     if (!cfg.enabled || !(cfg.aiKey || cfg.claudeKey)) { _memo.delete(key); return { text: null, via: null, reason: cfg.enabled ? 'nokey' : 'off' }; }
     const n = await _todayCount();
     if (n >= cfg.dailyCap) { _memo.delete(key); console.warn(`[미르 모델] 오늘 상한 ${cfg.dailyCap}회에 닿았어요 — 규칙만으로 갑니다`); return { text: null, via: null, reason: 'cap' }; }
@@ -4258,7 +4315,7 @@ async function _finish(q, ctx, rules, opts, rec, fromMemo, cfg = null) {
     //  4.38: 작업 중 사담 미루기 — 미루는 자리는 여기 하나다(두 앱 같은 판정). 번역이 일 뜻으로 옮긴 말은 여기까지 오지 않고,
     //    여기 온 말도 일 낱말·앱 말이 있으면(«화장실 어디 있어»·«사진 올리는 법»·«콘 빠졌어») 미루지 않는다(감사 B2·B3·B4). 미루면 생활회화·웹 검색을 부르지 않는다.
     if (_isGeneralTalk(q)) { const _t = (ctx && ctx._now) || Date.now(); const bz = mirBusyNow(ctx, _t); if (bz.busy) { _deferPush(q, _t, who); if (!fromMemo) _logMiss(q, { who, mode: ctx.mode || '', voyageKey: ctx.voyageKey || '', canonical: rec.canonical || '', how: 'defer', why: bz.why }); out.text = MIR_DEFER_TEXT; out.via = 'defer'; out.reason = bz.why; return true; } }   // 미룬 말은 mir_misses(how defer)에 — 잘못 미룬 말을 결산에서 찾는다(mir_model_log 는 하루 상한·비용 집계라 쓰지 않는다)
-    if (!cfg) cfg = await getMirConfig();
+    if (!cfg) cfg = await _talkCfg();
     if (!(cfg.claudeKey || cfg.aiKey)) return false;
     try {
       const ca = await chatAnswer(q, ctx, cfg);
@@ -4277,7 +4334,7 @@ async function _finish(q, ctx, rules, opts, rec, fromMemo, cfg = null) {
   if (rec.window === '잡담' && /미르|힘드|수고|고마|안녕|밥|점심|저녁|아침|커피/.test(q)) { out.reason = 'smalltalk'; return weakByWordsOnly ? confirmed() : out; }
   //  ② 자료 답 — 기억된 것이 있으면 그것(같은 항차·같은 문장), 없으면 모델
   if (rec.model && Date.now() - (rec.at || 0) < 10 * 60 * 1000) { out.text = rec.model; out.via = 'model'; return out; }   // 자료 답은 10분만 기억 — 진행이 바뀌면 다시(재감사)
-  if (!cfg) cfg = await getMirConfig();
+  if (!cfg) cfg = await _talkCfg();
   if (!(cfg.aiKey || cfg.claudeKey)) { out.reason = 'nokey'; return weakByWordsOnly ? confirmed() : out; }
   try {
     const da = await dataAnswer(q, ctx, cfg);

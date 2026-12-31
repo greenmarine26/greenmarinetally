@@ -94,7 +94,7 @@ export default function EsealPhotoModal({ voyageKey, info, inspector, onClose })
         {note && <div className="mt-2 text-xs text-amber-200 font-bold">{note}</div>}
         {rows && rows.length > 0 && (
           <>
-            <div className="mt-3 text-xs text-white font-bold">읽은 줄 {rows.length} · 자동으로 맞춘 줄 {nAuto} · 확인 필요 {rows.length - nAuto}</div>
+            <div className="mt-3 text-xs text-white font-bold">읽은 줄 {rows.length} · {nAuto ? `자동으로 맞춘 줄 ${nAuto} · 확인 필요 ${rows.length - nAuto}` : '모두 확인 필요 — 종이와 맞춰 보고 체크해 주세요'}</div>
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={() => setRows((rs) => rs.map((r) => (r.saved ? r : { ...r, use: valid(r) })))} className="flex-1 py-2 rounded-lg bg-ink-800 border border-line text-dim-100 text-xs font-bold">모두 선택</button>
               <button type="button" onClick={() => setRows((rs) => rs.map((r) => ({ ...r, use: false })))} className="flex-1 py-2 rounded-lg bg-ink-800 border border-line text-dim-100 text-xs font-bold">모두 해제</button>
