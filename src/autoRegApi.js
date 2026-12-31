@@ -3,7 +3,7 @@
 //   - ediContainers 분류는 VoyagePage 재처리 로직과 동일(평택 POD/POL → discharge/loading, 그 외 transit).
 //   - records는 원시 파싱 결과만 반환(먼저 온 값 유지 + 빈칸 채움). 기존 records와의 병합·보존은 수집기 측 보수 머지 담당.
 //   - Firebase 쓰기는 여기서 하지 않는다 — 순수 함수라 시뮬·헬퍼 재사용이 쉽다.
-import { parseBAPLIE, parseAscFile, parseListExcel, isPyeongtaekPort, isOppositeDirRecord, loadSheetJS, cancelListKind, listTypoTwins } from './utils.js';   // 3.50-02: cancelListKind — 캔슬(·추가 혼합) 리스트는 등록 재료가 아니다
+import { ascNoSpecNote, parseBAPLIE, parseAscFile, parseListExcel, isPyeongtaekPort, isOppositeDirRecord, loadSheetJS, cancelListKind, listTypoTwins } from './utils.js';   // 3.50-02: cancelListKind — 캔슬(·추가 혼합) 리스트는 등록 재료가 아니다
 import { APP_VERSION, CONTAINER_WT_MAX_KG } from './utils.js';   // 4.08-02: 컨 하나 40톤 상한
 import { cnChangeOf, applyCnChange, ckGate, ckBadCns, ckBadRecord, termEdiFix, cancelSuspRecord, virtualPassOf } from './utils.js';   // 5.39: 검산 틀린 번호 문지기(§5.3-B) 한 벌   // 5.38-01: 선사 컨번호 변경 — 합본 PrevCn 으로 EDI 칸을 잇는다(판정 한 벌은 utils.cnChangePairs)
 import { isRfListSrc } from './utils.js';   // 4.49-02: RF CONTAINER LIST 판별 한 벌(실번호 판정과 같은 함수)
@@ -388,6 +388,8 @@ export async function buildAutoPayload(files, opts) {
         //    같은 종류(EDI끼리·ASC끼리)는 수집기 _newest_per_edi_kind 가 이미 최신만 남긴다 — 이 줄은 **이종(EDI↔ASC) 동률**에서만 작동한다.
         const mtime = Number(f.mtime) || 0;
         perFile.push({ name, kind, count: cs.length, cnCount, isoCount, ptkCount, mtime });
+        const _noSpec = kind === 'asc' ? ascNoSpecNote(cs) : '';
+        if (_noSpec) perFile.push({ name: `${_noSpec} (${name})`, kind: 'noSpec', count: cs.filter((c) => !c.iso).length });
         //  5.84-01 — 자리가 하나도 없는 파일(COPRAR)이 가상번호를 뺀 셈 «때문에만» 자리 있는 파일을 이기지 않는다(옛 셈 = 가상번호까지 센 것).
         const rawCount = cs.filter(c => c.cn && c.cn.length === 11).length;
         const hasPos = cs.some(c => Number(c.bay) > 0);

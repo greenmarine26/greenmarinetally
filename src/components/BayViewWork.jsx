@@ -35,7 +35,7 @@ export default function BayViewWork(props) {
   const {
     voyage, voyageKey, inspector, mode, xrayMap, xraySeals, shiftingMap, onOpenContainer, preGoneInfo, searchPanelProps, listPlace, mirGoto, info, keyInfo,
     workNew, live, setTitles, zoom, bayMode, isWide, overlay, gridBay, bright, gridContainers, onBayCellTap, gridWarn, boxRef, bottomRef, layoutPick,
-    onHandleDown, onHandleMove, onHandleUp, resetRatio, w2On, barOn, bayViewProps,
+    onHandleDown, onHandleMove, onHandleUp, resetRatio, w2On, barOn, bayViewProps, bmHatchOf,
   } = v;
   return (
     <div ref={boxRef} className="fixed inset-0 z-[45] bg-ink-950 text-ink-100 flex flex-col" data-bayview="view" data-bayview-wide={isWide ? '1' : '0'} data-work2={w2On ? '1' : undefined} style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)', ...(barOn ? { '--view-bar': '32px' } : null) }}>{/* 4.87-10: 아이폰 위·아래 막대 */}
@@ -58,11 +58,11 @@ export default function BayViewWork(props) {
           /* 3.49-01 검수사 «컴화면 좌우로 나뉘긴 했는데 베이 화면이 한눈에 안들어 옵니다. 베이가 통째로 들어 오게 하고 트윈일경우 두베이가 같이 보여야 합니다»
                — 원인은 FitBox 가 폭에만 맞춰(높이 상한 없음) 컴(넓은 칸)에서 2.5배까지 키워 밑이 잘린 것 하나다. 칸 바닥(bottomRef)까지의 높이에도 맞춘다(fill) — 그 장의 앞 20ft 베이·(40)뒤 20ft 베이가
                통째로 한눈에(트윈 = 두 베이 같이). 컴에서는 세로 쌓기와 가로 나란히 중 더 크게 그려지는 쪽(layoutPick)을 고른다. 폰은 세로. */
-          <FitBox boost={zoom} fill boundsRef={bottomRef} center={!!bayMode}>
+          <FitBox boost={zoom} fill boundsRef={bottomRef} keepKey={`${mode}|${bmHatchOf(gridBay)}|${layoutPick}`}>
             <BayPlan keyInfo={keyInfo} containers={gridContainers} compMap={overlay.compMap} xrayMap={xrayMap} xraySeals={xraySeals} restowMap={shiftingMap} mode={mode}
               preGoneInfo={preGoneInfo} onOpenContainer={bayMode ? onBayCellTap : onOpenContainer}
               shipImo={info.imo} shipName={info.vsl} voyageInfo={info} voyageKey={voyageKey} rfSkip={!!searchPanelProps.rfSkip}
-              onlyBay={String(gridBay)} onlyLayout={isWide || bayMode ? layoutPick : 'col'} compactZoom={0.5} titleOut onTitles={setTitles} brightTier={bright} warnCells={gridWarn} listPlace={(w2On ? bayMode && live.bay != null : bayMode) ? null : listPlace} />
+              onlyBay={String(gridBay)} onlyLayout={isWide ? layoutPick : 'col'} compactZoom={0.5} titleOut onTitles={setTitles} brightTier={bright} warnCells={gridWarn} listPlace={(w2On ? bayMode && live.bay != null : bayMode) ? null : listPlace} />
           </FitBox>
         ) : (
           Empty(V)

@@ -6,7 +6,7 @@
 import { CLAUDE_PROXY_URL } from './proxyUrl.js';
 import { FB_CONFIG } from './fbConfig.js';
 import { tmoSignal } from './fetchTimeout.js';   // 응답 없으면 끊는다(4.56-01 한 벌)
-import { isPushTok } from './useReq.js';   // 5.70-03 결과 알림 주소(FCM 토큰) 꼴 한 벌 — useReq 는 순수 함수뿐이라 번들에는 이 판정만 실린다
+import { isPushTok, CONE_SEND_LATER } from './useReq.js';   // 5.70-03 결과 알림 주소(FCM 토큰) 꼴 한 벌 — useReq 는 순수 함수뿐이라 번들에는 쓰는 것만 실린다
 
 export const DB_GATE_ENFORCE = true;   // ★ 5.56-01 잠근 판(검수사 2026-12-15 19:21 «지금 바로 잠그세요») — 승인 안 된 uid 는 사용 요청서 화면. 앞 판 줄 ↓
 // (앞 판 5.56) export const DB_GATE_ENFORCE = false;   // ⛔ 2단계 잠금 판에서만 true(규칙 잠금과 같은 날). 1단계는 false — 막힌 기기도 앱을 그대로 쓴다
@@ -124,7 +124,7 @@ export async function askAdmit(o) {
     return { state: 'error', why: (e && e.name === 'AbortError') ? 'timeout' : 'net:' + String((e && e.message) || e).slice(0, 60) };
   } finally { if (tm) clearTimeout(tm); }
   if (r && r.ok && j && j.ok === true && typeof j.admitted === 'boolean') {
-    return j.admitted ? { state: 'ok', how: String(j.how || ''), uid: String(j.uid || ''), exp: Number(j.exp) > 0 ? Number(j.exp) : 0 } : { state: 'blocked', why: String(j.why || '허락 목록에 없는 기기'), code: String(j.code || ''), uid: String(j.uid || '') };
+    return j.admitted ? { state: 'ok', how: String(j.how || ''), uid: String(j.uid || ''), exp: Number(j.exp) > 0 ? Number(j.exp) : 0, ...(j.life === true ? { life: true } : {}) } : { state: 'blocked', why: String(j.why || '허락 목록에 없는 기기'), code: String(j.code || ''), uid: String(j.uid || '') };
   }
   return { state: 'error', why: `http:${r ? r.status : '?'}:${String((j && (j.why || (j.error && j.error.message))) || '').slice(0, 60)}` };
 }
@@ -146,15 +146,15 @@ export function startDbPass(o, force = false) {
       try {
         const s = JSON.parse((o.storage && o.storage.getItem('dbPassOk')) || 'null');
         //  콘앱 18시간 허락이 지났으면 기억을 쓰지 않는다
-        if (s && s.k === keyNow && Date.now() - Number(s.at) < OK_KEEP_MS && !(Number(s.exp) > 0 && Date.now() >= Number(s.exp))) { _set({ state: 'ok', uid, how: s.how || '', why: 'kept', exp: Number(s.exp) || 0 }); return _st; }
+        if (s && s.k === keyNow && Date.now() - Number(s.at) < OK_KEEP_MS && !(Number(s.exp) > 0 && Date.now() >= Number(s.exp))) { _set({ state: 'ok', uid, how: s.how || '', why: 'kept', exp: Number(s.exp) || 0, life: !!s.life }); return _st; }
       } catch (e) { console.warn('[출입증] 저장된 허락을 못 읽음 — 창구에 다시 묻습니다', e); }
     }
     _set({ state: 'asking', uid });
     const res = await askAdmit(o);
-    _set({ state: res.state, why: res.why || '', code: res.code || '', how: res.how || '', uid: res.uid || uid, exp: res.exp || 0 });
+    _set({ state: res.state, why: res.why || '', code: res.code || '', how: res.how || '', uid: res.uid || uid, exp: res.exp || 0, life: !!res.life });
     try {
       if (o.storage) {
-        if (res.state === 'ok') o.storage.setItem('dbPassOk', JSON.stringify({ k: `${res.uid || uid}|${o.dev}|${o.app}`, at: Date.now(), how: res.how || '', exp: res.exp || 0 }));
+        if (res.state === 'ok') o.storage.setItem('dbPassOk', JSON.stringify({ k: `${res.uid || uid}|${o.dev}|${o.app}`, at: Date.now(), how: res.how || '', exp: res.exp || 0, ...(res.life ? { life: true } : {}) }));
         else if (res.state === 'blocked') o.storage.removeItem('dbPassOk');
       }
     } catch (e) { console.warn('[출입증] 허락 결과를 저장하지 못함', e); }
@@ -268,10 +268,42 @@ export async function sendDbReq(input, fetchImpl) {
     const back = await f(`${url}?_ck=${Date.now()}`, { cache: 'no-store', signal: tmoSignal(10000) });
     const v = back.ok ? await back.json() : null;
     if (!v || !(Math.abs(Number(v.at) - b.rec.at) < 600e3) || v.st !== 'wait' || String(v.memo || '') !== b.rec.memo) return { ok: false, reason: '저장 뒤 되읽은 값이 다릅니다. 다시 보내 주십시오.' };
-    try { await f(`${FB_CONFIG.databaseURL}/db_req_log/${uid}/l${Math.floor(b.rec.at / 1000) % DB_REQ_LOG_SLOTS}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: 'req', app: b.rec.app, at: b.rec.at, name: b.rec.name || '', memo: b.rec.memo }), signal: tmoSignal(10000) }); }
-    catch (e) { console.warn('[출입증 요청] 보관 기록을 남기지 못함(요청은 보냄)', e && e.message); }
+    await putDbReqLog(f, uid, b.rec);
     return { ok: true, rec: v };
   } catch (e) { return { ok: false, reason: '보내지 못했습니다 — ' + String((e && e.message) || e) }; }
+}
+async function putDbReqLog(f, uid, rec) {
+  try { await f(`${FB_CONFIG.databaseURL}/db_req_log/${uid}/l${Math.floor(rec.at / 1000) % DB_REQ_LOG_SLOTS}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: 'req', app: rec.app, at: rec.at, name: rec.name || '', memo: rec.memo }), signal: tmoSignal(10000) }); }
+  catch (e) { console.warn('[출입증 요청] 보관 기록을 남기지 못함(요청은 보냄)', e && e.message); }
+}
+//  콘앱 폰의 부탁(창구 op ask — 새 요청 req · 이름과 연락처 who · 시간 연장 ext). 답을 잃으면 내 칸을 다시 읽어 적혔는지 본다. 보낸 번호는 어디에도 남기지 않는다.
+//    prev = 보내기 전에 읽어 둔 칸의 때 { at, whoAt, extAt, name }
+export async function sendConeAsk(o, { getToken, fetchImpl, url, prev = {} } = {}) {
+  const f = fetchImpl || ((u, i) => fetch(u, { signal: tmoSignal(20000), ...i }));   // 부른 쪽 신호가 있으면 그것
+  const post = async (force) => {
+    const idToken = await getToken(force);
+    const r = await f(url || DB_PASS_ADMIT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...o, op: 'ask', app: 'cone', idToken }), signal: tmoSignal(20000) });
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    return { s: r.status, j: j || {} };
+  };
+  let a;
+  try { a = await post(false); if (a.s === 401) a = await post(true); }
+  catch (e) { console.warn('[콘앱 부탁] 답을 받지 못함', e && e.message); a = { s: 0, j: {} }; }
+  const { s, j } = a;
+  let done = j.ok === true && j.kind === o.kind ? { at: Number(j.at), memo: String(j.memo || '') } : null;
+  if (!done) {
+    //  옛 창구(2.2)는 «모르는 요청» — 쓰던 화면은 그대로 두고 잠시 뒤 다시
+    if (s === 401 || s === 404 || j.why === '모르는 요청' || (s >= 400 && s < 500 && !j.why)) return { ok: false, reason: CONE_SEND_LATER, status: s };
+    if (s >= 400 && s < 500) return { ok: false, reason: String(j.why), status: s };
+    const c = await readMyDbReq('cone', fetchImpl).catch((e) => { console.warn('[콘앱 부탁] 적혔는지 읽지 못함', e && e.message); return null; });
+    const x = c && (o.kind === 'req' ? c.st === 'wait' && c.at !== prev.at && c : o.kind === 'who' ? c.who && c.who.at !== prev.whoAt && c.who.nm === o.who.nm && c.who : c.ext && c.ext.at !== prev.extAt && c.ext.until === o.until && c.ext);
+    if (!x) return { ok: false, reason: '답을 받지 못했습니다. 신호를 확인하고 다시 눌러 주세요.', status: s };   // 5xx·시간 초과의 창구 글에는 영어·저장 자리·관리앱 말이 섞여 있어 싣지 않는다
+    done = { at: Number(x.at), memo: String(x.memo || '') };
+  }
+  if (o.kind !== 'req') return { ok: true, at: done.at };
+  const rec = { app: 'cone', at: done.at, st: 'wait', memo: done.memo };
+  await putDbReqLog(f, dbPassUid(), { ...rec, name: String((o.who && o.who.nm) || (o.keep && prev.name) || '').replace(/[^가-힣a-zA-Z0-9]/g, '').slice(0, 20) });
+  return { ok: true, rec };
 }
 /** 5.70-03 보낸 요청서에 결과 알림 주소(tok) 한 칸만 붙인다 — 요청서는 주소를 기다리지 않고 먼저 간다. at 은 바뀌지 않는다.
  *  거절(옛 규칙 · 이미 승인·거부됨) · 끊김이어도 요청서는 이미 가 있으니 까닭만 돌려준다. 수집기가 알린 뒤 지운다. */
@@ -289,11 +321,14 @@ export async function putDbReqTok(app, tok, fetchImpl) {
   } catch (e) { return { ok: false, reason: '보내지 못했습니다 — ' + String((e && e.message) || e) }; }
 }
 /** 내 요청서 읽기 — 없으면 null */
+function noPh({ ph, prev, ...w }) { return { ...w, ...(ph ? { hasPh: true } : {}), ...(prev && typeof prev === 'object' ? { prev: noPh(prev) } : {}) }; }
 export async function readMyDbReq(app, fetchImpl) {
   const f = fetchImpl || ((u, o) => fetch(u, { signal: tmoSignal(10000), ...o }));   // 10초 제한(부른 쪽 신호가 있으면 그것)
   const uid = dbPassUid();
   if (!uid) return null;
   const r = await f(`${FB_CONFIG.databaseURL}/db_req/${app}/${uid}.json?_ck=${Date.now()}`, { cache: 'no-store', signal: tmoSignal(10000) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  const v = await r.json();
+  if (v && v.who && typeof v.who === 'object') v.who = noPh(v.who);   // 번호는 폰에 들고 있지 않는다(앞서 받은 who.prev 의 것도)
+  return v;
 }

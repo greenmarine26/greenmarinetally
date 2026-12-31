@@ -18,7 +18,7 @@ import { swapFixList, applySwapFix, swapCnSetOf, planPosWins } from './utils.js'
 import { mfnSwapSuspectsOf, SWAP_LEN_DIFF_TEXT } from './utils.js';   // 5.45 02b: 맞교환 확정은 화면과 같은 짝 판정(길이 포함)으로 막는다
 import { resolvedPod, ptkDischargeUnitsOf, canEditReport, REPORT_PHOTO_TYPES, isCustomsSrc, sealLegacyOf, isRfListSrc } from './utils.js';   // 4.49-02: isRfListSrc — RF CONTAINER LIST 는 실 출처가 안 됨   // 4.49 재감사: 옛 꼴 판정 한 벌(sealLegacyOf)   // 4.49: isCustomsSrc — 세관 출처 판정 한 벌   // 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
 import { aiDayKey } from './aiCost.js';   // 4.86-02: 하루 키 한 벌(한국 시각)
-import { foldBbCargo, bbCnsOf, bbMarksOf, bbPlainRows } from './bbCargo.js';   // 5.67: BB 화물(엠티 FR 위 벌크) 한 벌
+import { foldBbCargo, bbCnsOf, bbMarksOf, bbPlainRows, FR_SLOTS } from './bbCargo.js';   // 5.67: BB 화물(엠티 FR 위 벌크) 한 벌
 import { keyShipOf, keyExtraBlocked, foldKeySuspects, keyCellMaybe, keySlotInfoOf, keySlotAt, stripKeyPos, KEY_EXTRA_BLOCK_TEXT, KEY_LOAD_BLOCK_TEXT } from './keySlots.js';   // 5.64: 키자리 한 벌
 import { dropOtherVoyagePlan, dropOtherPortRecords, isPyeongtaekPort, isPortCode, resolveShipKey, isPyeongtaekPortName, currentShift, shiftGangKey, computeTermApply, snapApplyEntries, applyCatosPos, inferDischargePos, qcWorkLoloFix, stripCatosPos, applyAutoSwap, attachCatosPlanToSec, dropStaleRawEdi, restoreStaleRawEdi, foldCnChange, foldBundleDone, cnSlotOf, rawEdiByCnOf, isReeferIso, isFlatRackIso, isOpenTopIso, isTankIso, isAutoDone } from './utils.js';   // 3.47: 규격 확정 시 특수화물 표시도 utils 한 벌로
 import { isSlotRelaxed } from './swapGrade.js';   // 2.95: 완화 판정 한 벌 — 엠티·시프팅만   // 1.40-01: 타항 저장 차단
@@ -33,7 +33,8 @@ import { askCraneBeforeComplete } from './craneAsk.js';   // 4.85: 완료 직전
 import { foodPatchClean } from './foodEditKeys.js';   // 5.41: 맛집 수정 저장 문지기 한 벌(작은 파일 — 시드가 든 foodSpots.js 는 끌어들이지 않는다)
 import { isChief, isExecOnly } from './staffList.js';                          // 3.53: 같은 이유. 순환 없음 — staffList 는 import 가 0개다
 import { getMeToday } from './meToday.js';                          // 3.53: 호출부가 이름을 안 넘겨도 이 기기의 오늘 이름으로 막는다   // 1.41: dev_access 저장 권한 확인(관리자만). 순환 없음 — adminGuard 는 staffList 만 부른다
-import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow, canViewCranes } from './workChoice.js';
+import { isViewOnlyNow, isNotWorkerNow, isAdminNow, adminWorkGateText, myWorkVoyageNow, workGateText, activeChoiceName, adminWorkRegNow, canViewCranes, isAdminUser, myShiftNow } from './workChoice.js';
+import { inspectorStatus } from './inspectorStatus.js';
 import { holderElsewhere } from './equipHold.js';   // 5.85-01
 import { viewCraneNow } from './viewCrane.js';   // 5.76: 관리자가 보기만 하는 중   // 3.50: «조회만» 문지기 — 활동의 작업 자리를 안 적는다. 순환 없음 — workChoice 는 staffList·adminGuard·meToday 만 부른다
 import { workOrderKey, workOrderRecord } from './workOrder.js';
@@ -3136,12 +3137,40 @@ export async function fbSetInspector(name) {
     loginAt: Date.now(),
   });
 }
+//  두 기기 막이(관리자 이름만) — 폰에서 작업 중인데 컴에서 관리자로 들어오면, 컴의 «관리자» 상태가 폰의 배·호기·조를 지우고 30초마다 번갈아 덮는다.
+//    작업으로 적는 기기는 workDev(이 기기의 무작위 글 — 신뢰 기기 번호를 쓰지 않는다)·workSeen 을 같이 적고, 다른 기기가 90초 안에 적은 작업 줄은 덮지 않는다.
+let _inspRows = null;
+let _workDevMem = '';
+let _adminChoiceSeq = 0;
+function workDevId() {
+  try {
+    let id = localStorage.getItem('gm_work_dev');
+    if (!id) { id = _workDevMem || Math.random().toString(36).slice(2, 10); localStorage.setItem('gm_work_dev', id); }
+    return id;
+  } catch (e) { return _workDevMem || (_workDevMem = Math.random().toString(36).slice(2, 10)); }
+}
+const workingElsewhere = (row) => !!row && row.workMode === 'work' && row.workDev !== workDevId()
+  && inspectorStatus({ ...row, lastActive: row.workSeen || row.lastActive }) === 'working';   // workSeen 이 없으면(앞 판 폰) 접속 시각
+//  명단 구독이 아직 안 왔을 때(새 판 뒤 자동 재로그인)만 그 줄을 한 번 읽는다.
+async function readInspectorRow(name) {
+  try { return (await get(ref(db, `inspectors/${name}`))).val(); }
+  catch (e) { console.warn('[두 기기] 명단 줄을 못 읽었습니다', e && e.message); return null; }
+}
 //  3.50: 로그인 뒤 고른 «작업자(선박·호기) / 조회만» 을 명단에 적는다 — 수석 보드가 «누가 어느 배 작업자인지 / 조회만인지» 를 이 필드로 안다.
 //    workMode 'work'|'view' · assignVoyage 항차 키('' = 없음) · assignEquip 호기('' = 아직) · assignAt. 활동(fbSetInspectorActivity)의 workMode 와 같은 값이 유지된다.
 export async function fbSetInspectorChoice(name, choice) {
   if (!name || !choice) return;
   const view = choice.mode === 'view' || choice.mode === 'admin';   // 4.30-03: 관리자도 서버에는 'view' 로 — 작업중·작업량에 안 잡힌다
+  const adm = isAdminUser(name);
+  if (adm) {
+    const seq = ++_adminChoiceSeq;
+    if (view) {
+      const row = _inspRows ? _inspRows[name] : await readInspectorRow(name);
+      if (seq !== _adminChoiceSeq || workingElsewhere(row)) return;   // 읽는 사이에 새로 고른 것이 있으면 그것이 이긴다
+    }
+  }
   await update(ref(db, `inspectors/${name}`), {
+    ...(adm && !view ? { workDev: workDevId(), workSeen: Date.now() } : {}),
     workMode: view ? 'view' : 'work',
     assignVoyage: view ? '' : String(choice.voyageKey || ''),
     assignEquip: view ? '' : String(choice.equip || ''),
@@ -3168,7 +3197,7 @@ export async function fbLogoutInspector(name) {
 }
 export function fbSubscribeInspectors(callback) {
   const r = ref(db, 'inspectors');
-  const unsub = onValue(r, (snap) => callback(snap.val() || {}));
+  const unsub = onValue(r, (snap) => { _inspRows = snap.val() || {}; callback(_inspRows); });
   return unsub;
 }
 
@@ -3264,7 +3293,10 @@ export async function fbSetInspectorActivity(name, voyageKey, mode, detail = nul
   //    lastActive 는 적어 «접속(online)» 은 보이되, workMode:'view' 로 «작업중» 에서 빠진다(inspectorStatus). 호출부(App 30초 틱·SearchPanel·GuidedWorkPanel)는 손대지 않는다.
   //  5.20: 관리자가 이 조에 호기 등록한 배가 있으면 다른 배·홈 화면에서도 작업자다(workMode 'work' 유지 · 자리 기록은 그 배 화면일 때만 — 아래 myVoy).
   const _aReg = adminWorkRegNow();
+  const adm = isAdminUser(name);
   const viewOnly = isNotWorkerNow() && !_aReg;   // 4.30-03: 조회만·관리자 둘 다 작업자가 아니다(쓰기 문지기 assertCanWork 는 isViewOnlyNow 그대로 — 관리자는 쓴다)
+  //  두 기기 — 다른 기기에서 작업 중이면 관리자 기기는 아무것도 안 적는다(접속 시각도 그 기기의 것).
+  if (adm && (viewOnly || isAdminNow()) && workingElsewhere(_inspRows ? _inspRows[name] : await readInspectorRow(name))) return;
   if (viewOnly) { voyageKey = null; mode = null; detail = null; }
   //  ★ 3.50-03 (검수사 2026-09-15 «클로드가 원인인 버그 작업중이지도 않는 선박 노출» · «클로드가 작업중으로 보임») —
   //    **자리 기록은 «내가 고른 작업 선박» 화면일 때만 적는다.** 자유 열람(수석·검수사·테스터)은 작업자로 골라도 모든 선박을 보므로,
@@ -3290,6 +3322,14 @@ export async function fbSetInspectorActivity(name, voyageKey, mode, detail = nul
     // detail 없으면 작업 위치 정보 클리어(베이 미선택 등)
     payload.workEquip = null; payload.workBay = null; payload.workTier = null;
     payload.workRemain = null; payload.workAuto = null;
+  }
+  //  일하던 기기가 쉬거나 나갔다 — 로그인 때 못 비운 배·호기 칸을 이제 비운다.
+  if (adm && viewOnly && _inspRows && _inspRows[name] && _inspRows[name].assignVoyage) Object.assign(payload, { assignVoyage: '', assignEquip: '', workShift: null });
+  if (adm && !viewOnly) {
+    Object.assign(payload, { workDev: workDevId(), workSeen: Date.now() });
+    //  이 기기가 잠든 사이 다른 기기의 관리자 로그인이 배·호기 칸을 비웠으면 다시 적는다.
+    const row = _inspRows && _inspRows[name];
+    if (myVoy && row && !row.assignVoyage) Object.assign(payload, { assignVoyage: myVoy, assignEquip: String((_aReg ? _aReg.equip : getEquipNumber()) || ''), workShift: (_aReg ? _aReg.shift : myShiftNow()) || null });
   }
   await update(ref(db, `inspectors/${name}`), payload);
 }
@@ -4141,7 +4181,8 @@ function _logReport(voyageKey, report) {
   logWork(`${reportTitleOf(report)} 보고`, { voyageKey, mode: report.type === 'work_status' ? '' : (report.mode || ''), cn: report.cn });
 }
 export async function fbAddWorkReport(voyageKey, report) {
-  if (report && (report.type === 'crane_move' || report.type === 'external_pause')) assertCanWork('작업 보고'); else assertCanRecordWork('작업 보고');   // 5.12: 호기 이동·외부 중단 보고는 관리 기록(3.51-01 조 등록과 같은 성격) — 관리자에게 열어 둔다
+  const photoOnly = !!report && report.hasPhoto === true && (report.type === 'damage' || report.type === 'seal_error');   // 사진 보고의 글은 관리자도 호기 없이 남긴다
+  if (photoOnly || (report && (report.type === 'crane_move' || report.type === 'external_pause'))) assertCanWork('작업 보고'); else assertCanRecordWork('작업 보고');   // 5.12: 호기 이동·외부 중단 보고는 관리 기록(3.51-01 조 등록과 같은 성격) — 관리자에게 열어 둔다
   const ts = Math.max(Date.now(), _lastReportTs + 1); _lastReportTs = ts;
   const r = ref(db, `voyages/${voyageKey}/reports/${ts}`);
   //  ★ 4.46 — **모든 보고에 보낸 사람 이름을 남긴다**(보고 고치기는 보낸 사람만 — utils.canEditReport). 화면이 넘긴 이름(by)이 먼저, 없으면 이 기기의 오늘 이름.
@@ -4482,7 +4523,7 @@ async function _deletePhotos(voyageKey, ts) {
 // 사진 데이터 저장 (Firebase Realtime DB - base64, 작은 사진만)
 //   대용량은 별도 Storage 권장이지만 일단 RTDB로
 export async function fbAddPhotoReport(voyageKey, photoData, meta) {
-  assertCanRecordWork('사진 보고');
+  assertCanWork('사진 보고');   // 사진만 넣는 일은 관리자도 호기 등록 없이 된다
   const ts = Date.now();
   await _writePhoto(voyageKey, ts, {   // 3.61: photos/{항차}/{ts} + voyages/{항차}/photoIndex/{ts}
     ts,
@@ -4627,14 +4668,30 @@ export async function fbDeleteISO403Photo(voyageKey, mode, cn, photoTs) {
 //    실패 갈래 — ① 거절·오류: 던진다(창이 그대로 남고 까닭을 보인다) ② 8초 응답 없음: _ackOrQueue 가 «신호가 약해요» 를 알리고 놓는다(화면은 반영 · 연결되면 저장)
 //      ③ 두 기기가 겹침: 이미 등록된 컨의 기록자·시각은 덮지 않는다(사진만 더한다) ④ 이미 되돌린 것을 또 되돌림: 쓰지 않고 말한다 ⑤ 여러 대·사진은 한 번의 update 라 반쪽이 없다.
 const _frCns = (cns) => [...new Set((Array.isArray(cns) ? cns : [cns]).map((x) => String(x || '').trim().toUpperCase()).filter((x) => /^[A-Z]{4}\d{7}$/.test(x)))];
-const _frPhotoItem = (voyageKey, mode, ts, cns, data, by, kind) => ({ ts, data, type: kind === 'bb' ? 'bb' : 'fr', cn: cns[0], cns, by: by || '', voyageKey, mode });
+const _frPhotoItem = (voyageKey, mode, ts, cns, data, by, kind, slot) => ({ ts, data, type: kind === 'bb' ? 'bb' : 'fr', cn: cns[0], cns, by: by || '', voyageKey, mode, ...(slot ? { slot } : {}) });
 const _frPhotoMarks = (base, ts, cns, by, kind) => Object.fromEntries(cns.map((cn) => [`${base}/frPhoto/${cn}`, { ts, at: ts, by: by || '', kind: kind === 'bb' ? 'bb' : 'fr' }]));
+//  칸 자리(frShots) — 새 사진은 slot(없으면 칸 안 정함 x{ts}). 덮이기 전의 frPhoto 한 장이 어느 칸에도 없으면 x{ts} 로 옮겨 둔다(옛 사진이 화면에서 안 사라지게).
+//    marks·shots = 지금 frPhoto·frShots(못 읽었으면 undefined — 옮기기만 건너뛴다). regOf(cn) = 그 컨 BB 등록의 at.
+function _frShotPatch(base, ts, cns, by, kind, slot, marks, shots, regOf) {
+  const out = {}, bb = kind === 'bb';
+  const reg = (cn) => (bb && regOf(cn) ? { reg: regOf(cn) } : {});
+  for (const cn of cns) {
+    const old = marks && marks[cn];
+    if (old && old.ts && shots !== undefined && !Object.values((shots && shots[cn]) || {}).some((x) => x && x.ts === old.ts)) {
+      out[`${base}/frShots/${cn}/x${old.ts}`] = { ...old, ...(old.kind === 'bb' && regOf(cn) ? { reg: regOf(cn) } : {}) };
+    }
+    out[`${base}/frShots/${cn}/${slot || `x${ts}`}`] = { ts, at: ts, by: by || '', kind: bb ? 'bb' : 'fr', ...reg(cn) };
+  }
+  return out;
+}
+let _frLastTs = 0;   // 앨범에서 석 장을 잇따라 넣어도 photos/{ts} 가 겹치지 않게
+const _frTs = () => (_frLastTs = Math.max(Date.now(), _frLastTs + 1));
 export async function fbSetBbFull(voyageKey, cns, by, photoData = '') {
   assertCanRecordWork('BB 화물 등록');
   const mode = 'loading', list = _frCns(cns);
   if (!voyageKey || !list.length) throw new Error('등록할 FR 번호가 없습니다');
   if (!String(by || '').trim()) throw new Error('검수원을 먼저 선택하세요');
-  const base = `voyages/${voyageKey}/${mode}`, now = Date.now();
+  const base = `voyages/${voyageKey}/${mode}`, now = _frTs();
   const cur = (await _peekRead(ref(db, `${base}/bbFull`))) || {};   // 못 읽으면 모르는 채 적는다(막지 않는다)
   const already = list.filter((cn) => cur[cn] && cur[cn].on === true), todo = list.filter((cn) => !already.includes(cn));
   if (already.length) _writeNotice(`${already.map((cn) => `${cn} 는 이미 BB 화물로 등록돼 있어요${cur[cn].by ? `(${cur[cn].by} ${_hhmm(cur[cn].at)})` : ''}`).join(' · ')}`);
@@ -4648,7 +4705,11 @@ export async function fbSetBbFull(voyageKey, cns, by, photoData = '') {
     patch[`${base}/bbFull/${cn}/by`] = by;
     patch[`${base}/bbFull/${cn}/hist/${now}`] = { act: 'on', at: now, by, ...(photoData ? { photoTs: now } : {}) };
   }
-  if (photoData) await _ackOrQueue(_writePhoto(voyageKey, now, _frPhotoItem(voyageKey, mode, now, group, photoData, by, 'bb'), { ...patch, ..._frPhotoMarks(base, now, group, by, 'bb') }), 'BB 화물 등록');
+  if (photoData) {
+    const [marks, shots] = await Promise.all([_peekRead(ref(db, `${base}/frPhoto`)), _peekRead(ref(db, `${base}/frShots`))]);
+    const regOf = (cn) => (todo.includes(cn) ? now : cur[cn] && cur[cn].at);
+    await _ackOrQueue(_writePhoto(voyageKey, now, _frPhotoItem(voyageKey, mode, now, group, photoData, by, 'bb'), { ...patch, ..._frPhotoMarks(base, now, group, by, 'bb'), ..._frShotPatch(base, now, group, by, 'bb', '', marks, shots, regOf) }), 'BB 화물 등록');
+  }
   else await _ackOrQueue(update(ref(db), patch), 'BB 화물 등록');
   return { ok: true, done: todo, already: already.length > 0, photoTs: photoData ? now : 0 };
 }
@@ -4660,7 +4721,7 @@ export async function fbClearBbFull(voyageKey, cn0, by, fallbackCns = []) {
   if (!voyageKey || !cn) throw new Error('되돌릴 FR 번호가 없습니다');
   if (!String(by || '').trim()) throw new Error('검수원을 먼저 선택하세요');
   const base = `voyages/${voyageKey}/loading`, now = Date.now();
-  const [cur, ph] = await Promise.all([_peekRead(ref(db, `${base}/bbFull`)), _peekRead(ref(db, `${base}/frPhoto`))]);
+  const [cur, ph, sh] = await Promise.all([_peekRead(ref(db, `${base}/bbFull`)), _peekRead(ref(db, `${base}/frPhoto`)), _peekRead(ref(db, `${base}/frShots`))]);
   let list;
   if (cur === undefined) list = _frCns([cn, ...fallbackCns]);
   else {
@@ -4679,18 +4740,29 @@ export async function fbClearBbFull(voyageKey, cn0, by, fallbackCns = []) {
     patch[`${base}/bbFull/${x}/off_by`] = by;
     patch[`${base}/bbFull/${x}/hist/${now}`] = { act: 'off', at: now, by, ...(p && p.ts ? { photoTs: p.ts } : {}) };
     if (p) patch[`${base}/frPhoto/${x}`] = null;
+    for (const [id, s] of Object.entries((sh && sh[x]) || {})) if (s && s.kind === 'bb') patch[`${base}/frShots/${x}/${id}`] = null;   // 벌크 사진 칸도 걷는다(사진 원본은 남는다)
   }
   await _ackOrQueue(update(ref(db), patch), 'BB 화물 등록 되돌리기');
   return { ok: true, done: list };
 }
-//  FR 사진 붙이기 — 확인 전이든 뒤든 언제나. cns 가 여럿이면(같은 화물의 FR) 사진 한 장을 함께 쓴다.
-export async function fbSaveFrPhoto(voyageKey, mode, cns, photoData, by, kind = 'fr') {
-  assertCanRecordWork('FR 사진');
+//  FR 사진 붙이기 — 확인 전이든 뒤든 언제나. cns 가 여럿이면(같은 화물의 FR) 사진 한 장을 함께 쓴다. slot = bbCargo.FR_SLOTS 의 열쇠.
+export async function fbSaveFrPhoto(voyageKey, mode, cns, photoData, by, kind = 'fr', slot = '') {
+  assertCanWork('FR 사진');
   const list = _frCns(cns);
   if (!voyageKey || !list.length || !photoData) throw new Error('사진 또는 컨 번호가 없습니다');
-  const ts = Date.now(), base = `voyages/${voyageKey}/${mode}`;
-  await _ackOrQueue(_writePhoto(voyageKey, ts, _frPhotoItem(voyageKey, mode, ts, list, photoData, by, kind), _frPhotoMarks(base, ts, list, by, kind)), 'FR 사진');
+  const ts = _frTs(), base = `voyages/${voyageKey}/${mode}`, to = FR_SLOTS.some(([k]) => k === slot) ? slot : '';
+  const [marks, shots, regs] = await Promise.all([_peekRead(ref(db, `${base}/frPhoto`)), _peekRead(ref(db, `${base}/frShots`)), kind === 'bb' ? _peekRead(ref(db, `${base}/bbFull`)) : null]);
+  const extra = { ..._frPhotoMarks(base, ts, list, by, kind), ..._frShotPatch(base, ts, list, by, kind, to, marks, shots, (cn) => regs && regs[cn] && regs[cn].at) };
+  await _ackOrQueue(_writePhoto(voyageKey, ts, _frPhotoItem(voyageKey, mode, ts, list, photoData, by, kind, to), extra), 'FR 사진');
   return ts;
+}
+//  칸 바꾸기 — moves = bbCargo.frArrange 가 만든 { 컨/열쇠: 값|null }. 사진 본체와 frPhoto 는 그대로 둔다.
+export async function fbArrangeFrPhoto(voyageKey, mode, moves) {
+  assertCanWork('FR 사진 칸 바꾸기');
+  const patch = Object.fromEntries(Object.entries(moves || {}).map(([k, v]) => [`voyages/${voyageKey}/${mode}/frShots/${k}`, v]));
+  if (!voyageKey || !Object.keys(patch).length) return false;
+  await _ackOrQueue(update(ref(db), patch), 'FR 사진 칸 바꾸기');
+  return true;
 }
 
 // M3.5.6-fix: 테스트 데이터 삭제 함수들 (수석검수만 사용)

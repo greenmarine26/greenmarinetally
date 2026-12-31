@@ -221,7 +221,7 @@ async function bundle(root, out) {
     ok(/제 새 폰/.test(await row('MINE3')), '대기 중 신청은 주인 것이어도 보인다');
     const list = await pg.innerText('[data-dbreq]'); ok((list.match(/아직 안 들어옴/g) || []).length === 1 && /아직 안 들어옴/.test(await row('HAND')), '«아직 안 들어옴»은 정말 안 들어온 남의 기기에만(주인·공용 PC 줄에 없음)');
     ok(/거둔PC/.test(await row('PCOFF')) && /거둠/.test(await row('PCOFF')), '거둔 공용 PC 는 보통 목록에 «거둠»으로 남는다');
-    ok(!/🖥/.test(await row('CONE1')) && await pg.innerText('[data-dbreq-ok="CONE1"]') === '승인', '콘앱 신청은 같은 글이 있어도 공용 PC 로 보지 않는다');
+    ok(!/🖥/.test(await row('CONE1')) && /까지 열기/.test(await pg.innerText('[data-dbreq-row="CONE1"] [data-gu-go]')), '콘앱 신청은 같은 글이 있어도 공용 PC 로 보지 않는다');   // 새 창구의 콘앱 줄은 «승인» 대신 기간 고르기 상자
     ok(/출입 요청 4건/.test(await pg.innerText('[data-dbreq-toggle]')), '대기 건수(공용 신청 포함)', await pg.innerText('[data-dbreq-toggle]'));
     if (SHOTS) { const keep = JSON.parse(JSON.stringify(S.tree)); for (const u of ['PCFAKE', 'PCOWN', 'PCOFF', 'MINE3', 'HAND']) { delete J.tally[u]; } delete J.cone; const g = await P.open('?panel'); await g.click('[data-dbreq-toggle]'); await g.waitForSelector('[data-dbreq-row]'); await g.setViewportSize({ width: 420, height: 420 }); await shot(g, 'shot_2_관리앱목록.png'); await g.close(); S.tree.db_req = keep.db_req; }
     {   // 이 폰의 앞일 — 승인 · 거둠 · 거부 · 없음
@@ -235,7 +235,7 @@ async function bundle(root, out) {
     {   // 5.58-04 저절로 알린 줄
       S.put('db_req/tally/AUTO1', { app: 'tally', st: 'wait', name: '이형출', memo: '[자동] 쓰던 기기가 막혀 앱이 보냄', dev: 'uika75vosqcp', at: t - 90e3 }); await pg.click('[data-dbreq-toggle]'); await pg.click('[data-dbreq-toggle]'); await sleep(400);
       ok(await pg.innerText('[data-dbreq-ok="AUTO1"]') === '긴급 승인' && await pg.isVisible('[data-dbreq-auto="AUTO1"]') && !/💬/.test(await row('AUTO1')), '저절로 알린 줄 — ⚡ 안내와 [긴급 승인]', await row('AUTO1'));
-      const order = await pg.evaluate(() => [...document.querySelectorAll('[data-dbreq-row]')].map((e) => !!e.querySelector('[data-dbreq-ok]'))); ok(order.indexOf(false) < 0 || !order.slice(order.indexOf(false)).includes(true), '기다리는 줄이 모두 처리 끝난 줄보다 위', order); await shot(pg, 'shot_2a_긴급승인.png');
+      const order = await pg.evaluate(() => [...document.querySelectorAll('[data-dbreq-row]')].map((e) => e.hasAttribute('data-dbreq-ask') || !!e.querySelector('[data-dbreq-ok]'))); ok(order.indexOf(false) < 0 || !order.slice(order.indexOf(false)).includes(true), '기다리는 줄이 모두 처리 끝난 줄보다 위', order); await shot(pg, 'shot_2a_긴급승인.png');
       await pg.click('[data-dbreq-ok="AUTO1"]'); await sleep(400); ok(S.at('db_req/tally/AUTO1').st === 'ok' && S.at('db_allow/AUTO1/apps/tally') && !(await pg.isVisible('[data-dbreq-auto="AUTO1"]')), '  누르면 출입증이 나온다(실제 창구)');
     }
     await pg.click('[data-dbreq-ok="PCWAIT"]'); await sleep(400); ok(S.at('db_req/tally/PCWAIT').st === 'ok' && S.at('db_allow/PCWAIT/apps/tally') && /공용 PC 4대/.test(await pg.innerText('[data-dbreq-pcs]')), '[공용 PC로 승인] — 실제 창구가 받고 묶음으로 옮겨 간다');

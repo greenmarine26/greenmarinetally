@@ -4,8 +4,9 @@
 //   검수사 2026-11-07 05:46 «야간 근무시간이 정해져 있습니다. 활동은 없지만 그 검수원이 3호기에서 작업하고 있는건 맞습니다»
 //   ⚠ 앱을 닫아 로그아웃이 안 된 채 남은 사람이 호기를 영원히 막지 않게, 마지막 활동이 속한 근무조(주간 08:00~17:30 · 야간 19:00~익일 06:30)가 끝나고 30분이 지나면 놓아준다.
 //   (4.75 — 앞 판은 마지막 활동 4시간 고정이라 입력 없이 지켜보는 야간 근무자가 한밤에 풀렸다)
-import { holderShiftOf, sameHoldShift, shiftAt } from './workShift.js';   // 4.79: 호기 보유 키 = 항차+호기+조
-import { displayRole } from './staffList.js';   // 5.44-02: 수석 판정은 직책 한 벌(staffList.displayRole — «부장(수석검수)» → «수석검수»). staffList 는 import 가 없어 순환이 없다
+import { holderShiftOf, isNoShiftShip, sameHoldShift, shiftAt } from './workShift.js';   // 4.79: 호기 보유 키 = 항차+호기+조
+import { canOpenChief, displayRole, isHiddenStaff } from './staffList.js';   // 5.44-02: 수석 판정은 직책 한 벌(staffList.displayRole — «부장(수석검수)» → «수석검수»). staffList 는 import 가 없어 순환이 없다
+import { isOwnerName } from './adminGuard.js';
 export function equipHoldUntil(at) {
   const KST = 9 * 3600 * 1000, H = 3600 * 1000;
   const k = new Date(at + KST);
@@ -15,6 +16,33 @@ export function equipHoldUntil(at) {
   return end + 0.5 * H;
 }
 const SKIP_HOLDERS = ['클로드'];
+
+/** 조를 묻지 않고 시간 제한도 두지 않는 사람 — 자유 열람(수석·부수석·테스터·소유자·개발 열람)과 관리자(소유자·클로드·클로드2). workChoice 도 이 한 벌을 다시 낸다. */
+export function isShiftExempt(name) {
+  const n = String(name || '').trim();
+  return !!n && (canOpenChief(n, isOwnerName(n)) || isHiddenStaff(n));
+}
+//  검수사 2026-11-08 «만약 야간조인데 지금 접속해 있다면 그인원은 보기만 하러 온것입니다» — 고른 조가 끝나고 30분이 지나면 만지고 있어도 근무자가 아니다.
+/** 명단 한 줄이 고른 조의 근무 끝+30분(ms). 조를 안 고른 옛 줄·조 없는 배·면제 인원은 0(종전 판정만). */
+export function shiftUntilOf(i) {
+  const s = i && i.workShift, at = Number(i && i.assignAt) || 0;
+  if ((s !== 'day' && s !== 'night') || !at || isShiftExempt(i.name) || isNoShiftShip(null, i.assignVoyage)) return 0;
+  if (shiftAt(at) === s) return equipHoldUntil(at);
+  if (i.offShift) {   // 근무시간 밖에 «작업자로 전환» — 곧(3시간 30분 안) 시작할 조면 그 조 끝, 아니면(연장) 지금 시간대 끝
+    const cur = equipHoldUntil(at);
+    return cur - at <= 12600000 ? equipHoldUntil(cur) : cur;
+  }
+  const t = [at + 600000, at - 600000].find((x) => shiftAt(x) === s);   // 10분 = 기기 시계와 서버 시각의 어긋남(«전환» 줄은 위에서 먼저 봤다)
+  if (t) return equipHoldUntil(t);
+  //  끝난 뒤 다시 적힌 줄(호기 맞춤·교대) — 고른 조의 지난 끝
+  const DAY = 86400000, KST = 32400000;
+  const end = Math.floor((at + KST) / DAY) * DAY - KST + (s === 'day' ? 17.5 : 6.5) * 3600000;
+  return (end > at ? end - DAY : end) + 1800000;
+}
+export function isShiftOver(i, now = Date.now()) {
+  const u = shiftUntilOf(i);
+  return !!u && now > u;
+}
 
 //  지금 쥔 호기 — 로그인 때 지정(assignEquip)과 작업 중 바꾼 호기(workEquip) 가운데 더 나중에 정한 쪽(4.74: 작업 중 바꾸는 길도 같은 판정).
 //    5.44-02: equipHoldersOf 안에 있던 식을 그대로 꺼냈다 — 수석 «호기 고름» 판정(chiefDeskOf)이 같은 한 벌을 쓴다.
@@ -35,7 +63,7 @@ export function equipHoldersOf(inspectors, voyageKey, myName, now = Date.now(), 
     if (!sameHoldShift(voyageKey, holderShiftOf(i), mine)) continue;   // 4.79: 다른 조가 쥔 같은 호기는 막지 않는다
     if (i.loggedOutAt && i.loginAt && i.loggedOutAt > i.loginAt) continue;
     const at = Number(i.lastActive) || Number(i.assignAt) || 0;
-    if (!at || now > equipHoldUntil(at)) continue;
+    if (!at || now > equipHoldUntil(at) || isShiftOver(i, now)) continue;
     out.push({ name: i.name, equip: curEq });
   }
   return out;
@@ -58,7 +86,7 @@ export function standbyNamesOf(inspectors, voyageKey, activeNames = [], visible 
     if (chiefDeskOf(i, voyageKey)) continue;   // 5.44-02: 호기를 고르지 않은 수석은 «대기»가 아니다 — chiefDeskNamesOf 가 «(수석)» 으로 낸다
     if (i.loggedOutAt && i.loginAt && i.loggedOutAt > i.loginAt) continue;
     const at = Number(i.lastActive) || Number(i.assignAt) || 0;
-    if (!at || now > equipHoldUntil(at)) continue;
+    if (!at || now > equipHoldUntil(at) || isShiftOver(i, now)) continue;
     if (!visible(i.name)) continue;
     out.push(i.name);
   }

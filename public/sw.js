@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 27.01.001';
-const NOTE = '27.01 새해부터 판 번호를 해와 달로 적습니다. 앱을 쓰는 법은 그대로입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 27.01.002';
+const NOTE = '27.01 교대가 끝난 사람 이름은 30분 뒤 내려가고 베이 그림이 옆으로 쏠리지 않습니다. FR 사진은 세 장까지 넣고 콘앱은 쓸 기간을 고릅니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

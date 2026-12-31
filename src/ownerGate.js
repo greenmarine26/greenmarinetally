@@ -8,7 +8,7 @@ import { coneDevBoard, ownerDayKeys, skipDevices, OWNER_LOG_DAYS } from './owner
 import { pendingUseReqs, useReqCountsOf, useReqCountText, useReqHistory, useReqWasCutText, lastOkUseReq, retiredPeople, fmtUseReqAt, coneDevShort, CONE_TTL_HOURS, USE_REQ_REACHED } from './useReq.js';
 import { fmtConeDev, normConeDevInput } from './coneAllow.js';
 
-const H = 3600e3;
+const H = 3600e3, DAY = 24 * H, MIN = 60e3;
 export const WAIT_SHOW = 5;            // 기다리는 줄은 다섯까지, 넘으면 [더보기]
 export const WAIT_OLD_MS = 24 * H;     // 하루 넘은 것은 아래로 접는다
 export const CONE_TTL_MS = CONE_TTL_HOURS * H;
@@ -32,6 +32,15 @@ const sameKey = (a, b) => a.uid === b.uid && a.app === b.app;
 // ── 때 글자(모두 한국 시각) ──
 const md = (ms) => fmtUseReqAt(ms).slice(0, 5);
 export const hmText = (ms) => fmtUseReqAt(ms).slice(6);
+const kstDayNo = (ms) => Math.floor((ms + 9 * H) / (24 * H));
+/** 닫히는 때 글 — 오늘 «23:33» · «내일 02:23» · 모레부터 «1월 5일 17:50»(300일 넘게 남으면 해까지). 0(없음·모름)은 '' */
+export function closeText(ms, now) {
+  if (!num(ms)) return '';
+  const k = new Date(ms + 9 * H), ahead = kstDayNo(ms) - kstDayNo(now);
+  if (ahead === 0) return hmText(ms);
+  if (ahead === 1) return `내일 ${hmText(ms)}`;
+  return `${ms - now > 300 * DAY ? `${k.getUTCFullYear()}년 ` : ''}${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${hmText(ms)}`;
+}
 /** «오늘 08:45» · «어제 14:39» · «12-21 16:36» · 0 이면 '' */
 export function whenText(ms, now) {
   if (!num(ms)) return '';
@@ -44,13 +53,75 @@ export function waitedText(ms) {
   return d ? `${d}일${h % 24 ? ` ${h % 24}시간` : ''}` : h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
 }
 
+// ── 콘앱 사용 기간 — 모드 셋 · 고르기 상자(GateUntil)의 판정 ──
+export const MODE_NAME = { general: '일반', contact: '이름·연락처 있음', term: '터미널 근무자' };
+export const USE_GROUPS = [
+  { k: 'general', note: '연락처 없어도 됩니다', picks: [['h18', '18시간'], ['d3', '3일']] },
+  { k: 'contact', note: '', picks: [['w1', '1주일'], ['m1', '한 달'], ['m3', '석 달']] },
+  { k: 'term', note: '이름·연락처·터미널', picks: [['life', '제한 없이']] },
+];
+const RANK = { general: 0, contact: 1, term: 2 };
+/** 그 폰(mode)이 고를 수 없는 묶음(g)이면 까닭 */
+export function lockedWhy(g, mode) {
+  if (RANK[g] <= RANK[mode]) return '';
+  return mode === 'contact' ? '터미널을 안 냈습니다' : g === 'contact' ? '이름·연락처를 안 냈습니다' : '이름·연락처·터미널을 안 냈습니다';
+}
+//  검수사가 여는 위쪽 한도와 10분 여유 — 창구(admit.js MODES.open · LIMIT_SLACK_MS)와 같다
+const OPEN_MAX = { general: [3 * DAY, '이름과 연락처가 없는 폰은 3일까지입니다.'], contact: [366 * DAY, '이름과 연락처가 있는 폰은 1년까지입니다.'], term: [366 * DAY, '터미널 근무자 폰도 때를 정하면 1년까지입니다.'] };
+const limitWhy = (until, mode, now) => (until <= now ? '이미 지난 때입니다. 다시 골라 주십시오.' : until > now + OPEN_MAX[mode][0] + 10 * MIN ? OPEN_MAX[mode][1] : '');
+/** 달력의 n 달 뒤 같은 날짜·시각(한국 시각) — 그 달에 그 날이 없으면 그 달 마지막 날 */
+export function addMonths(ms, n) {
+  const k = new Date(ms + 9 * H), y = k.getUTCFullYear(), m = k.getUTCMonth() + n;
+  return k.setUTCFullYear(y, m, Math.min(k.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())) - 9 * H;
+}
+const pickAt = (k, from) => (k === 'h18' ? from + CONE_TTL_MS : k === 'd3' ? from + 3 * DAY : k === 'w1' ? from + 7 * DAY : addMonths(from, k === 'm1' ? 1 : 3));
+/** 폰이 원한 때 — 연장 요청(what.kind 'ext')이나 «언제까지»를 적은 요청('req'). 없으면 0 */
+export const wantOf = (what) => (what.kind === 'ext' ? num(what.row.ext && what.row.ext.until) : what.kind === 'req' ? num(what.row.want) : 0);
+/** 미리 고를 것 — what { kind:'req'|'who'|'ext'|'change', row } → { k, why } */
+export function untilInit(what, now) {
+  const r = what.row, mode = r.mode || 'general', want = wantOf(what);
+  if (what.kind === 'change') return { k: num(r.life) ? 'h18' : '' };
+  if (!want) return { k: { general: 'h18', contact: 'w1', term: 'life' }[mode] };
+  const why = limitWhy(want, mode, now);
+  return why ? { k: '', why: `원하는 때 ${closeText(want, now)} — ${why}` } : { k: 'want' };
+}
+/**
+ * 고른 것 sel({ k } · 직접 고쳤으면 { k:'at', at }) → { ok, life, until(0 = 없음), why(안 되는 까닭), twice(두 번 눌러야), send(창구에 보낼 act·until), label, outline }.
+ *   두 번 — 제한 없이 열기 · 지금 열린 폰의 닫히는 때를 당기기(제한 없음·때를 모름에서 정하는 것도). 기다리는 요청의 18시간은 until 을 보내지 않는다(누른 때부터 18시간)
+ */
+export function untilPlan(what, sel, now) {
+  const r = what.row, mode = r.mode || 'general', life = sel.k === 'life';
+  const until = life || !sel.k ? 0 : sel.k === 'at' ? sel.at : sel.k === 'want' ? wantOf(what) : pickAt(sel.k, Math.floor(now / MIN) * MIN);
+  const why = life ? lockedWhy('term', mode) : sel.k ? limitWhy(until, mode, now) : '';
+  const open = what.kind !== 'req' && isLive(r, now);
+  const short = open && !life && !!until && (num(r.life) > 0 || !num(r.exp) || until < r.exp);
+  const act = life ? 'life' : what.kind === 'req' ? 'ok' : 'set', t = closeText(until, now);
+  const label = !sel.k ? '언제까지인지 골라 주십시오' : why ? '이 때로는 안 됩니다' : life ? '제한 없이 열기 (두 번 누르기)'
+    : short ? `${t}에 닫히게 바꾸기${num(r.life) ? '' : ' (두 번 누르기)'}` : what.kind === 'change' ? `${t}까지로 바꾸기` : `${t}까지 열기`;
+  return { ok: !!sel.k && !why, life, until, why, twice: life || short, send: act === 'life' || (act === 'ok' && sel.k === 'h18') ? { act } : { act, until }, label, outline: short };
+}
+/** 콘앱에 답한 뒤의 글 — send { act, until } · dead 시간이 지나 닫힌 폰 · change 열린 폰의 때만 바꿈(요청에 답한 것이 아니다) */
+export function doneText(title, send, { dead, change, now }) {
+  const t = send.until ? closeText(send.until, now) : '', kept = dead ? '' : ' 열린 시간은 그대로입니다.';
+  if (send.act === 'extno' || send.act === 'whono') return `${title} ${send.act === 'extno' ? '연장 요청을' : '신청을'} 거부했습니다.${kept}`;
+  if (send.act === 'life') return `${title} 기간 제한 없이 열었습니다.`;
+  return change ? `${title} ${t}에 닫히게 바꿨습니다.` : `${title} 열었습니다. ${t ? `${t}에 닫힙니다.` : '18시간 뒤 저절로 닫힙니다.'}`;
+}
+export const telText = (ph) => String(ph || '').replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
+/** 콘앱 기기인식번호 전체 «TT98 JEQB 0001» */
+export const devFull = (dev) => upDev(dev);
+
 // ── 줄 하나의 판정 ──
 /** 지금 열려 있는가 — 창구가 passed 라 했고 그 뒤 닫히는 때가 지나지 않았다(화면을 켜 둔 사이 끝난 콘앱을 거른다) */
 export const isLive = (r, now) => !!r && r.passed === true && !(num(r.exp) && r.exp <= now);
 /** 내 기기 이름 — «클로드»·«솜이폰», 아니면 '' */
 export const mineOf = (r) => MY_UID_HEADS[String((r && r.uid) || '').slice(0, 12)] || '';
-/** 줄 이름 — 검수앱은 이름, 콘앱은 기기인식번호 앞 여덟 자 «TT98 JEQB» */
-export const titleOf = (r) => (r.app === 'cone' ? upDev(r.dev).slice(0, 9) || '(번호 없음)' : r.name || '(이름 없음)');
+/** 화면에 보일 터미널 이름 — 줄의 mode 가 term 이거나 기다리는 신청(who.st 'wait')일 때만. 거부한 신청의 터미널 이름은 열린 폰에 남기지 않는다 */
+export const shownTm = (r) => (r && r.who && (r.mode === 'term' || r.who.st === 'wait') && r.who.tm) || '';
+/** 이름·연락처를 낸 콘앱 폰의 이름, 아니면 '' */
+export const coneName = (r) => (r.app === 'cone' && r.mode && r.mode !== 'general' && r.who && r.who.nm) || '';
+/** 줄 이름 — 검수앱은 이름, 콘앱은 낸 이름이나 기기인식번호 앞 여덟 자 «TT98 JEQB» */
+export const titleOf = (r) => (r.app === 'cone' ? coneName(r) || upDev(r.dev).slice(0, 9) || '(번호 없음)' : r.name || '(이름 없음)');
 /** 이름 확인 한 마디 — k 'same'·'diff'·'none'(기록 없음)·'cone'·'pc'·''(창구가 안 줌) */
 export function nameCheck(r) {
   if (r.app === 'cone') return { k: 'cone', text: '이름 없음(콘앱)', names: [] };
@@ -82,7 +153,7 @@ function requestsOf(rows, lines) {
   const out = new Map(), byOpen = new Map();
   const put = (o, id) => { const k = `${o.uid}|${o.app}|${id}`; const e = out.get(k) || { uid: o.uid, app: o.app, dev: '', name: '', res: '', cut: false, at: 0 }; out.set(k, e); e.dev = e.dev || o.dev || ''; e.name = e.name || o.name || ''; return e; };
   for (const l of lines || []) {
-    if (!['ok', 'no', 'revoke', 'renew'].includes(l.act)) continue;
+    if (!['ok', 'no', 'revoke', 'renew', 'life', 'set'].includes(l.act)) continue;
     const id = num(l.reqAt) || byOpen.get(`${l.uid}|${l.app}|${l.openAt}`) || `o${num(l.openAt) || l.at}`;
     if (num(l.openAt)) byOpen.set(`${l.uid}|${l.app}|${l.openAt}`, id);
     const e = put(l, id);
@@ -121,8 +192,8 @@ export function requestCount(r, src) {
 export function priorOf(r, src) {
   const rows = rowsOf(src.list) || [], all = [];
   for (const l of linesOf(src.past) || []) {
-    if (l.app !== r.app || !['ok', 'no', 'revoke', 'renew'].includes(l.act)) continue;
-    if (l.uid === r.uid ? num(l.reqAt) !== r.at || l.act === 'revoke' : r.dev && l.dev === r.dev && l.at < r.at) all.push({ act: l.act === 'renew' ? 'ok' : l.act, at: l.at, why: l.why || '' });
+    if (l.app !== r.app || !['ok', 'no', 'revoke', 'renew', 'life', 'set'].includes(l.act)) continue;
+    if (l.uid === r.uid ? num(l.reqAt) !== r.at || l.act === 'revoke' : r.dev && l.dev === r.dev && l.at < r.at) all.push({ act: ['renew', 'life', 'set'].includes(l.act) ? 'ok' : l.act, at: l.at, why: l.why || '' });
   }
   if (num(r.openAt)) all.push({ act: 'ok', at: r.openAt, why: '' });
   const b = beforeOf(r, rows);
@@ -147,20 +218,42 @@ const daysText = (u) => (!u || u.days == null ? '' : u.days ? `${OWNER_LOG_DAYS}
 export function nameWaits(src) {
   return pendingUseReqs(src.useTree, { staffOff: src.staffOff, skip: [src.owner, ...(src.hidden || [])], roleOf: src.roleOf, deleted: src.deleted }).filter((q) => q.kind === 'tally');
 }
+/** 전에 기간 제한 없이 열었던 콘앱 폰인가(같은 기기인식번호 — 창구 기록의 life 줄 · 목록의 다른 줄). 알리기만 하고 저절로 열지 않는다 */
+export const wasLife = (r, src) => !!r.dev && ((linesOf(src.past) || []).some((l) => l.app === 'cone' && l.dev === r.dev && l.life)
+  || (rowsOf(src.list) || []).some((o) => o.app === 'cone' && o.dev === r.dev && o.uid !== r.uid && num(o.life)));
+/** 기다리는 것 — 요청 칸이 기다리면 한 줄, 승인된 콘앱 폰의 신청(who)·연장(ext)도 하나씩(기다리다 시간이 지나 닫혔어도 남는다). 창구 waitN 과 같은 셈 · 새 장과 지금 화면이 같이 쓴다 */
+export function askRows(rows) {
+  return (rows || []).flatMap((r) => {
+    if (r.st === 'wait') return [{ kind: 'req', key: `db/${r.app}/${r.uid}`, at: num(r.at), row: r }];
+    if (r.app !== 'cone' || r.st !== 'ok') return [];
+    return ['who', 'ext'].filter((k) => r[k] && r[k].st === 'wait').map((kind) => ({ kind, key: `${kind}/cone/${r.uid}`, at: num(r[kind].at), row: r }));
+  });
+}
+const clip = (t) => (t.length > 34 ? `${t.slice(0, 32)}…` : t);
 /**
  * 기다리는 줄 — { n(창구를 못 읽었으면 null), show(다섯까지), more, old(하루 넘은 것) }. 오래 기다린 차례. topKey 가 있으면 그 줄이 맨 위(QR).
- *   줄 = { key, from:'db'|'name', app, title, at, waited, tags:[{k,t,bad}], line, bad, hist, who, say, devText, count, days, prior, notes:[글], live, retired, row | q }
+ *   줄 = { key, from:'db'|'name', kind:'req'|'who'|'ext', btn:'ok'|'view'|'ext', app, title, at, waited, tags:[{k,t,bad}], line, bad, hist, who, say, devText, count, days, prior, notes:[글], live, retired, row | q }
+ *   연장 줄(kind 'ext')은 want(«…까지») · close(«지금은 …에 닫힘») · say(«사유»), 열린 폰이 시간이 지나 닫혔으면 dead
+ *   «언제까지»를 적은 새 요청은 wantText. 때를 원한 줄(연장 포함)의 단추 — 한도 안이면 'ext'(send 를 그대로 보낸다), 넘었거나 지났으면 'view'
  */
 export function waitRows(src, topKey = '') {
   const rows = rowsOf(src.list), use = coneUse(src), gone = retiredSet(src), now = src.now;
-  const fin = (o) => { const waited = waitedText(now - o.at), t = o.tags[0]; return { ...o, waited, bad: o.bad || o.tags.some((x) => x.bad), line: `${t ? t.t + ' · ' : ''}${waited} 기다림` }; };
-  const db = (rows || []).filter((r) => r.st === 'wait').map((r) => {   // passed 여도 기다리는 줄에 남긴다 — 창구 waitN 과 같은 수이고 [열기]를 누르면 요청 칸이 마저 적힌다
-    const pc = !!sharedReqOf(r), auto = isAutoReq(r), who = nameCheck(r), prior = priorOf(r, src), count = requestCount(r, src), u = use && use.get(r.dev), live = isLive(r, now);
+  const fin = (o) => { const waited = waitedText(now - o.at), t = o.tags[0]; return { ...o, waited, bad: o.bad || o.tags.some((x) => x.bad), line: [...(o.head || [t && t.t]), `${waited} 기다림`].filter(Boolean).join(' · ') }; };
+  const db = askRows(rows).map(({ kind, key, at, row: r }) => {   // passed 여도 기다리는 줄에 남긴다 — 창구 waitN 과 같은 수이고 [열기]를 누르면 요청 칸이 마저 적힌다
+    const asked = kind === 'req', pc = !!sharedReqOf(r), auto = isAutoReq(r), who = nameCheck(r), prior = asked ? priorOf(r, src) : null, count = asked ? requestCount(r, src) : null, u = use && use.get(r.dev), live = isLive(r, now);
+    const mode = r.app === 'cone' ? r.mode : undefined, named = !!mode && mode !== 'general';
     const bad = !!(prior && prior.bad), was = !bad && !!((r.prevApproved && r.prevApproved.length) || (prior && prior.act === 'ok' && r.app === 'tally'));
-    const tags = [bad && { k: 'cut', t: '전에 막은 폰', bad: true }, pc && { k: 'pc', t: '공용 PC' }, auto && { k: 'auto', t: '쓰던 폰' }, was && { k: 'prev', t: '전에 승인된 폰' }].filter(Boolean);
-    const hist = [bad ? prior.text : '', ...(pc ? ['들어올 때마다 비밀번호'] : auto ? ['앱이 보냄', who.text] : r.app === 'cone' ? (bad ? [] : [count && count.text, daysText(u)]) : [bad ? '' : count && count.text, who.text])].filter(Boolean).join(' · ');
-    const notes = [live && '이미 열려 있습니다. [열기]를 누르면 요청이 정리됩니다.', auto && '앱이 저절로 알린 것입니다(요청서 아님). 본인에게 확인하고 여십시오.', auto && !prior && linesOf(src.past) && '이 폰을 전에 승인한 기록이 없습니다.', gone.has(r.name) && r.app === 'tally' && '퇴사자 이름입니다.'].filter(Boolean);
-    return fin({ key: `db/${r.app}/${r.uid}`, from: 'db', app: r.app, title: titleOf(r), at: num(r.at), tags, hist, who, say: sayOf(r), devText: upDev(r.dev), count, days: u ? u.days : null, prior, notes, live, retired: r.app === 'tally' && gone.has(r.name), row: r });
+    const tags = asked ? [bad && { k: 'cut', t: '전에 막은 폰', bad: true }, pc && { k: 'pc', t: '공용 PC' }, auto && { k: 'auto', t: '쓰던 폰' }, was && { k: 'prev', t: '전에 승인된 폰' }].filter(Boolean) : [];
+    const dev = `기기인식번호 ${upDev(r.dev).slice(0, 9)}`;
+    const hist = [bad ? prior.text : '', ...(pc ? ['들어올 때마다 비밀번호'] : auto ? ['앱이 보냄', who.text]
+      : kind === 'ext' ? [] : named ? [shownTm(r), dev] : r.app === 'cone' ? (bad ? [] : [count && count.text, daysText(u)]) : [bad ? '' : count && count.text, who.text])].filter(Boolean).join(' · ');
+    const notes = asked ? [live && '이미 열려 있습니다. [열기]를 누르면 요청이 정리됩니다.', auto && '앱이 저절로 알린 것입니다(요청서 아님). 본인에게 확인하고 여십시오.', auto && !prior && linesOf(src.past) && '이 폰을 전에 승인한 기록이 없습니다.', gone.has(r.name) && r.app === 'tally' && '퇴사자 이름입니다.'].filter(Boolean) : [];
+    const ext = kind === 'ext' ? { want: `${closeText(r.ext.until, now)}까지`, close: live && num(r.exp) ? `지금은 ${closeText(r.exp, now)}에 닫힘` : '', say: r.ext.why ? `«${clip(r.ext.why)}»` : '' } : {};
+    const want = asked ? num(r.want) : 0;
+    const now2 = kind === 'ext' || (want && !live) ? untilPlan({ kind, row: r }, { k: 'want' }, now) : null;
+    const btn = now2 ? (now2.ok && !now2.twice ? 'ext' : 'view') : kind === 'who' || (named && !live) ? 'view' : 'ok';
+    return fin({ key, from: 'db', kind, btn, app: r.app, title: titleOf(r), at, tags, head: mode ? [MODE_NAME[mode], tags[0] && tags[0].t, kind === 'ext' ? '시간 연장 요청' : kind === 'who' ? '열린 폰의 신청' : ''] : null,
+      dead: !asked && !live, ...ext, wantText: want ? `원하는 때 ${closeText(want, now)}까지` : '', send: btn === 'ext' ? now2.send : null, hist, who, say: kind === 'ext' ? ext.say : sayOf(r), devText: upDev(r.dev), count, days: u ? u.days : null, prior, notes, live, retired: r.app === 'tally' && gone.has(r.name), row: r });
   });
   const named = nameWaits(src).map((q) => {
     const cut = useReqWasCutText(src.reqLog || {}, 'tally', q.id, q.rec), ct = src.reqLog ? useReqCountText(useReqCountsOf(src.reqLog, 'tally', q.id)) : '', dev = normConeDevInput(q.rec.dev);
@@ -172,12 +265,15 @@ export function waitRows(src, topKey = '') {
   const fresh = [...top, ...rest.filter((w) => now - w.at <= WAIT_OLD_MS)];
   return { n: rows ? all.length : null, show: fresh.slice(0, WAIT_SHOW), more: fresh.slice(WAIT_SHOW), old: rest.filter((w) => now - w.at > WAIT_OLD_MS) };
 }
-/** «마지막 11:24 MILZ · 16:41에 엶» — 기다리는 줄이 없을 때. 처리한 요청이 없으면 '' */
-export function lastRequestText(src) {
+/** 콘앱 폰이 낸 이름 — 거부·막은 뒤 번호가 지워져 일반이 된 폰도 이름은 남는다. 안 냈으면 '' */
+const givenName = (r) => (r.who && r.who.nm) || r.name || '';
+/** «마지막 11:24 MILZ · 16:41에 엶» — 기다리는 줄이 없을 때. [앞, 이름 낸 콘앱 폰의 번호(화면은 작게) 또는 '', 뒤] · 처리한 요청이 없으면 null */
+export function lastRequestParts(src) {
   const r = (rowsOf(src.list) || []).filter((x) => x.st !== 'wait' && num(x.at) && !x.owner && !mineOf(x)).sort((a, b) => b.at - a.at)[0];
-  if (!r) return '';
+  if (!r) return null;
+  const nm = r.app === 'cone' ? givenName(r) : '';
   const t = (ms) => whenText(ms, src.now).replace('오늘 ', ''), did = { ok: '엶', no: '거부함', revoked: '막음' }[r.st];
-  return `마지막 ${t(r.at)} ${r.app === 'cone' ? coneDevShort(r.dev) : titleOf(r)}${num(r.doneAt) && did ? ` · ${t(r.doneAt)}에 ${did}` : ''}`;
+  return [`마지막 ${t(r.at)} ${r.app === 'cone' ? nm || coneDevShort(r.dev) : titleOf(r)}`, nm ? coneDevShort(r.dev) : '', num(r.doneAt) && did ? ` · ${t(r.doneAt)}에 ${did}` : ''];
 }
 
 // ── 2. 검수앱 칩 · 공용 PC · 내 기기 ──
@@ -231,7 +327,6 @@ export function pcUsers(src) {
 // ── 로그인 안 함 ──
 export const NO_LOGIN = '로그인 안 함';
 export const USAGE_FLUSH_MS = 5 * 60e3;   // 사용량을 올리는 간격(usageMeter.js FLUSH_MS)
-const kstDayNo = (ms) => Math.floor((ms + 9 * H) / (24 * H));
 /**
  * 그 폰이 마지막으로 들어온 때에 이름을 고르지 않은 것이 확실한가 — 앱을 열기만 해도 창구는 들어온 때를 적고, 활동은 로그인해야 적힌다.
  *   두 기록(접속·활동)을 이번에 읽었고 빈 이름 사용량 줄이 있으며 이름 든 흔적이 하나도 없을 때만 true. 하나라도 모르면 false.
@@ -264,7 +359,7 @@ const pairBy = (c, p) => (c.uid === p.uid ? 'uid' : p.dev && c.dev === p.dev ? '
 /** 이 폰에서 콘앱도 열려 있는가 — 같은 출입 번호(by 'uid') 또는 같은 기기인식번호(by 'dev' — 폰이 스스로 적는 값). 없으면 null */
 function coneAlso(r, rows, now) {
   const c = rows.filter((x) => x.app === 'cone' && !x.owner && isLive(x, now) && pairBy(x, r)).sort((a, b) => Number(b.uid === r.uid) - Number(a.uid === r.uid))[0];
-  return c ? { row: c, by: c.uid === r.uid ? 'uid' : 'dev', closes: whenText(c.exp, now) } : null;
+  return c ? { row: c, by: c.uid === r.uid ? 'uid' : 'dev', closes: num(c.life) ? '기간 제한 없음' : num(c.exp) ? `${closeText(c.exp, now)} 닫힘` : '닫히는 때를 모름' } : null;
 }
 /**
  * 검수앱 칩 — { n, chips:[{ key, name, label(«갑돌 · 2대»), tone:'in'|'out'|'bad', when, who, retired, phones:[{ row, devText, openAt, seenAt, open, seen, who, cone }] }] } · 창구를 못 읽었으면 null.
@@ -307,38 +402,55 @@ export function myDevices(src) {
 }
 
 // ── 3. 콘앱 칩 ──
-/** 콘앱 칩 — { n, chips:[{ key, row, name(앞 넉 자), full, tone, closes(«23:33»), left(0~100), openAt, seenAt, exp, open, seen, count, days, daysText, ships, shipsText }] } 먼저 닫히는 차례 · 못 읽었으면 null */
+/** 콘앱 칩(때가 있는 폰과 때를 모르는 폰) — { n, chips:[{ key, row, name(낸 이름 · 앞 넉 자), full, tone, closes, left(0~100 · 그 폰의 연 때~닫히는 때), openAt, seenAt, exp, open, seen, count, days, daysText, ships, shipsText }] } 먼저 닫히는 차례 · 못 읽었으면 null */
 export function coneChips(src) {
   const rows = rowsOf(src.list), now = src.now; if (!rows) return null;
   const use = coneUse(src);
-  const chips = rows.filter((r) => r.app === 'cone' && isLive(r, now) && !r.owner).sort((a, b) => (num(a.exp) || Infinity) - (num(b.exp) || Infinity) || b.openAt - a.openAt).map((r) => {
+  const chips = rows.filter((r) => r.app === 'cone' && isLive(r, now) && !r.owner && !num(r.life)).sort((a, b) => (num(a.exp) || Infinity) - (num(b.exp) || Infinity) || b.openAt - a.openAt).map((r) => {
     const u = use && use.get(r.dev), ships = u ? u.ships : [];
-    return { key: `cone/${r.uid}`, row: r, name: coneDevShort(r.dev) || '(번호 없음)', full: upDev(r.dev), tone: num(r.seenAt) ? 'in' : 'out', closes: hmText(r.exp), left: num(r.exp) ? Math.max(0, Math.min(100, Math.round((r.exp - now) / CONE_TTL_MS * 100))) : 100,
+    return { key: `cone/${r.uid}`, row: r, name: coneName(r) || coneDevShort(r.dev) || '(번호 없음)', full: upDev(r.dev), tone: num(r.seenAt) ? 'in' : 'out', closes: closeText(r.exp, now) || '닫히는 때를 모름', left: num(r.exp) > r.openAt ? Math.max(0, Math.min(100, Math.round((r.exp - now) / (r.exp - r.openAt) * 100))) : 0,
       openAt: r.openAt, seenAt: num(r.seenAt), exp: num(r.exp), open: whenText(r.openAt, now), seen: whenText(r.seenAt, now), count: requestCount(r, src), days: u ? u.days : null, daysText: daysText(u), ships, shipsText: ships.map((s) => `${s.vsl} ${s.days}일`).join(' · ') };
   });
   return { n: chips.length, chips };
+}
+const LIFE_OLD_DAYS = 30;
+/** 기간 제한 없는 폰 — [{ key, row, name, tm, ph, tone(30일 넘게 안 들어오면 'out'), line }] 늦게 연 차례. 저절로 닫지 않는다 */
+export function lifeRows(src) {
+  const now = src.now;
+  return (rowsOf(src.list) || []).filter((r) => r.app === 'cone' && isLive(r, now) && !r.owner && num(r.life)).sort((a, b) => b.openAt - a.openAt).map((r) => {
+    const seen = num(r.seenAt), days = kstDayNo(now) - kstDayNo(seen || r.openAt), old = days >= LIFE_OLD_DAYS;
+    return { key: `cone/${r.uid}`, row: r, name: titleOf(r), tm: shownTm(r), ph: (r.who && r.who.ph) || '', tone: old ? 'out' : 'in',
+      line: `연 때 ${fmtUseReqAt(r.openAt)} · 마지막 들어온 때 ${seen ? whenText(seen, now) : '아직 안 들어옴'}${old ? ` (${days}일 전)` : ''}` };
+  });
 }
 /** 가장 가까운 닫히는 때(없으면 0) — 화면은 이때 다시 그린다 */
 export const nextCloseAt = (src) => (rowsOf(src.list) || []).reduce((m, r) => (isLive(r, src.now) && num(r.exp) && (!m || r.exp < m) ? r.exp : m), 0);
 
 // ── 4. 끝난 기록 ──
 const END = { time: '시간 끝', cut: '막음', promise: '약속 위반', no: '거부', gone: '닫힘' };
+/** 콘앱 처리 기록 한 줄이 한 일 */
+function didText(l) {
+  const to = l.exp ? ` · ${fmtUseReqAt(l.exp)}까지` : '';
+  return { ok: l.life ? '기간 제한 없이 열려 있었습니다' : `열었습니다${to}`, renew: `새 시간을 주었습니다${to}`, life: '기간 제한 없이 열었습니다', set: `닫히는 때를 바꿨습니다${to}${l.reason ? ` · 연장 사유 «${l.reason}»` : ''}`,
+    extno: '시간 연장 요청 거부', whono: '이름·연락처 신청 거부', revoke: l.why === 'promise' ? '약속 위반으로 막았습니다' : '막았습니다', unowner: '소유자 묶음을 거두었습니다' }[l.act];
+}
 const ymOf = (ms) => new Date(ms + 9 * H).toISOString().slice(0, 7);
 /**
  * 끝난 기록 — { n, months:[{ ym, label:'12월', n, pass:[…], old:[…] }], cut } · 창구 목록·지난 기록·옛 요청서 가운데 못 읽은 것이 있으면 n 은 null 이고 miss 에 이름이 남는다.
- *   pass(출입증) = { key, app, uid, dev, title, person, openAt, endAt, end:'time'|'cut'|'promise'|'no'|'gone', endText, span, say }. 창구 기록이 먼저, 그 앞의 일은 목록의 끝난 줄로 채운다 — 같은 출입증(연 때)·같은 요청(요청한 때)은 하나.
+ *   pass(출입증) = { key, app, uid, dev, title, person, openAt, endAt, end:'time'|'cut'|'promise'|'no'|'gone', endText, span, say, did:[{ at, text }] }. 콘앱의 닫히는 때는 기록의 exp(옛 줄은 연 때 + 18시간). 창구 기록이 먼저, 그 앞의 일은 목록의 끝난 줄로 채운다 — 같은 출입증(연 때)·같은 요청(요청한 때)은 하나.
  *   old(잠그기 전 요청서와 이름 요청) = useReqHistory 의 줄 + { person, endAt }.
  */
 export function endedRecords(src) {
   const rows = rowsOf(src.list), lines = linesOf(src.past), now = src.now, eps = new Map(), miss = [!rows && 'list', !lines && 'past', !src.reqLog && 'reqLog'].filter(Boolean);
-  const ep = (o, id) => { const k = `${o.uid}|${o.app}|${id}`; if (!eps.has(k)) eps.set(k, { key: k, app: o.app, uid: o.uid, dev: o.dev || '', name: o.name || '', openAt: 0, endAt: 0, end: '', say: '', reqAt: 0, close: 0, live: false }); return eps.get(k); };
+  const ep = (o, id) => { const k = `${o.uid}|${o.app}|${id}`; if (!eps.has(k)) eps.set(k, { key: k, app: o.app, uid: o.uid, dev: o.dev || '', name: o.app === 'cone' ? givenName(o) : o.name || '', openAt: 0, endAt: 0, end: '', say: '', reqAt: 0, close: 0, live: false, did: [] }); return eps.get(k); };
   const close = (e, end, at, o) => Object.assign(e, { end, endAt: num(at), say: o ? sayOf(o) : e.say });
   for (const l of [...(lines || [])].sort((a, b) => a.at - b.at)) {
     if (l.act === 'no') { const e = ep(l, `q${num(l.reqAt) || l.at}`); e.reqAt = num(l.reqAt); close(e, 'no', l.at, l); continue; }
-    if (!['ok', 'renew', 'revoke', 'unowner'].includes(l.act)) continue;
+    if (!['ok', 'renew', 'life', 'set', 'extno', 'whono', 'revoke', 'unowner'].includes(l.act)) continue;
     const e = ep(l, num(l.openAt) || `r${l.at}`); e.openAt = num(l.openAt); e.reqAt = num(l.reqAt) || e.reqAt;
+    if (l.app === 'cone') e.did.push({ at: l.at, text: didText(l) });
     if (l.act === 'revoke' || l.act === 'unowner') close(e, l.why === 'promise' ? 'promise' : 'cut', l.at, l);
-    else if (l.app === 'cone') e.close = (l.act === 'renew' ? l.at : e.openAt) + CONE_TTL_MS;
+    else if (l.app === 'cone' && l.act !== 'extno' && l.act !== 'whono') e.close = l.life ? 0 : num(l.exp) || (l.act === 'renew' ? l.at : e.openAt) + CONE_TTL_MS;   // 0 = 기간 제한 없음
   }
   const has = (r, f) => [...eps.values()].some((e) => sameKey(e, r) && f(e));
   for (const r of rows || []) {
@@ -355,8 +467,8 @@ export function endedRecords(src) {
     if (!e.end && rows) e.end = 'gone';   // 목록에 산 출입증이 없는데 막은 기록도 없다
     return !!e.end;
   }).map(({ close: _c, live: _l, name, ...e }) => {
-    const o = { app: e.app, name, dev: e.dev }, t = (ms) => fmtUseReqAt(ms);
-    return { ...e, title: titleOf(o), person: personOf(o), endText: END[e.end], span: e.end === 'no' ? t(e.endAt) : e.end === 'cut' || e.end === 'promise' ? `${t(e.endAt)}까지` : `${t(e.openAt || e.endAt)}부터` };
+    const o = { app: e.app, name, dev: e.dev }, t = (ms) => fmtUseReqAt(ms), nm = e.app === 'cone' ? name : '';
+    return { ...e, title: nm || titleOf(o), devSmall: nm ? titleOf(o) : '', person: personOf(o), endText: END[e.end], span: e.end === 'no' ? t(e.endAt) : e.end === 'cut' || e.end === 'promise' ? `${t(e.endAt)}까지` : `${t(e.openAt || e.endAt)}부터` };
   });
   const old = ['tally', 'cone'].flatMap((kind) => (src.reqLog ? useReqHistory(src.reqLog, kind, { skip: [src.owner, ...(src.hidden || [])] }).rows : [])).map((r) => ({ ...r, person: `${r.kind}/${r.id}`, endAt: r.last }));
   const months = new Map();
@@ -385,8 +497,9 @@ export function qrAnswer(dev, src) {
   const rows = rowsOf(src.list), d = normConeDevInput(dev);
   if (!rows) return { k: 'unread', text: '출입 목록을 못 읽어 이 폰이 요청했는지 알 수 없습니다.' };
   const mine = rows.filter((x) => x.app === 'cone' && x.dev === d).sort((a, b) => Math.max(b.at, b.openAt) - Math.max(a.at, a.openAt)), r = mine[0], t = (ms) => whenText(ms, src.now);
-  if (r && r.st === 'wait') return { k: 'wait', key: `db/cone/${r.uid}`, text: '' };
-  if (r && isLive(r, src.now)) return { k: 'open', key: `cone/${r.uid}`, text: num(r.exp) ? `이미 열려 있습니다. ${t(r.exp)}에 닫힙니다.` : '이미 열려 있습니다.' };
+  const ask = r && (r.st === 'wait' || isLive(r, src.now)) ? askRows([r])[0] : null;
+  if (ask) return { k: 'wait', key: ask.key, text: '' };
+  if (r && isLive(r, src.now)) return { k: 'open', key: `cone/${r.uid}`, text: `이미 열려 있습니다.${num(r.life) ? ' 기간 제한이 없습니다.' : num(r.exp) ? ` ${closeText(r.exp, src.now)}에 닫힙니다.` : ' 닫히는 때를 모릅니다.'}` };
   if (r && r.st === 'no') return { k: 'no', text: `${t(r.doneAt)} 거부한 폰입니다. 폰에서 요청을 다시 보내야 열 수 있습니다.` };
   if (r && r.st === 'revoked') return { k: 'cut', text: `${t(r.doneAt)} 막은 폰입니다. 폰에서 요청을 다시 보내야 열 수 있습니다.` };
   return { k: 'none', text: r && num(r.exp) ? `${t(r.exp)} 시간이 끝나 닫혔습니다. 새 요청을 아직 보내지 않았습니다.` : '아직 요청을 보내지 않았습니다. 폰에서 [사용 요청하기]를 먼저 눌러 주십시오.' };
@@ -441,8 +554,9 @@ export function retireTargets(name, list, useTree, now, before = []) {
 }
 
 // ── 7. 누름(approve) ──
-/** 창구에 보낼 것 — 화면이 본 at·st 를 함께(그새 바뀌었으면 창구가 409). opt { renew, why:'promise' } */
-export const actBody = (r, act, opt = {}) => ({ app: r.app, uid: r.uid, act, at: num(r.at), st: String(r.st || ''), ...(opt.renew ? { renew: true } : {}), ...(opt.why ? { why: opt.why } : {}) });
+/** 창구에 보낼 것 — 화면이 본 at·st 를 함께(그새 바뀌었으면 창구가 409). opt { renew, why:'promise', until, extAt, whoAt(답하는 연장·신청의 때 — st 'ok' 줄에만 싣는다. 새 요청 줄에 실으면 창구가 409) } */
+export const actBody = (r, act, opt = {}) => ({ app: r.app, uid: r.uid, act, at: num(r.at), st: String(r.st || ''), ...(opt.renew ? { renew: true } : {}), ...(opt.why ? { why: opt.why } : {}),
+  ...(opt.until ? { until: opt.until } : {}), ...(opt.extAt && r.st === 'ok' ? { extAt: opt.extAt } : {}), ...(opt.whoAt && r.st === 'ok' ? { whoAt: opt.whoAt } : {}) });
 /** approve 답의 줄을 목록에 — 창구가 뺀 칸은 앞 값을 둔다. 새로 열린 줄의 옛 들어온 때는 지우고, 이름·기기인식번호가 바뀌었으면 옛 이름 대조도 버린다 */
 export function mergeRow(list, row) {
   if (!row || !rowsOf(list)) return list;
@@ -451,12 +565,17 @@ export function mergeRow(list, row) {
   if (old && (old.dev !== row.dev || old.name !== row.name)) for (const k of ['logNames', 'same', 'listed', 'prevApproved']) delete next[k];
   return { ...list, rows: old ? list.rows.map((r) => (r === old ? next : r)) : [next, ...list.rows] };
 }
-/** 답을 못 받아 목록을 다시 읽은 뒤 — 누른 일이 되어 있는가. before = 누를 때 본 줄 */
-export function actDone(list, before, act, now) {
+/** 답을 못 받아 목록을 다시 읽은 뒤 — 누른 일이 되어 있는가. before = 누를 때 본 줄 · opt = 누를 때 보낸 것 */
+export function actDone(list, before, act, now, opt = {}) {
   const r = (rowsOf(list) || []).find((x) => sameKey(x, before));
   if (!rowsOf(list)) return null;
   if (act === 'renew') return isLive(r, now) && num(r.exp) > num(before.exp);
   if (act === 'ok') return isLive(r, now) && r.st !== 'wait';
+  if (act === 'set') return isLive(r, now) && !num(r.life) && num(r.exp) === opt.until;
+  if (act === 'life') return isLive(r, now) && num(r.life) > 0;
+  if (act === 'extno') { const x = r && r.ext; return !!x && x.st === 'no' && x.at === opt.extAt; }
+  //  받아 둔 이름·연락처 위의 신청은 거부되면 who 가 앞에 받은 것(st 'ok' · 누른 신청보다 앞선 at)으로 돌아간다 — 받아 준 것(at 이 같음)·그새 낸 새 신청('wait')은 거부가 아니다
+  if (act === 'whono') { const x = r && r.who; return !!x && (x.st === 'no' ? x.at === opt.whoAt : x.st === 'ok' && num(x.at) > 0 && num(x.at) < opt.whoAt); }
   return act === 'no' ? !!r && r.st === 'no' && r.at === before.at : !isLive(r, now);
 }
 
@@ -473,5 +592,5 @@ export function cutLineOf(past, before) {
 /** 화면이 한 번에 받는 묶음 — ok 가 false 면 «못 읽었습니다» 판(why). 기다리는 이름 요청은 그때도 wait.show 에 남는다 */
 export function gateView(src, topKey = '') {
   const ok = !!rowsOf(src.list);
-  return { ok, why: ok ? '' : String((src.list && src.list.why) || ''), wait: waitRows(src, topKey), last: lastRequestText(src), tally: tallyChips(src), users: pcUsers(src), pcs: sharedPcs(src), cone: coneChips(src), mine: myDevices(src), ended: endedRecords(src), nextClose: nextCloseAt(src) };
+  return { ok, why: ok ? '' : String((src.list && src.list.why) || ''), wait: waitRows(src, topKey), last: lastRequestParts(src) || '', tally: tallyChips(src), users: pcUsers(src), pcs: sharedPcs(src), cone: coneChips(src), life: lifeRows(src), mine: myDevices(src), ended: endedRecords(src), nextClose: nextCloseAt(src) };
 }

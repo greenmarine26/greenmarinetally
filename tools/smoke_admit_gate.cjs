@@ -2,6 +2,7 @@
 //   가짜 DB 는 실제 Firebase REST 규격으로 답한다 — PUT 몸통 없으면 400 · if-match 불일치 412(PATCH 에는 못 씀) · shallow 는 다른 질의와 함께 400 · 색인 없는 orderBy 400 · PATCH 한 몸통에 조상·자손 길 400.
 //   폰이 요청 칸을 쓸 수 있는가는 저장소 database.rules.json 의 쓰기 조건 글을 그대로 돌려서 본다. [8] 은 5.70 의 실제 guardApi.js·DbReqPanel.jsx 를 크로뮴에 올려 누른다. 바깥으로 나가지 않는다.
 //   실행 — node tools/smoke_admit_gate.cjs <repoRoot> [--admit 다른 admit.js(옛 창구와 견줄 때)]
+//   콘앱 사용 기간 연막(smoke_admit_term.cjs)이 이 파일을 불러 가짜 DB·시험 토큰·무작위 시험을 함께 쓴다(불리면 아래 [1]~[8] 은 돌지 않는다).
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
@@ -35,6 +36,8 @@ function fakeDb(init) {
     const res = (status, body, tg) => { if (status === 400) specErr.push(`${m} ${p} ${JSON.stringify(body)}`); return { ok: status < 300, status, headers: { get: (k) => (String(k).toLowerCase() === 'etag' && tg) || null }, text: async () => JSON.stringify(body === undefined ? null : body), json: async () => (body === undefined ? null : body) }; };
     const how = f.fault && !o.late ? f.fault(m, p, o.body) : '';
     if (how === 'fail') return res(500, { error: 'boom' });
+    if (how === 'echo') return res(500, { error: (/"who".*/.exec(o.body) || [o.body])[0] });   // 오류 글에 보낸 내용을 되돌려 주는 저장소
+    if (how === 'drop') return res(200, JSON.parse(o.body));   // 됐다고 답하고 쓰지 않는다(되읽기 불일치)
     if (how === 'timeout') throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
     if (how === 'hang') return new Promise(() => {});
     if (how === 'late') { const o2 = { ...o, late: 1 }; setTimeout(() => f(url, o2), 5 + (f.lateMs || 0)); throw new Error('시간 초과 — 쓰기는 조금 뒤에 된다'); }
@@ -84,14 +87,15 @@ const token = (uid, owner) => {
   return `${x}.${crypto.sign('RSA-SHA256', Buffer.from(x), privateKey).toString('base64url')}`;
 };
 function mk(tree, opt = {}) {
-  const db = opt.db || fakeDb(tree), api = A.makeAdmit({ budgetMs: opt.budgetMs, access: async () => 'SA', fetch: db, getCerts: async () => ({ k1: PEM }), now: () => clk });
+  const db = opt.db || fakeDb(tree), said = [], api = (opt.A || A).makeAdmit({ budgetMs: opt.budgetMs, access: async () => 'SA', fetch: db, getCerts: async () => ({ k1: PEM }), now: () => clk });
   const gid = {};   // 같은 때의 주인 표는 한 번만 서명한다
-  const raw = async (body) => { const r = { code: 200 }; await api.handle({ body }, { status(c) { r.code = c; return this; }, json(b) { r.b = b; } }); return { code: r.code, ...r.b }; };
+  const raw = async (body) => { const r = { code: 200 }; await api.handle({ body }, { status(c) { r.code = c; return this; }, json(b) { r.b = b; } }); said.push({ op: body.op, b: r.b }); return { code: r.code, ...r.b }; };
   const call = (op, x = {}) => raw({ op, gid: gid[clk] || (gid[clk] = token('GOWN', true)), ...x });
   const act = (uid, a, app = 'tally', x = {}) => call('approve', { app, uid, act: a, ...x });
   const rows = async () => (await call('reqList')).rows || [];
   const log = (uid) => Object.entries(db.at(`db_req_log/${uid}`) || {}).filter(([k]) => k[0] === 'd').map(([k, v]) => ({ key: k, ...v }));
-  return { db, raw, call, act, rows, log, row: async (uid, app = 'tally') => (await rows()).find((r) => r.uid === uid && r.app === app) };
+  const ask = (uid, kind, x = {}) => raw({ op: 'ask', app: 'cone', kind, idToken: token(uid), ...x });   // 폰이 창구에 부탁한다(창구 2.3)
+  return { db, raw, call, act, ask, said, rows, log, row: async (uid, app = 'tally') => (await rows()).find((r) => r.uid === uid && r.app === app) };
 }
 //  폰이 요청 칸을 다시 쓸 수 있는가 — 규칙의 .write 글 그대로
 const WRITE = new Function('auth', '$uid', 'newData', 'data', 'now', `return ${RULES.db_req.$app.$uid['.write']};`);
@@ -105,40 +109,58 @@ const part = async (name, fn) => { console.log(name); clk = T0; try { await fn()
 
 // ── 무작위 겹침·고장(씨앗 고정) — 승인·거부·거두기·새 18시간을 섞어 누르고, 폰이 틈틈이 새로 요청하고, 쓰기·읽기가 한두 번 고장 난다 ──
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-async function sim(seed, { two, faults }) {
+//    term — 콘앱 사용 기간의 처리(기간 제한 없이·닫히는 때 바꾸기·연장 거부·신청 거부)와 폰의 부탁(ask)까지 섞는다
+const SIM_PH = '01055557777', SIM_WHO = { mode: 'term', nm: '박터미널', ph: SIM_PH, tm: 'PCTC' };
+async function sim(seed, { two, faults, term }) {
   const r = rng(seed), pick = (a) => a[Math.floor(r() * a.length)], app = 'cone', open = pass(app, T0 - H), kind = pick(['wait', 'open', 'cut', 'fresh']);
   const req = { wait: C(), open: C({ st: 'ok', at: T0 - 2 * H, exp: T0 + 17 * H }), cut: C({ st: 'revoked', at: T0 - 2 * H }), fresh: C({ at: T0 - 1000 }) }[kind];
+  if (term) { if (r() < 0.7) req.who = { ...SIM_WHO, at: T0 - 3 * H, st: 'wait', ...(kind === 'open' && r() < 0.5 ? { prev: { mode: 'contact', nm: '앞이름', ph: SIM_PH.replace('7777', '6666'), at: T0 - 9 * H, doneAt: T0 - 8 * H } } : {}) }; if (kind === 'open' && r() < 0.7) req.ext = { st: 'wait', at: T0 - 60e3, why: '작업이 길어집니다', until: T0 + 30 * H }; }
   const m = mk({ db_req: { cone: { U: req } }, ...(kind === 'wait' ? {} : { db_allow: { U: open } }) }), api = [m, two ? mk(null, { db: m.db }) : m], db = m.db;
   const live = () => A.passOk(db.at('db_allow/U'), app, clk).ok, ticks = async (k) => { for (let i = 0; i < k; i++) await new Promise((s) => setImmediate(s)); };
   db.live = live; db.slow = () => 1 + Math.floor(r() * (r() < 0.2 ? 25 : 4));
   const hist = []; let was = live(), wasNo = false; db.wrote = () => { const x = live(), no = db.at('db_req/cone/U/st') === 'no'; if (x !== was) hist.push(x ? 'open' : 'close'); if (no && !wasNo) hist.push('no'); was = x; wasNo = no; };
   let left = faults; db.fault = (x, p) => { if (left <= 0 || r() > 0.12 || /_log/.test(p) && x === 'GET') return ''; left--; const how = x === 'GET' ? pick(['fail', 'timeout']) : pick(['fail', 'lost', 'late']), c = WHO.getStore(); if (c && how !== 'fail' && /^db_req\//.test(p)) c.unsure = true; return how; };
   let seq = 0; const calls = Array.from({ length: 2 + Math.floor(r() * 3) }, () => ({ a: pick(['ok', 'ok', 'revoke', 'revoke', 'no', 'renew']), at: Math.floor(r() * 25), via: pick(api), send: r() < 0.3 }));
-  const phone = (async () => { for (let i = 0; i < 2; i++) { await ticks(Math.floor(r() * 30)); if (phoneCan(db, app, 'U')) { db.set('db_req/cone/U', C({ at: T0 - 500 + i })); wasNo = false; } } })();
-  await Promise.all([phone, ...calls.map((c) => WHO.run(c, async () => { await ticks(c.at); c.start = ++seq; c.j = await c.via.act('U', c.a === 'renew' ? 'ok' : c.a, app, c.a === 'renew' ? { renew: true } : c.send ? { at: req.at, st: req.st } : {}); c.end = ++seq; }))]);
+  if (term) for (const c of calls) if (r() < 0.6) c.a = pick(['life', 'set', 'setx', 'extno', 'whono', 'ask req', 'ask who', 'ask ext']);
+  const EXTRA = { set: { until: T0 + 40 * H }, setx: { until: T0 + 30 * H, extAt: T0 - 60e3 }, extno: { extAt: T0 - 60e3 }, whono: { whoAt: T0 - 3 * H }, 'ask req': { promise: true, keep: true, memo: '다시' }, 'ask who': { promise: true, who: SIM_WHO }, 'ask ext': { why: '더 씁니다', until: T0 + 50 * H } };
+  const go = (c) => (c.a.startsWith('ask ') ? c.via.ask('U', c.a.slice(4), EXTRA[c.a]) : c.via.act('U', { renew: 'ok', setx: 'set' }[c.a] || c.a, app, { ...(c.a === 'renew' ? { renew: true } : c.send ? { at: req.at, st: req.st } : {}), ...(EXTRA[c.a] || {}) }));
+  const phone = (async () => { for (let i = 0; i < 2; i++) { await ticks(Math.floor(r() * 30)); if (phoneCan(db, app, 'U')) { db.set('db_req/cone/U', C({ at: (term ? T0 + 1 : T0 - 500) + i })); wasNo = false; } } })();
+  await Promise.all([phone, ...calls.map((c) => WHO.run(c, async () => { await ticks(c.at); c.start = ++seq; c.j = await go(c); c.end = ++seq; }))]);
   await new Promise((s) => setTimeout(s, 12));
   const errs = [], good = (c) => c.j.ok, say = calls.map((c) => `${c.a}:${c.j.code}`).join(' ');
   if (!live() && !phoneCan(db, app, 'U')) errs.push('폰이 막힘');
+  if (term) {
+    const q = db.at('db_req/cone/U') || {}, rec = db.at('db_allow/U') || {}, L = m.log('U');
+    if (['no', 'revoked'].includes(q.st) && /0105555/.test(JSON.stringify(q))) errs.push('거부·막음 뒤 번호가 남음');
+    if (q.who && q.who.prev && q.who.st !== 'wait') errs.push('끝난 신청에 앞의 것이 남음');
+    if (/0105555/.test(JSON.stringify([rec, L]))) errs.push('출입증이나 기록에 번호');
+    if (rec.life && (rec.appExp || {}).cone) errs.push('기간 제한 없음과 닫히는 때가 함께 있음');
+    if (calls.every((c) => c.j.code === 200 || c.j.code === 409) && live() && q.st === 'ok' && (q.exp || 0) !== ((rec.appExp || {}).cone || 0)) errs.push('출입증과 요청 칸의 닫히는 때가 다름');
+    for (const a of ['extno', 'whono']) if (L.filter((x) => x.act === a).length > 1) errs.push(`${a} 하나에 기록이 둘`);
+    if (!faults && L.length > calls.filter((c) => !c.a.startsWith('ask ') && c.j.code !== 409).length) errs.push('된 처리보다 기록이 많음');
+    if (calls.some((c) => ![200, 409, 503, 404, ...(two ? [500] : [])].includes(c.j.code))) errs.push('뜻밖의 번호');
+  }
   for (const c of calls) {
     if (c.a === 'revoke' && good(c) && (c.alive || c.j.row.passed)) errs.push('거두기 200인데 열려 있음');
     if (c.a === 'ok' && good(c) && !c.alive) errs.push('승인 200인데 닫혀 있음');
-    if (c.a === 'ok' && good(c) && !live() && !calls.some((d) => d.a === 'revoke' && (good(d) || d.j.code === 503) && d.end > c.start)) errs.push('승인 200 뒤 거두기 없이 닫힘');   // 503 거두기는 «확인하지 못했다»고 알린 것이라 닫혔을 수 있다
+    if (['ok', 'life', 'set', 'setx'].includes(c.a) && good(c) && !live() && !calls.some((d) => d.a === 'revoke' && (good(d) || d.j.code === 503) && d.end > c.start)) errs.push('승인 200 뒤 거두기 없이 닫힘');   // 503 거두기는 «확인하지 못했다»고 알린 것이라 닫혔을 수 있다
   }
   //  거부는 답을 잃은 사이 폰이 새로 요청해 칸을 덮으면 적혔는지 알 길이 없다(409 · 03 에 적음)
   if (!two && calls.every((c) => c.j.code !== 503) && ['wait', 'open', 'cut'].includes(kind)) {   // 바뀐 만큼 기록(또는 logLeft)
-    const L = m.log('U'); for (const [a, h] of [['revoke', 'close'], ['no', 'no'], ['ok', 'open']]) { const got = L.filter((x) => x.act === a).length, left2 = calls.filter((c) => c.a === a && (c.j.logLeft || (a === 'no' && c.unsure && c.j.code === 409))).length, need = hist.filter((x) => x === h).length; if (got + left2 < need || (a !== 'ok' && got > need)) errs.push(`기록 ${a} ${got}줄 · 바뀐 것 ${need}번`); }
+    const L = m.log('U'); for (const [a, h] of [['revoke', 'close'], ['no', 'no'], ['ok', 'open']]) { const got = L.filter((x) => x.act === a || (a === 'ok' && x.act === 'life')).length, left2 = calls.filter((c) => (c.a === a || (a === 'ok' && c.a === 'life')) && (c.j.logLeft || (a === 'no' && c.unsure && c.j.code === 409))).length, need = hist.filter((x) => x === h).length; if (got + left2 < need || (a !== 'ok' && got > need)) errs.push(`기록 ${a} ${got}줄 · 바뀐 것 ${need}번`); }
   }
   return errs.length ? { seed, kind, say, errs } : null;
 }
-async function chaos() {
-  for (const [name, o, count] of [['창구 하나 · 고장 없음', { two: false, faults: 0 }, 300], ['창구 하나 · 고장 두 번까지', { two: false, faults: 2 }, 900], ['창구 둘(배포 때) · 고장 없음', { two: true, faults: 0 }, 1500], ['창구 둘 · 고장 한 번', { two: true, faults: 1 }, 1500]]) {
-    const out = []; for (let i = 0; i < count; i += 300) out.push(...await Promise.all(Array.from({ length: Math.min(300, count - i) }, (_, k) => sim(1000 + i + k, o))));
+async function chaos(more) {
+  for (const [name, o0, count] of [['창구 하나 · 고장 없음', { two: false, faults: 0 }, 300], ['창구 하나 · 고장 두 번까지', { two: false, faults: 2 }, 900], ['창구 둘(배포 때) · 고장 없음', { two: true, faults: 0 }, 1500], ['창구 둘 · 고장 한 번', { two: true, faults: 1 }, 1500]]) {
+    const o = { ...o0, ...more }, out = []; for (let i = 0; i < count; i += 300) out.push(...await Promise.all(Array.from({ length: Math.min(300, count - i) }, (_, k) => sim(1000 + i + k, o))));
     const worse = out.filter(Boolean), sum = {}; for (const w of worse) for (const e of w.errs) { const k = e.replace(/ \d+줄.*/, ''); sum[k] = (sum[k] || 0) + 1; }
-    ok(!worse.length, `무작위 겹침 ${count}번(${name}) — 막힌 폰 0 · 거두기 200이면 닫힘 · 승인 200이면 열림 · 바뀐 만큼 기록`, [sum, worse.slice(0, 2)]);
+    ok(!worse.length, `무작위 겹침 ${count}번(${name}) — 막힌 폰 0 · 거두기 200이면 닫힘 · 승인 200이면 열림 · 바뀐 만큼 기록${more ? ' · 번호가 남지 않음 · 두 칸의 닫히는 때가 같음' : ''}`, [sum, worse.slice(0, 2)]);
   }
 }
 
-(async () => {
+if (require.main !== module) module.exports = { A, RULES, ok, part, mk, fakeDb, token, phoneCan, snap, C, R, pass, copy, chaos, H, DAY, T0, get clk() { return clk; }, set clk(v) { clk = v; }, get score() { return { n, bad }; } };
+else (async () => {
   await part('[1] 목록의 줄 — passed · openAt · exp · doneAt', async () => {
     const m = mk({ db_req: { tally: { T1: R({ st: 'ok', doneAt: T0 - 5 * DAY }) }, cone: { LIVE: C({ st: 'ok', doneAt: T0 - H }), DEAD: C({ st: 'ok', dev: 'conedev00002' }) } },
       db_allow: { T1: pass('tally', T0 - 5 * DAY), LIVE: pass('cone', T0 - H), DEAD: pass('cone', T0 - 19 * H) } });

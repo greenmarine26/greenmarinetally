@@ -38,7 +38,7 @@ export function useTileVm(v, o, order) {
   return { key, voyage, nowMin, vm, view, cs, workers, ship };
 }
 
-export function BigSides({ vm, view, now, num, bar, pace, stack = false, showWait = true }) {
+export function BigSides({ vm, view, now, num, bar, pace, stack = false, showWait = true, flat = false }) {   // flat = 남은 수 옆 설명을 이어 쓴다(낮은 칸의 3안 글자)
   const running = vm.sides.filter((s) => s.state === 'run');
   const allEnd = vm.sides.length > 0 && vm.sides.every((s) => s.state === 'end');
   const allWait = vm.sides.every((s) => s.state === 'wait');
@@ -61,7 +61,7 @@ export function BigSides({ vm, view, now, num, bar, pace, stack = false, showWai
               <div key={s.mode} className="flex-1 min-w-0">
                 <div className="flex items-end gap-1.5">
                   <span className={`mono font-black leading-none ${dim ? 'text-dim-400' : s.mode === 'loading' ? 'text-amber-300' : 'text-blue-300'}`} style={{ fontSize: num }} data-tile-num={s.mode} data-dim={dim ? '1' : undefined}>{s.left}</span>
-                  <span className={`${stack ? 'min-w-0 flex flex-wrap gap-x-1' : 'flex flex-col whitespace-nowrap'} text-xs font-bold text-dim-300 leading-tight`}>
+                  <span className={`${stack || flat ? 'min-w-0 flex flex-wrap gap-x-1' : 'flex flex-col whitespace-nowrap'} text-xs font-bold text-dim-300 leading-tight`}>
                     <span data-tile-left={s.mode}>{KO[s.mode]} 남음</span>
                     <span className="mono">{s.done}/{s.total}{s.extra > 0 ? ` +${s.extra}` : ''}</span>
                     {(between || stale) && <span>{between ? '아직' : '앱 숫자'}</span>}

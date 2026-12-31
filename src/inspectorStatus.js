@@ -2,6 +2,8 @@
 // 상태 3종: 'working'(로그인+최근 활동) / 'online'(로그인했지만 활동 끊김) / null(로그아웃 또는 이력 없음)
 // 하위호환: loggedIn 필드가 없는 과거 데이터는 활동 시각만으로 판정 (기존 동작 유지)
 
+import { isShiftOver } from './equipHold.js';
+
 export const WORKING_WINDOW_MS = 90000; // 최근 90초 내 활동 = 작업중
 
 export function inspectorStatus(i, now = Date.now()) {
@@ -9,7 +11,7 @@ export function inspectorStatus(i, now = Date.now()) {
   if (i.loggedIn === false) return null;                       // 명시 로그아웃 — 배지 없음
   const recentlyActive = i.lastActive && (now - i.lastActive) < WORKING_WINDOW_MS;
   //  3.50: «조회만»(workMode 'view' — 로그인 뒤 그렇게 고른 수석·검수사)은 활동이 있어도 작업중이 아니다 — 접속(online)까지만. 검수사 «단순 조회로 분류하여 작업량 계산에 착오가 생기지 않도록».
-  if (recentlyActive && i.workMode !== 'view') return 'working';
+  if (recentlyActive && i.workMode !== 'view' && !isShiftOver(i, now)) return 'working';   // 고른 조가 끝난 사람은 접속(online)까지만
   // TallyOne 1.3-01(사용자 신고 2026-08-03): 앱을 로그아웃 없이 닫으면 기기 쪽 자동 로그아웃(V9.13)이
   //   돌 수 없어 loggedIn=true가 영구 잔존 — 실측 3시간·12시간 전 활동자가 '로그인'으로 표시(허상).
   //   표시 판정에 신선도 추가: 마지막 활동이 30분(IDLE_LOGOUT_MS)을 넘으면 로그아웃 취급.

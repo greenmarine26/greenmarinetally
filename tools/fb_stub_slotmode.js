@@ -163,6 +163,7 @@ export const fbSaveAiConsole = () => () => {};
 export const fbSaveEdiContainers = () => () => {};
 export const fbSaveEdiRaw = () => () => {};
 export const fbSaveFrPhoto = () => () => {};
+export const fbArrangeFrPhoto = () => () => {};
 export const fbSaveISO403Photo = () => () => {};
 export const fbSaveInspectCheck = () => () => {};
 export const fbSaveListRecords = () => () => {};

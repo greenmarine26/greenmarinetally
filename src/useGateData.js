@@ -1,15 +1,44 @@
 // 새 «출입» 장의 창구 읽기·누름 손 — reqList·past 를 읽고, 열기·거부·막기를 보낸다. 늦게 온 옛 목록은 버리고, 거절·답 없음이면 목록을 다시 읽어 실제 상태를 본다. 판정은 ownerGate.js 한 벌
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dbReqCall } from './guardApi.js';
-import { actBody, actDone, cutLineOf, mergeRow } from './ownerGate.js';
+import { actBody, actDone, closeText, cutLineOf, mergeRow } from './ownerGate.js';
 import { GATE_CHANGED_EVENT } from './gateSwitch.js';
 
 const WATCH_MS = 10 * 60e3, EVERY_MS = 30000;
-const ACT_WORD = { ok: ['열었는지', '열지'], renew: ['새 18시간을 주었는지', '새 18시간을 주지'], no: ['거부했는지', '거부하지'], revoke: ['막았는지', '막지'], unowner: ['거두었는지', '거두지'] };
+const ACT_WORD = { ok: ['열었는지', '열지'], renew: ['새 18시간을 주었는지', '새 18시간을 주지'], no: ['거부했는지', '거부하지'], revoke: ['막았는지', '막지'], unowner: ['거두었는지', '거두지'],
+  life: ['기간 제한 없이 열었는지', '기간 제한 없이 열지'], set: ['닫히는 때를 바꿨는지', '닫히는 때를 바꾸지'], extno: ['연장 요청을 거부했는지', '연장 요청을 거부하지'], whono: ['신청을 거부했는지', '신청을 거부하지'] };
 const fail = (why) => ({ ok: false, why: String(why || '창구가 답하지 않았습니다') });
 const silent = (why) => ({ ...fail(why), noAnswer: true });
 async function call(op, extra) {
   try { return (await dbReqCall(op, extra)) || silent(); } catch (e) { console.warn('[출입] 창구 부름 실패', op, e); return silent((e && e.message) || e); }
+}
+
+/** 요청 목록 한 번 — 못 읽으면 { ok:false, why } */
+export async function readList() {
+  const j = await call('reqList');
+  return j.ok && Array.isArray(j.rows) ? j : fail(j.why);
+}
+/**
+ * 처리 한 건 — 창구에 보내고, 답이 없거나 거절이면 readNow() 로 목록을 다시 읽어 실제를 본다. 새 장과 지금 화면(DbReqPanel)이 같이 쓴다.
+ *   row = 화면이 본 줄 · opt { renew, why, until, extAt, whoAt, title, done(됐을 때 글) } → { j, done: true|false|null(모름), fresh(다시 읽었으면), said: { kind:'ok'|'err', text } }
+ */
+export async function sendAct(row, act, opt, readNow) {
+  const kind = opt.renew ? 'renew' : act;
+  const j = await call('approve', act === 'unowner' ? { app: 'tally', uid: row.uid, act } : actBody(row, act, opt));
+  let done = !!j.ok, fresh = null;
+  if (!(j.ok && j.row && act !== 'unowner')) {   // 소유자 묶음 거두기는 두 앱 줄이 함께 바뀌므로 합치지 않고 다시 읽는다
+    fresh = await readNow();
+    //  소유자 묶음은 줄이 아니라 owners 에서 빠졌는지로 본다
+    if (!j.ok) done = !fresh.ok ? null : act === 'unowner' ? !(fresh.owners || []).some((o) => o.uid === row.uid) : actDone(fresh, row, kind, Date.now(), opt) === true;
+  }
+  const title = opt.title || '';
+  let said = done
+    ? { kind: j.logLeft ? 'err' : 'ok', text: `${j.ok ? '' : `${j.noAnswer ? '창구 답은 없었지만 ' : ''}다시 읽어 보니 됐습니다. `}${opt.done || `${title} 됐습니다.`}${j.logLeft ? ' 다만 처리 기록은 남기지 못했습니다.' : ''}` }
+    : { kind: 'err', text: done === null ? `${title} ${ACT_WORD[kind][0]} 확인하지 못했습니다 — ${j.why || ''}` : `${title} ${ACT_WORD[kind][1]} 못했습니다 — ${j.why || '창구가 답하지 않았습니다'}` };
+  //  고른 때와 다르게 열려 있으면(옛 창구 · 이미 열려 있던 폰) 됐다고 하지 않는다
+  const cur = j.ok && j.row ? j.row : ((fresh && fresh.rows) || []).find((r) => r.uid === row.uid && r.app === row.app);
+  if (done && opt.until && cur && cur.exp && Math.abs(cur.exp - opt.until) > 60e3) said = { kind: 'err', text: `${title} 열려 있지만 고른 때로 바뀌지 않았습니다. ${closeText(cur.exp, Date.now())}에 닫힙니다.` };
+  return { j, kind, done, fresh, said };
 }
 
 /** on = 새 장을 골랐다 · open = «출입» 탭이 떠 있다 · need = 인원 관리처럼 목록만 있으면 되는 탭 */
@@ -74,23 +103,11 @@ export default function useGateData({ on, open, need }) {
     }
   }, [read]);
 
-  /** 창구 처리 한 건 — { done, said, already }(already = 창구는 받지 않았는데 이미 닫혀 있었다). row = 화면이 본 줄 · act 'ok'|'no'|'revoke'|'unowner' · opt { renew, why, title, done(됐을 때 글) } */
+  /** 창구 처리 한 건 — { done, said, already }(already = 창구는 받지 않았는데 이미 닫혀 있었다). row = 화면이 본 줄 · act 'ok'|'no'|'revoke'|'unowner'|'life'|'set'|'extno'|'whono' · opt 는 sendAct 와 같다 */
   const press = async (row, act, opt = {}) => {
-    const kind = opt.renew ? 'renew' : act;
-    const j = await call('approve', act === 'unowner' ? { app: 'tally', uid: row.uid, act } : actBody(row, act, opt));
-    let done = !!j.ok;
-    if (j.ok && j.row && act !== 'unowner') setList(mergeRow(listRef.current, j.row));
-    else {
-      const fresh = await readNow();   // 소유자 묶음 거두기는 두 앱 줄이 함께 바뀌므로 합치지 않고 다시 읽는다
-      //  소유자 묶음은 줄이 아니라 owners 에서 빠졌는지로 본다
-      if (!j.ok) done = !fresh.ok ? null : act === 'unowner' ? !(fresh.owners || []).some((o) => o.uid === row.uid) : actDone(fresh, row, kind, Date.now()) === true;
-      setList(fresh); setStale('');
-    }
-    const title = opt.title || '';
-    const fail2 = done === null ? `${title} ${ACT_WORD[kind][0]} 확인하지 못했습니다 — ${j.why || ''}` : `${title} ${ACT_WORD[kind][1]} 못했습니다 — ${j.why || '창구가 답하지 않았습니다'}`;
-    let out = done
-      ? { kind: j.logLeft ? 'err' : 'ok', text: `${j.ok ? '' : `${j.noAnswer ? '창구 답은 없었지만 ' : ''}다시 읽어 보니 됐습니다. `}${opt.done || `${title} 됐습니다.`}${j.logLeft ? ' 다만 처리 기록은 남기지 못했습니다.' : ''}` }
-      : { kind: 'err', text: fail2 };
+    const r = await sendAct(row, act, opt, readNow), { j, done } = r, title = opt.title || '';
+    if (r.fresh) { setList(r.fresh); setStale(''); } else setList(mergeRow(listRef.current, j.row));
+    let out = r.said;
     let already = false, pastRead = false;
     if (done && opt.why) {   // 약속 위반은 창구 기록의 막은 줄이 그렇게 적혔을 때만 됐다고 한다
       const line = cutLineOf(await readPast(), row); pastRead = true;
@@ -102,7 +119,7 @@ export default function useGateData({ on, open, need }) {
     }
     setSaid(out);
     if (done) {
-      if (act === 'ok') setWatch(Date.now() + WATCH_MS);
+      if (['ok', 'life', 'set'].includes(act)) setWatch(Date.now() + WATCH_MS);
       if (!pastRead) readPast();
       window.dispatchEvent(new Event(GATE_CHANGED_EVENT));
     }

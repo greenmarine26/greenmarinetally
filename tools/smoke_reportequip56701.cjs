@@ -161,7 +161,7 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
   const code = fs.readFileSync(path.join(TMP, 'app.js'), 'utf8');
   const { JSDOM } = require(path.join(ROOT, 'node_modules/jsdom'));
   //  keep = 앞 화면에서 이어받을 { ls, db } — 앱이 스스로 새로고침한 것과 같다
-  const boot = async ({ at, who = ME, ls = {}, db, hash = `#/voyage/${VK}`, resume = true, fast = false }) => {
+  const boot = async ({ at, who = ME, ls = {}, ss = {}, db, hash = `#/voyage/${VK}`, resume = true, fast = false }) => {
     const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' + hash });
     const w = dom.window, d = w.document, H = { w, d, errs: [], shared: [] };
     w.addEventListener('error', (e) => H.errs.push(e.message)); w.console.warn = () => {}; w.console.log = () => {}; w.console.error = () => {}; w.console.info = () => {};
@@ -171,6 +171,7 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
     w.SpeechSynthesisUtterance = function (t) { this.text = t; }; w.speechSynthesis = { speak() {}, cancel() {}, getVoices() { return []; } }; w.alert = (m) => H.shared.push(String(m)); w.confirm = () => true; w.open = () => null;
     if (fast) { const si = w.setInterval.bind(w); w.setInterval = (f, ms, ...a) => si(f, ms === 60000 ? 300 : ms, ...a); }   // 1분마다 재는 것을 당겨 조가 바뀌는 순간을 본다
     for (const [k, v] of Object.entries(ls)) w.localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries(ss)) w.sessionStorage.setItem(k, v);   // 새 판 새로고침은 탭 저장소(손 로그인 때)를 이어받는다
     if (resume) w.sessionStorage.setItem('gm_update_resume', JSON.stringify({ inspector: who, hash, at }));
     w.__memdb = clone(db);
     try { w.eval(code); w.__go(); } catch (e) { H.errs.push('THROW ' + e.message); }
@@ -286,8 +287,11 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
     await H.report(); ok('재로그인 뒤 보고도 2호기', !!H.btn(/2호기 선적 중단$/)); H.end();
   }
   {   // 관리자(소유자) — 조 등록 1호기인 배를 보다가 2호기로 바꾸고, 다른 화면에 갔다 온다
-    const O = OWNER_NAME, ls = { tallyone_work_choice: JSON.stringify({ name: O, ymd: '2026-12-24', mode: 'admin', voyageKey: '', equip: '', at: REG }), tallyone_me_today: JSON.stringify({ name: O, ymd: '2026-12-24' }), gm_equip_no: '3호기' };
-    const H = await boot({ at: PICK, who: O, ls, db: db0(O) });
+    const O = OWNER_NAME, mir = (db) => { for (const c of Object.values(db.voyages[VK].info.craneCrew)) for (const r of Object.values(c)) if (r.name === O) r.src = 'mir'; return db; };   // 로그인 전에 한 등록은 미르에게 말로 한 것만 작업 선박이 된다
+    const ls = { tallyone_work_choice: JSON.stringify({ name: O, ymd: '2026-12-24', mode: 'admin', voyageKey: '', equip: '', at: REG }), tallyone_me_today: JSON.stringify({ name: O, ymd: '2026-12-24' }), gm_equip_no: '3호기' };
+    const N = await boot({ at: PICK, who: O, ls, db: db0(O) }), row = N.w.__memdb.inspectors[O];
+    ok('관리자 — src 없는 앞선 등록만 있으면 작업자가 아니다(머리 3호기 그대로 · 명단 조회)', N.head() === '3호기' && row.workMode === 'view' && !row.assignEquip, [N.head(), row, N.errs.slice(0, 2)]); N.end();
+    const H = await boot({ at: PICK, who: O, ls, db: mir(db0(O)) });
     ok('관리자 — 등록된 배에 들어오면 등록 호기 1호기(종전 그대로)', H.head() === '1호기' && !!H.d.querySelector('[data-equip-btn]'), [H.head(), H.errs.slice(0, 2)]);
     await H.pick('2호기');
     //  5.85-01: 작업자이면서 관리자가 남이 등록한 호기를 고르면 먼저 묻는다 — [교대] 뒤에 2호기
@@ -296,12 +300,12 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
     await H.click(why, 900); H.w.location.hash = '#/aux'; await sleep(500); H.w.location.hash = `#/voyage/${VK}`; await sleep(900);
     ok('관리자 — 다른 화면에 갔다 와도 2호기', H.head() === '2호기', H.head());
     await H.report(); ok('관리자 — 보고도 2호기', !!H.btn(/2호기 선적 중단$/), H.d.body.textContent.slice(0, 200));
-    const k = H.keep(); H.end();
+    const k = { ...H.keep(), ss: { gm_hand_login: H.w.sessionStorage.getItem('gm_hand_login') } }; H.end();
     const H2 = await boot({ at: PICK + 60000, who: O, ...k }); ok('관리자 — 새로고침해도 2호기', H2.head() === '2호기', H2.head()); H2.end();
-    const g = { ls: k.ls, db: clone(k.db) }; g.db.voyages[VK].info.craneCrew['12-23 야간']['2호기'] = { name: '이영희', at: PICK + 30000 };
+    const g = { ls: k.ls, ss: k.ss, db: clone(k.db) }; g.db.voyages[VK].info.craneCrew['12-23 야간']['2호기'] = { name: '이영희', at: PICK + 30000 };
     const H3 = await boot({ at: PICK + 60000, who: O, ...g }); ok('관리자 — 넘겨준 2호기로 되살아나지 않는다(등록 1호기)', H3.head() === '1호기', H3.head()); H3.end();
     //  미리 적은 다음 조 — 주간 1호기 · 야간 3호기 등록 · 16:30 에 2호기
-    const D = (hm) => T(`2026-12-23 ${hm}`), pd = db0(O), pv = pd.voyages[VK]; pv.info.craneCrew = { '12-23 주간': { '1호기': { name: O, at: D('08:10:00') } }, '12-23 야간': { '3호기': { name: O, at: D('16:00:00') } } }; pv.reports = {};
+    const D = (hm) => T(`2026-12-23 ${hm}`), pd = db0(O), pv = pd.voyages[VK]; pv.info.craneCrew = { '12-23 주간': { '1호기': { name: O, at: D('08:10:00') } }, '12-23 야간': { '3호기': { name: O, at: D('16:00:00') } } }; pv.reports = {}; mir(pd);
     const pl = { tallyone_work_choice: JSON.stringify({ name: O, ymd: '2026-12-23', mode: 'admin', voyageKey: '', equip: '', at: D('08:00:00') }), tallyone_me_today: JSON.stringify({ name: O, ymd: '2026-12-23' }), gm_equip_no: '2호기', gm_equip_picks: JSON.stringify({ [`${VK}|${O}`]: { equip: '2호기', at: D('16:30:00') } }) };
     const H4 = await boot({ at: D('18:59:57'), who: O, ls: pl, db: pd, fast: true }), a = H4.head(); await H4.until(() => H4.head() === '3호기', 5000);
     ok('관리자 — 다음 조가 시작하기 전에는 2호기, 19:00 이 되면 등록한 3호기(완료 기록까지)', a === '2호기' && H4.head() === '3호기', [a, H4.head(), H4.errs.slice(0, 2)]); H4.end();

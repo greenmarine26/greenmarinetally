@@ -72,12 +72,14 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
     const fb = rd('src/firebase.js');
     const fnBody = (name) => { const i = fb.indexOf(`export async function ${name}(`); return i < 0 ? '' : fb.slice(i, fb.indexOf('\n}\n', i)); };
-    const rec = ['fbCompleteContainer', 'fbCompleteContainersAtomic', 'fbHoldContainers', 'fbReleaseHold', 'fbSnoozeHold', 'fbAddExtraContainer', 'fbAddWorkReport', 'fbAddPhotoReport', 'fbRelieveCrane'];
+    const rec = ['fbCompleteContainer', 'fbCompleteContainersAtomic', 'fbHoldContainers', 'fbReleaseHold', 'fbSnoozeHold', 'fbAddExtraContainer', 'fbAddWorkReport', 'fbRelieveCrane'];
     const miss = rec.filter((k) => !/assertCanRecordWork\(/.test(fnBody(k)));
     ok(`⑥ 작업 기록 ${rec.length}곳이 관리자 문지기를 부른다`, miss.length === 0, miss.join(','));
+    //  사진만 넣는 일은 관리자에게 열려 있다 — 조회만 문지기(assertCanWork)는 그대로
+    ok('⑥ 사진 붙이기는 관리자에게 열림 · 조회만은 막음', /assertCanWork\(/.test(fnBody('fbAddPhotoReport')) && !/assertCanRecordWork\(/.test(fnBody('fbAddPhotoReport')) && /const photoOnly = !!report && report\.hasPhoto === true && \(report\.type === 'damage' \|\| report\.type === 'seal_error'\);/.test(fnBody('fbAddWorkReport')));
     ok('⑥ 문지기 몸통 — assertCanWork 먼저, 관리자면 adminOnly 를 던진다', (() => { const i = fb.indexOf('function assertCanRecordWork('); const b = fb.slice(i, fb.indexOf('\n}\n', i)); return i > 0 && /assertCanWork\(what\);\n  if \(!isAdminNow\(\)\) return;/.test(b) && /e\.adminOnly = true;/.test(b) && /throw e;/.test(b) && !/return;\s*\n\s*return/.test(b); })());
     ok('⑥ X-RAY 봉인자 등록(register:true)만 관리자 문지기 · 이름 정정은 열림', /if \(sealerOpt && sealerOpt\.register === true\) assertCanRecordWork\('X-RAY 봉인자 등록'\)/.test(fnBody('fbSetXraySeal')));
-    ok('⑥ 호기 이동·외부 중단 보고와 수화물 확정은 관리 기록 — 관리자에게 열림', /report\.type === 'crane_move' \|\| report\.type === 'external_pause'\)\) assertCanWork/.test(fnBody('fbAddWorkReport')) && !/assertCanRecordWork/.test(fnBody('fbSetLuggConfirm')));
+    ok('⑥ 호기 이동·외부 중단 보고와 수화물 확정은 관리 기록 — 관리자에게 열림', /if \(photoOnly \|\| \(report && \(report\.type === 'crane_move' \|\| report\.type === 'external_pause'\)\)\) assertCanWork/.test(fnBody('fbAddWorkReport')) && !/assertCanRecordWork/.test(fnBody('fbSetLuggConfirm')));
     const gw = rd('src/components/GuidedWorkPanel.jsx');
     ok('⑥ 자동 가이드 [수정] 길은 자리 맞바꿈 전에 막는다(감사 중1)', ['const handleFixPick = async', 'const handleTwinFixApply = async'].every((k) => { const i = gw.indexOf(k); return i > 0 && gw.slice(i, i + 400).includes('if (!canRecordWorkNow()'); }));   /* 5.26: «&& !(await askRecordSwitch(…))» 가 붙어도 같은 문지기 */
     //  5.66: applyFixOne 은 기록을 감싸기만 하고 일은 applyFixOneCore 가 한다 — 감싸는 쪽은 Core 말고 아무것도 부르지 않고, Core 의 첫 문장이 문지기다(지우거나 뒤로 옮기면 걸린다)

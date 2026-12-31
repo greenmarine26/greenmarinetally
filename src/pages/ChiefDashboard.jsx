@@ -32,7 +32,7 @@ import PierRegisterModal from '../components/PierRegisterModal.jsx';   // 3.54: 
 import RefreshDataButton from '../components/RefreshDataButton.jsx';   // TallyOne 1.5
 import { tallyLineOf } from '../done2/closeRows.js';
 import { completeVoyage, makePapers, makeTally, restoreClosedVoyage, cleanupArchive } from '../doneCore.js';   // 완료 저장·서류·마감 텔리·되돌리기 한 벌
-import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
+import { standbyNamesOf, chiefDeskNamesOf, chiefDeskOf, isShiftOver, shiftUntilOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { holdKeyShiftOf, holderShiftOf, nowShift } from '../workShift.js';   // 4.79: 같은 호기 주간·야간 각 1인
 import { isChief, canOpenChief, isVisibleStaff, isExecOnly } from '../staffList.js';   // 1.41: 화면 접근은 canOpenChief, 기능 권한은 isChief 그대로
 import { emptySealSpecTally } from '../tallyReport.js';   // V9.19-01: 마감 텔리(수석 전용 이동)
@@ -567,7 +567,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     Object.values(inspectors || {}).forEach(i => {
       if (!i?.name) return;
       if (!stats[i.name]) stats[i.name] = { name: i.name, total: 0, today: 0, lastAt: 0, dis: 0, loa: 0 };
-      stats[i.name].active = i.lastActive && (Date.now() - i.lastActive) < 90000 && i.workMode !== 'view' && i.loggedIn !== false;   // 4.87-07: 로그아웃하면 그 즉시 작업중이 아니다   // 3.50: 조회만은 작업중이 아니다
+      stats[i.name].active = i.lastActive && (Date.now() - i.lastActive) < 90000 && i.workMode !== 'view' && i.loggedIn !== false && !isShiftOver(i);   // 4.87-07: 로그아웃하면 그 즉시 작업중이 아니다   // 3.50: 조회만은 작업중이 아니다
       stats[i.name].viewOnly = i.workMode === 'view';   // 3.50: 표에 «조회» 로 보인다
       stats[i.name].lastVoyage = i.lastVoyage;
       stats[i.name].lastMode = i.lastMode;
@@ -576,7 +576,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     // TallyOne 1.73: 개발·시험 계정은 소유자에게만 보인다(집계에는 손대지 않고 목록에서만 뺀다).
     return Object.values(stats).filter(x => isVisibleStaff(x.name, isOwnerName(inspector)))
       .sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
-  }, [inspectorWork, inspectors, inspector]);
+  }, [inspectorWork, inspectors, inspector, hbNow]);
 
   // V7.40: 실시간 보드용 — 항차별 작업 중 검수원 (90초 이내 활동, HomePage activeInspectors와 동일 기준)
   // V7.99-8 (메모6): 작업 위치(호기·베이·홀드/데크·잔여)도 포함 — 수석이 어디 작업 중인지 본다.
@@ -585,6 +585,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     Object.values(inspectors || {}).forEach(i => {
       if (!i?.name || !i.lastVoyage || !i.lastActive) return;
       if (Date.now() - i.lastActive > 90000) return;
+      if (isShiftOver(i)) return;
       if (i.loggedIn === false) return;   // 4.87-07: 로그아웃하면 그 즉시 명단에서 빠진다(홈 카드 V7.94-14 와 같은 잣대) — 로그아웃 뒤 90초 동안 이름이 남던 것
       if (!isVisibleStaff(i.name, isOwnerName(inspector))) return;   // 1.73
       if (chiefDeskOf(i, i.lastVoyage)) return;   // 5.44-02: 호기를 고르지 않은 수석은 호기 작업자가 아니다 — chiefOf 가 «(수석)» 으로 한 번만 낸다
@@ -596,7 +597,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
       });
     });
     return out;
-  }, [inspectors, inspector]);
+  }, [inspectors, inspector, hbNow]);
 
   const standbyOf = (key) => standbyNamesOf(inspectors, key, (activeByVoyage[key] || []).map((w) => w.name), (n) => isVisibleStaff(n, isOwnerName(inspector)));   // 4.73: 눈으로만 보는 사람 이름
   //  5.44-02: 호기를 고르지 않은 수석검수 — 화면 보기·베이 수정이 본연의 업무라 «대기»가 아니라 «이름 (수석)» 으로 작업 중(equipHold.chiefDeskNamesOf 한 벌).
@@ -610,7 +611,7 @@ export default function ChiefDashboard({ voyages, inspectors, inspector, onOpenV
     Object.values(inspectors || {}).forEach((i) => {
       if (!i?.name) return;
       const here = i.assignVoyage ? i.assignVoyage === key : i.lastVoyage === key;
-      out[i.name] = { loggedIn: !!inspectorStatus(i), at: Number(i.assignAt) || 0, here: here && !chiefDeskOf(i, key), no: (i.assignVoyage === key ? crewCraneNo(i.assignEquip) : 0) || 0 };   // 5.44-02: 호기 없는 수석은 호기 칸 이름 후보가 아니다
+      out[i.name] = { loggedIn: !!inspectorStatus(i), at: Number(i.assignAt) || 0, here: here && !chiefDeskOf(i, key), no: (i.assignVoyage === key ? crewCraneNo(i.assignEquip) : 0) || 0, off: isShiftOver(i) ? shiftUntilOf(i) : 0 };   // 5.44-02: 호기 없는 수석은 호기 칸 이름 후보가 아니다
     });
     return out;
   };

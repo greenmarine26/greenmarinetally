@@ -14,6 +14,7 @@
 //   · 기억은 기기·이름·오늘(KST) 단위 — meToday 와 같은 규칙. 로그아웃하면 지운다. 헤더 [변경] 으로 다시 고른다.
 //  ⚠ 이 파일은 localStorage 와 명단만 본다(firebase 를 부르지 않는다 · utils 는 부르지만 utils 는 이 파일을 부르지 않는다) — firebase.fbSetInspectorActivity 가 이 파일을 부르므로 순환을 만들면 안 된다.
 import { canOpenChief, isHiddenStaff, isExecOnly } from './staffList.js';   // 5.54: 임원진은 늘 조회만
+import { isShiftExempt } from './equipHold.js';   // equipHold 는 workChoice·utils 를 부르지 않아 순환 없음
 import { isOwnerName } from './adminGuard.js';
 import { getMeToday, ymdKST } from './meToday.js';
 import { loginStorage } from './sharedPc.js';   // 5.58-02: 공용 PC 에서는 브라우저를 닫으면 잊는다
@@ -113,8 +114,19 @@ export function isAdminNow() {
 //      그 배 화면에서만 작업자이면서 관리자(mode 'work' + adminWork) · 그 밖의 배는 관리자뿐(기록 없음). 다음 조가 되거나 그 호기에 다른 사람이 등록되면 저절로 관리자뿐.
 //      주야 구분 없는 배(연태·일조)는 가장 최근 등록 조를 36시간까지 본다(crewSegments 의 «다음 등록까지» 와 같은 뜻).
 const _NO_SHIFT_SPAN = 36 * 3600000;
+//  로그인만으로는 작업자가 아니다 — 등록 칸이 남아 있어도 «이번 손 로그인 뒤에 한 등록»(또는 미르에게 말로 한 등록 src 'mir')만 작업 선박이다.
+//    때는 탭에 적는다 — 새 판 뒤 자동 재로그인은 앞의 때를 이어 하던 호기를 잃지 않는다. 적은 적이 없으면 0(거르지 않음).
+const _HAND_KEY = 'gm_hand_login';
+let _handAt = 0;
+export function markHandLogin(at = Date.now()) {
+  _handAt = Number(at) || 0;
+  try { sessionStorage.setItem(_HAND_KEY, String(_handAt)); } catch (e) { /* 탭 저장소 없음 — 화면 기억으로 */ }
+}
+export function handLoginAt() {
+  try { return Number(sessionStorage.getItem(_HAND_KEY)) || _handAt; } catch (e) { return _handAt; }
+}
 /** 관리자 본인이 지금 작업하기로 등록된 선박·호기. 관리자가 아니거나 등록이 없으면 null. { voyageKey, equip:'N호기', shiftKey, shift:'day'|'night'|'', at } */
-export function adminWorkOf(name, voyages, nowMs = serverNow()) {
+export function adminWorkOf(name, voyages, nowMs = serverNow(), since = handLoginAt()) {
   const n = String(name || '').trim();
   if (!isAdminUser(n) || !voyages || typeof voyages !== 'object') return null;
   const curKey = crewShiftKey(undefined, nowMs, 0).key;
@@ -138,7 +150,9 @@ export function adminWorkOf(name, voyages, nowMs = serverNow()) {
     const raw = (info.craneCrew && info.craneCrew[seg.key]) || {};
     const atOf = (no) => { const v = raw[`${no}호기`]; return Number(v && typeof v === 'object' && v.at) || 0; };
     const _left = (no) => { const v = raw[`${no}호기`]; return !!(v && typeof v === 'object' && Number(v.leftAt) > 0); };   // 5.26: 관리자로 돌아간(떠난) 칸은 작업 선박이 아니다
-    const nos = Object.keys(seg.cranes).filter((no) => String(seg.cranes[no]).trim() === n && !_left(no)).map(Number).sort((a, b) => (atOf(b) - atOf(a)) || (a - b));
+    //  wat = 실제로 적은 때 · inAt = 조 시작으로 맞추기 전의 처음 때(다른 호기 교대를 적으며 다시 쓴 칸)
+    const _chosen = (no) => { const v = raw[`${no}호기`]; return !since || !!(v && typeof v === 'object' && (v.src === 'mir' || Number(v.wat || v.inAt || v.at) >= since)); };
+    const nos = Object.keys(seg.cranes).filter((no) => String(seg.cranes[no]).trim() === n && !_left(no) && _chosen(no)).map(Number).sort((a, b) => (atOf(b) - atOf(a)) || (a - b));
     if (!nos.length) continue;
     const cand = { voyageKey: vk, equip: `${nos[0]}호기`, shiftKey: seg.key, shift: /야간$/.test(seg.key) ? 'night' : (/주간$/.test(seg.key) ? 'day' : ''), at: atOf(nos[0]) || Number(seg.regAt) || 0 };
     if (!shipHasShifts(info.vsl)) cand.shift = '';
@@ -259,7 +273,7 @@ export function equipGateText() {
 /** 지금 «작업»(현장 기록에 쓰는 일)을 할 수 있는가 — 조회만이면 false. */
 export function canWorkNow() { return !isViewOnlyNow(); }
 //  ★ 5.12 (검수사 2026-11-18 12:42 «관리자로 들어 가서 앱 상태를 점검 하려고 작업시작을 누르고 장비를 선택했을떄 제이름과 제가 작업한걸로 기록되지 않아야 합니다»):
-//    관리자는 고치고 올리는 일(수정·자료 등록)은 전부 되지만 **검수 작업 기록**(완료·보류·초과 컨·작업 보고·사진 보고·교대·해치 자동 보고·X-RAY 봉인자 등록 — 호기 이동·외부 중단 보고와 수화물 확정은 관리 기록이라 열어 둔다)은 남기지 않는다.
+//    관리자는 고치고 올리는 일(수정·자료 등록)은 전부 되지만 **검수 작업 기록**(완료·보류·초과 컨·작업 보고·교대·해치 자동 보고·X-RAY 봉인자 등록 — 호기 이동·외부 중단 보고·수화물 확정·사진만 넣는 일은 열어 둔다)은 남기지 않는다.
 //    작업자로 갈 때는 미르 호기 등록(5.20 — 헤더 관리자 칩은 뺐다)으로 그 배에서만 작업자이면서 관리자가 된다(옛 4.30-03 «제가 작업자로 갈 때는 모드를 선택하게 하면 됩니다»).
 /** 지금 이 기기에서 검수 작업 기록(완료·보고·해치…)을 내 이름으로 남겨도 되는가 — 조회만·관리자는 아니다. */
 export function canRecordWorkNow() { return !isNotWorkerNow(); }
@@ -280,8 +294,7 @@ export function workGateText(what) {
 //  ★ 4.79 (검수사 2026-11-08) — 선박을 고르면 주간조·야간조를 묻고, 근무시간 밖에 접속하면 조회만이다.
 //    «만약 야간조인데 지금 접속해 있다면 그인원은 보기만 하러 온것입니다» · «반대로 주간조인데 야간에 접속해있어도 조회만 하는 인원입니다» · «연태obwh 일조 rzor» 는 주야 구분이 없다.
 //    «클로드»·«클로드2»(동시 테스트)와 검수사·수석·테스터는 시간 제한 없이 고른 대로 일한다 — 조는 묻지 않고 지금 서버 시각의 조로 자동 기록한다(호기 보유 키가 조를 쓰기 때문).
-/** 조를 묻지 않고 시간 제한도 두지 않는 사람 — 자유 열람(수석·부수석·테스터·소유자·개발 열람)과 관리자(소유자·클로드·클로드2). */
-export function isShiftExempt(name) { return isFreeRoamer(name) || isAdminUser(name); }
+export { isShiftExempt };   // 판정은 equipHold 한 벌
 /** 이 사람이 이 항차에서 «주간조/야간조» 를 골라야 하는가 — 예외 인원·주야 구분 없는 배(OBWH·RZOR)는 아니다. */
 export function shiftRequiredFor(name, voyageKey) { return !!voyageKey && !isShiftExempt(name) && !isNoShiftShip(null, voyageKey); }
 /** 고른 조(picked)와 서버 시각으로 최종 모드를 가른다. 예외 인원·주야 없는 배는 시간 제한이 없다. { shift, offShift } — offShift 면 조회만으로 들어간다. */

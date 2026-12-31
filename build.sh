@@ -370,6 +370,7 @@ done
 echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·vendor·baydict·css)"
 
 #@ 검사
+node tools/smoke_shiftname27003.cjs "$PWD" || { echo "✗ 근무자 이름(고른 조 끝+30분)·관리자 사진 연막검사 실패 — 배포 금지"; exit 1; }
 # 5.77-01 미르 «몇 시에 끝나» 남은 대수 — 전체는 선석배정(없으면 앱), 야드 준비분은 전체로 쓰지 않는다 · 검수앱 두 길·콘앱 같은 글
 node tools/smoke_card583.cjs "$PWD" || { echo "✗ 연말 인사 카드 연막검사 실패 — 배포 금지"; exit 1; }
 # 새해 번호 27.01.001 — 화면은 «27.01» · 업데이트 배너 · 콘앱 머리 · 번호 꼴 검사
@@ -383,6 +384,7 @@ node tools/smoke_gate22.cjs "$PWD" || { echo "✗ 창구 2.2 문지기 연막검
 node tools/smoke_board2.cjs "$PWD" || { echo "✗ 수석 상황판 새 화면 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_board2head.cjs "$PWD" || { echo "✗ 수석 상황판 머리 한 줄 검사 실패 — 배포 금지"; exit 1; }
 node tools/regress_board2tiles.cjs "$PWD" || { echo "✗ 수석 상황판 숫자판 검사 실패 — 배포 금지"; exit 1; }
+node tools/smoke_board2short.cjs "$PWD" || { echo "✗ 수석 상황판 낮은 창 네 척 글 검사 실패 — 배포 금지"; exit 1; }
 # 5.77-01 오류 화면을 30분 넘게 두면 로그인 이름을 맡기지 않는다(자동 로그아웃이 없는 수석은 그대로)
 node tools/smoke_ebkeep57701.cjs "$PWD" || { echo "✗ 오류 화면 이름 맡김 연막검사 실패 — 배포 금지"; exit 1; }
 # 5.77 새 화면에서 지금 화면으로 돌아오는 길
@@ -491,6 +493,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_activity566.cjs || { echo "✗ 5.66 한 일·상황판 이름 연막검사 실패 — 배포 금지"; exit 1; }   # 5.66 관리앱 활동 «한 일»(출력·입력 기록) · 상황판 호기 이름(미르 등록)·맨 밑 줄 보고 이름
   node tools/smoke_ownact565.cjs || { echo "✗ 5.65 입력한 일·TXT 가르기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.65 관리앱 활동 «입력한 일» · 한꺼번에 놓는 칸이 TXT 내용으로 가르기
   node tools/smoke_bb567.cjs || { echo "✗ 5.67 BB 화물·FR 사진 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67 엠티 FR 위 벌크 등록 = 풀 · 사진 필요 알림(막지 않음)
+  node tools/smoke_frshots27.cjs || { echo "✗ FR 사진 세 칸 연막검사 실패 — 배포 금지"; exit 1; }   # FR 사진 칸 셋 — 옛 한 장·옛 판 덮어쓰기·두 폰·BB 되돌리기·관리자·보관 · 사진 0장에도 작업은 막지 않음
   node tools/smoke_swapfix571.cjs || { echo "✗ 5.70-04 맞교환 계획 자리 연막검사 실패 — 배포 금지"; exit 1; }   # 5.70-04 컨 맞교환 — 카드·베이 그림·미르·선적확인 저장이 한 자리 · 겹침·빈칸 0 · STSE 2699E·OBWH 2825E
   node tools/smoke_twinswap56701.cjs || { echo "✗ 5.67-01 트윈 앞뒤 맞교환 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 13·15-02-02 — 두 컨만 한 번에 · 카드 유지 · 확인 한 번
   node tools/smoke_reportequip56701.cjs || { echo "✗ 5.67-01 보고의 내 호기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 04:30 — 등록보다 늦게 고른 호기 · 새로고침·재로그인
@@ -994,6 +997,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_lateship.cjs || { echo "✗ 늦는 배 알림 연막검사 실패 — 배포 금지"; exit 1; }   # 5.81 콘앱·검수앱의 늦는 배 알림
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_sameapp.cjs || { echo "✗ 콘앱·검수앱 같은 대수·같은 글 연막검사 실패 — 배포 금지"; exit 1; }   # 5.82: 17척의 대수·작업·도선 시각 글이 두 앱에서 한 글자도 다르지 않음 · 가상번호 검산
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conegate314.cjs || { echo "✗ ConeOne 3.14 승인 전 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.14: 처음 폰·10초 끊김·보내기 실패·거부·한 번에 다시 요청·약속 위반·만료·저절로 열림(02c G1~G24)
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_coneterm.cjs || { echo "✗ 콘앱 사용 기간 연막검사 실패 — 배포 금지"; exit 1; }   # 콘앱 사용 기간: 모드 셋 · 보내기 · 연장 · 1시간 전 · 앞 판과 같은 칸 · 번호는 화면 밖에 없다(진짜 admit.js · 가짜 시계)
   node tools/smoke_legend50204.cjs || { echo "✗ 5.02-04 별첨3·4 그림 연막검사 실패 — 배포 금지"; exit 1; }   # TallyOne 5.02-04: 별첨3 규격별·별첨4 목적지별 모션
   # 2.27: 매뉴얼 연막검사 — 두 권을 **눌러서** 열어 본다.
   #   2.27 이전 판에서 수석 권 버튼이 setView('chief') 로 가는데 그 화면이 없어 **눌러도 아무 데도 안 갔다.**
@@ -1103,6 +1107,7 @@ node tools/smoke_photoshare4571.cjs "$PWD" || { echo "✗ 앨범 사진 카톡 �
 node tools/smoke_photovoy4592.cjs "$PWD" || { echo "✗ 보고 항차 4.59-02 연막검사 실패 — 배포 금지"; exit 1; }
 NODE_PATH="$PWD/node_modules" node tools/smoke_shiftwhy460.cjs || { echo "✗ 시프팅 설명 한 줄 4.60 연막검사 실패 — 배포 금지"; exit 1; }   # 4.60
 NODE_PATH="$PWD/node_modules" node tools/smoke_cranestop461.cjs || { echo "✗ 쉰 호기 줄 빼기 4.61 연막검사 실패 — 배포 금지"; exit 1; }   # 4.61
+NODE_PATH="$PWD/node_modules" node tools/smoke_qcrose.cjs || { echo "✗ 호기 표가 오르는 호기 남기기 연막검사 실패 — 배포 금지"; exit 1; }
 NODE_PATH="$PWD/node_modules" node tools/smoke_berthalt462.cjs || { echo "✗ 배정 작업예정 병기 4.62 연막검사 실패 — 배포 금지"; exit 1; }   # 4.62
 NODE_PATH="$PWD/node_modules" node tools/smoke_photonorm46202.cjs || { echo "✗ 사진 읽기 막힘 4.62-02 연막검사 실패 — 배포 금지"; exit 1; }   # 4.62-02
 NODE_PATH="$PWD/node_modules" node tools/smoke_sharecache48706.cjs || { echo "✗ 4.87-06(카톡 공유 창 시간 초과 뒤 다시 누르기) 연막검사 실패 — 배포 금지"; exit 1; }   # 4.87-06
@@ -1341,6 +1346,7 @@ node tools/smoke_rzorload537.cjs "$PWD" || { echo "✗ 5.37 RZOR 선적 입력 �
 node tools/smoke_fix36019.cjs "$PWD" || { echo "✗ 3.60-19 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36020.cjs "$PWD" || { echo "✗ 3.60-20 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36022.cjs "$PWD" || { echo "✗ 3.60-22 연막검사 실패 — 배포 금지"; exit 1; }
+node tools/smoke_ascnospec.cjs || { echo "✗ ASC 규격 없는 컨 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix361.cjs "$PWD" || { echo "✗ 3.61 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36101.cjs "$PWD" || { echo "✗ 3.61-01 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_fix36102.cjs "$PWD" || { echo "✗ 3.61-02 연막검사 실패 — 배포 금지"; exit 1; }
@@ -1995,10 +2001,12 @@ fi
     node tools/smoke_mgnpick545.cjs "$(pwd)" || { echo "✗ 5.45 수석 상황판 MGN 확정·맞교환 확정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.45: 실자료 고정본 MCSN 647N 1040·1640 — 단추 전 395/남음 1 → MGN 확정·맞교환 확정 394/0 · 세관 MANIFESTED 393 · DISCHARGED 394 · OVER 2 · SHORT 1 · 풀기 = 단추 전 · 쓰기 문지기(권한·보관소 배·목록 밖·완료 컨·동시 누름·되읽기·시간 초과) · 알림 렌더
     node tools/smoke_dbpass556.cjs "$(pwd)" || { echo "✗ 5.56 DB 출입증 1단계 연막검사 실패 — 배포 금지"; exit 1; }   # 5.56: 창구 admit.js(가짜 RTDB REST · ETag 412 · 토큰 RS256) · dbPass.js · 콘앱 문지기 jsdom · 연결 구조
     node tools/smoke_admit_gate.cjs "$(pwd)" || { echo "✗ 창구 2.0 승인 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 admit.js 가 지금 상태를 보고 처리하는가(가짜 RTDB REST · ETag 412 · 크로뮴)
+    node tools/smoke_admit_term.cjs "$(pwd)" || { echo "✗ 창구 2.3 콘앱 사용 기간 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 2.3: 모드 셋 · 기간 제한 없이 · 닫히는 때 바꾸기 · 폰의 부탁(ask) · 번호가 새지 않는가 · 앞 판과 견줌
     TZ=Asia/Seoul node tools/smoke_gate571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 창구 목록 → 화면 판정(ownerGate.js) · 못 읽음에 0·«없음» 안 씀
     TZ=Asia/Seoul node tools/smoke_gateboard571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 실소스 화면(jsdom) + 진짜 admit.js + 메모리 DB — 열기·거부·두 번 눌러 막기·409·늦은 목록·QR·끝난 기록·👑·스위치 꺼짐이면 옛 화면 그대로
     TZ=Asia/Seoul node tools/smoke_gateact57502.cjs "$(pwd)" || { echo "✗ 관리앱 출입·활동 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #16~#18: 칩에 사람의 마지막 사용 · 공용 PC로 쓴 사람 · 활동 못 읽음
     TZ=Asia/Seoul node tools/smoke_gatelogin58504.cjs "$(pwd)" || { echo "✗ 관리앱 출입 로그인 안 함 연막검사 실패 — 배포 금지"; exit 1; }   # 5.85-04: 앱만 열고 이름을 안 고른 폰 — 조건을 하나씩 깨 본다 · 두 제목의 색 풀이
+    TZ=Asia/Seoul node tools/smoke_conetermgate.cjs "$(pwd)" || { echo "✗ 관리앱 콘앱 사용 기간 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 콘앱 사용 기간: 새 장과 지금 화면 + 진짜 admit.js + 메모리 DB — 모드 셋 고르기·기간 제한 없음·연장과 신청·두 번 누르기·409·답 잃음·옛 창구·번호가 새지 않는가
     node tools/smoke_owner557.cjs "$(pwd)" || { echo "✗ 5.57 관리앱 독립(주인 일은 검수사 구글 계정) 연막검사 실패 — 배포 금지"; exit 1; }   # 5.57: 창구 admit·guard 구글 ID 토큰 확인(위조·다른 계정·만료·aud·iss·email_verified·비밀번호 표·관리자·클로드 거절) · 낮은 틈 넷 · googleOwnerCore 팝업·redirect·실패 글 · 연결 구조
     node tools/smoke_uidkeep55801.cjs "$(pwd)" || { echo "✗ 5.58-01 출입 번호 유지 연막검사 실패 — 배포 금지"; exit 1; }   # 5.58-01: 실제 firebase/auth + 가짜 네트워크(크로뮴) — 계정 확인 503·429·IndexedDB 비움에 같은 uid · 죽은 열쇠만 새 uid · 구글에서 나가기 뒤 안 되살아남 · 두 탭 · 까닭 한 줄
     node tools/smoke_somikey.cjs "$(pwd)" || { echo "✗ 폰 솜이 열쇠 바꿔 끼우기 연막검사 실패 — 배포 금지"; exit 1; }   # 열린 화면에 새 #k= 주소 · 저장소를 못 쓰는 기기(크로뮴 · 가짜 답)
@@ -2031,6 +2039,7 @@ fi
     rm -f "$SMOKE_RF"
     #  4.80: 베이모드 양하(KKLC 2610N 마지막 데크 B37·B38·B39 실자료 — 선택→카드(단일/트윈)→일괄·싱글 변환→앞/뒤 베이부터→해제 복귀→조회만 차단) · 핀치 안정화(공용 훅·적용 화면 배선·실제 touch 이벤트)
     node tools/smoke_fix480_baymode.cjs "$(pwd)" || { echo "✗ 4.80(베이모드 양하) 연막검사 실패 — 배포 금지"; exit 1; }
+    node tools/smoke_baycenter.cjs "$(pwd)" || { echo "✗ 작업 화면 베이 칸 쏠림 연막검사 실패 — 배포 금지"; exit 1; }   # 검수사 2026-12-31 «베이 화면이 우측으로 쏠림»
     #  4.81-01: 일반 자동 가이드 홀드 단추도 베이모드와 같은 해치 규칙(bayModeDeckGateOf 한 벌) — OBWH 보드 실측 10·11번 베이(이웃 장 데크 16) 양하 잠금·자기 장 잠금·데크 다 내린 뒤 열림·선적 미적용
     #  4.82: 시프팅 수동 표기(voyages/{항차}/shiftManual) — 실 OBWH 2787E SPSU6017307 보관본 위에 표기를 더해 지도·시프팅 분리·평택 양하 254→253·진행 불변·진단/ediGap 소거·선적 EDI 도착 전후 L0~L3·덮지 않음·콘앱 같은 답·문지기/memo 배선
     #  4.83: 선적 화면 «＋ 시프팅 추가»(ShiftAddBox)·시프팅 후보 안내(shiftCandidatesOf) — 실 OBWH 2787E 보관본 위 후보 1대(SPSU6017307)·표기하면 0대·리스트 없으면 0대·상자 재료·소스 배선
@@ -2154,6 +2163,8 @@ fi
     node tools/smoke_livehold5236.cjs || { echo "✗ 5.23-06 터미널 반영 보류 연막검사 실패 — 배포 금지"; exit 1; }   # 5.23-06
     node tools/smoke_mfn519.cjs "$PWD" || { echo "✗ MFN(터미널 계획=EDI) · 검수리스트 MFN 뒤 · 선내위치 연막검사 실패 — 배포 금지"; exit 1; }   # 5.19
     node tools/smoke_adminwork520.cjs "$PWD" || { echo "✗ 관리자 작업 선박 연막검사 실패 — 배포 금지"; exit 1; }   # 5.20
+    #  로그인 화면 «하던 배로» — 조가 바뀌면 안 뜨고, 관리자는 로그인만으로 작업자가 아니며, 두 기기에서 폰의 호기 칸을 컴이 지우지 않는다
+    node tools/smoke_loginback.cjs "$PWD" || { echo "✗ 로그인 화면 이어 열기 연막검사 실패 — 배포 금지"; exit 1; }
     node tools/smoke_ownerpick523.cjs || { echo "✗ 검수사 작업자/관리자 선택 연막검사 실패 — 배포 금지"; exit 1; }   # 5.23-02
     #  4.71: 대기자(로그인·지정 호기)가 상황판 호기 칸 이름에서 빠지지 않는다
     node tools/smoke_standby471.cjs || { echo "✗ 대기자 호기 이름 연막검사 실패 — 배포 금지"; exit 1; }

@@ -280,7 +280,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(A.passOk({ apps: { cone: 1 }, appExp: { cone: now0 + 10 } }, 'cone', now0).ok === true && A.passOk({ apps: { cone: 1 }, appExp: { cone: now0 - 10 } }, 'cone', now0).why === 'expired' && A.passOk({ apps: { tally: 1 }, exp: now0 - 1 }, 'tally', now0).ok === false, '만료 전 허락 · 만료 뒤 막힘(앱 만료·전체 만료)');
   ({ f, api } = mk({ db_allow: { OLDC: { apps: { cone: 1 }, appExp: { cone: now0 - 1 }, exp: now0 - 1 } } }));
   r = await call(api, { op: 'admit', idToken: idTok('OLDC'), app: 'cone' });
-  ok(r.body.admitted === false && r.body.code === 'expired' && /18시간/.test(r.body.why), '만료 뒤 /admit — 막힘(신청서로 · «18시간» 은 상수에서)');
+  ok(r.body.admitted === false && r.body.code === 'expired' && /사용 승인 시간이 지났습니다/.test(r.body.why) && !/18시간/.test(r.body.why), '만료 뒤 /admit — 막힘(신청서로 · 때가 저마다 달라 «18시간» 은 적지 않는다 · 창구 2.3)');
   ({ f, api } = mk({ db_allow: { OWNX: { owner: true, apps: { tally: 1, cone: 1, somi: 1 } } }, db_req: { cone: { OWNX: { app: 'cone', at: 1, st: 'wait' } } } }));
   await call(api, { op: 'approve', app: 'cone', uid: 'OWNX', act: 'ok', tokens: ['OWNERTOKEN'] });
   ok(!f.tree().db_allow.OWNX.exp, '만료 없는 칸이 있는 uid(소유자)에는 전체 만료를 두지 않는다');
@@ -665,7 +665,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     g = await runGate({ pass: { state: 'blocked', code: 'not_approved' }, resp: null, enforce: true, myReq: { app: 'cone', at: 1, st: 'wait' }, lib: um8.exports });
     await wait(60);
     ok(!!g.w.document.querySelector('[data-usereq-sent]') && !!g.w.document.querySelector('[data-usereq-recheck]'), '대기 중 — 보낸 화면에 [다시 확인]이 늘 있다(3.14 G16)');
-    ok(/if\(\+\+pollN>(30|70)\)\{ (stopPoll\(\); )?RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ if\(RQ\.stalled\)\{ RQ\.stalled=false; startPoll\(\); \}[^\n]*\n?[^\n]*pollOnce\(\)/.test(cone), '대기 확인이 멈춘 뒤 [다시 확인] — 다시 묻고 묻기를 다시 시작');
+    ok(/if\(\+\+pollN>70 && !lateWait\(\)\)\{ RQ\.stalled=true; renderReq\(\); return; \}/.test(cone) && /data-usereq-recheck="1"/.test(cone) && /rc\.onclick=function\(\)\{ if\(RQ\.stalled\)\{ RQ\.stalled=false; startPoll\(\); \}[^\n]*\n?[^\n]*pollOnce\(\)/.test(cone), '대기 확인이 멈춘 뒤 [다시 확인] — 다시 묻고 묻기를 다시 시작');
     const sc = rd('src/components/DbReqScreen.jsx');
     ok(/data-dbreq-recheck="1"/.test(sc) && /rec\.st === 'revoked' \|\| \(rec\.st === 'ok' && Number\(rec\.exp\) > 0 && Number\(rec\.exp\) <= Date\.now\(\)\)/.test(sc), '검수앱 잠근 판 요청서 화면도 같은 판정 · [다시 확인]');
   }
@@ -682,8 +682,8 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
     const ur = esb.buildSync({ entryPoints: [path.join(root, 'src/useReq.js')], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error' });
     const um = { exports: {} }; new Function('module', 'exports', 'require', ur.outputFiles[0].text)(um, um.exports, require);
     const L0 = um.exports.coneNoticeLines(false), L1 = um.exports.coneNoticeLines(true);
-    ok(L0.length === 4 && L0[0] === '콘앱 사용 방식이 바뀌었습니다.' && /12월 14일 밤/.test(L0[1]) && L0[2] === '승인은 그날 근무 동안(18시간)만 유효합니다. 다음 근무에 쓰시려면 신청서를 다시 보내 주세요.' && /확인 후 열어 드리겠습니다\.$/.test(L0[3]), '콘앱 막힌 화면 맨 위 안내 — 검수사 글 그대로 네 줄(useReq.js 한 벌)');
-    ok(L1[0] === '사용 승인 시간(18시간)이 지났습니다.' && L1.slice(1).join() === L0.slice(1).join(), '만료로 다시 막힌 기기 — 첫 줄만 바뀐다');
+    ok(L0.length === 4 && L0[0] === '콘앱 사용 방식이 바뀌었습니다.' && /12월 14일 밤/.test(L0[1]) && L0[2] === '승인은 18시간이 기본입니다. 더 길게 쓰시려면 이름과 연락처를 함께 보내 주세요. 시간이 지나면 신청서를 다시 보내 주세요.' && /확인 후 열어 드리겠습니다\.$/.test(L0[3]), '콘앱 막힌 화면 맨 위 안내 — 검수사 글 그대로 네 줄(useReq.js 한 벌)');
+    ok(L1[0] === '사용 승인 시간이 지났습니다.' && um.exports.coneNoticeLines(Date.UTC(2026, 11, 29, 3, 0))[0].endsWith('에 닫혔습니다.') && L1.slice(1).join() === L0.slice(1).join(), '만료로 다시 막힌 기기 — 첫 줄만 바뀐다(시간은 저마다 달라 «18시간» 대신 닫힌 때)');
     ok(um.exports.CONE_TTL_HOURS * 3600e3 === A.CONE_TTL_MS, '18시간 — 앱 글(CONE_TTL_HOURS)과 창구 판정(CONE_TTL_MS)이 같은 값');
     ok(/coneNoticeLines\(expired\)/.test(cone) && /DbPass\.state\(\)\.code==='expired'/.test(cone), '콘앱 막힌 화면이 안내를 그린다(만료 판정은 창구 답)');
     ok(/locked=enforced\(\)/.test(cone) && /var NL=\(locked&&U\.coneNoticeLines\)\?U\.coneNoticeLines\(expired\):\[\];/.test(cone), '안내 글은 잠근 판(enforced)에서만(02d-9)');
@@ -708,7 +708,7 @@ const fakeRes = () => { const r = { code: 200, body: null }; r.status = (c) => {
   ok(/src\/dbPass\.entry\.js --bundle --outfile=public\/db-pass\.js/.test(rd('build.sh')), 'build.sh 가 db-pass.js 를 묶는다');
   const rules = JSON.parse(rd('database.rules.json'));
   ok(rules.rules.haedongpaint && rules.rules.haedongpaint['.read'] === true && rules.rules.admin_guard['.read'] === false && rules.rules.db_allow['.write'] === false && rules.rules.db_req.$app.$uid['.write'].startsWith('auth != null && auth.uid === $uid') && rules.rules.db_req_log.$uid.$line['.write'].startsWith('auth != null && auth.uid === $uid'), '잠금 초안 — 해동페인트 그대로 · admin_guard 닫힘 · 출입증은 창구만 · 요청 칸·기록 줄은 자기 uid 아래만');
-  ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.1[234567](-\d\d)?)'/m.test(cone) && verGe(curVer(rd('src/utils.js')), '5.57'), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
+  ok(/^window\.__CONEV='ConeOne (3\.11-0[12]|3\.1[2345678](-\d\d)?)'/m.test(cone) && verGe(curVer(rd('src/utils.js')), '5.57'), '판 — TallyOne 5.57(-NN) · ConeOne 3.11-01(잠근 판 위)');
   ok((/^export const APP_NOTE = '(\[관리\] |5\.58-05 |5\.59 |5\.68 |5\.69 |5\.70 |5\.71 |5\.72 |5\.74 |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/m.test(rd('src/utils.js')) || yearNote((rd('src/utils.js').match(/^export const APP_NOTE = '([^']*)'/m) || [])[1])), 'APP_NOTE — 출입증 판은 «[관리]»(소유자만 배너) · 5.58-05 멈춤 수리는 모두에게(검수원도 겪는다)');
 
   console.log(`\n${bad ? '⛔' : '✅'} DB 출입증 1단계 연막검사 ${n - bad}/${n}`);

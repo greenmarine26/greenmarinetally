@@ -140,6 +140,7 @@ export const fbSaveAiConsole = async (patch, by) => { window.__calls.push({ fn: 
 export const fbSaveEdiContainers = async () => true;
 export const fbSaveEdiRaw = async () => true;
 export const fbSaveFrPhoto = async () => true;
+export const fbArrangeFrPhoto = async () => true;
 export const fbSaveISO403Photo = async () => true;
 export const fbSaveInspectCheck = async () => true;
 export const fbSaveListRecords = async () => true;

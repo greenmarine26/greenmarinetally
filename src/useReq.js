@@ -91,18 +91,80 @@ export function useReqId(kind, id) {
   return '';
 }
 
-//  5.56 — 콘앱 막힌 화면 맨 위 안내(검수사 2026-12-15 11:33 «콘앱 사용자에게 일일 사용만 허락하고 막는 이유를 솔직하게 설명» · 글은 검수사 클로드가 준 그대로, 줄바꿈 유지).
+//  5.56 — 콘앱 막힌 화면 맨 위 안내(검수사 2026-12-15 11:33 «콘앱 사용자에게 일일 사용만 허락하고 막는 이유를 솔직하게 설명» · 글은 검수사 클로드가 준 그대로, 줄바꿈 유지 · 셋째 줄은 기간을 고를 수 있게 되어 바꿈 — 검수사 2026-12-31 19:59 «네»).
 //    18시간은 CONE_TTL_HOURS 한 곳에서 읽는다 — 창구(server/claude-proxy/admit.js CONE_TTL_MS)와 같은 값인지 smoke_dbpass556 이 본다.
-//    만료로 다시 막힌 기기(창구 답 code 'expired')는 첫 줄만 «사용 승인 시간(18시간)이 지났습니다.»
+//    만료로 다시 막힌 기기(창구 답 code 'expired')는 첫 줄만 닫힌 때 — expired 는 false · true(때 모름) · 닫힌 때(ms)
 export const CONE_TTL_HOURS = 18;
 export function coneNoticeLines(expired) {
   const h = `${CONE_TTL_HOURS}시간`;
   return [
-    expired ? `사용 승인 시간(${h})이 지났습니다.` : '콘앱 사용 방식이 바뀌었습니다.',
+    typeof expired === 'number' && expired ? `${coneDateTime(expired)}에 닫혔습니다.` : expired ? '사용 승인 시간이 지났습니다.' : '콘앱 사용 방식이 바뀌었습니다.',
     '12월 14일 밤, 허락받지 않은 곳에서 앱 자료를 한꺼번에 대량으로 내려받아 하룻밤 사이 큰 요금이 나왔습니다. 현장 자료를 지키고 같은 일이 다시 생기지 않도록, 이제 콘앱은 신청서로 승인받은 분만 쓸 수 있습니다.',
-    `승인은 그날 근무 동안(${h})만 유효합니다. 다음 근무에 쓰시려면 신청서를 다시 보내 주세요.`,
+    `승인은 ${h}이 기본입니다. 더 길게 쓰시려면 이름과 연락처를 함께 보내 주세요. 시간이 지나면 신청서를 다시 보내 주세요.`,
     '불편을 드려 죄송합니다. 아래 신청서를 보내 주시면 확인 후 열어 드리겠습니다.',
   ];
+}
+
+//  ── 콘앱 사용 시간(검수사 2026-12-31) — 때의 글과 보내기 전 판정. 한도와 거절 글은 창구 admit.js 와 같다(smoke_coneterm 이 견준다)
+const DAY_MS = 86400e3, KST_MS = 9 * 3600e3;
+export const CONE_WHO_MODES = [
+  ['general', '일반', '적을 것이 없습니다. 18시간, 길면 3일'],
+  ['contact', '이름·연락처 적기', '1주일 이상 쓰실 때'],
+  ['term', '터미널 근무자', '이름, 연락처, 터미널을 적습니다'],
+];
+export const CONE_SEND_LATER = '지금은 보낼 수 없습니다. 잠시 뒤 다시 보내 주세요.';
+const CONE_ASK = { general: ['이름과 연락처가 없는 폰', 3, '3일'], contact: ['이름과 연락처가 있는 폰', 92, '석 달'], term: ['터미널 근무자 폰', 92, '석 달'] };
+const p2 = (n) => String(n).padStart(2, '0');
+const kstOf = (t) => new Date(Number(t) + KST_MS);
+const hmOf = (d) => `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+const mdOf = (d) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+
+/** «12월 30일 06:30» (한국 시각) */
+export function coneDateTime(t) { const d = kstOf(t); return `${mdOf(d)} ${hmOf(d)}`; }
+/** 지금에서 본 때 — 오늘 «02:23» · 내일 «내일 02:23» · 그 밖 «1월 5일 17:50» */
+export function coneWhen(t, now) {
+  const gap = Math.floor((Number(t) + KST_MS) / DAY_MS) - Math.floor((Number(now) + KST_MS) / DAY_MS);
+  return gap === 0 ? hmOf(kstOf(t)) : gap === 1 ? `내일 ${hmOf(kstOf(t))}` : coneDateTime(t);
+}
+export function coneLeft(ms) {
+  if (!(ms > 0)) return '닫히는 때를 확인하고 있습니다';   // 폰 시계가 앞서 있거나 때를 넘겨 답을 못 받은 폰
+  const m = Math.max(1, Math.floor(ms / 60e3)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return `${[d && `${d}일`, h && `${h}시간`, !d && m % 60 && `${m % 60}분`].filter(Boolean).join(' ')} 남았습니다`;
+}
+/** 날짜·시각 칸의 값 «YYYY-MM-DDTHH:MM» — 폰 설정과 무관하게 한국 시각으로 읽고 쓴다 */
+export function coneToInput(t) { return new Date(Number(t) + KST_MS).toISOString().slice(0, 16); }
+export function coneFromInput(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(String(s || ''));
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) - KST_MS : 0;
+}
+/** 칸에 보이는 글 — full «12월 31일 (목) 오전 06:30» · day «12월 30일 (수)» · time «06:30» */
+export function coneInputText(t) {
+  const d = kstOf(t), day = `${mdOf(d)} (${'일월화수목금토'[d.getUTCDay()]})`, h = d.getUTCHours();
+  return { day, time: hmOf(d), full: `${day} ${h < 12 ? '오전' : '오후'} ${p2(h % 12 || 12)}:${p2(d.getUTCMinutes())}` };
+}
+/** 연락처 칸 — 숫자만 받고 줄표는 앱이 넣는다 */
+export function conePhone(v) {
+  const d = String(v || '').replace(/\D/g, '').replace(/^820?10/, '010').slice(0, 11);   // +82 10 을 붙여넣은 번호
+  return d.length < 4 ? d : d.length < 8 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+}
+/** 요청 칸의 who 로 정하는 모드(폰이 읽은 칸은 번호 대신 hasPh) */
+export function coneModeOf(who) { return !who || !who.nm || !(who.ph || who.hasPh) ? 'general' : who.mode === 'term' && who.tm ? 'term' : 'contact'; }
+/** 이름·연락처 칸 {mode, nm, ph, tm, tmEtc} → 보낼 who. 틀리면 까닭 */
+export function coneWho(f) {
+  const text = (x) => String(x || '').normalize('NFC').trim(), nm = text(f.nm), ph = String(f.ph || '').replace(/\D/g, ''), tm = text(f.tm === 'etc' ? f.tmEtc : f.tm);
+  if (nm.length < 2 || nm.length > 20 || !/^[가-힣a-zA-Z0-9 ]+$/.test(nm) || nm.replace(/\D/g, '').length > 7) return { ok: false, why: '이름은 한글·영문·숫자 2~20자로, 전화번호 없이 적어 주십시오.' };
+  if (!/^010\d{8}$/.test(ph)) return { ok: false, why: '휴대폰 번호는 010으로 시작하는 11자리로 적어 주십시오.' };
+  if (f.mode === 'term' && (tm.length > 20 || !/[가-힣a-zA-Z0-9]/.test(tm) || /[\u0000-\u001f]/.test(tm) || tm.replace(/\P{Nd}/gu, '').length > 7)) return { ok: false, why: '터미널 이름을 1~20자로 적어 주십시오.' };
+  return { ok: true, who: { mode: f.mode, nm, ph, ...(f.mode === 'term' ? { tm } : {}) } };
+}
+/** 폰이 청할 수 있는 위쪽 끝 — { to:'3일'|'석 달', until } */
+export function coneLimit(mode, now) { const m = CONE_ASK[mode]; return { to: m[2], until: Number(now) + m[1] * DAY_MS }; }
+/** «언제까지» 판정 — after = 지금 닫히는 때(닫힌 폰은 now). 맞으면 '' */
+export function coneUntilWhy(v, after, mode, now) {
+  if (!v) return '언제까지인지 골라 주십시오.';
+  if (v <= after) return after > now ? '지금 닫히는 때보다 뒤로 골라 주십시오.' : '이미 지난 때입니다. 다시 골라 주십시오.';
+  const m = CONE_ASK[mode];
+  return v > now + m[1] * DAY_MS + 600e3 ? `${m[0]}은 ${m[2]}까지 청할 수 있습니다.` : '';
 }
 
 /** 저장 자리 — use_req/tally/{이름} · use_req/cone/{기기}. 꼴이 아니면 '' */

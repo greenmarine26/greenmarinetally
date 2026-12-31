@@ -1,6 +1,7 @@
 // 관리앱 «출입» 새 장의 [끝난 기록] 판 — 달마다 접어 둔 출입증 줄과 잠그기 전 요청서. 이름을 누르면 그 사람의 요청·승인·거부·막음 횟수. 판정은 ownerGate.endedRecords 가 하고 여기는 그리기만 한다
 import React, { useState } from 'react';
 import { C, BTN_LINE } from './ownerUi.jsx';
+import { fmtUseReqAt } from '../useReq.js';
 
 const APP = { tally: '검수앱', cone: '콘앱' };
 const RED = ['cut', 'promise', 'no'];
@@ -47,11 +48,13 @@ export default function GateEnded({ ended, loading, why, counts, onRetry, onClos
             <>
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
                 <span style={{ width: 40, flex: 'none', fontSize: 12, fontWeight: 700, color: C.DIM }}>{APP[e.app]}</span>
-                <span style={{ flex: '1 1 auto', fontSize: 15, fontWeight: 700 }}>{e.title}</span>
+                <span style={{ flex: '1 1 auto', fontSize: 15, fontWeight: 700 }}>{e.title}{e.devSmall ? <small data-gb-enddev="1" style={{ marginLeft: 6, fontSize: 11, fontWeight: 400, color: C.DIM }}>{e.devSmall}</small> : null}</span>
                 <span style={{ fontSize: 13, color: C.SUB }}>{e.span}</span>
                 <span style={{ minWidth: 56, textAlign: 'right', fontSize: 13, fontWeight: 700, color: RED.includes(e.end) ? '#ff9a9a' : C.DIM }}>{e.endText}</span>
               </div>
-              {sel === e.key && <>{count(e.person)}{e.say ? <div style={{ fontSize: 13, color: C.SUB }}>💬 {e.say}</div> : null}</>}
+              {sel === e.key && <>{count(e.person)}{e.say ? <div style={{ fontSize: 13, color: C.SUB }}>💬 {e.say}</div> : null}
+                {/* 콘앱 — 그 출입증에 한 일(기간 정함·제한 없음·연장·거부)과 시간이 끝난 때 */}
+                {[...e.did, ...(e.end === 'time' && e.app === 'cone' ? [{ at: e.endAt, text: '시간 끝' }] : [])].map((d) => <div key={`${d.at}${d.text}`} data-gb-did="1" style={{ fontSize: 13, color: C.SUB }}>{fmtUseReqAt(d.at)} {d.text}</div>)}</>}
             </>
           )))),
           section(`${m.ym}:old`, `${m.label} · 잠그기 전 요청서 ${m.old.length}건`, i === 0 && !m.pass.length, m.old.map((e) => line(e, (

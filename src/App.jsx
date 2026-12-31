@@ -6,7 +6,7 @@ import { notePrevPortFleet, needsPrevPortFleet } from './prevPort.js';
 import { watchPrevPortFleet } from './prevPortFleet.js';   // 5.81: body 범위에서 다른 배의 걸리는 시간 읽기
 import { parseViewCommand, pickVoyageKey } from './planCommand.js';   // 2.87-02: 플랜 명령 판정 한 벌
 import { APP_VERSION, _storage, SK , setLaneRoutes, setEquipNumber, getEquipNumber, equipPickOf, myCraneOf } from './utils.js';   // 3.50: 로그인 선택의 호기를 앱 호기로
-import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg, isAdminUser, isShiftExempt } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
+import { readWorkChoice, saveWorkChoice, clearWorkChoice, setActiveWorkChoice, isFreeRoamer, visibleVoyagesOf, canSeeVoyage, voyagesScopeOf, ownVoyageOf, needsShiftAsk, resolveShift, reshiftChoice, isOffShiftView, markHandLogin, handLoginAt, adminWorkOf, effectiveWorkChoice, inspectorsSeenBy, setAdminWorkReg, isAdminUser, isShiftExempt } from './workChoice.js';   // 3.50: «작업자 / 조회만» 한 벌
 import {
   fbSubscribeVoyages, fbSubscribeVoyageBody, fbSubscribeVoyageInfos, fbSubscribeInspectors, fbSetInspector, fbSetInspectorChoice, fbWatchServerOffset,   // 3.50: 작업자/조회만 선택을 명단에 적는다
   fbSubscribeConnection, fbSetInspectorActivity, fbLogoutInspector, fbSubscribePortMis, fbSubscribePilotForecast,
@@ -641,7 +641,7 @@ export default function App() {
   const onSpot = useCallback((sp) => {
     if (!inspector || !workChoice) return;
     writeLastPlace({ name: inspector, voyageKey: sp.voyageKey, mode: sp.mode, screen: sp.screen, vsl: sp.vsl || '', doneAt: sp.doneAt || 0,
-      choice: { mode: workChoice.mode, voyageKey: workChoice.voyageKey || '', equip: getEquipNumber() || '', shift: workChoice.shift || '', offShift: !!workChoice.offShift } });
+      choice: { mode: workChoice.mode, voyageKey: workChoice.voyageKey || '', equip: getEquipNumber() || '', shift: workChoice.shift || '', offShift: !!workChoice.offShift }, ...(isAdminUser(inspector) ? { hand: handLoginAt() } : {}) });   // hand 는 관리자 이름만 쓴다
     setResumeSpot((o) => (o && o.band && sp.doneAt > o.seq ? { ...o, band: false } : o));   // 컨 한 대를 확인하면 띠를 닫는다
   }, [inspector, workChoice]);
 
@@ -712,6 +712,9 @@ export default function App() {
     //  3.76: 접근 오프 — 로그인 확정의 단일 입구에서 한 번 더 막는다(화면이 놓쳐도·업데이트 재개여도 여기서 걸린다).
     if (isStaffOff(name) && !isOwnerName(name)) { logDeniedAttempt(name); setDeniedName(name); return; }   // 로그인을 시키지 않는다 — 자물쇠 화면만 뜬다
     loggingOutRef.current = false;
+    //  손 로그인의 때 — 이보다 앞선 호기 등록은 로그인만으로 작업이 되지 않는다(adminWorkOf). 헤더 [변경]으로 같은 사람이 다시 고른 것과 새 판 뒤 자동 재로그인은 때를 그대로 둔다.
+    if (auto) { if (!handLoginAt()) markHandLogin(getLoginTime() || Date.now()); }
+    else if (rechoiceRef.current !== name) { markHandLogin((opts && opts.resume && opts.resume.hand) || Date.now()); awSigRef.current = ''; }
     //  3.50: choice = { mode:'work', voyageKey, equip } | { mode:'view' } — LoginPage 선택 단계가 준다. 없으면(업데이트 재개 등) 오늘 기억한 것.
     const ch = choice ? saveWorkChoice({ ...choice, name }) : (() => { const r = readWorkChoice(name); const q = reshiftChoice(r); return (q && q !== r) ? saveWorkChoice(q) : r; })();   // 4.79-01: 기억한 선택도 지금 조로 다시 판정
     if (!ch) { setInspector(name); setWorkChoice(null); return; }   // 아직 안 골랐다 — 선택 화면이 선다(로그인 상태이지만 진입 전)
@@ -748,6 +751,9 @@ export default function App() {
     setSeasonCard(null);
     const cardP = spot || auto ? Promise.resolve(null) : seasonCardFor(name);
     openLastPlace(name);   // 5.73: 손 로그아웃의 잠금은 다음 로그인에서 늘 풀린다(끈 폰은 읽고 쓰는 것이 없다) · 다른 이름이면 앞사람 자리를 지운다
+    //  새 손 로그인은 자리의 로그인 때도 새로 — 배 화면을 다시 안 거치고 꺼져도 앞선 등록으로 «작업자» 가 되지 않게.
+    const seat = !auto && isAdminUser(name) ? readLastPlace() : null;
+    if (seat && seat.name === name && seat.hand) writeLastPlace({ ...seat, hand: handLoginAt() }, seat.at, seat.seen);
     //  5.73: 이름을 세우는 것과 같은 그림에서 함께 준다. 새 판 뒤 자동 재로그인은 주소가 이미 배 화면이라, 아래 서버 마킹을 기다린 뒤에 주면 배 화면이 먼저 떠 하던 화면·베이를 잃는다.
     setResumeSpot(spot ? { ...spot, seq: Date.now(), band: true } : null);
     if (parseHash(window.location.hash).name === 'login') setLoginPicking(true);   // 4.08-01: 로그인 확정 중 — 고른 선박 본문 받기를 곧바로 시작한다(위 voyScope 주석)
@@ -823,7 +829,7 @@ export default function App() {
     if (!readWorkChoice(name)) {
       const c = choiceForResume(lp);
       const v = resumeVerdict(lp, { on: true, shared: false, now: serverNow(), rolesReady: true, voyagesLoaded: true, inspectorsLoaded: true,
-        hasVoyage: () => true, execOnly: isExecOnly(name) && !isAdminUser(name), exempt: isShiftExempt(name), choice: c, holderOf: () => '' });
+        hasVoyage: () => true, execOnly: isExecOnly(name) && !isAdminUser(name), exempt: isShiftExempt(name), live: true, choice: c, holderOf: () => '' });
       if (c && (v.kind === 'go' || v.kind === 'view')) saveWorkChoice(c);
     }
     holdCheckRef.current = name;

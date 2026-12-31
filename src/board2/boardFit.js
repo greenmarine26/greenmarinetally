@@ -1,11 +1,15 @@
 // 수석 상황판 새 화면의 치수 — 창 안쪽 높이·배 목록 폭·척수로 배 칸 높이, 글자 크기, 넘칠 때 뺄 것을 정한다. 순수 함수(설계 3-1 · 3-2 · 3-3).
 const GAP = 8;
+//  배 칸 높이의 바닥. 네 척부터는 낮춘다 — 낮은 창(1280×600)에서도 네 척이 스크롤 없이 다 보이게.
+export const rowFloorOf = (ships) => (ships >= 4 ? 104 : 120);
+//  네 척 · 낮은 칸(창 높이 800 안팎 아래) — 경고 줄을 따로 두지 않고 맨 밑 줄에 붙여 그 높이를 가운데 글에 돌려준다.
+export const isShortFour = (rowH, ships) => ships >= 4 && rowH < 160;
 export function headHeightOf(innerH) { return innerH >= 860 ? 72 : 60; }
 //  banner = 오프라인·공지 띠 높이. 5척부터는 4척 높이로 두고 목록 안에서 스크롤한다.
 export function rowHeightOf({ innerH, ships, banner = 0 }) {
   const k = Math.max(1, Math.min(ships, 4));
   const next = ships >= 3 ? 48 + GAP : 0;
-  return Math.max(120, Math.floor((innerH - headHeightOf(innerH) - 2 * GAP - banner - next - GAP * (k - 1)) / k));
+  return Math.max(rowFloorOf(k), Math.floor((innerH - headHeightOf(innerH) - 2 * GAP - banner - next - GAP * (k - 1)) / k));
 }
 //  폭 — craneW(n, stopped): 일하는 호기 n 칸이 나눠 갖는 한 칸 폭. 멈춘 칸은 84.
 export function colsOf(boxW) {

@@ -5,9 +5,9 @@ import { isSharedPc } from './sharedPc.js';
 import { shiftAt, isNoShiftShip } from './workShift.js';
 
 export const LAST_PLACE_KEY = 't1_lastPlace';
-/** 조를 묻지 않는 일반 검수원(주야 없는 배 — 연태·일조, 조회만)이 이어서 여는 한도 — 마지막으로 만진 때부터. */
+/** 주야 없는 배(연태·일조)를 이어서 여는 한도 — 누구나 마지막으로 만진 때부터. */
 const SPAN12 = 12 * 3600000;
-const kstDay = (ms) => new Date(Number(ms) + 9 * 3600000).toISOString().slice(0, 10);
+const HOUR = 3600000;
 /** 베이뷰가 배·모드마다 남기는 칸 — BayViewWork 와 이 파일이 같은 이름을 쓴다. */
 export const bayLastKey = (voyageKey, mode) => `gm_bayview_last:${voyageKey}:${mode}`;
 //  공용 PC — 사람마다 따로 적되 이름은 어디에도 남기지 않는다(이 기기의 무작위 글과 이름을 섞은 짧은 표). 읽는 문은 _who: 비밀번호가 맞은 뒤에만 선다.
@@ -131,13 +131,15 @@ export function readLastPlace() {
 let _shut = false;   // 손 로그아웃을 확인한 뒤 다음 로그인까지 적지 않는다(작별 인사 창 뒤의 배 화면이 다시 적지 않게)
 export const isPlaceShut = () => _shut;   // 수석 자리(chiefSpot)도 로그아웃 뒤에는 적지 않는다
 
-/** 켠 폰에서만 적는다. 공용 PC 에는 남기지 않는다. 적었으면 true. */
-export function writeLastPlace(p, now = Date.now()) {
+/** 켠 폰에서만 적는다. 공용 PC 에는 남기지 않는다. 적었으면 true. seen = 배 화면에서 자리를 적은 때(조를 견주는 때) — at 과 다를 때만 남긴다(갓 적은 칸은 앞 판과 글자까지 같다). */
+export function writeLastPlace(p, now = Date.now(), seen = now) {
   if (!p || !p.name || !p.voyageKey || !spotUsable(p.name) || _shut) return false;
   try {
-    if (!isSharedPc()) { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify({ ...p, at: now })); return true; }
+    const { seen: _old, ...rec } = { ...p, at: now };
+    if (seen !== now) rec.seen = seen;
+    if (!isSharedPc()) { localStorage.setItem(LAST_PLACE_KEY, JSON.stringify(rec)); return true; }
     prune(now);
-    const { name, ...rest } = p;
+    const { name, at: _at, ...rest } = rec;
     localStorage.setItem(SHARED_SPOT + placeTag(name), JSON.stringify({ ...rest, by: placeTag(name), at: now }));
     return true;
   }
@@ -169,10 +171,10 @@ export function openLastPlace(name) {
   const p = readLastPlace();
   if (p && p.name !== name) clearLastPlace();
 }
-/** 화면이 꺼지거나 쫓겨날 때 — 때만 마지막으로 만진 때로 새로 적는다(뒤로 돌리지 않는다). */
+/** 화면이 꺼지거나 쫓겨날 때 — 때만 마지막으로 만진 때로 새로 적는다(뒤로 돌리지 않는다). seen 은 밀지 않는다(교대 뒤에 만졌다고 조가 바뀌어 보이지 않게). */
 export function touchLastPlace(at) {
   const p = readLastPlace();
-  if (p) writeLastPlace(p, Math.max(Number(p.at) || 0, Number(at) || 0));
+  if (p) writeLastPlace(p, Math.max(Number(p.at) || 0, Number(at) || 0), p.seen || p.at);
 }
 export const placeHash = (p) => `#/voyage/${encodeURIComponent(p.voyageKey)}${p.mode ? `/${p.mode}` : ''}`;
 
@@ -185,7 +187,7 @@ export function shiftSpanKey(ms) {
 
 /**
  * 이어서 열기 판정 하나(순수). kind 는 none · wait · shift · view · held · go.
- * ctx: { on, shared, blocked, now, rolesReady, voyagesLoaded, inspectorsLoaded, hasVoyage(key), execOnly, exempt, choice, holderOf(key, equip, shift) }
+ * ctx: { on, shared, blocked, now, rolesReady, voyagesLoaded, inspectorsLoaded, hasVoyage(key), execOnly, exempt, live, reg, choice, holderOf(key, equip, shift) }
  */
 export function resumeVerdict(place, ctx = {}) {
   const no = (why) => ({ kind: 'none', why });
@@ -199,13 +201,26 @@ export function resumeVerdict(place, ctx = {}) {
   const cv = place.choice.voyageKey || '';                          // 작업 선박(보던 배와 다를 수 있다 — 수석)
   if (!ctx.hasVoyage(place.voyageKey) || (cv && !ctx.hasVoyage(cv))) return no('stored');
   const work = !ctx.execOnly && (place.choice.mode === 'work' || (place.choice.mode === 'view' && !!place.choice.offShift));
-  const asksShift = work && !ctx.exempt && !!cv && !isNoShiftShip(null, cv);
-  if (asksShift) {
-    if (!(place.choice.shift === 'day' || place.choice.shift === 'night')) return { kind: 'shift', voyageKey: cv };
-    if (shiftSpanKey(at) !== shiftSpanKey(now)) return { kind: 'shift', voyageKey: cv };
-  } else if (ctx.exempt && !ctx.execOnly) {
-    if (kstDay(at) !== kstDay(now)) return no('day');               // 수석·부수석·테스터·관리자·소유자 — 날짜가 바뀌면 역할부터 묻는다
-  } else if (now - at > SPAN12) return no('old');
+  const asksShift = work && !ctx.exempt && !!cv;                    // 조를 골라야 하는 사람 — 조가 바뀌면 조부터 묻는다
+  if (isNoShiftShip(null, cv || place.voyageKey)) {                 // 조회만·관리자는 작업 선박이 비어 있어 보던 배로 본다
+    if (now - at > SPAN12) return no('old');
+  } else {
+    //  조가 있는 배는 누구나 같은 조 안에서만. 고른 조가 있는 작업자는 그 조가 지금 조여야 한다(조가 끝난 뒤 06:35 에 만진 것까지 거른다).
+    const picked = place.choice.shift === 'day' || place.choice.shift === 'night' ? place.choice.shift : '';
+    //  조를 고르지 않는 사람·자리(조를 안 묻는 사람 전부, 그리고 조회만)는 고른 조를 보지 않고 자리를 적은 때(seen)로만 본다.
+    //  그때가 조가 바뀐 뒤 한 시간 안이고 지금은 바뀐 지 한 시간이 넘었으면 앞 조의 자리다(교대 뒤 잠깐 더 본 것). 지금도 그 한 시간 안이면 같은 조다.
+    //  그 한 시간 안에 이 조의 호기를 고르거나(작업자 · 고른 조가 지금 조) 등록한 사람(ctx.reg)은 앞 조를 더 본 것이 아니라 이 조를 시작한 것이다.
+    //  live(새 판 뒤 자동 재로그인)는 하던 중이라 조를 안 묻는 사람의, 새로 고치기 직전(at) 한 시간 안 자리를 잇는다.
+    const seen = Number(place.seen) || at;
+    const free = ctx.exempt || place.choice.mode !== 'work';
+    const justTurned = (t) => shiftAt(t - HOUR) !== shiftAt(t);       // 조가 바뀐 뒤 한 시간 안
+    const started = !!ctx.reg || (place.choice.mode === 'work' && picked === shiftAt(now));
+    const lingering = free && !started && justTurned(seen) && !(justTurned(now) && shiftSpanKey(seen) === shiftSpanKey(now));
+    const turned = !(ctx.live && ctx.exempt && now - at <= HOUR) && (shiftSpanKey(lingering ? seen - HOUR : seen) !== shiftSpanKey(now)
+      || (!free && !!picked && picked !== shiftAt(now)));
+    if (asksShift && (turned || !picked)) return { kind: 'shift', voyageKey: cv };
+    if (turned) return no('span');
+  }
   const choice = ctx.choice;                                        // 부른 쪽이 choiceForResume 로 만든 것(근무시간 밖이면 이미 조회만이다)
   if (!choice || choice.mode === 'view') return { kind: 'view', choice: choice || { mode: 'view' }, offShift: !!(choice && choice.offShift) };
   if (choice.mode === 'work' && choice.equip) {

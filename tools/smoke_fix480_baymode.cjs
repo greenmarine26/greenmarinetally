@@ -28,8 +28,8 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   ok('② 해제 = 따라가기·비율·배율·자동/수동·베이·단 복귀(saved) · 뒤로가기는 먼저 해제', /saved: \{ follow, ratio, zoom, ctx:/.test(bvw) && /bayModeRef\.current && releaseRef\.current\) releaseRef\.current\(\)/.test(bvw));
   ok('② 데크가 남은 해치의 홀드 컨은 홀드 단을 열지 않는다(4.80-02 — 판정은 bayMode.bayModeDeckGateOf 한 벌, 이웃 장 데크까지)', /const gate = \(mode === 'discharge' && tg\.tier === 'hold'\) \? holdDeckGateOf\(tg\.center\) : null/.test(gwp) && /const holdDeckGateOf = \(center\) => bayModeDeckGateOf\(remaining, center, groupCenterOf, \(a, b\) => sameBayGroup\(a, b, bayPairs\)\)/.test(gwp) && /const deckBlock = !!gate/.test(gwp) && /export function bayModeDeckGateOf/.test(bm));
   const fb = read('src/components/FitBox.jsx');
-  ok('② 4.80-01 소스 — 작은 카드는 bayMini 한 갈래(SearchPanel→GuidedWorkPanel)이고 FitBox 가운데 상자는 베이모드에서만(center={!!bayMode})', /bayMini=\{!!\(bayView && bayView\.mini\)\}/.test(sp) && /mini: !!bayMode/.test(bvw) && /center=\{!!bayMode\}/.test(bvw) && /center \? \(/.test(fb));
-  ok('② 4.80-01 소스 — 폰 베이모드도 세로 쌓기·가로 나란히 중 큰 쪽을 고른다(layoutPick 한 벌 재사용 — 판정을 새로 만들지 않는다)', /if \(!isWide && !bayMode\) \{ setLayoutPick\('col'\)/.test(bvw) && /onlyLayout=\{isWide \|\| bayMode \? layoutPick : 'col'\}/.test(bvw));
+  ok('② 4.80-01 소스 — 작은 카드는 bayMini 한 갈래(SearchPanel→GuidedWorkPanel) · FitBox 가운데 상자는 늘 하나다(베이모드에서만 두면 나머지 화면이 빈 쪽으로 밀린다)', /bayMini=\{!!\(bayView && bayView\.mini\)\}/.test(sp) && /mini: !!bayMode/.test(bvw) && (fb.match(/data-fit-center=/g) || []).length === 1 && !/center \?/.test(fb));
+  ok('② 폰과 베이모드는 늘 위아래로 쌓고, 컴의 베이모드 아닌 화면만 두 배치 중 큰 쪽을 고른다(옆으로 누우면 일하는 장이 오른쪽으로 밀린다)', /if \(!isWide \|\| bayMode\) \{ setLayoutPick\('col'\); return undefined; \}/.test(bvw) && /\}, \[isWide, bayMode, gridBay,/.test(bvw) && /onlyLayout=\{isWide \? layoutPick : 'col'\}/.test(bvw));
   ok('② 앞/뒤 베이 먼저 단추(data-gw-bayfirst)', /data-gw-bayfirst=\{i === 0 \? 'front' : 'back'\}/.test(gwp));
 
   const { JSDOM } = require(path.join(ROOT, 'node_modules/jsdom'));
@@ -193,7 +193,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     //  D. 해제 복귀
     await H.click(H.d.querySelector('[data-bayview-baymode-off]'), 600);
     ok('D1 [🎯 해제] → 베이모드 칩·해제 단추가 사라지고 원래 칸 비율로 돌아온다', !H.d.querySelector('[data-bayview-baymode]') && !H.d.querySelector('[data-bayview-baymode-off]') && H.d.querySelector('[data-bayview-top]').style.flex === topBefore, H.d.querySelector('[data-bayview-top]').style.flex + ' vs ' + topBefore);
-    ok('D1b 4.80-01 해제하면 작은 카드판이 풀리고 머리 줄(베이 선택)이 돌아온다', !H.d.querySelector('[data-gw-mini]') && !!H.d.querySelector('[data-gw-head]') && !H.bottom().querySelector('[data-fit-center]'));
+    ok('D1b 4.80-01 해제하면 작은 카드판이 풀리고 머리 줄(베이 선택)이 돌아온다', !H.d.querySelector('[data-gw-mini]') && !!H.d.querySelector('[data-gw-head]') );
     ok('D2 해제 뒤에도 베이뷰 자동 가이드가 그대로(카드 있음 · 오류 없음)', H.cards().length >= 1 && !H.errs.length, JSON.stringify({ c: H.cards(), e: H.errs.slice(0, 3) }));
     close(H);
   }
@@ -378,7 +378,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
         }
         await pg.evaluate(() => { const b = document.querySelector('[data-bayview-baymode-off]'); if (b) b.click(); }); await pg.waitForTimeout(700);
         const rel = await pg.evaluate(() => ({ mini: !!document.querySelector('[data-gw-mini]'), head: !!document.querySelector('[data-gw-head]'), center: !!document.querySelector('[data-bayview-bottom] [data-fit-center]'), top: document.querySelector('[data-bayview-top]').getAttribute('style') }));
-        ok(`⑤ ${tag} 해제 — 작은 카드판·가운데 상자가 풀리고 위 칸이 칸 비율(flex)로 돌아온다`, !rel.mini && rel.head && !rel.center && /flex: [\d.]+ 1 0px/.test(rel.top) && topFlex0 !== rel.top, JSON.stringify({ rel, topFlex0 }));
+        ok(`⑤ ${tag} 해제 — 작은 카드판이 풀리고(가운데 상자는 그대로) 위 칸이 칸 비율(flex)로 돌아온다`, !rel.mini && rel.head && rel.center && /flex: [\d.]+ 1 0px/.test(rel.top) && topFlex0 !== rel.top, JSON.stringify({ rel, topFlex0 }));
         allErrs.push(...perr);
         await ctx.close();
       }

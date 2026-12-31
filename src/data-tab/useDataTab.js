@@ -4,7 +4,7 @@ import { splitDroppedFiles, describeSplit } from '../dropRoute.js';
 import { useChoice } from '../components/ChoiceModal.jsx';
 import { fbGetEdiRaw, fbSaveEdiContainers, fbMergeCkBad, fbMergeCancelSusp, fbGetShipStructure, fbUpdateVoyageInfo, fbSaveEdiRaw, fbSaveShipStructure, fbAddShipVoyage, fbAddShipStats, fbSetStowagePlan, fbSaveListRecords, fbSaveXrayList, fbSaveSectionData } from '../firebase.js';
 import { isAscHead } from '../autoRegApi.js';
-import { parseAscFile, parseBAPLIE, isPyeongtaekPort, ediGateForSave, termPlanLoadOf, ediShipVerdict, voyCore, resolveShipKey, isCancelListName, cancelListKind, loadSheetJS, parseListExcel, removeCancelledFromMap, mergeUploadSeal, isOppositeDirRecord, listOtherPortDrops, listTypoTwins, listGateForSave, sealSameLoose, parseXrayList } from '../utils.js';
+import { ascNoSpecNote, parseAscFile, parseBAPLIE, isPyeongtaekPort, ediGateForSave, termPlanLoadOf, ediShipVerdict, voyCore, resolveShipKey, isCancelListName, cancelListKind, loadSheetJS, parseListExcel, removeCancelledFromMap, mergeUploadSeal, isOppositeDirRecord, listOtherPortDrops, listTypoTwins, listGateForSave, sealSameLoose, parseXrayList } from '../utils.js';
 import { logWork } from '../activityLog.js';
 import { isCaspDefFile, analyzeDefFile, analysisToBayDictEntry } from '../defParser.js';
 import { addToUserBayDict } from '../data/userBayDict.js';
@@ -119,7 +119,8 @@ export function useDataTab({ voyageKey, mode, voyage, setMode, inspector }) {
           const key = c.cn && c.cn.length === 11 ? c.cn : `__SLOT_${c.bay}_${c.row}_${c.tier}`;
           allCns[key] = { ...c, iso_edi: String(c.iso || '').toUpperCase().trim(), _slotKey: key, _mode: containerMode };   // 3.47: EDI 제 칸 — 여기서 안 붙이면 fbSaveEdiContainers(전체 교체)가 수집기 것을 지운다
         });
-        messages.push(`${f.name}: ${r.containers.length}대`);
+        const _noSpec = isAsc ? ascNoSpecNote(r.containers) : '';
+        messages.push(`${f.name}: ${r.containers.length}대${_noSpec ? ` · ⚠ ${_noSpec}` : ''}`);
       }
 
       // ediContainers 덮어쓰기 (records 등은 그대로)
@@ -439,6 +440,8 @@ export function useDataTab({ voyageKey, mode, voyage, setMode, inspector }) {
         if (ediKind === 'discharge') statDischargePtk += ptkCount;
         else statLoadingPtk += ptkCount;
         results.push(`✅ ${file.name}: ${ediKindLabel} EDI 자동 판정 — 평택 ${ptkCount}대 (전체 ${total}, 통과 ${total - ptkCount}대 포함 저장)`);
+        const _noSpec = isAsc ? ascNoSpecNote(r.containers) : '';
+        if (_noSpec) results.push(`⚠ ${file.name}: ${_noSpec}`);
         // 항차 정보 자동 보완
         // M5.87: callsign + vsl도 자동 저장 (EDI TDT 세그먼트에서 추출 → PORT-MIS 매칭 자동화)
         // M6.16: voy_d / voy_l 자동 저장

@@ -1,22 +1,23 @@
 // 관리앱 «출입» 새 장 — 위에서부터 기다리는 요청 · 검수앱 N명 · 공용 PC · 콘앱 N대 · [끝난 기록] [내 기기]. 판정·글은 ownerGate.js, 창구 읽기·누름은 useGateData.js 가 하고 여기는 그리기만 한다
 //   그림 Main.dc.html(관리앱 출입 새 버전)의 크기·색·글. 못 읽은 것은 «없음»«0»으로 쓰지 않는다.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef, NO_LOGIN } from '../ownerGate.js';
+import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef, NO_LOGIN, MODE_NAME, closeText, coneName, devFull, titleOf, telText, wasLife, doneText, shownTm } from '../ownerGate.js';
 import { fmtUseReqAt, USE_REQ_TEXT } from '../useReq.js';
 import { coneDevFromHash } from '../coneAllow.js';
 import { googleOwner } from '../googleOwner.js';
 import GoogleOwnerBar from './GoogleOwnerBar.jsx';
 import GateEnded from './GateEnded.jsx';
+import GateUntil, { Tel, armPress } from './GateUntil.jsx';
 import { C, BTN_LINE, Sheet, GateNotice, BackLayer } from './ownerUi.jsx';
 
 const APP = { tally: '검수앱', cone: '콘앱' };
 const TONE = { in: { line: '#2a8f5a', bg: '#12301f', sub: '#b7e8cc' }, out: { line: '#b98f1f', bg: '#2a220b', sub: '#f0c040' }, bad: { line: '#ff6b6b', bg: '#3a1719', sub: '#ff9a9a' } };
 const CUT_FOOT = '막으면 자료가 바로 끊깁니다. 다시 쓰려면 요청을 새로 보내야 합니다. 약속 위반으로 막으면 그 까닭이 그 폰 화면에 나옵니다.';
-const ARM_GAP_MS = 400;   // 손가락이 두 번 닿은 것은 «두 번 눌렀다»로 치지 않는다
 const GRID = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 };
 const RED_LINE = { fontSize: 13, color: '#ff9a9a', flex: 'none', wordBreak: 'keep-all' };
 const FOOT = { fontSize: 13, lineHeight: '19px', color: C.DIM, wordBreak: 'keep-all' };
 const rowKey = (r) => `db/${r.app}/${r.uid}`;
+const MAIN = { flex: 'none', width: 76, height: 52, padding: 0, borderRadius: 10, border: 0, background: C.G, color: C.BG, fontSize: 18, fontWeight: 900 };
 
 //  chipKey — 칩 색의 뜻. 넘치면 통째로 다음 줄로 간다
 function H2({ color, sub, chipKey, children, ...rest }) {
@@ -39,14 +40,10 @@ function Rows({ rows }) {
     </div>
   );
 }
-//  두 번 눌러야 듣는 막기 단추 — arm 은 판 하나에 하나(다른 단추를 누르면 앞 것은 풀린다)
+//  두 번 눌러야 듣는 막기 단추
 function Twice({ k, arm, setArm, onGo, disabled, label, tone = 'strong', ...rest }) {
   const armed = arm && arm.k === k;
-  const press = () => {
-    if (!armed) { setArm({ k, at: Date.now() }); return; }
-    if (Date.now() - arm.at < ARM_GAP_MS) return;
-    setArm(null); onGo();
-  };
+  const press = () => armPress(k, arm, setArm, onGo);
   const strong = tone === 'strong';
   return (
     <button type="button" {...rest} disabled={disabled} onClick={press}
@@ -165,8 +162,18 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
       if (r.done && w.key === top) clearQr();
     });
   };
+  //  콘앱의 기다리는 것에 답한다(고른 때·연장·신청) — send { act, until }. 연장·신청은 보고 누른 그 요청의 때를 함께 보낸다
+  const answer = (w, send) => data.locked(w.key, async () => {
+    const r = await data.press(w.row, send.act, { until: send.until, extAt: w.kind === 'ext' ? w.row.ext.at : 0, whoAt: w.kind === 'who' ? w.row.who.at : 0, title: w.title, done: doneText(w.title, send, { dead: w.dead, now: Date.now() }) });
+    if (r.done) { setSheetState(null); if (w.key === top) clearQr(); }
+  });
+  //  열린 콘앱 폰의 닫히는 때 바꾸기
+  const change = (row, title, plan) => data.locked(rowKey(row), async () => {
+    await data.press(row, plan.send.act, { until: plan.send.until, title, done: doneText(title, plan.send, { change: true, now: Date.now() }) });
+  });
   const refuseWait = (w) => {
     if (w.from === 'name') return decideName(w, false);
+    if (w.kind !== 'req') return answer(w, { act: w.kind === 'ext' ? 'extno' : 'whono' });
     return data.locked(w.key, async () => {
       const r = await data.press(w.row, 'no', { title: w.title, done: `${w.title} 거부했습니다. 요청은 다시 보낼 수 있습니다.` });
       if (r.done && w.key === top) clearQr();
@@ -198,12 +205,19 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
         style={{ flex: '1 1 auto', minWidth: 0, alignSelf: 'stretch', padding: 0, border: 0, background: 'transparent', color: '#ffffff', textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
         <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 900 }}><span style={{ fontSize: 12, fontWeight: 700, color: C.Y }}>{APP[w.app]}</span> {w.title}</span>
         <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 700, color: w.bad ? '#ff9a9a' : C.Y }}>{w.line}</span>
+        {w.dead ? <span style={{ fontSize: 13, lineHeight: '18px', fontWeight: 700, color: '#ff9a9a' }}>시간이 지나 닫혔습니다</span> : null}
+        {w.kind === 'ext' ? <span style={{ fontSize: 12, lineHeight: '17px', color: C.SUB }}><b style={{ color: '#ffffff' }}>{w.want}</b>{w.close ? ` · ${w.close}` : ''}</span> : null}
+        {w.kind === 'ext' && w.say ? <span style={{ fontSize: 12, lineHeight: '17px', color: C.SUB }}>{w.say}</span> : null}
+        {w.wantText ? <span style={{ fontSize: 12, lineHeight: '17px', fontWeight: 700, color: '#ffffff' }}>{w.wantText}</span> : null}
         {w.hist ? <span style={{ fontSize: 12, lineHeight: '17px', color: C.SUB }}>{w.hist}</span> : null}
       </button>
       <button type="button" data-gb-no={w.key} disabled={busy.has(w.key)} onClick={() => refuseWait(w)}
         style={{ flex: 'none', width: 56, height: 52, padding: 0, borderRadius: 10, border: '1px solid #7a3a3d', background: 'transparent', color: '#ff9a9a', fontSize: 15, fontWeight: 700, opacity: busy.has(w.key) ? 0.5 : 1 }}>거부</button>
-      <button type="button" data-gb-ok={w.key} disabled={busy.has(w.key)} onClick={() => openWait(w)}
-        style={{ flex: 'none', width: 76, height: 52, padding: 0, borderRadius: 10, border: 0, background: C.G, color: C.BG, fontSize: 18, fontWeight: 900, opacity: busy.has(w.key) ? 0.5 : 1 }}>열기</button>
+      {w.btn === 'view'
+        ? <button type="button" data-gb-view={w.key} onClick={() => setSheet({ t: 'wait', key: w.key })} style={{ ...MAIN, border: `2px solid ${C.G}`, background: 'transparent', color: C.G }}>보기</button>
+        : w.btn === 'ext'
+          ? <button type="button" data-gb-extok={w.key} disabled={busy.has(w.key)} onClick={() => answer(w, w.send)} style={{ ...MAIN, fontSize: 15, lineHeight: '19px', opacity: busy.has(w.key) ? 0.5 : 1 }}>그때까지<br />열기</button>
+          : <button type="button" data-gb-ok={w.key} disabled={busy.has(w.key)} onClick={() => openWait(w)} style={{ ...MAIN, opacity: busy.has(w.key) ? 0.5 : 1 }}>열기</button>}
     </div>
   );
   const fold = (tag, on, set, label) => (
@@ -215,10 +229,45 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
   const listRows = (list && list.rows) || [];
   const findRow = (r) => listRows.find((x) => x.uid === r.uid && x.app === r.app);
   const notice = <GateNotice notice={said} onClose={() => data.setSaid(null)} />;
+  //  콘앱의 기다리는 것 하나 — 새 요청(일반·이름·연락처·터미널) · 열린 폰의 신청 · 시간 연장 요청
+  const askSheet = (w) => {
+    const r = w.row, mode = r.mode, who = r.who || {}, locked = busy.has(w.key), seen = whenText(r.seenAt, now);
+    const sub = w.kind === 'ext' ? `콘앱 · ${MODE_NAME[mode]} · 시간 연장 요청` : w.kind === 'who' ? `콘앱 · 열린 폰 · ${mode === 'term' ? '터미널 근무자' : '이름·연락처'} 신청`
+      : `콘앱 · ${{ general: '일반 요청', contact: '이름·연락처 있는 요청', term: '터미널 근무자 신청' }[mode]}`;
+    const tel = who.ph && ['전화번호', <Tel chip ph={who.ph} />], tm = shownTm(r) && ['터미널', shownTm(r)], dev = ['기기인식번호', w.devText || '없음'];
+    const close = [w.dead ? '닫힌 때' : '지금 닫히는 때', closeText(r.exp, now) || '닫히는 때를 모름'], came = ['들어온 때', seen || '아직 안 들어옴', seen ? C.G : C.Y];
+    const prior = w.prior && (mode === 'general' || w.prior.bad) && ['앞일', w.prior.text, w.prior.bad ? '#ff9a9a' : C.FG], memo = w.say && ['남긴 말', w.say];
+    const count = [w.count && (w.count.text || w.count.total), w.days == null ? '' : w.days ? `30일 중 ${w.days}일 씀` : '전에 쓴 기록 없음'].filter(Boolean).join(' · ');
+    const rows = w.kind === 'ext' ? [close, came, tel, tm] : w.kind === 'who' ? [tel, tm, close, came, dev]
+      : mode === 'general' ? [['보낸 때', whenText(r.at, now)], ['남긴 말', w.say || '없음'], prior, count && ['요청', count]]
+        : [tel, tm, mode === 'contact' && ['보낸 때', whenText(r.at, now)], dev, memo, prior];
+    return (
+      <Sheet line={C.Y} title={coneName(r) || w.devText || w.title} sub={sub} onClose={() => setSheet(null)} tag={`gb:${w.key}`}>
+        {notice}
+        {w.kind === 'ext' && (
+          <div data-gb-why="1" style={{ background: C.BOX, borderRadius: 10, padding: '10px 12px', fontSize: 15, lineHeight: '22px', flex: 'none', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+            <div style={{ fontSize: 12, color: C.DIM }}>사유</div>{r.ext.why || '없음'}
+          </div>
+        )}
+        <Rows rows={rows} />
+        {w.kind !== 'ext' && who.ph ? <div data-gb-phwarn="1" style={{ ...FOOT, color: C.Y }}>번호가 본인 것인지 앱은 확인하지 못합니다. 한 번 전화해 보고 여십시오.</div> : null}
+        {w.kind === 'req' && wasLife(r, src) ? <div data-gb-waslife="1" style={{ ...FOOT, color: C.Y, fontWeight: 700 }}>전에 기간 제한 없이 연 폰입니다.</div> : null}
+        {w.dead ? <div style={{ ...FOOT, color: '#ff9a9a', fontWeight: 700 }}>시간이 지나 닫혔습니다.</div> : null}
+        {w.notes.map((t) => <div key={t} style={{ ...FOOT, color: C.Y }}>{t}</div>)}
+        {w.kind === 'req' && w.live
+          ? <button type="button" data-gb-tidy="1" disabled={locked} onClick={() => openWait(w)} style={{ ...MAIN, width: '100%', height: 56, opacity: locked ? 0.5 : 1 }}>열기</button>
+          : <GateUntil key={`${w.key}:${w.at}:${mode}`} what={{ kind: w.kind, row: r }} now={now} arm={arm} setArm={setArm} busy={locked} onGo={(plan) => answer(w, plan.send)} />}
+        <button type="button" data-gb-reject="1" disabled={locked} onClick={() => refuseWait(w)}
+          style={{ flex: 'none', minHeight: 52, borderRadius: 12, border: '1px solid #7a3a3d', background: 'transparent', color: '#ff9a9a', fontSize: 15, fontWeight: 700, opacity: locked ? 0.5 : 1 }}>거부</button>
+        {w.kind === 'ext' && !w.dead ? <div style={FOOT}>거부해도 이미 열린 시간은 줄지 않습니다.</div> : null}
+      </Sheet>
+    );
+  };
   let panel = null;
   if (sheet && sheet.t === 'wait') {
     const w = [...waits.show, ...waits.more, ...waits.old].find((x) => x.key === sheet.key);
-    if (w) {
+    if (w && w.app === 'cone' && w.row && w.row.mode !== undefined) panel = askSheet(w);
+    else if (w) {
       const who = w.from === 'name' ? '이름만 막힌 사람' : w.who.k === 'pc' ? '공용 PC(대조 안 함)' : w.who.text || '알 수 없음';
       const prev = (w.row && w.row.prevApproved) || [];
       panel = (
@@ -244,30 +293,42 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
       );
     }
   } else if (sheet && sheet.t === 'cone') {
-    const c = (view.cone && view.cone.chips.find((x) => x.row.uid === sheet.snap.row.uid)) || sheet.snap;
-    const row = findRow(sheet.snap.row), live = isLive(row, now), key = rowKey(sheet.snap.row), locked = busy.has(key);
+    const snap = sheet.snap, c = (view.cone && view.cone.chips.find((x) => x.row.uid === snap.row.uid)) || snap;
+    const row = findRow(snap.row), cur = row || snap.row, live = isLive(row, now), key = rowKey(snap.row), locked = busy.has(key);
+    //  창구가 새 칸(mode)을 안 주면 옛 창구다 — 때 바꾸기 대신 앞의 [18시간 새로]를 둔다
+    const isNew = cur.mode !== undefined, life = isNew && cur.life > 0, who = (isNew && cur.who) || {}, title = titleOf(cur), seen = whenText(cur.seenAt, now);
+    const asked = isNew && cur.st === 'wait' && cur.at > cur.openAt;
+    const tel = who.ph && ['전화번호', <Tel chip ph={who.ph} />], tm = shownTm(cur) && ['터미널', shownTm(cur)];
+    const block = <Twice k="cut" arm={arm} setArm={setArm} disabled={locked} label="이 폰 막기" data-gb-cut="1" onGo={() => cut(row, title, '')} />;
     panel = (
-      <Sheet line={C.G} title={c.full || c.name} sub={`콘앱 · ${live ? '열림' : '닫힘'}`} onClose={() => setSheet(null)} tag={`gb:${key}`}>
+      <Sheet line={C.G} title={coneName(cur) || devFull(cur.dev) || title} sub={life ? `콘앱 · ${MODE_NAME[cur.mode]} · ${devFull(cur.dev)}` : `콘앱 · ${live ? '열림' : '닫힘'}${coneName(cur) ? ` · ${devFull(cur.dev)}` : ''}`} onClose={() => setSheet(null)} tag={`gb:${key}`}>
         {notice}
-        <Rows rows={[
-          ['닫히는 때', c.closes],
-          ['연 때', c.open],
-          ['들어온 때', c.seen || '아직 안 들어옴', c.seen ? C.G : C.Y],
+        <Rows rows={life ? [
+          ['닫히는 때', '없음', C.G], tel, tm,
+          ['마지막 들어온 때', seen || '아직 안 들어옴', seen ? C.G : C.Y],
+        ] : [
+          ['닫히는 때', closeText(cur.exp, now) || '닫히는 때를 모름'],
+          ['들어온 때', seen || '아직 안 들어옴', seen ? C.G : C.Y], tel, tm,
+          ['연 때', whenText(cur.openAt, now)],
           (c.count || c.daysText) && ['요청', [c.count && c.count.total, c.daysText].filter(Boolean).join(' · ')],
           c.shipsText && ['자주 연 배', c.shipsText],
         ]} />
         {live ? (
           <>
-            <button type="button" data-gb-renew="1" disabled={locked} onClick={() => renew(row, c.name)}
+            {!isNew ? <button type="button" data-gb-renew="1" disabled={locked} onClick={() => renew(row, title)}
               style={{ minHeight: 48, borderRadius: 12, border: `1px solid ${C.LINE}`, background: 'transparent', color: C.FG, fontSize: 16, fontWeight: 700, opacity: locked ? 0.5 : 1 }}>{renewed ? '18시간을 새로 주었습니다' : '지금부터 18시간 새로'}</button>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              <Twice k="cut" arm={arm} setArm={setArm} disabled={locked} label="이 폰 막기" data-gb-cut="1" onGo={() => cut(row, c.name, '')} />
-              <Twice k="rule" arm={arm} setArm={setArm} disabled={locked} label="약속 위반으로 막기" tone="weak" data-gb-cutrule="1" onGo={() => cut(row, c.name, 'promise')} />
-            </div>
+              : asked ? <div data-gb-asked="1" style={{ ...FOOT, color: C.Y }}>새 요청을 낸 폰입니다. 위의 기다리는 줄에서 처리해 주십시오.</div>
+                : <GateUntil key={`${cur.uid}:${cur.exp}:${cur.life}`} what={{ kind: 'change', row: cur }} now={now} arm={arm} setArm={setArm} busy={locked} onGo={(plan) => change(row, title, plan)} />}
+            {life ? block : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, flex: 'none' }}>
+                {block}
+                <Twice k="rule" arm={arm} setArm={setArm} disabled={locked} label="약속 위반으로 막기" tone="weak" data-gb-cutrule="1" onGo={() => cut(row, title, 'promise')} />
+              </div>
+            )}
             {arm && arm.k === 'rule' && <ReqRef row={row} log={base.reqLog} />}
           </>
         ) : <Dead row={row} now={now} />}
-        <div style={FOOT}>{CUT_FOOT}</div>
+        <div style={FOOT}>{life ? '둘 다 두 번 눌러야 됩니다.' : who.ph ? '막으면 자료가 바로 끊기고 전화번호는 지웁니다.' : CUT_FOOT}</div>
       </Sheet>
     );
   } else if (sheet && sheet.t === 'tally') {
@@ -292,7 +353,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
                 ['기기인식번호', p.devText || '없음'],
                 ['이름 확인', p.who.text || '알 수 없음', p.who.k === 'same' ? C.G : C.Y],
               ]} />
-              {p.cone && both && <div data-gb-conealso={p.cone.by} style={{ ...FOOT, color: C.Y }}>이 폰은 콘앱도 열려 있습니다({p.cone.closes} 닫힘).{p.cone.by === 'dev' ? ' 폰이 스스로 적은 기기인식번호로 짝지은 것입니다.' : ''}</div>}
+              {p.cone && both && <div data-gb-conealso={p.cone.by} style={{ ...FOOT, color: C.Y }}>이 폰은 콘앱도 열려 있습니다({p.cone.closes}).{p.cone.by === 'dev' ? ' 폰이 스스로 적은 기기인식번호로 짝지은 것입니다.' : ''}</div>}
               {!p.seenAt && <div style={{ ...FOOT, color: C.Y }}>앱을 다시 열어 달라고 본인에게 알려 주십시오.</div>}
               {live ? (
                 <>
@@ -388,7 +449,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
         {nothing && (
           <div data-gb-nowait="1" style={{ minHeight: 44, flex: 'none', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, padding: '4px 12px', borderRadius: 12, background: C.BOX }}>
             <span style={{ fontSize: 15, fontWeight: 700 }}>기다리는 요청 없음</span>
-            <span style={{ fontSize: 12, color: C.DIM }}>{view.last}</span>
+            {view.last ? <span style={{ fontSize: 12, color: C.DIM }}>{view.last[0]}{view.last[1] ? <> <small data-gb-lastdev="1" style={{ fontSize: 10 }}>{view.last[1]}</small></> : null}{view.last[2]}</span> : null}
           </div>
         )}
         {view.ok && (
@@ -452,14 +513,29 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
                   return (
                     <button key={c.key} type="button" data-gb-cone={c.row.uid} data-gb-tone={c.tone} onClick={() => setSheet({ t: 'cone', snap: c })}
                       style={{ position: 'relative', overflow: 'hidden', minHeight: 52, minWidth: 0, padding: '2px 1px 4px', borderRadius: 10, border: `1px solid ${t.line}`, background: t.bg, color: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-                      <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 700, letterSpacing: 1 }}>{c.name}</span>
-                      <span style={{ fontSize: 12, lineHeight: '15px', color: t.sub, whiteSpace: 'nowrap' }}>{c.closes} 닫힘</span>
+                      <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 700, letterSpacing: 1, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>{c.name}</span>
+                      <span style={{ fontSize: 12, lineHeight: '15px', color: t.sub, wordBreak: 'keep-all' }}>{c.closes}</span>
                       <span aria-hidden="true" data-gb-left={c.left} style={{ position: 'absolute', left: 0, bottom: 0, height: 4, width: `${c.left}%`, background: t.line }} />
                     </button>
                   );
                 })}
               </div>
             </div>
+            {view.life.length > 0 && (
+              <div className="flex flex-col" style={{ gap: 6, flex: 'none' }}>
+                <H2 data-gb-lifen={view.life.length} color={C.G} sub="저절로 닫히지 않습니다">기간 제한 없음 {view.life.length}대</H2>
+                {view.life.map((p) => {
+                  const t = TONE[p.tone];
+                  return (
+                    <button key={p.key} type="button" data-gb-life={p.row.uid} data-gb-tone={p.tone} onClick={() => setSheet({ t: 'cone', snap: p })}
+                      style={{ minHeight: 60, minWidth: 0, padding: '6px 12px', borderRadius: 10, border: `1px solid ${t.line}`, background: t.bg, color: '#ffffff', textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+                      <span style={{ fontSize: 16, lineHeight: '21px', fontWeight: 700 }}>{p.name} <span style={{ fontSize: 13, fontWeight: 400, color: C.SUB }}>{[p.tm, telText(p.ph)].filter(Boolean).join(' · ')}</span></span>
+                      <span style={{ fontSize: 12, lineHeight: '17px', color: t.sub }}>{p.line}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </div>

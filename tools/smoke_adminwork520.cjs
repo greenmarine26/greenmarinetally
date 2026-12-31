@@ -66,6 +66,6 @@ const hd = rd('src/components/Header.jsx'), app = rd('src/App.jsx'), wr = rd('sr
 ok('헤더 — 관리자 칩 없음(data-work-mode="admin" 0) · 다른 검수원과 같은 [변경]', !/data-work-mode="admin"/.test(hd) && /workChoice && workChoice\.mode === 'work' && onChangeWork/.test(hd));
 ok('App — 문지기 캐시를 렌더 중에 effChoice 로 세우고 헤더에 effChoice', /setActiveWorkChoice\(effChoice\); setAdminWorkReg\(adminWork\);\n/.test(app) && /workChoice=\{effChoice\}/.test(app) && /adminWorkOf\(inspector, voyagesAll\)/.test(app));
 ok('App — 명단은 작업 선박이 있으면 work(배·호기·조), 없어지면 admin', /fbSetInspectorChoice\(inspector, adminWork \? \{ mode: 'work', voyageKey: adminWork\.voyageKey, equip: adminWork\.equip, shift: adminWork\.shift \} : \{ mode: 'admin' \}\)/.test(app));
-ok('보고 두 창 — 관리자면 [N호기] 등록하고 시작(AdminWorkStart) · 미르 등록과 같은 저장', /isAdminNow\(\) && <AdminWorkStart/.test(wr) && /isAdminNow\(\) && <AdminWorkStart/.test(pr) && /fbClaimCraneAsAdmin\(voyageKey, sk, no, me, myOtherShips\(voyages, voyageKey, sk, me\)\)/.test(aws)   /* 5.26: 같은 칸(craneCrew 조·호기)을 서버 확인 뒤 쓴다 */);
+ok('작업 보고 창 — 관리자면 [N호기] 등록하고 시작(AdminWorkStart) · 미르 등록과 같은 저장 / 사진 보고 창 — 관리자는 등록 없이 보내므로 등록 단추가 없다', /isAdminNow\(\) && <AdminWorkStart/.test(wr) && !/AdminWorkStart/.test(pr) && /fbClaimCraneAsAdmin\(voyageKey, sk, no, me, myOtherShips\(voyages, voyageKey, sk, me\)\)/.test(aws)   /* 5.26: 같은 칸(craneCrew 조·호기)을 서버 확인 뒤 쓴다 */);
 console.log(`\n5.20 관리자 작업 선박 연막검사 — ${n - bad}/${n}`);
 process.exit(bad ? 1 : 0);

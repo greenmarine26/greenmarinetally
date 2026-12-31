@@ -8,8 +8,8 @@ import { X, AlertTriangle, CheckCircle2, ChevronRight, Snowflake, Camera, Shield
 import { bundleKeyOf, bundleDocFor } from '../tallyReport.js';   // 4.54: 빈 FR 묶음은 «한 칸에 두 대» 사고가 아니다 — 묶음 판정 한 벌
 import { foldKeySuspects } from '../keySlots.js';   // 5.64
 import { shareText } from '../kakaoShare.js';   // 5.61 — 마감 점검 끝 카톡 보고(기존 공유 함수 한 벌 · 기록은 안 남긴다)
-import { foldBbCargo } from '../bbCargo.js';   // 5.67
-import { isFrPhotoMissing, isReeferContainer, reeferTempSummary, isISO403, isISO403PhotoTaken, isPyeongtaekPort, dropFilledBookingSlots , applySpecialMarks, ptkDischargeUnitsOf, ediByUnitCn, loadedSlotClaims } from '../utils.js';   // 4.23-01: 한 칸에 두 대 판정 한 벌
+import { foldBbCargo, frCountText } from '../bbCargo.js';   // 5.67
+import { isFrPhotoMissing, isReeferContainer, reeferTempSummary, isISO403, isISO403PhotoTaken, isPyeongtaekPort, dropFilledBookingSlots , applySpecialMarks, isNoRegReport, ptkDischargeUnitsOf, ediByUnitCn, loadedSlotClaims } from '../utils.js';   // 4.23-01: 한 칸에 두 대 판정 한 벌
 
 export default function WorkClosingChecklist({ open, voyage: voyage0, mode, onClose, onJump, rfSkip = false }) {   // 3.72-02: rfSkip — 리퍼 체크 안 하는 배는 온도·사진 항목을 세지 않는다
   const voyage = useMemo(() => foldBbCargo(foldKeySuspects(voyage0)), [voyage0]);   // 5.64: 키자리 의심은 완료 대수에 안 든다(구독 손질본이면 그대로)
@@ -102,6 +102,7 @@ export default function WorkClosingChecklist({ open, voyage: voyage0, mode, onCl
     const equipReports = new Map();                   // 갱 → 보고 건수
     Object.values(voyage?.reports || {}).forEach(r => {
       if (r?.type === 'hold_event') return;           // 4.78: 보류 기록은 그 호기가 일했다는 근거가 아니다
+      if (isNoRegReport(r)) return;                   // 등록 없는 관리자가 고른 호기도 근거가 아니다
       const eq = String(r?.equip || '').trim();
       if (!eq) return;
       const rm = _repMode(r);
@@ -175,7 +176,7 @@ export default function WorkClosingChecklist({ open, voyage: voyage0, mode, onCl
         icon: Camera,
         label: 'FR 사진이 필요합니다',
         count: frPhotoPending.length,
-        desc: `${frPhotoPending.slice(0, 6).map(c => c.cn).join(' · ')}${frPhotoPending.length > 6 ? ` 외 ${frPhotoPending.length - 6}대` : ''} — 컨 상세에서 사진을 붙이면 사라집니다`,
+        desc: `${frPhotoPending.slice(0, 6).map(c => `${c.cn}(${frCountText(c.fr_shots)})`).join(' · ')}${frPhotoPending.length > 6 ? ` 외 ${frPhotoPending.length - 6}대` : ''} — 컨 상세에서 사진을 붙이면 사라집니다`,
         color: 'amber',
         info: true,   // 알림만 — «이상 없음»·[카톡 보고]를 막지 않는다(검수사 2026-12-23 «막으면 안됩니다 … 알려주면됩니다»)
         jumpTo: { tab: 'list' },

@@ -11,10 +11,9 @@ import {
   DAMAGE_PARTS,
 } from '../kakaoShare.js';
 import { fbAddWorkReport, fbAddPhotoReport } from '../firebase.js';
-import { canWorkNow, canRecordWorkNow, isAdminNow } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
+import { canWorkNow, isAdminNow } from '../workChoice.js';   // 3.51: 조회만은 보고를 쓰지 않는다
 import { viewCraneNow } from '../viewCrane.js';   // 5.76: 관리자 호기 보기
-import AdminWorkStart from './AdminWorkStart.jsx';   // 5.20: 관리자 작업 선박 등록하고 시작
-import { sealCheckOf } from '../utils.js';   // 4.49: 기존 실 = 신고 실(판정 한 벌)
+import { sealCheckOf, equipNumbersForPier, voyagePierOf } from '../utils.js';   // 4.49: 기존 실 = 신고 실(판정 한 벌)
 
 // 서류 표기 — tallyReport.js 의 DMG_PART_LABEL 과 같은 값(미리보기용 사본)
 const PART_DOC = {
@@ -34,6 +33,7 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
   const [damageTypes, setDamageTypes] = useState([]);
   const [damageParts, setDamageParts] = useState([]);
   const [note, setNote] = useState('');
+  const [adminEquip, setAdminEquip] = useState('');   // 관리자(등록 없음)는 호기를 비워 두고 고른다 — 이 글·이 보고에만
   // TallyOne 1.10: 서류(CARGO DAMAGE REPORT)는 `L/SIDE PANEL 1 POINT DENTED ( 80 x 120 x 20 )` 형식이라
   //   POINT 수와 치수가 필요한데 앱이 안 받고 있었다. 둘 다 선택 입력 — 비우면 그 부분만 빠진다.
   const [points, setPoints] = useState('1');
@@ -49,19 +49,20 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
 
   if (!open) return null;
   //  ★ 3.51: 조회만은 보고를 쓰지 않는다 — 열어서 채우다 저장이 막히면 «보냈다»고 오해한다. 들어올 때 말한다(검수사 «조회만으로는 아무 작업을 할수 없습니다. 보기만 할뿐»).
-  if (!canRecordWorkNow()) {   // 5.12: 관리자도 보고를 내 이름으로 남기지 않는다(검수사 2026-11-18)
+  if (!canWorkNow()) {   // 조회만·«보기만»만 막는다 — 관리자는 사진 보고를 호기 등록 없이 보낸다
     return (
       <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4" onClick={onClose} data-view-only-report="1">
         <div className="bg-ink-900 border-2 border-sky-700 rounded-card p-5 max-w-sm w-full space-y-3 text-center" onClick={(e) => e.stopPropagation()}>
-          <div className="text-base font-black text-sky-200">{isAdminNow() ? '🛠 관리자로 들어와 있습니다' : viewCraneNow() ? `👁 ${viewCraneNow()}를 보기만 하고 있습니다` : '🔍 조회만으로 들어와 있습니다'}</div>
-          <div className="text-xs text-dim-300 leading-relaxed">{isAdminNow() ? '이 배는 작업자로 등록돼 있지 않아 보고가 이름·호기로 남지 않습니다. 관리자 권한은 그대로입니다.' : viewCraneNow() ? '보고는 기록되지 않습니다. 보기를 끝내면 고칠 수 있습니다. 내 호기로 돌아가 보고하세요.' : <>보고는 기록되지 않습니다. 화면과 호기는 그대로 보실 수 있고, 작업하려면 헤더의 [🔍 조회만]을 눌러 작업자(선박·호기)로 바꾸세요.</>}</div>
-          {isAdminNow() && <AdminWorkStart voyageKey={voyageKey} voyage={voyage} name={inspector} />}   {/* 5.20: 관리자 — 이 배 N호기로 등록하고 시작 */}
+          <div className="text-base font-black text-sky-200">{viewCraneNow() ? `👁 ${viewCraneNow()}를 보기만 하고 있습니다` : '🔍 조회만으로 들어와 있습니다'}</div>
+          <div className="text-xs text-dim-300 leading-relaxed">{viewCraneNow() ? '보기만 하는 동안에는 사진 보고를 넣지 않습니다. 보기를 끝내면 넣을 수 있습니다.' : <>보고는 기록되지 않습니다. 화면과 호기는 그대로 보실 수 있고, 작업하려면 헤더의 [🔍 조회만]을 눌러 작업자(선박·호기)로 바꾸세요.</>}</div>
           <button onClick={onClose} className="w-full py-3 rounded-pill bg-ink-800 border border-line text-dim-100 font-bold">닫기</button>
         </div>
       </div>
     );
   }
 
+  const admin = isAdminNow();
+  const equip = admin ? adminEquip : equipNo;   // 기기에 남은 옛 호기는 관리자에게 쓰지 않는다
   const vsl = voyage?.info?.vsl || '';
   const dims = [dimW, dimH, dimD].map(x => String(x).trim()).filter(Boolean).join(' x ');
   //  4.59-02: 항차는 보고를 올리는 모드를 따른다 — 양하=voy_d·선적=voy_l(WorkReportModal·ReportEditRow 와 같은 규칙).
@@ -126,11 +127,11 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
       let message = '';
       if (type === 'seal_error') {
         message = buildSealErrorMessage({
-          vsl, voy, cn, sealOrig, sealNew, time, equip: equipNo, note,
+          vsl, voy, cn, sealOrig, sealNew, time, equip, note,
         });
       } else {
         message = buildDamageMessage({
-          vsl, voy, cn, types: damageTypes, parts: damageParts, note, time, equip: equipNo,
+          vsl, voy, cn, types: damageTypes, parts: damageParts, note, time, equip,
         });
       }
 
@@ -170,7 +171,8 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
           photoKind: 'cn',
           detailPhoto: detailB64,
           type, cn, mode: voyage?.mode || 'unknown',
-          equip: equipNo,
+          equip,
+          ...(admin ? { by: inspector || '', reg: false } : {}),   // reg:false — 이름·호기 셈에서 뺀다(utils.isNoRegReport)
           damageTypes: type === 'damage' ? damageTypes : null,
           damageParts: type === 'damage' ? damageParts : null,
           points: type === 'damage' ? (String(points).trim() || null) : null,
@@ -180,7 +182,7 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
           note, message,
         });
         await fbAddWorkReport(voyageKey, {
-          type, cn, equip: equipNo, message, hasPhoto: true, by: inspector || '',
+          type, cn, equip, message, hasPhoto: true, by: inspector || '', ...(admin ? { reg: false } : {}),
         });
         console.log('[PhotoReport] Firebase 저장 완료');
       } catch (fbErr) {
@@ -217,7 +219,7 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
             <span className={`font-bold ${isError ? 'text-red-100' : 'text-amber-100'}`}>
               {isError ? '🚨 실오류 보고' : '⚠️ 데미지 보고'}
             </span>
-            {equipNo && <span className="text-xs bg-ink-800 text-white px-2 py-0.5 rounded font-bold">{equipNo}</span>}
+            {equip && <span className="text-xs bg-ink-800 text-white px-2 py-0.5 rounded font-bold">{equip}</span>}
           </div>
           <button onClick={onClose} className="p-1 hover:bg-ink-750 rounded">
             <X className="w-5 h-5"/>
@@ -230,6 +232,18 @@ export default function PhotoReportModal({ open, type, c, voyageKey, voyage, equ
             <div className="text-2xs text-dim-300 font-bold uppercase">컨번호</div>
             <div className="text-base font-bold mono text-dim-100"><CnText className="text-dim-100" cn={cn}/></div>
           </div>
+
+          {admin && (
+            <div>
+              <div className="text-2xs text-dim-300 font-bold uppercase mb-1">카톡 글에 쓸 호기 (선택 — 호기 등록은 하지 않습니다)</div>
+              <div className="flex gap-1">
+                {equipNumbersForPier(voyagePierOf(_info)).map((x) => (
+                  <button key={x} type="button" data-photo-equip={x} aria-pressed={adminEquip === x} onClick={() => setAdminEquip(adminEquip === x ? '' : x)}
+                    className={`flex-1 py-2 rounded text-xs font-bold border ${adminEquip === x ? 'bg-emerald-800 border-emerald-500 text-emerald-100' : 'bg-ink-800 border-line text-dim-200'}`}>{x}</button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* M5.78: label 직접 클릭 — PWA에서 button+ref.click()보다 안정적 */}
           {/* 사진 1: 컨테이너 번호 */}

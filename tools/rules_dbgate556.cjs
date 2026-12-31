@@ -114,6 +114,27 @@ async function req(method, p, { uid, body, admin } = {}) {
     await req('PUT', 'db_req/cone/T_HOLD', { admin: true, body: { app: 'cone', at: at0, st: 'wait', memo: '', hold: { at: now } } });
     ok(await tk('cone', 'T_HOLD') === 200, '창구가 표시(hold)를 적어 둔 대기 칸에도 tok 은 붙는다');
   }
+  console.log('[4c] 창구 2.3 — 기간 제한 없는 출입증 · who·ext·want 가 있는 요청 칸(전화번호)');
+  {
+    const good = 'fcm:APA91b_Ab-0123456789', PH = '01098765432', who = { mode: 'term', nm: '박 터미널', ph: PH, tm: 'PCTC', at: now, st: 'wait' }, ext = { st: 'wait', at: now, why: '더 씁니다', until: now + 3600e3 };
+    const cell = async (u) => (await fetch(`http://${HOST}/db_req/cone/${u}.json?ns=${NS}`, { headers: { Authorization: 'Bearer owner' } })).json();
+    const set = (u, o) => req('PUT', `db_req/cone/${u}`, { admin: true, body: { app: 'cone', at: now - 3600e3, memo: '', name: '박 터미널', who, ext, want: now + 9e6, ...o } });
+    await req('PUT', 'db_allow/ULIFE', { admin: true, body: { at: 1, apps: { cone: 1 }, life: { cone: 1 } } });
+    ok(await req('GET', 'voyages', { uid: 'ULIFE' }) === 200 && await req('PUT', 'voyages/L1', { uid: 'ULIFE', body: { a: 1 } }) === 200, '기간 제한 없이 연 콘앱(life 칸 · 만료 없음) — 읽기·쓰기 허용');
+    ok(await req('PUT', 'db_allow/UE/life', { uid: 'UE', body: { cone: 1 } }) === 401 && await req('PUT', 'db_allow/ULIFE/life/cone', { uid: 'ULIFE', body: 2 }) === 401, '폰은 life 칸을 못 쓴다');
+    await set('W_WAIT', { st: 'wait' });
+    ok(await req('PUT', 'db_req/cone/W_WAIT/tok', { uid: 'W_WAIT', body: good }) === 200, '기다리는 칸 — 알림 주소(tok) 한 칸 PUT 200');
+    const c = await cell('W_WAIT'); ok(c.tok === good && c.who.ph === PH && c.ext.st === 'wait' && c.want === now + 9e6, '  who·ext·want 는 그대로');
+    await set('W_LIVE', { st: 'ok', exp: now + 3600e3 }); await set('W_LIFE', { st: 'ok' });
+    for (const u of ['W_LIVE', 'W_LIFE']) ok(await req('PUT', `db_req/cone/${u}`, { uid: u, body: R('cone') }) === 401 && await req('PUT', `db_req/cone/${u}/tok`, { uid: u, body: good }) === 401, `열려 있는 칸(${u === 'W_LIFE' ? '기간 제한 없음' : '만료 전'}) — 새 요청·tok 401(지금과 같음)`);
+    for (const [u, o, why] of [['W_WAIT', { st: 'wait' }, '기다리는'], ['W_REV', { st: 'revoked' }, '막은'], ['W_NO', { st: 'no' }, '거부한'], ['W_EXP', { st: 'ok', exp: now - 1000 }, '시간이 지난']]) {
+      await set(u, o); const s = await req('PUT', `db_req/cone/${u}`, { uid: u, body: R('cone', { dev: 'tt98jeqb7ued' }) }), v = await cell(u);
+      ok(s === 200 && v.st === 'wait' && !v.who && !v.ext && !JSON.stringify(v).includes(PH), `${why} 칸 — 폰이 직접 쓰는 새 요청(PUT) 200 · who·ext 와 번호는 사라진다`);
+    }
+    ok(await req('PUT', 'db_req/cone/W_NEW', { uid: 'W_NEW', body: R('cone', { who }) }) === 401 && await req('PUT', 'db_req/cone/W_NEW', { uid: 'W_NEW', body: R('cone', { ext }) }) === 401 && await req('PUT', 'db_req/cone/W_NEW', { uid: 'W_NEW', body: R('cone', { want: 1 }) }) === 401, '폰은 who·ext·want 를 직접 쓰지 못한다(창구만)');
+    const mine = await req('GET', 'db_req/cone/W_LIVE', { uid: 'W_LIVE' }), other = []; for (const u of ['UA', 'UC', 'UO', 'ULIFE', 'UB', undefined]) for (const p of ['db_req/cone/W_LIVE', 'db_req/cone/W_LIVE/who', 'db_req/cone/W_LIVE/who/ph', 'db_req/cone', 'db_req']) other.push(await req('GET', p, { uid: u }));
+    ok(mine === 200 && other.every((x) => x === 401), `번호가 든 칸은 자기 폰만 읽는다 — 다른 승인된 폰·소유자 묶음·막힌 폰·증표 없음 모두 401(${other.length}가지)`);
+  }
   console.log('[5] 1단계 배포용 rules_indexon_stage1.json — 지금처럼 열림 + at 색인');
   {
     const st1 = fs.readFileSync(path.join(root, 'rules_indexon_stage1.json'), 'utf8');

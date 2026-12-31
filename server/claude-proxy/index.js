@@ -34,7 +34,7 @@ const guard = require('./guard.js').makeGuard({ dbGet, dbPatch, verifyOwner: adm
 
 // ── 여기까지 비밀번호 창구 ──
 
-const VER = '2.2';                                                   // 창구 번호
+const VER = '2.3';                                                   // 창구 번호
 const ORIGINS = ['https://greenmarine26.github.io'];                 // 검수앱·콘앱 주소
 const MODELS = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5, [0.5, 2.5]] };   // 앱이 쓰는 모델만 · 100만 토큰당 [입력, 출력] 달러 · 셋째는 입력이 10만 토큰을 넘은 부름의 값(하이쿠만 — 문서 about-claude/pricing 2026-12-26)
 const DAY_USD = Number(process.env.DAY_USD || 3);                    // 이 창구 하루 상한(DB 셈 칸 — 모든 인스턴스가 같이 지킨다)

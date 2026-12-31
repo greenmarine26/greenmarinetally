@@ -1,4 +1,4 @@
-// 검수앱·콘앱 AI 대리 창구 2.2 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-26 · 창구 2.2 — 클로드 길은 로그인 증표와 출입증 db_allow/{uid} 가 산 기기만 연다 · 증표 없음 401 · 출입증 없음과 확인 못 함 403 · spend·guard·admit 은 2.1 그대로)
+// 검수앱·콘앱 AI 대리 창구 2.3 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-31 · 창구 2.3 — 콘앱 사용 기간 · 이름·연락처 폰은 1년까지, 터미널 근무자는 기간 제한 없이 · 닫히는 때 바꾸기 · 폰의 연장 요청 op ask · 번호는 요청 칸의 who 에만 · 클로드 길 문지기와 spend·guard 는 2.2 그대로)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -217,6 +217,13 @@ var require_admit = __commonJS({
     var NOT_OWNER_GOOGLE_WHY = "이 구글 계정은 관리앱 주인 계정이 아닙니다.";
     var SEED_NAMES = ["김성일", "최장욱", "클로드2", "류청호", "이강익", "이형출", "최관식", "최원형", "클로드"];
     var CONE_TTL_MS = 18 * 36e5;
+    var DAY_MS = 24 * 36e5;
+    var MODES = {
+      general: { who: "이름과 연락처가 없는 폰", open: 3 * DAY_MS, openTo: "3일", ask: 3 * DAY_MS, askTo: "3일" },
+      contact: { who: "이름과 연락처가 있는 폰", open: 366 * DAY_MS, openTo: "1년", ask: 92 * DAY_MS, askTo: "석 달" },
+      term: { who: "터미널 근무자 폰", open: 366 * DAY_MS, openTo: "1년", ask: 92 * DAY_MS, askTo: "석 달" }
+    };
+    var LIMIT_SLACK_MS = 6e5;
     var LOG_DAYS = 30;
     var RATE_PER_MIN = 6;
     var RATE_KEYS = 2e4;
@@ -263,6 +270,39 @@ var require_admit = __commonJS({
     var isUid = (s) => /^[A-Za-z0-9]{1,128}$/.test(String(s || ""));
     var isDev = (s) => /^[a-z0-9]{8,24}$/.test(String(s || ""));
     var cleanName = (s) => String(s || "").replace(/[.$#[\]/\u0000-\u001f]/g, "").trim().slice(0, 20);
+    var TEL_RE = (() => {
+      const gap = "[^0-9A-Za-z가-힣]{0,8}", cut = "[^0-9A-Za-z가-힣:/~]{0,8}", head = "(?:010|(?:00)?820?10)", split = `(?:(?:00)?82${cut}(?:0${cut})?10|0${cut}1${cut}0)`, day2 = "(?<!\\d[-./ ]?)";
+      return new RegExp(`([A-Za-z]{3}[UJZujz][ -]?\\d{6}[ -]?\\d(?!\\d))|(?<!\\d)[+＋]?(?:(?=\\d{7}|${head}(?!\\d))${head}(?:${gap}\\d){8}|${split}(?!\\d)(?:${cut}\\d){8})(?!\\d)|${day2}10-\\d{4}-\\d{4}(?!\\d)|(?:${day2}02|(?<!\\d)0(?:[3-6][1-5]|[578]0))(?:-|\\) ?-?)[1-9]\\d{2,3}-\\d{4}(?!\\d)`, "g");
+    })();
+    function hideTel(s) {
+      const text = String(s || "").slice(0, 5e3), plain = text.replace(/[\p{Nd}：／～]/gu, (c) => c.normalize("NFKC").padEnd(c.length, "​"));
+      let out2 = "", from = 0;
+      for (const m of plain.matchAll(TEL_RE)) if (!m[1]) {
+        out2 += `${text.slice(from, m.index)}(번호 가림)`;
+        from = m.index + m[0].length;
+      }
+      return out2 + text.slice(from);
+    }
+    var modeOf = (who) => !obj(who) || !who.nm || !who.ph ? "general" : who.mode === "term" && who.tm ? "term" : "contact";
+    function cleanWho(v, t) {
+      if (!obj(v) || !["contact", "term"].includes(v.mode)) throw fail2(400, "이름과 연락처를 적어 주십시오.");
+      const text = (x) => typeof x === "string" ? x.normalize("NFC").trim() : "", nm = text(v.nm), ph = text(v.ph).replace(/[-\s]/g, ""), tm = text(v.tm);
+      if (nm.length < 2 || nm.length > 20 || !/^[가-힣a-zA-Z0-9 ]+$/.test(nm) || nm.replace(/\D/g, "").length > 7) throw fail2(400, "이름은 한글·영문·숫자 2~20자로, 전화번호 없이 적어 주십시오.");
+      if (!/^010\d{8}$/.test(ph)) throw fail2(400, "휴대폰 번호는 010으로 시작하는 11자리로 적어 주십시오.");
+      if (v.mode === "term" && (tm.length > 20 || !/[가-힣a-zA-Z0-9]/.test(tm) || /[\u0000-\u001f]/.test(tm) || tm.replace(/\P{Nd}/gu, "").length > 7)) throw fail2(400, "터미널 이름을 1~20자로 적어 주십시오.");
+      return { mode: v.mode, nm, ph, ...v.mode === "term" ? { tm } : {}, at: t, st: "wait" };
+    }
+    function checkUntil(v, after, mode, k, t) {
+      if (!Number.isSafeInteger(v)) throw fail2(400, "언제까지인지 올바르지 않습니다.");
+      if (v <= after) throw fail2(400, after > t ? "지금 닫히는 때보다 뒤로 골라 주십시오." : "이미 지난 때입니다. 다시 골라 주십시오.");
+      const m = MODES[mode];
+      if (v > t + m[k] + LIMIT_SLACK_MS) throw fail2(400, `${m.who}은 ${m[k + "To"]}까지 ${k === "open" ? "열" : "청할"} 수 있습니다.`);
+    }
+    var waiting = (x, t) => !!obj(x) && x.st === "wait" && num(x.at) <= t;
+    var pending = (q) => q.st === "ok" ? [q.who, q.ext].filter((x) => obj(x) && x.st === "wait") : [];
+    var settled = (raw, t, exp) => ({ ...waiting(raw && raw.who, t) ? { who: { ...raw.who, prev: null, st: "ok", doneAt: t } } : {}, ...waiting(raw && raw.ext, t) ? { ext: { ...raw.ext, st: "ok", doneAt: t, exp: exp || null } } : {} });
+    var cutWho = (who, st, t) => obj(who) ? { who: { ...who, ph: null, prev: null, st, doneAt: t } } : {};
+    var cutOff = (raw, st, t) => ({ ...cutWho(raw && raw.who, st, t), ...raw && obj(raw.ext) && raw.ext.st === "wait" ? { ext: { ...raw.ext, st: "no", doneAt: t } } : {} });
     function kstDay2(ms) {
       const d = new Date(Number(ms) + 9 * 36e5);
       const p = (n) => String(n).padStart(2, "0");
@@ -355,6 +395,7 @@ var require_admit = __commonJS({
       const ex = [num(obj(rec.appExp) && rec.appExp[app]), num(rec.exp)].filter(Boolean);
       return ex.length ? Math.min(...ex) : 0;
     }
+    var lifeOf = (rec, app) => app === "cone" && openAtOf(rec, app) && rec.owner !== true && !closeAtOf(rec, app) ? num(obj(rec.life) && rec.life.cone) : 0;
     function enteredApp(r) {
       if (r.t === "cone" || r.t === "coneVoy") return "cone";
       return r.t === "usage" && REQ_APPS.includes(r.k) ? r.k : "";
@@ -373,7 +414,7 @@ var require_admit = __commonJS({
     }
     function baseRow(app, uid, q, rec, t) {
       const v = q || { name: rec && rec.n, dev: rec && rec.d };
-      return {
+      const row = {
         app,
         uid,
         name: cleanName(v.name),
@@ -387,6 +428,17 @@ var require_admit = __commonJS({
         openAt: openAtOf(rec, app),
         exp: closeAtOf(rec, app),
         doneAt: num(v.doneAt)
+      };
+      if (app !== "cone") return row;
+      const w = obj(v.who), e = obj(v.ext), life = lifeOf(rec, app);
+      return {
+        ...row,
+        mode: modeOf(w),
+        life,
+        noExp: row.passed && !row.owner && !row.exp && !life,
+        want: num(v.want),
+        who: w && { mode: String(w.mode || ""), nm: cleanName(w.nm), ph: String(w.ph || ""), tm: String(w.tm || ""), at: num(w.at), st: String(w.st || "") },
+        ext: e && { st: String(e.st || ""), at: num(e.at), why: String(e.why || ""), until: num(e.until), exp: num(e.exp), doneAt: num(e.doneAt) }
       };
     }
     function nameMarks(row, names) {
@@ -424,7 +476,7 @@ var require_admit = __commonJS({
         } catch (e) {
           json = null;
         }
-        if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${text.slice(0, 120)}`), { code: 503, status: r.status });
+        if (!r.ok) throw Object.assign(new Error(`DB ${method} 실패 ${r.status}(${path}) ${hideTel(text).slice(0, 120)}`), { code: 503, status: r.status });
         return { status: r.status, json, etag: r.headers && r.headers.get && r.headers.get("etag") || "" };
       }
       const get = async (path, query) => (await rest("GET", path, { query })).json;
@@ -508,8 +560,8 @@ var require_admit = __commonJS({
         await change(path, pass, patch);
         return applied(next, { exp: patch.exp });
       }
-      const okBody = (t, exp) => ({ st: "ok", doneAt: t, doneBy: OWNER, exp: exp || null });
-      const reopenBody = (t) => ({ st: "revoked", doneAt: t, doneBy: OWNER, exp: null });
+      const okBody = (t, exp, raw) => ({ st: "ok", doneAt: t, doneBy: OWNER, exp: exp || null, ...settled(raw, t, exp) });
+      const reopenBody = (t, raw) => ({ st: "revoked", doneAt: t, doneBy: OWNER, exp: null, ...cutOff(raw, "cut", t) });
       async function writeDone(uid, line) {
         const body = Object.fromEntries(Object.entries({ t: "done", ...line }).filter(([, v]) => v));
         const put2 = async () => {
@@ -543,6 +595,7 @@ var require_admit = __commonJS({
           if (op === "reqList") return res.json(await reqList(b));
           if (op === "waitN") return res.json(await waitN(b));
           if (op === "approve") return res.json(await approve(b));
+          if (op === "ask") return res.json(await ask(b));
           if (op === "past") return res.json(await past(b));
           return res.status(400).json({ ok: false, why: "모르는 요청" });
         } catch (e) {
@@ -577,10 +630,10 @@ var require_admit = __commonJS({
               }
             }
           }
-          return { ok: true, admitted: true, uid, how: d.owner ? "owner" : "approved", exp: d.exp };
+          return { ok: true, admitted: true, uid, how: d.owner ? "owner" : "approved", exp: d.exp, ...lifeOf(rec, app) ? { life: true } : {} };
         }
         await logNo(uid, app, b.v, d.why);
-        return { ok: true, admitted: false, uid, code: d.why, why: d.why === "expired" ? `사용 승인 시간(${CONE_TTL_MS / 36e5}시간)이 지났습니다. 신청서를 다시 보내 주십시오.` : "아직 승인되지 않은 기기입니다. 사용 요청서를 보내 주십시오." };
+        return { ok: true, admitted: false, uid, code: d.why, why: d.why === "expired" ? "사용 승인 시간이 지났습니다. 신청서를 다시 보내 주십시오." : "아직 승인되지 않은 기기입니다. 사용 요청서를 보내 주십시오." };
       }
       async function reqList(b) {
         await ownerOf(b);
@@ -610,7 +663,7 @@ var require_admit = __commonJS({
           Object.assign(r, nameMarks(r, names), { seenAt: seenAtOf(r, allow[r.uid], enters, twins) });
           if (r.dev) r.prevApproved = [...new Set(twins.filter((o) => (o.st === "ok" || o.st === "revoked") && o.at < r.at).map((o) => o.name || "(이름 없음)"))];
         }
-        const ended = (r) => !r.passed && r.st !== "wait";
+        const ended = (r) => !r.passed && r.st !== "wait" && !pending(r).length;
         const keep = new Set(REQ_APPS.flatMap((app) => rows.filter((r) => r.app === app && ended(r)).sort((x, y) => y.at - x.at).slice(0, REQ_LIST_MAX)));
         rows = rows.filter((r) => !ended(r) || keep.has(r));
         rows.sort((x, y) => Number(y.listed) - Number(x.listed) || Number(y.same) - Number(x.same) || y.at - x.at);
@@ -627,6 +680,7 @@ var require_admit = __commonJS({
         await ownerOf(b);
         const { cut, tree } = await readReqs(now());
         const ats = REQ_APPS.flatMap((app) => Object.values(tree[app])).filter((q) => q.st === "wait").map((q) => num(q.at));
+        for (const q of Object.values(tree.cone)) ats.push(...pending(q).map((x) => num(x.at)));
         return { ok: true, n: ats.length, oldest: ats.reduce((m, x) => m && m < x ? m : x, 0), ...cut ? { cut: true } : {} };
       }
       const lines = /* @__PURE__ */ new Map();
@@ -647,25 +701,97 @@ var require_admit = __commonJS({
           free();
         }
       }
-      async function approve(b) {
+      async function inTime(fn) {
         const until = Date.now() + budgetMs;
-        let timer, out2;
+        let timer;
         const over = new Promise((_, no) => {
           timer = setTimeout(() => no(Object.assign(fail2(503, TIME_WHY), { over: true })), budgetMs);
         });
         over.catch(() => {
         });
-        const app = String(b.app || ""), uid = String(b.uid || ""), act = String(b.act || "ok"), renew = b.renew === true;
         try {
-          await Promise.race([ownerOf(b), over]);
-          if (!isUid(uid) || renew && act !== "ok" || !(act === "unowner" || REQ_APPS.includes(app) && ["ok", "no", "revoke"].includes(act))) throw fail2(400, "요청 자리가 올바르지 않습니다.");
-          const w = { app, uid, act, renew, t: now(), at: b.at, st: b.st, why: act === "revoke" && b.why === "promise" ? "promise" : "", pass: "", req: "", fix: "", open: false, known: null, broke: 0 };
-          out2 = await inLine(uid, over, () => untilDone(w, act === "unowner" ? stepUnowner : stepOne, over, until));
+          return await fn(over, until);
         } finally {
           clearTimeout(timer);
         }
+      }
+      async function approve(b) {
+        const app = String(b.app || ""), uid = String(b.uid || ""), act = String(b.act || "ok"), renew = b.renew === true;
+        const out2 = await inTime(async (over, until) => {
+          await Promise.race([ownerOf(b), over]);
+          if (!isUid(uid) || renew && act !== "ok" || !(act === "unowner" || REQ_APPS.includes(app) && ["ok", "no", "revoke"].includes(act) || app === "cone" && ["life", "set", "extno", "whono"].includes(act))) throw fail2(400, "요청 자리가 올바르지 않습니다.");
+          if (act === "extno" && !num(b.extAt) || act === "whono" && !num(b.whoAt)) throw fail2(400, "어느 요청인지 올바르지 않습니다.");
+          const w = {
+            app,
+            uid,
+            act,
+            renew,
+            t: now(),
+            at: b.at,
+            st: b.st,
+            why: act === "revoke" && b.why === "promise" ? "promise" : "",
+            pass: "",
+            req: "",
+            fix: "",
+            open: false,
+            known: null,
+            broke: 0,
+            until: app === "cone" && !renew && (act === "set" || act === "ok" && b.until != null) ? { v: b.until } : null,
+            extAt: b.extAt == null ? null : Number(b.extAt),
+            whoAt: b.whoAt == null ? null : Number(b.whoAt)
+          };
+          return inLine(uid, over, () => untilDone(w, act === "unowner" ? stepUnowner : stepOne, over, until));
+        });
         const logged = !out2.line || await writeDone(uid, out2.line);
         return { ...out2.answer, ...logged ? {} : { logLeft: true } };
+      }
+      async function ask(b) {
+        return inTime(async (over, until) => {
+          const t = now(), { uid } = await Promise.race([verifyIdToken2(b.idToken, getCerts2, t), over]), kind = String(b.kind || "");
+          if (b.app !== "cone") throw fail2(400, "콘앱만 보낼 수 있습니다.");
+          if (!["req", "who", "ext"].includes(kind)) throw fail2(400, "모르는 요청");
+          if (kind !== "ext" && b.promise !== true) throw fail2(400, "약속에 표시해 주십시오.");
+          const text = (v) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim(), w = { uid, app: "cone", act: "ask", kind, t, req: "", tag: "", known: null, broke: 0, b };
+          if (kind === "ext") {
+            const why = text(b.why);
+            if (!why || why.length > 200) throw fail2(400, "사유를 1~200자로 적어 주십시오.");
+            w.why = hideTel(why);
+          } else if (kind === "who" || b.who != null) w.given = cleanWho(b.who, t);
+          if (kind === "req") {
+            const dev = text(b.dev), ver = hideTel(text(b.ver)).slice(0, 30), tok2 = text(b.tok);
+            w.base = { app: "cone", at: t, st: "wait", memo: hideTel(text(b.memo)).slice(0, 200), ...isDev(dev) ? { dev } : {}, ...ver ? { ver } : {}, .../^[A-Za-z0-9:_-]{20,4096}$/.test(tok2) ? { tok: tok2 } : {} };
+          }
+          if (!rate(`ask ${uid}`, t)) throw fail2(429, "너무 잦은 요청 — 잠시 뒤 다시");
+          return inLine(uid, over, () => untilDone(w, stepAsk, over, until));
+        });
+      }
+      async function stepAsk(w) {
+        const { uid, kind, t, b } = w, { cell, rec, raw, st, live } = await look(w, "cone");
+        const seenAt = num(kind === "req" ? raw && raw.at : raw && obj(raw[kind]) && raw[kind].at), same = cell.etag === w.tag;
+        if (w.req && (seenAt === t || w.req === "done" && !same && seenAt > t)) return w.done;
+        if (w.req === "done" || w.req && !same && seenAt > t) throw same ? fail2(500, "요청 칸 되읽기 불일치") : fail2(409, STALE_WHY);
+        if (rec && rec.owner === true) throw fail2(409, "소유자로 묶인 기기라 보낼 것이 없습니다.");
+        let body;
+        if (kind === "req") {
+          if (live.ok) throw fail2(409, "이미 열려 있습니다. 앱을 닫았다 다시 열어 주십시오.");
+          const who = w.given || (b.keep === true && raw && modeOf(raw.who) !== "general" ? { ...raw.who, prev: null, noAt: null } : null);
+          if (b.want != null) checkUntil(b.want, t, modeOf(who), "ask", t);
+          body = { ...w.base, ...b.want != null ? { want: b.want } : {}, ...who ? { who, name: who.nm } : {} };
+        } else {
+          const close = closeAtOf(rec, "cone");
+          if (!live.ok) throw fail2(409, "시간이 지나 닫혔습니다. 신청서를 다시 보내 주십시오.");
+          if (!st) throw fail2(409, "요청 기록이 없어 보낼 수 없습니다.");
+          if (st !== "ok") throw fail2(409, "지금은 보낼 수 없습니다. 앱을 닫았다 다시 열어 주십시오.");
+          if (kind === "ext" ? !close : lifeOf(rec, "cone")) throw fail2(409, "기간 제한 없이 열려 있어 보낼 것이 없습니다.");
+          if (kind === "ext") checkUntil(b.until, close, modeOf(raw.who), "ask", t);
+          const had = obj(raw.who) || {}, prev = had.st === "ok" && had.ph ? { ...had, st: null, noAt: null } : had.st === "wait" ? had.prev : null;
+          body = { ...raw, ...kind === "who" ? { who: { ...w.given, prev }, name: w.given.nm } : { ext: { st: "wait", at: t, why: w.why, until: b.until } } };
+        }
+        w.tag = cell.etag;
+        w.done = { ok: true, kind, at: t, ...kind === "req" && b.memo != null ? { memo: w.base.memo } : {}, ...kind === "ext" ? { why: w.why } : {} };
+        await put(w, "req", () => rest("PUT", `${REQ_NODE}/cone/${uid}`, { body, headers: ifTag(cell.etag) }));
+        w.known = w.done;
+        return null;
       }
       async function untilDone(w, step, over, until) {
         let last = fail2(409, STALE_WHY);
@@ -685,7 +811,7 @@ var require_admit = __commonJS({
           }
         }
         if (w.known) return w.known;
-        const gate2 = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate2} 다시 눌러 주십시오`;
+        const gate2 = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.act === "ask" ? w.req && "적혔는지 확인하지 못했습니다. 다시 보내 주십시오" : ["life", "set", "extno", "whono"].includes(w.act) ? (w.pass || w.req) && "다 적었는지 확인하지 못했습니다. 목록을 다시 읽고 눌러 주십시오" : w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate2} 다시 눌러 주십시오`;
         throw fail2(last.code || 503, half ? `${half} — ${last.message}` : last.message);
       }
       async function put(w, key, send, must) {
@@ -707,6 +833,7 @@ var require_admit = __commonJS({
       function result(w, rec, raw, line) {
         const row = baseRow(w.app, w.uid, validReq(raw, w.t) || w.who, rec, w.t);
         if (!row.openAt || row.openAt === w.t) row.seenAt = 0;
+        if (line && w.more) line = { ...line, ...w.more, ...["ok", "life", "set"].includes(w.act) ? { exp: row.exp, life: row.life && 1 } : {} };
         return { answer: { ok: true, act: w.act, ...w.act === "ok" ? { exp: row.exp } : {}, row }, line: line && { app: w.app, act: w.renew ? "renew" : w.act, at: w.t, ...line } };
       }
       async function look(w, app) {
@@ -719,30 +846,23 @@ var require_admit = __commonJS({
       }
       async function stepOne(w) {
         const { app, act, t } = w, x = await look(w, app), { cell, pass, rec, raw, q, live, at, st, openAt } = x;
+        if (app === "cone" && !w.more) {
+          const e = act !== "whono" && raw && obj(raw.ext) && raw.ext.st === "wait" ? raw.ext : null;
+          w.more = { was: st === "ok" ? num(raw.exp) : closeAtOf(rec, app), ask: num(e ? e.until : st === "wait" && act !== "revoke" && q.want), reason: e ? e.why : "" };
+        }
         if (act === "revoke" && rec && rec.owner === true) throw fail2(409, "소유자로 묶인 기기입니다 — 아래 «소유자로 묶인 기기»의 [거두기](소유자 묶음 거두기)로 거두십시오.");
         if (!w.req && !(w.pass && (act === "revoke" || live.ok))) {
-          const same = live.ok && (act === "ok" && !w.renew && (st === "ok" || !raw) || act === "revoke" && st === "revoked");
+          const same = live.ok && (act === "ok" && !w.renew && (st === "ok" || !raw) || act === "revoke" && st === "revoked" || act === "life" && st === "ok" && !!lifeOf(rec, app));
           if (w.at != null && Number(w.at) !== at || w.st != null && String(w.st) !== st && !same) throw fail2(409, STALE_WHY);
         }
         if (act === "revoke") return stepRevoke(w, x);
-        if (act === "ok" && w.req && !live.ok) {
+        if (act === "extno" || act === "whono") return stepRefuse(w, x);
+        if (["ok", "life", "set"].includes(act) && w.req && !live.ok) {
           const locked = reqLocked(raw, t);
-          if (raw && (locked || w.req === "sent")) await putReq(w, "fix", app, cell, locked ? reopenBody(t) : { hold: t }, true);
+          if (raw && (locked || w.req === "sent")) await putReq(w, "fix", app, cell, locked ? reopenBody(t, raw) : { hold: t }, true);
           throw fail2(409, STALE_WHY);
         }
-        if (w.renew) {
-          if (app !== "cone" || !live.ok || live.owner || st === "revoked") throw fail2(409, "지금 열려 있는 콘앱 출입증이 아니어서 새 시간을 줄 수 없습니다.");
-          if (closeAtOf(rec, app) < t + CONE_TTL_MS) {
-            if (w.pass === "done") throw fail2(500, "출입증 되읽기 불일치");
-            await putPass(w, pass, { [`appExp/${app}`]: t + CONE_TTL_MS });
-            return null;
-          }
-          if (raw && (raw.st !== "ok" || num(raw.exp) !== closeAtOf(rec, app))) {
-            await putReq(w, "req", app, cell, okBody(t, closeAtOf(rec, app)));
-            return null;
-          }
-          return result(w, rec, raw, (w.pass || w.req) && { reqAt: at, openAt });
-        }
+        if (w.renew || act === "set" || w.until && live.ok && !live.owner || act === "life" && (live.ok || w.extAt !== null || w.whoAt !== null)) return stepTime(w, x);
         if (act === "no") {
           if (live.ok) throw fail2(409, "이미 열려 있는 기기라 거부할 수 없습니다. 닫으시려면 [거두기]를 누르십시오.");
           if (w.req && st === "no") return result(w, rec, raw, { reqAt: at });
@@ -762,7 +882,7 @@ var require_admit = __commonJS({
         if (st !== "wait" && !(w.pass && live.ok && st !== "revoked")) throw fail2(409, `${{ ok: "이미 승인했던", no: "이미 거부한", revoked: "이미 거둔" }[st] || "기다리는 것이 아닌"} 요청입니다. 폰에서 요청서를 다시 보내야 처리할 수 있습니다.`);
         if (act === "no") {
           w.askedAt = at;
-          const req22 = await putReq(w, "req", app, cell, { st: "no", doneAt: t, doneBy: OWNER });
+          const req22 = await putReq(w, "req", app, cell, { st: "no", doneAt: t, doneBy: OWNER, ...cutOff(raw, "no", t) });
           w.known = result(w, rec, req22, { reqAt: at });
           return null;
         }
@@ -770,29 +890,74 @@ var require_admit = __commonJS({
           const info = {};
           if (cleanName(q.name)) info.n = cleanName(q.name);
           if (isDev(q.dev)) info.d = q.dev;
-          const exp = app === "cone" && !(rec && rec.owner === true) ? t + CONE_TTL_MS : null;
-          const next = await putPass(w, pass, { ...info, at: t, [`apps/${app}`]: t, [`appExp/${app}`]: exp, [`seen/${app}`]: null });
+          if (act === "life") needTerm(q);
+          if (w.until) checkUntil(w.until.v, t, modeOf(q.who), "open", t);
+          const time = app === "cone" && !(rec && rec.owner === true) ? coneTime(act === "life" ? 0 : w.until ? w.until.v : t + CONE_TTL_MS, t) : { [`appExp/${app}`]: null };
+          const next = await putPass(w, pass, { ...info, at: t, [`apps/${app}`]: t, ...time, [`seen/${app}`]: null });
           w.open = true;
           w.check = { rec: next, at };
           return null;
         }
-        const req2 = await putReq(w, "req", app, cell, okBody(t, closeAtOf(rec, app)));
+        const req2 = await putReq(w, "req", app, cell, okBody(t, closeAtOf(rec, app), raw));
         w.known = result(w, rec, req2, { reqAt: at, openAt });
+        return null;
+      }
+      const coneTime = (exp, t) => ({ "appExp/cone": exp || null, "life/cone": exp ? null : t });
+      const needTerm = (raw) => {
+        if (modeOf(raw && raw.who) !== "term") throw fail2(409, "이름·연락처·터미널을 낸 터미널 근무자 폰만 기간 제한 없이 열 수 있습니다.");
+      };
+      async function stepTime(w, { cell, pass, rec, raw, live, at, st, openAt }) {
+        const { app, act, t } = w, seen = act === "ok" ? [] : [["ext", w.extAt], ["who", w.whoAt]].filter(([, v]) => v !== null);
+        const late = seen.length > 0 && live.why === "expired" && st === "ok";
+        if (app !== "cone" || !(live.ok || late) || live.owner || st === "revoked" || act === "set" && st === "wait" && at > openAt) throw fail2(409, `지금 열려 있는 콘앱 출입증이 아니어서 ${w.renew ? "새 시간을 줄" : "시간을 바꿀"} 수 없습니다.`);
+        const life = lifeOf(rec, app), close = closeAtOf(rec, app);
+        if (w.renew && life) throw fail2(409, "기간 제한 없이 열려 있는 폰입니다. 시간을 줄이려면 닫히는 때를 골라 주십시오.");
+        const there = live.ok && (w.renew ? close >= t + CONE_TTL_MS : act === "life" ? life : close === w.until.v);
+        if (act === "ok" && !w.renew && st !== "wait" && !(st === "ok" && there)) throw fail2(409, STALE_WHY);
+        if (!w.pass) {
+          if (seen.some(([k, v]) => {
+            const x = obj(raw && raw[k]);
+            return !x || num(x.at) !== v || !(x.st === "wait" || x.st === "ok" && there);
+          })) throw fail2(409, STALE_WHY);
+          if (act === "life") needTerm(raw);
+          if (w.until) checkUntil(w.until.v, t, modeOf(raw && raw.who), "open", t);
+        }
+        if (!there) {
+          if (w.pass === "done") throw fail2(500, "출입증 되읽기 불일치");
+          await putPass(w, pass, coneTime(w.renew ? t + CONE_TTL_MS : act === "life" ? 0 : w.until.v, t));
+          return null;
+        }
+        if (raw && (raw.st !== "ok" || num(raw.exp) !== close || (w.pass || act !== "ok") && Object.keys(settled(raw, t, close)).length)) {
+          if (w.req === "done") throw fail2(500, "요청 칸 되읽기 불일치");
+          const req2 = await putReq(w, "req", app, cell, okBody(t, close, raw));
+          w.known = result(w, rec, req2, { reqAt: at, openAt });
+          return null;
+        }
+        return result(w, rec, raw, (raw ? w.req : w.pass) && { reqAt: at, openAt });
+      }
+      async function stepRefuse(w, { cell, rec, raw, live, at, st, openAt }) {
+        const { app, act, t } = w, key = act === "extno" ? "ext" : "who", x = obj(raw && raw[key]) || {}, line = { reqAt: at, openAt };
+        const asked = x.st === "wait" && num(x.at) === (key === "ext" ? w.extAt : w.whoAt);
+        if (w.req && !asked && (w.req === "done" || (x.st === "no" ? x.doneAt : x.noAt) === t)) return result(w, rec, raw, line);
+        if (w.req === "done") throw fail2(500, "요청 칸 되읽기 불일치");
+        if (!asked || st === "wait" && !live.ok) throw fail2(409, STALE_WHY);
+        const req2 = await putReq(w, "req", app, cell, key === "ext" ? { ext: { ...x, st: "no", doneAt: t } } : x.prev ? { who: { ...x.prev, st: "ok", noAt: t }, name: x.prev.nm } : cutWho(x, "no", t));
+        w.known = result(w, rec, req2, line);
         return null;
       }
       async function stepRevoke(w, { cell, pass, rec, raw, q, live, at, st, openAt }) {
         const { app, t } = w, locked = !live.ok && reqLocked(raw, t);
         if (!live.ok && !locked && !w.pass && !w.req && !w.fix) throw fail2(409, "지금 열려 있는 출입증이 아닙니다. 이미 거두었거나 시간이 지나 닫혔습니다.");
         const fresh = live.ok && st === "wait" && at > openAt;
-        if (!w.line) w.line = { reqAt: fresh ? 0 : at, openAt, why: w.why, memo: w.why && !fresh && q ? String(q.memo || "").slice(0, 200) : "" };
+        if (!w.line) w.line = { reqAt: fresh ? 0 : at, openAt, why: w.why, memo: w.why && !fresh && q ? (app === "cone" ? hideTel : String)(q.memo || "").slice(0, 200) : "" };
         if (locked) {
-          await putReq(w, "fix", app, cell, reopenBody(t), true);
+          await putReq(w, "fix", app, cell, reopenBody(t, raw), true);
           return null;
         }
         if (!live.ok) return result(w, rec, raw, (w.pass || !w.saw) && w.line);
         w.saw = true;
-        const req2 = raw && raw.st !== "revoked" ? await putReq(w, "req", app, cell, fresh ? { hold: t } : reopenBody(t)) : raw;
-        const left = await putPass(w, pass, { [`apps/${app}`]: null, [`appExp/${app}`]: null, [`seen/${app}`]: null });
+        const req2 = raw && raw.st !== "revoked" ? await putReq(w, "req", app, cell, fresh ? { hold: t } : reopenBody(t, raw)) : raw;
+        const left = await putPass(w, pass, { [`apps/${app}`]: null, [`appExp/${app}`]: null, [`seen/${app}`]: null, ...app === "cone" ? { "life/cone": null } : {} });
         w.open = false;
         w.known = result(w, left, req2, w.line);
         return null;
@@ -807,7 +972,7 @@ var require_admit = __commonJS({
         const now2 = {};
         for (const a of REQ_APPS) {
           const raw = now2[a] = obj(cells[a].json), stuck = !owner && reqLocked(raw, w.t) && !passOk2(rec, a, w.t).ok;
-          if (raw && (owner && raw.st !== "revoked" || stuck)) now2[a] = await putReq(w, stuck ? "fix" : "req", a, cells[a], reopenBody(w.t), stuck);
+          if (raw && (owner && raw.st !== "revoked" || stuck)) now2[a] = await putReq(w, stuck ? "fix" : "req", a, cells[a], reopenBody(w.t, raw), stuck);
         }
         const q = validReq(now2[w.app], w.t);
         if (owner) w.line = { app: REQ_APPS.includes(w.app) ? w.app : "", reqAt: q ? num(q.at) : 0, openAt: openAtOf(rec, w.app) };
@@ -854,9 +1019,9 @@ var require_admit = __commonJS({
         }
         return { ok: true, months: [...months.values()], ...cut ? { cut: true } : {} };
       }
-      return { handle, admit, reqList, waitN, approve, past, rest, verifyOwner };
+      return { handle, admit, ask, reqList, waitN, approve, past, rest, verifyOwner };
     }
-    module2.exports = { SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit: makeAdmit2, verifyIdToken: verifyIdToken2, passOk: passOk2, logNamesByDev, kstDay: kstDay2, makeCertCache: makeCertCache2, PROJECT, ALLOW_NODE: ALLOW_NODE2, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
+    module2.exports = { hideTel, SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit: makeAdmit2, verifyIdToken: verifyIdToken2, passOk: passOk2, logNamesByDev, kstDay: kstDay2, makeCertCache: makeCertCache2, PROJECT, ALLOW_NODE: ALLOW_NODE2, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
   }
 });
 
@@ -1256,7 +1421,7 @@ var out = (...a) => fetch(...a);
 var getCerts = makeCertCache(out);
 var admitApi = makeAdmit({ access, fetch: out, getCerts });
 var guard = require_guard().makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });
-var VER = "2.2";
+var VER = "2.3";
 var ORIGINS = ["https://greenmarine26.github.io"];
 var MODELS = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5, [0.5, 2.5]] };
 var DAY_USD = Number(process.env.DAY_USD || 3);

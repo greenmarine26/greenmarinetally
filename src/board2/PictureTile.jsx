@@ -19,7 +19,7 @@ function useBayLayout(rootRef) {
       const bottom = root.getBoundingClientRect().bottom;
       const scales = [...root.querySelectorAll('[data-only-layout]')].map((lay) => {
         if (ro && !seen.has(lay)) { seen.add(lay); ro.observe(lay); }
-        const kids = [...lay.children], box = lay.parentElement && lay.parentElement.parentElement;
+        const kids = [...lay.children], box = lay.closest('[data-fit-box]');   // 칸 폭은 FitBox 바깥 칸 — 안쪽 가운데 상자는 «지금 그림 폭» 이라 옆 놓기가 죽었다
         if (!box || !kids.length) return null;
         return layoutScales({ ws: kids.map((k) => k.offsetWidth), hs: kids.map((k) => k.offsetHeight), bw: box.clientWidth,
           bh: Math.floor(bottom - box.getBoundingClientRect().top) - 6, nowRow: lay.getAttribute('data-only-layout') === 'row' });

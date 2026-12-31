@@ -17,7 +17,7 @@ const NOW = Date.UTC(2026, 11, 25, 2, 0, 0);   // 12-25 11:00 KST
 const SENT_AT = Date.UTC(2026, 11, 24, 20, 33, 0);   // 12-25 05:33 KST
 const T = {   // 화면에 그대로 나와야 하는 글(검수사가 정한 글자 · useReq.js)
   promise: '열어 주시면 꾸준히 사용할 것을 약속합니다',
-  day18: '승인은 그날 근무 동안(18시간)만 유효합니다. 다음 근무에 쓰시려면 신청서를 다시 보내 주세요.',
+  day18: '승인은 18시간이 기본입니다. 더 길게 쓰시려면 이름과 연락처를 함께 보내 주세요. 시간이 지나면 신청서를 다시 보내 주세요.',
   need: '약속에 표시해야 요청할 수 있습니다.',
   fail: '요청을 보내지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.',
   sent: '사용 요청을 보냈습니다. 관리자가 열어 주면 이 화면이 바로 걷힙니다.',
@@ -141,14 +141,14 @@ const SIZES = [[390, 844], [360, 640]];
     await run(`[${tag}] 처음 폰 (G3·G5·G6·G7·G9·G11·G21·G22·G23)`, async () => {
       const p = await go({ w, h });
       await ready(p);
-      ok('머리 «콘앱 사용 요청»과 그림 글', await seen(p, '[data-cone-title]') === '콘앱 사용 요청' && await seen(p, '[data-cone-lead]') === '승인받은 폰만 콘앱을 씁니다. 요청을 보내 주세요.', [await seen(p, '[data-cone-title]'), await seen(p, '[data-cone-lead]')]);
+      ok('머리 «콘앱 사용 요청»과 그림 글', await seen(p, '[data-cone-title]') === '콘앱 사용 요청' && await seen(p, '[data-cone-lead]') === '어떻게 쓰실지 고르고 요청을 보내 주세요.', [await seen(p, '[data-cone-title]'), await seen(p, '[data-cone-lead]')]);
       ok('G5 자물쇠 28px', await p.evaluate(() => { const s = document.querySelector('[data-cone-lock]'); return !!s && Math.round(s.getBoundingClientRect().height) === 28; }));
       ok('G6 «이 폰의 기기인식번호» 한 곳', /이 폰의 기기인식번호/.test(await all(p)) && await p.evaluate(() => document.querySelectorAll('#coneGateDev').length) === 1 && await seen(p, '#coneGateDev') === 'qq11 zzzz 22zz');
       ok('G7 약속 표시 칸', await shown(p, '[data-usereq-promise]') && (await all(p)).includes(T.promise));
-      ok('G3 18시간 한 줄(useReq 글자 그대로)', await seen(p, '[data-cone-notice]') === T.day18, await seen(p, '[data-cone-notice]'));
+      ok('G3 18시간 — 첫 화면은 «일반» 칸에, 노란 칸은 없다(그림 ConeBlockedNew)', (await seen(p, '[data-cone-mode=general]')).includes('18시간') && !(await shown(p, '[data-cone-notice]')), await seen(p, '[data-cone-mode=general]'));
       ok('단추가 첫 화면에', (await first(p, '[data-usereq-send]')).ok, await first(p, '[data-usereq-send]'));
       ok('G23 요청서를 쓰는 중에는 [다시 확인] 없음', !(await shown(p, '#coneGateRetry')) && !(await shown(p, '[data-usereq-recheck]')));
-      ok('G9 하고 싶은 말은 눌러야 펴진다', !(await shown(p, '[data-usereq-memo]')) && await seen(p, '[data-usereq-memoopen]') === '하고 싶은 말 쓰기');
+      ok('G9 하고 싶은 말은 눌러야 펴진다', !(await shown(p, '[data-usereq-memo]')) && await seen(p, '[data-usereq-memoopen]') === '하고 싶은 말, 언제까지 쓸지 적기');
       ok('안내·QR 은 접혀 있다', !(await shown(p, '#coneWhy')) && !(await shown(p, '#coneQrBox')));
       ok('두 단추 [왜 승인을 받나요] [QR 보여 주기]가 첫 화면에', (await first(p, '[data-cone-whybtn]')).ok && (await first(p, '[data-cone-qrbtn]')).ok, [await first(p, '[data-cone-whybtn]'), await first(p, '[data-cone-qrbtn]')]);
       ok('가로로 안 넘친다', await wide(p));
@@ -255,12 +255,12 @@ const SIZES = [[390, 844], [360, 640]];
     await run(`[${tag}] 18시간 지난 폰 — 한 번에 다시 요청 (G4·G8)`, async () => {
       const p = await go({ w, h, code: 'expired', req: okExp });
       await ready(p);
-      ok('G4 «18시간이 지나 닫혔습니다»', await seen(p, '[data-cone-title]') === '18시간이 지나 닫혔습니다' && await seen(p, '[data-cone-lead]') === '한 번 누르면 다시 요청합니다.', [await seen(p, '[data-cone-title]'), await seen(p, '[data-cone-lead]')]);
+      ok('G4 «시간이 지나 닫혔습니다» + 실제 닫힌 때', await seen(p, '[data-cone-title]') === '시간이 지나 닫혔습니다' && /^(\d+월 \d+일 )?\d\d:\d\d에 닫혔습니다\. 한 번 누르면 다시 요청합니다\.$/.test(await seen(p, '[data-cone-lead]')), [await seen(p, '[data-cone-title]'), await seen(p, '[data-cone-lead]')]);
       ok('G8 «전에 하신 약속» 한 줄 · 표시 칸 없음', await seen(p, '[data-cone-promised]') === `전에 하신 약속: ${T.promise}.` && !(await shown(p, '[data-usereq-promise]')), await seen(p, '[data-cone-promised]'));
       ok('단추 «다시 요청하기»가 첫 화면에', await seen(p, '[data-usereq-send]') === '다시 요청하기' && (await first(p, '[data-usereq-send]')).ok);
-      ok('G9 다시 요청할 때도 하고 싶은 말', await shown(p, '[data-usereq-memoopen]'));
+      ok('G9 다시 요청할 때도 하고 싶은 말(펴진 칸 · 그림 ConeExpiredNew)', await shown(p, '[data-usereq-memo]'));
       await p.click('[data-cone-whybtn]');
-      ok('G4 네 줄의 첫 줄도 바뀐다', (await seen(p, '#coneWhy')).includes('사용 승인 시간(18시간)이 지났습니다.'));
+      ok('G4 네 줄의 첫 줄도 바뀐다', (await seen(p, '#coneWhy')).includes('에 닫혔습니다.') && !(await seen(p, '#coneWhy')).includes('사용 승인 시간(18시간)'));
       await p.click('[data-cone-whybtn]');
       await shot(p, `${tag}_11_18시간`);
       await p.click('[data-usereq-send]');
@@ -328,7 +328,7 @@ const SIZES = [[390, 844], [360, 640]];
     await forward(p, 70000, 5000);
     ok('G24 만료 시각에 화면이 덮인다', !!(await gate(p)) && (await gate(p)).gate === 'blocked', await gate(p));
     await ready(p);
-    ok('G24 «18시간이 지나 닫혔습니다» · 한 번에 다시 요청', await seen(p, '[data-cone-title]') === '18시간이 지나 닫혔습니다' && await seen(p, '[data-usereq-send]') === '다시 요청하기');
+    ok('G24 «시간이 지나 닫혔습니다» · 한 번에 다시 요청', await seen(p, '[data-cone-title]') === '시간이 지나 닫혔습니다' && await seen(p, '[data-usereq-send]') === '다시 요청하기');
     await shot(p, '390x844_15_쓰는도중만료');
   });
 
@@ -359,7 +359,7 @@ const SIZES = [[390, 844], [360, 640]];
       const c = await p.evaluate(() => {
         const lum = (s) => { const m = s.match(/[\d.]+/g).map(Number); const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         const bg = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)$/.test(c)) return c; } return 'rgb(0,0,0)'; };
-        return ['[data-cone-title]', '[data-cone-lead]', '#coneGateDev', '[data-cone-promised]', '[data-usereq-send]', '[data-cone-notice]', '[data-cone-whybtn]', '[data-usereq-memoopen]'].map((s) => { const e = document.querySelector(s); const a = lum(getComputedStyle(e).color), b = lum(bg(e)); return [s, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10]; });
+        return ['[data-cone-title]', '[data-cone-lead]', '#coneGateDev', '[data-cone-promised]', '[data-usereq-send]', '[data-cone-whybtn]', '[data-cone-other]'].map((s) => { const e = document.querySelector(s); const a = lum(getComputedStyle(e).color), b = lum(bg(e)); return [s, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10]; });
       });
       ok(`밝은 화면 ${w} — 글 대비 4.5 이상`, c.every((x) => x[1] >= 4.5), c);
       await shot(p, `${w}x${h}_17_밝은화면`);

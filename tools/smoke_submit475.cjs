@@ -34,6 +34,9 @@ const nc = inspectionMarksOf({ ...voyage, discharge: { completed: { SKLU0540715:
 ok(!Object.keys(nc.byCn).length && !nc.teams.length, '앱으로 직접 입력한 호기가 없으면(명단에만 있어도) 데미지 보고가 있어도 체크가 없다(4.75-01)');
 const ng = inspectionMarksOf({ ...voyage, discharge: { completed: { BEAU2182730: { at: T(8, 9), by: '김성일', equip: '4호기' } } } }, 'discharge');
 ok(!ng.byCn.SKLU0540715 && ng.byCn.HALU2331077 && ng.byCn.HALU2331077.no === 4, '직접 입력하지 않는 2호기 보고는 표기하지 않고 입력하는 4호기 보고는 표기한다(4.75-01)');
+const hubGate = fs.readFileSync(path.join(ROOT, 'src/components/PrintHubModal.jsx'), 'utf8');
+const ph = inspectionMarksOf({ ...voyage, discharge: { completed: {} }, reports: { a: { type: 'damage', cn: 'SKLU0540715', reg: false, ts: T(10, 0) } }, photoIndex: {} }, 'discharge');
+ok(Object.keys(ph.byCn).length === 1 && !ph.teams.length && /if \(!_marks \|\| !_marks\.teams\.length\) \{ alert\(/.test(hubGate), '관리자 사진만 있는 배는 제출용을 열지 않는다(문지기는 직접 입력한 팀)');
 ok(!mk.byCn.XXXX0000000, '실오류·데미지가 아닌 보고(work_status)는 표기하지 않는다');
 ok(mk.teams.map((t) => t.no + ':' + t.count).join() === '2:2,4:2', '팀 — 호기 번호 순(터미널 반영분은 팀에 없다)');
 const conts = ['HALU2331077', 'SKLU0540715', 'BEAU2182730', 'SEGU9999999', 'NOTDONE1234'].map((cn) => ({ cn, iso: '22G1', fe: 'F', sl: 'S1' + cn.slice(-3), pod: 'KRPTK', op: 'SNK' }));

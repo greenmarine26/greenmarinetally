@@ -73,15 +73,19 @@ const NORMAL = '최원형', NORMAL2 = '송제욱', NORMAL3 = '고현석';
   global.__memdb = { inspectors: {} }; global.__memlog = [];
   const login = async (name, choice) => { await M.fbSetInspector(name); const upd = { ...M.saveWorkChoice({ name, ...choice }), ...choice }; await M.fbSetInspectorChoice(name, upd); };
   const inspectors = () => global.__memdb.inspectors;
+  //  고른 조가 끝나면 근무자에서 빠지므로 시각을 고정한다 — 주간은 낮에, 야간은 교대 때(17:35) 들어오고 겹치는 17:45 에 본다.
+  const realNow = Date.now; let clk = DAYT; Date.now = () => clk;
   await login('A주간', { mode: 'work', voyageKey: V, equip: '3호기', shift: 'day' });
   const rec = inspectors()['A주간'];
   T(rec.workShift === 'day' && rec.assignEquip === '3호기' && rec.assignVoyage === V && rec.workMode === 'work' && rec.offShift === false, '서버 기록 — workShift·assignEquip·assignVoyage');
-  const now = Date.now();
+  const now = K(2026, 11, 9, 17, 45);
   const holder = (voy, eq, me, sh) => M.equipHolderOf(inspectors(), voy, eq, me, now, sh);
   // 지금 시각과 무관하게 holder 조는 기록된 workShift 로 본다
   T(holder(V, '3호기', NORMAL2, 'day') === 'A주간', '(가)(바) 같은 조(주간)가 같은 호기를 고르려 하면 막힌다');
   T(holder(V, '3호기', NORMAL2, 'night') === '', '(가)(바) 야간조는 같은 호기를 쥘 수 있다(주야 각 1인)');
+  clk = K(2026, 11, 9, 17, 35);
   await login('B야간', { mode: 'work', voyageKey: V, equip: '3호기', shift: 'night' });
+  clk = now;
   T(holder(V, '3호기', NORMAL3, 'night') === 'B야간' && holder(V, '3호기', NORMAL3, 'day') === 'A주간', '(바) 같은 호기에 주간 한 명·야간 한 명이 각각 쥔다 — 조마다 한 명씩 막는다');
   T(holder(V, '3호기', 'A주간', 'day') === '' && holder(V, '3호기', 'B야간', 'night') === '', '본인은 막지 않는다');
   T(holder(V, '2호기', NORMAL3, 'night') === '' && holder('OTHER_1', '3호기', NORMAL3, 'night') === '', '다른 호기·다른 항차는 상관없다');
@@ -108,6 +112,8 @@ const NORMAL = '최원형', NORMAL2 = '송제욱', NORMAL3 = '고현석';
   M.setActiveWorkChoice(M.saveWorkChoice({ name: 'E조회', mode: 'view', offShift: true, voyageKey: V, shift: 'night' }));
   await M.fbSetInspectorActivity('E조회', V, 'discharge', { equip: '3호기' });
   T(inspectors()['E조회'].lastVoyage === null || inspectors()['E조회'].lastVoyage === undefined, '조회만 활동은 항차를 적지 않는다');
+
+  Date.now = realNow;
 
   // ⑥-2 4.79-01 — 같은 날 재로그인·새로고침도 지금 조로 다시 판정한다(감사 지적)
   const base = { name: NORMAL, mode: 'work', voyageKey: V, equip: '1', shift: 'day', offShift: false };

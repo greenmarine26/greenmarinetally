@@ -955,3 +955,5 @@ body:has([data-find-tabs]) button[title="맨 위로"] { bottom: calc(4.5rem + en
 :root [data-fit][data-tight="3"] * { font-size: 11px !important; }
 :root [data-fit][data-tight="3"] [data-crane-bay] { font-size: 14px !important; }
 :root [data-fit="left"][data-tight="3"] > div:first-child { font-size: 18px !important; }
+/* 낮은 네 척 — 글을 접지 않고 줄 간격만 좁혀 네 척이 목록에 들게 한다(글자 크기는 그대로). */
+[data-tile][data-short], [data-tile][data-short] * { line-height: 1.1 !important; }

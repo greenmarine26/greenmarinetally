@@ -14,7 +14,10 @@ export function choiceForResume(p, now = serverNow()) {
   const r = readWorkChoice(n);
   if (r && r.mode === 'view' && !r.offShift) return { name: n, mode: 'view' };
   if (r && r.mode === 'admin') return isAdminUser(n) ? { name: n, mode: 'admin' } : null;
-  if (r && r.voyageKey === c.voyageKey) return reshiftChoice(r, now);
+  if (r && r.voyageKey === c.voyageKey) {
+    const q = reshiftChoice(r, now);
+    return q.mode === 'work' && q.shift && isShiftExempt(n) ? { ...q, shift: shiftAt(now) } : q;   // 조를 안 묻는 사람은 잇는 때의 조
+  }
   const shift = isNoShiftShip(null, c.voyageKey) ? '' : isShiftExempt(n) ? shiftAt(now) : (c.shift || '');
   return reshiftChoice({ name: n, mode: c.mode, voyageKey: c.voyageKey, offShift: !!c.offShift, shift,
     equip: c.mode === 'work' ? laterEquip(equipPickOf(c.voyageKey, n), c.equip, p.at) : '' }, now);

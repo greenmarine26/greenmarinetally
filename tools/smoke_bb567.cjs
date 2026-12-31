@@ -131,14 +131,15 @@ import React from "react"; import { createRoot } from "react-dom/client"; import
   ok('양하 풀 FR 도 대상 · 엠티·자리표시·공컨 표식은 아니다', U.needsFrPhoto(discharge) && !U.needsFrPhoto({ ...discharge, fe: 'E' }) && !U.needsFrPhoto({ ...discharge, cn: '' }) && !U.needsFrPhoto({ cn: FF, iso: '42PE' }) && !U.needsFrPhoto({ cn: FF, fe: 'F', iso: '45G1' }));
   await F.fbSetBbFull(VK, [A, B], '홍길동');
   ok('BB 등록한 두 대도 사진 필요', need(see()) === [A, B, FF].sort().join(), need(see()));
-  const pts = await F.fbSaveFrPhoto(VK, 'loading', [A, B], JPG, '홍길동', 'bb');
-  ok('사진 한 장이 두 대에 붙고 알림이 사라진다', need(see()) === FF && global.__memdb.photos[VK][pts].data === JPG && !('data' in db().photoIndex[pts]) && db().photoIndex[pts].hasData === true);
+  const three = async (cns, kind) => { let t = 0; for (const k of ['gang', 'side', 'rear']) t = await F.fbSaveFrPhoto(VK, 'loading', cns, JPG, '홍길동', kind, k); return t; };   // 사진 칸 셋
+  const pts = await three([A, B], 'bb');
+  ok('사진 세 칸이 두 대에 붙고 알림이 사라진다', need(see()) === FF && global.__memdb.photos[VK][pts].data === JPG && !('data' in db().photoIndex[pts]) && db().photoIndex[pts].hasData === true);
   await F.fbClearBbFull(VK, A, '홍길동');
   ok('되돌리면 벌크 사진 표식은 걷고 사진 원본은 남긴다', !Object.keys(db().loading.frPhoto || {}).length && !!global.__memdb.photos[VK][pts]);
   await sleep(3);
   const l1 = global.__memlog.length;
   const rp = await F.fbSetBbFull(VK, [C, D], '홍길동', JPG);
-  ok('사진과 함께 등록 — 사진·표식·등록이 update 한 번', rp.photoTs > 0 && global.__memlog.length === l1 + 1 && db().loading.frPhoto[D].ts === rp.photoTs && see().loading.records[D].fe === 'F' && need(see()) === FF, JSON.stringify(global.__memlog.slice(l1)));
+  ok('사진과 함께 등록 — 사진·표식·등록이 update 한 번', rp.photoTs > 0 && global.__memlog.length === l1 + 1 && db().loading.frPhoto[D].ts === rp.photoTs && see().loading.records[D].fe === 'F' && need(see()) === [C, D, FF].sort().join(), JSON.stringify(global.__memlog.slice(l1)));
 
   console.log('[5] 저장 실패 갈래');
   {
@@ -178,7 +179,7 @@ import React from "react"; import { createRoot } from "react-dom/client"; import
     await done(FF); ok('풀 FR 확인 — 완료는 그대로 되고 짧게 알린다', !!q(`[data-fr-photo-band="${FF}"]`) && !!db().loading.completed[FF]);
     const chk = async () => { await act(async () => { root.render(React.createElement(Closing, { open: true, voyage: see(), mode: 'loading', onClose() {}, onJump() {} })); }); return el.textContent; };
     ok('마감 점검 — 남은 대수', /FR 사진이 필요합니다/.test(await chk()));
-    await F.fbSaveFrPhoto(VK, 'loading', [FF], JPG, '홍길동'); ok('확인을 마친 뒤에 붙여도 사라진다', !/FR 사진이 필요합니다/.test(await chk()) && !!db().loading.completed[FF]);
+    await three([FF]); ok('확인을 마친 뒤에 붙여도 사라진다', !/FR 사진이 필요합니다/.test(await chk()) && !!db().loading.completed[FF]);
     await act(async () => root.unmount());
   }
 

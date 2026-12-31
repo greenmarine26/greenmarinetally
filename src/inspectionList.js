@@ -367,7 +367,7 @@ function renderRow(c, idx, opts) {
   const _mk = opts && opts.mark;
   if (_mk) {
     const _fl = (_mk.flags || []).map((f) => `<span style="color:#b91c1c;font-weight:bold">${f}</span>`);
-    notes.unshift(`<span style="font-weight:bold">✔${_mk.no || ''}</span>`, ..._fl);
+    notes.unshift(...(_mk.flagOnly ? [] : [`<span style="font-weight:bold">✔${_mk.no || ''}</span>`]), ..._fl);   // flagOnly — 실오류·데미지만 있고 검수 입력은 없는 컨
   }
   const note = notes.join(' ');
   //  ★ 3.45 — 글자 수(태그 뺀 실제 길이)로 축소 등급. DG·XRAY·OOG 가 겹쳐도 둘 다 남는다.
@@ -712,7 +712,7 @@ export function buildInspectionListDoc(containers, mode, voyageInfo, shiftingLis
     const tm = {};
     for (const c of l) {
       const m = _marks.byCn[String(c.cn || '').toUpperCase()] || _marks.byCn[c.cn];
-      if (m) (tm[`${m.no}|${m.name}`] = tm[`${m.no}|${m.name}`] || { no: m.no, name: m.name, count: 0 }).count++;
+      if (m && !m.flagOnly) (tm[`${m.no}|${m.name}`] = tm[`${m.no}|${m.name}`] || { no: m.no, name: m.name, count: 0 }).count++;
     }
     const teams = Object.values(tm).sort((x, y) => ((x.no || 99) - (y.no || 99)) || String(x.name).localeCompare(String(y.name), 'ko'));
     if (!teams.length) return '';
@@ -1161,8 +1161,8 @@ export function openInspectionListPrint(containers, mode, voyageInfo, shiftingLi
       if (d.marks) {   // 4.75: 제출용 — 종이와 같은 표기(검수 열 + 비고에 실오류·데미지)
         const _m = d.marks.byCn[String(c.cn || '').toUpperCase()] || d.marks.byCn[c.cn];
         if (_m) memo.unshift(..._m.flags);
-        const who = _m ? `${_m.no ? _m.no + '호기' : '호기 미상'}${_m.name ? ' ' + String(_m.name).replace(/,/g, '') : ''}` : '';
-        csv += `${_no[i]},${cn},${seal},${iso},${fe},${op},${_m ? '✔ ' + who : ''},${memo.join(' ')}\n`;
+        const who = _m && !_m.flagOnly ? `${_m.no ? _m.no + '호기' : '호기 미상'}${_m.name ? ' ' + String(_m.name).replace(/,/g, '') : ''}` : '';
+        csv += `${_no[i]},${cn},${seal},${iso},${fe},${op},${who ? '✔ ' + who : ''},${memo.join(' ')}\n`;
       } else
       csv += `${_no[i]},${cn},${seal},${iso},${fe},${op},${memo.join(' ')}\n`;
     });

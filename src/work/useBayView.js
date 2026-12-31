@@ -347,12 +347,13 @@ export function useBayView({ voyage, voyageKey, inspector, inspectors = null, mo
   //    그래서 col→row 로 바꾼 뒤 정확한 폭으로 다시 재도 row 가 더 커질 뿐이라 왔다갔다 하지 않는다. 폰(좁은 화면)은 늘 col.
   const [layoutPick, setLayoutPick] = useState('col');
   useEffect(() => {
-    if (!isWide && !bayMode) { setLayoutPick('col'); return undefined; }   // 4.80-01: 폰 베이모드는 컴처럼 «세로 쌓기 vs 가로 나란히 중 더 크게 그려지는 쪽»(두 베이 그룹 데크·홀드 / 데크·홀드)
+    //  폰과 베이모드는 늘 위아래 — 검수사 «17 / (18)19 처럼요». 베이모드는 종전에 «1배로 위아래 놓인 그림 폭» 을 칸 폭으로 견줘 옆이 이기지 못했다. 그 배치를 확대·장 바꿈과 상관없이 고정한다.
+    if (!isWide || bayMode) { setLayoutPick('col'); return undefined; }
     const pane = bottomRef.current; if (!pane) return undefined;
     const calc = () => {
       const lay = pane.querySelector('[data-only-layout]'); if (!lay) return;
       const kids = [...lay.children]; if (!kids.length) return;
-      const box = lay.parentElement && lay.parentElement.parentElement; if (!box) return;
+      const box = lay.closest('[data-fit-box]'); if (!box) return;   // 칸 폭은 FitBox 의 바깥 칸으로 — 안쪽 가운데 상자는 «지금 그림 폭 × 배율» 이다
       const ws = kids.map((k) => k.offsetWidth), hs = kids.map((k) => k.offsetHeight);
       const bw = box.clientWidth; const bh = Math.floor(pane.getBoundingClientRect().bottom - box.getBoundingClientRect().top) - 6 - (pane.scrollTop || 0);
       const pick = pickLayout(layoutScales({ ws, hs, bw, bh, nowRow: lay.getAttribute('data-only-layout') === 'row' }));

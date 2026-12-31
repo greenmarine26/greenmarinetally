@@ -3,9 +3,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Camera, RotateCcw } from 'lucide-react';
 import CnText from './CnText.jsx';
 import ISO403PhotoModal from './ISO403PhotoModal.jsx';
-import { fbSetBbFull, fbClearBbFull, fbSaveFrPhoto } from '../firebase.js';
+import FrShotsSheet from './FrShotsSheet.jsx';
+import { fbSetBbFull, fbClearBbFull } from '../firebase.js';
 import { isFlatRackContainer, isValidCn, needsFrPhoto, isFrPhotoMissing, fmtPos } from '../utils.js';
-import { bbMatesOf, bbPartnersOf, bbLive, frRowOf } from '../bbCargo.js';
+import { bbMatesOf, bbPartnersOf, bbLive, frRowOf, frCountText } from '../bbCargo.js';
 
 export const FR_PHOTO_TEXT = '📷 FR — 사진이 필요합니다';
 const _when = (ts) => { if (!ts) return ''; const d = new Date(ts), p = (n) => String(n).padStart(2, '0'); return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -61,10 +62,6 @@ export default function BbFrBox({ c, voyage, voyageKey, mode, inspector, askConf
         })}
       </div>
     ),
-  } : open === 'photo' ? {
-    title: bb ? 'BB 화물 사진' : 'FR 사진',
-    guide: mates.length ? `이 사진은 ${[c.cn, ...mates].join(' · ')} 에 함께 붙습니다.` : '이 FR 의 사진 한 장을 붙입니다. 확인을 마친 뒤에도 붙일 수 있습니다.',
-    save: (photo) => fbSaveFrPhoto(voyageKey, mode, [c.cn, ...mates], photo, inspector, bb ? 'bb' : 'fr'),
   } : null;
   return (
     <div data-bbfr={bb ? 'full' : canBb ? 'empty' : 'fr'} className="mt-3 space-y-2">
@@ -90,17 +87,19 @@ export default function BbFrBox({ c, voyage, voyageKey, mode, inspector, askConf
       {missing && (
         <div data-fr-photo-need="1" className="px-3 py-2 bg-amber-950/50 border-2 border-amber-500 rounded-pill">
           <div className="text-sm font-black text-amber-200">{FR_PHOTO_TEXT}</div>
+          <div data-fr-photo-count="1" className="text-xs font-bold text-amber-100 break-keep">{frCountText(c.fr_shots)}</div>
           <button data-fr-photo-open="1" onClick={() => start('photo')}
             className="mt-2 w-full min-h-[48px] py-2.5 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white rounded font-bold text-sm">📷 사진 붙이기</button>
         </div>
       )}
       {need && !missing && (
         <div className="px-3 py-2 bg-emerald-950/30 border border-emerald-700/50 rounded-pill flex items-center justify-between">
-          <span className="text-xs font-bold text-emerald-200">✓ FR 사진 있음{c.fr_photo_by ? ` (${c.fr_photo_by} ${_when(c.fr_photo_ts)})` : ''}</span>
+          <span className="text-xs font-bold text-emerald-200">✓ FR 사진 3장{c.fr_photo_by ? ` (${c.fr_photo_by} ${_when(c.fr_photo_ts)})` : ''}</span>
           <button data-fr-photo-open="1" onClick={() => start('photo')} className="px-2 py-1 bg-emerald-800 hover:bg-emerald-700 text-emerald-50 rounded text-2xs font-bold flex items-center gap-1"><Camera className="w-3 h-3"/>보기/다시 찍기</button>
         </div>
       )}
-      {spec && <ISO403PhotoModal open c={{ ...c, iso403_photo_ts: open === 'photo' ? c.fr_photo_ts || 0 : 0 }} voyageKey={voyageKey} mode={mode} inspector={inspector} spec={spec} onClose={() => setOpen('')}/>}
+      {spec && <ISO403PhotoModal open c={{ ...c, iso403_photo_ts: 0 }} voyageKey={voyageKey} mode={mode} inspector={inspector} spec={spec} onClose={() => setOpen('')}/>}
+      {open === 'photo' && <FrShotsSheet c={c} sec={sec} voyageKey={voyageKey} mode={mode} inspector={inspector} mates={mates} bb={!!bb} onClose={() => setOpen('')}/>}
     </div>
   );
 }
@@ -115,8 +114,8 @@ export function FrPhotoHost({ voyages }) {
       const d = (e && e.detail) || {};
       try {
         const sec = ((ref.current || {})[d.voyageKey] || {})[d.mode]; if (!sec) return;
-        const hit = [].concat(d.cns || []).filter((cn) => isFrPhotoMissing(bbLive(frRowOf(sec, cn), sec)));
-        if (hit.length) setBand({ at: Date.now(), cns: hit });
+        const hit = [].concat(d.cns || []).map((cn) => [cn, bbLive(frRowOf(sec, cn), sec)]).filter(([, r]) => isFrPhotoMissing(r));
+        if (hit.length) setBand({ at: Date.now(), cns: hit.map(([cn]) => cn), notes: hit.map(([, r]) => frCountText(r.fr_shots)) });
       } catch (x) { console.warn('[5.67 FR 사진] 확인 직후 알림 판정 실패:', x); }
     };
     window.addEventListener('gm-container-done', h);
@@ -126,7 +125,9 @@ export function FrPhotoHost({ voyages }) {
   if (!band) return null;
   return (
     <div role="status" data-fr-photo-band={band.cns.join(',')} className="fixed inset-x-0 z-[205] pointer-events-none flex justify-center px-2" style={{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}>
-      <div className="w-full max-w-md rounded-card border-2 border-amber-300 bg-amber-900 text-amber-50 shadow-card px-3 py-2 text-sm font-black text-center break-keep">{FR_PHOTO_TEXT} <span className="whitespace-nowrap">{band.cns.map((cn, i) => <React.Fragment key={cn}>{i ? ' · ' : ''}<CnText cn={cn}/></React.Fragment>)}</span></div>
+      <div className="w-full max-w-md rounded-card border-2 border-amber-300 bg-amber-900 text-amber-50 shadow-card px-3 py-2 text-sm font-black text-center break-keep">{FR_PHOTO_TEXT} <span>{band.cns.map((cn, i) => <React.Fragment key={cn}>{i ? ' · ' : ''}<span className="whitespace-nowrap"><CnText cn={cn}/></span></React.Fragment>)}</span>
+        {band.notes.map((t, i) => <div key={i} className="text-xs font-bold">{band.cns.length > 1 && <CnText cn={band.cns[i]}/>} {t}</div>)}
+      </div>
     </div>
   );
 }

@@ -102,7 +102,8 @@ const USE_REQ = () => ({ tally: { 막힌이: { kind: 'tally', id: '막힌이', p
     env.click = (el) => { if (typeof el === 'string') el = env.$(el); if (!el) throw new Error('누를 것이 없다'); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); };
     env.text = (s) => { const e = env.$(s); return e ? e.textContent : ''; };
     env.n = (op, act) => calls.filter((c) => c.op === op && (!act || c.act === act)).length;
-    env.tick = async (ms) => { for (const v of [...ivs.values()]) if (v.ms === ms) v.f(); await wait(120); };
+    //  주기 손은 화면을 그린 다음(React 뒤 효과)에야 걸린다 — 줄이 사라진 것만 보고 곧바로 돌리면 아직 없어 헛돌았다(가끔 95/96). 걸릴 때까지 기다렸다 돌린다(멈춘 뒤처럼 없는 것이 맞으면 1초 뒤 그냥 지나간다)
+    env.tick = async (ms) => { await until(() => [...ivs.values()].some((v) => v.ms === ms), 1000); for (const v of [...ivs.values()]) if (v.ms === ms) v.f(); await wait(120); };
     env.press2 = async (sel) => { env.click(sel); await wait(450); env.click(sel); await wait(200); };
     env.mount = async () => { P.mount({ inspector: OWNER, inspectors: {}, extraStaff: {}, deletedStaff: {} }); await wait(60); };
     env.ready = () => until(() => env.$('[data-gb]') && !env.$('[data-gb-loading]') && env.n('past') > 0);
@@ -215,9 +216,10 @@ const USE_REQ = () => ({ tally: { 막힌이: { kind: 'tally', id: '막힌이', p
     ok(/dddd 4444 0004/i.test(e.text('[data-owner-sheet]')) && /BBBB/.test(e.text('[data-owner-sheet]')) && /닫히는 때/.test(e.text('[data-owner-sheet]')), '판 — 기기인식번호 전체 · 자주 연 배 · 닫히는 때', e.text('[data-owner-sheet]'));
     e.click('[data-gb-cut]'); e.click('[data-gb-cut]'); await wait(200);
     ok(e.n('approve') === 0 && /한 번 더 누르기/.test(e.text('[data-gb-cut]')), '한 번(빠른 두 번 손가락)으로는 안 막힘', e.calls);
-    const before = e.db.at('db_allow/CL1/appExp/cone'); e.click('[data-gb-renew]'); await until(() => e.db.at('db_allow/CL1/appExp/cone') > before);
-    const rn = e.calls.find((c) => c.op === 'approve');
-    ok(rn.act === 'ok' && rn.renew === true && e.db.at('db_allow/CL1/appExp/cone') > before && /18시간/.test(e.text('[data-owner-sheet]')), '새 18시간 — renew:true', rn);
+    // 새 창구 줄에서는 [지금부터 18시간 새로] 대신 «닫히는 때 바꾸기» 상자의 18시간을 고른다(옛 창구의 단추는 smoke_conetermgate 가 본다)
+    const before = e.db.at('db_allow/CL1/appExp/cone'); e.click('[data-gu-pick="h18"]'); await wait(50); e.click('[data-gu-go]'); await until(() => e.db.at('db_allow/CL1/appExp/cone') > before);
+    const rn = e.calls.find((c) => c.op === 'approve'), after = e.db.at('db_allow/CL1/appExp/cone');
+    ok(!e.$('[data-gb-renew]') && rn.act === 'set' && rn.until === after && after > before && /18시간/.test(e.text('[data-owner-sheet]')), '새 18시간 — 닫히는 때를 지금 + 18시간으로', [rn, before, after]);
     await wait(200); await e.press2('[data-gb-cutrule]'); await until(() => !e.$('[data-gb-cone="CL1"]'));
     const cut = e.calls.filter((c) => c.op === 'approve').pop();
     ok(cut.act === 'revoke' && cut.why === 'promise' && !e.db.at('db_allow/CL1') && !e.$('[data-owner-sheet]') && /약속 위반으로 막았습니다/.test(e.text('[data-gb-said]')), '두 번 눌러 약속 위반으로 막기 — why promise · 판 닫힘', cut);

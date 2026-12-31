@@ -13,7 +13,7 @@ import { bayGroupCenter } from './swapGrade.js';
 import { getBayPairs } from './twin.js';
 import { getShipBayDictData } from './shipStructure.js';
 import { buildWorkStatusMessage, buildHatchMessage, buildConBoxMessage } from './kakaoShare.js';
-import { equipHolderOf, curEquipOf } from './equipHold.js';   // 감사 중3: 호기를 쥔 사람 판정 한 벌(작업 중 바꾼 호기·조·남은 어제 로그인·클로드 계정 제외)
+import { equipHolderOf, curEquipOf, isShiftOver } from './equipHold.js';   // 감사 중3: 호기를 쥔 사람 판정 한 벌(작업 중 바꾼 호기·조·남은 어제 로그인·클로드 계정 제외)
 
 const KO_MODE = { discharge: '양하', loading: '선적' };
 const KO_VERB = { start: '시작', done: '완료', pause: '중단', resume: '재개' };
@@ -92,7 +92,7 @@ function craneOfPerson(name, at, voyage, inspectors, voyageKey) {
   if (reg) return reg;
   if (crewPlacesOf(voyage, at).away[name]) return '';   // 이미 그 호기에서 떠났다고 알린 사람
   const i = Object.entries(inspectors || {}).find(([k, x]) => x && (x.name || k) === name);
-  return i && i[1].loggedIn === true && i[1].workMode !== 'view' && (Number(i[1].assignAt) || 0) <= at ? curEquipOf(i[1], voyageKey) || '' : '';
+  return i && i[1].loggedIn === true && i[1].workMode !== 'view' && (Number(i[1].assignAt) || 0) <= at && !isShiftOver(i[1], at) ? curEquipOf(i[1], voyageKey) || '' : '';
 }
 const digits = (x) => Number(String(x || '').replace(/\D/g, '')) || 0;
 const editsOf = (r) => (r.edits ? (Array.isArray(r.edits) ? r.edits : Object.values(r.edits)) : []);

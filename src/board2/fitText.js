@@ -46,6 +46,9 @@ function cutOnSide(box) {
   return mine.some(({ line: a }) => others.some(({ line: b }) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2
     && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) * 0.3));
 }
+//  낮은 네 척(data-short)은 칸이 자란다 — 여기서도 가려질 때만 좁히고, 이어 쓰기(2단)까지만 간다(글자는 줄이지 않는다). 높이는 줄 간격으로 번다(index.css).
+const SHORT_STEPS = 2;
+const shortTileOf = (box) => box.closest('[data-tile][data-short]');
 export function spills(box) {
   const B = box.getBoundingClientRect();
   if (!B.height) return false;
@@ -55,7 +58,7 @@ export function spills(box) {
 export function fitTight(root) {
   const boxes = root.matches('[data-fit]') ? [root] : [...root.querySelectorAll('[data-fit]')];
   for (const b of boxes) b.removeAttribute('data-tight');
-  for (const b of boxes) for (let step = 1; step <= TIGHT_STEPS && spills(b); step += 1) b.setAttribute('data-tight', String(step));
+  for (const b of boxes) for (let step = 1; step <= (shortTileOf(b) ? SHORT_STEPS : TIGHT_STEPS) && spills(b); step += 1) b.setAttribute('data-tight', String(step));
 }
 export function useFitText() {
   const ref = useRef(null);

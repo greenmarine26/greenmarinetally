@@ -12,7 +12,7 @@ import { myTodayWindowStart } from '../nlSearch.js';   // 5.31-03: termProgressO
 import { isViewOnlyNow } from '../workChoice.js';   // 3.55-01: 조회만이면 쓰는 버튼을 아예 안 그린다   // 3.6-01: 페이스 한 벌 — 분모는 배가 일한 시간
 import { healthSummary, heartbeatState } from '../health.js';  // V8.40: 항차 건강 요약
 import { notePrevPortFleet } from '../prevPort.js';   // 5.81: 앞 항구 걸리는 시간을 빌릴 전체 항차
-import { chiefDeskOf } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
+import { chiefDeskOf, isShiftOver } from '../equipHold.js';   // 4.73 · 5.44-02: 호기 없는 수석은 «(수석)»
 import { canOpenChief, isVisibleStaff, isTester, HIDDEN_STAFF } from '../staffList.js';   // 1.41: 수석 대시보드 버튼 노출 판정 단일화
 import { isOwnerName } from '../adminGuard.js';   // TallyOne 1.19: 오답 미회신 줄은 소유자에게만   // V9.44: 수석 대시보드 버튼은 수석에게만  // V9.38: 배지 판정 단일 규칙(콘앱과 공용)
 import { isOpenVoyage, lastWorkAt, completeFieldsOf, computeMyToday, shipCountOf, pierBerthOf, scheduleOf } from './homeCore.js';
@@ -459,13 +459,14 @@ export default function useHome({ voyages, inspectors, inspector, portMisData, p
       if (!i || !i.lastVoyage || !i.lastActive) return;
       if (i.loggedIn === false) return;              // V7.94-14: 로그아웃 마킹 제외
       if (Date.now() - i.lastActive > 90000) return; // 90초 이내만
+      if (isShiftOver(i)) return;                    // 고른 조가 끝난 사람
       if (!isVisibleStaff(i.name, isOwnerName(inspector))) return;   // 1.73: 개발·시험 계정은 소유자에게만
       if (chiefDeskOf(i, i.lastVoyage)) return;      // 5.44-02: 호기를 고르지 않은 수석은 chiefNames 가 «(수석)» 으로 한 번만 낸다
       if (!out[i.lastVoyage]) out[i.lastVoyage] = [];
       out[i.lastVoyage].push({ name: i.name, mode: i.lastMode });
     });
     return out;
-  }, [inspectors, inspector]);
+  }, [inspectors, inspector, hbNow]);   // hbNow(30초) — 시각만 지나도 이름이 내려간다
 
   //  ★ 새 항차 만들기 — 옛 홈·새 홈이 같은 함수를 부른다(저장 값 한 벌).
   const createVoyage = async (mode, vsl, voy) => {

@@ -10,7 +10,7 @@ import { normalizeReportPhoto } from '../kakaoShare.js';   // 5.03: 앨범·카�
 import CnText from './CnText.jsx';   // 5.00 컨 번호 한 벌
 
 // 사진 압축 (1024px JPEG quality 0.7) — RTDB 10MB 제한 안전 마진
-async function compressPhoto(file) {
+export async function compressPhoto(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {

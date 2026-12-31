@@ -2,7 +2,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import NumberTile from './NumberTile.jsx';
 import PictureTile from './PictureTile.jsx';
-import { colsOf } from './boardFit.js';
+import { colsOf, rowFloorOf, isShortFour } from './boardFit.js';
 
 const md = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const join = (a) => a.filter(Boolean).join('  ·  ').replace('다음 배  ·  ', '다음 배 ');
@@ -20,10 +20,11 @@ export default function TileBoard({ o }) {
   const listRef = useRef(null);
   const [boxW, setBoxW] = useState(1584);
   const [large, setLarge] = useState(() => document.documentElement.getAttribute('data-text') === 'large');
+  const [skin, setSkin] = useState(() => document.documentElement.getAttribute('data-skin'));
   useLayoutEffect(() => { const el = listRef.current; if (el && el.clientWidth && el.clientWidth !== boxW) setBoxW(el.clientWidth); });
   useEffect(() => {
-    const mo = new MutationObserver(() => setLarge(document.documentElement.getAttribute('data-text') === 'large'));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text'] });
+    const mo = new MutationObserver(() => { setLarge(document.documentElement.getAttribute('data-text') === 'large'); setSkin(document.documentElement.getAttribute('data-skin')); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text', 'data-skin'] });
     return () => mo.disconnect();
   }, []);
   const focusRow = o.focus ? o.rows.find((r) => r.key === o.focus) : null;
@@ -32,15 +33,16 @@ export default function TileBoard({ o }) {
   const total = o.boxH || Math.max(320, window.innerHeight - 100);
   const k = Math.max(1, Math.min(active.length, 4));
   //  그림판은 아래 «다음 배» 줄이 없다(머리줄로 올린다). 출항 줄(48+8)은 그림판에서만 뺀다 — 숫자판은 목록 안에서 스크롤한다.
-  const rowH = Math.max(120, Math.floor((total - (picture ? 56 * gone.length : 56) - 8 * (k - 1)) / k));
+  const rowH = Math.max(rowFloorOf(k), Math.floor((total - (picture ? 56 * gone.length : 56) - 8 * (k - 1)) / k));
   const cols = colsOf(boxW);
+  const tight = !picture && isShortFour(rowH, active.length);   // 낮은 네 척은 칸 사이를 좁혀 자란 칸의 자리를 낸다
   return (
     <div className="flex gap-1.5" data-chief-board-wrap={o.side ? 'split' : 'full'}>
       <div ref={o.boxRef} className="flex flex-col gap-2 flex-1 min-w-0" data-chief-board="tiles" style={{ height: o.boxH ? o.boxH : 'calc(100vh - 9rem)' }}>
-        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2" data-tile-list="1">
+        <div ref={listRef} className={`flex-1 min-h-0 overflow-y-auto flex flex-col ${tight ? 'gap-1' : 'gap-2'}`} data-tile-list="1">
           {active.map((v, i) => (picture
             ? <PictureTile key={`p-${v.key}`} v={v} o={o} rowH={rowH} ships={active.length} large={large} width={boxW} order={i} />
-            : <NumberTile key={v.key} v={v} o={o} rowH={rowH} ships={active.length} large={large} cols={cols} order={i} />))}
+            : <NumberTile key={v.key} v={v} o={o} rowH={rowH} ships={active.length} large={large} skin={skin} cols={cols} order={i} />))}
           {gone.map((v) => (
             <div key={v.key} data-tile-departed={v.key} className="shrink-0 flex items-center gap-3 rounded-btn border border-line px-2 opacity-60 text-sm text-dim-300" style={{ height: 48 }}>
               <b className="text-dim-100">{v.info.vsl}</b><span>⚓ 출항</span><span className="mono">{v.totalDone}/{v.totalAll}</span>

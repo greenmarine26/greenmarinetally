@@ -81,7 +81,7 @@ ok('잇지 않음 6 — 조회만은 조회만으로 배까지', V({ choice: { m
 ok('목록·명단·직책이 아직이면 wait', ['rolesReady', 'voyagesLoaded', 'inspectorsLoaded'].every((k) => V({ [k]: false }).kind === 'wait'));
 const yt = { ...P, voyageKey: 'OBWH_2825E', choice: { mode: 'work', voyageKey: 'OBWH_2825E', equip: '1호기', shift: '' } };
 ok('주야 없는 배는 12시간까지', V({ now: K(21, 31, 24), choice: yt.choice }, yt).kind === 'go' && V({ now: K(10, 0, 26), choice: yt.choice }, yt).why === 'old');
-ok('조를 묻지 않는 사람은 조를 보지 않는다(같은 날)', V({ exempt: true, now: K(23, 0, 24) }).kind === 'go');
+ok('조를 묻지 않는 사람도 같은 조 안에서는 잇는다', V({ exempt: true, now: K(23, 0, 24) }).kind === 'go');
 ok('새 화면을 껐으면 단추 없음', V({ on: false }).why === 'off');
 ok('마지막 확인 글은 시:분', L.seenText(new Date(2026, 11, 25, 21, 14).getTime(), new Date(2026, 11, 25, 23, 0).getTime()) === '21:14');
 
@@ -188,7 +188,8 @@ safe('조회만을 작업자로 안 올림 — 오늘 «조회만» 을 골랐�
 safe('조회만을 작업자로 안 올림 — 마지막 자리가 조회만이면 오늘 기억이 없어도 조회만', () => choiceFn(null)(last('view'), 0).mode === 'view');
 safe('임원진 조회만 — 마지막 자리가 작업이어도 조회만', () => { const c = choiceFn({ mode: 'work', voyageKey: 'A_1' }, { isExecOnly: () => true })(last('work'), 0); return c.mode === 'view' || c; });
 safe('주야 없는 배 일반 검수원 — 12시간 안만', () => { const a = V({ now: K(8, 10), choice: yt.choice }, { ...yt, at: K(20, 11, 24) }).kind, b = V({ now: K(8, 12), choice: yt.choice }, { ...yt, at: K(20, 11, 24) }).why; return (a === 'go' && b === 'old') || [a, b]; });
-safe('수석·관리자 — 날짜(KST)가 바뀌면 이어 열지 않는다(같은 날이면 잇는다)', () => { const p = { ...P, at: K(23, 50, 24) }; const a = V({ exempt: true, now: K(23, 59, 24) }, p).kind, b = V({ exempt: true, now: K(0, 1) }, p).why; return (a === 'go' && b === 'day') || [a, b]; });
+//  12-31 검수사 «교대하고 집에서도 이화면이 보입니다» — 수석·관리자도 날짜가 아니라 조를 본다. 자정을 넘긴 같은 야간은 잇고(종전 «날짜가 바뀌면 안 잇는다» 와 반대), 조가 바뀌면 같은 날이어도 안 잇는다.
+safe('수석·관리자 — 자정을 넘겨도 같은 야간이면 잇고, 조가 바뀌면 안 잇는다', () => { const p = { ...P, at: K(23, 50, 24) }; const a = V({ exempt: true, now: K(0, 10) }, p).kind, b = V({ exempt: true, now: K(6, 31) }, p).why; return (a === 'go' && b === 'span') || [a, b]; });
 safe('차단 판정 — 막힌 사람에게는 이어 열기가 없다', () => {
   const judge = (off) => run(cut(lps, 'const judgeRef = React.useRef(null);', '\n  };'), 'judgeRef.current()', {
     React: { useRef: () => ({}) }, place: { ...P, at: K(21, 0, 24) }, findOn: true, isSharedPc: () => false, serverNow: () => K(21, 31, 24), isStaffOff: () => off, isOwnerName: () => false, deletedStaff: {},
@@ -213,9 +214,9 @@ const commit = (who) => {
 };
 safe('임원진 조회만 — 어제 작업 기억이 있어도 로그인은 조회만', () => (commit('exec') === 'view' && commit('') === 'work') || [commit('exec'), commit('')]);
 safe('단추 둘째 줄에 역할·호기(조회만이면 «조회만»)', () => {
-  const code = cut(lps, 'const backRole = ', ';\n');
-  const role = (c) => run(code, 'backRole', { showBack: true, back: { choice: c } });
-  return (role({ mode: 'view' }) === '조회만' && role({ mode: 'work', equip: '1호기' }) === '1호기' && /\[place\.name, backRole, backSub\]/.test(lps)) || 'x';
+  const code = `${cut(lps, 'const roleText = ', ';\n')}\n${cut(lps, 'const backRole = ', ';\n')}`;
+  const role = (c) => run(code, 'backRole', { showBack: true, backReg: null, back: { choice: c } });
+  return (role({ mode: 'view' }) === '조회만' && role({ mode: 'work', equip: '1호기' }) === '작업자 · 1호기' && /\[place\.name, backRole, backSub\]/.test(lps)) || 'x';
 });
 safe('헤더 [변경]으로 다시 고르면 마지막 자리의 역할도 바뀐다', () => {
   let wrote = null;

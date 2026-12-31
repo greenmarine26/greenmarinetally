@@ -1,6 +1,6 @@
 // 콘앱·폰 솜이 DB 출입증 번들 입구 — build.sh 가 public/db-pass.js(window.DbPass)로 묶는다. 판정·글은 dbPass.js 한 벌, 소유자 재료는 guardApi.js 한 벌(5.56 · 검수사 2026-12-15 «네»).
 //   SDK 없이 REST 로 익명 로그인 → 창구 /admit → 이 페이지의 DB REST 요청에 토큰. 1단계는 실패해도 페이지를 막지 않는다(콘앱 문지기는 창구 답이 «허락·막힘»일 때만 그 답을 쓴다).
-import { startDbPass, restAnonSource, installDbFetchAuth, keepDbTokenFresh, dbPassUid, dbPassState, onDbPass, DB_GATE_ENFORCE, setDbTokenSource, sendDbReq, readMyDbReq, putDbReqTok } from './dbPass.js';
+import { startDbPass, restAnonSource, installDbFetchAuth, keepDbTokenFresh, dbPassUid, dbPassState, onDbPass, DB_GATE_ENFORCE, setDbTokenSource, sendDbReq, readMyDbReq, putDbReqTok, sendConeAsk } from './dbPass.js';
 import { guardAuthBits } from './guardApi.js';
 import { activityDayKey } from './activityLog.js';
 import { FB_CONFIG } from './fbConfig.js';
@@ -69,4 +69,5 @@ window.DbPass = {
   token() { return src ? src(false) : Promise.resolve(''); },
   uid: dbPassUid, state: dbPassState, on: onDbPass, enforce: DB_GATE_ENFORCE,
   sendReq: (o) => sendDbReq(o), myReq: (app) => readMyDbReq(app), putTok: (app, tok) => putDbReqTok(app, tok),   // 02c — 잠근 뒤 막힌 화면의 사용 요청서(uid 칸)
+  ask: (body, prev) => sendConeAsk(body, { getToken: (force) => src(force), prev }),   // 콘앱 사용 시간 부탁(창구 op ask)
 };
