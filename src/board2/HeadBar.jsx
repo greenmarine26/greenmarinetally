@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setHdrSlot } from './hdrSlot.js';
 import { APP_VERSION } from '../utils.js';
+import { shortVer } from '../verShort.js';
 
 //  좁을 때 줄이는 단계 — [이름]과 탭은 끝까지 남기고 글을 먼저, 그다음 칩을 뺀다.
 //    ① 판 번호를 툴팁으로 ② 탭 그림을 글자 위로 ③ 긴 글 줄이기 ④ 화면 이름 빼기 ⑤ 수집기는 점만(끊기면 글 그대로)·틈 좁히기
@@ -47,9 +48,9 @@ export default function HeadBar({ head }) {
       className={`relative z-30 flex flex-nowrap items-center whitespace-nowrap text-sm2 font-bold text-dim-200 [&>*]:shrink-0 [&_.hud-dock]:!py-0.5 [&_.hud-tab]:!min-h-[44px] [&_.hud-tab]:!py-0 [&_.hud-tab]:!leading-tight [&_.hud-ico]:!text-[18px] [&_.hud-ico]:!leading-none ${level >= 2 ? '[&_.hud-tab]:!flex-col [&_.hud-tab]:!gap-px [&_.hud-tab]:!px-2.5' : ''} ${level >= 5 ? 'gap-1 [&_.hud-tab]:!px-1.5 [&_[data-hb=ok]>span:last-child]:hidden' : 'gap-2'} ${level >= 12 ? '[&_[data-hb=ok]]:hidden' : ''}`}
       style={{ height: innerH >= 860 ? 72 : 60 }}>
       {level < 4 && (
-        <span className="text-lg font-black text-dim-100 px-1" data-head-item="title" title={`TallyOne ${APP_VERSION}`.replace('TallyOne TallyOne', 'TallyOne')}>수석 상황판</span>
+        <span className="text-lg font-black text-dim-100 px-1" data-head-item="title" title={`TallyOne ${shortVer(APP_VERSION)}`.replace('TallyOne TallyOne', 'TallyOne')}>수석 상황판</span>
       )}
-      {level < 1 && <span className="mono text-xs text-act-soft -ml-2" data-head-item="ver">{String(APP_VERSION || '').replace(/^TallyOne\s*/, '')}</span>}
+      {level < 1 && <span className="mono text-xs text-act-soft -ml-2" data-head-item="ver">{shortVer(APP_VERSION).replace(/^TallyOne\s*/, '')}</span>}
       {level < 8 && head.working + head.gone > 0 && <span data-head-item="working">작업 중 <b className="text-dim-100">{head.working}</b>척{head.gone > 0 ? ` · 출항 ${head.gone}척` : ''}</span>}
       {level < 7 && <span data-head-item="clock" data-chief-clock="1">⏰ {head.hhmm}</span>}
       {head.collector}

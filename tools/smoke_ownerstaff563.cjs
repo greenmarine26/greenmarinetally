@@ -4,6 +4,7 @@
 //   명단·퇴사 표시는 앱에서 prop 으로 오므로 저장 뒤 앱처럼 새 값으로 다시 mount 한다. 실 Firebase 로 나가는 요청은 0건이어야 한다. 번들이 안 묶이면 실패다(건너뜀 없음).
 //   실행 — TZ=Asia/Seoul node tools/smoke_ownerstaff563.cjs <repoRoot>
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());
@@ -255,7 +256,7 @@ const FIXNOW = Date.UTC(2026, 11, 6, 15, 16, 0);   // 고정본을 받은 때
   ok(/\[기타\] → \[비밀번호\] → \[복구 코드 만들기\]/.test(help) && /«기타» → \[비밀번호\]에서 새로 만들어/.test(lp) && /l: '🧾 퇴사자 \(복구\)', w: '헤더 👑 관리앱 → 아래 탭 «기타» → \[퇴사자\] 타일'/.test(fi), '복구 코드는 «기타 › 비밀번호» · 퇴사자는 «기타 › 퇴사자» 로 안내한다');
   ok(/퇴사 처리 때 막은 폰은 막힌 채/.test(help) && /퇴사 처리 때 막은 폰은 복구해도 막힌 채/.test(fi) && !/바로 들어옵니다\. ?퇴사/.test(help + fi), '매뉴얼 — 퇴사 처리·퇴사자 줄에 «복구해도 폰은 막힌 채»');
   const ut = rd('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:6[3-9]|[7-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(ut) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.62'/.test(ut) && /\/\/ \(앞 판\) APP_NOTE = '\[관리\] 5\.62 /.test(ut), 'APP_VERSION 5.63 이후 · 앞 판 주석');
+  ok(verGe(curVer(ut), '5.63') && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.62'/.test(ut) && /\/\/ \(앞 판\) APP_NOTE = '\[관리\] 5\.62 /.test(ut), 'APP_VERSION 5.63 이후 · 앞 판 주석');
   ok(/node tools\/smoke_ownerstaff563\.cjs/.test(rd('build.sh')), 'build.sh 가 이 연막검사를 돌린다');
 
   console.log(bad ? `\n✗ 5.63 인원 관리 연막검사 — 통과 ${n - bad} · 실패 ${bad}` : `\n✓ 5.63 인원 관리 연막검사 — 통과 ${n}`);

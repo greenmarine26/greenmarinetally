@@ -1,6 +1,7 @@
 // 4.53 연막검사 — 선적 EDI(출항본)에 다른 자리로 실린 선사 지시 «본선 잔류»는 «확정»(양하 315 · 시프팅 파란 ◆ 64 · 작업분 379 그대로 · DB 쓰기 없음).
 //   실행 — node tools/smoke_keepconf453.cjs <repoRoot> <번들(smoke_keepconf453.jsx)>. 실패하면 빌드를 세운다.
 //   실자료 — MAMP 641N 실 RTDB 읽기 사본(tools/fixtures/keepconf453_mamp641n.json — now: 2026-10-26 14:55 · before_loading: 2026-10-25 12:50 선적 섹션). 실 Firebase 쓰기 없음(메모리 DB).
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const root = process.argv[2] || process.cwd();
@@ -227,7 +228,7 @@ const bundle = process.argv[3];
 
   console.log('⑪ 배선·문구 — 버전 · APP_NOTE · 매뉴얼 · 호출부');
   const U = src('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne (?:4\.(53|5[4-9]|[678][0-9])|5\.\d\d)(-\d\d)?'/.test(U) && (/APP_NOTE = '4\.53 [^']*본선 잔류 확정[^']*'/.test(U) || !/export const APP_VERSION = 'TallyOne 4\.53'/.test(U)), '버전 TallyOne 4.53+ · APP_NOTE «본선 잔류 확정»(4.53 판일 때 — 뒤 판은 자기 문구)');
+  ok(verGe(curVer(U), '4.53') && (/APP_NOTE = '4\.53 [^']*본선 잔류 확정[^']*'/.test(U) || !/export const APP_VERSION = 'TallyOne 4\.53'/.test(U)), '버전 TallyOne 4.53+ · APP_NOTE «본선 잔류 확정»(4.53 판일 때 — 뒤 판은 자기 문구)');
   const note = ((U.match(/APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
   ok(note.length < 120 && (note.match(/\./g) || []).length <= 3 && !/[\/']/.test(note), 'APP_NOTE — 두 문장 이내 · 120자 미만 · 작은따옴표·슬래시 없음', note);
   const help = src('src/data/helpData.js');

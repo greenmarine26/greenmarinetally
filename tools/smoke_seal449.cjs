@@ -2,6 +2,7 @@
 //   실행 — node tools/smoke_seal449.cjs <repoRoot> <번들(smoke_seal449.jsx)>. 실패하면 빌드를 세운다.
 //   실자료 — MAMP 641N 선사 StandardDischargeList·세관 Excel_20261024122429 사본(대상 컨 줄만 · 개인 칸 지움) · 저장 기록(RTDB GET 13:49) ·
 //     RZOR R117E VPLU8414662(리스트 000064 / EDI 250499) · 보관 항차 정답지 10대(검수원 고친 기록 · 세관 잘림 · 제작컨 이어 붙은 씰 · 컨번호 실). 실 Firebase 쓰기 없음(메모리 DB).
+const { verGe } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -348,7 +349,7 @@ const bundle = process.argv[3];
   const help = JSON.stringify(T.HELP_DATA);
   ok(/실번호가 자료마다 다를 때 — 다른 자료 실 · 하나만 맞으면 맞음 \(4\.49~\)/.test(help) && /ML Seal 칸이 주실/.test(help) && /끝자리가 빠진 값/.test(help), '매뉴얼 — 4.49 절(다른 자료 실 · ML Seal · 끝자리 빠짐)');
   //  5.60: APP_NOTE 문구 목록(판마다 한 구절 더하기)을 뗐다 — 형식 검사는 다른 연막이 한다.
-  ok(/^TallyOne (?:4\.(49|[5678][0-9])|5\.\d\d)/.test(T.APP_VERSION) && typeof T.APP_NOTE === 'string' && T.APP_NOTE.length > 0, `버전 ${T.APP_VERSION} · APP_NOTE 실번호`, T.APP_NOTE);
+  ok(verGe(T.APP_VERSION, '4.49') && typeof T.APP_NOTE === 'string' && T.APP_NOTE.length > 0, `버전 ${T.APP_VERSION} · APP_NOTE 실번호`, T.APP_NOTE);
 
   console.log('⑫ 4.49-02 앞자리 0 · RF CONTAINER LIST — 신고(세관) 값의 앞 0 이 빠졌으면 실오류 · RF 리스트 실은 실 자료로 안 친다(검수사 2026-10-25 «검수리스트 위주» · «실번호는 본리스트»)');
   {

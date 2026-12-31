@@ -2,6 +2,7 @@
 //   검수사 2026-11-08 «검수 리스트 중에 맨뒤에 있는 리퍼리스트를 베이순으로 해주시고 셋팅온도 옆에 실제 온도를 입력할수 있게 빈칸» · «별첨 특수화물에서 OT FR을 리퍼리스트를 위에 올리고 특수 화물은 리퍼 리스트 맨아래에 따로 표기»
 //   실자료 tools/fixtures/reefer480_djct0227e_loading.json = DJCT 0227E 선적 EDI(RTDB 읽기 사본 · 리퍼 26 · 위험물 5). 실소스 번들(inspectionList·reeferList)로 돌린다.
 //   실행 — node tools/smoke_fix480_reefer.cjs <번들.cjs> <루트>
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path');
 const OUT = process.argv[2], ROOT = process.argv[3] || process.cwd();
@@ -84,7 +85,7 @@ const SRC = fs.readFileSync(path.join(ROOT, 'src/inspectionList.js'), 'utf8'), R
 T(/reeferOrderKey/.test(SRC) && /reeferSetOf/.test(SRC) && /reeferPosOf/.test(SRC), '검수 리스트가 reeferList 의 위치·셋팅 읽기를 가져다 쓴다');
 T(/reeferOrderKey\(a\.pos, a\.cn\)/.test(RL) && /set: reeferSetOf\(c\)/.test(RL), 'reeferListRows 도 같은 함수를 쓴다');
 const U = fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8');
-T(/APP_VERSION = 'TallyOne (?:4\.(80|81|82|83|84|85|86|87|88|89)|5\.\d\d)(-\d\d)?'/.test(U) && /APP_NOTE = '(?:\[(?:수석|관리)\] )?(?:4\.(80|81|82|83|84|85|86|87|88|89)|5\.\d\d)(-\d\d)? [^']*'/.test(U), 'APP_VERSION 4.80~4.81(-NN) · APP_NOTE');
+T(verGe(curVer(U), '4.80') && verGe(noteVer((U.match(/^export const APP_NOTE = '([^']*)'/m) || [])[1]), '4.80'), 'APP_VERSION 4.80~4.81(-NN) · APP_NOTE');
 const note = ((U.match(/APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, ''); T((note.match(/[.!?](\s|$)/g) || []).length <= 2 && !/[\/']/.test(note), 'APP_NOTE 두 문장 이내·작은따옴표 슬래시 없음');
 const HELP = fs.readFileSync(path.join(ROOT, 'src/data/helpData.js'), 'utf8');
 T(/4\.80~? ?별첨 리퍼|\*\*4\.80~ 검수 리스트 별첨/.test(HELP) && !/인건비|급여/.test(note), '매뉴얼에 4.80 별첨 리퍼 절');

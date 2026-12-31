@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { X, AlertTriangle, Send, Loader2 } from 'lucide-react';
 import { fbReportWrongAnswer } from '../firebase.js';
 import { APP_VERSION } from '../utils.js';
+import { shortVer } from '../verShort.js';
 
 export default function WrongAnswerModal({ open, onClose, query, answerType, answerText, parsed, voyageKey, voyageVsl, inspector }) {
   const [note, setNote] = useState('');
@@ -137,7 +138,7 @@ export default function WrongAnswerModal({ open, onClose, query, answerType, ans
               </div>
 
               <div className="text-xxs text-dim-400 leading-relaxed bg-ink-800/50 rounded p-2 border border-line">
-                💡 검수자({inspector || '익명'}) · 항차({voyageVsl || '-'}) · 앱 v{APP_VERSION} 자동 기록됩니다.
+                💡 검수자({inspector || '익명'}) · 항차({voyageVsl || '-'}) · 앱 {shortVer(APP_VERSION)} 자동 기록됩니다.
                 <br/>개발자가 서버에서 바로 읽습니다 — 파일로 내려받지 않아도 됩니다.
                 <br/>처리 계획은 수석 대시보드 "오답 리포트"의 이 건에 붙습니다.
               </div>

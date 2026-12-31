@@ -4,6 +4,7 @@
 //           ③ 아직 안 읽었으면 «읽는 중», 읽기 실패면 «읽지 못했습니다» ④ 다른 RZOR 질문(브리핑·수집기)은 가로채지 않는다
 //           ⑤ 미르 시트·홈 통합검색이 같은 정규식으로 rzor_learn/summary 만 1회 읽는다 ⑥ 매뉴얼에 예시가 있다
 //   node tools/smoke_rzorlearn444.cjs <저장소 루트>
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -78,7 +79,7 @@ T(!/fbGetSimple\('rzor_learn'\)/.test(fab + gsp), '항차 원자료(rzor_learn �
 const help = fs.readFileSync(path.join(ROOT, 'src/data/helpData.js'), 'utf8');
 T((help.match(/RZOR 학습 현황/g) || []).length >= 2, '매뉴얼 — 미르·통합검색 예시 둘');
 const utils = fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8');
-T(/APP_VERSION = 'TallyOne (?:4\.(4[5-9]|[5678][0-9])|5\.\d\d)(-\d\d)?'/.test(utils) && (/APP_NOTE = '(?:\[(?:수석|관리)\] )?(?:4\.4[5-9]|5\.\d\d) [^']*RZOR 학습 현황/.test(utils) || !/APP_VERSION = 'TallyOne 4\.45'/.test(utils)), '버전 4.45+(-NN) · 배너 문구(4.45 판에서만 RZOR 문구 — 뒤 판은 제 문구)');   // 4.45-01: 다음 판 배너는 그 판 문구
+T(verGe(curVer(utils), '4.45') && (/APP_NOTE = '(?:\[(?:수석|관리)\] )?(?:4\.4[5-9]|5\.\d\d) [^']*RZOR 학습 현황/.test(utils) || !/APP_VERSION = 'TallyOne 4\.45'/.test(utils)), '버전 4.45+(-NN) · 배너 문구(4.45 판에서만 RZOR 문구 — 뒤 판은 제 문구)');   // 4.45-01: 다음 판 배너는 그 판 문구
 
 console.log(`\n${bad ? '✘ 실패' : '✔ 통과'} ${n - bad}/${n}`);
 process.exit(bad ? 1 : 0);

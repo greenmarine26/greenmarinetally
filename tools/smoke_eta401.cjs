@@ -6,6 +6,7 @@
 //  기대값은 코드가 낸 값이 아니라 같은 실데이터를 앱의 트윈 판정(buildTwinPairs·analyzeTwinPairs: 합계 55t · PNCT 무게차 14t)으로
 //  손으로 센 값이다(ATPR 20피트 153 → 앞뒤 짝 70쌍 = 트윈 39 · 55t 초과 27 · 무게차 초과 4 · 짝 없음 13).
 //  사용: node tools/smoke_eta401.cjs <번들.cjs> <저장소 루트>
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -72,9 +73,9 @@ ok((CA.match(/opts\.pace \|\| 25/g) || []).length === 2 && /\* pace \* 2/.test(C
 const H = rd('src/data/helpData.js') + rd('src/data/featureIndex.js');
 ok(/예상 작업 시간/.test(H) && /자료 대기/.test(H) && /트윈 쌍/.test(H) && /무브는 대수가 아니다/.test(H), '매뉴얼·색인이 예상 작업 시간·자료 대기·무브 ≠ 대수를 말한다');
 const U = rd('src/utils.js');
-ok(/APP_VERSION = 'TallyOne (?:4\.(0[123456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)(-\d\d)?'/.test(U), '버전 4.01~4.13 계열(-NN 포함)');
+ok(verGe(curVer(U), '4.01'), '버전 4.01~4.13 계열(-NN 포함)');
 const note = ((U.match(/APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
-ok(/^(?:4\.(0[123456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)/.test(note) && !/[\/']/.test(note) && (note.match(/[.]/g) || []).length <= 3, 'APP_NOTE 는 4.01~4.13 · 작은따옴표와 슬래시가 없다 · 두 문장 안쪽', note);
+ok(verGe(noteVer(note), '4.01') && !/[\/']/.test(note) && (note.match(/[.]/g) || []).length <= 3, 'APP_NOTE 는 4.01~4.13 · 작은따옴표와 슬래시가 없다 · 두 문장 안쪽', note);
 
 console.log('⑤ 미르 «총 무브수» — 화면과 같은 무브로 답한다(대수를 무브라 부르지 않는다)');
 //  검수사 2026-10-04 «총 무브수 계산에서 ATPR을 보면 양하가 269인데 무브수가 269무브 맞습니까?» — 독립 감사가 미르 답이 아직 269무브라고 잡았다.

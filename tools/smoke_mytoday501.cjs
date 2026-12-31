@@ -2,6 +2,7 @@
 //  왜 있는가 — 검수사 2026-11-13 «나 오늘 39대» — 아침에 한 PCSZ 2634E(양하 59·선적 37)가 14:31 보관소로 넘어가며 헤더에서 빠졌다.
 //  기대(검수사 확정 21:09) — PCSZ 96 · STMJ 39 · 합 135 · 양하 98 · 선적 37. 진행 중만 읽으면 39(옛 오류 재현).
 //  사용: node tools/smoke_mytoday501.cjs <smoke_mytoday501_entry 번들.cjs> <저장소 루트>
+const { verGe, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const BUNDLE = process.argv[2];
@@ -62,8 +63,8 @@ const seg = fb.slice(fb.indexOf('export async function fbGetMyArchivedToday'), f
 ok(/tally_pending\.json/.test(seg) && !/shallow/.test(seg) && !/archive\.json/.test(seg), '보관소 전체를 훑지 않는다(색인 노드 + 오늘 넘어간 항차만)');
 ok((seg.match(/fetch\(/g) || []).length === (seg.match(/tmoSignal\(/g) || []).length, '외부 요청마다 제한 시간이 달렸다');
 ok(!/catch\s*\([^)]*\)\s*\{\s*\}/.test(seg), '빈 catch 없음');
-ok(/^(?:\[(?:수석|관리)\] )?5\.(0[1-9]|[1-9]\d)(-\d\d)? /.test(M.APP_NOTE) && !/['\/]/.test(M.APP_NOTE.slice(0)) , 'APP_NOTE — 5.01 · 작은따옴표·슬래시 없음', M.APP_NOTE);
-ok(/^TallyOne 5\.(0[1-9]|[1-9]\d)(-\d\d)?$/.test(M.APP_VERSION), '판 문자열 5.01', M.APP_VERSION);
+ok(verGe(noteVer(M.APP_NOTE), '5.01') && !/['\/]/.test(M.APP_NOTE.slice(0)) , 'APP_NOTE — 5.01 · 작은따옴표·슬래시 없음', M.APP_NOTE);
+ok(verGe(M.APP_VERSION, '5.01'), '판 문자열 5.01', M.APP_VERSION);
 
 console.log(`\n${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);

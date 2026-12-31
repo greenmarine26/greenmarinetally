@@ -20,6 +20,7 @@ import XrayTab from '../components/XrayTab.jsx';
 import { getEquipNumber, koJosa, bookingFillOfSec, keepOnboardOf } from '../utils.js';
 import { mfnItemsOf, mgnCountsOf } from '../utils.js';
 import { APP_VERSION, isFullReefer, xraySealCheckOf } from '../utils.js';
+import { shortVer } from '../verShort.js';
 import { logQuerySettled } from '../activityLog.js';
 import { exportCheckerPlanXlsx } from '../rzorPlanExcel.js';
 import DeckPlanView from '../components/DeckPlanView.jsx';
@@ -187,7 +188,7 @@ export function VoyageBodyNew({ v, boxes, note, DataTab, ListTab, LoloTab, Eseal
         {row('sound', `🔊 소리 — 결과 읽어 주기 ${findRead ? '켬' : '끔'}`, () => setFindRead((v) => !v))}
       </>
     );
-    const ver = <div className="text-center text-xs2 text-dim-400 py-1" data-find-version="1">{APP_VERSION}</div>;
+    const ver = <div className="text-center text-xs2 text-dim-400 py-1" data-find-version="1">{shortVer(APP_VERSION)}</div>;
     const shipHead = <div className="text-xs2 font-bold text-dim-300 pt-1">배 정보</div>;
     //  컴(1024 이상) — 왼쪽 단추 두 줄, 오른쪽에 배 정보·PORT-MIS·카톡(문패는 이때 아래에 따로 그리지 않는다)
     if (isWide) return (

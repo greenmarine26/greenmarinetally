@@ -2,6 +2,7 @@
 //   ① 표기 전/후 지도·시프팅 분리·평택 양하 대수 254→253·진행 숫자 ② 진단·ediGap 소거 ③ 선적 EDI 도착 전후 L0~L3 ④ 덮지 않음·cleared 무시·검증 ⑤ 콘앱 같은 답 ⑥ 소스 배선(문지기·memo 의존성·입구).
 //   실행 — node tools/smoke_shiftmanual482.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
@@ -168,9 +169,9 @@ console.warn = () => {};
   ok('컨 상세 — «＋ 시프팅 표기» 단추·폼·표기 상자(수기 표기 · 표기/선적 EDI · 아직 없음)·풀기, 화면 문지기 podCan', /data-shift-manual-open/.test(cm) && /data-shift-manual-form/.test(cm) && /검수사 수기 표기/.test(cm) && /표기 \{fmtShiftPos\(smEntry\._toConflict\)\} \/ 선적 EDI/.test(cm) && /선적 EDI 에 아직 없음/.test(cm) && /data-shift-manual-clear/.test(cm) && /if \(!podCan\) return null;/.test(cm) && /fbSetShiftManual\(voyageKey, cn0/.test(cm));
   const hp = read('src/data/helpData.js');
   ok('매뉴얼(helpData)에 시프팅 수동 표기 절이 있고 254 → 253 영향을 적었다', /시프팅 수동 표기/.test(hp) && /평택 양하 총계가 1대 줄어듭니다/.test(hp) && /＋ 시프팅 표기/.test(hp));
-  const ver = /APP_VERSION = 'TallyOne (?:4\.8[23456789]|5\.\d\d)(-\d\d)?'/.test(ut);
+  const ver = verGe(curVer(ut), '4.82');
   const note = ((ut.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
-  ok('버전 TallyOne 4.82 · APP_NOTE 두 문장·120자 미만·작은따옴표/슬래시 없음', ver && note.length < 120 && (/^4\.82 /.test(note) ? (note.match(/[.!?]/g) || []).length === 2 : /^(?:4\.8[23456789]|5\.\d\d)(-\d\d)? /.test(note)) && !/[\/']/.test(note), note);
+  ok('버전 TallyOne 4.82 · APP_NOTE 두 문장·120자 미만·작은따옴표/슬래시 없음', ver && note.length < 120 && (/^4\.82 /.test(note) ? (note.match(/[.!?]/g) || []).length === 2 : verGe(noteVer(note), '4.82')) && !/[\/']/.test(note), note);
   const hanText = [fSet, fClr].join('\n');
   ok('사용자 문구에 «카토스»·«동방» 이 없다(새로 쓴 곳)', !/카토스|동방/.test(hanText + cm.slice(cm.indexOf('4.82 — 검수사 수동 시프팅 표기'), cm.indexOf('const pickPod = async')) + cm.slice(cm.indexOf('★ 4.82 — 검수사 수동 시프팅 표기 — 양하에서만'), cm.indexOf('M8.07: 품명'))));
 

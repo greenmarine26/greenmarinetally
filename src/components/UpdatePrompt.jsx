@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { stashForUpdate } from '../updateResume.js';   // 3.7-04: 업데이트 새로고침에 로그인·화면을 잃지 않게
 import { RefreshCw, X, Download } from 'lucide-react';
 import { APP_VERSION } from '../utils.js';   // 1.23: 지금 돌고 있는 판 — 배너 판정 기준
+import { shortVer } from '../verShort.js';
 import { tmoSignal } from '../fetchTimeout.js';   // 4.56-01: 응답 없으면 끊는다
 import { splitNoteAudience, canSeeUpdateNote } from '../updateAudience.js';   // 5.09: «[수석]» 표지가 붙은 판 설명은 부수석 이상에게만 알린다
 import { isChief } from '../staffList.js';
@@ -202,7 +203,7 @@ export default function UpdatePrompt({ inspector = '' }) {   // 3.7-04: 누가 �
           <Download className="w-5 h-5 text-emerald-200"/>
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-black text-sm text-emerald-50">🆕 새 버전 출시{note.v ? ` — ${String(note.v).replace(/^TallyOne\s*/, '')}` : ''}</div>
+          <div className="font-black text-sm text-emerald-50">🆕 새 버전 출시{note.v ? ` — ${shortVer(note.v).replace(/^TallyOne\s*/, '')}` : ''}</div>
           <div className="text-xxs text-emerald-50">{/* 5.00-02: 100/90 은 에메랄드 600 바탕에서 대비 4.24(AA 4.5 미달) — 움직임을 끈 연막에서 늘 드러났다 */}{_noteText || '탭 한 번으로 최신 버전 적용'}</div>
         </div>
         <button onClick={handleUpdate}

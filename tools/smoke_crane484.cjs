@@ -2,6 +2,7 @@
 //   ① 박진우 1호기 표기 31건 → 터미널 2호기 ② 김성일 10베이 5건(공유 베이)·이형출 28건은 입력 그대로 ③ 저장값 불변 ④ 호기 줄 relab 건수 ⑤ 터미널 자료 없으면 보정 없음
 //   실행 — node tools/smoke_crane484.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
 const path = require('path');
@@ -59,7 +60,7 @@ console.warn = () => {};
   ok('ConeOne 2.77 이상(4.88: 2.78 판정 한 벌)', /window\.__CONEV='ConeOne (?:2\.7[789]|3\.\d\d)(-\d\d)?'/.test(coneH));
   const ut = fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8');
   const note = ((ut.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
-  ok('버전 TallyOne 4.84 · APP_NOTE 두 문장 이하·120자 미만·작은따옴표/슬래시 없음', /APP_VERSION = 'TallyOne (?:4\.8[456789]|5\.\d\d)(-\d\d)?'/.test(ut) && /^(?:4\.8[456789]|5\.\d\d)(-\d\d)? /.test(note) && note.length < 120 && !/[\/']/.test(note), note);
+  ok('버전 TallyOne 4.84 · APP_NOTE 두 문장 이하·120자 미만·작은따옴표/슬래시 없음', verGe(curVer(ut), '4.84') && verGe(noteVer(note), '4.84') && note.length < 120 && !/[\/']/.test(note), note);
   console.log(`\n4.84 호기 보정 연막검사 — ${n - bad}/${n} 통과`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('4.84 연막검사 예외', e); process.exit(1); });

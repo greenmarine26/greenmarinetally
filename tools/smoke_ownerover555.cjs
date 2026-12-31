@@ -4,6 +4,7 @@
 //   폭(360·412)과 실제 작업 화면 왕복은 jsdom 이 못 잰다(자리 계산 없음) — 여기서는 그 배선만 본다. 번들이 안 묶이면 실패다(건너뜀 없음).
 //   실행 — TZ=Asia/Seoul node tools/smoke_ownerover555.cjs <repoRoot>
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const path = require('path');
 const fs = require('fs');
@@ -291,7 +292,7 @@ const OWNER = '김성일';
   ok(bads.length === 0, '안내 글에 옛 길(⋮ 메뉴 → 인원 관리·AI 검색 키)이 남지 않았다', bads);
   ok(/^\/\/ [^\n]*[가-힣]/.test(rd('src/components/OwnerOver.jsx')), '새 파일 첫 줄은 역할을 적은 한국어 주석');
   const ut = rd('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:5[5-9]|[6-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(ut) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.54'/.test(ut), 'APP_VERSION 5.55 이후 · 앞 판 주석');
+  ok(verGe(curVer(ut), '5.55') && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.54'/.test(ut), 'APP_VERSION 5.55 이후 · 앞 판 주석');
   ok(A.APP_VERSION !== 'TallyOne 5.55' || (/^\[관리\] 5\.55 /.test(A.APP_NOTE) && (A.APP_NOTE.replace('5.55', '').match(/[.?!](\s|$)/g) || []).length <= 2 && A.APP_NOTE.length < 120 && !/['/|&]/.test(A.APP_NOTE) && /^\/\/ \(앞 판\) APP_NOTE = '5\.54 /m.test(ut)), 'APP_NOTE — «[관리]» 표지 · 두 문장 이내 · 앞 글은 주석으로', A.APP_NOTE);
   ok(/node tools\/smoke_ownerover555\.cjs/.test(rd('build.sh')), 'build.sh 가 이 연막검사를 돌린다');
   dom.window.close();

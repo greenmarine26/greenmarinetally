@@ -1,5 +1,6 @@
 // 5.64 연막검사 — 키자리(자료에 없는 20피트 빈 컨이 실린 홀드 싱글자리) 한 벌: 빈 칸·바로 위 컨·트윈·없는 번호·초과 막기·키자리 의심·선적의 막힌 칸(화면·저장·추천·인쇄)을 실자료(OBWH 2823E 줄임본)와 실제 화면(jsdom)으로 잰다
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -336,7 +337,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
     ok('화면 글에 콜론이 없다', !Object.entries(S).filter(([k, v]) => /^KEY_/.test(k) && typeof v === 'string').some(([, v]) => v.includes(':')));
     ok('App 에 띠·물음 창 하나 · 수석 상황판 · 매뉴얼', /<KeySlotHost voyages=\{voyages\}/.test(read('src/App.jsx')) && (read('src/pages/ChiefDashboard.jsx').match(/<KeySuspectLine /g) || []).length === 3 && /5\.64 — \*\*키자리/.test(read('src/data/helpData.js')));
     ok('구독 문지기와 보관소 읽기에 물렸다', ((read('src/voyageFold.js') + read('src/firebase.js')).match(/foldKeySuspects\(/g) || []).length === 2);   // 5.82: 손질이 voyageFold.js 로 옮김
-    ok('판 TallyOne 5.64 이상', /export const APP_VERSION = 'TallyOne (5\.(6[4-9]|[7-9]\d)|[6-9]\.\d\d)/.test(read('src/utils.js')));
+    ok('판 TallyOne 5.64 이상', verGe(curVer(read('src/utils.js')), '5.64'));
   }
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log(bad ? `✘ 5.64 키자리 연막검사 — ${bad}건 실패` : '✔ 5.64 키자리 연막검사 통과');

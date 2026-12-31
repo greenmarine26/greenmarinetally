@@ -1,5 +1,6 @@
 // 4.69 연막검사 — 소유자 «🚪 접속 기록». ① 요약(막힌 뒤 시도·콘앱 기기 수)을 따로 센 값과 맞댄다 ② 소유자·클로드 이름·기기 제외 ③ 연결 구조(한 곳 호출·소유자만 읽기·관리앱 접이·콘앱 하루 한 번)
 //   실행 — node tools/smoke_access469.cjs <번들.cjs> <repoRoot>. 실패하면 빌드를 세운다
+const { verGe } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const fs = require('fs');
 const B = require(path.resolve(process.argv[2]));
@@ -110,6 +111,6 @@ ok(/signal:ac\.signal/.test(cone) && /\.catch\(function\(e\)\{ clearTimeout\(tm\
 ok(/window\.__CONEV='ConeOne (?:2\.(?:74(?:-0[123])?|75(?:-0[1-9])?|76|77|78(?:-0[1-9])?|79(?:-0[1-9])?)|3\.\d\d(?:-\d\d)?)';/.test(cone), '콘앱 판 2.74');
 const al = rd('src/accessLog.js');
 ok(!/password|비밀번호|pw/i.test(noCmt(al).replace(/비밀번호 값 외에/g, '')) , '기록 코드가 비밀번호를 다루지 않는다');
-ok(/(?:4\.(69|[78]\d)|5\.\d\d)/.test(B.APP_VERSION) && B.APP_NOTE.length < 120, '판 4.69 · APP_NOTE 120자 미만', B.APP_NOTE);
+ok(verGe(B.APP_VERSION, '4.69') && B.APP_NOTE.length < 120, '판 4.69 · APP_NOTE 120자 미만', B.APP_NOTE);
 console.log(`\n4.69 접속 기록 연막검사 ${n - bad}/${n} 통과`);
 process.exit(bad ? 1 : 0);

@@ -1,5 +1,6 @@
 // 4.88 연막검사 — 판정 한 벌: ① 베이사전 백업 union 이름 짐작 문지기 ② 규격 길이 ③ KST 날짜 ④ 업로드 충돌 창 실번호 ⑤ 평택 판정(수집기 합본) ⑥ X-RAY 실 점검. 실데이터 픽스처 tools/fixtures/onebook488.json.
 'use strict';
+const { verGe, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -184,8 +185,8 @@ console.log('⑦ 판 표시');
   const u = src('src/utils.js');
   const v = (u.match(/^export const APP_VERSION = '([^']+)'/m) || [])[1];
   const note = ((u.match(/^export const APP_NOTE = '([^']*)'/m) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
-  ok('APP_VERSION TallyOne 4.88', /^TallyOne (?:4\.(88|89)|5\.\d\d)(-\d\d)?$/.test(v || ''), v);   // 4.88-01: 수리판(-NN)도 4.88 판
-  ok('APP_NOTE «4.88 …» 두 문장 이내 · 물음표 없음', !!note && !/[?？]/.test(note) && note.replace(/^\d+\.\d+(-\d+)?\s*/, '').split(/[.。]\s*/).filter(Boolean).length <= 2 && /^(?:4\.(88|89)|5\.\d\d)(-\d\d)? /.test(note), note);
+  ok('APP_VERSION TallyOne 4.88', verGe(v, '4.88'), v);   // 4.88-01: 수리판(-NN)도 4.88 판
+  ok('APP_NOTE «4.88 …» 두 문장 이내 · 물음표 없음', !!note && !/[?？]/.test(note) && note.replace(/^\d+\.\d+(-\d+|\.\d{3})?\s*/, '').split(/[.。]\s*/).filter(Boolean).length <= 2 && verGe(noteVer(note), '4.88'), note);
 }
 
 console.log(`\n${bad ? '✘' : '✔'} 4.88 판정 한 벌 연막검사 ${n - bad}/${n}`);

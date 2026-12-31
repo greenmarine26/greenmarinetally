@@ -1,6 +1,7 @@
 // 3.67 연막검사 — RZOR 선적 덱플랜: 검수사 STOWAGE PLAN 파서 · 자동 덱플랜(예측·확정) · 엑셀 내보내기 왕복 · 화면 배선.
 //   실물 고정본으로만 잰다 — tools/fixtures/rzor_plan_R106W.xlsx(2026-09-28 마감텔리) · rzor_plan_R079W.xlsx · rzor_rzdf_R106E.xlsx(선사 덱플랜) ·
 //   rzor_termwork_R106E.json(RTDB voyages/RZOR_R106E/loading 의 컨·동방 실적). 실소스를 esbuild 로 묶어 실제로 돌린다.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -197,7 +198,7 @@ const deckN = (plan, d) => { const dk = plan.decks.find((x) => x.deck === d); re
   ok('DeckPlanView — 검수사 양식 방향 안내 · STOWAGE PLAN 엑셀 단추 · 자리 못 받은 컨 경고', /1=선수 → 선미·램프쪽, 오른쪽이 선수/.test(dv) && /📄 STOWAGE PLAN 엑셀/.test(dv) && /plan\.unplaced/.test(dv));
   ok('콘앱 — numbering bow 면 칸을 뒤집어 그린다(오른쪽이 선수)', /const bow = dk\.numbering\s*===\s*'bow'/.test(cone) && /bow \? \(maxCol\s*-\s*gc\s*\+\s*1\) : gc/.test(cone));
   ok('매뉴얼 — RZOR 덱플랜 3.67 항목(업로드·예측·확정·엑셀)', /RZOR\(카페리\) 덱플랜\(3\.67\)/.test(help) && /STOWAGE PLAN 엑셀/.test(help) && /예측/.test(help.split('RZOR(카페리) 덱플랜(3.67)')[1] || ''));
-  ok('버전 — TallyOne 3.68 이상(3.67-01 덱플랜 판은 지나감) · ConeOne 2.57 이상', /APP_VERSION = 'TallyOne (3\.(6[8-9]|[7-9]\d)|[4-9]\.\d\d)/.test(ut) && /__CONEV='ConeOne (?:2\.(5[7-9]|[6-9]\d)|3\.\d\d)/.test(cone));   // 3.68: APP_NOTE 는 그 판 문구라 여기서 안 잰다(smoke_mirthread 가 잰다)
+  ok('버전 — TallyOne 3.68 이상(3.67-01 덱플랜 판은 지나감) · ConeOne 2.57 이상', verGe(curVer(ut), '3.68') && /__CONEV='ConeOne (?:2\.(5[7-9]|[6-9]\d)|3\.\d\d)/.test(cone));   // 3.68: APP_NOTE 는 그 판 문구라 여기서 안 잰다(smoke_mirthread 가 잰다)
 
   //  ★ 5.70 — 검수사 «예측 칸을 누르면 선적»(3.67-01)을 바꿨다. 예측 칸은 네 번 가운데 세 번 틀려(지난 6항차 칸 27%) 한 번 누름에 틀린 칸이 적혔다. 실제 누름은 smoke_rzorslotpick ⑨ 가 잰다.
   console.log('■ ⑤ 3.67-01 — 자동 덱플랜에서 자리를 찍으면 선적(자리 확정 + 완료), 조회만은 보기만, 호기 없이 완료 금지');

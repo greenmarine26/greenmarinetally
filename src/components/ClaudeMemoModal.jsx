@@ -9,6 +9,7 @@ import { NotebookPen, X, Send, Trash2 } from 'lucide-react';
 import { fbAddClaudeMemo, fbGetClaudeMemos, fbDeleteClaudeMemo } from '../firebase.js';
 import { parseHash } from '../backHandler.js';
 import { APP_VERSION } from '../utils.js';
+import { shortVer } from '../verShort.js';
 
 // ── 순수 로직 (React 의존 없음 — node 시뮬레이션으로 그대로 검증) ─────────────
 
@@ -257,7 +258,7 @@ export default function ClaudeMemoModal({ inspector, route, voyageKey, mode, app
               {' · '}화면 {hash}
               {vKey ? <>{' · '}항차 <b className="text-dim-100">{vKey}</b></> : null}
               {modeLabel ? ` · ${modeLabel}` : ''}
-              {' · '}{ver}
+              {' · '}{shortVer(ver)}
             </div>
           </div>
 

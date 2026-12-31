@@ -1,6 +1,7 @@
 // 3.61 연막검사 — 구조 판 B(사진은 항차 밖 photos/{항차}) : 쓰기 3함수가 새 자리+색인에, 읽기는 새 자리→옛 자리, 삭제는 둘 다, 화면 소비처가 photosAll·photoIndex 를 쓴다.
 //   firebase.js 는 실소스를 묶고 firebase/app·database·storage·messaging 만 메모리 스텁(NODE_PATH)으로 — 실제 쓰기 없음.
 //   firebase.js 는 실소스를 묶고 firebase/app·database·storage·messaging 만 메모리 스텁(NODE_PATH)으로 — 실제 쓰기 없음.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -97,7 +98,7 @@ exports.onValue = () => () => {}; exports.off = () => {}; exports.goOffline = ()
     ok('SearchPanel — 종전 그대로 voyage?.photos 8곳(안쪽 컴포넌트가 제 prop 을 본다 — 스코프 검사 · 4.27 TwinSearch 한 화면 틀 +2)', (S('src/components/SearchPanel.jsx').match(/voyage\?\.photos \|\| null/g) || []).length === 8 && !/photosAll/.test(S('src/components/SearchPanel.jsx')));
     ok('ISO403PhotoModal — 사진 읽기는 fbGetDamagePhoto 한 벌(직접 get 없음)', /fbGetDamagePhoto\(voyageKey, c\.iso403_photo_ts\)/.test(S('src/components/ISO403PhotoModal.jsx')) && !/voyages\/\$\{voyageKey\}\/photos/.test(S('src/components/ISO403PhotoModal.jsx')));
     ok('firebase.js — 옛 자리에 새로 쓰는 set 이 없다(voyages/{k}/photos/{ts} set 은 삭제·null 뿐)', !/set\(ref\(db, `voyages\/\$\{voyageKey\}\/photos\/\$\{(ts|e\.ts)\}`\), \{/.test(S('src/firebase.js')));
-    ok('APP_VERSION 3.61 이상', /3\.6[1-9]|3\.[7-9]|^TallyOne [4-9]\./.test(S('src/utils.js').match(/APP_VERSION = '([^']*)'/)[1]));
+    ok('APP_VERSION 3.61 이상', verGe(curVer(S('src/utils.js')), '3.61'));
   } catch (e) { bad += 1; console.log('  ✘ 예외 ' + (e && e.stack || e)); }
   console.log(`\n3.61 연막검사: ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

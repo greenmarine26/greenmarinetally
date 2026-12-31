@@ -1,6 +1,7 @@
 // 미르 야드 상황 연막검사 (3.69 / ConeOne 2.58) — 실소스 번들(mirCore.entry) + 실데이터(2026-09-29 17:01 PCTC·PNCT 야드 현황 스냅샷, KBTR 2606E 보관본, DJCF/PCSZ 컨 대조)로 [mirYard] 절을 잰다.
 //   검수사 2026-09-29 «미르에게 질문 야드 바빠(뻐)?, 야드 복잡해?,왜 차 안와? 반입 반출 차량등 확인하고 알려주기» · «야드 상황을 알고 작업이 느린 이유 설명등» · «그건 그시간이후의 추이상황입니다».
 //   node tools/smoke_yard.cjs <mirCore 번들> <저장소 루트>
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -248,7 +249,7 @@ T(/ref\(db, 'yard_status'\)/.test(src('src/firebase.js')), 'firebase.js fbSubscr
 T(/answerYard, setMirYard, readMirYard/.test(src('src/mirCore.entry.js')), 'mirCore.entry 가 [mirYard] 를 내보낸다');
 T(/coneYardStatus\(\)/.test(src('public/cone.html')) && /yard: _yard,/.test(src('public/cone.html')) && /fbFetch\('yard_status\.json'\)/.test(src('public/cone.html')), 'cone.html mirAsk 가 yard_status.json 을 GET 해 ctx.yard 로 넣는다');
 T(/야드 상황\(3\.69\)/.test(src('src/data/helpData.js')) && /왜 차 안 와\?/.test(src('src/data/helpData.js')), '매뉴얼 미르 절에 야드 상황(3.69)');
-T(/APP_VERSION = 'TallyOne (3\.(69|[7-9]\d)|[4-9]\.\d\d)/.test(src('src/utils.js')), 'APP_VERSION 3.69 이상');
+T(verGe(curVer(src('src/utils.js')), '3.69'), 'APP_VERSION 3.69 이상');
   //  5.60: 판마다 APP_NOTE 문구 목록에 한 구절을 더해야 통과하던 것을 뗐다(새 판마다 빌드가 여기서 멈춤). 형식만 본다.
 T(/APP_NOTE = '[^']*/.test(src('src/utils.js')), 'APP_NOTE 가 이번 판(4.11 수석 화면 교대 시각 터미널 읽기 · 4.09 양하 순서 호기별 · 4.08-02 트윈 무게 총중량 · 4.08-01 폰 선택 화면 N대 복원 · 4.08 선박 자료만 받기 · 4.07-02 공컨 개정판 · 4.07 실사 미르 · 4.06 미르 화난 얼굴 · 4.02 콘앱 첫 화면 · 4.01 예상 작업 시간 · 3.72-02 리퍼 체크 안 함 · 3.72-01 선적 자동 가이드 · 3.72 덱플랜 완료 표시 · 3.71 엠티실 음성 · 3.70-02 검수 리스트 · 야드 · 3.69-03 출력물 · 3.69-04 베이상세 · 3.69-05 끼니 · 3.70 덱플랜 · 3.70-01 수화물) 문구');
 T(/__CONEV='ConeOne (?:2\.(5[89]|[6-9]\d)|3\.\d\d)/.test(src('public/cone.html')), 'ConeOne 2.58 이상');

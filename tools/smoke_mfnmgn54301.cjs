@@ -4,6 +4,7 @@
 //   ⑨ 시프팅 컨은 MFN 아님 ⑩ 세관 목록 없는 배·EDI 평택분·누락 표식은 종전 그대로 ⑪ 작업 중(남은 목록 컨이 MFN 보다 많음)은 말하지 않음 ⑫ 다른 배 전후 같음 ⑬ 수석 상황판 알림 렌더 ⑭ 화면 소스 자리.
 //   실행 — node tools/smoke_mfnmgn54301.cjs [저장소 루트]. 번들이 안 묶이면 실패다(건너뜀 없음).
 'use strict';
+const { verGe } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -327,12 +328,12 @@ ok('사건 컨번호를 소스에 박지 않았다', !srcAll.includes(MFN) && !s
 {
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'utils.js'), 'utf8');
   const n4301 = U.APP_VERSION === 'TallyOne 5.43-01' ? U.APP_NOTE : ((utilsSrc.match(/^\/\/ \(앞 판\) APP_NOTE = '(5\.43-01 [^']*)'/m) || [])[1] || '');
-  ok('판 표시 5.43-01 이후 · 5.43-01 알림 글 두 문장(지금 판 또는 앞 판 주석)', /^TallyOne (?:5\.43-01|5\.(?:4[4-9]|[5-9]\d)(?:-\d\d)?|[6-9]\.\d\d(?:-\d\d)?)$/.test(U.APP_VERSION) && /^5\.43-01 /.test(n4301) && (n4301.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4301);
+  ok('판 표시 5.43-01 이후 · 5.43-01 알림 글 두 문장(지금 판 또는 앞 판 주석)', verGe(U.APP_VERSION, '5.43-01') && /^5\.43-01 /.test(n4301) && (n4301.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4301);
 }
 {   // 5.44-02: 다음 판에서도 돈다 — 지금 판이 5.44-01 이 아니면 앞 판 주석의 5.44-01 알림 글을 본다
   const _us = fs.readFileSync(path.join(ROOT, 'src', 'utils.js'), 'utf8');
   const n4401 = U.APP_VERSION === 'TallyOne 5.44-01' ? U.APP_NOTE : ((_us.match(/^\/\/ \(앞 판\) APP_NOTE = '(5\.44-01 [^']*)'/m) || [])[1] || '');
-  ok('판 표시 5.44-01 이후 · 5.44-01 알림 글 두 문장(검수원 모두에게 — 표지 없음 · 지금 판 또는 앞 판 주석)', /^TallyOne (?:5\.44-(?:0[1-9]|[1-9]\d)|5\.(?:4[5-9]|[5-9]\d)(?:-\d\d)?|[6-9]\.\d\d(?:-\d\d)?)$/.test(U.APP_VERSION) && /^5\.44-01 /.test(n4401) && (n4401.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4401);
+  ok('판 표시 5.44-01 이후 · 5.44-01 알림 글 두 문장(검수원 모두에게 — 표지 없음 · 지금 판 또는 앞 판 주석)', verGe(U.APP_VERSION, '5.44-01') && /^5\.44-01 /.test(n4401) && (n4401.match(/[.!?](\s|$)/g) || []).length === 2, U.APP_VERSION + ' / ' + n4401);
 }
 
 console.log('[15] 5.44-01 — 라이브 확인(09:25) 결함 손질 · 덧붙임 09:57 — 실자료 0930(터미널이 MFN 계획 자리를 44-01-86 으로 고침)·0955(SUDU… 터미널 계획에만)');

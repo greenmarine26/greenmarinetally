@@ -5,6 +5,7 @@
 //   ⑥ 서비스워커 알림 그리기(cone-sw.js · sw.js) ⑦ 5.43 다음 판 후보 ⑧ 연결 구조·판 번호를 본다. 실 Firebase·실 FCM 으로 나가는 요청은 0건이어야 한다. 번들이 안 묶여도 실패다(건너뜀 없음).
 //   실행 — TZ=Asia/Seoul node tools/smoke_usereq544.cjs <repoRoot>
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());
@@ -78,7 +79,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
 
   // ───────────────────────── ①-2 02d 5.43 판 updateAudience 고정본 — 배포 순간 배너를 판정하는 것은 이용자 폰에 깔린 5.43 코드다
   console.log('[1-2] 02d 5.43 판 updateAudience(고정본 · git 5.43 커밋과 같은 글)로 5.44 APP_NOTE 판정');
-  const UA543_SRC = rd('tools/fixtures/updateAudience_543.js'), UP_SRC = rd('src/components/UpdatePrompt.jsx');
+  const UA543_SRC = rd('tools/fixtures/updateAudience_543.js'), UP_SRC = rd('tools/fixtures/UpdatePrompt_543.jsx');   // 5.43 폰의 배너 글 고정본 — 지금 UpdatePrompt.jsx 는 줄인 판 번호를 보여 5.43 과 다르다
   //  5.43(3b3e3ffb)과 라이브 5.43-01(c657bb8e) 둘 다 — 이용자 폰에 깔려 있을 수 있는 판
   const cp = require('child_process');
   let gitRead = 0;
@@ -90,7 +91,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
     } catch (e) { console.log(`  (참고) git 으로 ${tag} 커밋(${h})을 읽지 못했다 — 고정본으로만 시험한다: ` + String(e && e.message || e).split('\n')[0]); continue; }
     gitRead++;
     ok(ua === UA543_SRC, `고정본 tools/fixtures/updateAudience_543.js 가 ${tag} 커밋(${h})의 src/updateAudience.js 와 글자까지 같다`);
-    ok(up === UP_SRC, `UpdatePrompt.jsx 는 ${tag} 커밋(${h})과 같다(${tag} 폰의 배너 = 이 글 + 고정본 updateAudience)`);
+    ok(up === UP_SRC, `고정본 tools/fixtures/UpdatePrompt_543.jsx 가 ${tag} 커밋(${h})의 src/components/UpdatePrompt.jsx 와 글자까지 같다(${tag} 폰의 배너 = 이 글 + 고정본 updateAudience)`);
   }
   ok((UP_SRC.match(/from '\.\.\/updateAudience\.js'/g) || []).length === 1, 'UpdatePrompt.jsx 는 updateAudience 를 한 자리에서 부른다(연막이 그 자리를 5.43 판으로 바꿔 끼운다)');
   ok(!/OWNER_ONLY_MARK|\[관리\]/.test(UA543_SRC) && /CHIEF_ONLY_MARK = '\[수석\]'/.test(UA543_SRC), '5.43 판 updateAudience 는 «[수석]» 만 안다(«[관리]» 를 모른다)');
@@ -175,7 +176,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   const s1 = getAt('use_req/tally/송제욱');
   const l1 = logOf('tally', '송제욱');
   ok(wasked === 1 && s1 && s1.st === 'wait' && s1.tok === TOK('song') && typeof s1.lk === 'string' && l1.length === 1 && l1[0].key === s1.lk, '(가) 허락한 폰 — 같은 누름에서 한 번 묻고 토큰을 요청 칸(use_req tok)에 · 기록 열쇠(lk)', { wasked, s1, l1 });
-  ok(l1[0].t === 'req' && l1[0].at === s1.at && l1[0].promise === true && l1[0].memo === '야간 작업에 씁니다' && typeof l1[0].dev === 'string' && /^TallyOne 5\.(4[4-9]|[5-9]\d)/.test(l1[0].ver) && !('tok' in l1[0]) && !l1[0].res, '보관 기록 한 줄 — 보낸 때·약속·남긴 말·기기 코드·앱 판(토큰은 기록에 남기지 않음)', l1[0]);
+  ok(l1[0].t === 'req' && l1[0].at === s1.at && l1[0].promise === true && l1[0].memo === '야간 작업에 씁니다' && typeof l1[0].dev === 'string' && verGe(l1[0].ver, '5.44') && !('tok' in l1[0]) && !l1[0].res, '보관 기록 한 줄 — 보낸 때·약속·남긴 말·기기 코드·앱 판(토큰은 기록에 남기지 않음)', l1[0]);
   ok($('[data-usereq-notify="on"]') && $('[data-usereq-notify]').textContent.includes(T.notifyOn) && !$('[data-usereq-notifywhy]'), '보낸 뒤 «결과를 이 폰으로 알려 드립니다.»');
   ok(!getAt('push_tokens') && (w.__fcmCalls || []).length === 1 && w.__fcmCalls[0].vapid && w.__fcmCalls[0].reg, '토큰은 검수앱 서비스워커 등록·공개 키로 받고 push_tokens(검수사 폰 알림 명단)에는 적지 않는다');
   A.unmountLock();
@@ -569,7 +570,7 @@ const TOK = (c) => `fcmTok_${c}_` + 'x'.repeat(40);
   ok(/esbuild src\/conePush\.entry\.js/.test(bs) && /node tools\/smoke_usereq544\.cjs/.test(bs) && /cone-push\.js 가 120KB/.test(bs), 'build.sh — cone-push.js 를 묶고(120KB 상한) 이 연막을 돌린다');
   ok(/from '\.\/fbConfig\.js'/.test(rd('src/conePush.entry.js')) && /from '\.\/fbConfig\.js'/.test(fb) && /from '\.\/fbConfig\.js'/.test(push), 'Firebase 설정·공개 키는 fbConfig.js 한 벌(검수앱·콘앱 알림 부품)');
   //  5.44-01: 다음 판에서도 돌게 — 판은 5.44 이후(-NN 포함) · 5.44 가 지금 판이 아니면 앞 판 주석에 있다
-  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4[4-9]|[5-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(utils) && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.43'/.test(utils) && (A.APP_VERSION === 'TallyOne 5.44' || /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.44'/.test(utils)), 'APP_VERSION TallyOne 5.44 이후 · 앞 판 주석');
+  ok(verGe(curVer(utils), '5.44') && /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.43'/.test(utils) && (A.APP_VERSION === 'TallyOne 5.44' || /\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.44'/.test(utils)), 'APP_VERSION TallyOne 5.44 이후 · 앞 판 주석');
   const note = globalThis.__NOTE544;
   ok(/^\[수석\] 5\.44 /.test(note) && (note.match(/[.!?]/g) || []).length <= 3 && !/['\/|&]/.test(note) && note.length < 120, '02d APP_NOTE «[수석] 5.44 …» — 5.43 폰이 아는 표지 · 두 문장 · sed 를 깨는 글자 없음', note);
   ok(note === '[수석] 5.44 사용 요청을 보낼 때 알림을 허락하면 승인·거부 결과를 알림으로 받습니다. 요청서와 처리 결과는 약속 근거로 보관합니다.', '02d APP_NOTE 글 — 작업지시서 그대로', note);

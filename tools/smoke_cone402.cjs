@@ -5,6 +5,7 @@
 //  콘앱은 미르에 항차의 EDI 묶음(ediContainers)을 안 넘기고 컨 행(containers)만 넘긴다. 그래서 «EDI 가 아직 없어 무브수를 셀 수 없어요» 로 막혔다.
 //  기대값은 코드가 낸 값이 아니라 검수앱 모양 ctx 의 같은 질문 답이다(두 모양이 한 글자도 안 달라야 한다 — «겹치는 배» 줄만 콘앱에 다른 배가 없어 빠진다).
 //  사용: node tools/smoke_cone402.cjs <번들.cjs> <저장소 루트>
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const BUNDLE = process.argv[2];
@@ -151,7 +152,7 @@ let leak = [];
 for (const f of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true })) { if (!/\.jsx?$/.test(f) || /coneCargoPlan\.entry|PrintableCargoPlanV2|CargoDuoPills/.test(f)) continue; try { if (/<PrintableCargoPlanV2[^>]*\bduo=/.test(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'))) leak.push(f); } catch (e) { /* 폴더 항목 */ } }
 ok(leak.length === 0, '검수앱 쪽에서 PrintableCargoPlanV2 에 duo 를 넘기는 곳이 없다', leak.join(','));
 const U = rd('src/utils.js');
-ok(/APP_VERSION = 'TallyOne (?:4\.(0[23456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)(-\d\d)?'/.test(U) && /^TallyOne (?:4\.(0[23456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)(-\d\d)?$/.test(M.APP_VERSION), 'TallyOne 4.02~4.13(-NN)');
+ok(verGe(curVer(U), '4.02') && verGe(M.APP_VERSION, '4.02'), 'TallyOne 4.02~4.13(-NN)');
 //  5.60: 판마다 문구 목록에 한 구절을 더해야 통과하던 것을 뗐다 — 새 판마다 빌드가 여기서 멈춰 다시 돌았다. 형식(짧음·작은따옴표·슬래시 없음)만 본다.
 ok(typeof M.APP_NOTE === 'string' && M.APP_NOTE.trim().length > 0 && !/['\/]/.test(M.APP_NOTE.replace(/^'|'$/g, '')) && M.APP_NOTE.length < 120, '업데이트 문구는 짧고 작은따옴표·슬래시가 없다', M.APP_NOTE);
 const H = rd('src/data/helpData.js');

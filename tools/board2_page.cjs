@@ -34,12 +34,15 @@ window.__H = { APP_VERSION, S,
     root.render(el);
   } };
 `;
+//  앞 판 소스는 판 번호를 줄이지 않고 그린다(27.01.001). 판 번호 표기는 견줄 거리가 아니라서 앞 판에도 같은 셈(src/verShort.js)을 물려 글자까지 견준다.
+const shortOld = (src) => src.replace(/^import \{ APP_VERSION \} from '\.\.\/utils\.js';[^\n]*$/m,
+  "import { APP_VERSION as RAW_VERSION } from '../utils.js';\nimport { shortVer as shortRaw } from '../verShort.js';\nconst APP_VERSION = shortRaw(RAW_VERSION);");
 //  old = 앞 판 Header·CD 로 묶기 · crash = 머리줄을 시키면 죽는 것으로 바꿔 묶기.
 async function page(name, { old = false, crash = false, css }) {
   const plugin = { name: 'v', setup(b) {
     if (old) for (const [re, f] of [[/components\/Header\.jsx$/, 'src/components/Header.jsx'], [/pages\/ChiefDashboard\.jsx$/, 'src/pages/ChiefDashboard.jsx']]) {
       b.onResolve({ filter: re }, () => ({ path: f, namespace: 'base' }));
-      b.onLoad({ filter: new RegExp(f.replace(/[./]/g, '\\$&') + '$'), namespace: 'base' }, () => ({ contents: git(f), loader: 'jsx', resolveDir: path.join(ROOT, path.dirname(f)) }));
+      b.onLoad({ filter: new RegExp(f.replace(/[./]/g, '\\$&') + '$'), namespace: 'base' }, () => ({ contents: shortOld(git(f)), loader: 'jsx', resolveDir: path.join(ROOT, path.dirname(f)) }));
     }
     if (crash) {
       b.onResolve({ filter: /^\.\/HeadBar\.jsx$/ }, () => ({ path: 'crash', namespace: 'crash' }));

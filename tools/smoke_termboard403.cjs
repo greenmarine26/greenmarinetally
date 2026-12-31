@@ -6,6 +6,7 @@
 //   SWMM 6B  작업량 223·191·414 / 완료량 174·0·174 / 잔여량 49·191·240 / GC 잔여 103 39·70 · 104 10·121
 //   동방 RZOR 10-03 보관본 — QC103 90(45·45·0·0) · QC105 268(119·135·0·14), 평택 계획 양하 164 · 적하 194
 //  사용: node tools/smoke_termboard403.cjs <termBoard 번들.cjs> <저장소 루트>
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const BUNDLE = process.argv[2];
@@ -133,11 +134,11 @@ ok(/\.tbx-tw\{[^}]*touch-action:pan-x pan-y/.test(TB.TERM_BOARD_CSS), '표 CSS: 
 ok(!/catch\(e\)\{\s*\}/.test(CONE.slice(CONE.indexOf('function ctTermBoardHtml'), CONE.indexOf('function twDraw'))), '콘앱 ctTermBoardHtml 안에 조용한 빈 catch 가 없다');
 ok(/CT\.err = '자료를 못 받았습니다[^\n]*\n\s*if\(CT\.tb && \(!CT\.tbAt \|\| Date\.now\(\)-CT\.tbAt > 300000\)\) CT\.tb = null;/.test(CONE), '콘앱: 전부 못 받는 사이클에도 오래된 표를 5분 넘게 두지 않는다');
 ok(/if\(_infAll === undefined\)\{ if\(!CT\.tbAt \|\| Date\.now\(\)-CT\.tbAt > 300000\) CT\.tb = null; \}/.test(CONE), '콘앱: info 를 못 읽은 사이클은 앞 표를 5분까지만 둔다');
-ok(/window\.__CONEV='ConeOne (?:2\.(6[123456789]|70|71|72|73|74|75|76|77|78|79)|3\.\d\d)(-\d\d)?'/.test(CONE) && /APP_VERSION = 'TallyOne (?:4\.(0[3456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)(-\d\d)?'/.test(U), '버전 ConeOne 2.61~2.65(-NN) · TallyOne 4.03~4.13(-NN)');   // 4.04-01: 버그 수리판은 -NN 이 붙는다
+ok(/window\.__CONEV='ConeOne (?:2\.(6[123456789]|70|71|72|73|74|75|76|77|78|79)|3\.\d\d)(-\d\d)?'/.test(CONE) && verGe(curVer(U), '4.03'), '버전 ConeOne 2.61~2.65(-NN) · TallyOne 4.03~4.13(-NN)');   // 4.04-01: 버그 수리판은 -NN 이 붙는다
 {
   const note = ((U.match(/APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(수석|관리)\] /, '');   // 5.44: «[관리]» 표지도 뗀다(updateAudience 한 벌)
   //  5.60: 판마다 APP_NOTE 문구 목록에 한 구절을 더해야 통과하던 것을 뗐다(새 판마다 빌드가 여기서 멈춤). 형식만 본다.
-  ok(/^(?:4\.(0[3456789]|1[0123456789]|[2345678][0123456789])|5\.\d\d)(-\d\d)? /.test(note) && !/[\/']/.test(note) && (note.match(/[.]/g) || []).length <= 3, 'APP_NOTE 는 4.03~4.12 · 작은따옴표와 슬래시가 없다 · 짧은 문장', note);
+  ok(verGe(noteVer(note), '4.03') && !/[\/']/.test(note) && (note.match(/[.]/g) || []).length <= 3, 'APP_NOTE 는 4.03~4.12 · 작은따옴표와 슬래시가 없다 · 짧은 문장', note);
 }
 ok(/터미널 본선 현황/.test(rd('src/data/helpDataChief.js')) && /터미널 본선 현황/.test(rd('src/data/helpData.js')) && /터미널 본선 현황/.test(rd('src/data/featureIndex.js')), '매뉴얼(수석·검수원)과 기능 색인이 이 화면을 말한다');
 ok(/export function termProgressOf/.test(rd('src/nlSearch.js')) && !/termBoard/.test(rd('src/nlSearch.js')), '미르 «언제 끝나» 계산(termProgressOf)은 건드리지 않았다');

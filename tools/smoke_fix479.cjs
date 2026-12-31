@@ -1,6 +1,7 @@
 // 4.79 연막검사 — 주간조/야간조 선택 · 근무시간 밖 조회만 · 연태 OBWH·일조 RZOR 예외 · 관리자 예외 · 옛 로그인(조 없음) 한 번 묻기 · 같은 호기 주간·야간 각 1인(실소스 번들, firebase 만 메모리 스텁)
 //   검수사 2026-11-08 «방법은 로그인 하고 선박을 선택하면 야간조 입니까 주간조 입니까를 물어 선택하게 해야 겠습니다.» · «만약 야간조인데 지금 접속해 있다면 그인원은 보기만 하러 온것입니다» · «연태obwh 일조 rzor»
 //   실행 — node tools/smoke_fix479.cjs <번들.cjs> <루트>
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'); const path = require('path');
@@ -127,7 +128,7 @@ const NORMAL = '최원형', NORMAL2 = '송제욱', NORMAL3 = '고현석';
   T(/myShiftNow\(\)/.test(BV), '베이뷰 호기 막기도 내 조를 넘긴다');
   T(/holderShiftOf/.test(CD) && /nowRank/.test(CD), '수석 대시보드 — 같은 호기 둘이면 지금 조가 이름');
   T(/4\.79~ 선박을 고르면 «주간조입니까 야간조입니까»를 묻는다/.test(HP) && !/인건비|급여/.test(HP + L + H + A + rd('src/components/ShiftPick.jsx') + rd('src/workShift.js')), '매뉴얼(helpData) 4.79 절 · 사용자 글에 금지어 없음');
-  T(/APP_VERSION = 'TallyOne (?:4\.(79|[89]\d)|5\.\d\d)/.test(U) && /APP_NOTE = '(?:\[(?:수석|관리)\] )?(?:4\.(79|[89]\d)|5\.\d\d)[^']*'/.test(U), 'APP_VERSION 4.79 이후 · APP_NOTE');
+  T(verGe(curVer(U), '4.79') && verGe(noteVer((U.match(/^export const APP_NOTE = '([^']*)'/m) || [])[1]), '4.79'), 'APP_VERSION 4.79 이후 · APP_NOTE');
   const note = ((U.match(/APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, ''); T((note.match(/[.!?](\s|$)/g) || []).length <= 2 && !/[\/']/.test(note), 'APP_NOTE 두 문장 이내·작은따옴표 슬래시 없음');
   // 서버 한 곳에서만 조를 읽는다 — workShift 밖에서 06/18 경계를 따로 세지 않는다
   for (const f of ['src/workChoice.js', 'src/equipHold.js', 'src/pages/LoginPage.jsx', 'src/App.jsx']) T(!/getHours\(\)\s*[<>]=?\s*(6|18)\b/.test(rd(f)), `${f} 는 조 경계를 따로 세지 않는다`);

@@ -1,5 +1,6 @@
 // 5.41 연막검사 — 맛집 수첩 «수정». ① 입력 꼴·저장 꼴·영업시간 미리보기(foodSpots.js 순수 함수, 실데이터 고정본 50곳) ② 진짜 firebase.js 의 fbEditFoodSpot 을 메모리 DB(시험장 memfb)에 붙여 PATCH 가 다른 칸을 지우지 않는지 ③ FoodPage 를 jsdom 에 그려 [✏ 수정] 창을 실제로 누른다 ④ 버전·매뉴얼·APP_NOTE.
 //   실행 — node tools/smoke_food541.cjs <repoRoot> [--bundle-out <파일>]. 실패하면 빌드를 세운다. 번들이 안 되면 그것도 실패다(건너뜀 없음). 실 Firebase 에는 닿지 않는다.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 process.env.TZ = 'Asia/Seoul';
 const path = require('path');
 const fs = require('fs');
@@ -253,7 +254,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(/foodPatchClean\(patch\)/.test(fbFn) && /update\(r, p\)/.test(fbFn) && !/\bset\(|remove\(/.test(fbFn) && /from '\.\/foodEditKeys\.js'/.test(FB0) && !/from '\.\/foodSpots\.js'/.test(FB0), 'fbEditFoodSpot 은 문지기 뒤 update 만(set·remove 없음) · 본체는 작은 foodEditKeys.js 만 가져온다(시드를 끌어들이지 않는다)', fbFn.slice(0, 200));
   ok(/export async function fbEditFoodSpot|export const fbEditFoodSpot/.test(rd('tools/fb_stub_search.js')) && /export async function update\(/.test(rd('src/sandbox/memfb.js')) && /export async function get\(/.test(rd('src/sandbox/memfb.js')), '가짜 firebase(fb_stub_search)에 fbEditFoodSpot · 시험장 memfb 에 update·get 이 있다');
   const U = rd('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4[1-9]|[5-9]\d))(-\d\d)?'/.test(U), 'APP_VERSION TallyOne 5.41 이후');
+  ok(verGe(curVer(U), '5.41'), 'APP_VERSION TallyOne 5.41 이후');
   const note = (U.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
   ok(!/^5\.41 /.test(note) || (/맛집/.test(note) && /고칠/.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2 && !/['\/]/.test(note) && note.length < 120), 'APP_NOTE — 맛집 수정 · 두 문장 이내 · 작은따옴표·슬래시 없음 · 120자 미만(5.41 판일 때)', note);
   const HD = rd('src/data/helpData.js');

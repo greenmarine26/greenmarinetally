@@ -1,5 +1,6 @@
 // 폰 알림 토큰 자동 갱신 연막검사 (TallyOne 4.63-03) — 검수사 2026-11-03 23:10 «제가 없어도 스스로 돌아야 합니다»
 //   node tools/smoke_pushrefresh463.cjs <번들> <저장소 루트>
+const { verGe } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2];
@@ -36,6 +37,6 @@ const mk = (o = {}) => { const log = { save: [], remove: [], stored: null }; ret
   T(/import\('\.\/push\.js'\)\.then\(\(m\) => m\.refreshPushIfOn\(inspector\)\)/.test(app), 'App.jsx 가 로그인 뒤 refreshPushIfOn 을 부른다');
   T(/export async function refreshPushIfOn/.test(push) && /runPushRefresh/.test(push), 'push.js 가 순수 논리를 쓴다');
   T(!/requestPermission/.test(push.slice(push.indexOf('refreshPushIfOn'))), '갱신 길에서 권한 창을 띄우지 않는다');
-  T(/(?:4\.(63-0[345]|6[456789]|[78]\d)|5\.\d\d)/.test(M.APP_VERSION), '판 번호 4.63-03 이후', M.APP_VERSION);
+  T(verGe(M.APP_VERSION, '4.63-03'), '판 번호 4.63-03 이후', M.APP_VERSION);
   console.log(`\n${n - bad}/${n} 통과`); process.exit(bad ? 1 : 0);
 })();

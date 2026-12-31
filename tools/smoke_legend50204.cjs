@@ -1,6 +1,7 @@
 // TallyOne 5.02-04 연막검사 — 수석 상황판 별첨3·4 모션 그림(검수사 2026-11-14 «안바뀐 부분이 있네여»)
 //   실행 — node tools/smoke_legend50204.cjs
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -17,7 +18,7 @@ ok('ChiefDashboard 가 LegendFE 를 부르고 L.fe · emptySplitLabel 을 그대
 ok('별첨4(선적 전용)는 LegendRows 로 L.pods 를 그린다', /m === 'loading' && L\.pods\.length > 0 && <LegendRows title=\{`별첨4/.test(cd));
 ok('옛 표 넷이 «표로 보기 (별첨1~4)» 안에 남는다(숫자 같은 L 한 벌)', /표로 보기 \(별첨1~4\)/.test(cd) && /feRows\.map/.test(cd) && /mk\(`별첨4/.test(cd));
 const ut = fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8');
-ok('판 TallyOne 5.02-04 이상', /APP_VERSION = 'TallyOne 5\.02-(0[4-9]|[1-9]\d)'/.test(ut) || /APP_VERSION = 'TallyOne 5\.(0[3-9]|[1-9]\d)/.test(ut));
+ok('판 TallyOne 5.02-04 이상', verGe(curVer(ut), '5.02-04'));
 const hd = fs.readFileSync(path.join(ROOT, 'src/data/helpData.js'), 'utf8');
 ok('매뉴얼(helpData)에 5.02-04 안내', /5\.02-04 — \*\*수석 상황판 별첨3/.test(hd));
 const fi = fs.readFileSync(path.join(ROOT, 'src/data/featureIndex.js'), 'utf8');

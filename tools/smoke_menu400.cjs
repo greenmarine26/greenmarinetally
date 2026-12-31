@@ -6,6 +6,7 @@
 //  이 구조가 다음 판에서 조용히 되돌아가지 않게(업로드 탭에 출력 카드가 다시 생기거나, 베이 탭에 둘째 인쇄 경로가
 //  다시 생기거나, 매뉴얼이 옛 이름을 다시 말하지 않게) 소스 배선을 잰다.
 //  ⚠ 이 검사는 «글자와 배선»만 본다 — 화면이 실제로 그려지는지는 smoke_printhub·smoke_render·smoke_bayplan 이 잰다.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -84,7 +85,7 @@ const HD = rd('src/data/helpData.js');
 ok(/독의 \[🖨️ 출력\]/.test(HD) && /\['양하', '작업 시작', '베이', '출력', '업로드', '더보기'\]/.test(HD), '사용 매뉴얼이 독의 출력과 새 탭 줄 그림을 말한다');
 
 // ── 5. 버전
-ok(/APP_VERSION = 'TallyOne (4|[5-9]|\d{2,})\.\d/.test(rd('src/utils.js')), 'APP_VERSION 이 4.xx 이상');
+ok(verGe(curVer(rd('src/utils.js')), '4.00'), 'APP_VERSION 이 4.xx 이상');
 
 console.log(`\n${fail ? '✗' : '✓'} 4.00 메뉴 구조 연막검사 — 통과 ${pass} · 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -3,6 +3,7 @@
 //   실소스 앱을 크로뮴에 올리고 창구는 저장소의 실제 server/claude-proxy/admit.js(가짜 DB·시험 열쇠), 요청 칸은 database.rules.json 의 꼴 검사로 답한다. 바깥으로 나가지 않는다.
 //   실행 — node tools/smoke_sharedpc55802.cjs <repoRoot> [--shots 폴더] [--old 앞판폴더(개인 기기 흐름을 앞 판과 나란히 견줌)]
 'use strict';
+const { verGe, yearNote } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : ''; };
@@ -507,7 +508,7 @@ async function bundle(root, out) {
   const sdk = noCmt(rd('src/dbPassSdk.js')); ok(/startSharedLearn\(\);\s*return startDbPass\(opts\(\), isSharedPc\(\)\)/.test(sdk), '실제 앱도 출입증보다 먼저 공용 PC 손을 건다');
   const pgx = await br.newPage(); await pgx.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })); await pgx.goto(HOST); await pgx.evaluate(() => { window.__token = async () => ''; }); await pgx.addScriptTag({ content: JS });
   const v = await pgx.evaluate(() => ({ k: window.T.SK.activeInspector, w: window.T.WORK_CHOICE_KEY, ver: window.T.APP_VERSION, note: window.T.APP_NOTE, on: window.T.S.isSharedPc() }));
-  ok(v.k === LOGIN[0] && v.w === LOGIN[4] && !v.on, '칸 이름이 utils·workChoice 와 같다'); ok(/^TallyOne 5\.(58-0[2-9]|59|[6-9]\d)/.test(v.ver) && /^(?:(?:\[관리\]|5\.68|5\.69|5\.70|5\.71|5\.72|5\.74) |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/.test(v.note) && v.note.split(/[.](?:\s|$)/).filter(Boolean).length <= 2, '판 번호 · 안내 두 문장', v);
+  ok(v.k === LOGIN[0] && v.w === LOGIN[4] && !v.on, '칸 이름이 utils·workChoice 와 같다'); ok(verGe(v.ver, '5.58-02') && (/^(?:(?:\[관리\]|5\.68|5\.69|5\.70|5\.71|5\.72|5\.74) |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/.test(v.note) || yearNote(v.note)) && v.note.split(/[.](?:\s|$)/).filter(Boolean).length <= 2, '판 번호 · 안내 두 문장', v);
   await br.close();
   console.log(`\n${bad ? '⛔' : '✅'} 5.58-02 회사 공용 PC 연막검사 ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

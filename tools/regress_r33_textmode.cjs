@@ -2,6 +2,7 @@
 //   검수사 2026-10-12 «수석들이 노안이 심한 사람이 많습니다. 두가지 모드로 했으면 합니다» · «버전 확인을 하려도 버튼을 누르는건 불편합니다» · «상기 화면에도 버전을 크게 표기 바랍니다»
 //   · A4 «폰은 아이콘 크기를 맞추면 한줄이면 될껄 크기가 틀려 다음줄을 만들기도 합니다».
 //   ⚠ 기대값은 코드에서 베끼지 않는다 — 4.22-04 글자 값(Tailwind 기본·tailwind.config 종전 px)에서 규칙(보통 = 가장 작은 셋 +1 · 크게 = 보통 +2 · 그림·인쇄 = 4.22-04)으로 이 파일이 센다.
+const { shortVer } = require('../src/verShort.js');   // 화면에 보이는 판 번호 한 벌
 //   실행: smoke_regress.cjs 안에서 — require('./regress_r33_textmode.cjs')({ ROOT, TMP, ok, head, fx, stub })
 'use strict';
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
@@ -79,7 +80,7 @@ module.exports = async function r33({ ROOT, TMP, ok, head, fx, stub, css = '' })
     const K = fx('recon422_kbtr.json'), KL = fx('printhub42202_kbtr_l.json');
     const ED = Object.fromEntries(Object.entries(K.discharge.ediContainers).map(([k, ev]) => [k, k.startsWith('__') ? ev : { ...ev, cn: ev.cn || k }]));
     const v33 = { key: 'KBTR_2608E', info: KL.info, discharge: { ...K.discharge, ediContainers: ED }, loading: KL.loading };
-    const verShort = String((await pg.evaluate(() => window.__R33.APP_VERSION)) || '').replace(/^TallyOne\s*/, '');
+    const verShort = shortVer((await pg.evaluate(() => window.__R33.APP_VERSION)) || '').replace(/^TallyOne\s*/, '');   // 화면은 줄인 판(27.01)
     const HM = () => {
       const hdr = document.querySelector('header[data-app-header]'); if (!hdr || !hdr.querySelector('[data-hdr-version]') || !hdr.querySelector('[data-hdr-title]')) return null;   // 표식이 없으면 4.23 머리띠가 아니다
       const row = hdr.firstElementChild; const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none'; };

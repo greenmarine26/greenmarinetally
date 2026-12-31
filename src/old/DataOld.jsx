@@ -1,5 +1,6 @@
 // 업로드(자료) 탭 옛 그림 — 그리기만 한다. 저장·셈·판정은 src/data-tab/useDataTab.js 한 벌.
 import React from 'react';
+import { shortVer } from '../verShort.js';
 import VoyFixWidget from '../components/VoyFixWidget.jsx';
 import TestLabModal from '../components/TestLabModal.jsx';
 import StowageReviewModal from '../components/StowageReviewModal.jsx';
@@ -131,7 +132,7 @@ export default function DataOld(v) {
               <span className="text-xxs text-emerald-400 font-bold">💾 EDI 원본 보관됨</span>
               <span className="text-2xs text-dim-400 mono">
                 {(rawMeta.sizeBytes / 1024).toFixed(1)}KB
-                · {rawMeta.parserVersion || '?'}
+                · {shortVer(rawMeta.parserVersion) || '?'}
                 {rawMeta.uploadedAt && ` · ${new Date(rawMeta.uploadedAt).toLocaleString('ko-KR', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}`}
               </span>
             </div>

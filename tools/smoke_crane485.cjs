@@ -4,6 +4,7 @@
 //   ⑤ 교대 — 같은 항차·같은 조의 보유자 목록(3명이면 둘) · 쓰기 한 번에(조 등록 덮기 + 상대 표시 + 내 호기) · 상대 호기 비움 ⑥ 판·APP_NOTE
 //   실행 — node tools/smoke_crane485.cjs [저장소 루트]. 실패하면 빌드를 세운다.
 'use strict';
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs');
@@ -109,7 +110,7 @@ console.warn = () => {};
   ok('헤더 호기 창에 교대 단추 · App 이 교대 받은 기기의 호기를 놓는다', /data-relieve-btn/.test(rd('src/components/Header.jsx')) && /writeRelievedSeen\(inspector, at\)/.test(rd('src/App.jsx')) && /gm_relieved_seen_/.test(rd('src/lastPlace.js')) && /inspectors=\{inspectors(View)?\}/.test(rd('src/App.jsx')));
   const ut = rd('src/utils.js');
   const note = ((ut.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '').replace(/^\[(?:수석|관리)\] /, '');
-  ok('버전 TallyOne 4.85 · APP_NOTE 두 문장 이하·120자 미만·작은따옴표/슬래시 없음', /APP_VERSION = 'TallyOne (?:4\.8[56789]|5\.\d\d)(-\d\d)?'/.test(ut) && /^(?:4\.8[56789]|5\.\d\d)(-\d\d)? /.test(note) && note.length < 120 && !/\//.test(note), note);
+  ok('버전 TallyOne 4.85 · APP_NOTE 두 문장 이하·120자 미만·작은따옴표/슬래시 없음', verGe(curVer(ut), '4.85') && verGe(noteVer(note), '4.85') && note.length < 120 && !/\//.test(note), note);
   console.log(`\n4.85 교대 처리 연막검사 — ${n - bad}/${n} 통과`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('4.85 연막검사 예외', e); process.exit(1); });

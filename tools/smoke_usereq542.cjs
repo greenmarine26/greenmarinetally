@@ -6,6 +6,7 @@
 //          판 → [닫기]면 저장 안 함 · [그냥 막기]면 같은 저장으로 옮겼다. 요청 저장에 보관 기록 한 줄이 붙어 시간 제한 수가 3 → 4, 승인의 접근 열기에 {viaReq:true}가 붙었다(뜻은 같음).
 //   실행 — node tools/smoke_usereq542.cjs <repoRoot>. 번들이 안 묶여도 실패다(건너뜀 없음). 실 Firebase 로 나가는 요청은 0건이어야 한다.
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const fs = require('fs');
 const root = path.resolve(process.argv[2] || process.cwd());
@@ -155,7 +156,7 @@ const OWNER = '김성일';
   click($('[data-usereq-send]')); await until(() => $('[data-usereq-sent]'));
   const r1 = getAt('use_req/tally/최관식');
   ok($('[data-usereq-sent]') && $('[data-usereq-sent]').textContent.includes(T.sent) && $('[data-usereq-sent]').textContent.includes(T.sentSub) && !$('[data-usereq-form]'), '보내면 «사용 요청을 보냈습니다. 관리자가 열어 주면 이 화면이 바로 걷힙니다.»');
-  ok(r1 && r1.st === 'wait' && r1.promise === true && r1.memo === '새벽 작업에 꼭 필요합니다' && r1.id === '최관식' && r1.kind === 'tally' && r1.role === '검수' && /^TallyOne 5\.\d\d/.test(r1.ver || ''), '저장 — use_req/tally/최관식 {약속·글·시각·대기}', r1);
+  ok(r1 && r1.st === 'wait' && r1.promise === true && r1.memo === '새벽 작업에 꼭 필요합니다' && r1.id === '최관식' && r1.kind === 'tally' && r1.role === '검수' && verGe(r1.ver, '5.00'), '저장 — use_req/tally/최관식 {약속·글·시각·대기}', r1);
   ok(!$$('button, a, nav', lock()).length, '보낸 뒤 화면에는 누를 것이 없다(메뉴·단추 0)');
   //  앱을 다시 열어도 이 상태 · 두 건이 되지 않는다
   A.unmountLock(); await wait(30); A.mountLock('최관식'); await until(() => $('[data-usereq-sent]'));
@@ -450,7 +451,7 @@ const OWNER = '김성일';
   ok(/'use_req'/.test(rd('src/sandbox/memfb.js')) && ['fbSendUseReq', 'fbSubscribeMyUseReq', 'fbSubscribeUseReqs', 'fbApproveUseReq', 'fbRejectUseReq'].every((x) => new RegExp(`export const ${x} =`).test(rd('tools/fb_stub_search.js'))), '시험장 빈 자리에 use_req · firebase 스텁에 새 이름 다섯');
   ok(/막혔을 때 사용 요청하는 법/.test(rd('src/data/helpData.js')) && /사용 요청/.test(rd('src/data/featureIndex.js')), '매뉴얼 «막혔을 때 사용 요청하는 법» · 기능 찾기 낱말');
   const utils = rd('src/utils.js');
-  ok(/export const APP_VERSION = 'TallyOne (?:5\.(?:4[2-9]|[5-9]\d)|[6-9]\.\d\d)(-\d\d)?'/.test(utils), 'APP_VERSION TallyOne 5.42 이후');
+  ok(verGe(curVer(utils), '5.42'), 'APP_VERSION TallyOne 5.42 이후');
   const note = (utils.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
   ok(!/^5\.42 /.test(note) || (/사용 요청/.test(note) && (note.match(/[.!?](\s|$)/g) || []).length <= 2 && !/['\/]/.test(note) && note.length < 120 && !/관리앱|관리 화면|승인|거부|출입/.test(note)), 'APP_NOTE — 두 문장 이내 · 막힌 화면에서 사용 요청을 보낼 수 있다는 것만(관리 화면 이야기 없음)', note);
   ok(/window\.__CONEV='ConeOne (?:3\.(?:0[89]|[1-9]\d)|[4-9]\.\d\d)(-\d\d)?';/.test(cone) && /\/\/ \(앞 판\) window\.__CONEV='ConeOne 3\.07';/.test(cone), '콘앱 판 3.08 이후(앞 판 주석 관례)');

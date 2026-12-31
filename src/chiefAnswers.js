@@ -7,6 +7,7 @@
 //
 // 답의 원칙 (학습서 0절): 결론부터 한 줄 · 데이터 없으면 정직 고지 · 계산 답에는 근거 한 줄과
 //   "최종은 포맨 지시가 우선" · 시간 답에는 "2갱 기준, 1갱이면 ×2".
+import { shortVer } from './verShort.js';
 import { ptkDischargeJudgeOf, isKeepShift, parsePortMisDateTime } from './utils.js';
 import { departAtOf } from './badgeRule.js';   // 5.23-04: 브리핑 출항 시각도 홈·항차 화면과 같은 한 벌(도선 → PORT-MIS)   // 4.48: 본선 잔류 예보(노란 ◆) 판정 한 벌
 import { voyagePierOf, isDgContainer } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
@@ -712,7 +713,7 @@ export function answerFeedback(fb) {
   else {
     L.push(`미회신 오답 ${un.length}건.`);
     un.slice(0, 10).forEach(([k, v], i) => {
-      L.push(`${i + 1}. ${(v.query || v.text || '').slice(0, 40)} — ${v.voyageVsl || v.voyageKey || ''} ${v.appVersion || ''}`);
+      L.push(`${i + 1}. ${(v.query || v.text || '').slice(0, 40)} — ${v.voyageVsl || v.voyageKey || ''} ${shortVer(v.appVersion)}`);
     });
   }
   if (pend.length && un.length) L.push(`수리 진행 중 ${pend.length}건.`);

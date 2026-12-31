@@ -38,11 +38,13 @@ import { fbGetAdminGuard, fbUpdateAdminGuard, fbFetchVoyageBoxCounts, fbPoolTake
 import { guardLastWhy } from '../guardApi.js';   // 5.57-b(B5): 창구가 거절한 까닭(«구글 로그인이 필요합니다» 등)을 실패 글에
 import { useBackHandler } from '../backHandler.js';
 import { isSharedPc, sharedPcName, onSharedPc } from '../sharedPc.js';   // 5.58-02: 회사 공용 PC
+import { shortVer } from '../verShort.js';
 
-//  ★ 4.16 — 제목 줄 판 이름 «TallyOne 4.16»(이름은 제목색 · 번호는 강조색, 글자 전체 = APP_VERSION). 로그인 화면 두 머리(PC·폰)가 같이 쓴다.
+//  ★ 4.16 — 제목 줄 판 이름 «TallyOne 4.16»(이름은 제목색 · 번호는 강조색, 글자 전체 = 줄인 APP_VERSION). 로그인 화면 두 머리(PC·폰)가 같이 쓴다.
 function AppVerTitle() {
-  const m = String(APP_VERSION || '').match(/^(.*?)\s*([0-9][0-9.\-]*)$/);
-  if (!m) return <>{APP_VERSION}</>;
+  const shown = shortVer(APP_VERSION);
+  const m = shown.match(/^(.*?)\s*([0-9][0-9.\-]*)$/);
+  if (!m) return <>{shown}</>;
   return <>{m[1]} <span className="text-act-soft">{m[2]}</span></>;
 }
 

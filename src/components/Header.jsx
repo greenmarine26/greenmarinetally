@@ -10,6 +10,7 @@ import { exitApp } from '../backHandler.js';
 import { isChief , isTester, isExecOnly } from '../staffList.js';   // 5.54 임원진 — 데미지 예약 숨김       // TallyOne 1.0: 상단 역할 표시(검수사/수석/소유자)
 import { isOwnerName } from '../adminGuard.js';
 import { APP_VERSION } from '../utils.js';   // 1.29-01: 헤더에 판 번호 상시 표시
+import { shortVer } from '../verShort.js';
 import HelpModal from './HelpModal.jsx';
 //  2.29: 앱 로고 — 검수사가 만들어 준 Tally_One 배지(흰 바탕 지우고 둥근 사각으로 잘라 낸 것).
 //    src/assets 에 두고 import 하는 이유는 vite 가 해시를 붙여 주기 때문 —
@@ -175,7 +176,7 @@ export default function Header({ version, inspector, online, route, voyages, onC
   //    판 번호는 머리띠에 **한 번, 크게**(검수사 «버전 확인을 하려도 버튼을 누르는건 불편합니다» · «상기 화면에도 버전을 크게 표기 바랍니다»).
   //    ⋮ 메뉴 줄·바닥글에 따로 적던 판 번호는 뺐다(한 화면에 3~4번). 로그인 화면 제목의 큰 판 번호는 그대로다.
   //    단추 높이는 글자 모드를 따른다(--tap-chip: 보통 40 · 크게 44).
-  const verShort = String(APP_VERSION || '').replace(/^TallyOne\s*/, '');
+  const verShort = shortVer(APP_VERSION).replace(/^TallyOne\s*/, '');
   const voyLabel = info ? String((route?.mode === 'loading' ? (info.voy_l || info.voy_d) : (info.voy_d || info.voy_l)) || info.voy || '') : '';   // V8.82: 모드 따라 항차 — 양하=voy_d, 선적=voy_l
   const verMinW = `calc(var(${info ? '--fs-xs2' : '--fs-base'}) * ${(Math.max(4, verShort.length) * 0.62).toFixed(2)})`;   // 판 번호(고정폭 글꼴)가 다 들어가는 폭
   //  4.23 2차 — 제목 칸 최소 폭 = «판 번호» 와 «선박 코드 4자» 중 큰 쪽(감사 — 360px 크게 조회만+호기에서 «K…» 로 잘렸다).
@@ -418,14 +419,14 @@ export default function Header({ version, inspector, online, route, voyages, onC
               </div>
               {/* 판 번호(안 잘림) · 폰은 그 뒤에 항차 — 다 들어갈 때만(반쯤 잘린 «2…» 는 숨긴다) */}
               <div className="flex items-baseline gap-1.5 min-w-0 leading-tight">
-                <span className="mono font-black text-xs2 sm:text-sm2 leading-tight text-act-soft whitespace-nowrap shrink-0" data-hdr-version="1" title={APP_VERSION}>{verShort}</span>
+                <span className="mono font-black text-xs2 sm:text-sm2 leading-tight text-act-soft whitespace-nowrap shrink-0" data-hdr-version="1" title={shortVer(APP_VERSION)}>{verShort}</span>
                 <span ref={voyRef} data-hdr-voy="1" aria-hidden={voyFits ? undefined : 'true'}
                   className={`sm:hidden text-2xs leading-tight font-bold text-dim-400 whitespace-nowrap overflow-hidden min-w-0 ${voyFits ? '' : 'invisible max-w-0'}`}>{voyLabel}</span>
               </div>
             </>
           ) : (
             <>
-              <div className="font-black leading-tight whitespace-nowrap" data-hdr-version="1" title={APP_VERSION}>
+              <div className="font-black leading-tight whitespace-nowrap" data-hdr-version="1" title={shortVer(APP_VERSION)}>
                 <span className="hidden sm:inline text-sm2 leading-tight text-dim-100">TallyOne </span>
                 <span className="mono text-base sm:text-sm2 leading-tight text-act-soft">{verShort}</span>
               </div>

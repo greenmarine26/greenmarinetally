@@ -11,6 +11,7 @@ import { matchShipPolicy, applyPolicyToContainer, fbSubscribeShipPolicies, isLol
 import { matchPortMis, shownInfo } from '../portMisMatch.js';   // 2.78: PORT-MIS 호출 한 벌
 import { KeySuspectLine } from '../components/KeySlotNotice.jsx';   // 5.64: 키자리 한 벌
 import { resolvedPod, ptkDischargeUnitsOf, mfnSwapSuspectsOf, swapPlacesText, mgnCountsOf, mgnWord, mgnActionsOf, mgnSaveErrText } from '../utils.js';   // 4.53: keepInShiftOf — 선적 EDI 가 확정한 본선 잔류를 EDI 평택분에서 뺀다 · 3.53: POD 확정 반영 한 벌 · 4.20 감사: 양하 평택분 한 벌
+import { shortVer } from '../verShort.js';
 import { isoShown, inspectionSealOf } from '../utils.js';   // 4.49: inspectionSealOf — 큰 실(세관 값) 한 벌   // 4.21: 내부 풀·엠티 표식을 정본 규격 글자로 보여 준다
 import { crewCraneNo } from '../utils.js';   // 4.87-07: 호기 이름 명단(로그인한 사람만)
 import { inspectorStatus } from '../inspectorStatus.js';   // 4.87-07: 로그인 판정 한 벌(로그인 현황판과 같은 잣대)
@@ -1797,7 +1798,7 @@ function FeedbackRow({ feedback: f }) {
           <span className="text-2xs text-amber-300 font-bold">{f.inspector}</span>
           <span className={`text-2xs font-bold ${typeColor}`}>[{typeLabel}]</span>
           {f.voyageVsl && <span className="text-2xs text-dim-400 truncate">{f.voyageVsl}</span>}
-          <span className="text-3xs text-dim-500 mono">v{f.appVersion}</span>
+          <span className="text-3xs text-dim-500 mono">v{shortVer(f.appVersion)}</span>
         </div>
         <div className="flex gap-1 flex-shrink-0">
           <button onClick={() => fbResolveFeedback(f._key || f.ts, !f.resolved).then(() => logWork('오답 처리', { voyageKey: '' }), (e) => console.warn('[오답 처리] 실패', e))}

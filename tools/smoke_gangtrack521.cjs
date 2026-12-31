@@ -1,5 +1,6 @@
 // 여객선 작업보고 5.21 연막검사 — 호기 추적(같은 시각 다른 호기 위치) · 마감 5분 전 창 판정 · 수정 보고 얹기(실소스 번들)
 //  검수사 2026-11-22 «5분전부터 실시간으로 보여주다가 정각에 멈추면 됩니다» · «수정보고한다고 하면 각 셀에 수정기능을 … 합산은 자동계산으로» · «동시간대 장비들 위치파악이 중요 합니다».
+const { verGe } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const B = process.argv[2];
 if (!B) { console.error('사용법: node tools/smoke_gangtrack521.cjs <번들.cjs>'); process.exit(1); }
@@ -67,6 +68,6 @@ console.log('5. 카톡 글 — 보일 것이 없는 갱만 보내도 본문 없�
   ok(/🏗 1호기 — 보고할 것 없음/.test(mine) && !/작업 완료/.test(mine), `내 갱(1호기)이 끝났으면 «1호기 — 보고할 것 없음» 한 줄`);
   const all = M.buildFerry1700Message({ vsl: 'OBWH', voy: '2789E', rep });
   ok(/🏗 2호기\n■ 양하 — 잔여 5대/.test(all) && /  20ft  F 5 · E 0/.test(all) && !/선적/.test(all), '일하는 갱은 표까지 · 없는 선적은 적지 않는다'); }
-ok(/^TallyOne 5\.2[1-9]|^TallyOne 5\.[3-9]|^TallyOne [6-9]/.test(M.APP_VERSION), `버전 ${M.APP_VERSION}`);
+ok(verGe(M.APP_VERSION, '5.21'), `버전 ${M.APP_VERSION}`);
 console.log(`\n갱 추적·5분 전 창·수정 보고 연막검사: ${pass} 통과 / ${fail} 실패`);
 process.exit(fail ? 1 : 0);

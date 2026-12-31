@@ -2,6 +2,7 @@
 //   고정본은 실물(OBWH 2825E 2026-12-23 — 호기 등록·보고·이력 꼴 그대로 · 컨번호는 지어낸 것). 실 Firebase 로 나가는 통로는 없다(메모리 DB).
 //   실행 — node tools/smoke_activity566.cjs [repoRoot]
 'use strict';
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 process.env.TZ = 'Asia/Seoul';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -230,7 +231,7 @@ export const update = (r, v) => (global.__workFail ? Promise.reject(new Error('�
       ...has('src/components/SheetPhotoModal.jsx', /r\.tier, by, \{ quiet: true \}\)/), ...has('src/components/DeckPlanView.jsx', /\{ quiet: true \}\);\s*let r;\s*try \{ r = await moveThenDone/), ...has('src/components/SearchPanel.jsx', /await moveThenDone\(moved/),
     ];
     ok('화면 자리가 다 이어져 있다(한 번 누르면 한 줄 · 출력 타일 · 조회만 호기)', miss.length === 0, miss);
-    ok('판 번호 5.66 이후 · 앞 판 주석', /^export const APP_VERSION = 'TallyOne (?:5\.(?:6[6-9]|[7-9]\d)|[6-9]\.\d\d)/m.test(rd('src/utils.js')) && /^\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.65'/m.test(rd('src/utils.js')));
+    ok('판 번호 5.66 이후 · 앞 판 주석', verGe(curVer(rd('src/utils.js')), '5.66') && /^\/\/ \(앞 판\) APP_VERSION = 'TallyOne 5\.65'/m.test(rd('src/utils.js')));
     ok('build.sh 가 이 연막검사를 돌린다', /smoke_activity566\.cjs/.test(rd('build.sh')));
   }
   console.log('[9] 화면을 실제로 눌러 — 자리 창 · 기록지 사진');

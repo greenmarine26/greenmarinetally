@@ -1,4 +1,5 @@
 // 5.60 작업 단순화 연막검사 — 양하 완료 물음의 [양하 완료하고 N호기 선적 시작] · 양하 홀드 끝 [⚓ 이 홀드 바로 선적] 이 코드에 제대로 걸렸는지 본다
+const { yearNote } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 let bad = 0; const ok = (c, m, x) => { console.log((c ? '✓ ' : '✗ ') + m + (c ? '' : '  ' + (x || ''))); if (!c) bad++; };
@@ -28,6 +29,6 @@ ok(/\(g\.local \|\| g\.quiet\) \? '' : '미르가 '/.test(G), '② 사람이 누
 ok(/act\.quiet \? \{ quiet: true \}/.test(T), '② guideGoto 가 quiet 를 넘긴다');
 ok(/APP_VERSION = 'TallyOne 5\.60'/.test(U), '판 5.60');
 const note = (U.match(/export const APP_NOTE = '([^']*)'/) || [])[1] || '';
-ok(/^(?:(?:\[관리\] 5\.\d\d(-\d\d)?|5\.68|5\.69|5\.70|5\.71|5\.72|5\.74) |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/.test(note) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
+ok((/^(?:(?:\[관리\] 5\.\d\d(-\d\d)?|5\.68|5\.69|5\.70|5\.71|5\.72|5\.74) |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/.test(note) || yearNote(note)) && note.length < 120 && !/['|&]/.test(note), 'APP_NOTE 표지·길이·sed 글자', note);
 ok(/5\.60~ \*\*양하 완료하고 바로 선적 시작\*\*/.test(H) && /5\.60~ \*\*양하 홀드가 끝난 그 자리에서 바로 선적\*\*/.test(H), '매뉴얼 두 줄');
 console.log(bad ? `✗ ${bad}건 실패` : '✓ 전부 통과'); process.exit(bad ? 1 : 0);

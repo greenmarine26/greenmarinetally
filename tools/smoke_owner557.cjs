@@ -5,6 +5,7 @@
 //   [4] 낮은 틈 넷 — 옛 꼴 옮기기 pwAt · 객체 아닌 기기 칸 okAt · guardPatch 첫 줄 _lastWhy 비움 · 옛 꼴 소유자 신뢰 기기 지우기
 //   [5] 앱 googleOwnerCore — 설치한 앱도 팝업(막히면 까닭 글 + 크롬 보조 단추) · 브라우저 팝업 막힘이면 redirect · 이미 쓰인 계정은 그 계정으로 · 돌아온 결과 없음·주인 아님은 화면 글
 //   [6] 연결 구조(정적) — 주인 이메일 상수 한 곳 · index.js 가 guard 에 구글 확인 손을 넘김 · 앱이 gid 를 싣는다 · 입구 두 곳 · 배포 묶음 · 판·APP_NOTE
+const { verGe, curVer, yearNote } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -501,7 +502,7 @@ function fakeDb(tree0) {
     const fresh = esb.buildSync({ entryPoints: ['index.js'], absWorkingDir: cwd, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     ok(bun.slice(bun.indexOf('\n') + 1) === fresh, '배포 묶음 = 지금 소스(index·guard·admit)를 esbuild 로 묶은 것과 글자까지 같다(콘솔에 올릴 한 파일)');
   }
-  ok(/^export const APP_VERSION = 'TallyOne (5\.57-0[23]|5\.(5[89]|[6-9]\d)(-\d\d)?)'/m.test(rd('src/utils.js')) && /^export const APP_NOTE = '(?:\[관리\] (5\.57-0[23]|5\.(5[89]|[6-9]\d))|5\.68 |5\.69 |5\.70 |5\.71 |5\.72 |5\.74 |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/m.test(rd('src/utils.js')), '판 TallyOne 5.57-02 이후 · APP_NOTE «[관리]»');   // 5.59: 검수사 2026-12-21 승인으로 판 범위만 넓힘
+  ok(verGe(curVer(rd('src/utils.js')), '5.57-02') && (/^export const APP_NOTE = '(?:\[관리\] (5\.57-0[23]|5\.(5[89]|[6-9]\d))|5\.68 |5\.69 |5\.70 |5\.71 |5\.72 |5\.74 |5\.84(?:-\d\d)? |5\.85(?:-\d\d)? )/m.test(rd('src/utils.js')) || yearNote((rd('src/utils.js').match(/^export const APP_NOTE = '([^']*)'/m) || [])[1])), '판 TallyOne 5.57-02 이후 · APP_NOTE «[관리]»');   // 5.59: 검수사 2026-12-21 승인으로 판 범위만 넓힘
 
   ok(overlaps.length === 0, `B1 이 연막의 모든 창구 PATCH 몸통 — 조상·자손 경로 겹침 0 ${overlaps.slice(0, 3).join(' | ')}`);
   console.log(`\n${bad ? '⛔' : '✅'} 5.57 관리앱 독립(주인 구글 계정) 연막검사 ${n - bad}/${n}`);

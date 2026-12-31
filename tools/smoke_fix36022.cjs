@@ -1,5 +1,6 @@
 // 3.60-22 연막검사 — ASC 규격 칸 «DC4H»·«RF4H»(종류2+크기1+H) 판독(DJCT 0219E 셰코우 ASC 실측: 하이큐 353대가 iso '' 로 떨어져 마감텔리 20' 칸으로 세임).
 //   픽스처 tools/fixtures/asc_djct0219e_shk.asc 는 그 파일의 머리 2줄 + DC20·DC4H·RF20·RF4H 각 2줄.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
@@ -29,7 +30,7 @@ try { Object.defineProperty(global, 'navigator', { value: { userAgent: 'node', l
     ok('F/E 가 규격 뒤 글자', cs.every((c) => c.fe === 'F' || c.fe === 'E'));
     ok('마감텔리 칸: DC4H 는 HC', by('DC4H').every((c) => U.tallySizeCol(c) === 'HC'));
     ok('mSpec·m1·m4 우선순위 유지(DCHC 는 m4)', (() => { const t = text.replace(/DC4H/g, 'DCHC'); const x = U.parseAscFile(t).containers.filter((c) => c.tp === 'DCHC'); return x.length === 2 && x.every((c) => c.iso === '45GP'); })());
-    ok('APP_VERSION 3.60-22 이상', /3\.60-2[2-9]|3\.6[1-9]|3\.[7-9]|^TallyOne [4-9]\./.test(fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8').match(/APP_VERSION = '([^']*)'/)[1]));
+    ok('APP_VERSION 3.60-22 이상', verGe(curVer(fs.readFileSync(path.join(ROOT, 'src/utils.js'), 'utf8')), '3.60-22'));
   } catch (e) { bad += 1; console.log('  ✘ 예외 ' + (e && e.stack || e)); }
   console.log(`\n3.60-22 연막검사: ${n - bad}/${n}`);
   process.exit(bad ? 1 : 0);

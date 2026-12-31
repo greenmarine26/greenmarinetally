@@ -3,6 +3,7 @@
 //   ④ 양하 오버하이 OT 는 FR 처럼 먼저(일반 높이 OT 는 그대로) ⑤ 양하 중 선적 플랜이 있으면 해치 장수에 선적 대상 장을 넣고 알림.
 //   기준 — 오버하이 OT 가 없는 배에서는 큐 순서가 5.10 과 한 칸도 다르지 않아야 한다(지문은 5.10 번들로 뽑아 fixture 에 넣었다 · node tools/smoke_unload511.cjs <루트> <5.10 번들> 로 다시 뽑는다).
 //   ⚠ 지금 자료에는 오버하이 OT 가 없다 — ④의 «먼저 나온다» 는 DPRT 실 OT 한 대에 높이 초과 30cm 를 넣은 사본으로 본다(그 사실을 줄에 적는다).
+const { verGe, curVer, noteVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 require('./face_src.cjs');   // 가른 화면은 이어 붙여 읽는다
 const fs = require('fs');
 const path = require('path');
@@ -204,7 +205,7 @@ const sig = (q) => q.map((c) => c.main.cn + (c.twin ? '+' + c.twin.cn : '')).joi
     {
       const Hd = rd('src/data/helpData.js'), U = rd('src/utils.js');
       ok('매뉴얼 — 보류 되묻지 않음 · 50톤 · 27톤 · 앞/뒤 먼저 · 그 베이 이어 감 · 선적 대상 장 · 오버하이 OT', /보류는 앱이 되묻지 않는다/.test(Hd) && /장비 기준은 50톤이다/.test(Hd) && /27톤 이상이면 그 컨의 무게 칩이 붉게 깜박인다/.test(Hd) && /\[앞 N번 먼저\] \[뒤 N번 먼저\]/.test(Hd) && /탭한 쪽 베이를 한 대씩 이어 간다/.test(Hd) && /선적 대상 장도 열 장에 넣는다/.test(Hd) && /높이가 넘는 OT\(오버하이\)도 FR처럼 먼저/.test(Hd));
-      ok('APP_VERSION 5.11(·-NN) · APP_NOTE 두 문장 이내·120자 미만', /APP_VERSION = 'TallyOne 5\.(1[1-9]|[2-9]\d)(-\d\d)?'/.test(U) && /APP_NOTE = '(?:\[(?:수석|관리)\] )?5\.\d\d(-\d\d)? [^']{10,115}'/.test(U));
+      ok('APP_VERSION 5.11(·-NN) · APP_NOTE 두 문장 이내·120자 미만', verGe(curVer(U), '5.11') && verGe(noteVer((U.match(/^export const APP_NOTE = '([^']*)'/m) || [])[1]), '5.11') && /^export const APP_NOTE = '(?:\[(?:수석|관리)\] )?[\d.-]+ [^']{10,115}'/m.test(U));
       //  ★ 5.11-01 — 화면·미르·매뉴얼 문구에 사람 능력을 따지는 말을 넣지 않는다(검수사 2026-11-18 12:32 «만약에 클로드 능력에 따라 이런게 붙는다면 클로드는 좋게 보일까요?»)
       const _says = ['src/components/GuidedWorkPanel.jsx', 'src/mir.js', 'src/nlSearch.js', 'src/data/helpData.js'].map(rd).join('\n');
       ok('«기사 능력» 이라는 말이 화면·미르·매뉴얼 어디에도 없다', !/기사 능력/.test(_says));

@@ -1,5 +1,6 @@
 // 5.58-01 연막검사 — 승인받은 폰의 출입 번호(Firebase 익명 uid)가 잠깐 오류·저장소 비움에 바뀌지 않는다. 실행 — node tools/smoke_uidkeep55801.cjs <repoRoot> [--repro 이면 고치기 전 재연만]
 //   실소스 dbPassSdk·tallyAuth·googleOwner + 실제 firebase/auth 를 크로뮴에 올리고 네트워크는 전부 가짜로 답한다(실 Firebase·창구에 닿지 않는다).
+const { verParts, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || process.cwd());
 const REPRO = process.argv.includes('--repro');
@@ -385,7 +386,7 @@ function server() {
     const ver = (f) => JSON.parse(rd(f)).version;
     ok(ver('node_modules/firebase/package.json') === '11.10.0' && ver('node_modules/firebase/node_modules/@firebase/auth/package.json') === '1.10.8' && /11\.10\.0/.test(rd('src/authKeep.js')), 'Firebase 판이 확인한 판과 같다 — 판을 올리면 이 연막을 다시 보고 authKeep.js 주석을 고친다');
     ok(!/location\.reload|location\.replace|location\.href/.test(rd('src/authKeep.js') + rd('src/dbPassSdk.js') + rd('src/tallyAuth.js')), '새로고침으로 되살리지 않는다(무한 새로고침 길 없음)');
-    ok(/^export const APP_VERSION = 'TallyOne \d+\.\d+(-\d+)?'/m.test(rd('src/utils.js')) && /smoke_uidkeep55801\.cjs/.test(rd('build.sh')), '빌드에 걸려 있다');
+    ok(!!verParts(curVer(rd('src/utils.js'))) && /smoke_uidkeep55801\.cjs/.test(rd('build.sh')), '빌드에 걸려 있다');
   }
   await br.close(); fs.rmSync(TMP, { recursive: true, force: true });
   console.log(`\n${bad ? '⛔' : '✅'} 5.58-01 출입 번호 유지 연막검사 ${n - bad}/${n}`);

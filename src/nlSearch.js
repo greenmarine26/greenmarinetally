@@ -5,6 +5,7 @@
 //               진행 상황(progress: done/pending),
 //               베이 단수(stack), 바닥/꼭대기(bottom/top), 빈자리(vacant)
 import { shiftWordOf, dateWordOf, isTermApplied, isEdiApplied, shiftGangKey, currentShift, isoToLabel, reeferTempOf, reeferTempExempt, reeferTempSummary, fmtPos, normalizeBay, formatWt, isReeferContainer, isFullReefer, isEmptyReefer, emptySplitLabel, isPyeongtaekPort, APP_VERSION, planWorkStart, getPierFromBerth, describeMovePath, dupSealMap, overDims, parseCraneStarts, isoCheckDigit, isoFixLastDigit, parseCrewPool, parseCraneCrew, resolveCrewSides, crewShiftKey, crewWorkStats, parseCatosPos, koJosa, completedByLabel, dropFilledBookingSlots, extraOfListNote, mfnNote } from './utils.js';
+import { shortVer } from './verShort.js';
 import { voyagePierOf, degText, sideCancelled } from './utils.js';   // ★ 일괄수리(2026-11-10): 부두 판정 한 벌
 import { gangsOfShift } from './utils.js';   // 5.00-01: 갱 수 한 벌
 import { crewNameAt, crewPoolLogOf, gangEquipNo } from './utils.js';
@@ -4600,7 +4601,7 @@ export function generateIntroAnswer(shipName) {
   const ship = shipName ? `지금은 ${shipName} 작업 자료로 답하고 있습니다.` : '작업 선박을 선택하면 그 자료로 답합니다.';
   return [
     `저는 탤리맨 마스터, 평택항 컨테이너 검수 도우미입니다.`,
-    `${ship} (${APP_VERSION})`,
+    `${ship} (${shortVer(APP_VERSION)})`,
     '',
     '이렇게 물어보세요.',
     '  • "리퍼 몇 대" / "5번 베이" / "엑스레이 어디"',

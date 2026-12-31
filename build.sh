@@ -93,8 +93,8 @@ APPVER=$(grep -E "^export const APP_VERSION" src/utils.js | sed -E "s/.*=\s*['\"
 # ⛔ 2.26-07 사고 — APP_VERSION 주석에 따옴표가 들어가면 위 sed 가 **주석 속 문자열**을 잡는다.
 #   실측: 주석에 kind===<작은따옴표>X-RAY<작은따옴표> 를 적었더니 APPVER 가 "X-RAY" 가 됐고
 #   sw.js 와 콘앱 캐시키(__APPV)가 통째로 "X-RAY" 로 동기화됐다(배포 직전 발견).
-#   ⇒ 형식(«이름 숫자.숫자[-숫자]»)에 안 맞으면 여기서 멈춘다. 조용히 나가면 캐시가 통째로 어긋난다.
-if ! echo "$APPVER" | grep -qE "^[A-Za-z][A-Za-z ]* [0-9]+\.[0-9]+(-[0-9]+)?$"; then
+#   ⇒ 형식(옛 «이름 숫자.숫자[-숫자]» 또는 새 «이름 해.달.세자리»)에 안 맞으면 여기서 멈춘다. 조용히 나가면 캐시가 통째로 어긋난다.
+if ! echo "$APPVER" | grep -qE "^[A-Za-z][A-Za-z ]* ([1-9]\.[0-9]+(-[0-9]+)?|(2[7-9]|[3-9][0-9])\.(0[1-9]|1[0-2])\.(00[1-9]|0[1-9][0-9]|[1-9][0-9]{2}))$"; then
   echo "✗ APP_VERSION 추출 실패 — 뽑힌 값: '"'"'$APPVER'"'"'"
   echo "   src/utils.js 의 APP_VERSION 줄 주석에 따옴표가 있는지 확인하십시오."
   exit 1
@@ -120,6 +120,11 @@ if [ -n "$APPVER" ]; then
   #   cone-cargoplan.js를 새로 배포해도 폰이 옛 번들을 캐시로 계속 쓰던 사고 방지.
   sed -i "s/window.__APPV='[^']*'/window.__APPV='$APPVER'/" public/cone.html
   echo "✓ cone.html 모듈 캐시키(__APPV) → $APPVER 동기화"
+  # 새해 번호(27.01.001): 콘앱 머리에는 «해.달» 만 보인다 — 줄이는 셈은 src/verShort.js 한 벌을 그대로 부른다(여기서 다시 셈하지 않는다).
+  APPSHOW=$(node --input-type=module -e "import { shortVer } from './src/verShort.js'; process.stdout.write(shortVer(process.argv[1]));" "$APPVER")
+  [ -n "$APPSHOW" ] && grep -q "window.__APPSHOW='" public/cone.html || { echo "✗ 콘앱 화면 판 번호(__APPSHOW) 동기화 실패 — 배포 금지"; exit 1; }
+  sed -i "s/window.__APPSHOW='[^']*'/window.__APPSHOW='$APPSHOW'/" public/cone.html
+  echo "✓ cone.html 머리 판 번호(__APPSHOW) → $APPSHOW 동기화"
   # __CONEV(콘앱 화면 자동갱신 감지 키)도 동기화 — V8.46에 멈춰 폰이 새 cone.html을 감지 못 하던 문제.
   # ConeOne 1.0: __CONEV는 콘앱 자체 버전 단일 소스 — 검수앱 버전으로 덮지 않는다(콘앱 수정 시 수동으로 올림).
   echo "✓ cone.html 화면 갱신키(__CONEV) = $CONEVER (콘앱 단일 소스, 동기화 안 함)"
@@ -367,6 +372,8 @@ echo "✓ index.html 이 부르는 assets ${_NREF}개 전부 실재 (본체·ven
 #@ 검사
 # 5.77-01 미르 «몇 시에 끝나» 남은 대수 — 전체는 선석배정(없으면 앱), 야드 준비분은 전체로 쓰지 않는다 · 검수앱 두 길·콘앱 같은 글
 node tools/smoke_card583.cjs "$PWD" || { echo "✗ 연말 인사 카드 연막검사 실패 — 배포 금지"; exit 1; }
+# 새해 번호 27.01.001 — 화면은 «27.01» · 업데이트 배너 · 콘앱 머리 · 번호 꼴 검사
+node tools/smoke_yearver.cjs "$PWD" || { echo "✗ 새해 번호 연막검사 실패 — 배포 금지"; exit 1; }
 node tools/smoke_mireta577.cjs "$PWD" || { echo "✗ 미르 남은 대수 연막검사 실패 — 배포 금지"; exit 1; }
 # 창구 돈 셈(2.1부터) — 클로드 하루 3달러·한 달 30달러 셈을 DB 칸에 적고, 셈이 안 되면 부르지 않는가(가짜 RTDB REST · ETag 412 · 소스와 묶음 둘 다)
 node tools/smoke_spend_gate.cjs "$PWD" || { echo "✗ 창구 돈 셈 연막검사 실패 — 배포 금지"; exit 1; }

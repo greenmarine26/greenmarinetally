@@ -15,6 +15,7 @@ import { pushCard } from '../pushRefresh.js';
 import { buildGreetingMessage, fetchPyeongtaekWeather } from '../greeting.js';
 import { heartbeatState, healthSummary } from '../health.js';
 import { equipNumbersForPier, getEquipNumber } from '../utils.js';
+import { shortVer } from '../verShort.js';
 import { INSTALL_QR_SVG, INSTALL_QR_URL } from '../data/installQr.js';   // 4.14: 설치 QR
 import { fbSubscribeFeedback } from '../firebase.js';   // TallyOne 1.22: 오답노트 — 내가 신고한 오답과 클로드 회신
 
@@ -188,7 +189,7 @@ function ClaudeReplyView({ inspector, isOwner = false, onBack }) {
             <div className="flex items-center gap-1.5 flex-wrap mb-1">
               <span className="text-2xs text-dim-400">{when}</span>
               {f.voyageVsl && <span className="text-2xs text-dim-400">{f.voyageVsl}</span>}
-              <span className="text-3xs text-dim-500 mono">v{f.appVersion || '-'}</span>
+              <span className="text-3xs text-dim-500 mono">v{shortVer(f.appVersion) || '-'}</span>
             </div>
             <div className="text-xs text-amber-200 mono break-all mb-1">Q: {f.query}</div>
             {!f.claudeStatus && !f.claudeAnswer && (

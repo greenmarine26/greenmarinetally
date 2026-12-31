@@ -2,6 +2,7 @@
 //   ① fbFetchVoyageBoxCounts — 주소 모양 · 양하+선적 키 수(종전 «N대» 와 같은 수) · 못 센 항차는 0 이 아니라 빠짐 · 10분 기억 · 8초 시간 끝 · 잘못된 입력
 //   ② LoginPage 연결 모양 — 훅이 조기 반환 위 · 본문이 있으면 종전 board 값 그대로(lightOnly 가 아닐 때)
 //   firebase.js 는 실소스를 묶고 firebase/* 만 메모리 스텁, 가짜 fetch 가 실데이터 픽스처(DXQD 베이뷰 · SWMM 콘앱 실측)의 shallow 모양으로 답한다 — 실제 네트워크 없음.
+const { verGe, curVer } = require('./verGe.cjs');   // 판 번호 견주기 한 벌
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
@@ -193,7 +194,7 @@ exports.off = () => {}; exports.goOffline = () => {}; exports.goOnline = () => {
       ok('연결이 끝나면 늦게 온 답을 버린다(alive 가드)', /let alive = true;[\s\S]*?if \(alive\) setLightBoxes\(c \|\| \{\}\)[\s\S]*?return \(\) => \{ alive = false; \};/.test(lp));
       const fb = src('src/firebase.js');
       ok('firebase.js — 새로 만든 받기는 ediContainers shallow 한 곳뿐이고, 항차 뿌리 통째 REST 받기(voyages.json 단독)는 만들지 않았다', (fb.match(/ediContainers\.json\?shallow=true/g) || []).length === 1 && !/fetch\([^)]*\/voyages\.json[`'"]/.test(fb));
-      ok('이번 판 버전 4.08-01 이후(4.13 포함)', /APP_VERSION = 'TallyOne (?:4\.(08-0[1-9]|09(-\d\d)?|1[0123456789](-\d\d)?|[2345678][0123456789](-\d\d)?)|5\.\d\d(?:-\d\d)?)'/.test(src('src/utils.js')));
+      ok('이번 판 버전 4.08-01 이후(4.13 포함)', verGe(curVer(src('src/utils.js')), '4.08-01'));
     }
   } catch (e) {
     realTimers();
