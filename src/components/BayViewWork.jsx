@@ -52,7 +52,8 @@ export default function BayViewWork(props) {
         className={`shrink-0 flex items-center justify-center bg-ink-800 touch-none select-none ${isWide ? 'w-3.5 border-x border-line cursor-col-resize' : 'h-3.5 border-y border-line cursor-row-resize'}`} title="끌어서 칸 크기 조절 · 두 번 누르면 1/3">
         <div className={isWide ? 'h-12 w-1 rounded bg-dim-500' : 'w-12 h-1 rounded bg-dim-500'} />
       </div>
-      <div ref={bottomRef} className="min-h-0 min-w-0 overflow-auto p-1" style={lay.bottom} data-bayview-bottom="1">
+      {/* 27.01.003: 옆으로는 굴리지 않는다 — 도구 줄 ＋ 단추의 누름 자리(index.css button::after)가 칸 밖으로 나가 칸이 15px 남짓 밀렸다. 확대한 그림은 FitBox 안에서 굴린다. */}
+      <div ref={bottomRef} className="min-h-0 min-w-0 overflow-x-hidden overflow-y-auto p-1" style={lay.bottom} data-bayview-bottom="1">
         {Tools(V)}
         {gridBay != null ? (
           /* 3.49-01 검수사 «컴화면 좌우로 나뉘긴 했는데 베이 화면이 한눈에 안들어 옵니다. 베이가 통째로 들어 오게 하고 트윈일경우 두베이가 같이 보여야 합니다»
