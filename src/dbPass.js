@@ -276,7 +276,7 @@ async function putDbReqLog(f, uid, rec) {
   try { await f(`${FB_CONFIG.databaseURL}/db_req_log/${uid}/l${Math.floor(rec.at / 1000) % DB_REQ_LOG_SLOTS}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: 'req', app: rec.app, at: rec.at, name: rec.name || '', memo: rec.memo }), signal: tmoSignal(10000) }); }
   catch (e) { console.warn('[출입증 요청] 보관 기록을 남기지 못함(요청은 보냄)', e && e.message); }
 }
-//  콘앱 폰의 부탁(창구 op ask — 새 요청 req · 이름과 연락처 who · 시간 연장 ext). 답을 잃으면 내 칸을 다시 읽어 적혔는지 본다. 보낸 번호는 어디에도 남기지 않는다.
+//  콘앱 폰의 부탁(창구 op ask — 새 요청 req · 이름과 연락처 who · 시간 연장 ext · 메시지 읽음과 알림 번호 note). 답을 잃으면 내 칸을 다시 읽어 적혔는지 본다. 보낸 번호는 어디에도 남기지 않는다.
 //    prev = 보내기 전에 읽어 둔 칸의 때 { at, whoAt, extAt, name }
 export async function sendConeAsk(o, { getToken, fetchImpl, url, prev = {} } = {}) {
   const f = fetchImpl || ((u, i) => fetch(u, { signal: tmoSignal(20000), ...i }));   // 부른 쪽 신호가 있으면 그것
@@ -296,7 +296,9 @@ export async function sendConeAsk(o, { getToken, fetchImpl, url, prev = {} } = {
     if (s === 401 || s === 404 || j.why === '모르는 요청' || (s >= 400 && s < 500 && !j.why)) return { ok: false, reason: CONE_SEND_LATER, status: s };
     if (s >= 400 && s < 500) return { ok: false, reason: String(j.why), status: s };
     const c = await readMyDbReq('cone', fetchImpl).catch((e) => { console.warn('[콘앱 부탁] 적혔는지 읽지 못함', e && e.message); return null; });
-    const x = c && (o.kind === 'req' ? c.st === 'wait' && c.at !== prev.at && c : o.kind === 'who' ? c.who && c.who.at !== prev.whoAt && c.who.nm === o.who.nm && c.who : c.ext && c.ext.at !== prev.extAt && c.ext.until === o.until && c.ext);
+    //  note — read 는 그 글에 읽은 때가 있는가 · tok 은 칸의 번호가 같은가(빈 글이면 번호가 없는가)
+    const noted = (v) => (!o.read || (v.msg && v.msg.at === o.read && v.msg.readAt)) && (o.tok === undefined || (o.tok ? v.push && v.push.tok === o.tok : !v.push));
+    const x = c && (o.kind === 'note' ? noted(c) && { at: (o.read && c.msg.readAt) || (c.push && c.push.at) || c.at } : o.kind === 'req' ? c.st === 'wait' && c.at !== prev.at && c : o.kind === 'who' ? c.who && c.who.at !== prev.whoAt && c.who.nm === o.who.nm && c.who : c.ext && c.ext.at !== prev.extAt && c.ext.until === o.until && c.ext);
     if (!x) return { ok: false, reason: '답을 받지 못했습니다. 신호를 확인하고 다시 눌러 주세요.', status: s };   // 5xx·시간 초과의 창구 글에는 영어·저장 자리·관리앱 말이 섞여 있어 싣지 않는다
     done = { at: Number(x.at), memo: String(x.memo || '') };
   }

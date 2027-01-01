@@ -1,7 +1,7 @@
 // 새 «출입» 장의 창구 읽기·누름 손 — reqList·past 를 읽고, 열기·거부·막기를 보낸다. 늦게 온 옛 목록은 버리고, 거절·답 없음이면 목록을 다시 읽어 실제 상태를 본다. 판정은 ownerGate.js 한 벌
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dbReqCall } from './guardApi.js';
-import { actBody, actDone, closeText, cutLineOf, mergeRow } from './ownerGate.js';
+import { actBody, actDone, closeText, cutLineOf, mergeRow, msgDone } from './ownerGate.js';
 import { GATE_CHANGED_EVENT } from './gateSwitch.js';
 
 const WATCH_MS = 10 * 60e3, EVERY_MS = 30000;
@@ -39,6 +39,24 @@ export async function sendAct(row, act, opt, readNow) {
   const cur = j.ok && j.row ? j.row : ((fresh && fresh.rows) || []).find((r) => r.uid === row.uid && r.app === row.app);
   if (done && opt.until && cur && cur.exp && Math.abs(cur.exp - opt.until) > 60e3) said = { kind: 'err', text: `${title} 열려 있지만 고른 때로 바뀌지 않았습니다. ${closeText(cur.exp, Date.now())}에 닫힙니다.` };
   return { j, kind, done, fresh, said };
+}
+
+/**
+ * 콘앱 폰 한 대에 메시지 — 창구(op msg)에 보내고, 답이 없거나 거절이면 readNow() 로 목록을 다시 읽어 실제를 본다. 새 장과 지금 화면(DbReqPanel)이 같이 쓴다.
+ *   row = 화면이 본 줄(앞 글의 때를 was 로 함께) · text = msgClean 으로 손질한 글 → { j, done: true|false|null(모름), fresh, said }
+ */
+export async function sendMsg(row, text, title, readNow) {
+  const was = row.msg ? row.msg.at : 0;
+  const j = await call('msg', { app: 'cone', uid: row.uid, text, was });
+  let done = !!j.ok, fresh = null;
+  if (!(j.ok && j.row)) {
+    fresh = await readNow();
+    if (!j.ok) done = msgDone(fresh, row, text, was);
+  }
+  const said = done
+    ? { kind: 'ok', text: `${j.ok ? '' : `${j.noAnswer ? '창구 답은 없었지만 ' : ''}다시 읽어 보니 됐습니다. `}${title} 메시지를 보냈습니다.` }
+    : { kind: 'err', text: done === null ? `${title} 메시지를 보냈는지 확인하지 못했습니다 — ${j.why || ''}` : `${title} 메시지를 보내지 못했습니다 — ${j.why || '창구가 답하지 않았습니다'}` };
+  return { j, done, fresh, said };
 }
 
 /** on = 새 장을 골랐다 · open = «출입» 탭이 떠 있다 · need = 인원 관리처럼 목록만 있으면 되는 탭 */
@@ -126,6 +144,15 @@ export default function useGateData({ on, open, need }) {
     return { done: !!done, said: out, already };
   };
 
+  /** 콘앱 메시지 한 건 — 보냈으면 10분 동안 30초마다 다시 읽어 «읽음»이 저절로 뜨게 한다(past 는 안 읽는다) */
+  const pressMsg = async (row, text, title) => {
+    const r = await sendMsg(row, text, title, readNow);
+    if (r.fresh) { setList(r.fresh); setStale(''); } else setList(mergeRow(listRef.current, r.j.row));
+    setSaid(r.said);
+    if (r.done) setWatch(Date.now() + WATCH_MS);
+    return { done: !!r.done, said: r.said };
+  };
+
   const refresh = useCallback(() => read(), [read]);
-  return { list, past, stale, busy, said, setSaid, reload, refresh, locked, press };
+  return { list, past, stale, busy, said, setSaid, reload, refresh, locked, press, pressMsg };
 }

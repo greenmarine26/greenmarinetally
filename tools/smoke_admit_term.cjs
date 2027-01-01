@@ -346,7 +346,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await part('[11] 보통 폰은 앞 판 창구와 글자까지 같다', async () => {
     let src = ''; try { src = require('child_process').execFileSync('git', ['show', 'da31aeff:server/claude-proxy/admit.js'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { console.log('  — 앞 판(da31aeff)을 꺼낼 수 없는 사본이라 이 묶음을 건너뜀'); return; }
     const mod = new Module('/old/admit.js'); mod.paths = module.paths; mod._compile(src, '/old/admit.js'); const OLD = mod.exports;
-    const NEWROW = ['mode', 'life', 'noExp', 'who', 'ext', 'want'], NEWLOG = ['exp', 'was', 'ask', 'reason', 'life'];
+    const NEWROW = ['mode', 'life', 'noExp', 'who', 'ext', 'want', 'msg', 'alarm'], NEWLOG = ['exp', 'was', 'ask', 'reason', 'life'];
     const strip = (v) => { const x = copy(v); for (const r of [...(x.rows || []), ...(x.row ? [x.row] : [])]) if (r.app === 'cone') NEWROW.forEach((k) => delete r[k]); for (const mo of x.months || []) for (const r of mo.rows) if (r.app === 'cone') NEWLOG.forEach((k) => delete r[k]); if (x.code === 'expired') delete x.why; return JSON.stringify(x); };
     const bare = (t) => { const x = copy(t); for (const l of Object.values(x.db_req_log || {})) for (const r of Object.values(l)) if (r.app === 'cone') NEWLOG.forEach((k) => delete r[k]); return JSON.stringify(x); };
     const S = { db_req: { tally: { TW: R({ at: NOW - H }), TN: R({ at: NOW - H, dev: 'tallydev0002' }), TO: R({ st: 'ok', at: OPEN, memo: `번호 ${PH}` }), B: R({ st: 'ok', at: OPEN }) }, cone: { CW: C({ at: NOW - H }), CN: C({ at: NOW - H }), CO: okCell(), CE: okCell({ exp: NOW - 1 }), CR: C({ st: 'revoked' }), NX: C({ st: 'ok' }), B: okCell(), OW2: C({ at: NOW - H }), CL: okCell({ exp: NOW + 5 * DAY }) } },

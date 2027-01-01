@@ -688,6 +688,15 @@ body.tw-on{overflow:hidden;}
   .cx-soon button{flex:none; width:auto; min-width:44px; min-height:44px; margin:0; padding:0 12px; border-radius:8px; border:1px solid #B45309; background:#fff; color:#111827; font-family:inherit; font-size:15px; font-weight:900;}
   #cx-pick{position:fixed; left:0; right:0; top:0; bottom:calc(68px + var(--cx-bar, 0px)); z-index:35; overflow-y:auto; background:var(--bg); padding:10px 12px; -webkit-overflow-scrolling:touch;}
   #cx-pick[hidden]{display:none;}
+  /* ★ 3.19 관리자 메시지와 알림 안내 — 1시간 전 줄과 같은 상자(배 고르는 화면에서도 보인다), 세로로 쌓는다 */
+  .cx-soon.cx-msg{flex-direction:column; align-items:stretch; gap:5px; padding:6px 10px; word-break:keep-all; overflow-wrap:anywhere;}
+  .cx-msg .mh{font-size:14px; line-height:19px; font-weight:900;}
+  .cx-msg .mt{font-size:16px; line-height:22px; font-weight:800;}
+  .cx-msg .ms{font-size:14px; line-height:20px; font-weight:700;}
+  .cx-msg .mb{display:flex; gap:6px;}
+  .cx-soon.cx-msg button{flex:1 1 0; width:100%; min-height:48px;}
+  .cx-soon.cx-msg > button{flex:0 0 auto;}
+  #cxNotiBox .cx-noti p{color:var(--dim);}
   /* 닫히기 1시간 전 한 줄은 배 고르는 화면에서도 보인다 */
   body[data-tab="sig"]:has(#cx-pick:not([hidden])) .cx-late:has(.cx-soon){top:0; z-index:36;}
   body[data-tab="sig"].cx-late-on:has(.cx-late .cx-soon) #cx-pick{padding-top:calc(10px + var(--cx-late, 0px));}
@@ -873,7 +882,7 @@ body.tw-on{overflow:hidden;}
       if(mine.hit){ renderIfChanged(); return; }
       if(mine.tries<4){ clearTimeout(mine.tm); mine.tm=setTimeout(function(){
         if(CUT!==mine || G.state!=='blocked') return;
-        window.DbPass.myReq('cone').then(function(v){ if(CUT!==mine || G.state!=='blocked' || RQ.busy) return; setQ(v); renderIfChanged(); },
+        myCell().then(function(v){ if(CUT!==mine || G.state!=='blocked' || RQ.busy) return; setQ(v); renderIfChanged(); },
           function(e){ console.warn('[콘앱 사용 요청] 내 요청 상태 읽기 실패',e); if(CUT===mine) lookCut(); });
       },15000); }
     });
@@ -882,7 +891,7 @@ body.tw-on{overflow:hidden;}
     var gen=RQ.gen, fail=function(e){ console.warn('[콘앱 사용 요청] 상태 확인 실패(다음에 다시 봅니다)',e); if(G.state==='blocked' && gen===RQ.gen){ RQ.askFail=true; renderIfChanged(); } };
     if(enforced()) return window.DbPass.recheck().then(function(st){ if(st&&st.state==='ok'){ applyEnforced(st); return null; }
       if(st&&st.state==='blocked') G.code=st.code||'';
-      return window.DbPass.myReq('cone').then(function(q){ if(G.state!=='blocked' || gen!==RQ.gen || RQ.busy) return; RQ.askFail=!!(st&&st.state==='error'); RQ.readErr=''; setQ(q); renderIfChanged(); }); }).catch(fail);
+      return myCell().then(function(q){ if(G.state!=='blocked' || gen!==RQ.gen || RQ.busy) return; RQ.askFail=!!(st&&st.state==='error'); RQ.readErr=''; setQ(q); renderIfChanged(); }); }).catch(fail);
     return net('cone_allow/'+encodeURIComponent(dev),{cache:'no-store'}).then(function(v){
       if(v && typeof v==='object'){ lsSet('coneAllowOk',dev); cached=true; hide(); return null; }
       return net(U.useReqPath('cone',dev),{cache:'no-store'}).then(function(r){ if(G.state!=='blocked' || gen!==RQ.gen || RQ.busy) return; RQ.askFail=false; RQ.readErr=''; RQ.rec=(r&&typeof r==='object')?r:null; renderIfChanged(); });
@@ -1049,12 +1058,14 @@ body.tw-on{overflow:hidden;}
       if(quick){ if(U.coneModeOf(old)!=='general'){ ask.keep=true; mode=U.coneModeOf(old); } }   // 칸에 남은 이름·연락처는 다시 묻지 않는다
       else if(RQ.mode!=='general'){ var w=U.coneWho(RQ); if(!w.ok){ RQ.err=w.why; renderReq(); return; } ask.who=w.who; mode=w.who.mode; }
       if(RQ.want){ var want=U.coneFromInput(RQ.want), now=Date.now(), bad=U.coneUntilWhy(want,now,mode,now); if(bad){ RQ.err=bad; renderReq(); return; } ask.want=want; }
-      var plain=!ask.keep&&!ask.who&&!ask.want&&String(RQ.memo||'').replace(/\P{Nd}/gu,'').length<=7, body={app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''};
+      //  3.19: 관리자 글이 있는 폰은 창구 길로 보낸다 — 폰이 칸을 통째로 새로 쓰면 글이 지워진다(창구가 옮겨 적는다)
+      var plain=!ask.keep&&!ask.who&&!ask.want&&!hasMsg()&&String(RQ.memo||'').replace(/\P{Nd}/gu,'').length<=7, body={app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''};
       // 3.12-04: 알림 허락은 누름 안에서 먼저 묻고, 요청서는 답을 기다리지 않고 바로 보낸다. 주소가 나오면 tok 한 칸만 붙인다.
-      var permE=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
+      //  3.19: 검수앱 알림을 쓰는 폰은 콘앱 번호를 받지 않는다(같은 자리를 써서 검수앱 알림이 끊길 수 있다) — 허락도 묻지 않고 알림 없이 보낸다
+      var tally=tallyPush(), permE=(!tally&&U.askNotifyPerm)?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
       var seq=++NT.seq; NT.pend=true; NT.tok=''; NT.why='';
       RQ.busy=true; RQ.err=''; RQ.why=''; RQ.gen++; renderReq();
-      var tokP=U.useReqPushToken?U.useReqPushToken({permP:permE,getTok:conePushTok,permMs:U.REQ_PERM_MS}):Promise.resolve({tok:'',why:'unsupported'});
+      var tokP=tally?Promise.resolve({tok:'',why:'tally'}):U.useReqPushToken?U.useReqPushToken({permP:permE,getTok:conePushTok,permMs:U.REQ_PERM_MS}):Promise.resolve({tok:'',why:'unsupported'});
       var sent=plain ? window.DbPass.sendReq({app:'cone',memo:RQ.memo,dev:dev,ver:window.__CONEV||''})
         : window.DbPass.ask(Object.assign(ask,body,{promise:true}),{at:RQ.raw&&RQ.raw.at,name:RQ.raw&&RQ.raw.name});
       sent.then(function(r){
@@ -1069,10 +1080,10 @@ body.tw-on{overflow:hidden;}
       }).catch(function(e){ NT.pend=false; RQ.busy=false; RQ.gen++; RQ.err=sendFailText(e); renderReq(); });
       return;
     }
-    var permP=U.askNotifyPerm?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
+    var tallyO=tallyPush(), permP=(!tallyO&&U.askNotifyPerm)?U.askNotifyPerm(window.Notification):Promise.resolve('unsupported');
     RQ.busy=true; RQ.err=''; RQ.why=''; RQ.gen++; renderReq();
     var b=null;
-    (U.useReqPushToken?U.useReqPushToken({permP:permP,getTok:conePushTok}):Promise.resolve({tok:'',why:'unsupported'})).then(function(pt){
+    (tallyO?Promise.resolve({tok:'',why:'tally'}):U.useReqPushToken?U.useReqPushToken({permP:permP,getTok:conePushTok}):Promise.resolve({tok:'',why:'unsupported'})).then(function(pt){
       if(pt.why!=='ok') console.warn('[콘앱 사용 요청] 결과 알림 없이 보냅니다 —',pt.why,pt.err||'');
       RQ.why=pt.why;
       b=U.buildUseReq({kind:'cone',id:dev,promise:true,memo:RQ.memo,ver:window.__CONEV||'',tok:pt.tok},Date.now());
@@ -1105,7 +1116,7 @@ body.tw-on{overflow:hidden;}
       if(G.state!=='blocked') return;
       if(!okLib){ RQ.lib='fail'; renderReq(); return; }
       RQ.lib='ok';
-      if(enforced()){ window.DbPass.myReq('cone').then(function(q){ if(G.state!=='blocked') return; setQ(q); renderReq(); if(asking()) startPoll(); },
+      if(enforced()){ myCell().then(function(q){ if(G.state!=='blocked') return; setQ(q); renderReq(); if(asking()) startPoll(); },
         function(e){ console.warn('[콘앱 사용 요청] 내 요청 상태 읽기 실패',e); if(G.state!=='blocked') return; RQ.rec=null; RQ.readErr=U.USE_REQ_TEXT.readFail; renderReq(); }); return; }   // 3.11 잠근 판
       var p=U.useReqPath('cone',dev);
       if(!p){ RQ.rec=null; renderReq(); return; }
@@ -1136,6 +1147,7 @@ body.tw-on{overflow:hidden;}
     } else {
       var tab='min-height:48px;padding:4px 6px;border-radius:10px;border:1px solid #3a4552;background:transparent;color:#c3ccd6;font-size:14px;font-weight:500';
       html=wrap
+        +(kind==='blocked'?'<div id="coneMsg" style="display:contents"></div>':'')   // 3.19: 관리자 메시지(renderReq 가 다시 그려도 남는다)
         +'<div id="coneReq" style="display:flex;flex-direction:column;gap:14px"></div>'   // 3.08: 사용 요청서(renderReq 가 채운다)
         +'<div style="flex:1 1 auto"></div>'
         +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'
@@ -1151,7 +1163,7 @@ body.tw-on{overflow:hidden;}
     var fold=function(btnId,panelId){ var b=document.getElementById(btnId), p=document.getElementById(panelId); if(!b||!p) return;
       b.onclick=function(){ var open=p.style.display==='none'; p.style.display=open?'flex':'none'; b.setAttribute('aria-expanded',open?'true':'false'); if(open&&p.scrollIntoView) p.scrollIntoView({block:'nearest'}); }; };
     fold('coneWhyBtn','coneWhy'); fold('coneQrBtn','coneQrBox');
-    if(kind==='blocked'){ drawQr(); loadReq(); } else { stopPoll(); stopCut(); }   // 3.08: 막힌 화면이면 사용 요청서를 채운다
+    if(kind==='blocked'){ paintMsg(); drawQr(); loadReq(); } else { stopPoll(); stopCut(); }   // 3.08: 막힌 화면이면 사용 요청서를 채운다
   }
   function hide(){ G.state='ok'; stopPoll(); stopCut(); clearTimeout(G.checkTm); if(box){ box.remove(); box=null; document.documentElement.style.overflow=''; }
     if(window.__coneOnOpen){ try{ window.__coneOnOpen(); }catch(e){ console.warn('[콘앱 3.13] 열린 뒤 다시 받기 실패',e); } } }   // 3.13: 막힘·끊김 화면에서 열리면 못 받은 목록을 다시 받는다
@@ -1159,7 +1171,8 @@ body.tw-on{overflow:hidden;}
   function enforced(){ return !!(window.DbPass&&window.DbPass.enforce); }
   // ── 열려 있는 폰 — 더보기 «사용 시간», 연장 요청 · 이름과 연락처 양식, 닫히기 1시간 전 한 줄. 소유자·주인 기기와 잠그기 전 판에는 없다
   var ME={cell:null,reading:false,form:'',busy:false,err:'',why:'',d:'',t:'',mode:'contact',nm:'',ph:'',tm:'',tmEtc:'',promise:false,soonX:0,soonAsked:0,openAsk:0,poll:0};
-  function useOn(){ return enforced() && G.state==='ok' && !!U && G.how!=='owner' && lsGet('tallyAccessSkip')!=='1' && !!(G.exp||G.life); }
+  function mine(){ return enforced() && G.state==='ok' && !!U && G.how!=='owner' && lsGet('tallyAccessSkip')!=='1'; }   // 3.19: 열려 있는 남의 폰(닫히는 때를 모르는 폰도)
+  function useOn(){ return mine() && !!(G.exp||G.life); }
   //  닫힐 때의 시계 — 긴 기간은 한 번에 걸 수 없어 30분씩 끊어 건다. 1시간 전과 닫힐 때에는 창구에 다시 묻는다(그새 늘었으면 화면을 덮지 않는다)
   function arm(){
     clearTimeout(G.expTm); if(G.state!=='ok' || !G.exp) return;
@@ -1173,7 +1186,7 @@ body.tw-on{overflow:hidden;}
     }, Math.max(1000,Math.min(next,1800000)));
   }
   function useOpen(){
-    if(!enforced() || G.how==='owner' || lsGet('tallyAccessSkip')==='1' || !(G.exp||G.life)){ paintUse(); return; }
+    if(!enforced() || G.how==='owner' || lsGet('tallyAccessSkip')==='1'){ paintUse(); return; }   // 3.19: 닫히는 때를 모르는 폰도 칸을 읽는다(관리자 글)
     loadU(function(ok){
       if(!ok || G.state!=='ok') return;
       paintUse();
@@ -1183,9 +1196,9 @@ body.tw-on{overflow:hidden;}
   }
   function waiting(c){ var x=c&&c.ext, w=c&&c.who; return (x&&x.st==='wait')||(w&&w.st==='wait') ? [x&&x.st, x&&x.at, w&&w.st, w&&w.at].join() : ''; }
   function useCell(){
-    if(!useOn() || ME.reading) return;
+    if(!mine() || ME.reading) return;
     ME.reading=true;
-    window.DbPass.myReq('cone').then(function(q){
+    myCell().then(function(q){
       var was=waiting(ME.cell); ME.reading=false; ME.cell=(q&&typeof q==='object')?q:null; paintUse();
       if(was && was!==waiting(ME.cell)) check();   // 관리자 답이 왔다 — 새 닫히는 때를 창구에서 받는다
       pollUse();
@@ -1213,6 +1226,7 @@ body.tw-on{overflow:hidden;}
   function paintCard(){
     var el=document.getElementById('cxUseBox'); if(!el) return;
     var h=useOn()?useCard():''; el.hidden=!h; if(el._h!==h){ el._h=h; el.innerHTML=h; }
+    paintNoti();
   }
   function paintUse(){
     if(!useOn() && ME.form) closeForm();
@@ -1225,6 +1239,163 @@ body.tw-on{overflow:hidden;}
     if(!useOn() || !G.exp || left>3600e3 || left<=0 || ME.soonX===G.exp) return '';
     return '<div data-cone-soon="1" role="status" class="cx-soon"><span><em>'+esc(U.coneWhen(G.exp,Date.now()))+'에 닫힙니다.</em> <em>'+esc(U.coneLeft(left))+'.</em></span>'
       +'<button type="button" data-soon-ext="1">연장 요청</button><button type="button" data-soon-x="1" aria-label="닫기">✕</button></div>';
+  }
+  // ── ★ ConeOne 3.19 — 관리자 메시지와 알림 허용. 글은 내 요청 칸의 msg { at, text, readAt }, 알림 번호는 push { tok, at }(둘 다 창구만 쓴다 · 폰은 op ask note 로 부탁한다).
+  //    검수앱 알림을 쓰는 폰(gm_push_token_v1)은 콘앱 번호를 받지 않는다 — 두 앱이 번호를 한 자리에 두어 검수앱 알림이 끊길 수 있다.
+  //    허락 창은 [알림 허용]·[알림 켜기]·[사용 요청하기]를 누른 때에만 부른다. syncPush 는 이미 허락한 폰의 번호를 조용히 맞출 뿐이다.
+  var MS={cell:null,uid:'',hidden:'',busy:{},again:{},asking:false,laterNow:false,said:'',syncing:false,syncN:0};
+  var LATER_MS=7*86400e3, PUSH_OLD_MS=7*86400e3, isPushStr=function(v){ return typeof v==='string' && /^[A-Za-z0-9:_-]{20,4096}$/.test(v); };
+  function uidNow(){ return (window.DbPass&&window.DbPass.uid&&window.DbPass.uid())||''; }
+  function jsonGet(k){ try{ var v=JSON.parse(lsGet(k)||'null'); return v&&typeof v==='object'?v:null; }catch(e){ return null; } }
+  function tallyPush(){ return !!lsGet('gm_push_token_v1'); }
+  function myCell(){ return window.DbPass.myReq('cone').then(function(q){ try{ noteCell(q); }catch(e){ console.warn('[콘앱 메시지] 내 칸의 글을 그리지 못했습니다',e); } return q; }); }
+  function msgOf(){ var q=MS.cell, g=q&&MS.uid===uidNow()&&q.msg; return g&&typeof g.text==='string'&&g.text&&Number(g.at)>0 ? g : null; }
+  function hasMsg(){ return !!msgOf(); }
+  function unreadMsg(){
+    var g=msgOf(); if(!g || g.readAt) return null;
+    var key=MS.uid+'|'+g.at; return (MS.hidden===key || lsGet('coneMsgRead')===key) ? null : g;
+  }
+  function msgWhen(at){
+    var k=new Date(Number(at)+9*3600e3), n=new Date(Date.now()+9*3600e3), hm=k.toISOString().slice(11,16);
+    return k.toISOString().slice(0,10)===n.toISOString().slice(0,10) ? hm : (k.getUTCMonth()+1)+'월 '+k.getUTCDate()+'일 '+hm;
+  }
+  function msgHtml(){
+    if(!enforced() || !(G.state==='blocked' || mine())) return '';
+    var g=unreadMsg(); if(!g) return '';
+    return '<div data-cone-msg="'+Number(g.at)+'" role="status" class="cx-soon cx-msg"><div class="mh">관리자 메시지 · '+esc(msgWhen(g.at))+'</div><div class="mt">'+esc(g.text)+'</div>'
+      +'<button type="button" data-msg-ok="'+Number(g.at)+'">확인</button></div>';
+  }
+  function paintMsg(){
+    var el=document.getElementById('coneMsg');
+    if(el){ var h=G.state==='blocked'?msgHtml():''; if(el._h!==h){ el._h=h; el.innerHTML=h; } }
+    paintNoti();
+    if(window.cxLatePaint) window.cxLatePaint();
+  }
+  function noteCell(q){
+    MS.cell=(q&&typeof q==='object')?q:null; MS.uid=uidNow();
+    var g=msgOf();
+    //  눌렀는데(저장값) 칸에는 읽음이 없다 — 신호가 없던 때다. 화면 한 번 열 때 한 번 다시 보낸다
+    if(g && !g.readAt){ var key=MS.uid+'|'+g.at; if(lsGet('coneMsgRead')===key && !MS.busy[key] && !MS.again[key]){ MS.again[key]=true; sendRead(g.at); } }
+    paintMsg();
+    syncPush();
+  }
+  function sendRead(at){
+    var key=uidNow()+'|'+at; if(MS.busy[key]) return;
+    MS.busy[key]=true;
+    window.DbPass.ask({kind:'note',read:Number(at)}).then(function(r){
+      MS.busy[key]=false;
+      if(!r||!r.ok){ console.warn('[콘앱 메시지] 읽음을 남기지 못함 — 다음에 다시 보냅니다',r&&r.reason); if(r&&r.status===409) myCell().catch(function(e){ console.warn('[콘앱 메시지] 새 글 읽기 실패',e); }); return; }
+      if(MS.cell&&MS.cell.msg&&MS.cell.msg.at===Number(at)) MS.cell.msg.readAt=r.at;
+    },function(e){ MS.busy[key]=false; console.warn('[콘앱 메시지] 읽음을 남기지 못함 — 다음에 다시 보냅니다',e); });
+  }
+  function msgDone(at){
+    var key=uidNow()+'|'+at; MS.hidden=key; lsSet('coneMsgRead',key);
+    paintMsg(); sendRead(at);
+  }
+  //  알림 — 'off'(소유자·열리지 않음) · 'tally' · 'ios'(홈 화면에 추가 전) · 'none' · 'on' · 'deny' · 'ask'
+  function notiState(){
+    if(!mine()) return 'off';
+    return notiOfPhone();
+  }
+  function notiOfPhone(){
+    if(tallyPush()) return 'tally';
+    if(typeof isIOS!=='function' || typeof isStandalone!=='function') return 'off';   // 본 화면 코드가 아직 안 읽혔다 — 다음 그리기에서 본다
+    if(isIOS() && !isStandalone()) return 'ios';
+    if(!('Notification' in window) || !navigator.serviceWorker || !('PushManager' in window)) return 'none';
+    var p=window.Notification.permission; return p==='granted'?'on':p==='denied'?'deny':'ask';
+  }
+  var NOTI_IOS='아이폰은 홈 화면에 추가한 콘앱에서만 알림을 받습니다. 추가한 콘앱을 처음 열면 사용 요청을 한 번 더 보내야 할 수 있습니다.';
+  var NOTI_WHY='관리자 메시지를 폰 알림으로 받으려면 허용이 필요합니다.';
+  function laterDue(){
+    if(MS.laterNow) return false;
+    var v=jsonGet('coneNotiLater'); if(!v || !(Number(v.n)>0)) return true;
+    return Number(v.n)===1 && Date.now()-Number(v.at)>=LATER_MS;
+  }
+  function laterPut(){ var v=jsonGet('coneNotiLater'); MS.laterNow=true; lsSet('coneNotiLater',JSON.stringify({n:((v&&Number(v.n))||0)+1,at:Date.now()})); }
+  function notiHtml(){
+    if(!mine()) return '';
+    if(MS.said) return '<div data-cone-notisaid="1" role="status" class="cx-soon"><span>'+esc(MS.said)+'</span><button type="button" data-noti-close="1" aria-label="닫기">✕</button></div>';
+    var st=notiState(); if((st!=='ask' && st!=='ios') || !laterDue()) return '';
+    return '<div data-cone-noti="'+st+'" role="status" class="cx-soon cx-msg">'
+      +(st==='ask' ? '<div class="mh">알림을 허용해 주세요</div><div class="ms">'+NOTI_WHY+'</div>' : '<div class="ms">'+NOTI_IOS+'</div>')
+      +'<div class="mb">'+(st==='ask' ? '<button type="button" data-noti-on="1">알림 허용</button>' : '<button type="button" data-noti-guide="1">추가하는 법</button>')
+      +'<button type="button" data-noti-later="1">나중에</button></div></div>';
+  }
+  function notiCard(){
+    var st=notiState(); if(st==='off') return '';
+    //  허락만으로는 «켜짐»이 아니다 — 내 칸에 번호가 있을 때만. 칸을 아직 못 읽었거나 칸이 없으면 켜졌다고도 켜겠다고도 하지 않는다
+    var q=MS.uid===uidNow()?MS.cell:null;
+    var body = st==='on' ? (!q ? '<p>'+(MS.uid===uidNow()&&MS.uid?'허용은 되었습니다.':'알림을 허용한 폰입니다.')+'</p>'
+          : q.push&&q.push.tok ? '<b>알림이 켜져 있습니다</b>' : '<p>허용은 되었습니다. 콘앱을 열 때 마저 켭니다.</p>')
+      : st==='ask' ? '<p>'+NOTI_WHY+'</p><button type="button" class="go" data-noti-on="1">알림 켜기</button>'
+      : st==='deny' ? '<p>폰에서 콘앱 알림을 막아 두었습니다. '+((typeof isIOS==='function'&&isIOS())?'설정 › 알림 › 콘앱':'폰 설정의 앱 › 콘앱(없으면 크롬) › 알림')+'에서 허용으로 바꾸고 콘앱을 다시 여세요.</p>'
+      : st==='ios' ? '<p>'+NOTI_IOS+'</p><button type="button" data-noti-guide="1">추가하는 법</button>'
+      : st==='none' ? '<p>이 폰은 알림을 받을 수 없습니다. 콘앱을 열면 메시지가 보입니다.</p>'
+      : '<p>이 폰은 검수앱 알림을 쓰고 있어 콘앱 알림은 켜지 않습니다.</p>';
+    return '<div class="cx-cap">알림</div><section class="cx-use cx-noti" data-noti-state="'+st+'">'+body+(MS.said?'<p data-noti-said="1" role="status">'+esc(MS.said)+'</p>':'')+'</section>';
+  }
+  function paintNoti(){
+    var el=document.getElementById('cxNotiBox'); if(!el) return;
+    var h=notiCard(); el.hidden=!h; if(el._h!==h){ el._h=h; el.innerHTML=h; }
+  }
+  function pushKeep(tok){
+    var at=Date.now(); lsSet('conePush',JSON.stringify({uid:uidNow(),tok:tok,at:at}));
+    if(MS.cell) MS.cell.push={tok:tok,at:at};
+  }
+  //  켠 뒤의 결과 한 줄은 10초 뒤 저절로 걷는다. 굴려서 보던 중이면 걷힌 높이만큼 굴림을 되돌려 보던 줄이 제자리에 있게 한다
+  var SAID_MS=10000;
+  function saidClear(){
+    if(!MS.said) return;
+    var bar=document.getElementById('cxLate'), sc=document.body.getAttribute('data-tab')==='sig'?document.getElementById('cx-sig'):document.scrollingElement;
+    var top=sc?sc.scrollTop:0, h0=bar&&!bar.hidden?bar.offsetHeight:0;
+    MS.said=''; paintMsg();
+    var d=h0-(bar&&!bar.hidden?bar.offsetHeight:0);
+    if(top>0 && d>0) sc.scrollTop=Math.max(0,top-d);
+  }
+  //  [알림 허용] — 누름 안에서 기다리지 않고 먼저 허락 창을 부른다
+  function notiOn(){
+    if(MS.asking || notiState()!=='ask' || !U.askNotifyPerm) return;
+    var permP=U.askNotifyPerm(window.Notification), later='허용은 되었습니다. 다음에 콘앱을 열 때 마저 켭니다.';
+    MS.asking=true; MS.said='';
+    var end=function(say){ MS.asking=false; MS.said=say; paintMsg(); clearTimeout(MS.saidT); if(say) MS.saidT=setTimeout(saidClear,SAID_MS); };
+    U.useReqPushToken({permP:permP,getTok:conePushTok,permMs:U.REQ_PERM_MS}).then(function(pt){
+      if(pt.why==='ok') return window.DbPass.ask({kind:'note',tok:pt.tok}).then(function(r){
+        if(r&&r.ok){ pushKeep(pt.tok); end('알림을 켰습니다.'); } else { console.warn('[콘앱 알림] 번호를 남기지 못함',r&&r.reason); end(later); } });
+      console.warn('[콘앱 알림] 번호를 받지 못함 —',pt.why,pt.err||'');
+      if(pt.why==='denied') end('알림이 막혀 있습니다. 켜는 길은 [더보기]에 있습니다.');
+      else if(pt.why==='nogrant' || pt.why==='timeout'){ laterPut(); end(''); }   // 답 없이 닫음 — [나중에]와 같게
+      else if(pt.why==='unsupported') end('이 폰은 알림을 받을 수 없습니다. 콘앱을 열면 메시지가 보입니다.');
+      else end(later);
+      return null;
+    }).catch(function(e){ console.warn('[콘앱 알림] 켜기 실패',e); end(later); });
+  }
+  //  조용한 맞춤 — 허락 창을 부르지 않는다. 화면 한 번에 세 번까지, 한 번에 하나
+  function syncPush(){
+    var q=MS.cell; if(!q || MS.syncing || MS.asking || MS.syncN>=3) return;
+    if(!enforced() || G.how==='owner' || lsGet('tallyAccessSkip')==='1') return;
+    var st=(G.state==='ok'||G.state==='blocked') ? notiOfPhone() : 'off'; if(st==='off') return;
+    var has=!!(q.push&&q.push.tok), done=function(){ MS.syncing=false; };
+    var fail=function(e){ done(); console.warn('[콘앱 알림] 번호를 맞추지 못함 — 다음에 다시 봅니다',e); };
+    var send=function(tok){ return window.DbPass.ask({kind:'note',tok:tok}).then(function(r){
+      if(!r||!r.ok) throw new Error((r&&r.reason)||'창구가 받지 않음');
+      if(tok) pushKeep(tok); else { lsSet('conePush',null); if(MS.cell) delete MS.cell.push; }
+      paintNoti();   // 더보기의 «켜져 있습니다»는 칸의 번호를 본다
+    }); };
+    if(st!=='on'){ if(!has) return; MS.syncing=true; MS.syncN++; send('').then(done,fail); return; }   // 허락이 없거나 검수앱 알림 폰 — 남은 번호를 지운다
+    var uid=uidNow();
+    MS.syncing=true;
+    navigator.serviceWorker.getRegistration(location.pathname).then(function(reg){ return reg&&reg.pushManager ? reg.pushManager.getSubscription() : null; }).then(function(sub){
+      var v=jsonGet('conePush');
+      if(sub && v && v.uid===uid && v.tok && q.push && q.push.tok===v.tok && Date.now()-Number(v.at)<PUSH_OLD_MS) return null;
+      MS.syncN++;
+      return conePushTok().then(function(tok){ return isPushStr(tok) ? send(tok) : null; });
+    }).then(done,fail);
+  }
+  function topHtml(){
+    var soon=soonHtml();   // 남은 시간 글·더보기 칸도 함께 바뀐다
+    if(G.state!=='ok') return '';
+    var m=msgHtml();
+    return m+(m?'':notiHtml())+soon;   // 관리자 글이 있으면 알림 안내는 글을 확인한 뒤에
   }
   function closeForm(){ ME.form=''; ME.busy=false; ME.err=''; ME.nm=ME.ph=ME.tm=ME.tmEtc=''; ME.promise=false; renderForm(); }
   function openForm(kind,mode){
@@ -1299,7 +1470,12 @@ body.tw-on{overflow:hidden;}
     },function(e){ console.warn('[콘앱 사용 시간] 보내기 실패',e); ME.busy=false; if(ME.form===form) stop(U.CONE_SEND_LATER); });
   }
   document.addEventListener('click',function(e){
-    var t=e.target&&e.target.closest&&e.target.closest('[data-use-ext],[data-use-who],[data-use-term],[data-soon-ext],[data-soon-x]'); if(!t) return;
+    var t=e.target&&e.target.closest&&e.target.closest('[data-use-ext],[data-use-who],[data-use-term],[data-soon-ext],[data-soon-x],[data-msg-ok],[data-noti-on],[data-noti-later],[data-noti-guide],[data-noti-close]'); if(!t) return;
+    if(t.hasAttribute('data-msg-ok')){ msgDone(Number(t.getAttribute('data-msg-ok'))); return; }
+    if(t.hasAttribute('data-noti-on')){ notiOn(); return; }
+    if(t.hasAttribute('data-noti-later')){ laterPut(); paintMsg(); return; }
+    if(t.hasAttribute('data-noti-close')){ MS.said=''; paintMsg(); return; }
+    if(t.hasAttribute('data-noti-guide')){ if(window.showIosInstallGuide) window.showIosInstallGuide(); return; }
     if(t.hasAttribute('data-soon-x')){ ME.soonX=G.exp; paintUse(); return; }
     if(t.hasAttribute('data-soon-ext') && window.cxTab) window.cxTab('more');
     if(t.hasAttribute('data-use-term')) openForm('who','term'); else openForm(t.hasAttribute('data-use-who')?'who':'ext');
@@ -1309,8 +1485,9 @@ body.tw-on{overflow:hidden;}
     if((G.exp && Date.now()>=G.exp) || Date.now()-(G.askAt||0)>300e3) check();
     paintUse(); arm(); useCell();
   });
-  window.__coneUse={ soonHtml:soonHtml, open:function(){   // 더보기를 열 때 — 그새 늘거나 줄었을 수 있어 다시 묻는다(30초에 한 번)
+  window.__coneUse={ soonHtml:soonHtml, topHtml:topHtml, open:function(){   // 더보기를 열 때 — 그새 늘거나 줄었을 수 있어 다시 묻는다(30초에 한 번)
     if(!enforced() || G.state!=='ok') return;
+    paintNoti();
     if(Date.now()-ME.openAsk>30000){ ME.openAsk=Date.now(); check(); }
     useCell();
   } };
@@ -1355,13 +1532,13 @@ body.tw-on{overflow:hidden;}
 </script>
 <header>
   <h1><img src="./cone-icon-192.png" alt="" class="brand-logo" draggable="false">콘 계산기 <span class="badge">평택항 · 무료배포</span><span id="coneVerBig" class="ver-big"></span></h1>
-  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.18</span></div>
+  <div class="sub">양하·선적 플랜으로 고정장치 콘 자동 계산 <span style="opacity:.6">(주)그린마린 · ConeOne 3.19</span></div>
 </header>
 <div id="cxHead" class="cx-head"></div>
 <div id="cxLate" class="cx-late" hidden></div>
 <div id="cxMoreBox" class="cx-morebox">
   <div class="cx-btnrow"><button type="button" id="cxReload">🔄 새로고침</button><button type="button" id="cxFeedback">🔧 불편신고</button></div>
-  <div id="cxUseBox" hidden></div><div class="cx-cap">화면 밝기</div>
+  <div id="cxUseBox" hidden></div><div id="cxNotiBox" hidden></div><div class="cx-cap">화면 밝기</div>
   <div class="cx-btnrow" id="cxBright"><button type="button" data-b="1">어두움</button><button type="button" data-b="2">보통</button><button type="button" data-b="3">밝음</button><button type="button" data-b="4">사무실</button></div>
   <div class="cx-cap" id="cxBrightNote" hidden></div>
 </div>
@@ -1845,9 +2022,10 @@ function showIosInstallGuide(generic){
   m.addEventListener('click',(e)=>{ if(e.target===m||e.target.id==='iosGuideClose') m.remove(); });
 }
 
-window.__APPV='TallyOne 27.01.004';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
+window.__APPV='TallyOne 27.01.005';  // V7.61: 콘앱 버전 — cone-cargoplan.js 캐시 갱신 키 (모듈 갱신 시 같이 올릴 것). ConeOne 1.2: ConeBayGrid 추가로 번들 갱신.
 window.__APPSHOW='TallyOne 27.01';  // 머리에 보이는 검수앱 판 — build.sh 가 src/verShort.js 의 셈으로 맞춘다(손으로 고치지 않는다). __APPV 는 캐시 열쇠라 내부 번호 그대로.
-window.__CONEV='ConeOne 3.18';   // ★ 3.18 (TallyOne 27.01.002) 쓸 기간을 고른다 — 이름·연락처나 터미널을 낸 폰은 더 길게 연다
+window.__CONEV='ConeOne 3.19';   // ★ 3.19 (TallyOne 27.01.005) 관리자 메시지를 맨 위에 띄우고 [확인]하면 읽은 때가 남는다 · 알림 허용 안내(누른 때에만 허락 창) · 검수앱 알림을 쓰는 폰은 콘앱 알림을 켜지 않는다
+// (앞 판) window.__CONEV='ConeOne 3.18';   // ★ 3.18 (TallyOne 27.01.002) 쓸 기간을 고른다 — 이름·연락처나 터미널을 낸 폰은 더 길게 연다
 // (앞 판) window.__CONEV='ConeOne 3.17-02';   // ★ 3.17-02 (TallyOne 5.84-02) 미르 실번호 «해결 방법» — 고친 기록이 있는 컨만 «이미 고친 건»(mir-core)
 // (앞 판) window.__CONEV='ConeOne 3.17-01';   // ★ 3.17-01 (TallyOne 5.84-01) 미르가 신고 실에서 빠진 번호를 온전한 번호와 함께 말한다(mir-core 판정 한 벌) · 터미널 자료의 가상번호를 캔슬 의심에서 뺀다
 // (앞 판) window.__CONEV='ConeOne 3.17';   // ★ 3.17 (TallyOne 5.84) 연말 인사 카드 — 열어 쓸 수 있게 된 뒤 처음 한 번, [확인] 전까지(cone-card.js · 검수앱과 같은 판정·화면)
@@ -3087,7 +3265,7 @@ function cxLatePaint(){
       if(k) top=cxNoteHtml((k in by) ? by[k] : (seen ? M.prevPortNotice(cxVoyShape(seen), now) : null));
     }
     if(bar){
-      const soon=(window.__coneUse && window.__coneUse.soonHtml()) || '';   // 닫히기 1시간 전 한 줄이 맨 위
+      const soon=(window.__coneUse && window.__coneUse.topHtml()) || '';   // 관리자 메시지 · 알림 안내 · 닫히기 1시간 전 한 줄이 맨 위(3.19)
       cxPutHtml(bar, soon+top); bar.hidden=!(soon+top);
       cxLateMeasure();
     }

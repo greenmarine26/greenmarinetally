@@ -111,6 +111,34 @@ export const telText = (ph) => String(ph || '').replace(/^(\d{3})(\d{4})(\d{4})$
 /** 콘앱 기기인식번호 전체 «TT98 JEQB 0001» */
 export const devFull = (dev) => upDev(dev);
 
+// ── 콘앱 관리자 메시지(창구 2.4) — 새 장과 지금 화면이 같이 쓴다 ──
+export const MSG_MAX = 100;
+/** 보낼 글의 손질 — 창구(admit.js cleanMsg)와 같다. 보낸 뒤 목록의 글과 이것으로 견준다 */
+export const msgClean = (v) => String(v || '').normalize('NFC').replace(/[\s\u0000-\u001f\u007f\u200b\u200c\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, ' ').trim();
+/**
+ * 콘앱 줄 하나의 메시지 칸 — 검수앱 줄·소유자·옛 창구(줄에 msg 칸이 없음)면 null.
+ *   { can(보낼 수 있는가), why(못 보내는 까닭), device(알림을 받는 폰인가), text(마지막 글), state(«보냄 … · 읽음 …»), note(안 읽은 글의 한 마디) }
+ */
+export function msgView(row, now) {
+  if (!row || row.app !== 'cone' || row.msg === undefined || row.owner) return null;
+  const can = num(row.at) > 0, m = row.msg || null, at = (ms) => (md(ms) === md(now) ? hmText(ms) : whenText(ms, now));
+  const sent = !!(m && m.text), read = sent && num(m.readAt);
+  let note = '';
+  if (sent && !read) {
+    if (num(m.pushAt)) note = `알림 보냄 ${at(m.pushAt)}`;
+    else if (row.alarm) note = '폰 알림은 아직 안 갔습니다. 콘앱을 열면 보입니다.';
+    else if (num(row.seenAt) > num(m.at) + 6 * MIN) note = '그 뒤 콘앱에 들어왔지만 [확인]을 안 눌렀습니다. 옛 판이면 글이 안 보입니다.';
+  }
+  return { can, why: can ? '' : '요청 기록이 없는 폰이라 보낼 수 없습니다.', device: row.alarm ? '알림을 켠 폰' : '콘앱을 열어야 보임', text: sent ? m.text : '',
+    state: sent ? `보냄 ${at(m.at)} · ${read ? `읽음 ${at(m.readAt)}` : '아직 안 읽음'}` : '', note };
+}
+/** 답을 못 받아 목록을 다시 읽은 뒤 — 그 글이 적혀 있는가. was = 누를 때 본 앞 글의 때(없으면 0) · 목록을 못 읽었으면 null */
+export function msgDone(list, row, text, was) {
+  if (!rowsOf(list)) return null;
+  const r = list.rows.find((x) => sameKey(x, row));
+  return !!(r && r.msg && r.msg.text === text && r.msg.at !== was);
+}
+
 // ── 줄 하나의 판정 ──
 /** 지금 열려 있는가 — 창구가 passed 라 했고 그 뒤 닫히는 때가 지나지 않았다(화면을 켜 둔 사이 끝난 콘앱을 거른다) */
 export const isLive = (r, now) => !!r && r.passed === true && !(num(r.exp) && r.exp <= now);

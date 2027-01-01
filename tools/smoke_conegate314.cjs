@@ -57,6 +57,9 @@ async function open(browser, opt) {
       }
       if (u.pathname.endsWith('/admit')) {
         if (S.netDown || S.admit === 'down') return await route.abort();
+        //  3.19: 알림을 허락한 폰이 번호를 맞추는 부탁(kind note) — 새 창구처럼 답한다(사용 요청·허가 판정과 따로)
+        const b = JSON.parse(req.postData() || '{}');
+        if (b.op === 'ask' && b.kind === 'note') { if (S.req && b.tok) S.req.push = { tok: b.tok, at: NOW }; return await json(route, { ok: true, kind: 'note', at: NOW }); }
         if (S.admit === 'ok') return await json(route, { ok: true, admitted: true, uid: UID, exp: S.adExp });
         return await json(route, { ok: true, admitted: false, uid: UID, code: S.code, why: S.code });
       }

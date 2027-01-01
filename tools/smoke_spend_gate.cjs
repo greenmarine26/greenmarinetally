@@ -1,4 +1,4 @@
-// 창구 돈 셈 연막검사(2.1 에 생김 · 지금 창구 2.3) — 클로드 하루·한 달 셈을 DB 한 칸(db_req/ai_spend)에 적고, 셈이 안 되면 클로드를 부르지 않는가.
+// 창구 돈 셈 연막검사(2.1 에 생김 · 지금 창구 2.4) — 클로드 하루·한 달 셈을 DB 한 칸(db_req/ai_spend)에 적고, 셈이 안 되면 클로드를 부르지 않는가.
 //   가짜 DB 는 실제 Firebase REST 규격으로 답한다 — ETag 는 값의 해시이고 머리글(X-Firebase-ETag)을 보낸 읽기에만 온다 · 빈 칸은 null_etag · 조건부 PUT(if-match) 불일치 412 · PATCH 에 if-match 는 400.
 //   여러 인스턴스는 창구 모듈을 따로 여러 번 불러 흉내 낸다. 바깥으로 나가지 않는다(모르는 주소는 던진다).
 //   2.2 부터 클로드 길 앞에 문지기가 있다 — 부름마다 가짜 공개키로 서명한 증표와 산 출입증을 싣는다(문지기 자체는 smoke_gate22.cjs 가 본다).
@@ -186,7 +186,7 @@ async function suite(name, file) {
   console.log('[1] GET — ok 와 창구 번호만');
   reset(); setKst(NOON);
   let h = fresh(file), r = await call(h, undefined, { method: 'GET', origin: '' });
-  check('GET 답은 {ok:true, ver:"2.3"} 뿐이고 DB 를 건드리지 않는다', JSON.stringify(r.body) === '{"ok":true,"ver":"2.3"}' && W.dbHits === 0, r.body);
+  check('GET 답은 {ok:true, ver:"2.4"} 뿐이고 DB 를 건드리지 않는다', JSON.stringify(r.body) === '{"ok":true,"ver":"2.4"}' && W.dbHits === 0, r.body);
 
   console.log('[2] 다시 떠도 셈이 이어진다');
   reset(); setKst(NOON); W.aiReply = usage(250000, 0);   // 1달러
@@ -443,7 +443,7 @@ setInterval(() => {}, 1000);          // AbortSignal.timeout 만 남으면 노�
     check('db_req/ai_spend 칸을 여는 규칙이 없다(앱 이름은 tally·cone 만 · 아래 칸은 그 이름의 uid 만)', Object.keys(R.db_req).every((k) => ['.read', '.write', '$app'].includes(k)) && kid['.read'] === undefined && kid['.write'] === undefined && kid['.validate'] === "$app === 'tally' || $app === 'cone'" && kid.$uid['.read'] === 'auth != null && auth.uid === $uid' && /^auth != null && auth\.uid === \$uid && newData\.exists\(\)/.test(kid.$uid['.write']));
     const out = require(path.join(ROOT, 'node_modules/esbuild')).buildSync({ entryPoints: [path.join(DIR, 'index.js')], absWorkingDir: DIR, bundle: true, platform: 'node', format: 'cjs', charset: 'utf8', external: ['@google-cloud/functions-framework'], write: false, logLevel: 'error' }).outputFiles[0].text;
     const b = fs.readFileSync(path.join(DIR, 'deploy_bundle.js'), 'utf8'), nl = b.indexOf('\n');
-    check('묶음은 지금 소스를 묶은 그대로이고 머리 줄에 2.3 이 있다', b.slice(nl + 1) === out && /^\/\/ .*창구 2\.3/.test(b.slice(0, nl)));
+    check('묶음은 지금 소스를 묶은 그대로이고 머리 줄에 2.4 가 있다', b.slice(nl + 1) === out && /^\/\/ .*창구 2\.4/.test(b.slice(0, nl)));
   }
   console.error = err0;
   console.log(`\n${bad ? '✗' : '✓'} 창구 셈 연막 — 통과 ${good} · 걸림 ${bad}`);

@@ -1,13 +1,14 @@
 // 관리앱 «출입» 새 장 — 위에서부터 기다리는 요청 · 검수앱 N명 · 공용 PC · 콘앱 N대 · [끝난 기록] [내 기기]. 판정·글은 ownerGate.js, 창구 읽기·누름은 useGateData.js 가 하고 여기는 그리기만 한다
 //   그림 Main.dc.html(관리앱 출입 새 버전)의 크기·색·글. 못 읽은 것은 «없음»«0»으로 쓰지 않는다.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef, NO_LOGIN, MODE_NAME, closeText, coneName, devFull, titleOf, telText, wasLife, doneText, shownTm } from '../ownerGate.js';
+import { gateView, personUse, qrAnswer, personCounts, isLive, whenText, NAME_WARN, requestRef, NO_LOGIN, MODE_NAME, closeText, coneName, devFull, titleOf, telText, wasLife, doneText, shownTm, msgView } from '../ownerGate.js';
 import { fmtUseReqAt, USE_REQ_TEXT } from '../useReq.js';
 import { coneDevFromHash } from '../coneAllow.js';
 import { googleOwner } from '../googleOwner.js';
 import GoogleOwnerBar from './GoogleOwnerBar.jsx';
 import GateEnded from './GateEnded.jsx';
 import GateUntil, { Tel, armPress } from './GateUntil.jsx';
+import GateMsg from './GateMsg.jsx';
 import { C, BTN_LINE, Sheet, GateNotice, BackLayer } from './ownerUi.jsx';
 
 const APP = { tally: '검수앱', cone: '콘앱' };
@@ -229,6 +230,9 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
   const listRows = (list && list.rows) || [];
   const findRow = (r) => listRows.find((x) => x.uid === r.uid && x.app === r.app);
   const notice = <GateNotice notice={said} onClose={() => data.setSaid(null)} />;
+  //  콘앱 폰 한 대에 메시지 — 콘앱 줄이고 창구가 msg 칸을 줄 때만 그린다(옛 창구·검수앱 줄에는 없다). key 는 uid 로만(새로 읽기가 쓰던 글을 지우지 않게)
+  const msgBox = (r, title) => (msgView(r, now) ? <GateMsg key={r.uid} row={r} now={now} busy={busy.has(`msg/${r.uid}`)}
+    onSend={(text) => data.locked(`msg/${r.uid}`, async () => (await data.pressMsg(r, text, title)).done)} /> : null);
   //  콘앱의 기다리는 것 하나 — 새 요청(일반·이름·연락처·터미널) · 열린 폰의 신청 · 시간 연장 요청
   const askSheet = (w) => {
     const r = w.row, mode = r.mode, who = r.who || {}, locked = busy.has(w.key), seen = whenText(r.seenAt, now);
@@ -260,6 +264,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
         <button type="button" data-gb-reject="1" disabled={locked} onClick={() => refuseWait(w)}
           style={{ flex: 'none', minHeight: 52, borderRadius: 12, border: '1px solid #7a3a3d', background: 'transparent', color: '#ff9a9a', fontSize: 15, fontWeight: 700, opacity: locked ? 0.5 : 1 }}>거부</button>
         {w.kind === 'ext' && !w.dead ? <div style={FOOT}>거부해도 이미 열린 시간은 줄지 않습니다.</div> : null}
+        {msgBox(r, w.title)}
       </Sheet>
     );
   };
@@ -319,6 +324,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
               style={{ minHeight: 48, borderRadius: 12, border: `1px solid ${C.LINE}`, background: 'transparent', color: C.FG, fontSize: 16, fontWeight: 700, opacity: locked ? 0.5 : 1 }}>{renewed ? '18시간을 새로 주었습니다' : '지금부터 18시간 새로'}</button>
               : asked ? <div data-gb-asked="1" style={{ ...FOOT, color: C.Y }}>새 요청을 낸 폰입니다. 위의 기다리는 줄에서 처리해 주십시오.</div>
                 : <GateUntil key={`${cur.uid}:${cur.exp}:${cur.life}`} what={{ kind: 'change', row: cur }} now={now} arm={arm} setArm={setArm} busy={locked} onGo={(plan) => change(row, title, plan)} />}
+            {msgBox(cur, title)}
             {life ? block : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, flex: 'none' }}>
                 {block}
@@ -327,7 +333,7 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
             )}
             {arm && arm.k === 'rule' && <ReqRef row={row} log={base.reqLog} />}
           </>
-        ) : <Dead row={row} now={now} />}
+        ) : <><Dead row={row} now={now} />{msgBox(cur, title)}</>}
         <div style={FOOT}>{life ? '둘 다 두 번 눌러야 됩니다.' : who.ph ? '막으면 자료가 바로 끊기고 전화번호는 지웁니다.' : CUT_FOOT}</div>
       </Sheet>
     );
@@ -548,7 +554,9 @@ export default function GateBoard({ data, src: base, onDecide, reqErr, reqReady,
       {ended && (
         <BackLayer onClose={() => setEnded(false)}>
           <GateEnded ended={view.ended} loading={loadingEnd} why={[!list || view.ok ? '' : view.why, past && past.ok === false ? past.why : '', logErr].filter(Boolean).join(' · ')}
-            counts={(p) => personCounts(p, src)} onRetry={() => { data.reload(); onRetry(); }} onClose={() => setEnded(false)} />
+            counts={(p) => personCounts(p, src)} onRetry={() => { data.reload(); onRetry(); }} onClose={() => setEnded(false)}
+            msgRow={(e) => { const r = e.app === 'cone' ? findRow(e) : null; return r && msgView(r, now) ? r : null; }}
+            onMsg={(row) => { setEnded(false); setSheet({ t: 'cone', snap: { row } }); }} />
         </BackLayer>
       )}
     </div>

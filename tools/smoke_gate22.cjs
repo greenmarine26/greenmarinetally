@@ -165,7 +165,7 @@ async function suite(name, file) {
 
   console.log('[6] 다른 길은 증표 없이 2.1 과 같다 · 공개키 기억은 한 벌');
   reset(); h = fresh(file);
-  r = await call(h, { method: 'GET', origin: '', body: undefined }); check('GET → ok 와 번호 2.3 만', r.status === 200 && JSON.stringify(r.body) === '{"ok":true,"ver":"2.3"}', r.body);
+  r = await call(h, { method: 'GET', origin: '', body: undefined }); check('GET → ok 와 번호 2.4 만', r.status === 200 && JSON.stringify(r.body) === '{"ok":true,"ver":"2.4"}', r.body);
   r = await call(h, { method: 'OPTIONS', body: undefined }); check('OPTIONS → 204 · 허락 머리글에 x-api-key', r.status === 204 && r.head['Access-Control-Allow-Headers'] === 'Content-Type, x-api-key, x-goog-api-key, anthropic-version, anthropic-dangerous-direct-browser-access', r.head);
   r = await call(h, { method: 'OPTIONS', body: undefined, origin: 'https://x.example' }); check('남의 출처 OPTIONS → 403', r.status === 403, r.status);
   r = await call(h, { origin: 'https://x.example', tok }); check('증표가 맞아도 남의 출처는 403', r.status === 403 && r.body.error.message === '허용되지 않은 출처' && W.ai === 0, r);

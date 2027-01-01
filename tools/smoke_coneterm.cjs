@@ -111,7 +111,8 @@ async function world(o = {}) {
     cellNow: () => copy(db.at(`db_req/cone/${UID}`)),
     allow: () => copy(db.at(`db_allow/${UID}`)),
     own: async (act, x = {}) => { const r = await run({ op: 'approve', app: 'cone', uid: UID, act, ...x, gid: sign(clk(), { sub: 'GOWN', email: A.OWNER_GOOGLE_EMAIL, email_verified: true, firebase: { identities: { 'google.com': ['1'] } } }) }); if (r.code !== 200) ok(false, `관리자 처리 ${act}`, r.b); return r.b; },
-    asks: (kind) => calls.filter((c) => c.admit === 'ask' && (!kind || c.kind === kind)),
+    //  3.19: 알림을 허락한 폰은 콘앱이 번호를 조용히 맞춘다(kind 'note') — 사용 요청·연장 부탁을 세는 검사에는 넣지 않는다. note 는 smoke_conemsg_cone 이 본다
+    asks: (kind) => calls.filter((c) => c.admit === 'ask' && (kind ? c.kind === kind : c.kind !== 'note')),
     admits: () => calls.filter((c) => c.admit === 'admit').length,
     writes: () => calls.filter((c) => c.db),
     forward: async (ms) => { for (let left = ms; left > 0; left -= DAY) { const d = Math.min(left, DAY); adv += d; await page.clock.fastForward(d); if (left > DAY) await sleep(60); } await sleep(450); },

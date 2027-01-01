@@ -1,4 +1,4 @@
-// 검수앱·콘앱 AI 대리 창구 2.3 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2026-12-31 · 창구 2.3 — 콘앱 사용 기간 · 이름·연락처 폰은 1년까지, 터미널 근무자는 기간 제한 없이 · 닫히는 때 바꾸기 · 폰의 연장 요청 op ask · 번호는 요청 칸의 who 에만 · 클로드 길 문지기와 spend·guard 는 2.2 그대로)
+// 검수앱·콘앱 AI 대리 창구 2.4 — 저장소 server/claude-proxy(index.js·spend.js·guard.js·admit.js)를 esbuild 로 한 파일로 묶은 배포본(2027-01-01 · 창구 2.4 — 콘앱 폰 한 대에 관리자 메시지(주인 op msg · 100자) · 폰의 읽음과 알림 번호(op ask note) · 목록의 콘앱 줄에 msg·alarm · 새 요청이 글과 알림 번호를 지우지 않음 · 클로드 길 문지기와 spend·guard 는 2.3 그대로)
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
@@ -301,6 +301,13 @@ var require_admit = __commonJS({
     var waiting = (x, t) => !!obj(x) && x.st === "wait" && num(x.at) <= t;
     var pending = (q) => q.st === "ok" ? [q.who, q.ext].filter((x) => obj(x) && x.st === "wait") : [];
     var settled = (raw, t, exp) => ({ ...waiting(raw && raw.who, t) ? { who: { ...raw.who, prev: null, st: "ok", doneAt: t } } : {}, ...waiting(raw && raw.ext, t) ? { ext: { ...raw.ext, st: "ok", doneAt: t, exp: exp || null } } : {} });
+    var MSG_MAX = 100;
+    var isTok = (v) => typeof v === "string" && /^[A-Za-z0-9:_-]{20,4096}$/.test(v);
+    function cleanMsg(v) {
+      const text = (typeof v === "string" ? v : "").normalize("NFC").replace(/[\s\u0000-\u001f\u007f\u200b\u200c\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, " ").trim();
+      if (!text.replace(/\u200d/g, "").trim() || text.length > MSG_MAX) throw fail2(400, `메시지를 1~${MSG_MAX}자로 적어 주십시오.`);
+      return text;
+    }
     var cutWho = (who, st, t) => obj(who) ? { who: { ...who, ph: null, prev: null, st, doneAt: t } } : {};
     var cutOff = (raw, st, t) => ({ ...cutWho(raw && raw.who, st, t), ...raw && obj(raw.ext) && raw.ext.st === "wait" ? { ext: { ...raw.ext, st: "no", doneAt: t } } : {} });
     function kstDay2(ms) {
@@ -430,7 +437,7 @@ var require_admit = __commonJS({
         doneAt: num(v.doneAt)
       };
       if (app !== "cone") return row;
-      const w = obj(v.who), e = obj(v.ext), life = lifeOf(rec, app);
+      const w = obj(v.who), e = obj(v.ext), g = obj(v.msg), life = lifeOf(rec, app);
       return {
         ...row,
         mode: modeOf(w),
@@ -438,7 +445,9 @@ var require_admit = __commonJS({
         noExp: row.passed && !row.owner && !row.exp && !life,
         want: num(v.want),
         who: w && { mode: String(w.mode || ""), nm: cleanName(w.nm), ph: String(w.ph || ""), tm: String(w.tm || ""), at: num(w.at), st: String(w.st || "") },
-        ext: e && { st: String(e.st || ""), at: num(e.at), why: String(e.why || ""), until: num(e.until), exp: num(e.exp), doneAt: num(e.doneAt) }
+        ext: e && { st: String(e.st || ""), at: num(e.at), why: String(e.why || ""), until: num(e.until), exp: num(e.exp), doneAt: num(e.doneAt) },
+        msg: g && { at: num(g.at), text: String(g.text || "").slice(0, MSG_MAX), readAt: num(g.readAt), pushAt: num(g.pushAt) },
+        alarm: isTok(obj(v.push) && v.push.tok)
       };
     }
     function nameMarks(row, names) {
@@ -596,6 +605,7 @@ var require_admit = __commonJS({
           if (op === "waitN") return res.json(await waitN(b));
           if (op === "approve") return res.json(await approve(b));
           if (op === "ask") return res.json(await ask(b));
+          if (op === "msg") return res.json(await msg(b));
           if (op === "past") return res.json(await past(b));
           return res.status(400).json({ ok: false, why: "모르는 요청" });
         } catch (e) {
@@ -746,6 +756,7 @@ var require_admit = __commonJS({
         return { ...out2.answer, ...logged ? {} : { logLeft: true } };
       }
       async function ask(b) {
+        if (String(b.kind || "") === "note") return note(b);
         return inTime(async (over, until) => {
           const t = now(), { uid } = await Promise.race([verifyIdToken2(b.idToken, getCerts2, t), over]), kind = String(b.kind || "");
           if (b.app !== "cone") throw fail2(400, "콘앱만 보낼 수 있습니다.");
@@ -776,7 +787,7 @@ var require_admit = __commonJS({
           if (live.ok) throw fail2(409, "이미 열려 있습니다. 앱을 닫았다 다시 열어 주십시오.");
           const who = w.given || (b.keep === true && raw && modeOf(raw.who) !== "general" ? { ...raw.who, prev: null, noAt: null } : null);
           if (b.want != null) checkUntil(b.want, t, modeOf(who), "ask", t);
-          body = { ...w.base, ...b.want != null ? { want: b.want } : {}, ...who ? { who, name: who.nm } : {} };
+          body = { ...w.base, ...b.want != null ? { want: b.want } : {}, ...who ? { who, name: who.nm } : {}, ...raw && obj(raw.msg) ? { msg: raw.msg } : {}, ...raw && obj(raw.push) ? { push: raw.push } : {} };
         } else {
           const close = closeAtOf(rec, "cone");
           if (!live.ok) throw fail2(409, "시간이 지나 닫혔습니다. 신청서를 다시 보내 주십시오.");
@@ -791,6 +802,54 @@ var require_admit = __commonJS({
         w.done = { ok: true, kind, at: t, ...kind === "req" && b.memo != null ? { memo: w.base.memo } : {}, ...kind === "ext" ? { why: w.why } : {} };
         await put(w, "req", () => rest("PUT", `${REQ_NODE}/cone/${uid}`, { body, headers: ifTag(cell.etag) }));
         w.known = w.done;
+        return null;
+      }
+      const NO_CELL = "요청 기록이 없는 폰이라 보낼 수 없습니다. 그 폰에서 사용 요청을 한 번 보내야 합니다.";
+      async function msg(b) {
+        return inTime(async (over, until) => {
+          await Promise.race([ownerOf(b), over]);
+          const uid = String(b.uid || "");
+          if (b.app !== "cone" || !isUid(uid) || !Number.isSafeInteger(b.was) || b.was < 0) throw fail2(400, "요청 자리가 올바르지 않습니다.");
+          const w = { app: "cone", uid, act: "msg", t: now(), text: cleanMsg(b.text), was: b.was, req: "", tag: "", known: null, broke: 0 };
+          return inLine(uid, over, () => untilDone(w, stepMsg, over, until));
+        });
+      }
+      async function stepMsg(w) {
+        const { cell, rec, raw, q } = await look(w, "cone"), at = num(raw && obj(raw.msg) && raw.msg.at);
+        if (w.req && at === w.t) return result(w, rec, raw).answer;
+        if (w.req === "done") throw cell.etag === w.tag ? fail2(500, "요청 칸 되읽기 불일치") : fail2(409, STALE_WHY);
+        if (rec && rec.owner === true) throw fail2(409, "소유자로 묶인 기기에는 보내지 않습니다.");
+        if (!q) throw fail2(409, NO_CELL);
+        if (at !== w.was) throw fail2(409, STALE_WHY);
+        w.tag = cell.etag;
+        const next = await putReq(w, "req", "cone", cell, { msg: { at: w.t, text: w.text } });
+        w.known = result(w, rec, next).answer;
+        return null;
+      }
+      async function note(b) {
+        return inTime(async (over, until) => {
+          const t = now(), { uid } = await Promise.race([verifyIdToken2(b.idToken, getCerts2, t), over]);
+          if (b.app !== "cone") throw fail2(400, "콘앱만 보낼 수 있습니다.");
+          const read = b.read === void 0 ? 0 : b.read, tok2 = b.tok;
+          if (!read && tok2 === void 0 || read && !(Number.isSafeInteger(read) && read > 0) || tok2 !== void 0 && tok2 !== "" && !isTok(tok2)) throw fail2(400, "남길 것이 올바르지 않습니다.");
+          if (!rate(`note ${uid}`, t)) throw fail2(429, "너무 잦은 요청 — 잠시 뒤 다시");
+          const w = { app: "cone", uid, act: "ask", kind: "note", t, read, tok: tok2, req: "", known: null, broke: 0 };
+          return inLine(uid, over, () => untilDone(w, stepNote, over, until));
+        });
+      }
+      async function stepNote(w) {
+        const { cell, rec, raw, q } = await look(w, "cone"), { t, read, tok: tok2 } = w, body = {};
+        if (rec && rec.owner === true) throw fail2(409, "소유자로 묶인 기기라 보낼 것이 없습니다.");
+        if (!q) throw fail2(409, "요청 기록이 없어 보낼 수 없습니다.");
+        const g = obj(raw.msg), p = obj(raw.push);
+        if (read && !w.req && (!g || num(g.at) !== read)) throw fail2(409, STALE_WHY);
+        if (read && g && num(g.at) === read && !num(g.readAt)) body.msg = { ...g, readAt: t };
+        if (tok2 === "" ? p : tok2 && !(p && p.tok === tok2)) body.push = tok2 === "" ? null : { tok: tok2, at: t };
+        const done = { ok: true, kind: "note", at: t };
+        if (!Object.keys(body).length) return done;
+        if (w.req === "done") throw fail2(409, STALE_WHY);
+        await putReq(w, "req", "cone", cell, body);
+        w.known = done;
         return null;
       }
       async function untilDone(w, step, over, until) {
@@ -811,7 +870,7 @@ var require_admit = __commonJS({
           }
         }
         if (w.known) return w.known;
-        const gate2 = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.act === "ask" ? w.req && "적혔는지 확인하지 못했습니다. 다시 보내 주십시오" : ["life", "set", "extno", "whono"].includes(w.act) ? (w.pass || w.req) && "다 적었는지 확인하지 못했습니다. 목록을 다시 읽고 눌러 주십시오" : w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate2} 다시 눌러 주십시오`;
+        const gate2 = w.act === "ok" ? "[승인]을" : "[거두기]를", half = w.act === "msg" ? w.req && "보냈는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ask" ? w.req && "적혔는지 확인하지 못했습니다. 다시 보내 주십시오" : ["life", "set", "extno", "whono"].includes(w.act) ? (w.pass || w.req) && "다 적었는지 확인하지 못했습니다. 목록을 다시 읽고 눌러 주십시오" : w.renew ? w.pass && "새 시간을 다 적었는지 확인하지 못했습니다. 같은 단추를 다시 눌러 주십시오" : w.act === "no" ? w.req && "거부가 적혔는지 확인하지 못했습니다. 목록을 다시 읽어 주십시오" : w.act === "ok" ? w.open ? `출입증은 열렸지만 요청 칸을 적지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null && `출입증이 열렸는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open === null ? `거두었는지 확인하지 못했습니다. ${gate2} 다시 눌러 주십시오` : w.open && `출입증이 아직 열려 있습니다. ${gate2} 다시 눌러 주십시오`;
         throw fail2(last.code || 503, half ? `${half} — ${last.message}` : last.message);
       }
       async function put(w, key, send, must) {
@@ -1019,7 +1078,7 @@ var require_admit = __commonJS({
         }
         return { ok: true, months: [...months.values()], ...cut ? { cut: true } : {} };
       }
-      return { handle, admit, ask, reqList, waitN, approve, past, rest, verifyOwner };
+      return { handle, admit, ask, msg, reqList, waitN, approve, past, rest, verifyOwner };
     }
     module2.exports = { hideTel, SEEN_EVERY_MS, OWNER_GOOGLE_EMAIL, NEED_GOOGLE_WHY, NOT_OWNER_GOOGLE_WHY, ownerGoogleWhy, NO_LOG_PER_UID, NO_LOG_TOTAL, REQ_AT_PAST_MS, REQ_AT_SKEW_MS, expOf, RATE_KEYS, REQ_LIST_MAX, READ_ALL_MAX, LOG_WAIT_MS, BUDGET_MS, makeAdmit: makeAdmit2, verifyIdToken: verifyIdToken2, passOk: passOk2, logNamesByDev, kstDay: kstDay2, makeCertCache: makeCertCache2, PROJECT, ALLOW_NODE: ALLOW_NODE2, REQ_NODE, SEED_NAMES, CONE_TTL_MS, RATE_PER_MIN };
   }
@@ -1421,7 +1480,7 @@ var out = (...a) => fetch(...a);
 var getCerts = makeCertCache(out);
 var admitApi = makeAdmit({ access, fetch: out, getCerts });
 var guard = require_guard().makeGuard({ dbGet, dbPatch, verifyOwner: admitApi.verifyOwner });
-var VER = "2.3";
+var VER = "2.4";
 var ORIGINS = ["https://greenmarine26.github.io"];
 var MODELS = { "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5, [0.5, 2.5]] };
 var DAY_USD = Number(process.env.DAY_USD || 3);

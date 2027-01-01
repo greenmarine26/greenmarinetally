@@ -6,7 +6,7 @@ import { fmtUseReqAt } from '../useReq.js';
 const APP = { tally: '검수앱', cone: '콘앱' };
 const RED = ['cut', 'promise', 'no'];
 
-export default function GateEnded({ ended, loading, why, counts, onRetry, onClose }) {
+export default function GateEnded({ ended, loading, why, counts, onRetry, onClose, msgRow, onMsg }) {
   const [open, setOpen] = useState({});
   const [sel, setSel] = useState('');
   const head = loading ? '끝난 기록 …' : ended.n == null ? '끝난 기록 — 못 읽음' : `끝난 기록 ${ended.n}건`;
@@ -25,12 +25,18 @@ export default function GateEnded({ ended, loading, why, counts, onRetry, onClos
       </div>
     );
   };
-  const line = (e, body) => (
-    <button type="button" key={e.key} data-gb-endrow={e.key} aria-expanded={sel === e.key} onClick={() => setSel(sel === e.key ? '' : e.key)}
-      style={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 46, justifyContent: 'center', padding: '4px 12px', borderRadius: 10, border: 0, background: C.BOX, color: C.FG, textAlign: 'left', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
-      {body}
-    </button>
-  );
+  const line = (e, body) => {
+    const row = sel === e.key && msgRow ? msgRow(e) : null;   // 콘앱 줄을 펼쳤고 목록에 그 폰이 있을 때만 — 줄이 button 이라 단추는 줄 밖에 둔다
+    return (
+      <React.Fragment key={e.key}>
+        <button type="button" data-gb-endrow={e.key} aria-expanded={sel === e.key} onClick={() => setSel(sel === e.key ? '' : e.key)}
+          style={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 46, justifyContent: 'center', padding: '4px 12px', borderRadius: 10, border: 0, background: C.BOX, color: C.FG, textAlign: 'left', wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+          {body}
+        </button>
+        {row ? <button type="button" data-gb-endmsg={e.key} onClick={() => onMsg(row)} style={{ ...BTN_LINE, minHeight: 48, flex: 'none', fontWeight: 700 }}>메시지 보내기</button> : null}
+      </React.Fragment>
+    );
+  };
   return (
     <div data-gb-endedpanel="1" className="fixed inset-0 z-[46] overflow-y-auto" style={{ background: C.BG, color: C.FG }}>
       <div className="max-w-3xl mx-auto flex flex-col" style={{ gap: 10, padding: '10px 12px 24px' }}>

@@ -999,6 +999,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_sameapp.cjs || { echo "✗ 콘앱·검수앱 같은 대수·같은 글 연막검사 실패 — 배포 금지"; exit 1; }   # 5.82: 17척의 대수·작업·도선 시각 글이 두 앱에서 한 글자도 다르지 않음 · 가상번호 검산
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conegate314.cjs || { echo "✗ ConeOne 3.14 승인 전 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 3.14: 처음 폰·10초 끊김·보내기 실패·거부·한 번에 다시 요청·약속 위반·만료·저절로 열림(02c G1~G24)
   NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_coneterm.cjs || { echo "✗ 콘앱 사용 기간 연막검사 실패 — 배포 금지"; exit 1; }   # 콘앱 사용 기간: 모드 셋 · 보내기 · 연장 · 1시간 전 · 앞 판과 같은 칸 · 번호는 화면 밖에 없다(진짜 admit.js · 가짜 시계)
+  NODE_PATH="$PWD/node_modules:$(npm root -g)" TZ=Asia/Seoul node tools/smoke_conemsg_cone.cjs || { echo "✗ 콘앱 메시지·알림 안내 연막검사 실패 — 배포 금지"; exit 1; }   # ConeOne 3.19: 관리자 메시지·[확인] · 알림 허용 안내 · 검수앱 알림 폰 막음 · 360·390 화면
   node tools/smoke_legend50204.cjs || { echo "✗ 5.02-04 별첨3·4 그림 연막검사 실패 — 배포 금지"; exit 1; }   # TallyOne 5.02-04: 별첨3 규격별·별첨4 목적지별 모션
   # 2.27: 매뉴얼 연막검사 — 두 권을 **눌러서** 열어 본다.
   #   2.27 이전 판에서 수석 권 버튼이 setView('chief') 로 가는데 그 화면이 없어 **눌러도 아무 데도 안 갔다.**
@@ -2003,6 +2004,7 @@ fi
     node tools/smoke_dbpass556.cjs "$(pwd)" || { echo "✗ 5.56 DB 출입증 1단계 연막검사 실패 — 배포 금지"; exit 1; }   # 5.56: 창구 admit.js(가짜 RTDB REST · ETag 412 · 토큰 RS256) · dbPass.js · 콘앱 문지기 jsdom · 연결 구조
     node tools/smoke_admit_gate.cjs "$(pwd)" || { echo "✗ 창구 2.0 승인 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 admit.js 가 지금 상태를 보고 처리하는가(가짜 RTDB REST · ETag 412 · 크로뮴)
     node tools/smoke_admit_term.cjs "$(pwd)" || { echo "✗ 창구 2.3 콘앱 사용 기간 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 2.3: 모드 셋 · 기간 제한 없이 · 닫히는 때 바꾸기 · 폰의 부탁(ask) · 번호가 새지 않는가 · 앞 판과 견줌
+    TZ=Asia/Seoul node tools/smoke_conemsg.cjs "$(pwd)" || { echo "✗ 콘앱 메시지 창구·관리앱 연막검사 실패 — 배포 금지"; exit 1; }   # 창구 2.4: op msg · ask note · 관리앱 «출입» 두 화면의 메시지 칸
     TZ=Asia/Seoul node tools/smoke_gate571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 창구 목록 → 화면 판정(ownerGate.js) · 못 읽음에 0·«없음» 안 씀
     TZ=Asia/Seoul node tools/smoke_gateboard571.cjs "$(pwd)" || { echo "✗ 관리앱 출입 새 장 화면 연막검사 실패 — 배포 금지"; exit 1; }   # 5.71: 실소스 화면(jsdom) + 진짜 admit.js + 메모리 DB — 열기·거부·두 번 눌러 막기·409·늦은 목록·QR·끝난 기록·👑·스위치 꺼짐이면 옛 화면 그대로
     TZ=Asia/Seoul node tools/smoke_gateact57502.cjs "$(pwd)" || { echo "✗ 관리앱 출입·활동 맞춤 연막검사 실패 — 배포 금지"; exit 1; }   # 2026-12-25 총괄 지시 #16~#18: 칩에 사람의 마지막 사용 · 공용 PC로 쓴 사람 · 활동 못 읽음

@@ -76,7 +76,9 @@ async function open(browser, opt) {
   });
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('dialog', (d) => d.accept().catch(() => {}));
-  await page.addInitScript((ls) => { try { if (!sessionStorage.getItem('__seed')) { for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); sessionStorage.setItem('__seed', '1'); } } catch (e) { /* 막힌 저장 */ } }, S.ls);
+  await page.addInitScript((ls) => { try { if (!sessionStorage.getItem('__seed')) { for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
+    localStorage.setItem('coneNotiLater', JSON.stringify({ n: 2, at: 1 }));   // 3.19: 알림 허용 안내에 이미 답한 폰 — 이 연막은 안내가 걷힌 첫 화면의 높이를 잰다(안내가 뜬 화면은 smoke_conemsg_cone 이 본다)
+    sessionStorage.setItem('__seed', '1'); } } catch (e) { /* 막힌 저장 */ } }, S.ls);
   await page.clock.install({ time: AT + 100000 });
   await page.goto('https://greenmarine26.github.io/greenmarinetally/cone.html', { waitUntil: 'load' });
   return { S, ctx, page, errs };

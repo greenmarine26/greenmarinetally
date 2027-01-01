@@ -6,9 +6,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { dbReqCall } from '../guardApi.js';
 import { isAutoReq, beforeOf } from '../dbReqAuto.js';   // 5.58-04 막힌 폰이 저절로 알린 줄인가(폰 화면과 한 벌)
 import { sharedReqOf } from '../sharedPc.js';   // 5.58-02 회사 공용 PC 신청인가(이 기기 판정과 한 벌)
-import { MODE_NAME, askRows, closeText, doneText, isLive, lifeRows, titleOf, wasLife } from '../ownerGate.js';
-import { readList, sendAct } from '../useGateData.js';
+import { MODE_NAME, askRows, closeText, doneText, isLive, lifeRows, msgView, titleOf, wasLife } from '../ownerGate.js';
+import { readList, sendAct, sendMsg } from '../useGateData.js';
 import GateUntil, { Tel, armPress } from './GateUntil.jsx';
+import GateMsg from './GateMsg.jsx';
 
 const APP_LABEL = { tally: '검수앱', cone: '콘앱' };
 const LINE = { fontSize: 13, lineHeight: '19px', color: '#c3ccd6', wordBreak: 'keep-all', overflowWrap: 'anywhere' };
@@ -31,6 +32,8 @@ export default function DbReqPanel() {
   const [arm, setArm] = useState(null);
   const [change, setChange] = useState('');   // [기간 정하기]를 펼친 uid
   const [past, setPast] = useState(null);     // 「전에 기간 제한 없이 연 폰」을 알리려고 — 새 콘앱 요청이 있을 때만 읽는다
+  const [msgOpen, setMsgOpen] = useState(''); // [메시지]를 펼친 줄(한 번에 하나)
+  const [msgBusy, setMsgBusy] = useState('');
   const [, setTick] = useState(0);
   const load = async () => {
     setErr(''); setBusy('list');
@@ -68,6 +71,16 @@ export default function DbReqPanel() {
     await load();
     setNote(r.said && { ...r.said, at });
   };
+  //  콘앱 폰 한 대에 메시지 — 답을 잃으면 다시 읽어 실제를 본다(sendMsg). 읽음은 10분 동안 30초마다 다시 읽어 뜬다
+  const message = async (q, text, at) => {
+    setErr(''); setNote(null); setArm(null); setMsgBusy(q.uid);
+    const r = await sendMsg(q, text, titleOf(q), readList);
+    setMsgBusy('');
+    if (r.done) setWatchUntil(Date.now() + 10 * 60e3);
+    await load();
+    setNote(r.said && { ...r.said, at });
+    return !!r.done;
+  };
   const now = Date.now(), all = askRows(rows || []), waitN = all.length;
   const asks = all.filter((a) => coneNew(a.row)).sort((a, b) => b.at - a.at);
   const lives = lifeRows({ list: { rows: rows || [] }, now }).filter((l) => !asks.some((a) => a.row === l.row));
@@ -79,6 +92,9 @@ export default function DbReqPanel() {
     <GateUntil compact key={`${q.uid}:${q.exp}:${q.life}`} what={{ kind: 'change', row: q }} now={now} arm={arm} setArm={setArm} busy={!!busy} onGo={(plan) => answer(q, plan.send, { change: true }, titleOf(q), at)} />
   );
   const changeBtn = (q) => <button type="button" data-dbreq-change={q.uid} aria-expanded={change === q.uid} onClick={() => { setArm(null); setNote(null); setChange(change === q.uid ? '' : q.uid); }} style={SIDE}>{change === q.uid ? '접기' : '기간 정하기'}</button>;
+  //  [메시지] — 콘앱 줄이고 창구가 msg 칸을 줄 때만
+  const msgBtn = (q, at) => (msgView(q, now) ? <button type="button" data-dbreq-msg={q.uid} aria-expanded={msgOpen === at} onClick={() => { setNote(null); setMsgOpen(msgOpen === at ? '' : at); }} style={SIDE}>{msgOpen === at ? '접기' : '메시지'}</button> : null);
+  const msgBox = (q, at) => (msgOpen === at ? <GateMsg compact key={q.uid} row={q} now={now} busy={msgBusy === q.uid} onSend={(text) => message(q, text, at)} /> : null);
   const noteBox = () => (
     <div ref={noteRef} role="status" {...(note.fail ? { 'data-dbreq-err': '1' } : { 'data-dbreq-said': note.kind })} style={{ ...LINE, marginTop: 6, color: !note.fail && note.kind === 'ok' ? '#3ddc84' : '#ff9a9a' }}>{note.text}</div>
   );
@@ -121,6 +137,8 @@ export default function DbReqPanel() {
           <GateUntil compact key={`${key}:${at}:${mode}`} what={{ kind, row: q }} now={now} arm={arm} setArm={setArm} busy={!!busy}
             onGo={(plan) => answer(q, plan.send, { dead, extAt: kind === 'ext' ? q.ext.at : 0, whoAt: kind === 'who' ? q.who.at : 0 }, title, key)}>{no}</GateUntil>
         )}
+        {msgView(q, now) ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{msgBtn(q, key)}</div> : null}
+        {msgBox(q, key)}
         {noteAt(key)}
       </div>
     );
@@ -157,11 +175,13 @@ export default function DbReqPanel() {
               {coneNew(q) && q.passed ? <div style={LINE}>{q.exp ? `${closeText(q.exp, now)}에 닫힘` : '닫히는 때를 모름'}{q.who && q.who.ph ? <> · 전화번호 <Tel ph={q.who.ph} /></> : null}</div> : null}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                 {coneNew(q) && q.passed && !q.owner && changeBtn(q)}
+                {msgBtn(q, `row:${q.uid}`)}
                 {q.st === 'wait' && <button type="button" data-dbreq-ok={q.uid} disabled={!!busy} onClick={() => act(q, 'ok', `row:${q.uid}`)} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: 0, background: '#3ddc84', color: '#0d1318', fontWeight: 900 }}>{pc ? '공용 PC로 승인' : isAutoReq(q) ? '긴급 승인' : '승인'}</button>}
                 {q.st === 'wait' && <button type="button" data-dbreq-no={q.uid} disabled={!!busy} onClick={() => act(q, 'no', `row:${q.uid}`)} style={{ minHeight: 36, padding: '0 14px', borderRadius: 8, border: '1px solid #ff6b6b', background: 'transparent', color: '#ff9a9a', fontWeight: 900 }}>거부</button>}
                 {q.passed && <button type="button" data-dbreq-revoke={q.uid} disabled={!!busy} onClick={() => (q.app === 'cone' ? revokeCone(q, `row:${q.uid}`) : act(q, 'revoke', `row:${q.uid}`))} style={{ minHeight: q.app === 'cone' ? 44 : 36, padding: '0 14px', borderRadius: 8, border: '1px solid #47607a', background: 'transparent', color: '#c3ccd6' }}>{arm && arm.k === `rv${q.uid}` ? '한 번 더 누르기' : '거두기'}</button>}
               </div>
               {coneNew(q) && change === q.uid && q.passed ? changeBox(q, `row:${q.uid}`) : null}
+              {msgBox(q, `row:${q.uid}`)}
               {noteAt(`row:${q.uid}`)}
             </div>
           ); })}
@@ -173,9 +193,11 @@ export default function DbReqPanel() {
               <div style={{ ...LINE, color: tone === 'out' ? '#f0c040' : '#b7e8cc' }}>{line}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                 {changeBtn(q)}
+                {msgBtn(q, `life:${q.uid}`)}
                 <button type="button" data-dbreq-revoke={q.uid} disabled={!!busy} onClick={() => { setNote(null); armPress(`life${q.uid}`, arm, setArm, () => answer(q, { act: 'revoke' }, { done: `${name} 막았습니다.` }, name, `life:${q.uid}`)); }} style={RED}>{arm && arm.k === `life${q.uid}` ? '한 번 더 누르기' : '이 폰 막기'}</button>
               </div>
               {change === q.uid ? changeBox(q, `life:${q.uid}`) : null}
+              {msgBox(q, `life:${q.uid}`)}
               {noteAt(`life:${q.uid}`)}
             </div>
           ))}
