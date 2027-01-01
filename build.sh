@@ -496,6 +496,7 @@ if npx esbuild tools/smoke_entry.jsx --bundle --loader:.jsx=jsx --loader:.png=da
   node tools/smoke_frshots27.cjs || { echo "✗ FR 사진 세 칸 연막검사 실패 — 배포 금지"; exit 1; }   # FR 사진 칸 셋 — 옛 한 장·옛 판 덮어쓰기·두 폰·BB 되돌리기·관리자·보관 · 사진 0장에도 작업은 막지 않음
   node tools/smoke_swapfix571.cjs || { echo "✗ 5.70-04 맞교환 계획 자리 연막검사 실패 — 배포 금지"; exit 1; }   # 5.70-04 컨 맞교환 — 카드·베이 그림·미르·선적확인 저장이 한 자리 · 겹침·빈칸 0 · STSE 2699E·OBWH 2825E
   node tools/smoke_twinswap56701.cjs || { echo "✗ 5.67-01 트윈 앞뒤 맞교환 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 13·15-02-02 — 두 컨만 한 번에 · 카드 유지 · 확인 한 번
+  node tools/smoke_swaptwin27004.cjs || { echo "✗ 27.01.004 밀려난 컨 트윈 연막검사 실패 — 배포 금지"; exit 1; }   # 27.01.004 앞뒤가 둘 다 밀려난 쌍은 묶고 한쪽만 밀려난 쌍은 안 묶음 · DXQD 2649W
   node tools/smoke_reportequip56701.cjs || { echo "✗ 5.67-01 보고의 내 호기 연막검사 실패 — 배포 금지"; exit 1; }   # 5.67-01 ATPR 2657W 04:30 — 등록보다 늦게 고른 호기 · 새로고침·재로그인
   node tools/smoke_mirreport568.cjs || { echo "✗ 5.68 미르에게 알리는 보고 연막검사 실패 — 배포 금지"; exit 1; }   # 5.68 ATPR 2657W 04:21 — 누가·몇 시 몇 분·몇 호기·무엇을 · 철수 구간 · 동방 짐작 호기 · 두 미르 칸
   node tools/smoke_portmisfit569.cjs || { echo "✗ 5.69 PORT-MIS 신고 판정 연막검사 실패 — 배포 금지"; exit 1; }   # 5.69 지난·다음 기항 신고가 이번 항차에 안 붙는다 — 실자료 51항차 · 경계 앞뒤 1분 · 다섯 길 · 홈·항차·X-RAY 화면 · 미르(검수앱·콘앱)

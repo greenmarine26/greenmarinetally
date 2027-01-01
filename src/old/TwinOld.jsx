@@ -253,7 +253,7 @@ export default function TwinOld({
                 짝 후보 <span className="mono">{l4(mate)}</span> · <span className="mono">{posTxt(mate)}</span> — 누르면 넣기
               </button>
             )}
-            {c1 && !c2 && !c1Is40 && isSwapSlot(c1) && <div className="mt-2 text-2xs text-orange-300">앞 컨 {l4(c1)} 은 맞교환 자리({fmtPos(c1)} · 계획 {loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.</div>}
+            {c1 && !c2 && !c1Is40 && isSwapSlot(c1) && !autoMate(c1) && <div className="mt-2 text-2xs text-orange-300">앞 컨 {l4(c1)} 은 맞교환 자리({fmtPos(c1)} · 계획 {loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.</div>}
           </>, c1Is40)}
         <div className="text-xxs text-dim-400 text-center">두 칸을 다 넣고 [확인]을 누르면 카드 두 장 화면으로 넘어갑니다. 40피트는 앞 칸만 넣으면 됩니다.</div>
       </>
@@ -387,7 +387,7 @@ export default function TwinOld({
 
       {c1 && !c2 && (
         <ManualTwinPicker allContainers={allContainers} c1={c1} onPick={setC2}
-          note={isSwapSlot(c1) ? `앞 컨 ${c1.cn} 은 맞교환 자리(${fmtPos(c1)} · 계획 ${loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.` : ''}/>
+          note={isSwapSlot(c1) && !autoMate(c1) ? `앞 컨 ${c1.cn} 은 맞교환 자리(${fmtPos(c1)} · 계획 ${loadingSlotOf(c1).plan})라 뒤 컨을 앱이 정하지 않습니다 — 같이 실린 뒤 컨 끝 4자리를 넣으세요.` : ''}/>
       )}
 
       {c1 && c2 && (

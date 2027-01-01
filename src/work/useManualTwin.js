@@ -8,7 +8,7 @@ import { canCompleteContainer } from '../utils.js';
 import { seqFullConfirmText, buildSlotUniverse, buildOccupancy, getEquipNumber } from '../utils.js';
 import { findTwinCandidate, getBayPairs } from '../twin.js';
 import { unknownSlotAskOf, bayDefOfShipCode } from '../utils.js';
-import { isSwapSlot } from '../utils.js';
+import { swapTwinBlocked } from '../utils.js';
 import { fbReassignContainerPosition, fbCompleteContainersAtomic, fbUnassignContainer } from '../firebase.js';
 import { moveThenDone } from '../activityLog.js';
 import { useKeyInfo, keyLoadStop } from '../components/KeySlotNotice.jsx';
@@ -107,12 +107,11 @@ export function useManualTwin({ voyage, voyageKey, inspector, allContainers, onO
   //    그 자리 옆 칸의 계획 주인은 이 컨과 같은 트윈으로 오는 컨이 아니다 — 2차 시뮬(OBWH 05 홀드) 앞 SPSU2027009 를 넣자 뒤가 계획 짝 3338 대신
   //    맞교환 자리 옆 칸 주인 0468 로 채워지고 «플랜 그대로 (짝 확인됨)» → 한 번 누르면 0468 거짓 완료. 뒤 번호는 검수원이 넣는다.
   //    찾은 뒤 컨이 맞교환 자리인 경우도 같다. 계획 짝을 대신 넣지도 않는다 — 앞 컨이 계획 칸에 안 실렸으니 계획 짝이 어디 실렸는지 앱은 모른다.
-  //    판정은 모듈의 isSwapSlot 한 벌(트윈 조회 TwinSearch 와 같다).
+  //    판정은 utils.swapTwinBlocked 한 벌(트윈 조회 TwinSearch 와 같다). 27.01.004 — 앞뒤가 둘 다 밀려나 짝 칸으로 옮겨진 같은 속성 20피트는 채운다.
   useEffect(() => {
     if (!c1 || c2 || q2) return;
-    if (isSwapSlot(c1)) return;
     const t = findTwinCandidate(c1, pool, new Set(), shipImo, shipName);
-    if (t && !isSwapSlot(t)) setC2(t);
+    if (t && !swapTwinBlocked(c1, t)) setC2(t);
   }, [c1, c2, q2, pool, shipImo, shipName]);
 
   const bayPairs = useMemo(() => {

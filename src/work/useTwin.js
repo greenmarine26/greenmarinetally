@@ -7,7 +7,7 @@ import { speak } from '../voice.js';
 import { canCompleteContainer } from '../utils.js';
 import { getEquipNumber } from '../utils.js';
 import { findTwinCandidate } from '../twin.js';
-import { isSwapSlot } from '../utils.js';
+import { isSwapSlot, swapTwinBlocked } from '../utils.js';
 import { fbSwapTwinPositions, fbCompleteContainersAtomic } from '../firebase.js';
 import { fbHoldContainers } from '../firebase.js';
 import { tellKeyBlocked } from '../components/KeySlotNotice.jsx';
@@ -62,12 +62,11 @@ export function useTwin({ voyage, voyageKey, inspector, allContainers, workFilte
   //   검수사 확정 2026-08-12 — *"EDI가 실어라 한대로 실었습니다. 이게 액츄얼 작업입니다."*
   //   액츄얼에서 검수원이 하는 일은 **칸의 번호를 바꾸는 것**이지 자리를 옮기는 것이 아니다.
   const seqMode = voyage?.info?.seqMode || '';
-  //  ★ 4.23-01 2차 — 자동 짝꿍(칸 기준 findTwinCandidate)은 앞 컨이 맞교환 자리가 아닐 때만. 찾은 뒤 컨이 맞교환 자리여도 넣지 않는다(ManualTwinLoad 와 같은 판정 isSwapSlot).
+  //  ★ 4.23-01 2차 — 자동 짝꿍(칸 기준 findTwinCandidate)은 맞교환 자리를 계획 주인과 짝짓지 않는다(ManualTwinLoad 와 같은 판정 — 27.01.004 utils.swapTwinBlocked).
   //    4.23-01 1차가 이 목록에 정해 준 자리를 올리면서, 앞 SPSU2027009(맞교환 자리)의 짝이 계획 짝 3338 대신 그 칸 옆 계획 주인 0468 로 바뀌었다 — 한 번 누르면 거짓 완료.
   const autoMate = (front) => {
-    if (isSwapSlot(front)) return null;
     const t = findTwinCandidate(front, allContainers, new Set(), shipImo, shipName);
-    return t && !isSwapSlot(t) ? t : null;
+    return t && !swapTwinBlocked(front, t) ? t : null;
   };
   //  ★ 4.23-01 마무리 — 맞교환 자리(앱이 짐작한 칸)가 끼었는데 두 자리가 한 트윈 칸(짝 베이 · 같은 열·단)이 아니면 [트윈 한 번에] 를 내지 않는다.
   //    트윈 한 번 들기는 짝 베이 같은 열·단에 둘이 실린다 — 맞교환 자리 05-02-02 + 계획 07-01-02 처럼 짝이 아니면 적힐 자리 하나가 틀린 것이다(모의 작업장 twin3s 실측).

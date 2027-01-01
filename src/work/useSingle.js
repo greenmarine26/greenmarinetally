@@ -17,7 +17,7 @@ import { mirGotoRequest } from '../guideGoto.js';
 import { askGemini } from '../gemini.js';
 import { findTwinCandidate, getBayPairs } from '../twin.js';
 import { crewNamesOf } from '../utils.js';
-import { isSwapSlot } from '../utils.js';
+import { swapTwinBlocked } from '../utils.js';
 import { fbGetSimple, fbSetVoyageGangs, fbSetVoyageWorkStart, fbSetCrewPool, fbSetVoyageCraneCrew, fbPeekMirWorkCtx, fbApplyMirWorkWrites, fbUndoMirWorkWrites } from '../firebase.js';
 import { logQuerySettled } from '../activityLog.js';
 import { mirTone } from '../mir.js';
@@ -41,16 +41,15 @@ import { narrowByFullCn, announceContainer } from './equipNo.js';
 //   위치는 effectivePos 하나로 본다(계획 자리와 실체 자리가 갈리면 안내가 엉뚱한 자리를 가리킨다).
 //  ★ 4.23-01 2차 — **선적에서 아직 안 실린 컨이 맞교환 자리(3.13 — 계획 칸을 남이 차지해 옮겨 보이는 자리)인가.** 트윈 두 화면(TwinSearch · ManualTwinLoad)이
 //    이 컨을 앞으로 받으면 뒤 컨을 칸으로 짐작하지 않는다 — 그 칸 옆 계획 주인은 같은 트윈으로 오는 컨이 아니다(2차 시뮬 OBWH 0468 거짓 완료).
-//    (4.23-01 3차: 판정은 utils.isSwapSlot 한 벌 — 자동 가이드·미르도 같이 부른다)
+//    (4.23-01 3차 · 27.01.004: 판정은 utils.swapTwinBlocked 한 벌 — 자동 가이드·미르도 같이 쓴다)
 
 function twinHintOf(c, allContainers, shipImo, shipName) {
   if (!c || c._comp || c._mode !== 'loading') return null;
-  if (isSwapSlot(c)) return null;   // 4.23-01 3차(재감사 하-2): 맞교환 자리 컨은 칸 옆 계획 주인과 «트윈 가능» 이라 말하지 않는다(트윈 조회·자동 가이드와 같은 한 벌)
   const p = effectivePos(c);
   if (!p.bay || !p.row || !p.tier) return null;
   const mate = findTwinCandidate({ ...c, bay: p.bay, row: p.row, tier: p.tier }, allContainers, new Set(), shipImo, shipName);
   if (!mate || mate._comp) return null;   // 짝 자리가 비었거나 이미 실었으면 트윈이 아니다.
-  if (isSwapSlot(mate)) return null;   // 4.23-01 3차: 찾은 짝이 맞교환 자리여도 같다
+  if (swapTwinBlocked(c, mate)) return null;   // 4.23-01 3차 · 27.01.004: 맞교환 자리는 칸 옆 계획 주인과 «트윈 가능» 이라 말하지 않는다(트윈 조회·자동 가이드와 같은 한 벌)
   const mp = effectivePos(mate);
   const pos = mp.bay ? `${String(parseInt(mp.bay, 10)).padStart(2, '0')}-${mp.row}-${mp.tier}` : '자리 없음';
   const samePod = String(c.pod || '') === String(mate.pod || '');

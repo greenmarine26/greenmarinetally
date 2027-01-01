@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 27.01.003';
-const NOTE = '27.01 작업 화면의 베이 칸이 옆으로 밀리지 않습니다. 확대한 그림만 그림 안에서 옆으로 움직입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 27.01.004';
+const NOTE = '27.01 앞뒤 두 대가 모두 다른 칸으로 밀려나 트윈 자리가 되면 트윈으로 묶어 보여 줍니다. 한 대만 밀려난 경우는 종전대로 한 대씩입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));

@@ -46,7 +46,8 @@ export function isSentenceQuery(v) {
 
 // 판 이력(4.88-01 까지의 APP_VERSION 꼬리 주석·앞 판 주석·앞 판 APP_NOTE)은 docs/APP_HISTORY.md 로 옮겼다(4.89). 앞 판: 'TallyOne 4.88-01' — 카고플랜을 카스피 공통 용어로.
 // (앞 판) APP_VERSION = 'TallyOne 5.63'   // 5.63 관리앱 [인원 관리]가 팝업 창 대신 다른 탭처럼 화면으로 바뀐다 — [쓰는 사람 | 막힌 사람] · 이름을 누르면 «출입»과 같은 사람 판(막기·열기·권한·퇴사 처리) · [+ 인원 추가]. 퇴사자는 «출입»·«인원 관리»에서 빼고 «기타 › 퇴사자»에서만 본다. 검수사 2026-12-22 «다른 화면과 같게 만들어 주세요 그리고 퇴사자는 인원관리에 넣을 필요는 없고 따로 관리 해야 합니다».
-export const APP_VERSION = 'TallyOne 27.01.003'   // 27.01.003 작업 화면 아래 베이 칸이 옆으로 밀리던 것을 막음 — 확대한 그림만 그림 상자 안에서 옆으로 움직인다
+export const APP_VERSION = 'TallyOne 27.01.004'   // 27.01.004 앞뒤가 둘 다 밀려난 20피트 두 대가 짝 베이 같은 줄·단이고 속성이 같으면 트윈으로 묶음(swapTwinBlocked 한 벌) — 한쪽만 밀려난 컨은 종전대로
+// (앞 판) APP_VERSION = 'TallyOne 27.01.003'   // 27.01.003 작업 화면 아래 베이 칸이 옆으로 밀리던 것을 막음 — 확대한 그림만 그림 상자 안에서 옆으로 움직인다
 // (앞 판) APP_VERSION = 'TallyOne 27.01.002'   // 27.01.002 끝난 조 이름 내림 · 관리자 사진은 호기 등록 없이 · 베이 화면 쏠림 · 낮은 창 상황판 · 쉬는 호기 · 규격 없는 플랜 알림 · FR 사진 세 칸 · 콘앱 사용 기간 · 로그인 화면
 // (앞 판) APP_VERSION = 'TallyOne 27.01.001'   // 27.01.001 새해 번호 — 해.달.세자리(달이 바뀌면 001 부터). 화면은 앞 두 덩어리만(src/verShort.js)
 // (앞 판) APP_VERSION = 'TallyOne 5.85-06'   // 5.85-06 AI 설정을 못 읽은 것과 키 없음을 가름 · 엠티실 사진은 줄 밀림 여지가 있으면 확인 필요
@@ -190,7 +191,8 @@ export const APP_VERSION = 'TallyOne 27.01.003'   // 27.01.003 작업 화면 아
 //  5.67 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.67-01 — 표지는 옛 연막 넷이 요구하는 «[관리]» 그대로(소유자에게만 배너가 뜬다).
 //  5.68 — 검수원도 쓰는 고침이라 «[관리]» 표지 없이 모두에게 보인다(작업지시 02). 표지를 요구하던 옛 연막 넷(simple560·dbpass556·owner557·sharedpc55802)에 5.68 을 더했다.
-export const APP_NOTE = '27.01 작업 화면의 베이 칸이 옆으로 밀리지 않습니다. 확대한 그림만 그림 안에서 옆으로 움직입니다.';
+export const APP_NOTE = '27.01 앞뒤 두 대가 모두 다른 칸으로 밀려나 트윈 자리가 되면 트윈으로 묶어 보여 줍니다. 한 대만 밀려난 경우는 종전대로 한 대씩입니다.';
+// (앞 판) APP_NOTE = '27.01 작업 화면의 베이 칸이 옆으로 밀리지 않습니다. 확대한 그림만 그림 안에서 옆으로 움직입니다.';
 // (앞 판) APP_NOTE = '27.01 교대가 끝난 사람 이름은 30분 뒤 내려가고 베이 그림이 옆으로 쏠리지 않습니다. FR 사진은 세 장까지 넣고 콘앱은 쓸 기간을 고릅니다.';
 // (앞 판) APP_NOTE = '5.85-06 AI 설정을 못 읽으면 키가 없다고 하지 않고 다시 눌러 달라고 합니다. 엠티실 사진은 줄이 밀렸을 수 있는 줄을 자동 체크하지 않습니다.';
 // (앞 판) APP_NOTE = '5.85-05 끝난 배는 마감 텔리와 맞춰 보고 보관합니다. 다르거나 텔리를 기다리는 동안에는 끝난 배 줄에 그 까닭이 보입니다.';
@@ -14821,7 +14823,7 @@ export function loadingSlotOf(c) {
 }
 
 //  ★ 4.23-01 3차(재감사 중-2) — **선적에서 아직 안 실린 컨이 맞교환 자리(3.13 — 계획 칸을 남이 차지해 옮겨 보이는 자리)인가** 한 벌.
-//    이 컨은 트윈 짝을 칸으로 짐작하지 않는다 — 그 칸 옆 계획 주인은 같은 트윈으로 오는 컨이 아니다(2차 시뮬 OBWH 0468 거짓 완료).
+//    이 컨은 그 칸 옆 계획 주인과 짝짓지 않는다 — 같은 트윈으로 오는 컨이 아니다(2차 시뮬 OBWH 0468 거짓 완료). 앞뒤가 둘 다 밀려난 경우는 아래 swapTwinBlocked(27.01.004).
 //    트윈 조회·수동 트윈(SearchPanel)·자동 가이드(GuidedWorkPanel)·미르 다음 차례(mir.js)가 같이 부른다(종전 SearchPanel 안에만 있었다).
 export function isSwapSlot(x) { return !!x && x._mode === 'loading' && !x._comp && ['swap', 'swapWarn'].includes(loadingSlotOf(x).kind); }
 //  ★ 4.23-01 3차(재감사 중-1) — **사람에게 말하는 자리 한 벌.** 규격·풀엠티·항구가 다른 맞교환(loadingSlotOf kind 'swapWarn')은 화면
@@ -14833,9 +14835,24 @@ export function swapWarnWordOf(c) {
   return ls.kind === 'swapWarn' ? `자리 미정(앱 짐작 ${ls.pos}${ls.plan ? ` · 계획 ${ls.plan}` : ''})` : '';
 }
 export function posWordOf(c) { return swapWarnWordOf(c) || fmtPos(c); }
-//  자동 가이드·미르의 트윈 묶기(buildGuidedQueue 의 findTwin) — 앞 컨이나 찾은 짝이 맞교환 자리면 묶지 않는다(트윈 조회 autoMate 와 같은 규칙).
+//  ★ 27.01.004 — **맞교환 자리가 낀 두 컨을 트윈으로 묶지 않을 것인가** 한 벌(true = 안 묶는다). 자동 가이드·미르·트윈 조회·수동 트윈·«트윈 가능» 안내가 같이 부른다.
+//    검수사 2027-01-01 «1호기 홀드에 트윈이 안되는 이유»(DXQD 2649W) — 앞뒤가 둘 다 밀려나 짝 베이 같은 줄·단으로 옮겨진 컨까지 막고 있었다.
+//    묶는 것은 넷을 모두 채울 때만 — 둘 다 kind 'swap' · 짝 베이 같은 줄·단 · 규격·풀엠티·양하지·선적지 같음 · 둘 다 20피트 미선적. 한쪽만 밀려났으면 종전대로 안 묶는다(OBWH 0468).
+//    짝 베이인지는 짝을 찾는 쪽(twin.findTwinCandidate)이 정한다. 여기의 베이 차 2 는 보이는 자리(effectivePos)로 한 번 더 보는 것이다.
+export function swapTwinBlocked(a, b) {
+  const sa = isSwapSlot(a), sb = isSwapSlot(b);
+  if (!sa && !sb) return false;   // 둘 다 맞교환 자리가 아니면 종전 그대로
+  if (!sa || !sb) return true;
+  const p = loadingSlotOf(a), q = loadingSlotOf(b);
+  if (p.kind !== 'swap' || q.kind !== 'swap') return true;
+  const [bp, rp, tp] = p.pos.split('-'), [bq, rq, tq] = q.pos.split('-');
+  if (rp !== rq || tp !== tq || Math.abs(bp - bq) !== 2) return true;
+  const attr = (x) => [x._bbOn && x._bbOn.iso0 !== undefined ? x._bbOn.iso0 : x.iso, x._bbOn ? x._bbOn.fe0 : x.fe, x.pod, x.pol].map((v) => String(v ?? '').toUpperCase().trim()).join('|');
+  return attr(a) !== attr(b) || [a, b].some((x) => sizeLenKnown({ iso: x.iso }) !== '20');
+}
+//  자동 가이드·미르의 트윈 묶기(buildGuidedQueue 의 findTwin) — 맞교환 자리 판정은 위 한 벌.
 export function guideTwinOf(findFn) {
-  return (t, all, used) => { if (isSwapSlot(t)) return null; const m = findFn(t, all, used); return m && !isSwapSlot(m) ? m : null; };
+  return (t, all, used) => { const m = findFn(t, all, used); return m && !swapTwinBlocked(t, m) ? m : null; };
 }
 
 //  ★ 4.23-01 2차 — 목록 줄(리스트 탭 containersBase)처럼 «정해 준 자리» 칸을 안 들고 온 컨에 그 항차 기록(구독 — 3.13 맞교환은 메모리에만 있다)의 자리 칸을 얹는다.
