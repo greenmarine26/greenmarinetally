@@ -33,6 +33,12 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      # 2027-01-02: publish only what the app loads. Test data, sources and docs were reachable on the site.
+      - name: Drop files the app does not load
+        run: |
+          rm -rf tools docs src server .github
+          rm -f ./*.md database.rules.json
+          test -f index.html && test -f sw.js && test -f cone.html && test -d assets
       - name: Upload artifact (repo root, same as branch mode)
         uses: actions/upload-pages-artifact@v3
         with:

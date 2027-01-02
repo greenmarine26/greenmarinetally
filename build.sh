@@ -20,6 +20,13 @@ export TZ=Asia/Seoul
 
 set -e
 cd "$(dirname "$0")"
+#  2027-01-02 — 시험자료(실제 배·컨번호)는 공개 저장소에서 뺐다. 없으면 PC 의 비공개 묶음을 풀어 쓰고, 그것도 없으면 검사를 빼지 않고 여기서 멈춘다.
+_fxn() { { find tools/fixtures -type f 2>/dev/null; ls tools/fixtures_*.json 2>/dev/null; } | wc -l; }   # 지금 283개 — 새로 더하면 아래 수도 올린다
+if [ -z "$GM_MACHINE" ] && [ "$(_fxn)" -lt 283 ]; then
+  if [ -n "$GM_FIXTURES" ]; then _fx="$GM_FIXTURES"; else _fx=$(ls -t ./시험자료_*.tgz ../시험자료_*.tgz "$HOME"/mnt/TALLYTEST/_claude/data/시험자료_비공개/시험자료_*.tgz 2>/dev/null | head -1); fi
+  if [ -f "$_fx" ] && tar -tzf "$_fx" >/dev/null 2>&1; then tar -xzf "$_fx" && echo "· 시험자료를 풀었다 — $_fx"; fi
+  if [ "$(_fxn)" -lt 283 ]; then echo "✗ 시험자료가 모자라다($(_fxn)/283) — C:\\TALLYTEST\\_claude\\data\\시험자료_비공개 의 시험자료_*.tgz 를 저장소 옆에 두거나 GM_FIXTURES 로 알린다(DEPLOY.md 1절)"; exit 1; fi
+fi
 #  5.61 — 빌드 머신(tools/build_machine.py). 여기부터는 머신이 아래 «#@» 자리표대로 갈라 돌린다: 묶기 → 검사(멈추지 않고 끝까지 · 걸린 것만 다시) → 마무리.
 #    부르는 법은 그대로 `bash build.sh`. 새 검사도 그대로 아래 «#@ 검사» 자리에 한 줄 넣는다. 검수사 2026-12-22 «빌드시스템을 만들고 그후에 빌드를 하세요».
 if [ -z "$GM_MACHINE" ]; then exec python3 tools/build_machine.py "$@"; fi

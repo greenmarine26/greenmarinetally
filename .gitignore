@@ -11,3 +11,8 @@ _render*.mjs
 # 3.47-01: 헬퍼 번들은 빌드 산출물 — 저장소에 넣지 않는다(HTML 래핑해 기기 수집기로 간다)
 dist_helper/
 dist_kakao/
+
+# 2027-01-02 — 시험자료(실제 배·컨번호 자료)는 공개 저장소에 두지 않는다(검수사 «당장 자료만 먼저 옮기세요»). 두는 곳은 DEPLOY.md 1절.
+tools/fixtures/
+tools/fixtures_*
+시험자료*.tgz*
