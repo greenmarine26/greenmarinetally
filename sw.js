@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 27.01.005';
-const NOTE = '[관리] 27.01 콘앱 폰 하나에 메시지를 보낼 수 있습니다. 읽으면 읽은 때가 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 27.01.006';
+const NOTE = '27.01 앱을 열면 부두 화면이 뜨고, 로그아웃하면 머문 시간과 날씨를 보여 주는 화면이 나옵니다. 이름 고르는 화면이 새 모양이며 «나» 표시는 «내 이름» 으로 바뀌었습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
@@ -26,7 +26,7 @@ const precacheShell = () => caches.open(CACHE_NAME).then((cache) =>
 
 //  ★ 4.89: 처음 열 때 받는 화면 조각(수석 상황판·관리앱·맛집·보조·건강·자료센터·통합검색·출력 센터 등)도 설치 때 미리 받는다 —
 //    오프라인에서 수석 화면이 «받지 못했습니다» 로 막히지 않게. 목록은 build.sh 가 빌드 때 dist/assets 의 js·css 전부로 채운다(아래 한 줄 형식 그대로 둔다).
-const PRECACHE_EXTRA = ['./assets/AuxPage-CXyMlyMe.js', './assets/CardHost-CAsZ2zhr.js', './assets/ChiefDashboard-BwJEqlGw.js', './assets/DataCenterPage-BYkoDJ8Q.js', './assets/FoodPage-CSWZNGZ1.js', './assets/GlobalSearchPage-Du5Yxrcv.js', './assets/GoogleOwnerBar-Bbt1Ekef.js', './assets/HealthPage-CXTQoUj9.js', './assets/OwnerPage-Boml9OBb.js', './assets/PrintHubModal-jbFOTbeX.js', './assets/_commonjs-dynamic-modules-TDtrdbi3.js', './assets/baydict-DBqSydwE.js', './assets/exceljs.min-CoImzNY9.js', './assets/googleOwner-CGtMWOhz.js', './assets/heicDecode-CL3YfFHC.js', './assets/index-BRdICzY5.css', './assets/index-hA6E5BpY.js', './assets/pdfBayParser-Ck0QjMwj.js', './assets/push-BiWzs-32.js', './assets/somiAsk-Bs-IJpwq.js', './assets/tallyExcel-AG8c1ks8.js', './assets/vendor-BnHnmyQ1.js', './assets/wasm-bundle-D8ViVjH3.js', './assets/xlsx-CkFp8p6R.js'];   // build.sh 4.89 가 채운다
+const PRECACHE_EXTRA = ['./assets/AuxPage-PRZRPl3v.js', './assets/CardHost-UhbyGN6D.js', './assets/ChiefDashboard-BABQNAZ8.js', './assets/DataCenterPage-BKgOjhtk.js', './assets/FoodPage-cAXxbkdm.js', './assets/GlobalSearchPage-BOwLdGh-.js', './assets/GoogleOwnerBar-CLasrJYN.js', './assets/HealthPage-DcGWB4ov.js', './assets/OwnerPage-DJNNViK-.js', './assets/PrintHubModal-CgYsQ1Gb.js', './assets/_commonjs-dynamic-modules-TDtrdbi3.js', './assets/baydict-DBqSydwE.js', './assets/exceljs.min-CoImzNY9.js', './assets/googleOwner-CxkXQ0Ah.js', './assets/heicDecode-B4iIKdvU.js', './assets/index-CKtNmRUf.js', './assets/index-DGRerW17.css', './assets/pdfBayParser-Ck0QjMwj.js', './assets/push-BHi1ewC1.js', './assets/somiAsk-iiFv-bJU.js', './assets/tallyExcel-1HCBH_oG.js', './assets/vendor-BnHnmyQ1.js', './assets/wasm-bundle-D8ViVjH3.js', './assets/xlsx-CkFp8p6R.js'];   // build.sh 4.89 가 채운다
 //    판마다 이름이 안 바뀌는 조각(vendor·baydict·엑셀·PDF)은 옛 판 저장본에서 옮겨 담는다(다시 안 받는다).
 //    뼈대(index.html·본체)를 먼저 받고 나서 하나씩 받는다 — 하나가 실패해도 나머지는 받는다(addAll 은 하나만 틀려도 통째로 실패). 실패 수는 콘솔에 남긴다.
 const precacheExtra = () => caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE_EXTRA.map((u) =>
@@ -34,9 +34,21 @@ const precacheExtra = () => caches.open(CACHE_NAME).then((cache) => Promise.all(
 ))).then((rs) => { console.info('[sw 4.89] 화면 조각 미리받기 — 받음 ' + rs.filter((r) => r === 'got').length + ' · 이미 있음 ' + rs.filter((r) => r === 'have').length + ' · 실패 ' + rs.filter((r) => r === 'fail').length); })
   .catch((err) => { console.warn('[sw 4.89] 화면 조각 미리받기 실패 — 설치는 계속:', err && err.message ? err.message : err); });
 
+//  27.01.006: 시작·마침 영상 자리(portshow.html)도 설치 때 받는다 — 앱을 열자마자 뜨는 화면이라 통신망을 기다릴 수 없다.
+const SHOW = './portshow.html';
+const precacheShow = () => caches.open(CACHE_NAME).then((cache) => fetch(SHOW, { cache: 'no-store' }).then((res) => {
+  if (!res || !res.ok) throw new Error('portshow.html 응답 ' + (res ? res.status : '없음'));
+  return cache.put(SHOW, res);
+})).catch((err) => { console.warn('[sw 27.01.006] 영상 자리 미리받기 실패 — 설치는 계속:', err && err.message ? err.message : err); });
+//  저장본 먼저(주소의 ?v= 는 빼고 찾는다). 저장본도 통신망도 없으면 빈 답 — 첫 문서(index.html)로 대신하면 영상 자리 안에 앱이 한 번 더 뜬다.
+const showOf = (req) => caches.match(SHOW).then((hit) => hit || fetch(req).then((res) => {
+  if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(SHOW, copy)).catch((err) => console.warn('[sw 27.01.006] 영상 자리 저장 실패', err && err.message)); }
+  return res;
+})).catch(() => new Response('', { status: 504 }));
+
 // 4.87-10: 미리받기는 20초 안에 끝나지 않으면 접고 설치를 마친다(타임아웃 없는 외부 호출 금지 — 규범 절대 12-6). 4.89: 조각 미리받기도 같은 20초 안이다.
 const precacheWithLimit = () => Promise.race([
-  precacheShell().then(precacheExtra),
+  precacheShell().then(precacheExtra).then(precacheShow),
   new Promise((ok) => setTimeout(() => { console.warn('[sw 4.87-10] 새 판 미리받기 20초 초과 — 접고 설치 완료(열 때 통신망에서 받음)'); ok(); }, 20000)),
 ]);
 
@@ -97,6 +109,7 @@ self.addEventListener('fetch', (e) => {
   let sameOrigin = false;
   try { sameOrigin = new URL(e.request.url).origin === self.location.origin; } catch {}
   if (!sameOrigin) return;  // Firebase 등 외부 요청은 관여하지 않음
+  if (/\/portshow\.html$/.test(new URL(e.request.url).pathname)) { e.respondWith(showOf(e.request)); return; }   // 27.01.006
   if (/\/card\//.test(new URL(e.request.url).pathname)) return;   // 5.84 연말 인사 카드 — 카드 때만 받고 앱 저장분에 남기지 않는다
   //  ★ 4.87-04 (검수사 2026-11-11 13:14 «평택검수» 띠 아래 흰 화면 · 13:22 «지금은 되네요»): 이름에 판 고유 글자가 붙은 본체 파일(assets/이름-해시.js·css)은 내용이 바뀔 수 없다 —
   //    저장본이 있으면 통신망을 기다리지 않고 바로 준다. 종전에는 열 때마다 6MB 본체를 통신망에서 먼저 받으려 했고, 서버가 답을 **시작**하기만 하면 아래 «N초 뒤 저장본» 장치가 풀려

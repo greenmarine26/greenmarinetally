@@ -2168,6 +2168,8 @@ fi
     node tools/smoke_adminwork520.cjs "$PWD" || { echo "✗ 관리자 작업 선박 연막검사 실패 — 배포 금지"; exit 1; }   # 5.20
     #  로그인 화면 «하던 배로» — 조가 바뀌면 안 뜨고, 관리자는 로그인만으로 작업자가 아니며, 두 기기에서 폰의 호기 칸을 컴이 지우지 않는다
     node tools/smoke_loginback.cjs "$PWD" || { echo "✗ 로그인 화면 이어 열기 연막검사 실패 — 배포 금지"; exit 1; }
+    #  27.01.006: 시작·마침 영상 자리 · 로그아웃 순서(지우기 먼저)와 실패 갈래
+    node tools/smoke_portshow27006.cjs "$PWD" || { echo "✗ 27.01.006(영상 자리·로그아웃) 연막검사 실패 — 배포 금지"; exit 1; }
     node tools/smoke_ownerpick523.cjs || { echo "✗ 검수사 작업자/관리자 선택 연막검사 실패 — 배포 금지"; exit 1; }   # 5.23-02
     #  4.71: 대기자(로그인·지정 호기)가 상황판 호기 칸 이름에서 빠지지 않는다
     node tools/smoke_standby471.cjs || { echo "✗ 대기자 호기 이름 연막검사 실패 — 배포 금지"; exit 1; }

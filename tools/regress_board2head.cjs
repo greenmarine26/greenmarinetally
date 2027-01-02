@@ -190,7 +190,7 @@ const { page, buildCss } = require('./board2_page.cjs')({ ROOT, TMP, BASE });
     await step('App.jsx 는 그대로', async () => {
       const a = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
 //  이 검사가 지키는 것은 30분 무조작 자동 로그아웃이다. 그 토막만 앞 판과 견준다 — 이름을 바꾼 함수(noIdleLogout = isChief)와 끝난 배 판의 자리 닫기(setPlaceWho)는 같은 것으로 본다.
-      const cut = (t) => { const i = t.indexOf('30분 무조작 자동 로그아웃 (사용자 요청)'); const j = t.indexOf('}, [inspector, forceLoginScreen]);', i); return i < 0 || j < 0 ? '' : t.slice(i, j).replace(/noIdleLogout\(/g, 'isChief(').replace(/ setPlaceWho\(''\);/g, '').replace(/^.*loggingOutRef.*$/gm, '').replace(/\s+/g, ' '); };
+      const cut = (t) => { const i = t.indexOf('30분 무조작 자동 로그아웃 (사용자 요청)'); const j = t.indexOf('}, [inspector, forceLoginScreen]);', i); return i < 0 || j < 0 ? '' : t.slice(i, j).replace(/noIdleLogout\(/g, 'isChief(').replace(/ setPlaceWho\(''\);/g, '').replace(/^.*loggingOutRef.*$/gm, '').replace(/^ *loginSeqRef\.current \+= 1;   \/\/ 27\.01\.006: 기다리던 로그인 답은 버린다$/m, '').replace(/\s+/g, ' '); };   // 27.01.006: 늦게 온 로그인 답을 버리는 그 한 줄만 뺀다(로그아웃 동작은 그대로)
       const staff = fs.readFileSync(path.join(ROOT, 'src/staffList.js'), 'utf8');
       ok(cut(a) && cut(a) === cut(git('src/App.jsx')), 'App.jsx 의 30분 자동 로그아웃은 앞 판 그대로다');
       ok(!/noIdleLogout\(/.test(a) || /export const noIdleLogout = \(name\) => isChief\(name\);/.test(staff), '자동 로그아웃에서 빠지는 사람은 isChief 그대로다');

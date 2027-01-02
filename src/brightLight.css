@@ -499,7 +499,6 @@
 :root[data-bright="4"] .border-yellow-700\/30{border-color:rgb(253 224 71 / 0.30)}
 :root[data-bright="4"] .border-yellow-700\/40{border-color:rgb(253 224 71 / 0.40)}
 :root[data-bright="4"] .border-yellow-700\/60{border-color:rgb(253 224 71 / 0.60)}
-:root[data-bright="4"] .from-amber-400{--tw-gradient-from:rgb(217 119 6) var(--tw-gradient-from-position);--tw-gradient-to:rgb(217 119 6 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-amber-900\/40{--tw-gradient-from:rgb(254 243 199 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(254 243 199 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-amber-900\/50{--tw-gradient-from:rgb(254 243 199 / 0.50) var(--tw-gradient-from-position);--tw-gradient-to:rgb(254 243 199 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-blue-900\/40{--tw-gradient-from:rgb(219 234 254 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(219 234 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
@@ -514,13 +513,11 @@
 :root[data-bright="4"] .from-orange-900\/40{--tw-gradient-from:rgb(255 237 213 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 237 213 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-purple-600{--tw-gradient-from:rgb(192 132 252) var(--tw-gradient-from-position);--tw-gradient-to:rgb(192 132 252 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-purple-700{--tw-gradient-from:rgb(216 180 254) var(--tw-gradient-from-position);--tw-gradient-to:rgb(216 180 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
-:root[data-bright="4"] .from-purple-900{--tw-gradient-from:rgb(243 232 255) var(--tw-gradient-from-position);--tw-gradient-to:rgb(243 232 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-purple-950{--tw-gradient-from:rgb(250 245 255) var(--tw-gradient-from-position);--tw-gradient-to:rgb(250 245 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-rose-900\/40{--tw-gradient-from:rgb(255 228 230 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 228 230 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-sky-900\/40{--tw-gradient-from:rgb(224 242 254 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(224 242 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-sky-900\/50{--tw-gradient-from:rgb(224 242 254 / 0.50) var(--tw-gradient-from-position);--tw-gradient-to:rgb(224 242 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-teal-900\/40{--tw-gradient-from:rgb(204 251 241 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(204 251 241 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
-:root[data-bright="4"] .from-violet-400{--tw-gradient-from:rgb(124 58 237) var(--tw-gradient-from-position);--tw-gradient-to:rgb(124 58 237 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-violet-900\/40{--tw-gradient-from:rgb(237 233 254 / 0.40) var(--tw-gradient-from-position);--tw-gradient-to:rgb(237 233 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-violet-900\/50{--tw-gradient-from:rgb(237 233 254 / 0.50) var(--tw-gradient-from-position);--tw-gradient-to:rgb(237 233 254 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
 :root[data-bright="4"] .from-violet-950\/60{--tw-gradient-from:rgb(245 243 255 / 0.60) var(--tw-gradient-from-position);--tw-gradient-to:rgb(245 243 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
@@ -690,15 +687,12 @@
 :root[data-bright="4"] .text-yellow-400{color:rgb(202 138 4)}
 :root[data-bright="4"] .text-yellow-50{color:rgb(66 32 6)}
 :root[data-bright="4"] .text-yellow-500{color:rgb(234 179 8)}
-:root[data-bright="4"] .to-amber-700{--tw-gradient-to:rgb(252 211 77) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-blue-900{--tw-gradient-to:rgb(219 234 254) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-cyan-600{--tw-gradient-to:rgb(34 211 238) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-cyan-700{--tw-gradient-to:rgb(103 232 249) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-cyan-900\/40{--tw-gradient-to:rgb(207 250 254 / 0.40) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-cyan-950{--tw-gradient-to:rgb(236 254 255) var(--tw-gradient-to-position)}
 :root[data-bright="4"] .to-emerald-600{--tw-gradient-to:rgb(52 211 153) var(--tw-gradient-to-position)}
-:root[data-bright="4"] .to-violet-700{--tw-gradient-to:rgb(196 181 253) var(--tw-gradient-to-position)}
-:root[data-bright="4"] .via-indigo-900{--tw-gradient-to:rgb(224 231 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),rgb(224 231 255) var(--tw-gradient-via-position),var(--tw-gradient-to)}
 :root[data-bright="4"] .via-teal-900{--tw-gradient-to:rgb(204 251 241 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),rgb(204 251 241) var(--tw-gradient-via-position),var(--tw-gradient-to)}
 :root[data-bright="4"] .text-white,:root[data-bright="4"] .hover\:text-white:hover{color:rgb(var(--dim-100))}
 :root[data-bright="4"] .bg-slate-600.text-white{color:#fff}

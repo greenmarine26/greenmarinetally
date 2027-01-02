@@ -2,9 +2,6 @@
     다시 만들기 — node tools/gen_skin_text.cjs --write   (소스에 쓰인 text-{색}-{칸}[/알파] 중 4.5:1 미달만 · 연막 smoke_skin500 이 화면에서 다시 잰다) */
 @media screen {   /* 인쇄는 종전 그대로(5.00 재감사) */
 /*  그라데이션 → 원래 계열색 한 가지(세 안) */
-:root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-amber-400:not(:disabled) { background-image: linear-gradient(rgb(251 191 36), rgb(251 191 36)); background-color: transparent; }
-:root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-amber-400:not(:disabled) { background-image: linear-gradient(rgb(217 119 6), rgb(217 119 6)); background-color: transparent; }
-:root[data-skin] [class*="bg-gradient-to-"].from-amber-400:not(:disabled).text-white, :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-amber-400:not(:disabled).text-white { background-image: linear-gradient(rgb(180 83 9), rgb(180 83 9)); color: #fff; }   /* 흰 글자 꽉 찬 색 → amber-700 */
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-amber-900\/40:not(:disabled) { background-image: linear-gradient(rgb(120 53 15 / 0.4), rgb(120 53 15 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-amber-900\/40:not(:disabled) { background-image: linear-gradient(rgb(254 243 199 / 0.4), rgb(254 243 199 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-amber-900\/50:not(:disabled) { background-image: linear-gradient(rgb(120 53 15 / 0.5), rgb(120 53 15 / 0.5)); background-color: rgb(var(--ink-900)); }
@@ -33,8 +30,6 @@
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-purple-700:not(:disabled) { background-image: linear-gradient(rgb(126 34 206), rgb(126 34 206)); background-color: transparent; }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-purple-700:not(:disabled) { background-image: linear-gradient(rgb(216 180 254), rgb(216 180 254)); background-color: transparent; }
 :root[data-skin] [class*="bg-gradient-to-"].from-purple-700:not(:disabled).text-white, :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-purple-700:not(:disabled).text-white { background-image: linear-gradient(rgb(126 34 206), rgb(126 34 206)); color: #fff; }   /* 흰 글자 꽉 찬 색 → purple-700 */
-:root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-purple-900:not(:disabled) { background-image: linear-gradient(rgb(88 28 135), rgb(88 28 135)); background-color: transparent; }
-:root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-purple-900:not(:disabled) { background-image: linear-gradient(rgb(243 232 255), rgb(243 232 255)); background-color: transparent; }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-purple-950:not(:disabled) { background-image: linear-gradient(rgb(59 7 100), rgb(59 7 100)); background-color: transparent; }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-purple-950:not(:disabled) { background-image: linear-gradient(rgb(250 245 255), rgb(250 245 255)); background-color: transparent; }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-rose-900\/40:not(:disabled) { background-image: linear-gradient(rgb(136 19 55 / 0.4), rgb(136 19 55 / 0.4)); background-color: rgb(var(--ink-900)); }
@@ -45,9 +40,6 @@
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-sky-900\/50:not(:disabled) { background-image: linear-gradient(rgb(224 242 254 / 0.5), rgb(224 242 254 / 0.5)); background-color: rgb(var(--ink-900)); }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-teal-900\/40:not(:disabled) { background-image: linear-gradient(rgb(19 78 74 / 0.4), rgb(19 78 74 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-teal-900\/40:not(:disabled) { background-image: linear-gradient(rgb(204 251 241 / 0.4), rgb(204 251 241 / 0.4)); background-color: rgb(var(--ink-900)); }
-:root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-violet-400:not(:disabled) { background-image: linear-gradient(rgb(167 139 250), rgb(167 139 250)); background-color: transparent; }
-:root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-violet-400:not(:disabled) { background-image: linear-gradient(rgb(124 58 237), rgb(124 58 237)); background-color: transparent; }
-:root[data-skin] [class*="bg-gradient-to-"].from-violet-400:not(:disabled).text-white, :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-violet-400:not(:disabled).text-white { background-image: linear-gradient(rgb(124 58 237), rgb(124 58 237)); color: #fff; }   /* 흰 글자 꽉 찬 색 → violet-600 */
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-violet-900\/40:not(:disabled) { background-image: linear-gradient(rgb(76 29 149 / 0.4), rgb(76 29 149 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin="2"][data-bright="4"] [class*="bg-gradient-to-"].from-violet-900\/40:not(:disabled) { background-image: linear-gradient(rgb(237 233 254 / 0.4), rgb(237 233 254 / 0.4)); background-color: rgb(var(--ink-900)); }
 :root[data-skin]:not([data-bright="4"]) [class*="bg-gradient-to-"].from-violet-900\/50:not(:disabled) { background-image: linear-gradient(rgb(76 29 149 / 0.5), rgb(76 29 149 / 0.5)); background-color: rgb(var(--ink-900)); }

@@ -11,11 +11,11 @@ const PYEONGTAEK_LAT = 36.9826;
 const PYEONGTAEK_LON = 126.8244;
 
 // Open-Meteo API에서 평택항 현재 날씨 + 시간별 예보 조회
-export async function fetchPyeongtaekWeather() {
+export async function fetchPyeongtaekWeather({ hours = 12 } = {}) {   // 27.01.006: 마침 화면은 12시간 뒤 칸이 있어 13시간을 받는다
   try {
     // M3.68: 현재 + 12시간 예보 함께 조회
     // M3.88 fix: wind_speed_unit=ms 명시 (기본 km/h라 12km/h=3.3m/s를 강풍으로 오판하던 버그)
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${PYEONGTAEK_LAT}&longitude=${PYEONGTAEK_LON}&current=temperature_2m,weather_code,wind_speed_10m,precipitation,relative_humidity_2m&hourly=temperature_2m,weather_code,precipitation,wind_speed_10m&forecast_hours=12&timezone=Asia%2FSeoul&wind_speed_unit=ms`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${PYEONGTAEK_LAT}&longitude=${PYEONGTAEK_LON}&current=temperature_2m,weather_code,wind_speed_10m,precipitation,relative_humidity_2m&hourly=temperature_2m,weather_code,precipitation,wind_speed_10m&forecast_hours=${hours}&timezone=Asia%2FSeoul&wind_speed_unit=ms`;
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error('weather api ' + res.status);
     const data = await res.json();
@@ -45,7 +45,7 @@ export async function fetchPyeongtaekWeather() {
 
 // WMO weather code → 한국어 설명
 //   https://open-meteo.com/en/docs (WMO Weather interpretation codes)
-function describeWeather(code) {
+export function describeWeather(code) {
   if (code === 0) return { label: '맑음', emoji: '☀️', kind: 'clear' };
   if (code === 1 || code === 2) return { label: '대체로 맑음', emoji: '🌤', kind: 'partly' };
   if (code === 3) return { label: '흐림', emoji: '☁️', kind: 'cloudy' };
@@ -60,7 +60,7 @@ function describeWeather(code) {
 }
 
 // 시간대 분류
-function getTimeOfDay(hour) {
+export function getTimeOfDay(hour) {
   if (hour >= 5 && hour < 9) return 'dawn';
   if (hour >= 9 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 14) return 'lunch';
@@ -238,63 +238,11 @@ export function buildGreetingMessage(name, weather) {
   };
 }
 
-// 로그아웃 인사 메시지 생성
-export function buildFarewellMessage(name, weather, workDurationMs) {
-  const now = new Date();
-  const hour = now.getHours();
-  const tod = getTimeOfDay(hour);
-
-  const lines = [`수고하셨어요!`];
-
-  // 작업 시간이 길었으면 강조
-  if (workDurationMs && workDurationMs > 0) {
-    const hours = workDurationMs / (1000 * 60 * 60);
-    if (hours >= 8) {
-      lines.push(`⏰ 오늘 ${hours.toFixed(1)}시간 작업하셨습니다`);
-    } else if (hours >= 6) {
-      lines.push(`⏰ 오늘 ${hours.toFixed(1)}시간 정말 수고하셨어요`);
-    }
-  }
-
-  // 시간대별 마무리
-  if (tod === 'night') {
-    lines.push('🌙 안전 귀가하세요');
-  } else if (tod === 'evening') {
-    lines.push('🌆 푹 쉬세요');
-  } else if (tod === 'dawn' || tod === 'morning') {
-    lines.push('🌟 일찍 끝나셨네요! 좋은 하루 되세요');
-  } else {
-    lines.push('☕ 잠시 쉬세요');
-  }
-
-  // 날씨 기반 마무리
-  if (weather) {
-    const w = describeWeather(weather.weatherCode);
-    const t = weather.temp;
-
-    if (w.kind === 'thunder') {
-      lines.push('⛈ 위험 기상에 정말 고생 많으셨어요');
-    } else if (w.kind === 'rain' || w.kind === 'drizzle') {
-      lines.push('☔ 비 조심해서 귀가하세요');
-    } else if (w.kind === 'snow') {
-      lines.push('❄️ 눈길 미끄럼 주의 귀가하세요');
-    } else if (t >= 30) {
-      lines.push('🥵 더위에 정말 고생 많으셨어요. 시원한 물 한 잔!');
-    } else if (t <= 0) {
-      lines.push('🥶 추위에 수고 많으셨어요. 따뜻한 곳에서 쉬세요');
-    }
-  }
-
-  return {
-    lines,
-    workHours: workDurationMs ? (workDurationMs / 1000 / 60 / 60) : 0,
-  };
-}
-
-
 // 로그인 시각 저장 (작업 시간 계산용)
-export function saveLoginTime(name) {
+//  keep — 새 판 새로고침으로 저절로 이어진 로그인. 같은 사람의 시각이 있으면 덮지 않는다(마침 화면의 머문 시간).
+export function saveLoginTime(name, keep = false) {
   try {
+    if (keep && loginStorage().getItem('gm_login_inspector') === name && Number(loginStorage().getItem('gm_login_time')) > 0) return;
     loginStorage().setItem('gm_login_time', String(Date.now()));
     loginStorage().setItem('gm_login_inspector', name);
   } catch (e) { /* 로그인 시각을 기기에 못 남겨도 로그인은 그대로 */ }

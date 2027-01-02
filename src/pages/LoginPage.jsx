@@ -39,6 +39,8 @@ import { guardLastWhy } from '../guardApi.js';   // 5.57-b(B5): 창구가 거절
 import { useBackHandler } from '../backHandler.js';
 import { isSharedPc, sharedPcName, onSharedPc } from '../sharedPc.js';   // 5.58-02: 회사 공용 PC
 import { shortVer } from '../verShort.js';
+import DockScene, { Lamps } from '../components/DockScene.jsx';   // 27.01.006: 밤 부두 그림(로그아웃 마침 화면과 한 벌)
+import { skyOf } from '../farewell.js';
 
 //  초록 단추로 무엇이 되어 열리는지 — 누르기 전에 보인다.
 const roleText = (c) => (!c ? '' : c.mode === 'view' ? '조회만' : c.mode === 'admin' ? '관리자' : c.equip ? `작업자 · ${c.equip}` : '작업자');
@@ -730,10 +732,10 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
   }
 
   return (
-    <div className="min-h-screen bg-ink-950 text-dim-100 lg:bg-ink-950 lg:px-6 lg:py-4 lg:min-h-0 lg:flex-1 lg:flex lg:flex-col lg:overflow-hidden">
+    <div className="gm-names bg-ink-950 text-dim-100 lg:bg-ink-950 lg:px-6 lg:py-4 lg:min-h-0 lg:flex-1 lg:flex lg:flex-col lg:overflow-hidden" data-login-names="1">
       {/*  2.64-01: 위 칸(현황판·로그인)은 남는 높이를 먹고, 아래 칸(타임라인)은 제 키만.
           minmax(0,1fr) 이라야 안쪽 판이 넘칠 때 격자가 늘어나지 않고 판이 구른다. */}
-      <div className="lg:grid lg:grid-cols-2 lg:gap-4 lg:max-w-[1500px] lg:mx-auto lg:w-full lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)_auto]">
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-2 lg:gap-4 lg:max-w-[1500px] lg:mx-auto lg:w-full lg:grid-rows-[minmax(0,1fr)_auto]">
 
       {/* == PC 전용 좌측 현황판 (폰에서는 숨김 -- 종전 화면 불변) == */}
       {/* 2.4x (검수사 확정 -- 시안 "구조"만 채용, 데이터는 실물): 헤더 한 줄 통합.
@@ -859,45 +861,37 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         </div>
       </div>
 
-      <div className="min-h-screen flex flex-col lg:min-h-0 lg:rounded-card lg:border lg:border-line lg:bg-ink-900/40 lg:p-5 lg:overflow-y-auto">
-        {/* 2.10: PC 는 좌측 패널에 로고가 이미 크게 있다 — 시안대로 「작업자 선택」 제목으로 대체 */}
-        <div className="hidden lg:block mb-3">
-          <h2 className="text-2xl font-black text-dim-100">작업자 선택</h2>
-          <div className="text-xs2 text-dim-400 mt-1">{list.length}명의 검수사 · 평택항 컨테이너 터미널</div>
-        </div>
-
-        {/* ── 2.11 폰 히어로 (검수사 시안 «폰용도 마음에 듭니다») — PC 는 좌측 패널이 대신한다 ── */}
-        <div className="lg:hidden relative h-[150px] shrink-0 overflow-hidden">
-          <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-[420px] h-[320px] rounded-full pointer-events-none"
-               style={{ background: 'radial-gradient(closest-side, rgba(0,209,143,.20), transparent)' }}/>
-          <div className="absolute top-4 right-7 w-[120px] h-[120px] rounded-full blur-[32px] opacity-60"
-               style={{ background: 'radial-gradient(closest-side, rgba(56,189,248,.35), transparent)' }}/>
-          <div className="relative z-10 flex flex-col items-center pt-5">
-            <img src={logoUrl} alt="TallyOne" draggable="false"
-                 className="w-[56px] h-[56px] rounded-[18px] select-none"
-                 style={{ boxShadow: '0 12px 32px rgba(212,175,55,.26)' }}/>
-            <div className="mt-2.5 text-2xl font-black tracking-tight text-white leading-none" data-app-version="1"><AppVerTitle/></div>
-            <div className="mt-1 text-xxs font-medium text-dim-300">평택항 컨테이너 검수</div>
-            <span className="mt-2.5 h-[26px] px-3 rounded-full inline-flex items-center gap-2 text-xxs font-semibold text-act-soft"
-                  style={{ border: '1px solid rgba(0,209,143,.28)', background: 'rgba(0,209,143,.10)' }}>
-              <span className="relative flex w-2 h-2">
-                <span className="animate-ping absolute inline-flex w-full h-full rounded-full bg-act opacity-60"/>
-                <span className="relative inline-flex w-2 h-2 rounded-full bg-act-hi"/>
-              </span>
-              그린마린 검수팀 · {board.ships.filter(x => x.rank === 0).length > 0
-                ? `오늘 ${board.ships.filter(x => x.rank === 0).length}척 작업중` : `진행 ${board.total}항차`}
-            </span>
+      <div className="flex-1 min-h-0 flex flex-col lg:rounded-card lg:border lg:border-line lg:bg-ink-900/40 lg:p-5 lg:overflow-y-auto">
+        {/* ── 27.01.006 머리 — 밤 부두(폰·PC 한 벌). 등은 이름을 고른 뒤에 하나 켜진다. PC 는 로고·판 이름이 좌측 패널에 있어 여기서는 숨긴다 ── */}
+        <div className={`gm-hero gm-night shrink-0 grow lg:grow-0 lg:basis-[190px] lg:shrink lg:min-h-0 lg:rounded-card lg:mb-3${showBack || (notice && !backAlive) ? ' gm-told' : ''}`} data-sky={skyOf(Date.now())}>
+          <div className="gm-brand lg:hidden">
+            <img src={logoUrl} alt="TallyOne" draggable="false" className="select-none"/>
+            <div className="min-w-0">
+              <div className="gm-brand-name" data-app-version="1"><AppVerTitle/></div>
+              <div className="gm-brand-sub">평택항 컨테이너 검수</div>
+            </div>
+            <div className="gm-team">
+              <div>그린마린 검수팀</div>
+              <div>{board.ships.filter(x => x.rank === 0).length > 0
+                ? `오늘 ${board.ships.filter(x => x.rank === 0).length}척 작업중` : `진행 ${board.total}항차`}</div>
+            </div>
           </div>
+          <div className="gm-hello">어서 오십시오.</div>
+          <div className="gm-stage"><DockScene sky={skyOf(Date.now())} lampOn={!!selected}/></div>
+          <Lamps count={8} lit={selected ? 1 : 0}/>
         </div>
 
-        {/* ── 2.11 폰 바텀시트 — PC 에서는 껍데기만 남고 종전 흐름 그대로 ── */}
-        <div className="flex-1 flex flex-col bg-ink-900 rounded-t-[32px] -mt-3 relative z-20 overflow-hidden border-t border-white/5 shadow-[0_-12px_40px_rgba(0,0,0,0.45)]
-                        lg:bg-transparent lg:rounded-none lg:mt-0 lg:border-0 lg:overflow-visible lg:shadow-none lg:flex-1 lg:min-h-0">
-          <div className="lg:hidden flex justify-center pt-3 pb-2 shrink-0"><div className="w-9 h-[5px] rounded-full bg-ink-750"/></div>
-          <div className="lg:hidden px-5 pb-2.5 flex items-center justify-between shrink-0">
+        {/* ── 작업자 선택 판 — 이름 목록만 구르고 [로그인]은 늘 밑에 보인다 ── */}
+        <div className="flex flex-col min-h-0 shrink grow-0 bg-ink-900 lg:bg-transparent lg:shadow-none lg:flex-1 lg:min-h-0">
+          <div className="lg:hidden px-4 pt-2 pb-1.5 flex items-baseline gap-2 shrink-0">
             <h2 className="text-lg font-bold tracking-tight text-white">작업자 선택</h2>
-            <span className="text-xs2 font-semibold px-2.5 h-[22px] rounded-full bg-ink-850 text-dim-200 border border-line-faint flex items-center">{list.length}명</span>
+            <span className="text-xs2 font-semibold text-dim-300">{list.length}명</span>
           </div>
+          <div className="hidden lg:block mb-2 shrink-0">
+            <h2 className="text-2xl font-black text-dim-100">작업자 선택</h2>
+            <div className="text-xs2 text-dim-400 mt-1">{list.length}명의 검수사 · 평택항 컨테이너 터미널</div>
+          </div>
+          <div className="min-h-[96px] flex-[0_1_auto] overflow-y-auto lg:flex-1 lg:min-h-0 lg:min-h-[86px] lg:px-0" data-login-scroll="1">
           {boardShown.length > 0 && (
             <div className="hidden mx-3.5 mb-2.5 bg-ink-900 border border-line-faint rounded-card px-3 py-2.5 shrink-0">
               <div className="text-2xs font-bold tracking-[0.12em] text-dim-400 mb-2">{board.ships.length === 0 ? '■ 다음 작업 예정 선박' : '■ 오늘 · 내일 작업 선박'}</div>
@@ -950,14 +944,14 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
 
         {/* V9.13 계승: 자동 로그아웃 안내 */}
         {notice && !backAlive && (
-          <div className="mb-3 text-xs2 text-amber-100 bg-amber-900/40 border border-amber-700/60 rounded-pill px-3 py-2 leading-relaxed">
+          <div className="mx-3.5 lg:mx-0 mb-2 text-xs2 text-amber-100 bg-amber-900/40 border-l-[3px] border-amber-500 rounded-r-lg px-3 py-2 leading-relaxed">
             ⏱ {notice}
           </div>
         )}
 
         {/* 현재 작업중/로그인 인원 요약 */}
         {(working.length > 0 || online.length > 0) && (
-          <div className="text-xxs mb-2 px-1">
+          <div className="text-xxs mb-1.5 px-4 lg:px-1">
             {working.length > 0 && <span className="text-emerald-300">● 앱으로 작업 {working.length}명: {working.map(a => a.name).join(', ')}</span>}{/* 5.37-02: «N명 작업중»은 앱 접속자만이라 위 «작업 중 검수원»(배 검수원 합)과 갈렸다 */}
             {working.length > 0 && online.length > 0 && <span className="text-dim-400"> · </span>}
             {online.length > 0 && <span className="text-sky-300">○ {online.length}명 로그인: {online.map(a => a.name).join(', ')}</span>}
@@ -974,7 +968,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
           </div>
         )}
         {nameList.length > 0 && (
-          <div className="flex-1 overflow-y-auto px-3.5 pb-1 space-y-2 lg:flex-1 lg:min-h-0 lg:min-h-[86px] lg:px-0 lg:space-y-0 lg:mb-3 lg:max-h-none lg:grid lg:grid-cols-2 lg:gap-2">
+          <div className="px-3.5 pb-1 space-y-1.5 lg:px-0 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2">
             {nameList.map(i => {
               const role = displayRole(i.name);   // 1.71: 이사급 이상만 직급, 그 아래는 직책(없으면 검수)
               const chief = isChief(i.name);
@@ -983,25 +977,20 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                 <button
                   key={i.name}
                   onClick={() => setSelected(i.name)}
-                  className={`relative w-full h-16 rounded-[16px] flex items-center gap-3 px-3 text-left border transition-all
-                    lg:h-[62px] lg:px-3 lg:rounded-btn ${
+                  aria-pressed={isSel}
+                  className={`relative w-full min-h-[54px] py-1.5 rounded-[12px] flex items-center gap-3 px-2.5 text-left border transition-all lg:rounded-btn ${
                     isSel ? 'bg-act/15 border-act/45'
                           : 'bg-ink-800 border-line-faint hover:border-line-faint hover:bg-ink-850'}`}
                 >
-                  {isSel && <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-act"/>}
-                  <span className={`w-[42px] h-[42px] rounded-full flex items-center justify-center text-base font-bold text-white flex-shrink-0
-                    lg:w-10 lg:h-10 lg:text-sm bg-gradient-to-br ${
-                    chief ? 'from-violet-400 to-violet-700' : 'from-amber-400 to-amber-700'}`}
-                    style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.18)' }}>
-                    {i.name[0]}
-                  </span>
+                  {/* 27.01.006 등 — 고른 사람만 켜진다 */}
+                  <i className={isSel ? 'gm-bulb gm-lit' : 'gm-bulb'} aria-hidden="true"/>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-base font-bold tracking-tight text-white truncate leading-none">{i.name}</span>
                       {/* 2.22: 본인 표시 — 로그인 중이 **아니어도** 오늘 하루는 목록에 남는다.
                           표가 없으면 «왜 이 사람만 남아 있지?» 가 된다. */}
                       {meName && i.name === meName && (
-                        <span className="h-5 px-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-2xs font-bold flex items-center flex-shrink-0">나</span>
+                        <span data-me-badge="1" className="h-5 px-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-2xs font-bold flex items-center flex-shrink-0 whitespace-nowrap">내 이름</span>
                       )}
                       {inspectorStatus(i) === 'working' && (
                         <span className="h-5 px-1.5 rounded-full text-2xs font-bold flex items-center flex-shrink-0"
@@ -1022,18 +1011,17 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
                       </div>
                     )}
                   </div>
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center border text-sm font-black flex-shrink-0 lg:hidden ${
-                    isSel ? 'bg-act border-act text-act-on' : 'bg-ink-900 border-line-faint text-transparent'}`}>✓</span>
                 </button>
               );
             })}
           </div>
         )}
+          </div>{/* 27.01.006: 구르는 칸 닫기 — 아래는 늘 보인다 */}
         {/* 2.12-01: 로그인 안 된 사람은 접어 둔다 — 목록이 비어도 이 버튼은 보여야 길이 열린다. */}
-        <div className="px-3.5 pb-2 shrink-0 lg:px-0">
+        <div className="px-3.5 pt-1.5 shrink-0 lg:px-0 lg:pb-1.5">
           {hiddenCount > 0 && !showAll && (
             <button onClick={() => setShowAll(true)}
-              className="w-full h-11 lg:h-9 rounded-[14px] border border-dashed border-line-faint text-xs2 font-bold text-dim-400 hover:text-dim-200 hover:border-line-strong">
+              className="w-full h-11 lg:h-9 rounded-[12px] border border-dashed border-line-faint text-xs2 font-bold text-dim-400 hover:text-dim-200 hover:border-line-strong">
               로그인 안 된 작업자 {hiddenCount}명 보기
             </button>
           )}
@@ -1046,8 +1034,7 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
         </div>
 
         {/* ── 직접 입력 + 로그인 — 2.11: 폰은 시트 하단에 고정(shrink-0), PC 는 종전 흐름 ── */}
-        <div className="shrink-0 bg-ink-900 border-t border-line-faint px-3.5 pt-3.5 pb-3.5 shadow-[0_-8px_24px_rgba(0,0,0,0.25)]
-                        lg:bg-transparent lg:border-line lg:px-0 lg:pb-0 lg:shadow-none lg:mb-2">
+        <div className="shrink-0 bg-ink-900 px-3.5 pt-2 pb-1.5 lg:bg-transparent lg:px-0 lg:pb-0">
           <div className="hidden lg:block text-xxs text-dim-300 mb-1.5 font-bold">목록에 없으면 이름 직접 입력</div>
           <div className="flex gap-2.5 items-center">
             <input
@@ -1056,28 +1043,28 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
               onChange={e => setNewName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleDirect()}
               placeholder="목록에 없으면 이름 입력"
-              className="flex-1 min-w-0 h-14 bg-ink-800 border border-line-faint rounded-card px-3.5 text-base font-medium text-dim-100 placeholder:text-dim-500 focus:outline-none focus:border-act/60
+              className="flex-1 min-w-0 h-12 bg-ink-800 border border-line-faint rounded-card px-3.5 text-base font-medium text-dim-100 placeholder:text-dim-500 focus:outline-none focus:border-act/60
                          lg:h-auto lg:rounded lg:py-2 lg:text-sm lg:bg-ink-800 lg:border-line"
               autoFocus={list.length === 0}
             />
             <button
               onClick={handleDirect}
               disabled={!newName.trim()}
-              className="h-14 px-4 rounded-card bg-ink-700 hover:bg-ink-700 disabled:bg-ink-800 disabled:text-dim-500 text-sm font-bold text-dim-100 flex items-center gap-1 shrink-0
+              className="h-12 px-4 rounded-card bg-ink-700 hover:bg-ink-700 disabled:bg-ink-800 disabled:text-dim-500 text-sm font-bold text-dim-100 flex items-center gap-1 shrink-0
                          lg:h-auto lg:py-2 lg:rounded lg:bg-ink-750"
             >
               <UserPlus className="w-4 h-4"/>선택
             </button>
           </div>
           {selected && !selectedInList && (
-            <div className="mt-2 text-xs2 text-emerald-200">선택됨: <b>{selected}</b>{displayRole(selected) ? ` · ${displayRole(selected)}` : ''}</div>
+            <div className="mt-1.5 text-xs2 text-emerald-200">선택됨: <b>{selected}</b>{displayRole(selected) ? ` · ${displayRole(selected)}` : ''}</div>
           )}
 
         {/* ── 로그인 버튼 ── */}
         <button
           onClick={handleLogin}
           disabled={!selected}
-          className="w-full h-[60px] mt-3 rounded-[18px] font-black text-base flex items-center justify-center gap-2 transition-all active:scale-[0.99]
+          className="w-full h-[54px] mt-2 rounded-[14px] font-black text-base flex items-center justify-center gap-2 transition-all active:scale-[0.99]
                      bg-gradient-to-r from-act-dn to-act-hi hover:brightness-110 shadow-[0_10px_24px_rgba(0,209,143,0.28)]
                      disabled:bg-none disabled:bg-ink-800 disabled:text-dim-500 disabled:shadow-none text-act-on lg:h-auto lg:py-2.5 lg:rounded-btn lg:mt-2 lg:sticky lg:bottom-0 lg:z-10"
         >
@@ -1086,13 +1073,13 @@ export default function LoginPage({ current = '', inspectors, extraStaff = {}, d
 
         {/* 검수원 변경으로 들어온 경우(이미 로그인됨) — 돌아가기 */}
         {current && onCancel && !(shared && (!guard || lockEntry(guard, current)?.pwHash)) && (   /* 5.58-02: 공용 PC 에서 비밀번호가 있는 이름(못 읽었을 때 포함)은 비밀번호 없이 돌아가지 못한다 */
-          <button onClick={onCancel} className="mt-3 w-full py-2 text-sm text-dim-300 hover:text-dim-100 flex items-center justify-center gap-1.5">
+          <button onClick={onCancel} className="mt-1.5 w-full py-2 text-sm text-dim-300 hover:text-dim-100 flex items-center justify-center gap-1.5">
             <ChevronLeft className="w-4 h-4"/>{current} 그대로 돌아가기
           </button>
         )}
-        <div className="lg:hidden mt-2 text-center text-2xs text-dim-500 font-medium">🔒 표시는 비밀번호를 한 번 확인합니다</div>
+        <div className="lg:hidden mt-1 text-center text-2xs text-dim-500 font-medium">🔒 표시는 비밀번호를 한 번 확인합니다</div>
         </div>{/* 2.11: 하단 고정 바 닫기 */}
-        </div>{/* 2.11: 폰 바텀시트 닫기 (PC 에서는 껍데기만) */}
+        </div>{/* 27.01.006: 작업자 선택 판 닫기 */}
       </div>
 
       {/* ── 2.64 (검수사 확정 «컴화면 로그인 화면에 공백이 있어 보입니다. 여기 밑부분을 정리하면 적당할듯»):

@@ -60,12 +60,140 @@
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - T0 > 12000) setTimeout(check, 4000); });
     })();
     </script>
-    <script type="module" crossorigin src="./assets/index-hA6E5BpY.js"></script>
+    <script type="module" crossorigin src="./assets/index-CKtNmRUf.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/vendor-BnHnmyQ1.js">
     <link rel="modulepreload" crossorigin href="./assets/baydict-DBqSydwE.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BRdICzY5.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DGRerW17.css">
   </head>
   <body>
     <div id="root"></div>
+    <script>
+    // 27.01.006 시작·마침 영상 자리 — portshow.html 한 장을 화면 가득 덮는다. 큰 묶음(main.jsx)보다 먼저 돌고, 어디서 틀리든 덮개를 걷어 앱이 그대로 쓰이게 한다.
+    //   영상 쪽 약속 — 영상시작(종류, 때) · 자료다왔음() · 건너뛰기(), 끝나면 그 window 에 '영상끝'. 영상을 바꿔 끼울 때는 portshow.html 만 바꾼다.
+    (function () {
+      var MAX_MS = 10000, LOAD_MS = 4000, MIN_MS = 3000, FADE_MS = 250, TAP_MS = 400;
+      var cur = null;
+      function warn(m, e) { console.warn('[27.01.006 영상] ' + m, e && e.message ? e.message : (e || '')); }
+      //  때의 경계는 앱 하늘(src/farewell.js skyOf)과 같다 — 이 조종대는 큰 묶음보다 먼저 돌아 불러 쓸 수 없어 따로 적었고, 둘이 같은지는 연막(smoke_portshow27006)이 스물네 시간을 다 맞대 본다.
+      function partOf(t) { var h = new Date(t + 9 * 3600000).getUTCHours(); return h >= 5 && h < 9 ? '새벽' : h >= 9 && h < 18 ? '낮' : h >= 18 && h < 22 ? '저녁' : '밤'; }
+      //  앱 화면의 그림 자리와 등 줄 — 덮개가 화면 전체라 화면 좌표가 영상 안 좌표다. 그림 자리가 없으면 null.
+      function rectOf(el) { var r = el && el.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { 왼쪽: r.left, 위: r.top, 너비: r.width, 높이: r.height } : null; }
+      function placeOf(kind) { var root = kind === 'intro' ? '.gm-names .gm-hero' : '.gm-farewell'; var a = rectOf(document.querySelector(root + ' .gm-stage')); return a ? { 그림: a, 등: rectOf(document.querySelector(root + ' .gm-lamps')) } : null; }
+      function nextFrame(f) { var ran = false; function go() { if (!ran) { ran = true; f(); } } if (window.requestAnimationFrame) window.requestAnimationFrame(go); setTimeout(go, 100); }
+      function reduced() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+      function open(kind, opts) {
+        var t0 = Date.now(), done = false, started = false, dataAt = 0, win = null, timers = [];
+        var box = document.createElement('div'), frame = document.createElement('iframe'), tap = document.createElement('button');
+        function later(f, ms) { timers.push(setTimeout(f, Math.max(0, ms))); }
+        function finish(silent, now) {
+          if (done) return;
+          done = true;
+          for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+          window.removeEventListener('keydown', onKey, true);
+          window.removeEventListener('popstate', onPop);
+          if (cur && cur.api === api) cur = null;
+          //  흐려지는 동안에도 덮개가 손을 먹는다 — 두 번 누른 둘째 손이 밑의 단추에 닿지 않게
+          function drop() { if (box.parentNode) box.parentNode.removeChild(box); }
+          if (now === true) drop(); else { box.style.opacity = '0'; setTimeout(drop, FADE_MS); }
+          if (silent !== true && opts.onDone) { try { opts.onDone(); } catch (e) { warn('끝 알림 실패', e); } }
+        }
+        function fail(m, e) { warn(m, e); finish(); }
+        function onEnd() { later(function () { finish(false, reduced()); }, kind === 'intro' && !reduced() ? t0 + MIN_MS - Date.now() : 0); }   // 움직임 줄이기면 흐림 없이 바로
+        function give() { try { if (typeof win.자리 === 'function') win.자리(placeOf(kind)); } catch (e) { warn('자리 넘기기 실패', e); } }   // 못 넘겨도 영상은 그대로
+        function tell() {
+          later(function () {
+            nextFrame(function () {   // 로그인 화면이 그려진 한 프레임 뒤에 자리를 잰다
+              if (done) return;
+              give();
+              try { win.자료다왔음(); } catch (e) { fail('자료다왔음 실패', e); return; }
+              later(finish, 4000);
+            });
+          }, t0 + 2000 - Date.now());
+        }
+        function onLoad() {
+          if (done || started) return;
+          try {
+            var w = frame.contentWindow;
+            if (!w || w.location.href === 'about:blank') return;
+            if (typeof w.영상시작 !== 'function') { fail('영상 파일이 아니다'); return; }
+            win = w;
+            w.addEventListener('영상끝', onEnd);
+            w.addEventListener('error', function () { fail('영상 안에서 오류'); });
+            if (kind === 'outro') give();
+            w.영상시작(kind, partOf(opts.at || Date.now()));
+            started = true;
+            if (dataAt) tell();
+          } catch (e) { fail('영상을 시작하지 못함', e); }
+        }
+        function skip() {
+          if (done || (kind === 'outro' && Date.now() - t0 < TAP_MS)) return;   // 로그아웃 확인을 두 번 누른 손은 영상을 건너뛰지 않는다
+          try { if (win) win.건너뛰기(); } catch (e) { warn('건너뛰기 실패', e); }
+          finish();
+        }
+        function onKey(e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); skip(); } }
+        function onPop() { if (kind === 'intro') finish(); }
+        var api = {
+          ready: function () {
+            if (done || kind !== 'intro' || dataAt) return;
+            dataAt = Date.now();
+            if (started) tell(); else later(function () { if (!started) finish(); }, t0 + 2000 - Date.now());
+          },
+          close: function () { finish(true); }
+        };
+        box.setAttribute('data-portshow', kind);
+        box.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#081020;transition:opacity ' + FADE_MS + 'ms';
+        frame.setAttribute('data-portshow-frame', '1');
+        frame.setAttribute('title', kind === 'intro' ? '시작 화면' : '마침 화면');
+        frame.setAttribute('tabindex', '-1');
+        frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+        frame.addEventListener('load', onLoad);
+        frame.addEventListener('error', function () { fail('영상 파일을 열지 못함'); });
+        frame.src = './portshow.html?v=' + kind + '&bar=0';
+        tap.type = 'button';
+        tap.setAttribute('data-portshow-skip', '1');
+        tap.setAttribute('aria-label', '건너뛰기');
+        tap.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:0;padding:0;background:transparent;cursor:pointer';
+        tap.addEventListener('click', skip);
+        box.appendChild(frame);
+        box.appendChild(tap);
+        document.body.appendChild(box);
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('popstate', onPop);
+        later(function () { if (!started) fail('4초 안에 열리지 않음'); }, LOAD_MS);
+        later(finish, MAX_MS);
+        return api;
+      }
+      window.__portShow = {
+        //  같은 종류를 두 번 부르면 떠 있는 한 장을 돌려준다. 못 띄우면 null — 부른 쪽은 그대로 다음 화면으로 간다.
+        play: function (kind, opts) {
+          try {
+            if (cur && cur.kind === kind) return cur.api;
+            if (cur) cur.api.close();
+            var api = open(kind, opts || {});
+            cur = { kind: kind, api: api };
+            return api;
+          } catch (e) { warn('덮개를 못 띄움', e); return null; }
+        },
+        ready: function () { if (cur) cur.api.ready(); }
+      };
+      //  새로 연 때만 — 새 판 새로고침 뒤 하던 일로 돌아갈 때와 로그인이 이어지는 새로고침(공용 PC)에는 띄우지 않는다.
+      function resuming() {
+        try {
+          var a = JSON.parse(sessionStorage.getItem('gm_update_resume') || 'null');
+          if (a && a.inspector && Date.now() - Number(a.at) < 60000) return true;
+          var s = JSON.parse(localStorage.getItem('gmSharedPc') || 'null');
+          if (s && s.on) {
+            var nav = performance.getEntriesByType('navigation')[0];
+            if (nav && nav.type === 'reload' && !/^#\/login/.test(location.hash) && sessionStorage.getItem('master_active_inspector_v1')) return true;
+          }
+        } catch (e) { warn('이어 열기 표를 못 읽음', e); }
+        return false;
+      }
+      try {
+        if (window.frameElement && window.frameElement.getAttribute('data-portshow-frame')) return;   // 영상 자리에 앱이 잘못 실려 와도 덮개를 겹쳐 띄우지 않는다
+        if (!resuming()) window.__portShow.play('intro');
+      } catch (e) { warn('시작 영상을 못 띄움', e); }
+    })();
+    </script>
   </body>
 </html>

@@ -162,14 +162,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   console.log('[5] 인사쇼(intro.html) 미르 그림 — 검수사 2026-11-12 20:26 «로그아웃화면에서는 미르가 아직도 두팔이 옷에 갇혀 있습니다»');
   {
-    const crypto = require('crypto');
-    const WANT = '24c46c015292258dc0a30d4ea1f279aadddf414b1f5ee6ef6803f93372b0fa5c';   // p14 손 흔드는 실사 미르 632x872 webp(29,796B)
-    for (const f of ['public/intro.html', 'intro.html', 'dist/intro.html']) {
-      if (!fs.existsSync(path.join(ROOT, f))) { ok(false, `${f} 이 없다`); continue; }
-      const m = rd(f).match(/var rc="data:image\/webp;base64,([A-Za-z0-9+\/=]+)"/);
-      const h = m ? crypto.createHash('sha256').update(Buffer.from(m[1], 'base64')).digest('hex') : '';
-      ok(h === WANT, `${f} 안의 마스코트 그림(alt «Mir mascot»)이 새 그림 해시와 같다`, h.slice(0, 16));
-    }
+    //  27.01.006: 로그아웃 화면이 마침 영상(portshow)과 마침 화면으로 바뀌어 인사쇼를 걷었다 — «새 그림인가» 대신 «파일이 다시 생기지 않았나»를 본다. 옛 그림이 저장소에 없는지는 아래에서 그대로 본다.
+    for (const f of ['public/intro.html', 'intro.html']) ok(!fs.existsSync(path.join(ROOT, f)), `${f} 은 걷었다`);
   }
 
   {

@@ -20,6 +20,7 @@ import ErrorBoundary from '../src/components/ErrorBoundary.jsx';
 import { setMirDock, setMirOpener } from '../src/faceDock.js';   // 5.00-02: 수석 상황판 미르 줄 — 시트가 있는 것처럼(ready) 세우고 여닫이 부름을 센다
 import UpdatePrompt from '../src/components/UpdatePrompt.jsx';
 import GreetingModal from '../src/components/GreetingModal.jsx';
+import FarewellScreen from '../src/components/FarewellScreen.jsx';   // 27.01.006: 로그아웃 화면은 인사 창이 아니라 마침 화면이다
 import { showToast } from '../src/toast.js';
 import { SkinIntro as _SkinIntro } from '../src/components/SkinIntro.jsx';
 import { setActiveWorkChoice } from '../src/workChoice.js';
@@ -66,6 +67,7 @@ window.__H = {
       try { Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register: () => Promise.resolve({ waiting: fakeSW, installing: null, addEventListener() {}, update: () => Promise.resolve() }), addEventListener() {}, removeEventListener() {}, controller: {} } }); } catch (e) { console.warn('서비스워커 흉내 실패', e); }
       el = shell('home', voyages, insp, wc, React.createElement(React.Fragment, null, React.createElement(UpdatePrompt, { inspector: insp }), React.createElement(HomePage, { voyages, inspectors: p.inspectors, inspector: insp, portMisData: p.pm, pilotForecast: p.pf, heartbeat: p.hb, onRefreshData: noop, refreshing: false, refreshedAt: 0, onOpenVoyage: noop, onOpenChiefDashboard: noop, onOpenAux: noop })));
     }
+    else if (name === 'greet' && p.gtype === 'logout') el = shell('home', voyages, insp, wc, React.createElement(FarewellScreen, { bye: { name: '김성일', role: '부수석', ship: 'DXQD', mode: '양하', equip: '3호기', loginAt: Date.now() - 7 * 3600000, logoutAt: Date.now() }, onClose: noop }));
     else if (name === 'greet') el = shell('home', voyages, insp, wc, React.createElement(GreetingModal, { type: p.gtype || 'login', lines: ['안녕하세요 김성일 검수사님.', '오늘 작업 2척입니다.'], workForecast: null, onClose: noop }));
     else if (name === 'confirm') el = shell('home', voyages, insp, wc, React.createElement(ConfirmModal, { open: true, title: '양하 완료로 표시합니까?', message: 'OBWH 2763E 양하를 완료로 표시합니다. 되돌릴 수 있습니다.', confirmText: '완료 표시', cancelText: '취소', onConfirm: noop, onCancel: noop }));
     if (!root) root = createRoot(document.getElementById('root'));

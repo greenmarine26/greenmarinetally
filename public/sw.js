@@ -1,7 +1,7 @@
 // Tallyman Master Service Worker
 // 매 빌드마다 VERSION 변경 → 새 버전 감지 → UpdatePrompt 알림 + 자동 새로고침
-const VERSION = 'TallyOne 27.01.005';
-const NOTE = '[관리] 27.01 콘앱 폰 하나에 메시지를 보낼 수 있습니다. 읽으면 읽은 때가 보입니다.';   // build.sh 가 utils APP_NOTE 로 채운다
+const VERSION = 'TallyOne 27.01.006';
+const NOTE = '27.01 앱을 열면 부두 화면이 뜨고, 로그아웃하면 머문 시간과 날씨를 보여 주는 화면이 나옵니다. 이름 고르는 화면이 새 모양이며 «나» 표시는 «내 이름» 으로 바뀌었습니다.';   // build.sh 가 utils APP_NOTE 로 채운다
 const CACHE_NAME = `tallyman-${VERSION}`;
 const NET_WAIT_MS = 3000;   // 4.82-02: 화면 뼈대 요청이 이 시간 안에 안 오면 저장본으로 연다 (4.87-04: 8초 → 3초)
 const cachedOf = (req) => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
@@ -34,9 +34,21 @@ const precacheExtra = () => caches.open(CACHE_NAME).then((cache) => Promise.all(
 ))).then((rs) => { console.info('[sw 4.89] 화면 조각 미리받기 — 받음 ' + rs.filter((r) => r === 'got').length + ' · 이미 있음 ' + rs.filter((r) => r === 'have').length + ' · 실패 ' + rs.filter((r) => r === 'fail').length); })
   .catch((err) => { console.warn('[sw 4.89] 화면 조각 미리받기 실패 — 설치는 계속:', err && err.message ? err.message : err); });
 
+//  27.01.006: 시작·마침 영상 자리(portshow.html)도 설치 때 받는다 — 앱을 열자마자 뜨는 화면이라 통신망을 기다릴 수 없다.
+const SHOW = './portshow.html';
+const precacheShow = () => caches.open(CACHE_NAME).then((cache) => fetch(SHOW, { cache: 'no-store' }).then((res) => {
+  if (!res || !res.ok) throw new Error('portshow.html 응답 ' + (res ? res.status : '없음'));
+  return cache.put(SHOW, res);
+})).catch((err) => { console.warn('[sw 27.01.006] 영상 자리 미리받기 실패 — 설치는 계속:', err && err.message ? err.message : err); });
+//  저장본 먼저(주소의 ?v= 는 빼고 찾는다). 저장본도 통신망도 없으면 빈 답 — 첫 문서(index.html)로 대신하면 영상 자리 안에 앱이 한 번 더 뜬다.
+const showOf = (req) => caches.match(SHOW).then((hit) => hit || fetch(req).then((res) => {
+  if (res && res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(SHOW, copy)).catch((err) => console.warn('[sw 27.01.006] 영상 자리 저장 실패', err && err.message)); }
+  return res;
+})).catch(() => new Response('', { status: 504 }));
+
 // 4.87-10: 미리받기는 20초 안에 끝나지 않으면 접고 설치를 마친다(타임아웃 없는 외부 호출 금지 — 규범 절대 12-6). 4.89: 조각 미리받기도 같은 20초 안이다.
 const precacheWithLimit = () => Promise.race([
-  precacheShell().then(precacheExtra),
+  precacheShell().then(precacheExtra).then(precacheShow),
   new Promise((ok) => setTimeout(() => { console.warn('[sw 4.87-10] 새 판 미리받기 20초 초과 — 접고 설치 완료(열 때 통신망에서 받음)'); ok(); }, 20000)),
 ]);
 
@@ -97,6 +109,7 @@ self.addEventListener('fetch', (e) => {
   let sameOrigin = false;
   try { sameOrigin = new URL(e.request.url).origin === self.location.origin; } catch {}
   if (!sameOrigin) return;  // Firebase 등 외부 요청은 관여하지 않음
+  if (/\/portshow\.html$/.test(new URL(e.request.url).pathname)) { e.respondWith(showOf(e.request)); return; }   // 27.01.006
   if (/\/card\//.test(new URL(e.request.url).pathname)) return;   // 5.84 연말 인사 카드 — 카드 때만 받고 앱 저장분에 남기지 않는다
   //  ★ 4.87-04 (검수사 2026-11-11 13:14 «평택검수» 띠 아래 흰 화면 · 13:22 «지금은 되네요»): 이름에 판 고유 글자가 붙은 본체 파일(assets/이름-해시.js·css)은 내용이 바뀔 수 없다 —
   //    저장본이 있으면 통신망을 기다리지 않고 바로 준다. 종전에는 열 때마다 6MB 본체를 통신망에서 먼저 받으려 했고, 서버가 답을 **시작**하기만 하면 아래 «N초 뒤 저장본» 장치가 풀려

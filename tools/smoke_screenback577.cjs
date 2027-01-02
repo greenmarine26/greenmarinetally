@@ -204,7 +204,15 @@ window.__mount = () => createRoot(document.getElementById('root')).render(<Error
         await pg.locator('button:visible').filter({ hasText: /^\s*로그아웃\s*$/ }).first().dispatchEvent('click'); await sleep(500);
         await pg.locator('button:visible').filter({ hasText: /^로그아웃/ }).last().dispatchEvent('click'); await sleep(1500);
       };
-      await step('작별 인사 창', async () => { await fresh(); await logout(); ok(await pg.evaluate(() => !location.hash.startsWith('#/login')), '작별 인사 창이 떠 있는 때(주소는 아직 안쪽)', await pg.evaluate(() => document.body.innerText.slice(0, 300))); await boomNow(); await back(); await atLogin('로그아웃을 확인한 뒤(작별 인사 창) 멈춤 — 로그인 화면'); });
+      //  27.01.006: 로그아웃은 확인하자마자 이름·호기를 지우고 주소를 로그인으로 바꾼 뒤 마침 화면을 덮는다(종전 «작별 인사 창» 자리).
+      await step('마침 화면', async () => {
+        await fresh(); await logout();
+        const left = await pg.evaluate(() => ({ hash: location.hash, shown: !!document.querySelector('[data-farewell]'), who: ['master_active_inspector_v1', 'gm_login_inspector', 'gm_login_time', 'gm_equip_no', 'tallyone_work_choice'].filter((k) => localStorage.getItem(k)) }));
+        ok(left.shown && left.hash === '#/login' && !left.who.length, '마침 화면이 떠 있는 때 — 이름·호기·배는 벌써 지워졌다', JSON.stringify(left));
+        await boomNow(); await back(); await atLogin('로그아웃을 확인한 뒤(마침 화면) 멈춤 — 로그인 화면');
+        const kept = await pg.evaluate(() => ['master_active_inspector_v1', 'gm_login_inspector', 'gm_login_time', 'gm_equip_no'].filter((k) => localStorage.getItem(k)));
+        ok(!kept.length, '돌아온 뒤에도 앞 사람 것이 되살아나지 않는다', JSON.stringify(kept));
+      });
       await step('비밀번호 창', async () => { await fresh(); await pick('김성일'); ok(await pg.locator('input[type="password"]:visible').count() > 0, '비밀번호 창이 선다'); await boomNow(); await back(); await atLogin('비밀번호 창에서 멈춤 — 들어가지 않는다'); });
       await step('자동 로그아웃', async () => {
         await fresh(); await login(NAME);

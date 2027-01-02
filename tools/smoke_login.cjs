@@ -27,7 +27,9 @@ setTimeout(()=>{
   if(!shown.includes('김성일')) { console.log('✗ 지금 로그인한 사람이 안 보인다'); process.exit(1); }
   if(!shown.includes('박철민')) { console.log('✗ **오늘의 본인이 안 보인다** — 이번 판의 핵심이 죽었다'); process.exit(1); }
   if(shown.includes('최민호')||shown.includes('정대영')) { console.log('✗ 로그인 안 한 사람까지 보인다'); process.exit(1); }
-  if(!/나/.test(t)) { console.log('✗ 「나」 표시가 없다'); process.exit(1); }
+  //  27.01.006: 배지 «나» 를 뜻이 바로 보이는 «내 이름» 으로 바꿨다. /나/ 는 다른 글의 «나»에도 맞아 배지가 없어도 통과했으므로 본인 줄의 배지를 바로 본다.
+  const mine = [...d.querySelectorAll('[data-me-badge]')];
+  if(mine.length !== 1 || mine[0].textContent.trim() !== '내 이름' || !(mine[0].closest('button')?.textContent||'').includes('박철민')) { console.log('✗ 「내 이름」 표시가 오늘의 본인 줄에 없다'); process.exit(1); }
 
   // ── 2.4x: PC 좌측 현황판 — 선박 2열 카드 (코드박스 텍스트로 카드 하나를 찾아 그 카드 안의 글자만 본다) ──
   function cardTextFor(vsl) {
@@ -113,7 +115,7 @@ setTimeout(()=>{
     process.exit(1);
   }
 
-  console.log(`✓ 로그인 목록 연막검사 통과 (${shown.join('·')} — 지금 로그인 + 오늘의 본인만 · 「나」 표시 O · 오류 0)`);
+  console.log(`✓ 로그인 목록 연막검사 통과 (${shown.join('·')} — 지금 로그인 + 오늘의 본인만 · 「내 이름」 표시 O · 오류 0)`);
   console.log('✓ PC 좌측 선박 카드 통과 — TESTSHIP(작업중·15번·수량배지 4종·검수원 2명) · NSFR(시작전 → 작업중 X·검수원 수 X) · THIRDSHIP(검수원 1명)');
   console.log('✓ KPI 터미널별 분해 통과 (평택컨테이너터미널·동방아이포트·미상 모두 렌더)');
   console.log('✓ 토큰 밖 색(bg-[#·slate-·zinc-) 0건');

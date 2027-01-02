@@ -1,6 +1,7 @@
 // 앱 진입점 — 루트 ErrorBoundary로 전체 화면 사라짐(흰 화면) 방지
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './dock.css';   // 27.01.006 밤 부두 그림(이름 고르는 화면·로그아웃 마침). 부품에서 부르면 CSS 를 못 묶는 연막 번들이 깨진다 · index.css 앞에 둔다
 import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';

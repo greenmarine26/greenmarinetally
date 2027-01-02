@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- 시작 영상(출근)과 마침 영상(퇴근) — 앱이 iframe 으로 덮는 부두 장면 한 장. 길을 따라 부두로 들어오고, 같은 길로 나가며 한 번 뒤돌아본다.
+     앱과의 약속 — 영상시작('intro'|'outro', 때) · 자리({그림:{왼쪽,위,너비,높이}, 등:{왼쪽,위,너비,높이}} 또는 null) · 자료다왔음() · 건너뛰기(), 끝나면 이 window 에 '영상끝' 한 번.
+     자리는 시작 영상이면 자료다왔음 바로 앞에, 마침 영상이면 영상시작 바로 앞에 부른다. 마지막 그림은 DockScene.jsx 와 dock.css 의 그림·색·등 줄에 맞춘다 — 그쪽을 고치면 여기도 고친다.
+     따로 열어 보기 — ?v=intro|outro&t=새벽|낮|저녁|밤 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>평택항 부두</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#081020}
+#film{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#word{position:fixed;left:0;right:0;top:9vh;margin:0;text-align:center;font:600 18px/1.4 system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#F3F7FD;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="film" aria-hidden="true"></canvas><p id="word">부두로 가는 길입니다.</p>
+<script>
+(()=>{
+'use strict';
+const $=i=>document.getElementById(i),cv=$('film'),X2=cv.getContext('2d',{alpha:false}),word=$('word');
+const FAR=520,GATE=-506,STEP=62,NL=8,TAU=Math.PI*2,MAXD=Math.min(window.devicePixelRatio||1,2);
+const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x, sm=x=>(x=cl(x),x*x*(3-2*x)), mix=(a,b,t)=>a+(b-a)*t;
+const herm=(p0,v0,p1,v1,T,t)=>{const u=cl(t/T),a=u*u,b=a*u;return(2*b-3*a+1)*p0+(b-2*a+u)*T*v0+(3*a-2*b)*p1+(b-a)*T*v1};
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)), rgb=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],t)))})`;
+/* 하늘 넷 — 앱의 dock.css(.gm-night)와 DockScene.jsx(PAL)에 적힌 값 그대로다. 앱을 고치면 여기도 고친다. 마지막 둘은 길바닥 색 */
+const SKY={
+ night:{c:['#081020','#10203B','#2C3A52','#0B1220','#1A2334'],hull:'#1D3350',edge:'#4B6688',far:'#22304A',crane:'#B9743A',dark:'#6E4528',tint:.72,sea:'#13233B'},
+ dawn:{c:['#14294A','#2F4161','#8F5F4E','#101A2B','#2C3446'],hull:'#1E3452',edge:'#C88D6A',far:'#4C506C',crane:'#C9793C',dark:'#7A4A2C',tint:.9,sea:'#7C6570'},
+ day:{c:['#173B5E','#214A6E','#3F6178','#111D2E','#2B3B4E'],hull:'#1F3F60',edge:'#9DBACB',far:'#5D8299',crane:'#D9843B',dark:'#8A5430',tint:1,sea:'#4A7489'},
+ evening:{c:['#141B38','#2B2946','#6E4046','#0D1424','#242939'],hull:'#1C2C48',edge:'#8A6674',far:'#3F3550',crane:'#C0733A',dark:'#70422B',tint:.8,sea:'#4A3A50'}};
+const WHEN={'새벽':'dawn','아침':'day','낮':'day','저녁':'evening','밤':'night'};
+const NIGHT=SKY.night.c.map(hex),BLACK='8,16,32';
+let w=1,H=1,res=1,step=0,G,T0,col,pal,part='night',SP,st=null,raf=0,place,tune=null;
+
+/* ── 한 번만 그려 두는 그림. 번짐과 반투명은 모두 여기서 끝내고 도는 동안에는 붙이기만 한다 ── */
+function sheet(x0,y0,x1,y1,k,paint){const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil((x1-x0)*k));c.height=Math.max(1,Math.ceil((y1-y0)*k));
+  const g=c.getContext('2d');g.scale(k,k);g.translate(-x0,-y0);paint(g);return{c,x0,y0,W:x1-x0,H:y1-y0}}
+/* 멀리 있을 때 쓸 작은 판도 같이 둔다 */
+const pair=(a,b,c,d,k,p)=>{const o=sheet(a,b,c,d,k,p),s=sheet(a,b,c,d,k/4,g=>{g.imageSmoothingQuality='high';g.drawImage(o.c,a,b,c-a,d-b)});o.k=k;o.small=s;return o};
+const R=(g,x,y,a,b,c,o=1)=>{if(o<=.01)return;g.globalAlpha=o;g.fillStyle=c;g.fillRect(x,y,a,b);g.globalAlpha=1};
+const F=(g,d,c,o=1)=>{if(o<=.01)return;g.globalAlpha=o;g.fillStyle=c;g.fill(new Path2D(d));g.globalAlpha=1};
+const S=(g,d,c,t,o=1)=>{if(o<=.01)return;g.globalAlpha=o;g.strokeStyle=c;g.lineWidth=t;g.stroke(new Path2D(d));g.globalAlpha=1};
+const O=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
+const put=(s,x,y,k,o=1)=>{if(o<=.01)return;if(s.small&&k*res<s.k*.3)s=s.small;X2.globalAlpha=o;X2.drawImage(s.c,x+s.x0*k,y+s.y0*k,s.W*k,s.H*k);X2.globalAlpha=1};
+const pill=(g,c)=>{g.fillStyle=c;g.beginPath();g.arc(-2,0,2,Math.PI/2,-Math.PI/2);g.arc(2,0,2,-Math.PI/2,Math.PI/2);g.fill()};
+const warm=(g,x,y,r,e)=>{const q=g.createRadialGradient(x,y,0,x,y,r);e.forEach(([p,c])=>q.addColorStop(p,c));O(g,x,y,r,q)};
+const GLOW=[[0,'rgba(255,226,168,.95)'],[.25,'rgba(255,199,110,.45)'],[1,'rgba(255,199,110,0)']];
+const YC=[['#4A2C2A','#5E3733'],['#1F3A56','#284A6C'],['#4E4127','#665432'],['#22443D','#2C574E'],['#3B4554','#4A5668']].map(a=>a.map(hex)),AMB=hex('#FFC76E');
+const BX=['#9A4B3A','#34608C','#A8813C','#3F7565','#7C8796','#8A3F4A','#2F5273'];
+/* 배와 크레인 — DockScene.jsx 의 그림을 그대로 옮겼다. 배의 0,0 은 그림칸의 왼쪽 168 높이, 크레인은 가운데(268) 168 높이 */
+function build(){
+  const P=pal,k=Math.min(3,Math.max(G.s,T0?T0.s:0,Math.min(w/360,1.3))*MAXD);SP={};
+  const far=Math.ceil(Math.max(900,(w/Math.max(.3,G.s))));
+  SP.ship=pair(-4,-102,Math.min(910,far+10),2,k,g=>{g.translate(0,-168);
+    [2,3,4,4,3,4,5,4,3,4,2,3].forEach((n,b)=>{for(let j=0;j<n;j++)R(g,58+47*b,G.boxY-10*(j+1),44,9.4,BX[(b*3+j*2+(j*b)%3)%7],P.tint)});
+    F(g,'M-2 127L44 130L50 138H900L894 170H20C12 156 10 142-2 127Z',P.hull);S(g,'M-2 127.4L44 130.4L50 138.4H900',P.edge,1.1);
+    F(g,'M17 165H896V170H18Z','#7E3A34');S(g,'M8 127V112M4 117H12',P.edge,1.1)});
+  SP.crane=pair(-41,-138,41,0,k,g=>{const c=P.crane;g.translate(0,-168);
+    S(g,'M-34 68L-9 34H9L34 68',P.dark,2.4);R(g,-7,44,14,24,P.dark);R(g,-36,66,4.6,101,c);R(g,31.4,66,4.6,101,c);R(g,-39,64,78,6,c);R(g,-17,53,34,11,'#A4B0C0');R(g,14,71,8,7,'#DCE6F0');O(g,0,32,1.6,'#FF6B6B');
+    for(const u of[-27,-20,26])O(g,u,71,1.7,'#8D98A8')});
+  SP.beam=pair(-46,-108,46,0,k,g=>{g.translate(0,-168);const q=g.createLinearGradient(0,76,0,162);q.addColorStop(0,'rgba(255,233,190,.5)');q.addColorStop(1,'rgba(255,233,190,0)');F(g,'M-20 76L-44 162H44L20 76Z',q,.34)});
+  SP.bulb=pair(-46,-108,46,-84,k,g=>{g.translate(0,-168);for(const u of[-27,-20,26]){warm(g,u,71,9,GLOW);O(g,u,71,1.7,'#FFF6DF')}});
+  SP.load=pair(-23,-98,23,-78,k,g=>{g.translate(0,-168);R(g,-21,77,42,2,'#E0B04A');R(g,-22,79.4,44,9.4,'#B85A3E')});
+  SP.bridge=pair(-62,-86,62,2,k,g=>{let d='';for(let j=1;j<=6;j++)d+=`M0 ${-79+(6-j)*3}L${-10*j}-26M0 ${-79+(6-j)*3}L${10*j}-26`;S(g,d,P.far,.7,.75);F(g,'M-1.6-83h3.2l1.6 66h-6.4z',P.far);O(g,0,-83,1.3,'#FF6B6B')});
+  /* 내 자리 등의 불빛 — dock.css 의 .gm-lit 그림자와 같은 번짐 */
+  SP.lit=sheet(-26,-26,26,26,MAXD,g=>{for(const[b,e,c]of[[16,8,'rgba(255,199,110,.3)'],[6,3,'rgba(255,199,110,.75)']]){g.save();g.shadowColor=c;g.shadowBlur=b*MAXD;g.shadowOffsetX=100*MAXD;g.fillStyle='#000';g.beginPath();
+      const x=-4-e-100,y=-2-e,W=8+2*e,h=4+2*e,r=Math.min(2+e,h/2);g.moveTo(x+r,y);g.arcTo(x+W,y,x+W,y+h,r);g.arcTo(x+W,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+W,y,r);g.fill();g.restore()}pill(g,'#FFF3D6')});
+  SP.post=sheet(-5,-22,5,0,MAXD,g=>{R(g,-1,-18,2,18,'#7787A0');g.translate(0,-19);pill(g,'#5D6B82')});
+  /* 길의 등 — 기둥과 불빛을 따로. 1 은 눈높이 */
+  const arm=w>=700?.95*.5:.56*.3+.13;SP.arm=arm;const lk=Math.min(130,H*.16)*Math.min(MAXD,1.4);
+  SP.pole=pair(-.1,-1.7,arm+.2,1.02,lk,g=>{S(g,`M0 1V-1.43Q0-1.6 .13-1.6L${arm}-1.57`,'#66768F',.045);R(g,arm-.13,-1.6,.26,.07,'#8C9CB4')});
+  SP.light=pair(arm-.9,-2.05,arm+.9,1.2,lk*.6,g=>{g.save();g.translate(arm,1.02);g.scale(1,.18);warm(g,0,0,.88,[[0,'rgba(255,199,110,.6)'],[1,'rgba(255,199,110,0)']]);g.restore();
+    const q=g.createLinearGradient(0,-1.55,0,1);q.addColorStop(0,'rgba(255,199,110,.3)');q.addColorStop(1,'rgba(255,199,110,0)');F(g,`M${arm-.1}-1.55L${arm-.52} 1H${arm+.52}L${arm+.1}-1.55Z`,q);warm(g,arm,-1.52,.44,GLOW);R(g,arm-.1,-1.54,.2,.05,'#FFF3D6')});
+  for(const n of['pole','light']){const a=SP[n],x=-a.x0-a.W;SP[n+'2']=pair(x,a.y0,x+a.W,a.y0+a.H,a.k,g=>{g.scale(-1,1);g.drawImage(a.c,a.x0,a.y0,a.W,a.H)})}
+  SP.house=sheet(-1.05,-1.35,.05,.05,lk*.7,g=>{R(g,-.62,-.95,.5,.95,'#2A3C57');R(g,-.68,-1.02,.62,.08,'#5C7191');R(g,-.54,-.8,.34,.32,'#FFD890');g.globalAlpha=.55;warm(g,-.37,-.64,.6,GLOW);g.globalAlpha=1});
+  SP.sign=sheet(-1.6,-.5,1.6,.5,lk*.9,g=>{g.fillStyle='#F3F7FD';g.scale(.1,.1);g.font='800 6px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('TallyOne',0,.2)});
+  SP.sun=part==='dawn'?sheet(-80,-80,80,80,1,g=>warm(g,0,0,80,[[0,'#FFE3B0'],[.2,'rgba(255,197,138,.7)'],[1,'rgba(255,176,112,0)']])):null;
+  /* 별 — 길 위에서만 보이고 앱 그림에 닿을 때는 사라진다 */
+  SP.star=null;if(part==='night'){let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;SP.star=Array.from({length:w>=700?90:46},()=>[rnd()*w,rnd()*H*.44,1+rnd()*1.1,.3+rnd()*.5])}
+}
+/* 세로 물감 — 화면 가득한 물감 섞기 대신 눈에 안 띄는 얇은 띠를 차례로 칠한다(훨씬 가볍다). 첫·끝·가운데 색은 [자리, 셋 색] */
+function wash(cs,y,h,o=1){if(h<=0||o<=.01)return;const g=X2,n=Math.round(cl(h/3,12,72)),e=1/res;let a=Math.round(y*res)*e,i=0;g.globalAlpha=o;
+  for(let k=0;k<n;k++){const t=(k+.5)/n,b=Math.round((y+h*(k+1)/n)*res)*e;while(i<cs.length-2&&t>cs[i+1][0])i++;const A=cs[i],B=cs[i+1],u=cl((t-A[0])/(B[0]-A[0]));
+    if(b>0&&a<H){g.fillStyle=rgb(A[1],B[1],u);g.fillRect(0,a,w,b-a)}a=b}g.globalAlpha=1}
+
+/* ── 한 장면. c={D 길 위 자리, z 눈길 당기기, lamp 크레인 불, gate, truck, drop, on 등 켜짐, mask 그림 밖 덮기, dark} ── */
+function frame(c){
+  const g=X2,D=c.D,zS=2.4*H/(17*G.s),far=sm(D/260)*(1-c.z),zoom=Math.pow((zS+D)/zS,c.z),road0=(1-c.z)*sm((D-1)/50);
+  const vy=mix(G.hz,H*.46,far),vx=mix(G.vx,w/2,far),kk=Z=>Math.pow(Z/(Z+D),1-c.z);
+  const kS=kk(zS),s=G.s*kS,cc=2.4*H,yq=vy+17*s,dark=.5*sm(D/FAR)*(1-c.z),B=G.bg;
+  g.setTransform(res,0,0,res,0,0);
+  /* 하늘 — 길 위에서는 땅 끝까지, 앱 그림에서는 그 칸 전체에 걸친다 */
+  const t0=mix(B.y,0,road0),t1=mix(B.y+B.h,yq,road0);
+  if(t0>0)R(g,0,0,w,t0+1,rgb(col[0],NIGHT[0],dark));
+  const q=col.map((c,i)=>c.map((v,j)=>mix(v,NIGHT[i][j],dark)));wash([[0,q[0]],[.62,q[1]],[1,q[2]]],t0,t1-t0+1);
+  if(t1<H&&road0<.99)R(g,0,t1,w,H-t1,rgb(col[2],NIGHT[2],dark));
+  if(SP.star&&far>.01){const o=sm(far*1.6);g.fillStyle='#DCE8FF';for(const[x,y,z,a]of SP.star)if(y<vy){g.globalAlpha=a*o;g.fillRect(x,y,z,z)}g.globalAlpha=1}
+  const PX=u=>vx+(G.ox+u*G.s-G.vx)*kS;
+  if(SP.sun&&far>.01){const x=PX(20);g.save();g.beginPath();g.rect(0,0,w,vy);g.clip();put(SP.sun,x,vy,H*.13/80,far);g.globalAlpha=far;O(g,x,vy,5,'#FFE9C4');g.restore()}
+  R(g,0,vy,w,yq-vy+2*s,pal.sea);
+  {const b=G.s*kk(zS*3),x=u=>vx+(G.ox+u*G.s-G.vx)*b/G.s;R(g,0,vy-9*b,w,Math.max(.6,1.8*b),pal.far);put(SP.bridge,x(70),vy+17*b,b);put(SP.bridge,x(196),vy+17*b,b);
+   if(road0>.02){g.fillStyle='#FFD79A';g.globalAlpha=.75*road0;for(let a=-60;a<w/G.s+60;a+=13)g.fillRect(x(a),vy-9*b-.6,1.3,1.3);g.globalAlpha=1}}
+  put(SP.ship,PX(0),yq,s);
+  const cx=PX(268),dy=c.drop*s;put(SP.beam,cx,yq,s,c.lamp);
+  S(g,`M${cx-9*s} ${yq-97*s}L${cx-15*s} ${yq-91*s+dy}M${cx+9*s} ${yq-97*s}L${cx+15*s} ${yq-91*s+dy}`,'#D7DEE8',.8*s);
+  put(SP.load,cx,yq+dy,s);put(SP.crane,cx,yq,s);put(SP.bulb,cx,yq,s,c.lamp);
+  wash([[0,q[4]],[1,q[3]]],yq,H-yq,road0);
+  R(g,0,yq,w,Math.max(1,G.edge*s),pal.edge,.8);
+  row(c.on,vx,vy,kk);
+  const rd=sm((D-1)/24)*(1-sm(c.z*2.6));if(rd>.01)road(c,rd,vx,vy,cc,D,zoom);
+  /* 앱에서 그림 칸이 아닌 곳은 판 색으로 덮는다 */
+  if(c.mask>.01&&B.out){g.globalAlpha=c.mask;g.fillStyle=B.out;const p=new Path2D();p.rect(0,0,w,H);if(p.roundRect)p.roundRect(B.x,B.y,B.w,B.h,B.r);else p.rect(B.x,B.y,B.w,B.h);g.fill(p,'evenodd');g.globalAlpha=1}
+  if(c.dark>0)R(g,0,0,w,H,`rgb(${BLACK})`,cl(c.dark));
+}
+/* 내 자리 등 한 줄 — dock.css 의 .gm-lamps 와 같은 자리, 같은 크기 */
+function row(on,vx,vy,kk){
+  const g=X2,e=G.row;if(!e||e.n<1)return;const k=kk(2.4*H/Math.max(4,e.base-G.hz)),b=vy+(e.base-G.hz)*k,x=a=>vx+(a-G.vx)*k;
+  R(g,x(e.L),b,(e.R-e.L)*k,Math.max(.6,2*k),'#8C98AC',.55);
+  for(let i=0;i<e.n;i++){const X=x(e.L+2+(e.R-e.L-4)*(i+.5)/e.n),o=on(i);put(SP.post,X,b,k);
+    if(o>.01){g.globalAlpha=o;const r=Math.max(26*k,5);g.drawImage(SP.lit.c,X-r,b-19*k-r,2*r,2*r);g.globalAlpha=1}}
+}
+/* ── 길. 등은 가까이 가면 켜지고 멀어지면 꺼진다 — 출근과 퇴근이 같은 규칙이다 ── */
+function road(c,o,vx,vy,cc,D,zoom){
+  const g=X2,wide=w>=700,r=wide?.95:.56,dy=z=>cc/z*zoom,end=Math.max(1.2,D+2),bot=(H-vy)/zoom,yE=vy+dy(end),zn=cc/bot*.9;
+  if(end<=zn)return;
+  const y1=vy+dy(zn),e0=dy(end)*r,e1=dy(zn)*r;
+  F(g,`M${vx-e0} ${yE}L${vx-e1} ${y1}H${vx+e1}L${vx+e0} ${yE}Z`,'#070C16',.5*o);
+  let d='';for(const q of[-.93,.93]){const t=.012;d+=`M${vx+e0*(q-t)} ${yE}L${vx+e1*(q-t)} ${y1}H${vx+e1*(q+t)}L${vx+e0*(q+t)} ${yE}Z`}F(g,d,'#AEBBD0',.42*o);
+  d='';for(let Z=-4;Z>-760;Z-=12){const a=Z+D,b=a-5;if(a<zn||a>150)continue;const p=dy(a),n=dy(Math.max(b,zn)),t=.014;d+=`M${vx-p*t} ${vy+p}L${vx-n*t} ${vy+n}H${vx+n*t}L${vx+p*t} ${vy+p}Z`}F(g,d,'#E8C46C',.62*o);
+  const it=[];
+  for(let i=NL;i>=0;i--){const z=-8-STEP*i+D;if(z>2.6)it.push([z,lamp]);if(i<NL){const a=z-8;if(a>1.5)it.push([a-20,yard,a,i])}}
+  if(c.truck&&c.truck.z>2.6)it.push([c.truck.z,truck]);if(GATE+D>1.6)it.push([GATE+D,gate]);
+  it.sort((a,b)=>b[0]-a[0]).forEach(([z,f,a,i])=>f===yard?yard(a,i):f(z,dy(z)));
+  function lamp(z,p){const fade=o*sm((z-2.6)/2.2),on=sm((210-z)/70)*fade;if(p<2)return;
+    for(const q of[1,-1]){const X=vx-q*r*1.28*p;if(X<-p*1.5||X>w+p*1.5)continue;if(p<5){const a=q*SP.arm*p;R(g,X+a-1.2,vy-1.6*p-1,2.4,2,'#FFE2A8',on);continue}put(q>0?SP.pole:SP.pole2,X,vy,p,fade);put(q>0?SP.light:SP.light2,X,vy,p,on)}}
+  /* 길 양쪽에 두 단으로 쌓은 컨테이너 — 옆으로 흘러가며 깊이를 만든다 */
+  function yard(zf,i){const zb=Math.max(zn*.7,zf-40),pf=dy(zf),pb=dy(zb),a=o*sm((zf-3)/12),x0=wide?1.75:1.06,x1=x0+1.5,hh=.52;if(a<.01||pb<3)return;
+    const lit=.1*sm((210-zf)/70),L=[0,1].map(j=>[1-hh*j,1-hh*j-hh*.96]);
+    for(const q of[-1,1]){if(x0*pf>w/2+4)break;let d='';
+      L.forEach(([yb,yt],j)=>{const C=YC[(i*3+j*2+(q>0?1:0))%5];
+        F(g,`M${vx+q*x0*pf} ${vy+yb*pf}L${vx+q*x0*pb} ${vy+yb*pb}V${vy+yt*pb}L${vx+q*x0*pf} ${vy+yt*pf}Z`,rgb(C[0],AMB,lit),a);
+        if(zb>zn&&x0*pb<w/2){R(g,q>0?vx+x0*pb:vx-x1*pb,vy+yt*pb,(x1-x0)*pb,(yb-yt)*pb,rgb(C[1],AMB,0),a);
+          if(pb>26)for(const e of[.25,.5,.75]){const X=vx+q*(x0+1.5*e)*pb;d+=`M${X} ${vy+(yt+.04)*pb}V${vy+(yb-.04)*pb}`}}
+        if(pf<pb*.96)for(let m=1;m<8;m++){const p=dy(mix(zf,zb,m/8));if(x0*p<w/2+4)d+=`M${vx+q*x0*p} ${vy+(yt+.03)*p}V${vy+(yb-.03)*p}`}});
+      S(g,d,'#0A111D',Math.max(.6,.012*pb),.42*a)}}
+  function truck(z,p){const a=o*c.truck.a*sm((z-2.6)/2),X=vx+r*c.truck.x*p,b=vy+p,W=.3*p,t=b-.88*p;if(a<.01)return;
+    F(g,`M${X-W*1.15} ${b}h${W*2.3}l${-.05*p} ${.05*p}h${-W*2.1}z`,'#000',.4*a);
+    R(g,X-W,t,W*2,.66*p,'#2F5F86',a);R(g,X-W,t,W*2,.03*p,'#7FA6C6',.7*a);let d=`M${X} ${t}v${.66*p}`;for(const e of[-.55,-.28,.28,.55])d+=`M${X+W*e} ${t+.04*p}v${.58*p}`;S(g,d,'#1B3A55',.018*p,a);
+    R(g,X-W,b-.2*p,W*2,.07*p,'#1A2230',a);for(const q of[-1,1]){R(g,X+q*W*.68-.07*p,b-.15*p,.14*p,.15*p,'#0A0E16',a);R(g,X+q*W*.8-.055*p,b-.19*p,.11*p,.045*p,'#FF5A4F',a)}
+    R(g,X-W*.9,b-.215*p,W*1.8,.012*p,'#FFD27A',.8*a)}
+  function gate(z,p){const a=o*sm((z-1.6)/2.4),L=vx-r*1.5*p,Q=vx+r*1.5*p,b=vy+p,t=vy-1.18*p,h=.34*p;if(a<.01)return;
+    for(const x of[L,Q]){R(g,x-.07*p,t,.14*p,b-t,'#4A5C78',a);R(g,x-.07*p,t,.04*p,b-t,'#7388A8',a)}
+    R(g,L-.12*p,t-h,Q-L+.24*p,h,'#22344F',a);R(g,L-.12*p,t,Q-L+.24*p,.03*p,'#FFC76E',a*.9);put(SP.sign,vx,t-h*.5,p*.35,a);
+    put(SP.house,L,b,p,a);
+    const len=Q-L-.2*p;R(g,L+.02*p,b-.56*p,.16*p,.56*p,'#C98A2E',a);
+    g.save();g.translate(L+.1*p,b-.46*p);g.rotate(-c.gate*1.36);R(g,0,-.035*p,len,.07*p,'#E9EEF5',a);for(let i=0;i<6;i++)R(g,len*(i/6+.03),-.035*p,len/12,.07*p,'#D9534A',a);g.restore()}
+}
+
+/* ── 자리 ── */
+const num=v=>typeof v==='number'&&isFinite(v);
+const box=o=>o&&[o.왼쪽,o.위,o.너비,o.높이].every(num)&&o.너비>0&&o.높이>0?{x:o.왼쪽,y:o.위,w:o.너비,h:o.높이}:null;
+/* 약속에 없는 세 가지(그림 칸을 담은 바탕 · 등 수 · 궂은 날)는 앱이 같이 주면 그것을, 안 주면 앱 화면에서 읽고, 그것도 안 되면 어림한다 */
+function peek(kind){try{if(window.parent===window)return{};const d=window.parent.document,f=d.querySelector(kind==='outro'?'.gm-farewell':'.gm-names .gm-hero')||d.querySelector(kind==='outro'?'.gm-fw':'.gm-hero');if(!f)return{};
+  const r=f.getBoundingClientRect(),l=f.querySelector('[data-lamps]'),cs=window.parent.getComputedStyle(f);let e=f.parentElement,out='';while(e&&!out){const c=window.parent.getComputedStyle(e).backgroundColor;if(/^rgb\(/.test(c))out=c;e=e.parentElement}
+  return{bg:r.width>0&&r.height>0?{x:r.left,y:r.top,w:r.width,h:r.height}:null,r:parseFloat(cs.borderTopLeftRadius)||0,n:l?+l.dataset.lamps:0,out}}catch(e){return{}}}
+function layout(p,kind){
+  const a=p&&box(p.그림);if(p&&!a)return null;const intro=kind==='intro',k=p?peek(kind):{};
+  const q=a||(intro?{x:0,y:H*.17,w,h:H*.24}:{x:0,y:H*.4,w,h:H*.24}),l=(p?box(p.등):null)||(p?null:{x:20,y:q.y+q.h,w:w-40,h:intro?24:34});
+  const s=Math.min(q.w/360,q.h/170),B=(p&&box(p.바탕))||k.bg||(intro?{x:w<1024?0:q.x,y:w<1024?0:Math.max(0,q.y-70),w:w<1024?w:q.w,h:0}:{x:0,y:0,w,h:H});
+  if(!B.h)B.h=(l?l.y+l.h:q.y+q.h)-B.y;B.r=k.r||0;B.out=intro?k.out||'#0f172a':'';
+  const y0=q.y+q.h-2*s;
+  return{s,ox:q.x+(q.w-360*s)/2,y0,hz:y0-17*s,vx:q.x+q.w/2,bg:B,boxY:130,edge:intro?2.4:2,row:l?{L:l.x,R:l.x+l.w,base:l.y+l.h-2,n:(p&&p.등.수)||k.n||8}:null};
+}
+function between(a,b,t){const o={...b};for(const k of['s','ox','y0','hz','vx'])o[k]=mix(a[k],b[k],t);o.bg={...b.bg};for(const k of['x','y','w','h'])o.bg[k]=mix(a.bg[k],b.bg[k],t);
+  if(a.row&&b.row){o.row={...b.row};for(const k of['L','R','base'])o.row[k]=mix(a.row[k],b.row[k],t)}return o}
+
+/* ── 시간표 ── */
+const END=8.75,RUN=.78,LAST=.92;   /* 저절로 마무리하는 때 · 마무리 길이 · 끝을 알리는 때 */
+const inD=t=>t<.8?herm(FAR,-2,512,-45,.8,t):t<3?herm(512,-45,188,-62,2.2,t-.8):herm(188,-62,46,-8,7,t-3);
+const inV=t=>t<.02?-2:(inD(t+.02)-inD(t-.02))/.04;
+function intro(t){
+  if(st.end==null&&(t>=END||st.ready)){st.end=t;st.D0=inD(t);st.V0=inV(t);st.from=G;st.to=target()}
+  const go=st.end!=null,e=go?t-st.end:0,D=go?Math.max(0,herm(st.D0,st.V0,0,0,RUN,e)):inD(t);
+  if(go&&st.to)G=between(st.from,st.to,sm(e/(RUN*.8)));
+  const rest=go&&e>=RUN;if(rest&&!st.sharp){st.sharp=1;size(MAXD)}else if(rest&&st.still)return e>=LAST;
+  frame({D,z:0,lamp:0,gate:sm((t-.15)/.85),drop:(t>2?16*Math.pow(Math.sin((t-2)*.62),2):0)*(1-sm(e/.5)),truck:{z:18+5*Math.sin(t*.55)+e*26,x:.47+e*1.6,a:1-sm(e/.6)},on:()=>0,
+    mask:go?sm((e-RUN*.62)/(RUN*.38)):0,dark:go&&!st.to?sm(e/(RUN*.9)):0});
+  st.still=rest;word.style.opacity=sm((t-1.3)/.5)*(1-sm(e/.25));
+  return e>=LAST;
+}
+function outro(t){
+  const D=t<1?0:t<4.9?herm(0,0,FAR,0,3.9,t-1):FAR,z=sm((t-5.5)/2.1),rest=t>=7.62;
+  if(rest&&!st.sharp){st.sharp=1;size(MAXD)}else if(rest&&st.still)return t>=7.85;
+  frame({D,z,lamp:1,gate:1-sm((t-4.75)/.75),drop:13*(1-sm(t/1.5)),truck:t>1.7?{z:3*Math.exp((t-1.7)*1.3),x:.47,a:1-sm((t-4.9)/.7)}:null,on:i=>sm((t-.1-i*Math.min(.09,.7/G.row.n))/.3),mask:0,
+    dark:Math.max(1-sm(t/.35),st.none?sm((t-5.7)/1.6):0)});
+  st.still=rest;return t>=7.85;
+}
+const FILM={intro,outro};
+/* 이어질 앱 그림의 자리. 앱이 자리를 안 주면(null) 어둡게 끝낸다. 이 파일만 따로 열면 어림한 자리로 보인다 */
+function target(){if(place===undefined)return window.parent===window?layout(null,st.kind):null;return place?layout(place,st.kind):null}
+
+/* ── 촘촘함. 느리면 스스로 낮춘다 ── */
+const STEPS=[1.25,1,.8,.65];
+function size(d){res=Math.min(d,d>STEPS[0]||st&&st.sharp?Math.sqrt(3.2e6/(w*H)):Math.sqrt(9e5/(w*H)),MAXD);const a=Math.round(w*res),b=Math.round(H*res);if(cv.width!==a||cv.height!==b){cv.width=a;cv.height=b}X2.imageSmoothingQuality='low'}
+function measure(){w=Math.max(1,innerWidth);H=Math.max(1,innerHeight);size(STEPS[step])}
+function tick(now){
+  if(!st)return;if(st.t0==null)st.t0=now;const t=(now-st.t0)/1000,dt=now-(st.last||now);st.last=now;
+  if(!st.sharp&&t>.25&&dt>0&&dt<500){tune.n++;tune.s+=dt;if(tune.n>=10){const a=tune.s/tune.n;if(step<3&&a>(step<2?18.5:22)){step++;size(STEPS[step])}tune={n:0,s:0}}}
+  try{if(FILM[st.kind](t))finish();else raf=requestAnimationFrame(tick)}catch(e){console.warn('[영상] 그리다 멈춤',e&&e.message);finish(true)}
+}
+function finish(quiet){const a=st;if(!a)return;st=null;cancelAnimationFrame(raf);clearTimeout(a.timer);word.style.opacity=0;window.dispatchEvent(new CustomEvent('영상끝',{detail:{kind:a.kind}}))}
+/* 마지막 그림 한 장 — 건너뛰기와 움직임 줄이기 */
+function still(){const to=target();if(to){G=to;build()}st.sharp=1;size(MAXD);frame({D:0,z:0,lamp:st.kind==='outro'?1:0,gate:0,drop:0,truck:null,on:()=>st.kind==='outro'?1:0,mask:1,dark:to||st.calm?0:1})}
+
+window.영상시작=(kind,when)=>{
+  cancelAnimationFrame(raf);if(st)clearTimeout(st.timer);kind=kind==='outro'?'outro':'intro';tune={n:0,s:0};word.style.opacity=0;
+  part=WHEN[when]||'night';pal=SKY[part];col=pal.c.map(hex);st=null;measure();st={kind,ready:false};
+  const to=kind==='outro'?target():null;st.none=kind==='outro'&&!to;T0=null;G=to||layout(null,kind);build();if(kind==='intro')place=undefined;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){st.calm=1;still();st.timer=setTimeout(finish,1000);return}
+  FILM[kind](0);raf=requestAnimationFrame(tick);
+};
+window.자리=p=>{place=p&&box(p.그림)?p:null;if(st&&st.calm&&place)still()};
+window.자료다왔음=()=>{if(st&&st.kind==='intro')st.ready=true};
+window.건너뛰기=()=>{if(!st)return;try{still()}catch(e){console.warn('[영상] 마지막 그림 실패',e&&e.message)}finish()};
+cv.addEventListener('pointerdown',()=>window.건너뛰기());
+addEventListener('resize',()=>{if(!st||st.sharp)return;const a=w,b=H;measure();if(a===w&&b===H)return;if(st.kind==='intro'&&st.end==null)G=layout(null,'intro');build()});
+/* 혼자 열면 스스로 돈다 — 앱 안에서는 앱이 부른다 */
+if(window.parent===window){const q=new URLSearchParams(location.search);window.영상시작(q.get('v'),q.get('t')||'밤')}
+})();
+</script>
+</body>
+</html>

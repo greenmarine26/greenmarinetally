@@ -30,7 +30,8 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const r_fetch = [];
   let r = await runInstall({ fetchImpl: async (u, o) => { r_fetch.push([u, o]); return resOf(HTML); } });
   ok(!!r.p && !r.threw, 'install 이 waitUntil 로 미리받기를 기다린다(설치 완료 전에 받는다)');
-  ok(r_fetch.length === 1 && r_fetch[0][0] === './index.html' && r_fetch[0][1] && r_fetch[0][1].cache === 'no-store', '새 index.html 을 캐시를 거치지 않고 받는다', JSON.stringify(r_fetch));
+  //  27.01.006: 설치 때 영상 자리(portshow.html)도 하나 더 받는다(작업지시 «서비스워커 미리받기에 portshow.html»). 받는 것은 이 둘뿐이고 순서와 캐시 방식까지 본다.
+  ok(JSON.stringify(r_fetch) === JSON.stringify([['./index.html', { cache: 'no-store' }], ['./portshow.html', { cache: 'no-store' }]]), '새 index.html 을 캐시를 거치지 않고 받는다(뒤이어 영상 자리 하나만 더)', JSON.stringify(r_fetch));
   const got = (r.log.addAll[0] || []).slice().sort();
   ok(JSON.stringify(got) === JSON.stringify(['./assets/baydict-CCCCCCCC.js', './assets/index-AAAAAAAA.js', './assets/index-DDDDDDDD.css', './assets/vendor-BBBBBBBB.js']), 'index.html 안의 assets/*.js·*.css 전부(본체·vendor·baydict·css)를 cache.addAll 로 받는다(매니페스트는 안 받는다)', JSON.stringify(got));
   ok(r.log.put.includes('./index.html'), '본체를 다 받은 뒤 index.html 도 저장본에 넣는다(3초 뒤 저장본 길에서 새 판 뼈대가 열린다)');

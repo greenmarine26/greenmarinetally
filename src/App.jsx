@@ -21,7 +21,7 @@ import { useGateNew, isGateNewOn } from './gateSwitch.js';   // 5.71 «출입» 
 import useGateCrown from './useGateCrown.js';
 import { pendingUseReqCount } from './useReq.js';   // 5.42: 대기 중인 사용 요청 수(헤더 👑 숫자) — 관리앱 «출입»과 같은 판정 한 벌
 import { isOwnerName, isTrustedDeviceFor, lockEntry, OWNER_NAME } from './adminGuard.js';   // V9.11: 관리자 판정 + TallyOne 1.0: 소유자 판정(라우트 게이트)
-import { isChief, noIdleLogout, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
+import { isChief, noIdleLogout, setServerRoles, setDevAccess, setExecView, isExecOnly, canOpenChief, setStaffOff, isStaffOff, lockedNameOf, HIDDEN_STAFF, displayRole } from './staffList.js';     // TallyOne 1.0: 역할 게이트 + 서버 직책 캐시(B-4 선행분 연결) // 1.41: 개발용 접근
 import { IDLE_LOGOUT_MS, isIdleLogout } from './inspectorStatus.js';   // V9.13: 30분 무조작 자동 로그아웃
 import { parseHash, exitApp, closeHomeSheetIfOpen, setPendingDo } from './backHandler.js';        // TallyOne 1.0: 해시 파서 단일 소스 + 홈 뒤로가기 종료(B-6) · 4.25: 폰 홈 시트가 열려 있으면 뒤로가기는 시트만 닫는다
 import { setActivityUser, logActivity, logView, logWork, activityUserName } from './activityLog.js';   // TallyOne 1.3: 활동 로그(로그인·로그아웃·화면 열람)
@@ -50,7 +50,10 @@ import BroadcastMarquee from './components/BroadcastMarquee.jsx';
 import GreetingModal from './components/GreetingModal.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { cardIdAt } from './card/cardPeriod.js';   // 5.84 연말 인사 카드 — 기간만 본체가 들고, 판정·화면(card/CardHost)은 필요할 때 받는다
-import { fetchPyeongtaekWeather, buildGreetingMessage, buildFarewellMessage, saveLoginTime, getLoginTime, clearLoginTime } from './greeting.js';
+import { fetchPyeongtaekWeather, buildGreetingMessage, saveLoginTime, getLoginTime, clearLoginTime } from './greeting.js';
+import FarewellScreen from './components/FarewellScreen.jsx';   // 27.01.006: 로그아웃 마침 화면
+import { farewellSnapshot } from './farewell.js';
+import { portShowReady } from './portShow.js';
 import ContainerDetailModal from './components/ContainerDetailModal.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { useAutoCloseVoyages, useChiefInputStamp } from './autoClose.js';   // 5.09: 수석 부재 즉시·수석 접속 시 30분 뒤 앱이 스스로 완료 저장
@@ -192,7 +195,8 @@ export default function App() {
   };
   const [globalDetail, setGlobalDetail] = useState(null);
   // M3.6: 인사 모달
-  const [greeting, setGreeting] = useState(null);  // {type: 'login'|'logout', lines, voice, ...}
+  const [greeting, setGreeting] = useState(null);  // {type: 'login', lines, voice, ...}
+  const [farewell, setFarewell] = useState(null);   // 27.01.006 마침 화면에 쓸 사본 — 지우기 전에 떠 둔 것만(저장하지 않는다)
   const [seasonCard, setSeasonCard] = useState(null);   // 5.84 연말 인사 카드 { id, name, Host } — 손으로 로그인한 그 사람에게만
   const loginSeqRef = useRef(0);   // 카드 답을 기다리는 사이 로그아웃·다른 로그인이 있었나
   const autoLoginRef = useRef(false);   // 새 판 뒤 자동 재로그인 표시 — handleSelectInspector 가 들어서자마자 거둔다
@@ -590,6 +594,7 @@ export default function App() {
     const check = () => {
       if (!isIdleLogout(lastInputRef.current)) return;
       // TallyOne 1.3: 자동 로그아웃 기록 — 사용자 이름이 지워지기 전에 남긴다(fire-and-forget)
+      loginSeqRef.current += 1;   // 27.01.006: 기다리던 로그인 답은 버린다
       logActivity('logout', { via: 'idle' });
       setActivityUser('');
       fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));
@@ -647,6 +652,7 @@ export default function App() {
 
   //  5.58-02 — 쓰는 도중 이 컴퓨터가 공용 PC 로 바뀌면 개인 기기일 때 열어 둔 로그인을 닫는다(비밀번호 없이 이어지지 않게). 처음부터 공용이면 아무 일도 안 한다.
   const closeSharedLogin = (via) => {   // 공용 PC 의 앞 로그인 닫기(여기와 로그인 화면에서 이름을 새로 고를 때)
+    loginSeqRef.current += 1;   // 27.01.006: 기다리던 로그인 답은 버린다
     dropSharedLogin();
     touchLastPlace(lastInputRef.current); setPlaceWho('');   // 공용 PC: 앞사람 자리는 남기고 읽는 문만 닫는다
     setResumeSpot(null);
@@ -770,9 +776,10 @@ export default function App() {
     markSkipDevice(name);   // 4.69: 소유자·클로드 기기는 접속 기록 집계에서 뺀다
     logActivity('login', { via: 'select' });
     _logEquip();
+    // M3.6: 로그인 시각 저장 — 27.01.006: 서버 답을 기다리기 전에 적는다. 새 판 뒤 자동 재로그인(auto)은 같은 사람의 앞 시각을 지킨다.
+    saveLoginTime(name, auto);
     await fbSetInspector(name);
-    // M3.6: 로그인 시각 저장
-    saveLoginTime(name);
+    if (seq !== loginSeqRef.current) return;   // 27.01.006: 답을 기다리는 사이 로그아웃·다른 로그인이 있었다 — 늦은 답으로 주소·인사를 세우지 않는다
     // TallyOne 1.0: 역할별 진입 — 수석·소유자는 #/chief, 그 외 #/.
     //   로그인 전 딥링크(pendingHash)가 있으면 거기로(수석 전용 화면은 권한 통과 시에만).
     //   replaceState로 로그인 엔트리를 대체 — 뒤로가기 스택에 로그인 화면이 남지 않는다.
@@ -798,6 +805,7 @@ export default function App() {
     const card = await cardP;
     if (card && seq === loginSeqRef.current && !loggingOutRef.current) setSeasonCard({ ...card, name });
     const w = await weatherP;
+    if (seq !== loginSeqRef.current) return;   // 27.01.006: 로그아웃한 사람 위에 «환영합니다» 창이 뜨지 않게
     setWeather(w);
     // M4.2: 인사말 하루 1회 — 같은 날(YYYY-MM-DD) 재로그인 시 인사말 스킵
     //   사용자 요청: 수시로 접속하는데 매번 인사가 나와서 보기 불편
@@ -838,38 +846,38 @@ export default function App() {
 
   // M3.6: 로그아웃 처리 — TallyOne 1.0 (B-7): 확인 단계는 Header(ConfirmModal)가 먼저 밟는다.
   //   여기 도달했다는 것은 사용자가 이미 [로그아웃]을 확인했다는 뜻 — 그때만 서버에 마킹한다.
-  const handleLogout = useCallback(async () => {
-    if (!inspector) return;
+  //  27.01.006 — 순서를 바꿨다: 화면에 쓸 것만 기억에 뜨고 → 서버 표시와 기기의 배·호기·마지막 자리·이름을 다 지우고 → 그 뒤에 마침 영상과 마침 화면.
+  //    종전에는 인사 창을 닫아야 지워져, 그 사이 앱이 꺼지면 앞 사람의 이름·호기가 남았다. 날씨는 기다리지 않는다(마침 화면이 뒤에서 받는다).
+  const handleLogout = useCallback(() => {
+    if (!inspector || loggingOutRef.current) return;   // 두 번 눌러도 한 번
     // TallyOne 1.3: 수동 로그아웃 기록 — Header ConfirmModal 확인을 거쳐 여기 도달한 시점이 확정
     loggingOutRef.current = true; setLiveLogin('');
     loginSeqRef.current += 1; setSeasonCard(null);   // 5.84
+    let bye = { name: inspector, role: '', ship: '', mode: '', equip: '', loginAt: 0, logoutAt: Date.now() };
+    try { bye = farewellSnapshot({ name: inspector, role: displayRole(inspector), workChoice, route, voyages: voyagesAll, lastPlace: readLastPlace(), equip: getEquipNumber(), loginAt: getLoginTime() }); }
+    catch (e) { console.warn('[27.01.006] 마침 화면에 쓸 사본을 못 뜸 — 이름만 적는다', e); }
     logActivity('logout', { via: 'manual' });
     shutLastPlace(inspector); setResumeSpot(null);   // 5.73: 손으로 로그아웃하면 마지막 자리를 지운다(자동 로그아웃·앱 닫힘에서는 남는다)
     fbLogoutInspector(inspector).catch((e) => console.warn('[로그아웃 표시] 못 했어요(무해):', e && e.message));   // V7.94-14: 서버에 로그아웃 즉시 마킹
-    const loginTime = getLoginTime();
-    const workDuration = loginTime ? (Date.now() - loginTime) : 0;
-    // 최신 날씨 다시 조회
-    const w = await fetchPyeongtaekWeather();
-    const f = buildFarewellMessage(inspector, w, workDuration);
-    setGreeting({ type: 'logout', ...f, inspectorName: inspector });
-    // M3.88: 로그아웃 인사 음성도 제거
-  }, [inspector]);
-
-  // 인사 모달 닫기 + 로그아웃 시 실제 로그아웃 진행
-  const handleCloseGreeting = useCallback(() => {
-    if (greeting?.type === 'logout') {
-      // 실제 로그아웃 진행 → TallyOne 1.0: #/login으로
-      clearLoginTime();
-      _storage.set(SK.activeInspector, '');
-      loggingOutRef.current = false;
-      setInspector('');
-      clearWorkChoice(); setWorkChoice(null); prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 다음 로그인 때 다시 고른다
-      clearLastPlace();   // 5.73
-      setActivityUser('');   // TallyOne 1.3: 로그아웃 완료 — 이후 열람은 기록하지 않는다
-      forceLoginScreen();
-    }
+    clearLoginTime();
+    _storage.set(SK.activeInspector, '');
+    setEquipNumber(''); try { window.dispatchEvent(new CustomEvent('equipChanged', { detail: '' })); } catch (e) { console.warn('[27.01.006] 호기 비움 알림 실패', e); }
+    setInspector('');
+    clearWorkChoice(); setWorkChoice(null); prevChoiceRef.current = null; rechoiceRef.current = '';   // 3.50: 다음 로그인 때 다시 고른다
+    clearLastPlace();   // 5.73
+    setActivityUser('');   // TallyOne 1.3: 로그아웃 완료 — 이후 열람은 기록하지 않는다
     setGreeting(null);
-  }, [greeting, forceLoginScreen]);
+    forceLoginScreen();
+    setFarewell(bye);
+  }, [inspector, workChoice, route, voyagesAll, forceLoginScreen]);
+  useEffect(() => { if (!inspector) loggingOutRef.current = false; else setFarewell(null); }, [inspector]);   // 다음 사람이 들어오면 앞 사람의 마침 화면은 버린다
+  const closeFarewell = useCallback(() => setFarewell(null), []);
+  //  27.01.006 — 자료(항차·접속 명단)를 다 읽었으면 시작 영상에 알린다(3초 이후 끝). 영상이 이미 걷혔으면 아무 일도 없다.
+  const inspectorsAtStart = useRef(inspectors);
+  const dataHere = voyagesLoaded && inspectors !== inspectorsAtStart.current;
+  useEffect(() => { if (dataHere) portShowReady(); }, [dataHere]);
+
+  const handleCloseGreeting = useCallback(() => setGreeting(null), []);
 
   const navigate = useCallback((target) => {
     if (target === 'home') window.location.hash = '#/';
@@ -969,7 +977,7 @@ export default function App() {
     //    PC 는 화면 높이에 딱 맞춘다 — 겉은 절대 안 구르고(overflow-hidden), 화면이 짧으면
     //    안쪽 판이 스스로 구른다. 폰(lg 미만)은 손대지 않았다.
     return (
-      <div className="min-h-screen bg-ink-950 text-dim-100 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col">
+      <div className="gm-loginwrap min-h-screen bg-ink-950 text-dim-100 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col">
         <UpdatePrompt inspector={inspector}/>
         <LoginPage
           pilotForecast={pilotForecast}   // 2.64: 로그인 타임라인 도선 마커
@@ -987,10 +995,14 @@ export default function App() {
           choiceFor={needChoice ? inspector : ''}
           onCancelChoice={needChoice && prevChoiceRef.current ? () => { setActiveWorkChoice(prevChoiceRef.current); setWorkChoice(prevChoiceRef.current); prevChoiceRef.current = null; rechoiceRef.current = ''; } : null}   /* 캐시를 렌더보다 먼저 되돌린다 — 자식 효과(활동 기록)가 App 효과보다 먼저 돈다(감사 ⑩) */
         />
-        {/* 로그아웃 작별 인사 모달 — 닫으면 로그인 화면 유지 */}
+        {/* 27.01.006 로그아웃 마침 화면 — 지우기를 끝낸 뒤라 닫으면 이름 고르는 화면 그대로. 그림이 고장 나도 로그인 화면은 그대로 */}
+        {farewell && !inspector && (
+          <ErrorBoundary name="로그아웃 화면" fallback={null} onError={closeFarewell}>
+            <FarewellScreen bye={farewell} onClose={closeFarewell} />
+          </ErrorBoundary>
+        )}
         {greeting && (
           <GreetingModal
-            type={greeting.type}
             lines={greeting.lines}
             workForecast={greeting.workForecast}
             onClose={handleCloseGreeting}
@@ -1250,7 +1262,6 @@ export default function App() {
       {/* M3.68: 로그인/로그아웃 인사 모달 + 근무 시간대 예보 */}
       {greeting && (
         <GreetingModal
-          type={greeting.type}
           lines={greeting.lines}
           workForecast={greeting.workForecast}
           onClose={handleCloseGreeting}

@@ -150,8 +150,11 @@ export const onAuthStateChanged = () => () => {}, onMessage = () => () => {}, is
   {   // 사람이 고르는 길은 빠짐없이 배·사람을 준다 — 새 길이 생기면 여기서 걸린다
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.jsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
     const bare = {};
-    for (const f of walk(path.join(ROOT, 'src'))) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { if (/^\s*\/\//.test(l)) continue; for (const m of l.matchAll(/(?<!function )setEquipNumber\(([^)]*)\)/g)) if (!/voyageKey/.test(l.slice(m.index))) { const k = path.basename(f); bare[k] = (bare[k] || 0) + 1; } }
-    ok('배·사람 없이 부르는 곳은 넷뿐 — App 등록 맞춤·새로고침 맞춤 · 보고 창 빈 호기 채움 · 관리자 그 자리 바꾸기', JSON.stringify(Object.entries(bare).sort()) === JSON.stringify([['App.jsx', 2], ['WorkReportModal.jsx', 1], ['modeSwitch.js', 1]]), bare);
+    //  27.01.006: 손 로그아웃이 기기 호기를 «비우는» 한 곳 — 빈 값만 넣고 배·사람 기록을 건드리지 않아 일하는 중에 남의 배에 호기가 붙을 수 없다. App.jsx 의 handleLogout 안 그 부름만 이름을 적어 따로 센다.
+    const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
+    const outBody = appSrc.slice(appSrc.indexOf('const handleLogout = useCallback('), appSrc.indexOf('const closeFarewell'));
+    for (const f of walk(path.join(ROOT, 'src'))) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { if (/^\s*\/\//.test(l)) continue; for (const m of l.matchAll(/(?<!function )setEquipNumber\(([^)]*)\)/g)) if (!/voyageKey/.test(l.slice(m.index))) { const b = path.basename(f); const k = b === 'App.jsx' && m[1] === "''" && outBody.includes(l) ? 'App.jsx handleLogout 비움' : b; bare[k] = (bare[k] || 0) + 1; } }
+    ok('배·사람 없이 부르는 곳은 넷 — App 등록 맞춤·새로고침 맞춤 · 보고 창 빈 호기 채움 · 관리자 그 자리 바꾸기 — 와 로그아웃 비움 하나', JSON.stringify(Object.entries(bare).sort()) === JSON.stringify([['App.jsx', 2], ['App.jsx handleLogout 비움', 1], ['WorkReportModal.jsx', 1], ['modeSwitch.js', 1]].sort()), bare);
   }
 
   console.log('[3] 실제 앱 — 헤더에서 바꾸고 보고한다');

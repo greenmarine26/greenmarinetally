@@ -1,0 +1,92 @@
+/* 밤 부두 한 벌 — 이름 고르는 화면의 그림 자리와 로그아웃 마침 화면. 이 자리는 밝기·화면 고르기와 상관없이 늘 밤빛이라 색을 여기서 정한다. 글자 크기는 앱의 글자 두 모드(--fs-*)를 따른다. */
+.gm-night { --gm-ink: #F3F7FD; --gm-ink2: #C9D5E8; --gm-lamp: #FFC76E; --sky1: #081020; --sky2: #10203B; --sky3: #2C3A52; color: var(--gm-ink); background-color: #10203B; background-image: linear-gradient(180deg, var(--sky1), var(--sky2) 62%, var(--sky3)); word-break: keep-all; }
+.gm-night[data-sky="dawn"] { --sky1: #14294A; --sky2: #2F4161; --sky3: #8F5F4E; }
+.gm-night[data-sky="day"] { --sky1: #173B5E; --sky2: #214A6E; --sky3: #3F6178; }
+.gm-night[data-sky="evening"] { --sky1: #141B38; --sky2: #2B2946; --sky3: #6E4046; }
+.gm-night[data-wet="1"] { --sky1: #0B131F; --sky2: #172535; --sky3: #33475A; }
+
+/* 판 이름의 강조 글자 — 밝은 화면의 짙은 녹색이 밤빛 위에서 묻히지 않게 */
+.gm-night .gm-brand-name span { color: #7CF1C2 !important; }
+
+.gm-scene { display: block; width: 100%; height: 100%; overflow: visible; }
+.gm-lamps { display: flex; justify-content: space-between; align-items: flex-end; flex: none; height: 26px; padding: 0 2px; border-bottom: 2px solid rgba(140, 152, 172, .55); }
+.gm-lamp { position: relative; flex: 1; height: 100%; }
+.gm-lamp::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: 18px; margin-left: -1px; background: #7787A0; }
+.gm-lamp::after { content: ""; position: absolute; left: 50%; bottom: 17px; width: 8px; height: 4px; margin-left: -4px; border-radius: 2px; background: #5D6B82; }
+.gm-lamp.gm-lit::after { background: #FFF3D6; box-shadow: 0 0 6px 3px rgba(255, 199, 110, .75), 0 0 16px 8px rgba(255, 199, 110, .3); }
+
+/* ── 이름 고르는 화면의 머리 — 폰·컴 같은 그림 자리 ── */
+.gm-hero { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 10px 16px 0; }
+.gm-brand { display: flex; align-items: center; gap: 10px; flex: none; }
+.gm-brand img { width: 42px; height: 42px; border-radius: 11px; }
+.gm-brand-name { font-size: var(--fs-xl); line-height: 1.2; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
+.gm-brand-sub { font-size: var(--fs-xxs); line-height: 1.4; color: var(--gm-ink2); }
+.gm-team { margin-left: auto; text-align: right; font-size: var(--fs-xxs); line-height: 1.5; color: var(--gm-ink2); }
+.gm-hello { flex: none; margin: 4px 0 -22px; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; position: relative; }
+.gm-hero .gm-stage { flex: 1 1 0; min-height: 0; margin: 0 -16px; }
+.gm-hero .gm-lamps { height: 24px; }
+/* 이름 줄의 등 — 고른 사람만 켜진다 */
+.gm-bulb { position: relative; flex: none; width: 20px; height: 30px; }
+.gm-bulb::before { content: ""; position: absolute; left: 9px; top: 7px; bottom: 2px; width: 2px; background: #8C9CB4; }
+.gm-bulb::after { content: ""; position: absolute; left: 4px; top: 4px; width: 12px; height: 5px; border-radius: 2px; background: #8C9CB4; }
+.gm-bulb.gm-lit::after { background: #FFF3D6; box-shadow: 0 0 5px 3px rgba(255, 176, 60, .85), 0 0 13px 7px rgba(255, 176, 60, .35); }
+/* 낮은 화면 — 안내나 «하던 자리로» 가 뜨면 인사말을 접고, 더 낮으면(글자판이 올라옴) 그림까지 접어 목록과 단추를 남긴다 */
+@media (min-height: 760px) and (max-width: 1023px) { .gm-hero .gm-stage { min-height: 84px; } .gm-hello { font-size: 38px; line-height: 46px; } }
+@media (max-height: 700px) and (max-width: 1023px) { .gm-hero.gm-told .gm-hello { display: none; } .gm-hero { padding-top: 6px; } }
+@media (max-height: 600px) and (max-width: 1023px) { .gm-hello { display: none; } }
+@media (max-height: 520px) and (max-width: 1023px) { .gm-hero .gm-stage, .gm-hero .gm-lamps { display: none; } }
+/* 높이 759 이하 — 인사말을 그림 위에 겹쳐 올리지 않는다(이름이 많으면 그림 자리가 0 이 되어 등 기둥이 글자를 지나간다) */
+@media (max-height: 759px) and (max-width: 1023px) { .gm-hello { margin-bottom: 0; } }
+/* 폰 — 이름 고르는 화면은 한 화면에 맞춘다(저작권 글이 밑에 남고, 넘치면 이 칸만 구른다). :has 를 모르는 옛 브라우저는 종전처럼 쪽 전체가 구른다 */
+@media (max-width: 1023px) {
+  .gm-loginwrap:has(> [data-login-names]) { height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .gm-loginwrap:has(> [data-login-names]) > footer { flex: none; padding: 3px 8px 5px; }
+  .gm-names { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+}
+
+/* ── 로그아웃 마침 화면 ── */
+.gm-farewell.gm-leaving { opacity: 0; pointer-events: none; }
+.gm-farewell { transition: opacity .4s ease; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 90; overflow-x: hidden; overflow-y: auto; }
+.gm-fw { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; max-width: 760px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 20px max(10px, env(safe-area-inset-bottom)); }
+.gm-who { font-size: var(--fs-lg); line-height: 1.4; font-weight: 600; }
+.gm-fw-title { margin: 2px 0 4px; font-size: min(15vw, 9vh); line-height: 1.12; font-weight: 800; letter-spacing: -.045em; }
+.gm-fw-title span { display: block; white-space: nowrap; }
+.gm-bye { font-size: var(--fs-lg); line-height: 1.45; font-weight: 500; }
+.gm-farewell .gm-stage { flex: 1 1 130px; min-height: 104px; margin: 0 -20px; overflow: hidden; }
+.gm-farewell .gm-lamps { height: 34px; }
+.gm-ends { display: flex; justify-content: space-between; min-height: 20px; margin-top: 4px; font-size: var(--fs-sm); line-height: 1.4; color: var(--gm-ink2); font-variant-numeric: tabular-nums; }
+.gm-say { font-size: var(--fs-base); line-height: 1.5; }
+.gm-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; min-height: 66px; }
+.gm-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 2px; border-radius: 10px; background: rgba(8, 14, 28, .55); line-height: 1.3; }
+.gm-slot-when, .gm-slot-word { font-size: var(--fs-xxs); color: var(--gm-ink2); white-space: nowrap; }
+.gm-slot-temp { font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gm-noair { display: flex; align-items: center; gap: 14px; }
+.gm-noair p { font-size: var(--fs-sm); line-height: 1.45; color: var(--gm-ink2); }
+.gm-end { margin-top: 10px; }
+.gm-go { display: block; width: 100%; height: 54px; border: 0; border-radius: 14px; background: #2DD4BF; color: #04211D; font-size: var(--fs-lg); font-weight: 900; cursor: pointer; }
+.gm-go:focus-visible { outline: 3px solid var(--gm-ink); outline-offset: 2px; }
+.gm-left { margin-top: 5px; text-align: center; font-size: var(--fs-xs); line-height: 1.4; color: var(--gm-ink2); font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) {
+  .gm-fw { padding-left: 40px; padding-right: 40px; }
+  .gm-fw-title { font-size: min(10vw, 11vh, 96px); }
+  .gm-fw-title span { display: inline; }
+  .gm-farewell .gm-stage { margin: 0 calc(50% - 50vw); flex-basis: 180px; }   /* 넓은 화면 — 바다와 배는 화면 끝까지 */
+  .gm-end { width: 100%; max-width: 360px; margin-left: auto; margin-right: auto; }
+}
+@media (max-height: 520px) {
+  .gm-fw-title { font-size: 30px; } .gm-fw-title span { display: inline; }
+  .gm-farewell .gm-stage { min-height: 0; flex-basis: 40px; }
+  .gm-farewell .gm-lamps { height: 24px; }
+}
+/* PC 의 낮은 화면 — 그림 자리를 줄여 이름 목록이 눌리지 않게 한다. 더 낮으면 그림을 뺀다(로고·배는 왼쪽 판에 그대로 있다). */
+@media (min-width: 1024px) and (max-height: 860px) { .gm-names .gm-hero { flex-basis: 128px; } .gm-names .gm-hero .gm-hello { font-size: 24px; line-height: 30px; margin-bottom: -18px; } }
+@media (min-width: 1024px) and (max-height: 720px) { .gm-names .gm-hero { display: none; } }
+/* PC 의 낮은 화면에서 «하던 배로» 나 안내가 뜨면 그림을 빼고, «하던 배로»와 바꾸기 단추를 옆으로 놓는다 — 이름이 적어도 두 줄 보이게. */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .gm-names .gm-hero.gm-told { display: none; }
+  .gm-names [data-login-resume] { display: flex; flex-wrap: wrap; align-items: stretch; column-gap: 8px; margin-bottom: 6px; }
+  .gm-names [data-login-resume] > div { flex-basis: 100%; }
+  .gm-names [data-login-resume] > [data-login-resume-go] { flex: 1 1 0; min-width: 0; padding-top: 6px; padding-bottom: 6px; }
+  .gm-names [data-login-resume] > [data-login-resume-change] { flex: none; width: auto; height: auto; margin-top: 0; padding: 0 14px; }
+  .gm-names [data-login-resume] > [data-login-resume-pick] { flex: 0 1 46%; margin-top: 0; }
+}
